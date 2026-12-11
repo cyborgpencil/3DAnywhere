@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import type { ParamFieldSpec, ParametricObjectDefinition, ParametricValues } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
+import { EnclosureOutputsPanel } from './enclosure/EnclosureOutputsPanel';
 
 function matchesDisabledRule(
   rule: NonNullable<ParamFieldSpec['disabledWhen']>,
@@ -284,6 +285,7 @@ export function ParamAddonForm(props: {
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
   readonly onApplyPreset: (presetValues: ParametricValues) => void;
   readonly onSaveCustomDefinition: (name: string) => void;
+  readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
   readonly onBackToLibrary: () => void;
   readonly onGenerate: () => void;
 }): ReactElement {
@@ -308,7 +310,21 @@ export function ParamAddonForm(props: {
         values={props.values}
         onChangeField={props.onChangeField}
       />
-      <ParamAddonSummaryBox plan={props.planPreview} />
+      {props.planPreview.enclosure ? (
+        <>
+          {props.planPreview.errors.length > 0 ? (
+            <div className="paddon-error" role="status" data-testid="param-addon-validation-error">
+              {props.planPreview.errors[0]}
+            </div>
+          ) : null}
+          <EnclosureOutputsPanel
+            evaluation={props.planPreview.enclosure}
+            onExportCsv={props.onExportCsv}
+          />
+        </>
+      ) : (
+        <ParamAddonSummaryBox plan={props.planPreview} />
+      )}
       {saveOpen ? (
         <ParamAddonSaveRow
           saveName={saveName}

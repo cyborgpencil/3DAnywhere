@@ -6,6 +6,7 @@ import { CLAMPS_DEFINITION } from './clampsDefinition';
 import { CLIP_DEFINITION } from './clipDefinition';
 import { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
 import { L_BRACKET_DEFINITION } from './lBracketDefinition';
+import { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition';
 import { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 import { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 
@@ -14,6 +15,7 @@ export { CLAMPS_DEFINITION } from './clampsDefinition';
 export { CLIP_DEFINITION } from './clipDefinition';
 export { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
 export { L_BRACKET_DEFINITION } from './lBracketDefinition';
+export { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition';
 export { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 export { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 
@@ -451,6 +453,7 @@ export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition
   CASE_WITH_INSERTS_DEFINITION,
   ORGANIZER_BIN_DEFINITION,
   RUGGED_BOX_DEFINITION,
+  PARAMETRIC_ENCLOSURE_DEFINITION,
   BOLT_TOOL_DEFINITION,
   L_BRACKET_DEFINITION,
   HOSE_CONNECTOR_DEFINITION,

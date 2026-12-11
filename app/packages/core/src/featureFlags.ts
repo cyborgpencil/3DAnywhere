@@ -20,7 +20,8 @@ export type FeatureFlagKey =
   | 'motionMode'
   | 'projectScreen'
   | 'storageDiagnosticsPanel'
-  | 'paramAddon';
+  | 'paramAddon'
+  | 'enclosureAdvancedOutputs';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -44,6 +45,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   projectScreen: true,
   storageDiagnosticsPanel: false,
   paramAddon: true,
+  enclosureAdvancedOutputs: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

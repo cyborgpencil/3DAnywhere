@@ -365,6 +365,9 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `param-addon\mockups\box-seal-01-desktop.png` | Desktop Rugged Box `Seal` (`None`/Flat/O-Ring/Tongue-Groove/Foam, seam-lip reuse, separate gasket body). | built (`box-windows-seal.spec.ts`) | `boxSealHelper.ts`, `ruggedBoxTargets.ts` |
 | `param-addon\mockups\box-seal-02-desktop-profiles.png` | Cross-section diagrams of Flat, O-Ring, Tongue-and-Groove, and Foam Strip seal profiles. | built (`box-windows-seal.spec.ts`) | `boxSealHelper.ts`, `caseWithInsertsPlan.ts` |
 | `param-addon\mockups\box-seal-03-inner.png` | Inner-screen (`752 × 835` at 3x) crease-safe Box Seal settings pane (`<= 350 px`, `>= 44 px` targets). | built (`box-windows-seal.spec.ts`) | `features/param-addon`, `paramAddon.css` |
+| `param-addon\mockups\parametric-enclosure-01-desktop.png` | Desktop `Parametric Enclosure` (`3D Printer 700×600×800`, actual `t`, Dado/Rabbet, French Euro 35mm doors, Acrylic glazing, 120mm fan + M20 gland, Rules/Cut List/BOM). | built (`parametric-enclosure.spec.ts`) | `features/param-addon/src/enclosure/*`, `EnclosureOutputsPanel.tsx` |
+| `param-addon\mockups\parametric-enclosure-02-cutlist-bom.png` | Desktop single-source Cut List table (`mm` & `in`, `Download CSV`), BOM Summary, Live §9.4 Validation, and Phase 2 `enclosureAdvancedOutputs` note. | built (`parametric-enclosure.spec.ts`) | `enclosureOutputs.ts`, `enclosureValidate.ts`, `EnclosureOutputsPanel.tsx` |
+| `param-addon\mockups\parametric-enclosure-03-inner.png` | Inner-screen (`752 × 835`) crease-safe `Parametric Enclosure` left pane (`<= 350 px`, `>= 44 px` targets). | built (`parametric-enclosure.spec.ts`) | `features/param-addon`, `paramAddon.css` |
 
 ## Frames to redraw
 

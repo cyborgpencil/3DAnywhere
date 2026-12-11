@@ -65,6 +65,7 @@ const VALID_GENERATORS = new Set<string>([
   'clamp',
   'track-slide',
   'clip',
+  'parametric-enclosure',
   'declarative',
 ]);
 

@@ -65,6 +65,7 @@ export type ParametricGeneratorKind =
   | 'clamp'
   | 'track-slide'
   | 'clip'
+  | 'parametric-enclosure'
   | 'declarative';
 
 export type ParametricObjectDefinition = {

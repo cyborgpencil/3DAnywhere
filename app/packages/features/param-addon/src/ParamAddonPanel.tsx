@@ -22,6 +22,8 @@ import {
 } from './definitionStorage';
 import { ParamAddonForm } from './ParamAddonForm';
 import { ParamAddonLibraryView, ParamAddonProjectInstancesView } from './ParamAddonSavedList';
+import { SHEET_PRESETS } from './enclosure/enclosureData';
+import type { SheetPresetId } from './enclosure/enclosureTypes';
 import { isAnimatableBoxDefinition } from './ruggedBoxMotionRig';
 import './paramAddon.css';
 
@@ -37,6 +39,7 @@ export type ParamAddonPanelProps = {
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
   readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
+  readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
   readonly onClose: () => void;
 };
 
@@ -196,6 +199,7 @@ function ParamAddonConfigureView(props: {
   readonly onAnimatePlan?:
     ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
+  readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
 }): ReactElement {
   const { s } = props;
   const editingInst = s.editingInstanceId
@@ -228,12 +232,25 @@ function ParamAddonConfigureView(props: {
           : undefined
       }
       onChangeField={(k, v) => {
-        s.setValues((prev) => ({ ...prev, [k]: v }));
+        s.setValues((prev) => {
+          if (
+            s.selectedDef.generator === 'parametric-enclosure' &&
+            k === 'sheetPreset' &&
+            typeof v === 'string' &&
+            v !== 'custom' &&
+            v in SHEET_PRESETS
+          ) {
+            const preset = SHEET_PRESETS[v as SheetPresetId];
+            return { ...prev, [k]: v, t: preset.actualMm };
+          }
+          return { ...prev, [k]: v };
+        });
       }}
       onApplyPreset={(presetVals) => {
         s.setValues(resolveDefinitionValues(s.selectedDef, presetVals));
       }}
       onSaveCustomDefinition={s.saveAsCustom}
+      onExportCsv={props.onExportCsv}
       onBackToLibrary={() => {
         s.setEditingInstanceId(null);
         s.setTab('library');
@@ -257,6 +274,7 @@ function ParamAddonBody(props: {
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
   readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
+  readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
 }): ReactElement {
   const { s } = props;
   if (s.tab === 'project') {
@@ -285,6 +303,7 @@ function ParamAddonBody(props: {
         onAnimateInstance={props.onAnimateInstance}
         onAnimatePlan={props.onAnimatePlan}
         onApplyPlan={props.onApplyPlan}
+        onExportCsv={props.onExportCsv}
       />
     );
   }
@@ -387,6 +406,7 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
         onApplyPlan={props.onApplyPlan}
         onRemoveInstance={props.onRemoveInstance}
         onExportJson={props.onExportJson}
+        onExportCsv={props.onExportCsv}
       />
     </div>
   );

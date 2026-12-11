@@ -61,6 +61,7 @@ describe('ParamAddonPanel', () => {
           onApplyPlan={overrides.onApplyPlan ?? onApplyPlan}
           onRemoveInstance={overrides.onRemoveInstance ?? onRemoveInstance}
           onExportJson={overrides.onExportJson}
+          onExportCsv={overrides.onExportCsv}
           onClose={overrides.onClose ?? onClose}
         />,
       );
@@ -512,5 +513,69 @@ describe('ParamAddonPanel', () => {
     const [plan] = onApplyPlan.mock.calls[0] as [ApplyParametricObjectInput, boolean];
     expect(plan.features.some((f) => f.name === 'Window Opening Cut')).toBe(true);
     expect(plan.features.some((f) => f.name.includes('O-Ring'))).toBe(true);
+  });
+
+  it('renders Parametric Enclosure Rules, Cut List CSV export, BOM, sheet preset sync, and error blocking', () => {
+    const onExportCsv = vi.fn();
+    const { onApplyPlan } = renderPanel({
+      initialDefinitionId: 'parametric-enclosure',
+      onExportCsv,
+    });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    expect(queryByTestId(rootEl, 'enclosure-outputs-panel')).toBeTruthy();
+    expect(queryByTestId(rootEl, 'enclosure-validation-panel').textContent).toContain('Door swing');
+
+    const sheetPreset = queryByTestId(rootEl, 'param-addon-field-sheetPreset') as HTMLSelectElement;
+    const tInput = queryByTestId(rootEl, 'param-addon-field-t') as HTMLInputElement;
+    expect(tInput.value).toBe('18.26');
+    act(() => {
+      sheetPreset.value = 'baltic-18';
+      sheetPreset.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(tInput.value).toBe('18');
+
+    act(() => {
+      queryByTestId(rootEl, 'enclosure-tab-cutlist').click();
+    });
+    expect(queryByTestId(rootEl, 'enclosure-cutlist-table').textContent).toContain('Left Side');
+    act(() => {
+      queryByTestId(rootEl, 'enclosure-export-csv').click();
+    });
+    expect(onExportCsv).toHaveBeenCalledTimes(1);
+    const [csvFile, csvText] = onExportCsv.mock.calls[0] as [string, string];
+    expect(csvFile).toBe('enclosure-cut-list.csv');
+    expect(csvText).toContain('L_mm,W_mm,t_mm');
+
+    act(() => {
+      queryByTestId(rootEl, 'enclosure-tab-bom').click();
+    });
+    expect(queryByTestId(rootEl, 'enclosure-bom-panel').textContent).toContain('Confirmat');
+
+    const dadoInput = queryByTestId(rootEl, 'param-addon-field-dadoDepthRatio') as HTMLInputElement;
+    const valueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    act(() => {
+      valueDesc?.set?.call(dadoInput, '0.65');
+      dadoInput.dispatchEvent(new Event('input', { bubbles: true }));
+      dadoInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(queryByTestId(rootEl, 'param-addon-validation-error').textContent).toContain(
+      'Dado depth',
+    );
+    expect((queryByTestId(rootEl, 'param-addon-generate') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-printer-cabinet').click();
+    });
+    expect((queryByTestId(rootEl, 'param-addon-generate') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-generate').click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(1);
   });
 });

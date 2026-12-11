@@ -1,0 +1,214 @@
+import { useState, type ReactElement } from 'react';
+import { isFeatureEnabled } from '@3da/core';
+import { MM_PER_INCH } from './enclosureData';
+import type { EnclosureEvaluation, ValidationIssue } from './enclosureTypes';
+
+type SubTab = 'rules' | 'cutlist' | 'bom';
+
+const r2 = (n: number): number => Math.round(n * 100) / 100;
+
+function formatCellDim(mm: number, units: 'mm' | 'in'): string {
+  const inch = (mm / MM_PER_INCH).toFixed(2);
+  return units === 'in' ? `${inch}" (${String(r2(mm))})` : `${String(r2(mm))} (${inch}")`;
+}
+
+function downloadCsvDefault(fileName: string, csvText: string): void {
+  const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
+function RulesView(props: { readonly issues: readonly ValidationIssue[] }): ReactElement {
+  if (props.issues.length === 0) {
+    return (
+      <div className="paddon-encl-ok" data-testid="enclosure-validation-panel">
+        All Section 9.4 structural and manufacturing checks passed.
+      </div>
+    );
+  }
+  return (
+    <div className="paddon-encl-rules" data-testid="enclosure-validation-panel">
+      {props.issues.map((issue, i) => (
+        <div key={`${issue.rule}-${String(i)}`} className="paddon-encl-rule-row">
+          <span className={`paddon-encl-tag paddon-encl-tag--${issue.level}`}>
+            {issue.level === 'error' ? 'ERR' : issue.level === 'warning' ? 'WARN' : 'INFO'}
+          </span>
+          <span>
+            <strong>{issue.rule}:</strong> {issue.message}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CutListView(props: {
+  readonly evaluation: EnclosureEvaluation;
+  readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
+}): ReactElement {
+  const { cutList, params, csvText } = props.evaluation;
+  return (
+    <div className="paddon-encl-cutlist" data-testid="enclosure-cutlist-table">
+      <div className="paddon-encl-table-head">
+        <span>{String(cutList.length)} panel groups (mm / in)</span>
+        <button
+          type="button"
+          className="paddon-mini-btn"
+          data-testid="enclosure-export-csv"
+          onClick={() => {
+            if (props.onExportCsv) props.onExportCsv('enclosure-cut-list.csv', csvText);
+            else downloadCsvDefault('enclosure-cut-list.csv', csvText);
+          }}
+        >
+          Download CSV
+        </button>
+      </div>
+      <div className="paddon-encl-scroll">
+        <table className="paddon-encl-table">
+          <thead>
+            <tr>
+              <th>Part</th>
+              <th>Qty</th>
+              <th>L × W</th>
+              <th>t</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cutList.map((row) => (
+              <tr key={row.id}>
+                <td>
+                  <strong>{row.name}</strong>
+                  <div className="paddon-encl-sub">{row.grain}</div>
+                </td>
+                <td>{row.qty}</td>
+                <td className="paddon-encl-num">
+                  {formatCellDim(row.lengthMm, params.units)} ×{' '}
+                  {formatCellDim(row.widthMm, params.units)}
+                </td>
+                <td className="paddon-encl-num">{String(row.thicknessMm)}</td>
+                <td>{row.joineryNotes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function BomView(props: { readonly evaluation: EnclosureEvaluation }): ReactElement {
+  const { bom } = props.evaluation;
+  const advanced = isFeatureEnabled('enclosureAdvancedOutputs');
+  return (
+    <div className="paddon-encl-bom" data-testid="enclosure-bom-panel">
+      <div className="paddon-encl-bom-stats">
+        <div>
+          <span>Sheets</span>
+          <strong>
+            {String(bom.sheetCount)} ({String(bom.wastePct)}% waste)
+          </strong>
+        </div>
+        <div>
+          <span>Total weight</span>
+          <strong>{String(bom.totalWeightKg)} kg</strong>
+        </div>
+        <div>
+          <span>Glazing</span>
+          <strong>
+            {String(bom.glazingCount)} pane(s) · {String(bom.glazingAreaM2)} m²
+          </strong>
+        </div>
+        <div>
+          <span>Caster req.</span>
+          <strong>≥ {String(bom.requiredCasterLoadKg)} kg ea</strong>
+        </div>
+      </div>
+      <div className="paddon-encl-hw">
+        {bom.hardware.map((item) => (
+          <div key={item.item} className="paddon-encl-hw-row">
+            <strong>{item.item}</strong>
+            <span>
+              {item.qtyLabel} · {item.note}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="paddon-encl-phase2">
+        {advanced
+          ? 'Advanced DXF / 2D Nesting / Assembly view enabled.'
+          : 'STL/3MF/STEP & Cut List CSV active. DXF per panel, 2D nesting & hardware editor are Phase 2 (flag: enclosureAdvancedOutputs).'}
+      </div>
+    </div>
+  );
+}
+
+/** Live Validation, Cut List (table + CSV), and BOM panel for Parametric Enclosure. */
+export function EnclosureOutputsPanel(props: {
+  readonly evaluation: EnclosureEvaluation;
+  readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
+}): ReactElement {
+  const [tab, setTab] = useState<SubTab>('rules');
+  const { issues, cutList } = props.evaluation;
+  const errCount = issues.filter((i) => i.level === 'error').length;
+  const warnCount = issues.filter((i) => i.level === 'warning').length;
+
+  return (
+    <div className="paddon-encl-wrap" data-testid="enclosure-outputs-panel">
+      <div className="paddon-encl-summary">
+        {props.evaluation.summaryLines.slice(0, 2).map((line, i) => (
+          <div key={i}>{line}</div>
+        ))}
+      </div>
+      <div className="paddon-encl-tabs" role="tablist" aria-label="Enclosure outputs">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'rules'}
+          className={`paddon-encl-tab${tab === 'rules' ? ' paddon-encl-tab--active' : ''}`}
+          data-testid="enclosure-tab-rules"
+          onClick={() => {
+            setTab('rules');
+          }}
+        >
+          Rules ({String(errCount)}E/{String(warnCount)}W)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'cutlist'}
+          className={`paddon-encl-tab${tab === 'cutlist' ? ' paddon-encl-tab--active' : ''}`}
+          data-testid="enclosure-tab-cutlist"
+          onClick={() => {
+            setTab('cutlist');
+          }}
+        >
+          Cut List ({String(cutList.length)})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'bom'}
+          className={`paddon-encl-tab${tab === 'bom' ? ' paddon-encl-tab--active' : ''}`}
+          data-testid="enclosure-tab-bom"
+          onClick={() => {
+            setTab('bom');
+          }}
+        >
+          BOM
+        </button>
+      </div>
+      {tab === 'rules' ? <RulesView issues={issues} /> : null}
+      {tab === 'cutlist' ? (
+        <CutListView evaluation={props.evaluation} onExportCsv={props.onExportCsv} />
+      ) : null}
+      {tab === 'bom' ? <BomView evaluation={props.evaluation} /> : null}
+    </div>
+  );
+}

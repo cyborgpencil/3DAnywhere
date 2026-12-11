@@ -18,6 +18,8 @@ import { buildClipPlan } from './clipPlan';
 import { buildHoseConnectorPlan } from './hoseConnectorPlan';
 import { buildLBracketPlan } from './lBracketPlan';
 import { buildOrganizerBinPlan } from './organizerBinPlan';
+import { buildParametricEnclosurePlan } from './enclosure/enclosurePlan';
+import type { EnclosureEvaluation } from './enclosure/enclosureTypes';
 import { buildRuggedBox } from './ruggedBoxPlan';
 import { buildTrackSlidesPlan } from './trackSlidesPlan';
 import { evaluateParamExpr } from './paramExpr';
@@ -30,6 +32,7 @@ export type ParametricPlanResult = {
   readonly warnings: readonly string[];
   readonly summaryLines: readonly string[];
   readonly input: ApplyParametricObjectInput | null;
+  readonly enclosure?: EnclosureEvaluation | undefined;
 };
 
 function numericVars(
@@ -198,5 +201,8 @@ export function buildParametricPlan(
   if (definition.generator === 'clamp') return buildClampsPlan(resolved, meta);
   if (definition.generator === 'track-slide') return buildTrackSlidesPlan(resolved, meta);
   if (definition.generator === 'clip') return buildClipPlan(resolved, meta);
+  if (definition.generator === 'parametric-enclosure') {
+    return buildParametricEnclosurePlan(resolved, meta);
+  }
   return buildDeclarative(definition, v, meta);
 }

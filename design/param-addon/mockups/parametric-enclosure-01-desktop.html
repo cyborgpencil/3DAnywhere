@@ -1,0 +1,105 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+.canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 68% 48%, #252a30 0%, #1b1e21 72%); }
+.rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:6px 0; gap:2px; }
+.rail.l { left:8px; } .rail.r { right:8px; }
+.btn { width:60px; height:42px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:var(--dim); }
+.btn.on { background:#2ec4c622; color:var(--tq); outline:1.5px solid var(--tq); }
+.mdd { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+.pill { position:absolute; top:10px; left:65%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:5px 14px; border-radius:12px; }
+.pill b { color:var(--tq); }
+.dialog { position:absolute; left:84px; top:10px; width:414px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 12px 32px #000b; }
+.dhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; }
+.dhead h3 { font-size:14px; font-weight:700; }
+.badge { font-size:10.5px; padding:2px 7px; border-radius:7px; background:#2ec4c620; color:var(--tq); border:1px solid #2ec4c644; font-weight:600; }
+.presets { display:flex; gap:4px; margin-bottom:7px; flex-wrap:wrap; }
+.pchip { flex:1; min-width:85px; height:26px; border-radius:7px; background:var(--bg); border:1px solid var(--line); font-size:10.5px; display:flex; align-items:center; justify-content:center; color:var(--dim); padding:0 6px; }
+.pchip.sel { border-color:var(--tq); color:var(--tq); background:#2ec4c61a; font-weight:700; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.sec { grid-column:1 / -1; font-size:10.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--tq); padding-top:2px; }
+.fld { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:4px 8px; display:flex; justify-content:space-between; align-items:center; font-size:10.5px; min-height:27px; gap:4px; }
+.fld span { color:var(--dim); } .fld b { color:var(--txt); } .fld.sel b::after { content:' ▾'; color:var(--dim); }
+.subtabs { display:flex; gap:4px; margin-top:8px; background:var(--bg); padding:3px; border-radius:8px; }
+.stab { flex:1; text-align:center; padding:4px 0; border-radius:6px; font-size:11px; color:var(--dim); font-weight:600; }
+.stab.on { background:var(--panel2); color:var(--tq); }
+.sum { margin-top:6px; background:#2ec4c614; border:1px solid #2ec4c644; border-radius:9px; padding:6px 8px; font-size:10.5px; line-height:1.4; }
+.sum b { color:var(--tq); }
+.warnpill { display:inline-block; margin-top:3px; padding:1px 6px; border-radius:5px; background:#2ec4c622; color:var(--tq); font-weight:700; font-size:10px; }
+.dbtns { display:flex; gap:8px; margin-top:8px; }
+.dbtns div { flex:1; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+.ok { background:var(--tq); color:#0d1f20; } .no { background:var(--panel2); color:var(--txt); }
+.timeline { position:absolute; left:8px; right:8px; bottom:6px; height:38px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; font-size:11.5px; color:var(--dim); }
+.tchips { display:flex; align-items:center; gap:6px; }
+.chip { background:var(--panel2); border:1px solid var(--tq); color:var(--txt); padding:4px 10px; border-radius:8px; font-weight:600; }
+.rbar { width:3px; height:22px; background:var(--or); border-radius:2px; }
+.fbtn { background:var(--panel2); border:1px solid var(--line); color:var(--txt); padding:4px 12px; border-radius:8px; font-weight:600; }
+.cube { position:absolute; right:86px; bottom:58px; width:78px; height:78px; background:#262a2edd; border:1px solid var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--dim); }
+.callout { position:absolute; background:#262a2ef0; border:1px solid #2ec4c666; border-radius:10px; padding:6px 10px; font-size:11px; line-height:1.35; box-shadow:0 6px 18px #0009; }
+.callout b { color:var(--tq); }
+</style></head>
+<body>
+  <div class="canvas"></div>
+  <div class="pill"><b>Part 1</b> · Parametric Objects · Parametric Enclosure</div>
+  <div class="rail l"><div class="mdd">Part ▾</div><div class="btn">Extrude</div><div class="btn">Revolve</div><div class="btn">Fillet</div><div class="btn">Hole</div><div class="btn">Bool</div><div class="btn">Bridge</div><div class="btn on">More</div></div>
+  <div class="rail r"><div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Lay flat</div><div class="btn">Export</div><div class="btn">Settings</div></div>
+  <div class="dialog">
+    <div class="dhead"><h3>Parametric Enclosure</h3><span class="badge">mm + in · Pure Panel[]</span></div>
+    <div class="presets"><div class="pchip sel">Printer 700×600×800</div><div class="pchip">+ Drawer Base</div><div class="pchip">CNC Tab-Slot</div></div>
+    <div class="grid">
+      <div class="sec">Dimensions &amp; Sheet Thickness (t)</div>
+      <div class="fld sel"><span>Units / Mode</span><b>mm · Outside</b></div>
+      <div class="fld"><span>W × D × H</span><b>700×600×800</b></div>
+      <div class="fld sel"><span>Sheet preset</span><b>23/32" Ply</b></div>
+      <div class="fld"><span>Actual t (mm)</span><b>18.26 (0.719")</b></div>
+      <div class="sec">Joinery, Back &amp; Doors</div>
+      <div class="fld sel"><span>Carcass joinery</span><b>Dado (33%)</b></div>
+      <div class="fld sel"><span>Back panel</span><b>Rabbet 5.6 mm</b></div>
+      <div class="fld sel"><span>Door style</span><b>French Full</b></div>
+      <div class="fld"><span>Euro 35 mm cups</span><b>2/leaf (A=16)</b></div>
+      <div class="sec">Glazing, Vents &amp; Pass-Throughs</div>
+      <div class="fld sel"><span>Window (door)</span><b>Acrylic 4.8 mm</b></div>
+      <div class="fld"><span>Thermal clear</span><b>2.0 mm (bite 12)</b></div>
+      <div class="fld sel"><span>Active fan</span><b>120 mm (105 c-c)</b></div>
+      <div class="fld sel"><span>Cable gland</span><b>M20 (20.1 mm)</b></div>
+    </div>
+    <div class="subtabs"><div class="stab on">Rules (0 err · 1 warn)</div><div class="stab">Cut List (9)</div><div class="stab">BOM &amp; Weight</div></div>
+    <div class="sum">
+      <b>Outside:</b> 700×600×800 mm (27.6×23.6×31.5 in) · <b>2 sheets</b> (21% waste) · <b>33.4 kg</b><br/>
+      <span class="warnpill">WARN · M20 gland thread &lt; 18.3 mm wall (counterbore)</span>
+    </div>
+    <div class="dbtns"><div class="no">Save Def</div><div class="ok">Generate Enclosure</div></div>
+  </div>
+  <svg style="position:absolute;left:515px;top:68px;width:680px;height:575px;" viewBox="0 0 680 575">
+    <!-- Isometric Enclosure Carcass -->
+    <polygon points="180,120 490,70 595,125 285,175" fill="#3a444e" stroke="#2ec4c6" stroke-width="2"/>
+    <polygon points="180,120 285,175 285,485 180,430" fill="#2c343c" stroke="#2ec4c6" stroke-width="2"/>
+    <polygon points="490,70 595,125 595,435 490,380" fill="#242b32" stroke="#667380" stroke-width="1.5"/>
+    <!-- Back panel cutout highlights (120mm fan + M20 gland) -->
+    <circle cx="542" cy="185" r="34" fill="#1b1e21" stroke="#ff8a3d" stroke-width="2"/>
+    <circle cx="517" cy="160" r="2.5" fill="#ff8a3d"/><circle cx="567" cy="160" r="2.5" fill="#ff8a3d"/>
+    <circle cx="517" cy="210" r="2.5" fill="#ff8a3d"/><circle cx="567" cy="210" r="2.5" fill="#ff8a3d"/>
+    <circle cx="542" cy="330" r="9" fill="#1b1e21" stroke="#ff8a3d" stroke-width="2"/>
+    <!-- French Door Left & Right Leaves -->
+    <polygon points="287,178 438,153 438,463 287,488" fill="#46525d" stroke="#2ec4c6" stroke-width="2.2"/>
+    <polygon points="442,152 593,127 593,437 442,462" fill="#414c56" stroke="#2ec4c6" stroke-width="2.2"/>
+    <!-- Acrylic Windows -->
+    <polygon points="315,212 410,196 410,416 315,432" fill="#2ec4c626" stroke="#2ec4c6" stroke-width="1.8"/>
+    <polygon points="470,186 565,170 565,390 470,406" fill="#2ec4c626" stroke="#2ec4c6" stroke-width="1.8"/>
+    <!-- Euro 35mm Hinge Cups (dashed inner bores) -->
+    <circle cx="299" cy="222" r="9" fill="none" stroke="#ff8a3d" stroke-width="1.8" stroke-dasharray="3 2"/>
+    <circle cx="299" cy="442" r="9" fill="none" stroke="#ff8a3d" stroke-width="1.8" stroke-dasharray="3 2"/>
+    <circle cx="581" cy="175" r="9" fill="none" stroke="#ff8a3d" stroke-width="1.8" stroke-dasharray="3 2"/>
+    <circle cx="581" cy="395" r="9" fill="none" stroke="#ff8a3d" stroke-width="1.8" stroke-dasharray="3 2"/>
+  </svg>
+  <div class="callout" style="left:535px;top:92px;"><b>Dado Top/Bottom</b> (d = 6.0 mm, t/3) + <b>Rabbet Back</b></div>
+  <div class="callout" style="left:525px;top:518px;"><b>French Full-Overlay Doors</b> · 35 mm Blum Cups (C = 5 mm, A = 16 mm)</div>
+  <div class="callout" style="left:1025px;top:110px;"><b>120 mm Fan</b> (105 mm c-c)<br/>+ <b>M20 Gland</b> (rear/top)</div>
+  <div class="timeline">
+    <div class="tchips"><div class="chip">Enclosure (14)</div><div class="rbar"></div><div style="color:var(--txt)">7 bodies · t = 18.26 mm</div></div>
+    <div class="fbtn">Files</div>
+  </div>
+  <div class="cube">ISO / FRONT</div>
+</body></html>

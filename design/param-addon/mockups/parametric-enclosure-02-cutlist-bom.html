@@ -1,0 +1,73 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; --err:#ff5e5e; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+.canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 68% 48%, #252a30 0%, #1b1e21 72%); }
+.rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:6px 0; gap:2px; }
+.rail.l { left:8px; } .rail.r { right:8px; }
+.btn { width:60px; height:42px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:var(--dim); }
+.btn.on { background:#2ec4c622; color:var(--tq); outline:1.5px solid var(--tq); }
+.mdd { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+.sheet { position:absolute; left:84px; right:84px; top:12px; bottom:54px; display:grid; grid-template-columns:1.35fr 1fr; gap:12px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px; box-shadow:0 12px 32px #000b; display:flex; flex-direction:column; gap:10px; }
+.chead { display:flex; justify-content:space-between; align-items:center; }
+.chead h3 { font-size:14.5px; font-weight:700; }
+.cbtn { background:var(--tq); color:#0d1f20; font-weight:700; font-size:11.5px; padding:6px 12px; border-radius:8px; }
+table { width:100%; border-collapse:collapse; font-size:11.5px; }
+th { text-align:left; color:var(--tq); font-size:10.5px; text-transform:uppercase; letter-spacing:0.04em; border-bottom:1px solid var(--line); padding:6px 6px; }
+td { padding:7px 6px; border-bottom:1px solid #3a404666; }
+.dim { font-variant-numeric:tabular-nums; font-weight:600; }
+.sub { color:var(--dim); font-size:10.5px; }
+.bomgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.bstat { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+.bstat span { display:block; font-size:10.5px; color:var(--dim); }
+.bstat b { font-size:13px; color:var(--tq); }
+.hwlist { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:11.5px; line-height:1.55; }
+.vrow { background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:7px 9px; font-size:11px; display:flex; gap:8px; align-items:flex-start; }
+.tag { font-size:9.5px; font-weight:800; padding:2px 6px; border-radius:5px; flex-shrink:0; }
+.tag.err { background:#ff5e5e26; color:var(--err); border:1px solid #ff5e5e55; }
+.tag.wrn { background:#ff8a3d24; color:var(--or); border:1px solid #ff8a3d55; }
+.tag.inf { background:#2ec4c620; color:var(--tq); border:1px solid #2ec4c655; }
+.p2note { margin-top:auto; font-size:10.5px; color:var(--dim); background:#1b1e21aa; border:1px dashed var(--line); padding:7px 9px; border-radius:9px; }
+.timeline { position:absolute; left:8px; right:8px; bottom:6px; height:38px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; font-size:11.5px; color:var(--dim); }
+.fbtn { background:var(--panel2); border:1px solid var(--line); color:var(--txt); padding:4px 12px; border-radius:8px; font-weight:600; }
+</style></head>
+<body>
+  <div class="canvas"></div>
+  <div class="rail l"><div class="mdd">Part ▾</div><div class="btn">Extrude</div><div class="btn">Revolve</div><div class="btn">Fillet</div><div class="btn">Hole</div><div class="btn">Bool</div><div class="btn">Bridge</div><div class="btn on">More</div></div>
+  <div class="rail r"><div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div><div class="btn">Lay flat</div><div class="btn">Export</div><div class="btn">Settings</div></div>
+  <div class="sheet">
+    <div class="card">
+      <div class="chead"><h3>Cut List — Single Source (mm &amp; in)</h3><div class="cbtn">Download CSV</div></div>
+      <table>
+        <thead><tr><th>Part</th><th>Qty</th><th>L × W (mm / in)</th><th>t</th><th>Grain / Notes</th></tr></thead>
+        <tbody>
+          <tr><td><b>Side Panel</b></td><td>2</td><td class="dim">800.0 × 600.0<div class="sub">31.50 × 23.62 in</div></td><td>18.3</td><td>Length · Dado 6.0×18.3, Back rabbet</td></tr>
+          <tr><td><b>Top / Bottom</b></td><td>2</td><td class="dim">675.5 × 600.0<div class="sub">26.59 × 23.62 in</div></td><td>18.3</td><td>Length · Dado housed, Fan/Gland</td></tr>
+          <tr><td><b>Back Panel</b></td><td>1</td><td class="dim">780.5 × 680.5<div class="sub">30.73 × 26.79 in</div></td><td>5.6</td><td>Length · Rabbet 9.1 mm, 0.5 clear</td></tr>
+          <tr><td><b>French Door Leaf</b></td><td>2</td><td class="dim">795.4 × 346.2<div class="sub">31.31 × 13.63 in</div></td><td>18.3</td><td>Length · 2× 35 mm cups, Window rabbet</td></tr>
+          <tr><td><b>Acrylic Window</b></td><td>2</td><td class="dim">424.0 × 224.0<div class="sub">16.69 × 8.82 in</div></td><td>4.8</td><td>Free · 12 mm bite, +2.0 mm thermal</td></tr>
+          <tr><td><b>Base Side (opt)</b></td><td>2</td><td class="dim">600.0 × 350.0<div class="sub">23.62 × 13.78 in</div></td><td>18.3</td><td>Length · Drawer opening − 25.4 mm</td></tr>
+        </tbody>
+      </table>
+      <div class="p2note"><b>Phase 2 outputs (flag: enclosureAdvancedOutputs = false):</b> Per-panel DXF (`CUT_OUTER`/`CUT_INNER`), 2D MaxRects sheet nesting, Exploded assembly view, and Hardware library editor. STL / 3MF / STEP + Cut List CSV active now.</div>
+    </div>
+    <div class="card">
+      <div class="chead"><h3>BOM &amp; Live Validation (§9.4–9.5)</h3><span class="sub">Blum CLIP-top · Confirmats</span></div>
+      <div class="bomgrid">
+        <div class="bstat"><span>Sheet Goods (4×8 ft)</span><b>2 sheets · 21% waste</b></div>
+        <div class="bstat"><span>Total Weight &amp; Casters</span><b>33.4 kg · ≥15 kg/ea</b></div>
+        <div class="bstat"><span>Glazing (Acrylic 4.8 mm)</span><b>0.19 m² · 2 panes</b></div>
+        <div class="bstat"><span>Door Gasket (30% comp)</span><b>6.9 m (off by default)</b></div>
+      </div>
+      <div class="hwlist">
+        <b>Hardware BOM:</b> 4× Euro 35 mm hinges + 4× mounting plates · 24× Confirmats 7×50 mm · 2× Magnetic catches · 1× 120 mm fan screws (4× M4×49 mm) · 1× M20 cable gland + locknut · 18× Retainer screws
+      </div>
+      <div class="vrow"><span class="tag err">ERR</span><span><b>Slot vs bit:</b> When CNC Tab-Slot is chosen, slot width must exceed bitDia + 0.5 mm (blocks Generate).</span></div>
+      <div class="vrow"><span class="tag wrn">WARN</span><span><b>Gland wall:</b> M20 thread (10 mm) is shorter than t = 18.3 mm; counterbore outside or use thin plate.</span></div>
+      <div class="vrow"><span class="tag inf">INFO</span><span><b>Door swing:</b> Front swing clearance needs ≥ 346 mm per French leaf.</span></div>
+    </div>
+  </div>
+  <div class="timeline"><div><b>Enclosure (14)</b> · Cut List &amp; BOM preview synced from pure Panel[] model</div><div class="fbtn">Files</div></div>
+</body></html>

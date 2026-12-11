@@ -126,6 +126,7 @@ export function formatGroupShortLabel(name: string): string {
   if (/clamp/i.test(trimmed)) return 'Clamp';
   if (/track/i.test(trimmed)) return 'Track';
   if (/clip/i.test(trimmed)) return 'Clip';
+  if (/parametric\s+enclosure/i.test(trimmed)) return 'Encl';
   const firstWord = trimmed.split(/\s+/)[0] ?? trimmed;
   return firstWord.length <= 8 ? firstWord : `${firstWord.slice(0, 7)}…`;
 }

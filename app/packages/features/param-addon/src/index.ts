@@ -9,6 +9,7 @@ export {
   HOSE_CONNECTOR_DEFINITION,
   L_BRACKET_DEFINITION,
   ORGANIZER_BIN_DEFINITION,
+  PARAMETRIC_ENCLOSURE_DEFINITION,
   RUGGED_BOX_DEFINITION,
   TRACK_SLIDES_DEFINITION,
   resolveDefinitionValues,
@@ -51,6 +52,7 @@ export { buildLBracketPlan } from './lBracketPlan';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
 export { buildTrackSlidesPlan } from './trackSlidesPlan';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
+export { evaluateParametricEnclosure } from './enclosure/enclosurePlan';
 export { buildRuggedBox, readRuggedDims, screwDims } from './ruggedBoxPlan';
 export { buildRuggedBoxMotionRig, isAnimatableBoxDefinition } from './ruggedBoxMotionRig';
 export {

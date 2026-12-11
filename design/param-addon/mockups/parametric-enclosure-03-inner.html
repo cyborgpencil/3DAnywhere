@@ -1,0 +1,48 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><style>
+:root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:752px; height:835px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+.crease { position:absolute; left:376px; top:0; bottom:0; width:1px; border-left:1px dashed #ffffff33; pointer-events:none; }
+.pane { position:absolute; left:10px; top:12px; width:350px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 10px 28px #000a; }
+.hdr { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.hdr h3 { font-size:14.5px; font-weight:700; }
+.tbtn { min-height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:600; background:var(--panel2); border:1px solid var(--line); padding:0 12px; }
+.tbtn.pri { background:var(--tq); color:#0d1f20; border-color:transparent; font-weight:700; }
+.segs { display:flex; gap:6px; margin-bottom:8px; } .segs .tbtn { flex:1; font-size:11.5px; } .segs .sel { border-color:var(--tq); color:var(--tq); background:#2ec4c61a; }
+.sec { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--tq); margin:4px 0 6px; }
+.fld { min-height:44px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:0 12px; margin-bottom:6px; display:flex; align-items:center; justify-content:space-between; font-size:12px; }
+.fld span { color:var(--dim); } .fld b { color:var(--txt); }
+.sum { margin:6px 0 8px; background:#2ec4c614; border:1px solid #2ec4c644; border-radius:10px; padding:8px 10px; font-size:11.5px; line-height:1.4; }
+.acts { display:flex; gap:8px; } .acts .tbtn { flex:1; }
+.preview { position:absolute; right:14px; top:90px; width:348px; height:600px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.badge { font-size:11.5px; background:#262a2ef0; border:1px solid #2ec4c655; color:var(--tq); padding:6px 12px; border-radius:10px; margin-top:12px; text-align:center; }
+</style></head>
+<body>
+  <div class="crease"></div>
+  <div class="pane">
+    <div class="hdr"><h3>Parametric Enclosure</h3><div class="tbtn" style="min-width:44px">×</div></div>
+    <div class="segs"><div class="tbtn sel">Printer Box</div><div class="tbtn">+ Base</div><div class="tbtn">CNC Tab</div></div>
+    <div class="sec">Sheet &amp; Dimensions (mm + in)</div>
+    <div class="fld"><span>Units / Mode</span><b>mm · Outside ▾</b></div>
+    <div class="fld"><span>W × D × H</span><b>700 × 600 × 800</b></div>
+    <div class="fld"><span>Sheet preset</span><b>23/32" Ply ▾</b></div>
+    <div class="fld"><span>Actual t (caliper)</span><b>18.26 mm</b></div>
+    <div class="fld"><span>Joinery / Back</span><b>Dado · Rabbet ▾</b></div>
+    <div class="fld"><span>Doors / Hinge</span><b>French · Euro 35 ▾</b></div>
+    <div class="segs"><div class="tbtn sel">Rules (1W)</div><div class="tbtn">Cut List</div><div class="tbtn">BOM</div></div>
+    <div class="sum"><b>2 sheets</b> · 33.4 kg · Crease-safe ≤ 350 px · Targets ≥ 44 px</div>
+    <div class="acts"><div class="tbtn">CSV</div><div class="tbtn pri">Generate</div></div>
+  </div>
+  <div class="preview">
+    <svg width="320" height="390" viewBox="0 0 320 390">
+      <polygon points="45,75 215,40 280,75 110,110" fill="#3a444e" stroke="#2ec4c6" stroke-width="2.5"/>
+      <polygon points="45,75 110,110 110,320 45,285" fill="#2c343c" stroke="#2ec4c6" stroke-width="2.5"/>
+      <polygon points="112,112 195,95 195,305 112,322" fill="#46525d" stroke="#2ec4c6" stroke-width="2.5"/>
+      <polygon points="198,94 279,77 279,287 198,304" fill="#414c56" stroke="#2ec4c6" stroke-width="2.5"/>
+      <polygon points="128,136 180,126 180,275 128,285" fill="#2ec4c626" stroke="#2ec4c6" stroke-width="2"/>
+      <polygon points="214,118 264,108 264,257 214,267" fill="#2ec4c626" stroke="#2ec4c6" stroke-width="2"/>
+    </svg>
+    <div class="badge">Parametric Enclosure · Crease clear (x ≤ 360 px)</div>
+  </div>
+</body></html>
