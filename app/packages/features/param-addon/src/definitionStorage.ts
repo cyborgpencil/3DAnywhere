@@ -65,6 +65,7 @@ function validateDefinitionCandidate(raw: unknown): ParametricObjectDefinition |
     gen !== 'case-with-inserts' &&
     gen !== 'organizer-bin' &&
     gen !== 'rugged-box' &&
+    gen !== 'bolt' &&
     gen !== 'declarative'
   ) {
     return null;

@@ -2,16 +2,28 @@ import { useState, type ReactElement } from 'react';
 import type { ParamFieldSpec, ParametricObjectDefinition, ParametricValues } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
 
-function isFieldDisabled(
-  field: ParamFieldSpec,
+function matchesDisabledRule(
+  rule: NonNullable<ParamFieldSpec['disabledWhen']>,
   values: Readonly<Record<string, number | string | boolean>>,
 ): boolean {
-  const rule = field.disabledWhen;
-  if (!rule) return false;
   const dep = values[rule.key];
   if (rule.equals !== undefined && dep === rule.equals) return true;
   if (rule.notEquals !== undefined && dep !== rule.notEquals) return true;
   return false;
+}
+
+function resolveDisabledReason(
+  field: ParamFieldSpec,
+  values: Readonly<Record<string, number | string | boolean>>,
+): string | undefined {
+  if (field.disabledWhen && matchesDisabledRule(field.disabledWhen, values)) {
+    return field.disabledWhen.reason;
+  }
+  if (field.disabledWhenAny) {
+    const matched = field.disabledWhenAny.find((rule) => matchesDisabledRule(rule, values));
+    if (matched) return matched.reason;
+  }
+  return undefined;
 }
 
 function ParamAddonFieldControl(props: {
@@ -93,7 +105,8 @@ function ParamAddonFieldsGrid(props: {
       {props.fields.map((field) => {
         const showSection = field.section !== undefined && field.section !== prevSection;
         if (field.section !== undefined) prevSection = field.section;
-        const disabled = isFieldDisabled(field, props.values);
+        const disabledReason = resolveDisabledReason(field, props.values);
+        const disabled = disabledReason !== undefined;
         return (
           <div key={field.key} className="paddon-field-wrap">
             {showSection ? <div className="paddon-section-title">{field.section}</div> : null}
@@ -101,7 +114,7 @@ function ParamAddonFieldsGrid(props: {
               field={field}
               val={props.values[field.key] ?? field.defaultValue}
               disabled={disabled}
-              title={disabled ? field.disabledWhen?.reason : field.helpText}
+              title={disabledReason ?? field.helpText}
               onChangeField={props.onChangeField}
             />
           </div>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type {
   ApplyParametricObjectInput,
   NodeId,
@@ -27,6 +27,7 @@ import './paramAddon.css';
 export type ParamAddonPanelProps = {
   readonly componentId: NodeId;
   readonly instances: readonly ParametricObjectInstance[];
+  readonly initialDefinitionId?: string | null | undefined;
   readonly busy?: boolean | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
@@ -84,7 +85,26 @@ function ParamAddonTabsBar(props: {
   );
 }
 
-function useParamAddonState(componentId: NodeId) {
+function createCustomDefinitionFromValues(
+  baseDef: ParametricObjectDefinition,
+  name: string,
+  values: Readonly<Record<string, number | string | boolean>>,
+): ParametricObjectDefinition {
+  const customId = `custom-${baseDef.id}-${String(Date.now())}`;
+  return {
+    ...baseDef,
+    id: customId,
+    name,
+    category: 'Custom',
+    builtin: false,
+    fields: baseDef.fields.map((f) => ({
+      ...f,
+      defaultValue: values[f.key] ?? f.defaultValue,
+    })),
+  };
+}
+
+function useParamAddonState(componentId: NodeId, initialDefinitionId?: string | null) {
   const [savedDefs, setSavedDefs] = useState<readonly ParametricObjectDefinition[]>(() =>
     loadSavedDefinitions(),
   );
@@ -92,16 +112,31 @@ function useParamAddonState(componentId: NodeId) {
     () => [...BUILTIN_PARAMETRIC_DEFINITIONS, ...savedDefs],
     [savedDefs],
   );
-  const [tab, setTab] = useState<PanelTab>('library');
-  const [selectedDefId, setSelectedDefId] = useState<string>(CASE_WITH_INSERTS_DEFINITION.id);
+  const startDef = initialDefinitionId
+    ? allDefinitions.find((d) => d.id === initialDefinitionId)
+    : undefined;
+  const [tab, setTab] = useState<PanelTab>(startDef ? 'configure' : 'library');
+  const [selectedDefId, setSelectedDefId] = useState<string>(
+    startDef?.id ?? CASE_WITH_INSERTS_DEFINITION.id,
+  );
   const [editingInstanceId, setEditingInstanceId] = useState<NodeId | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
   const selectedDef =
     allDefinitions.find((d) => d.id === selectedDefId) ?? CASE_WITH_INSERTS_DEFINITION;
   const [values, setValues] = useState<Record<string, number | string | boolean>>(() =>
-    resolveDefinitionValues(selectedDef),
+    resolveDefinitionValues(startDef ?? selectedDef),
   );
+
+  useEffect(() => {
+    if (!initialDefinitionId) return;
+    const target = allDefinitions.find((d) => d.id === initialDefinitionId);
+    if (!target) return;
+    setSelectedDefId(target.id);
+    setValues(resolveDefinitionValues(target));
+    setEditingInstanceId(null);
+    setTab('configure');
+  }, [allDefinitions, initialDefinitionId]);
 
   const openConfigure = (defId: string, overrideValues?: ParametricValues, instanceId?: NodeId) => {
     const target = allDefinitions.find((d) => d.id === defId) ?? CASE_WITH_INSERTS_DEFINITION;
@@ -121,21 +156,9 @@ function useParamAddonState(componentId: NodeId) {
   );
 
   const saveAsCustom = (name: string) => {
-    const customId = `custom-${selectedDef.id}-${String(Date.now())}`;
-    const customFields = selectedDef.fields.map((f) => ({
-      ...f,
-      defaultValue: values[f.key] ?? f.defaultValue,
-    }));
-    const customDef: ParametricObjectDefinition = {
-      ...selectedDef,
-      id: customId,
-      name,
-      category: 'Custom',
-      builtin: false,
-      fields: customFields,
-    };
+    const customDef = createCustomDefinitionFromValues(selectedDef, name, values);
     setSavedDefs(saveCustomDefinition(customDef));
-    setSelectedDefId(customId);
+    setSelectedDefId(customDef.id);
   };
 
   return {
@@ -244,7 +267,7 @@ function ParamAddonBody(props: {
 export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(panelRef);
-  const s = useParamAddonState(props.componentId);
+  const s = useParamAddonState(props.componentId, props.initialDefinitionId);
 
   return (
     <div

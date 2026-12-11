@@ -322,7 +322,10 @@ export function buildControllerExtraFlags(deps: {
     readonly machineExport: { readonly open: boolean };
     readonly trace: { readonly open: boolean };
     readonly construct: { readonly panelChrome: ReactNode };
-    readonly paramAddon: Pick<ParamAddonSession, 'open' | 'panelChrome' | 'partMoreItem'>;
+    readonly paramAddon: Pick<
+      ParamAddonSession,
+      'open' | 'panelChrome' | 'partMoreItem' | 'boltToolMoreItem'
+    >;
     readonly solidTools: {
       readonly panelChrome: ReactNode;
       readonly open: boolean;
@@ -361,9 +364,11 @@ export function buildControllerExtraFlags(deps: {
     ),
     solidToolsChrome: ws.solidTools.panelChrome,
     solidToolsOpen: ws.solidTools.open,
-    partMoreItems: ws.paramAddon.partMoreItem
-      ? [...ws.solidTools.partMoreItems, ws.paramAddon.partMoreItem]
-      : ws.solidTools.partMoreItems,
+    partMoreItems: [
+      ...ws.solidTools.partMoreItems,
+      ...(ws.paramAddon.partMoreItem ? [ws.paramAddon.partMoreItem] : []),
+      ...(ws.paramAddon.boltToolMoreItem ? [ws.paramAddon.boltToolMoreItem] : []),
+    ],
     paintRadiusPx: ui.paintRadiusPx,
     newSketchPick:
       ui.openMenu === 'new-sketch'

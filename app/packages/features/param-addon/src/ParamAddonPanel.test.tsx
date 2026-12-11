@@ -54,6 +54,7 @@ describe('ParamAddonPanel', () => {
         <ParamAddonPanel
           componentId="comp-1"
           instances={overrides.instances ?? []}
+          initialDefinitionId={overrides.initialDefinitionId}
           onApplyPlan={overrides.onApplyPlan ?? onApplyPlan}
           onRemoveInstance={overrides.onRemoveInstance ?? onRemoveInstance}
           onExportJson={overrides.onExportJson}
@@ -255,5 +256,57 @@ describe('ParamAddonPanel', () => {
     expect((queryByTestId(rootEl, 'param-addon-generate') as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it('opens directly into Bolt Tool configure form and enforces Metric/SAE and Standard/Custom rules', () => {
+    const { onApplyPlan } = renderPanel({ initialDefinitionId: 'bolt-tool' });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    expect(queryByTestId(rootEl, 'param-addon-back-library')).toBeTruthy();
+    expect(rootEl.textContent).toContain('Bolt Tool (Metric & SAE)');
+
+    const metricSize = queryByTestId(rootEl, 'param-addon-field-metricSize') as HTMLSelectElement;
+    const saeSize = queryByTestId(rootEl, 'param-addon-field-saeSize') as HTMLSelectElement;
+    const metricLength = queryByTestId(
+      rootEl,
+      'param-addon-field-metricLength',
+    ) as HTMLSelectElement;
+    const saeLength = queryByTestId(rootEl, 'param-addon-field-saeLength') as HTMLSelectElement;
+    const customLen = queryByTestId(rootEl, 'param-addon-field-customLengthMm') as HTMLInputElement;
+
+    expect(metricSize.disabled).toBe(false);
+    expect(saeSize.disabled).toBe(true);
+    expect(metricLength.disabled).toBe(false);
+    expect(saeLength.disabled).toBe(true);
+    expect(customLen.disabled).toBe(true);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-sae-14-hex').click();
+    });
+    expect(metricSize.disabled).toBe(true);
+    expect(saeSize.disabled).toBe(false);
+    expect(metricLength.disabled).toBe(true);
+    expect(saeLength.disabled).toBe(false);
+    expect(queryByTestId(rootEl, 'param-addon-summary').textContent).toContain('ASME B18.2.1');
+
+    const lengthMode = queryByTestId(rootEl, 'param-addon-field-lengthMode') as HTMLSelectElement;
+    act(() => {
+      lengthMode.value = 'custom';
+      lengthMode.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(saeLength.disabled).toBe(true);
+    expect(customLen.disabled).toBe(false);
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-preset-m6-hex-nut').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-generate').click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(1);
+    const [plan] = onApplyPlan.mock.calls[0] as [ApplyParametricObjectInput, boolean];
+    expect(plan.definitionId).toBe('bolt-tool');
+    expect(plan.features.some((f) => f.name === 'Hex Nut')).toBe(true);
   });
 });

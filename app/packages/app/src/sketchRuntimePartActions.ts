@@ -39,6 +39,7 @@ export type PartToolActionDeps = {
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
   readonly onParamAddonTap?: (() => void) | undefined;
+  readonly onBoltToolTap?: (() => void) | undefined;
   readonly dismissBlockedMoveFix?: (() => void) | undefined;
 };
 
@@ -89,6 +90,7 @@ export function handlePartToolAction(deps: PartToolActionDeps, action: AppAction
   if (action === 'tool.addAxis') return runTap(true, deps.onOpenAddAxis);
   if (action === 'tool.addPoint') return runTap(true, deps.onOpenAddPoint);
   if (action === 'tool.paramAddon') return runTap(true, deps.onParamAddonTap);
+  if (action === 'tool.boltTool') return runTap(true, deps.onBoltToolTap);
   return handleExtraSolidPartAction(deps, action);
 }
 

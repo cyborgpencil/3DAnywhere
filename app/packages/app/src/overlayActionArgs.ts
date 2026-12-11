@@ -216,6 +216,7 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
     paramAddonOpen: input.paramAddonOpen,
     cancelParamAddon: input.cancelParamAddon,
     onParamAddonTap: input.onParamAddonTap,
+    onBoltToolTap: input.onBoltToolTap,
     ...imageOverlayCommandProps(input),
     onMeasure: () => {
       if (input.isPartMode) {
@@ -298,6 +299,7 @@ type OverlayActionInput = {
   readonly paramAddonOpen?: boolean | undefined;
   readonly cancelParamAddon?: (() => boolean) | undefined;
   readonly onParamAddonTap?: (() => void) | undefined;
+  readonly onBoltToolTap?: (() => void) | undefined;
 };
 
 function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext {

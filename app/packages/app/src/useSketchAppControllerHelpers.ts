@@ -105,6 +105,10 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
         uiState.setOpenMenu('none');
         deps.paramAddon.openPanel();
       },
+      onBoltToolTap: () => {
+        uiState.setOpenMenu('none');
+        deps.paramAddon.openBoltTool();
+      },
     }),
   );
   return { ...uiState, pad, handlers, backNav, aux, partMeasure };

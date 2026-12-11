@@ -8,7 +8,10 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { RailFlyoutItem } from '@3da/ui';
-import { PARAM_ADDON_MANIFEST } from '../../../features/param-addon/src/manifest';
+import {
+  BOLT_TOOL_MANIFEST,
+  PARAM_ADDON_MANIFEST,
+} from '../../../features/param-addon/src/manifest';
 import type { AppRuntime } from '../runtime';
 
 const LazyParamAddonPanel = lazy(() =>
@@ -16,6 +19,37 @@ const LazyParamAddonPanel = lazy(() =>
     default: m.ParamAddonPanel,
   })),
 );
+
+function buildAddonFlyoutItems(
+  enabled: boolean,
+  open: boolean,
+  initialDefId: string | null,
+  openPanel: () => void,
+  openBoltTool: () => void,
+): {
+  readonly partMoreItem: RailFlyoutItem | null;
+  readonly boltToolMoreItem: RailFlyoutItem | null;
+} {
+  if (!enabled) return { partMoreItem: null, boltToolMoreItem: null };
+  return {
+    partMoreItem: {
+      id: PARAM_ADDON_MANIFEST.partMoreId,
+      label: PARAM_ADDON_MANIFEST.label,
+      icon: 'pattern',
+      testId: PARAM_ADDON_MANIFEST.partMoreTestId,
+      active: open && initialDefId === null,
+      onChoose: openPanel,
+    },
+    boltToolMoreItem: {
+      id: BOLT_TOOL_MANIFEST.partMoreId,
+      label: BOLT_TOOL_MANIFEST.label,
+      icon: 'hole',
+      testId: BOLT_TOOL_MANIFEST.partMoreTestId,
+      active: open && initialDefId === BOLT_TOOL_MANIFEST.definitionId,
+      onChoose: openBoltTool,
+    },
+  };
+}
 
 /** Lazy controller session + Part `More` descriptor for Parametric Objects Addon. */
 export function useParamAddonSession(deps: {
@@ -25,29 +59,36 @@ export function useParamAddonSession(deps: {
 }) {
   const { runtime, doc, showToast } = deps;
   const [open, setOpen] = useState(false);
+  const [initialDefId, setInitialDefId] = useState<string | null>(null);
 
-  const openPanel = useCallback(() => {
+  const openPanel = useCallback((definitionId?: string) => {
     if (!isFeatureEnabled('paramAddon')) return;
+    setInitialDefId(definitionId ?? null);
     setOpen(true);
   }, []);
 
+  const openBoltTool = useCallback(() => {
+    openPanel(BOLT_TOOL_MANIFEST.definitionId);
+  }, [openPanel]);
+
   const closePanel = useCallback(() => {
     setOpen(false);
+    setInitialDefId(null);
   }, []);
 
   const cancel = useCallback((): boolean => {
     if (!open) return false;
-    setOpen(false);
+    closePanel();
     return true;
-  }, [open]);
+  }, [closePanel, open]);
 
   const onApplyPlan = useCallback(
     (plan: ApplyParametricObjectInput, isEdit: boolean) => {
       runtime.store.dispatch(applyParametricObjectCommand(plan));
-      setOpen(false);
+      closePanel();
       showToast(isEdit ? `Updated ${plan.name}` : `Generated ${plan.name}`);
     },
-    [runtime, showToast],
+    [closePanel, runtime, showToast],
   );
 
   const onRemoveInstance = useCallback(
@@ -59,17 +100,19 @@ export function useParamAddonSession(deps: {
   );
 
   const enabled = isFeatureEnabled('paramAddon');
-  const partMoreItem: RailFlyoutItem | null = useMemo(() => {
-    if (!enabled) return null;
-    return {
-      id: PARAM_ADDON_MANIFEST.partMoreId,
-      label: PARAM_ADDON_MANIFEST.label,
-      icon: 'pattern',
-      testId: PARAM_ADDON_MANIFEST.partMoreTestId,
-      active: open,
-      onChoose: openPanel,
-    };
-  }, [enabled, open, openPanel]);
+  const { partMoreItem, boltToolMoreItem } = useMemo(
+    () =>
+      buildAddonFlyoutItems(
+        enabled,
+        open,
+        initialDefId,
+        () => {
+          openPanel();
+        },
+        openBoltTool,
+      ),
+    [enabled, initialDefId, open, openBoltTool, openPanel],
+  );
 
   const panelChrome: ReactNode =
     enabled && open ? (
@@ -77,6 +120,7 @@ export function useParamAddonSession(deps: {
         <LazyParamAddonPanel
           componentId={doc.activeComponentId}
           instances={doc.parametricObjects ?? []}
+          initialDefinitionId={initialDefId}
           onApplyPlan={onApplyPlan}
           onRemoveInstance={onRemoveInstance}
           onClose={closePanel}
@@ -84,7 +128,16 @@ export function useParamAddonSession(deps: {
       </Suspense>
     ) : null;
 
-  return { open, openPanel, closePanel, cancel, partMoreItem, panelChrome };
+  return {
+    open,
+    openPanel,
+    openBoltTool,
+    closePanel,
+    cancel,
+    partMoreItem,
+    boltToolMoreItem,
+    panelChrome,
+  };
 }
 
 export type ParamAddonSession = ReturnType<typeof useParamAddonSession>;

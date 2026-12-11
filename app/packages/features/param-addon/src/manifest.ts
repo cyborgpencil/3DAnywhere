@@ -7,3 +7,13 @@ export const PARAM_ADDON_MANIFEST = {
   partMoreId: 'param-addon',
   partMoreTestId: 'part-more-param-addon',
 } as const;
+
+export const BOLT_TOOL_MANIFEST = {
+  id: 'bolt-tool',
+  actionId: 'tool.boltTool' as const,
+  label: 'Bolt tool…',
+  tooltipLabel: 'Standard Metric (ISO) and SAE (ASME) parametric bolts',
+  partMoreId: 'bolt-tool',
+  partMoreTestId: 'part-more-bolt-tool',
+  definitionId: 'bolt-tool',
+} as const;

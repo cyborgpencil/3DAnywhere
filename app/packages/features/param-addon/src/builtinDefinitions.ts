@@ -1,6 +1,8 @@
 import type { ParametricObjectDefinition, ParametricValues } from '@3da/core';
+import { BOLT_TOOL_DEFINITION } from './boltDefinition';
 import { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 
+export { BOLT_TOOL_DEFINITION } from './boltDefinition';
 export { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 
 export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
@@ -241,6 +243,7 @@ export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition
   CASE_WITH_INSERTS_DEFINITION,
   ORGANIZER_BIN_DEFINITION,
   RUGGED_BOX_DEFINITION,
+  BOLT_TOOL_DEFINITION,
 ];
 
 /** Fills default parameter values for any missing fields in `values`. */

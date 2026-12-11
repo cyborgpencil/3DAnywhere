@@ -28,6 +28,7 @@ export type ParamFieldSpec = {
   readonly helpText?: string | undefined;
   readonly section?: string | undefined;
   readonly disabledWhen?: ParamDisabledWhen | undefined;
+  readonly disabledWhenAny?: readonly ParamDisabledWhen[] | undefined;
 };
 
 export type ParametricValues = Readonly<Record<string, number | string | boolean>>;
@@ -55,7 +56,7 @@ export type ParametricRecipeOp = {
 };
 
 export type ParametricGeneratorKind =
-  'case-with-inserts' | 'organizer-bin' | 'rugged-box' | 'declarative';
+  'case-with-inserts' | 'organizer-bin' | 'rugged-box' | 'bolt' | 'declarative';
 
 export type ParametricObjectDefinition = {
   readonly id: string;

@@ -63,6 +63,7 @@ export type LoftStepSpec = {
   readonly op: 'new' | 'add' | 'cut';
   readonly profileSketchIds?: readonly NodeId[] | undefined;
   readonly profileA: LoftProfileSpec;
+  readonly midProfiles?: readonly LoftProfileSpec[] | undefined;
   readonly profileB: LoftProfileSpec;
   readonly ruled?: boolean | undefined;
 };
@@ -139,24 +140,14 @@ export class RuggedPlanBuilder {
   }
 
   loftStep(s: LoftStepSpec): void {
-    const sketchA = this.idGen();
-    const sketchB = this.idGen();
-    this.sketches.push(
-      buildSketchSpec(
-        sketchA,
-        `${s.profileA.name} Sketch`,
-        s.profileA.base,
-        s.profileA.planeId,
-        s.profileA,
-      ),
-      buildSketchSpec(
-        sketchB,
-        `${s.profileB.name} Sketch`,
-        s.profileB.base,
-        s.profileB.planeId,
-        s.profileB,
-      ),
-    );
+    const ordered = [s.profileA, ...(s.midProfiles ?? []), s.profileB];
+    const sketchIds = ordered.map((prof) => {
+      const id = this.idGen();
+      this.sketches.push(buildSketchSpec(id, `${prof.name} Sketch`, prof.base, prof.planeId, prof));
+      return id;
+    });
+    const firstSketchId = sketchIds[0];
+    if (!firstSketchId) return;
     const featureId = this.idGen();
     const target = s.op === 'new' ? undefined : this.tips.get(s.body);
     this.features.push({
@@ -164,8 +155,8 @@ export class RuggedPlanBuilder {
       name: s.name,
       kind: 'loft',
       op: s.op,
-      sketchId: sketchA,
-      profileSketchIds: [sketchA, sketchB],
+      sketchId: firstSketchId,
+      profileSketchIds: sketchIds,
       ruled: s.ruled ?? true,
       distanceMm: 0,
       ...(target ? { targetFeatureId: target } : {}),

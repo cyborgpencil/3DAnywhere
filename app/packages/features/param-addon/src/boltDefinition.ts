@@ -1,0 +1,233 @@
+import type { ParametricObjectDefinition } from '@3da/core';
+import {
+  METRIC_BOLT_SIZES,
+  METRIC_STD_LENGTHS_MM,
+  SAE_BOLT_SIZES,
+  SAE_STD_LENGTHS_IN,
+} from './boltTables';
+
+export const BOLT_TOOL_DEFINITION: ParametricObjectDefinition = {
+  id: 'bolt-tool',
+  name: 'Bolt Tool (Metric & SAE)',
+  category: 'Fasteners & Hardware',
+  description:
+    'Standard ISO (Metric M2–M12) and ASME/SAE (#2–1/2") parametric bolts with 4 head styles and optional matching hex nut.',
+  bodyCountEstimate: 1,
+  builtin: true,
+  generator: 'bolt',
+  fields: [
+    {
+      key: 'system',
+      label: 'Standard',
+      kind: 'choice',
+      section: 'Standard & Size',
+      defaultValue: 'metric',
+      options: [
+        { value: 'metric', label: 'Metric (ISO)' },
+        { value: 'sae', label: 'SAE (Inch / ASME)' },
+      ],
+    },
+    {
+      key: 'metricSize',
+      label: 'Metric size',
+      kind: 'choice',
+      section: 'Standard & Size',
+      defaultValue: 'M6',
+      options: METRIC_BOLT_SIZES.map((row) => ({
+        value: row.size,
+        label: `${row.size} (Ø ${String(row.dMm)} mm)`,
+      })),
+      disabledWhen: {
+        key: 'system',
+        notEquals: 'metric',
+        reason: 'Switch Standard to Metric (ISO) to pick a metric size.',
+      },
+    },
+    {
+      key: 'saeSize',
+      label: 'SAE size',
+      kind: 'choice',
+      section: 'Standard & Size',
+      defaultValue: '1/4',
+      options: SAE_BOLT_SIZES.map((row) => ({
+        value: row.size,
+        label: `${row.size}${row.size.startsWith('#') ? '' : '"'} (${String(Math.round(row.dIn * 25.4 * 100) / 100)} mm)`,
+      })),
+      disabledWhen: {
+        key: 'system',
+        notEquals: 'sae',
+        reason: 'Switch Standard to SAE (Inch / ASME) to pick an inch size.',
+      },
+    },
+    {
+      key: 'threadSeries',
+      label: 'Thread series',
+      kind: 'choice',
+      section: 'Standard & Size',
+      defaultValue: 'coarse',
+      options: [
+        { value: 'coarse', label: 'Coarse (ISO / UNC)' },
+        { value: 'fine', label: 'Fine (ISO Fine / UNF)' },
+      ],
+    },
+    {
+      key: 'headStyle',
+      label: 'Head style',
+      kind: 'choice',
+      section: 'Head & Drive',
+      defaultValue: 'hex',
+      options: [
+        { value: 'hex', label: 'Hex head' },
+        { value: 'shcs', label: 'Socket head cap (SHCS)' },
+        { value: 'button', label: 'Button head socket' },
+        { value: 'flat', label: 'Flat countersunk socket' },
+      ],
+    },
+    {
+      key: 'lengthMode',
+      label: 'Length mode',
+      kind: 'choice',
+      section: 'Length & Thread',
+      defaultValue: 'standard',
+      options: [
+        { value: 'standard', label: 'Standard length' },
+        { value: 'custom', label: 'Custom length (mm)' },
+      ],
+    },
+    {
+      key: 'metricLength',
+      label: 'Metric length',
+      kind: 'choice',
+      section: 'Length & Thread',
+      defaultValue: '25',
+      options: METRIC_STD_LENGTHS_MM.map((len) => ({
+        value: String(len),
+        label: `${String(len)} mm`,
+      })),
+      disabledWhenAny: [
+        {
+          key: 'system',
+          notEquals: 'metric',
+          reason: 'Metric standard only.',
+        },
+        {
+          key: 'lengthMode',
+          notEquals: 'standard',
+          reason: 'Switch Length mode to Standard length.',
+        },
+      ],
+    },
+    {
+      key: 'saeLength',
+      label: 'SAE length',
+      kind: 'choice',
+      section: 'Length & Thread',
+      defaultValue: '1',
+      options: SAE_STD_LENGTHS_IN.map((len) => ({
+        value: len.value,
+        label: len.label,
+      })),
+      disabledWhenAny: [
+        {
+          key: 'system',
+          notEquals: 'sae',
+          reason: 'SAE (Inch) standard only.',
+        },
+        {
+          key: 'lengthMode',
+          notEquals: 'standard',
+          reason: 'Switch Length mode to Standard length.',
+        },
+      ],
+    },
+    {
+      key: 'customLengthMm',
+      label: 'Custom length (mm)',
+      kind: 'length',
+      section: 'Length & Thread',
+      defaultValue: 25,
+      min: 3,
+      max: 300,
+      step: 0.5,
+      disabledWhen: {
+        key: 'lengthMode',
+        notEquals: 'custom',
+        reason: 'Switch Length mode to Custom length (mm).',
+      },
+    },
+    {
+      key: 'partialThread',
+      label: 'Partial thread shank',
+      kind: 'boolean',
+      section: 'Length & Thread',
+      defaultValue: false,
+      helpText: 'Models unthreaded grip section + ISO/ASME thread runout cue.',
+    },
+    {
+      key: 'includeNut',
+      label: 'Include matching hex nut',
+      kind: 'boolean',
+      section: 'Hardware',
+      defaultValue: false,
+      helpText: 'Adds matching ISO 4032 / ASME B18.2.2 hex nut as a separate body.',
+    },
+  ],
+  presets: [
+    {
+      id: 'm3-shcs',
+      label: 'M3×16 SHCS',
+      values: {
+        system: 'metric',
+        metricSize: 'M3',
+        threadSeries: 'coarse',
+        headStyle: 'shcs',
+        lengthMode: 'standard',
+        metricLength: '16',
+        partialThread: false,
+        includeNut: false,
+      },
+    },
+    {
+      id: 'm6-hex-nut',
+      label: 'M6×25 Hex + Nut',
+      values: {
+        system: 'metric',
+        metricSize: 'M6',
+        threadSeries: 'coarse',
+        headStyle: 'hex',
+        lengthMode: 'standard',
+        metricLength: '25',
+        partialThread: false,
+        includeNut: true,
+      },
+    },
+    {
+      id: 'sae-14-hex',
+      label: '1/4-20 × 1" Hex',
+      values: {
+        system: 'sae',
+        saeSize: '1/4',
+        threadSeries: 'coarse',
+        headStyle: 'hex',
+        lengthMode: 'standard',
+        saeLength: '1',
+        partialThread: true,
+        includeNut: false,
+      },
+    },
+    {
+      id: 'sae-10-flat',
+      label: '#10-32 × 3/4" Flat',
+      values: {
+        system: 'sae',
+        saeSize: '#10',
+        threadSeries: 'fine',
+        headStyle: 'flat',
+        lengthMode: 'standard',
+        saeLength: '0.75',
+        partialThread: false,
+        includeNut: false,
+      },
+    },
+  ],
+};

@@ -11,6 +11,7 @@ import {
   type ParametricValues,
 } from '@3da/core';
 import { resolveDefinitionValues } from './builtinDefinitions';
+import { buildBoltPlan } from './boltPlan';
 import { buildRuggedBox } from './ruggedBoxPlan';
 import { evaluateParamExpr } from './paramExpr';
 
@@ -461,5 +462,6 @@ export function buildParametricPlan(
   if (definition.generator === 'case-with-inserts') return buildCaseWithInserts(v, meta);
   if (definition.generator === 'organizer-bin') return buildOrganizerBin(v, meta);
   if (definition.generator === 'rugged-box') return buildRuggedBox(resolved, meta);
+  if (definition.generator === 'bolt') return buildBoltPlan(resolved, meta);
   return buildDeclarative(definition, v, meta);
 }

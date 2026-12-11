@@ -1,0 +1,445 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #1b1e21;
+        --panel: #262a2e;
+        --panel2: #2f3439;
+        --line: #3a4046;
+        --txt: #d9dde1;
+        --dim: #8b939b;
+        --tq: #2ec4c6;
+        --or: #ff8a3d;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 1280px;
+        height: 720px;
+        background: var(--bg);
+        font-family: Inter, Roboto, 'Segoe UI', sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+      }
+      .canvas {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(ellipse at 64% 48%, #252a30 0%, #1b1e21 72%);
+      }
+      .rail {
+        position: absolute;
+        top: 10px;
+        bottom: 52px;
+        width: 66px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 6px 0;
+        gap: 2px;
+      }
+      .rail.l {
+        left: 8px;
+      }
+      .rail.r {
+        right: 8px;
+      }
+      .btn {
+        width: 60px;
+        height: 42px;
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .btn.on {
+        background: #2ec4c622;
+        color: var(--tq);
+        outline: 1.5px solid var(--tq);
+      }
+      .mdd {
+        width: 58px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .pill {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 12px;
+        background: #262a2ef0;
+        border: 1px solid var(--line);
+        padding: 5px 14px;
+        border-radius: 12px;
+      }
+      .pill b {
+        color: var(--tq);
+      }
+      .dialog {
+        position: absolute;
+        left: 84px;
+        top: 10px;
+        width: 400px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 10px 12px;
+        box-shadow: 0 12px 32px #000b;
+      }
+      .dhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .dhead h3 {
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .badge {
+        font-size: 10.5px;
+        padding: 2px 7px;
+        border-radius: 7px;
+        background: #2ec4c620;
+        color: var(--tq);
+        border: 1px solid #2ec4c644;
+        font-weight: 600;
+      }
+      .presets {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 8px;
+      }
+      .pchip {
+        flex: 1;
+        height: 26px;
+        border-radius: 7px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        font-size: 10.5px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--dim);
+        white-space: nowrap;
+        padding: 0 4px;
+      }
+      .pchip.sel {
+        border-color: var(--tq);
+        color: var(--tq);
+        background: #2ec4c61a;
+        font-weight: 700;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      .sec {
+        grid-column: 1 / -1;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--tq);
+        padding-top: 3px;
+      }
+      .fld {
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 4px 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        min-height: 28px;
+      }
+      .fld span {
+        color: var(--dim);
+      }
+      .fld b {
+        color: var(--txt);
+      }
+      .fld.dis {
+        opacity: 0.45;
+      }
+      .fld.sel b::after {
+        content: ' ▾';
+        color: var(--dim);
+      }
+      .chk {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        border: 1.5px solid var(--tq);
+        background: #2ec4c622;
+        display: inline-block;
+      }
+      .chk.on {
+        background: var(--tq);
+        position: relative;
+      }
+      .chk.on::after {
+        content: '✓';
+        position: absolute;
+        inset: 0;
+        font-size: 10px;
+        line-height: 12px;
+        text-align: center;
+        color: #0d1f20;
+        font-weight: 800;
+      }
+      .sum {
+        margin-top: 9px;
+        background: #2ec4c614;
+        border: 1px solid #2ec4c644;
+        border-radius: 9px;
+        padding: 7px 9px;
+        font-size: 11px;
+        line-height: 1.45;
+        color: var(--txt);
+      }
+      .sum b {
+        color: var(--tq);
+      }
+      .dbtns {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .dbtns div {
+        flex: 1;
+        height: 34px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .ok {
+        background: var(--tq);
+        color: #0d1f20;
+      }
+      .no {
+        background: var(--panel2);
+        color: var(--txt);
+      }
+      .callout {
+        position: absolute;
+        background: #262a2ef0;
+        border: 1px solid #2ec4c666;
+        border-radius: 10px;
+        padding: 6px 10px;
+        font-size: 11px;
+        line-height: 1.35;
+        box-shadow: 0 6px 18px #0009;
+      }
+      .callout b {
+        color: var(--tq);
+      }
+      .tabs {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 6px;
+        height: 38px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .tab.sel {
+        background: var(--panel2);
+        color: var(--txt);
+        padding: 4px 12px;
+        border-radius: 8px;
+        border-bottom: 2px solid var(--tq);
+      }
+      .cube {
+        position: absolute;
+        right: 86px;
+        bottom: 58px;
+        width: 78px;
+        height: 78px;
+        background: #262a2edd;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--dim);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="canvas">
+      <svg style="position: absolute; inset: 0" width="1280" height="720">
+        <g opacity=".3" stroke="#45505c" stroke-width="1">
+          <path d="M480 560L1160 360M530 620L1210 420M580 680L1260 480" />
+          <path d="M560 360L1140 570M660 320L1240 530" />
+        </g>
+        <!-- Ground shadows -->
+        <ellipse cx="775" cy="488" rx="76" ry="26" fill="#00000055" />
+        <ellipse cx="975" cy="482" rx="68" ry="22" fill="#00000055" />
+        <!-- Metric M6x25 Hex Bolt standing head-down on Z=0 (ISO 4017) -->
+        <!-- Hex head faces -->
+        <polygon points="712,462 742,446 798,446 828,462 828,486 798,502 742,502 712,486" fill="#7d8690" stroke="#1e2328" stroke-width="1.4" />
+        <polygon points="712,462 742,478 742,502 712,486" fill="#636b73" stroke="#1e2328" stroke-width="1.4" />
+        <polygon points="742,478 798,478 798,502 742,502" fill="#8d96a0" stroke="#1e2328" stroke-width="1.4" />
+        <polygon points="798,478 828,462 828,486 798,502" fill="#5b626a" stroke="#1e2328" stroke-width="1.4" />
+        <polygon points="712,462 742,446 798,446 828,462 798,478 742,478" fill="#a8b0b8" stroke="#2ec4c6" stroke-width="1.2" />
+        <!-- Shank rising +Z -->
+        <path d="M747,258 L747,462 A23,10 0 0,0 793,462 L793,258 Z" fill="url(#shankGrad)" stroke="#1e2328" stroke-width="1.4" />
+        <!-- Cosmetic thread relief bands -->
+        <g stroke="#2a3036" stroke-width="1.1" fill="none" opacity="0.72">
+          <path d="M747,276 A23,8 0 0,0 793,276" />
+          <path d="M747,292 A23,8 0 0,0 793,292" />
+          <path d="M747,308 A23,8 0 0,0 793,308" />
+          <path d="M747,324 A23,8 0 0,0 793,324" />
+          <path d="M747,340 A23,8 0 0,0 793,340" />
+          <path d="M747,356 A23,8 0 0,0 793,356" />
+          <path d="M747,372 A23,8 0 0,0 793,372" />
+        </g>
+        <!-- Chamfered lead-in tip -->
+        <polygon points="747,258 753,246 787,246 793,258" fill="#9ea7b0" stroke="#1e2328" stroke-width="1.2" />
+        <ellipse cx="770" cy="246" rx="17" ry="6.5" fill="#bec6ce" stroke="#2ec4c6" stroke-width="1.2" />
+
+        <!-- Matching ISO 4032 M6 Hex Nut beside bolt on Z=0 -->
+        <polygon points="918,452 945,438 996,438 1022,452 1022,482 996,496 945,496 918,482" fill="#7d8690" stroke="#1e2328" stroke-width="1.4" />
+        <polygon points="918,452 945,466 945,496 918,482" fill="#636b73" stroke="#1e2328" stroke-width="1.4" />
+        <polygon points="945,466 996,466 996,496 945,496" fill="#8d96a0" stroke="#1e2328" stroke-width="1.4" />
+        <polygon points="996,466 1022,452 1022,482 996,496" fill="#5b626a" stroke="#1e2328" stroke-width="1.4" />
+        <polygon points="918,452 945,438 996,438 1022,452 996,466 945,466" fill="#a8b0b8" stroke="#2ec4c6" stroke-width="1.2" />
+        <ellipse cx="970" cy="452" rx="17" ry="7.5" fill="#1e2328" stroke="#2ec4c6" stroke-width="1.2" />
+
+        <!-- Dimension callout leaders -->
+        <line x1="793" y1="246" x2="848" y2="210" stroke="#2ec4c6" stroke-width="1.2" stroke-dasharray="3,3" />
+        <line x1="828" y1="472" x2="878" y2="515" stroke="#2ec4c6" stroke-width="1.2" stroke-dasharray="3,3" />
+        <defs>
+          <linearGradient id="shankGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#6b737b" />
+            <stop offset="45%" stop-color="#aeb7c0" />
+            <stop offset="100%" stop-color="#5d646c" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <div class="rail l">
+      <div class="mdd">Part ▾</div>
+      <div class="btn">Extrude</div>
+      <div class="btn">Revolve</div>
+      <div class="btn">Fillet</div>
+      <div class="btn">Hole</div>
+      <div class="btn">Bridge</div>
+      <div class="btn">Split</div>
+      <div class="btn">Boolean</div>
+      <div class="btn on">More ▸</div>
+    </div>
+
+    <div class="rail r">
+      <div class="btn">Select</div>
+      <div class="btn">Move</div>
+      <div class="btn">Delete</div>
+      <div class="btn">Measure</div>
+      <div class="btn">Undo</div>
+      <div class="btn">Redo</div>
+      <div class="btn">Show</div>
+      <div class="btn">Settings</div>
+    </div>
+
+    <div class="pill"><b>Part 1</b> · Bolt Tool · M6 × 1.0 × 25 mm (ISO 4017)</div>
+
+    <div class="dialog">
+      <div class="dhead">
+        <h3>Bolt Tool (Metric &amp; SAE)</h3>
+        <span class="badge">More › Bolt tool…</span>
+      </div>
+      <div class="presets">
+        <div class="pchip">M3×16 SHCS</div>
+        <div class="pchip sel">M6×25 Hex + Nut</div>
+        <div class="pchip">1/4-20 × 1" Hex</div>
+        <div class="pchip">#10-32 Flat</div>
+      </div>
+      <div class="grid">
+        <div class="sec">Standard &amp; Size</div>
+        <div class="fld sel"><span>Standard</span><b>Metric (ISO)</b></div>
+        <div class="fld sel"><span>Metric size</span><b>M6 (Ø 6.0)</b></div>
+        <div class="fld sel dis"><span>SAE size</span><b>1/4"</b></div>
+        <div class="fld sel"><span>Thread series</span><b>Coarse (1.0)</b></div>
+
+        <div class="sec">Head &amp; Drive</div>
+        <div class="fld sel" style="grid-column: 1 / -1">
+          <span>Head style</span><b>Hex head (ISO 4017 · AF 10 mm)</b>
+        </div>
+
+        <div class="sec">Length &amp; Thread</div>
+        <div class="fld sel"><span>Length mode</span><b>Standard</b></div>
+        <div class="fld sel"><span>Metric length</span><b>25 mm</b></div>
+        <div class="fld sel dis"><span>SAE length</span><b>1"</b></div>
+        <div class="fld dis"><span>Custom (mm)</span><b>25.0</b></div>
+        <div class="fld" style="grid-column: 1 / -1">
+          <span>Partial thread shank (b = 18 mm)</span><span class="chk"></span>
+        </div>
+
+        <div class="sec">Hardware</div>
+        <div class="fld" style="grid-column: 1 / -1">
+          <span>Include matching hex nut (ISO 4032 · AF 10 mm)</span><span class="chk on"></span>
+        </div>
+      </div>
+      <div class="sum">
+        <b>M6 × 1.0 × 25 mm Hex Bolt + Hex Nut</b><br />
+        ISO 4017 / ISO 4032 · Major Ø 6.00 mm · Pitch 1.00 mm<br />
+        Head AF 10.0 mm · Head H 4.00 mm · 2 bodies on Z = 0
+      </div>
+      <div class="dbtns">
+        <div class="no">Library</div>
+        <div class="ok">Generate</div>
+      </div>
+    </div>
+
+    <div class="callout" style="left: 842px; top: 184px">
+      <b>Chamfered Lead-In Tip</b><br />
+      Ruled loft chamfer + cosmetic pitch cue
+    </div>
+    <div class="callout" style="left: 856px; top: 516px">
+      <b>Print-Ready Z = 0 Orientation</b><br />
+      Hex head + ISO 4032 nut sit flat (Lay-flat compatible)
+    </div>
+
+    <div class="cube">ISO · VIEW</div>
+    <div class="tabs">
+      <div class="tab sel">Part 1</div>
+      <div>Sketch 1</div>
+      <div style="margin-left: auto">Files · Bolt-M6x25 · Lay flat ON</div>
+    </div>
+  </body>
+</html>
