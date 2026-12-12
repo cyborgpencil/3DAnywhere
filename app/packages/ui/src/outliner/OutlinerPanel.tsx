@@ -22,6 +22,7 @@ const FILTER_OPTIONS: readonly { readonly id: OutlinerFilter; readonly label: st
 
 export type OutlinerPanelProps = {
   readonly rows: readonly OutlinerRow[];
+  readonly hasHidden?: boolean | undefined;
   readonly selectedId: NodeId | null;
   readonly selectedIds?: ReadonlySet<NodeId> | undefined;
   readonly viewportSelectedIds?: ReadonlySet<NodeId> | undefined;
@@ -356,7 +357,8 @@ export function OutlinerPanel(props: OutlinerPanelProps): ReactElement {
     OUTSIDE_CLOSE_EXCEPTIONS,
   );
   const style = props.docked ? undefined : { left: props.floatLeft, top: props.floatTop };
-  const hasHidden = props.rows.some((row) => !row.visible || row.ownVisible === false);
+  const hasHidden =
+    props.hasHidden ?? props.rows.some((row) => !row.visible || row.ownVisible === false);
   const selectedCount = props.selectedIds
     ? props.selectedIds.size
     : props.selectedId !== null

@@ -1,5 +1,4 @@
 import {
-  findImagesFolder,
   getImageNodes,
   resolveImageSizeMm,
   type CameraState,
@@ -9,6 +8,7 @@ import {
 } from '@3da/core';
 import type { WorldImageQuad } from '@3da/render';
 import type { RenderSketchImage, ViewportRect } from '@3da/ui';
+import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import type { PlaneFrame } from '../../../features/view-cube/src/index';
 import { projectSketchToCanvas } from '../sketchProjection';
 import type { ImageRuntimeRecord } from './imageRegistry';
@@ -30,15 +30,13 @@ function visibleDocumentImages(
   doc: ProjectDocument,
   previewOverride?: ImageNode | null,
 ): readonly ImageNode[] {
-  const folder = findImagesFolder(doc);
-  const folderHidden = Boolean(folder && !folder.visible);
   const out: ImageNode[] = [];
   for (const img of getImageNodes(doc)) {
     if (previewOverride && previewOverride.id === img.id) {
       out.push({ ...previewOverride, visible: true });
       continue;
     }
-    if (!folderHidden && img.visible) {
+    if (isNodeShown(doc, img.id)) {
       out.push(img);
     }
   }

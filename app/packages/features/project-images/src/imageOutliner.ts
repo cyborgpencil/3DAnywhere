@@ -26,14 +26,23 @@ export type ImageOutlinerCallbacks = {
   readonly onGoToImage?: ((id: NodeId) => void) | undefined;
 };
 
-/** True when a document image is visible (along with its folder) and unlocked for picking. */
+/** True when a document image is visible (along with every ancestor) and unlocked for picking. */
 export function isImagePickable(doc: ProjectDocument, imageId: NodeId): boolean {
   const node = doc.nodes[imageId];
   if (node?.kind !== 'image' || !node.visible || node.locked) {
     return false;
   }
-  const folder = findImagesFolder(doc);
-  return folder ? folder.visible && !folder.locked : true;
+  const seen = new Set<NodeId>();
+  let parentId = node.parentId;
+  while (parentId !== null && !seen.has(parentId)) {
+    seen.add(parentId);
+    const parent = doc.nodes[parentId];
+    if (!parent || !parent.visible || (parent.kind === 'folder' && parent.locked)) {
+      return false;
+    }
+    parentId = parent.parentId;
+  }
+  return true;
 }
 
 export type CreateImageNodeInput = {
@@ -166,6 +175,7 @@ export function buildProjectImageOutlinerRows(
   search: string,
   stateById: Readonly<Record<string, OutlinerImageVisualState>>,
   callbacks: ImageOutlinerCallbacks,
+  filter?: 'all' | 'bodies' | 'sketches' | 'construct' | 'hidden',
 ): readonly OutlinerRow[] {
   const folder = findImagesFolder(doc);
   const query = search.trim().toLowerCase();
@@ -198,7 +208,11 @@ export function buildProjectImageOutlinerRows(
       menuActions: imageMenuActions(row, callbacks),
     };
   });
-  if (!folder && (query.length === 0 || IMAGES_FOLDER_NAME.toLowerCase().includes(query))) {
+  if (
+    !folder &&
+    (filter === undefined || filter === 'all') &&
+    (query.length === 0 || IMAGES_FOLDER_NAME.toLowerCase().includes(query))
+  ) {
     enriched.push({
       id: SYNTHETIC_IMAGES_FOLDER_ID,
       name: IMAGES_FOLDER_NAME,

@@ -6,6 +6,7 @@ import {
   createSketchCommand,
   findBasePlaneId,
   type PlaneNode,
+  type ProjectDocument,
 } from '@3da/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -83,5 +84,21 @@ describe('worldSketchBuilder move previews', () => {
       positions: { p0: { x: 4, y: 3 }, p1: { x: 24, y: 3 } },
     });
     expect(model.lines[0]).toEqual({ start: { x: 4, y: 3, z: 0 }, end: { x: 24, y: 3, z: 0 } });
+  });
+
+  it('omits active sketch geometry from buildWorldSketchModel when sketch or parent is hidden', () => {
+    const base = seedDoc();
+    const sk = base.nodes['sk'];
+    if (!sk || sk.kind !== 'sketch') throw new Error('Expected sketch');
+    const hiddenDoc: ProjectDocument = {
+      ...base,
+      nodes: {
+        ...base.nodes,
+        sk: { ...sk, visible: false },
+      },
+    };
+    const model = buildWorldSketchModel(hiddenDoc);
+    expect(model.lines).toHaveLength(0);
+    expect(model.points).toHaveLength(0);
   });
 });

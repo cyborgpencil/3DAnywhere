@@ -1,8 +1,9 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { getComponentNode } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
 import type { SelectionBarMode } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
+import { isSelectionRefShown } from './partSketchInput';
 import { filtersForMode } from './selectionFilters';
 
 function useModelRebuildState(model: AppRuntime['model']) {
@@ -68,6 +69,18 @@ export function useModelSubscriptions(runtime: AppRuntime) {
   const [lastSubMode, setLastSubMode] = useState<SelectionBarMode>('face');
   const filters = useMemo(() => filtersForMode(selectMode, xray), [selectMode, xray]);
   const [multi, setMulti] = useState(false);
+  useEffect(() => {
+    if (selectedSolids.some((ref) => !isSelectionRefShown(doc, ref, rebuildState.meshes))) {
+      setSelectedSolids((cur) =>
+        cur.filter((ref) => isSelectionRefShown(doc, ref, rebuildState.meshes)),
+      );
+    }
+    if (hoveredSolids.some((ref) => !isSelectionRefShown(doc, ref, rebuildState.meshes))) {
+      setHoveredSolids(
+        hoveredSolids.filter((ref) => isSelectionRefShown(doc, ref, rebuildState.meshes)),
+      );
+    }
+  }, [doc, rebuildState.meshes, selectedSolids, hoveredSolids]);
   const component = getComponentNode(doc, doc.activeComponentId);
   const onSelectMode = (mode: SelectionBarMode): void => {
     if (mode === selectMode) return;

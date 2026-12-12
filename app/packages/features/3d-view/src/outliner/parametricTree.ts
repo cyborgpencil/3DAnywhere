@@ -187,7 +187,9 @@ export function resolveParametricBodySlots(
 
   const coveredFeatures = new Set<NodeId>();
   const resolved: ParametricBodySlot[] = slots.map((slot) => {
-    let realBody: BodyNode | undefined;
+    const directCandidate = doc.nodes[paramBodyRowId(inst.id, slot.slotId)];
+    let realBody: BodyNode | undefined =
+      directCandidate?.kind === 'body' ? directCandidate : undefined;
     for (const fid of slot.featureIds) {
       coveredFeatures.add(fid);
       realBody ??= bySource.get(fid);
@@ -208,8 +210,11 @@ export function resolveParametricBodySlots(
       if (!solid.featureId || !ownedSet.has(solid.featureId)) continue;
       if (coveredFeatures.has(solid.featureId)) continue;
       coveredFeatures.add(solid.featureId);
+      const directSlotNode = doc.nodes[paramBodyRowId(inst.id, solid.featureId)];
       const realBody =
-        (solid.bodyId ? doc.nodes[solid.bodyId] : undefined) ?? bySource.get(solid.featureId);
+        (solid.bodyId ? doc.nodes[solid.bodyId] : undefined) ??
+        (directSlotNode?.kind === 'body' ? directSlotNode : undefined) ??
+        bySource.get(solid.featureId);
       const bodyNode = realBody?.kind === 'body' ? realBody : undefined;
       resolved.push({
         rowId: bodyNode ? bodyNode.id : paramBodyRowId(inst.id, solid.featureId),
@@ -235,15 +240,13 @@ export function collectParametricOwnedNodeIds(doc: ProjectDocument): Set<NodeId>
     for (const sid of inst.ownedSketchIds) ownedNodeIds.add(sid);
     for (const fid of inst.ownedFeatureIds) ownedFeatureIds.add(fid);
   }
-  if (ownedFeatureIds.size > 0) {
-    for (const node of Object.values(doc.nodes)) {
-      if (
-        node.kind === 'body' &&
-        node.sourceFeatureId &&
-        ownedFeatureIds.has(node.sourceFeatureId)
-      ) {
-        ownedNodeIds.add(node.id);
-      }
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind !== 'body') continue;
+    if (
+      parseParamBodyRowId(node.id) !== null ||
+      (node.sourceFeatureId && ownedFeatureIds.has(node.sourceFeatureId))
+    ) {
+      ownedNodeIds.add(node.id);
     }
   }
   return ownedNodeIds;
@@ -456,8 +459,39 @@ export function collectContainerSolidTargets(
   return { bodyNodeIds, featureIds };
 }
 
+function nextTargetFeatureOrBodyId(feat: Feature): NodeId | null {
+  if (feat.kind === 'boolean') return feat.targetBodyId;
+  if (feat.kind === 'cut') return feat.targetBodyIds[0] ?? null;
+  if (
+    feat.kind === 'extrude' ||
+    feat.kind === 'revolve' ||
+    feat.kind === 'sweep' ||
+    feat.kind === 'loft'
+  ) {
+    return feat.targetBodyIds?.[0] ?? null;
+  }
+  if (feat.kind === 'hole') return feat.targetBodyId ?? feat.face.featureId;
+  if (feat.kind === 'fillet') return feat.edges[0]?.featureId ?? null;
+  if (feat.kind === 'move') return feat.targetIds[0] ?? null;
+  if (
+    feat.kind === 'split' ||
+    feat.kind === 'linear-pattern' ||
+    feat.kind === 'shell' ||
+    feat.kind === 'draft' ||
+    feat.kind === 'direct-edit' ||
+    feat.kind === 'circular-pattern' ||
+    feat.kind === 'mirror-body'
+  ) {
+    return feat.bodyId;
+  }
+  return null;
+}
+
 /** Finds the modifying feature's root target `BodyNode` ID via component feature lineage. */
 export function findBodyIdByFeatureLineage(doc: ProjectDocument, featureId: NodeId): NodeId | null {
+  const directNode = doc.nodes[featureId];
+  if (directNode?.kind === 'body') return directNode.id;
+
   const bySource = indexBodiesBySourceFeature(doc);
   const direct = bySource.get(featureId);
   if (direct) return direct.id;
@@ -466,6 +500,8 @@ export function findBodyIdByFeatureLineage(doc: ProjectDocument, featureId: Node
   let cur: NodeId | null = featureId;
   while (cur && !visited.has(cur)) {
     visited.add(cur);
+    const nodeById = doc.nodes[cur];
+    if (nodeById?.kind === 'body') return nodeById.id;
     const body = bySource.get(cur);
     if (body) return body.id;
 
@@ -474,33 +510,27 @@ export function findBodyIdByFeatureLineage(doc: ProjectDocument, featureId: Node
       if (node.kind !== 'component') continue;
       const feat = node.features.find((f) => f.id === cur);
       if (!feat) continue;
-      if (feat.kind === 'boolean') nextTarget = feat.targetBodyId;
-      else if (feat.kind === 'cut') nextTarget = feat.targetBodyIds[0] ?? null;
-      else if (
-        feat.kind === 'extrude' ||
-        feat.kind === 'revolve' ||
-        feat.kind === 'sweep' ||
-        feat.kind === 'loft'
-      ) {
-        nextTarget = feat.targetBodyIds?.[0] ?? null;
-      } else if (feat.kind === 'hole') {
-        nextTarget = feat.targetBodyId ?? feat.face.featureId;
-      } else if (feat.kind === 'fillet') {
-        nextTarget = feat.edges[0]?.featureId ?? null;
-      } else if (
-        feat.kind === 'split' ||
-        feat.kind === 'linear-pattern' ||
-        feat.kind === 'shell' ||
-        feat.kind === 'draft' ||
-        feat.kind === 'direct-edit' ||
-        feat.kind === 'circular-pattern' ||
-        feat.kind === 'mirror-body'
-      ) {
-        nextTarget = feat.bodyId;
-      }
+      nextTarget = nextTargetFeatureOrBodyId(feat);
       break;
     }
     cur = nextTarget;
+  }
+  return null;
+}
+
+/** Finds the `ParametricBodySlot` owning `featureId` in `doc`, or `null` if non-parametric. */
+export function findParametricSlotForFeature(
+  doc: ProjectDocument,
+  featureId: NodeId,
+  solids?: readonly OutlinerSolidRef[],
+): ParametricBodySlot | null {
+  for (const inst of doc.parametricObjects ?? []) {
+    if (!inst.ownedFeatureIds.includes(featureId)) continue;
+    const slots = resolveParametricBodySlots(doc, inst, solids);
+    const match =
+      slots.find((s) => s.currentFeatureId === featureId) ??
+      slots.find((s) => s.featureIds.includes(featureId));
+    if (match) return match;
   }
   return null;
 }

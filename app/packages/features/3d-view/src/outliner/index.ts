@@ -18,6 +18,7 @@ export {
   collectOutlinerParentMap,
   collectParametricOwnedNodeIds,
   findBodyIdByFeatureLineage,
+  findParametricSlotForFeature,
   isValidOutlinerRowId,
   paramBodyRowId,
   paramGroupRowId,

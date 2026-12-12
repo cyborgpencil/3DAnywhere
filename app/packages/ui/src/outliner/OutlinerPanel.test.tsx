@@ -401,4 +401,36 @@ describe('OutlinerPanel options & menu', () => {
     expect(onToggleCollapse).toHaveBeenCalledWith('param:inst-1');
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it('isolates eye toggle from selection & collapse and uses hasHidden for Show all', () => {
+    const onSelect = vi.fn();
+    const onToggleCollapse = vi.fn();
+    const onToggleVisible = vi.fn();
+    const props = makeProps({
+      rows: [
+        {
+          ...SAMPLE_ROWS[0],
+          hasChildren: true,
+          collapsed: true,
+        } as OutlinerRow,
+      ],
+      hasHidden: true,
+      onSelect,
+      onToggleCollapse,
+      onToggleVisible,
+    });
+    renderPanel(props);
+
+    const visBtn = findByTestId(document.body, 'outliner-vis-comp-1');
+    act(() => {
+      visBtn?.click();
+    });
+    expect(onToggleVisible).toHaveBeenCalledWith('comp-1');
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onToggleCollapse).not.toHaveBeenCalled();
+
+    // Show all stays enabled via hasHidden prop even though the hidden node is collapsed out of rows.
+    const showAll = findByTestId(document.body, 'outliner-show-all') as HTMLButtonElement | null;
+    expect(showAll?.disabled).toBe(false);
+  });
 });

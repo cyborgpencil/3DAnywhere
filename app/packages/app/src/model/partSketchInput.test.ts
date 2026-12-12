@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  addFeatureCommand,
+  addNodeCommand,
   addSketchEntityCommand,
   createDocument,
   createDocumentStore,
@@ -14,8 +16,10 @@ import type { HoleDraft, HoleFacePlane } from '../../../features/hole/src/types'
 import { listExtrudableSketchOptions } from './extrudeSketchOptions';
 import {
   extractHoleSketchPoints,
+  isSelectionRefShown,
   resolveSelectedPartSketchId,
   sketchSelectionRef,
+  toWorldSolids,
 } from './partSketchInput';
 import { createInitialSolidToolDraft } from '../solid-tools/solidToolsHelpers';
 
@@ -193,5 +197,81 @@ describe('partSketchInput (Item 11)', () => {
       expect(sweepDraft.data.profileSketchId).toBe('sk-2');
       expect(sweepDraft.data.pathSketchId).toBe('sk-1');
     }
+  });
+
+  it('hides solids through feature lineage (Move) and unmaterialized component visibility', () => {
+    const store = createDocumentStore(createDocument());
+    const compId = store.getDocument().activeComponentId;
+    store.dispatchBatch('Seed extrude + move + body', [
+      addFeatureCommand(compId, {
+        id: 'ex-1',
+        kind: 'extrude',
+        name: 'Extrude 1',
+        suppressed: false,
+        sketchId: 'sk-1',
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+        operation: 'new-body',
+      }),
+      addNodeCommand({
+        id: 'b-1',
+        kind: 'body',
+        name: 'Body 1',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: 'ex-1',
+      }),
+      addFeatureCommand(compId, {
+        id: 'mv-1',
+        kind: 'move',
+        name: 'Move 1',
+        suppressed: false,
+        targetKind: 'solid',
+        targetIds: ['ex-1'],
+        deltaMm: { x: 5, y: 0, z: 0 },
+      }),
+    ]);
+    const mesh = {
+      handleId: 'h-mv',
+      positionsMm: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      indices: new Uint32Array([0, 1, 2]),
+      triangleCount: 1,
+      boundingBoxMm: { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 1, z: 0 } },
+    };
+    const views = [{ handleId: 'h-mv', featureId: 'mv-1', mesh }];
+
+    expect(toWorldSolids(store.getDocument(), views, false, [])).toHaveLength(1);
+    expect(
+      isSelectionRefShown(
+        store.getDocument(),
+        {
+          kind: 'body',
+          handleId: 'h-mv',
+        },
+        views,
+      ),
+    ).toBe(true);
+
+    // Hiding Body 1 hides the Move-modified solid view & selection ref.
+    store.dispatch(setNodeVisibilityCommand('b-1', false));
+    expect(toWorldSolids(store.getDocument(), views, false, [])).toHaveLength(0);
+    expect(
+      isSelectionRefShown(
+        store.getDocument(),
+        {
+          kind: 'body',
+          handleId: 'h-mv',
+        },
+        views,
+      ),
+    ).toBe(false);
+
+    // Show body back, then hide parent component: hidden via ancestor even for unmaterialized features.
+    store.dispatch(setNodeVisibilityCommand('b-1', true));
+    store.dispatch(setNodeVisibilityCommand(compId, false));
+    expect(toWorldSolids(store.getDocument(), views, false, [])).toHaveLength(0);
   });
 });

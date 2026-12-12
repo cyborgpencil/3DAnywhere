@@ -14,6 +14,7 @@ import {
   resolveParametricBodySlots,
   type BooleanComboGroup,
   type OutlinerSolidRef,
+  type ParametricBodySlot,
 } from './parametricTree';
 import { isNodeShown, isParentHidden, isSketchConsumed } from './visibility';
 
@@ -233,6 +234,27 @@ function buildDocumentNodeRow(
   };
 }
 
+function computeParametricGroupVisibility(
+  doc: ProjectDocument,
+  inst: ParametricObjectInstance,
+  slots: readonly ParametricBodySlot[],
+): { readonly visible: boolean; readonly ownVisible: boolean; readonly hiddenByParent: boolean } {
+  const compShown = isNodeShown(doc, inst.componentId);
+  if (slots.length === 0) {
+    return { visible: compShown, ownVisible: true, hiddenByParent: !compShown };
+  }
+  const childNodes = slots.map((slot) =>
+    slot.bodyNodeId ? doc.nodes[slot.bodyNodeId] : undefined,
+  );
+  const anyOwnVisible = childNodes.some((node) => (node ? node.visible : true));
+  const anyShown = childNodes.some((node) => (node ? isNodeShown(doc, node.id) : compShown));
+  return {
+    visible: anyShown,
+    ownVisible: anyOwnVisible,
+    hiddenByParent: !compShown,
+  };
+}
+
 function appendParametricGroupRows(
   ctx: WalkContext,
   inst: ParametricObjectInstance,
@@ -251,6 +273,7 @@ function appendParametricGroupRows(
   const hasChildren = slots.length > 0 || childSketches.length > 0 || childPlanes.length > 0;
   const collapsed = hasChildren && !autoExpand && Boolean(collapsedIds?.has(groupId));
   const compShown = isNodeShown(doc, inst.componentId);
+  const groupVis = computeParametricGroupVisibility(doc, inst, slots);
   const bodyLabel = slots.length === 1 ? '1 body' : `${String(slots.length)} bodies`;
 
   rows.push({
@@ -258,9 +281,9 @@ function appendParametricGroupRows(
     name: inst.name,
     kind: 'parametric',
     depth,
-    visible: compShown,
-    ownVisible: true,
-    hiddenByParent: !compShown,
+    visible: groupVis.visible,
+    ownVisible: groupVis.ownVisible,
+    hiddenByParent: groupVis.hiddenByParent,
     locked: false,
     parentId: inst.componentId,
     hasChildren,
@@ -327,16 +350,15 @@ function appendBooleanComboRows(
   const targetNode = childNodes[0];
   const hasChildren = childNodes.length > 0;
   const collapsed = hasChildren && !autoExpand && Boolean(collapsedIds?.has(combo.rowId));
-  const visible = targetNode
-    ? isNodeShown(doc, targetNode.id)
-    : isNodeShown(doc, combo.componentId);
+  const anyOwnVisible = childNodes.some((child) => child.visible);
+  const anyShown = childNodes.some((child) => isNodeShown(doc, child.id));
   rows.push({
     id: combo.rowId,
     name: combo.name,
     kind: 'body',
     depth,
-    visible,
-    ownVisible: targetNode ? targetNode.visible : true,
+    visible: anyShown,
+    ownVisible: anyOwnVisible,
     hiddenByParent: !isNodeShown(doc, combo.componentId),
     locked: false,
     parentId: combo.componentId,

@@ -7,7 +7,11 @@ import {
   type Vec3Mm,
 } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import { isNodeShown } from '../../../features/3d-view/src/outliner';
+import {
+  findBodyIdByFeatureLineage,
+  findParametricSlotForFeature,
+  isNodeShown,
+} from '../../../features/3d-view/src/outliner';
 import { importedBodyToSolid, type getImportedBodies } from '../files/importRegistry';
 import { getMeshStore } from '../meshMode/meshRegistry';
 import { meshBodyToWorldSolid } from '../meshMode/meshToWorldSolid';
@@ -15,6 +19,55 @@ import type { BodyMeshView } from './rebuildController';
 import { worldToFace2D } from '../hole/holeSessionHelpers';
 import { resolvePlaneNodeFrame } from '../sketchProjection';
 import type { HoleFacePlane } from '../../../features/hole/src/index';
+
+function findOwningComponentIdForFeature(doc: ProjectDocument, featureId: NodeId): NodeId | null {
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'component' && node.features.some((f) => f.id === featureId)) {
+      return node.id;
+    }
+  }
+  return null;
+}
+
+function resolveBodyNodeForFeature(doc: ProjectDocument, featureId: NodeId): NodeId | null {
+  const direct = Object.values(doc.nodes).find(
+    (node) => node.kind === 'body' && node.sourceFeatureId === featureId,
+  );
+  if (direct) return direct.id;
+  const lineageBodyId = findBodyIdByFeatureLineage(doc, featureId);
+  if (lineageBodyId) return lineageBodyId;
+  const slot = findParametricSlotForFeature(doc, featureId);
+  if (slot?.bodyNodeId && doc.nodes[slot.bodyNodeId]?.kind === 'body') {
+    return slot.bodyNodeId;
+  }
+  return null;
+}
+
+/** True when a `ModelSelectionRef` refers to a currently visible document node or feature body. */
+export function isSelectionRefShown(
+  doc: ProjectDocument,
+  ref: ModelSelectionRef,
+  views?: readonly BodyMeshView[],
+): boolean {
+  if (ref.kind === 'sketch') {
+    return ref.sketchId ? isNodeShown(doc, ref.sketchId) : true;
+  }
+  if (ref.handleId.startsWith('mesh:') || ref.handleId.startsWith('import:')) {
+    const id = ref.handleId.slice(ref.handleId.indexOf(':') + 1);
+    if (doc.nodes[id]) return isNodeShown(doc, id);
+  }
+  if (doc.nodes[ref.handleId]) {
+    return isNodeShown(doc, ref.handleId);
+  }
+  const view = views?.find((item) => item.handleId === ref.handleId);
+  if (view?.featureId) {
+    const bodyId = resolveBodyNodeForFeature(doc, view.featureId);
+    if (bodyId) return isNodeShown(doc, bodyId);
+    const compId = findOwningComponentIdForFeature(doc, view.featureId);
+    if (compId) return isNodeShown(doc, compId);
+  }
+  return true;
+}
 
 /** Converts kernel/imported body meshes into renderable solids with optional schema-9 materials. */
 export function toWorldSolids(
@@ -27,13 +80,16 @@ export function toWorldSolids(
   const matEnabled = isFeatureEnabled('materialsMode');
   const styles = matEnabled ? doc.bodyStyles : undefined;
   const fromFeatures = views.flatMap((view) => {
-    const body = Object.values(doc.nodes).find(
-      (node) => node.kind === 'body' && node.sourceFeatureId === view.featureId,
-    );
-    if (body !== undefined && !isNodeShown(doc, body.id)) return [];
+    const resolvedBodyId = view.featureId ? resolveBodyNodeForFeature(doc, view.featureId) : null;
+    if (resolvedBodyId !== null) {
+      if (!isNodeShown(doc, resolvedBodyId)) return [];
+    } else if (view.featureId) {
+      const compId = findOwningComponentIdForFeature(doc, view.featureId);
+      if (compId && !isNodeShown(doc, compId)) return [];
+    }
     const style =
       (view.featureId ? styles?.[view.featureId] : undefined) ??
-      (body ? styles?.[body.id] : undefined) ??
+      (resolvedBodyId ? styles?.[resolvedBodyId] : undefined) ??
       styles?.[view.handleId];
     return [
       {
@@ -41,7 +97,7 @@ export function toWorldSolids(
         featureId: view.featureId,
         mesh: view.mesh,
         preview,
-        bodyId: body?.id,
+        bodyId: resolvedBodyId ?? undefined,
         ...(style ? { style } : {}),
       },
     ];

@@ -35,6 +35,7 @@ import {
   type ViewportRect,
 } from '@3da/ui';
 import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
+import { isActiveSketchShown } from './worldSketchBuilder';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import { createOverlayProjector, type OverlayProjector } from './overlayProjector';
@@ -337,8 +338,10 @@ function buildHighlightSet(
 
 function resolveSketchContext(deps: SketchViewportModelDeps) {
   const { doc, camera, viewport, toolSnapshot, idleNode } = deps;
+  const rawActive = getActiveSketchFromDoc(doc);
+  const visibleActive = rawActive && isActiveSketchShown(doc, rawActive) ? rawActive : null;
   const activeSketch = buildIdleDragPreviewSketch(
-    getActiveSketchFromDoc(doc),
+    visibleActive,
     idleNode.dragState,
     deps.moveEntityPreview,
   );

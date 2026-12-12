@@ -223,6 +223,24 @@ function buildSketchLinework(
   return { lines, polylines, points, sketchPointsMm };
 }
 
+/**
+ * True when an active sketch is shown (its own flag and any present ancestor containers are visible).
+ * Orphaned parentIds in isolated unit fixtures stay visible unless a present ancestor is hidden.
+ */
+export function isActiveSketchShown(doc: ProjectDocument, sketch: SketchNode): boolean {
+  if (!sketch.visible) return false;
+  const seen = new Set<NodeId>([sketch.id]);
+  let parentId = sketch.parentId;
+  while (parentId !== null && !seen.has(parentId)) {
+    seen.add(parentId);
+    const parent = doc.nodes[parentId];
+    if (!parent) return true;
+    if (!parent.visible) return false;
+    parentId = parent.parentId;
+  }
+  return true;
+}
+
 /** Converts the active sketch (and optional idle drag or trial entity move preview) into world-space linework. */
 export function buildWorldSketchModel(
   doc: ProjectDocument,
@@ -234,7 +252,8 @@ export function buildWorldSketchModel(
   highlight?: WorldSketchHighlight,
 ): WorldSketchModel {
   const frame = getActivePlaneFrame(doc);
-  const active = getActiveSketchFromDoc(doc);
+  const rawActive = getActiveSketchFromDoc(doc);
+  const active = rawActive && isActiveSketchShown(doc, rawActive) ? rawActive : null;
   const trial =
     active && entityPreview && entityPreview.sketchId === active.id
       ? applySolveResultToSketch(active, { ok: true, positions: entityPreview.positions })

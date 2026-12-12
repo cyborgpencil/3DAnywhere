@@ -346,10 +346,13 @@ function RowVisibilityButton({
       type="button"
       className={`outliner-row__icon${!row.visible ? ' outliner-row__vis--off' : ''}`}
       data-testid={`outliner-vis-${row.id}`}
+      data-visible={row.visible ? 'true' : 'false'}
       data-hidden-by-parent={row.hiddenByParent ? 'true' : 'false'}
       data-tooltip={row.hiddenByParent ? 'Hidden by parent folder' : row.visible ? 'Hide' : 'Show'}
       aria-label={row.visible ? 'Hide' : 'Show'}
-      onClick={() => {
+      aria-pressed={!row.visible}
+      onClick={(e) => {
+        e.stopPropagation();
         panel.onToggleVisible(row.id);
       }}
     >

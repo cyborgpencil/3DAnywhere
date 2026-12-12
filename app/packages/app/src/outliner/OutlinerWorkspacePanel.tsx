@@ -12,6 +12,7 @@ import { OutlinerPanel, getFoldCreaseZone, type OutlinerRow } from '@3da/ui';
 import {
   addComponent,
   buildOutlinerRows,
+  hasHiddenNodes,
   setActiveComponentCommand,
   setActiveSketchCommand,
   type OutlinerFilter,
@@ -188,6 +189,7 @@ function buildWorkspaceOutlinerActions(
 ) {
   return buildOutlinerActions({
     runtime: props.runtime,
+    viewportSolids: props.viewportSolids,
     selectedId: props.selectedId,
     setSelectedId: props.setSelectedId,
     setMenuId: props.setMenuId,
@@ -339,12 +341,14 @@ function useOutlinerRows(
         },
         onRequestRemove: setRemoveImageId,
       },
+      props.filter,
     );
   }, [
     styledRows,
     imagesMod,
     props.doc,
     props.search,
+    props.filter,
     imageEntries,
     setRenamingId,
     setRenameValue,
@@ -360,10 +364,12 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
   const [newCompParentId, setNewCompParentId] = useState<NodeId | null>(null);
   const rows = useOutlinerRows(props, imagesMod, imageEntries, setRemoveImageId);
   const actions = buildWorkspaceOutlinerActions(props, setNewCompParentId);
+  const docHasHidden = useMemo(() => hasHiddenNodes(props.doc), [props.doc]);
   return (
     <>
       <OutlinerPanel
         rows={rows}
+        hasHidden={docHasHidden}
         selectedId={props.selectedId}
         selectedIds={props.selectedIds}
         viewportSelectedIds={props.viewportSelectedIds}

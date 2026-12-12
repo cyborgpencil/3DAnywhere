@@ -2,12 +2,22 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   addFeatureCommand,
   addNodeCommand,
+  applyParametricObjectCommand,
   createDocument,
   createDocumentStore,
+  findBasePlaneId,
+  type BooleanFeature,
   type ExtrudeFeature,
   type SplitFeature,
 } from '@3da/core';
-import { addFolder } from '../../../features/3d-view/src/outliner';
+import {
+  addFolder,
+  buildOutlinerRows,
+  hasHiddenNodes,
+  paramBodyRowId,
+  paramGroupRowId,
+  showAllNodes,
+} from '../../../features/3d-view/src/outliner';
 import type { AppRuntime } from '../runtime';
 import { buildOutlinerActions, deleteOutlinerNode, reorderOutlinerNode } from './outlinerActions';
 
@@ -184,5 +194,181 @@ describe('outlinerActions', () => {
     actions.onCancelRename?.();
     expect(setRenamingId).toHaveBeenCalledWith(null);
     expect(store.getDocument().nodes[compId]?.name).not.toBe('ChangedName');
+  });
+
+  it('toggles parametric parent & individual child slots independently without hiding parent component', () => {
+    const { store, runtime } = makeRuntime();
+    const compId = store.getDocument().activeComponentId;
+    const planeId = findBasePlaneId(store.getDocument(), 'XY') ?? '';
+    store.dispatch(
+      applyParametricObjectCommand({
+        instanceId: 'p-1',
+        definitionId: 'parametric-enclosure',
+        name: 'Enclosure',
+        componentId: compId,
+        values: {},
+        updatedAt: 1,
+        planes: [],
+        sketches: [
+          { id: 'sk-a', name: 'Sketch A', planeId, rects: [{ x: 0, y: 0, w: 10, h: 10 }] },
+          { id: 'sk-b', name: 'Sketch B', planeId, rects: [{ x: 20, y: 0, w: 10, h: 10 }] },
+        ],
+        features: [
+          {
+            id: 'ex-a',
+            name: 'Bottom Panel',
+            kind: 'extrude',
+            op: 'new',
+            sketchId: 'sk-a',
+            distanceMm: 10,
+          },
+          {
+            id: 'ex-b',
+            name: 'Top Panel',
+            kind: 'extrude',
+            op: 'new',
+            sketchId: 'sk-b',
+            distanceMm: 10,
+          },
+        ],
+      }),
+    );
+    const actions = buildOutlinerActions({
+      runtime,
+      selectedId: null,
+      setSelectedId: vi.fn(),
+      setMenuId: vi.fn(),
+      setRenamingId: vi.fn(),
+      setRenameValue: vi.fn(),
+      renameValue: '',
+      renamingId: null,
+      setOpen: vi.fn(),
+      setDocked: vi.fn(),
+      selectNode: vi.fn(),
+      onOpenNewComponent: vi.fn(),
+      onHeaderPointerDown: vi.fn(),
+    });
+    const groupId = paramGroupRowId('p-1');
+    const slotAId = paramBodyRowId('p-1', 'ex-a');
+    const slotBId = paramBodyRowId('p-1', 'ex-b');
+
+    // Hide individual slot A without hiding Component 1 or slot B.
+    actions.onToggleVisible(slotAId);
+    let doc = store.getDocument();
+    expect(doc.nodes[compId]?.visible).toBe(true);
+    expect(doc.nodes[slotAId]?.visible).toBe(false);
+    expect(hasHiddenNodes(doc)).toBe(true);
+    let rows = buildOutlinerRows(doc, '', undefined, 'all', new Set([groupId]));
+    expect(rows.find((r) => r.id === groupId)?.visible).toBe(true);
+    // Expanding shows slot A hidden and slot B visible.
+    rows = buildOutlinerRows(doc, '', undefined, 'all', new Set());
+    expect(rows.find((r) => r.id === slotAId)?.visible).toBe(false);
+    expect(rows.find((r) => r.id === slotBId)?.visible).toBe(true);
+
+    // Toggle parent hides remaining visible slot B; now both children & parent read hidden.
+    actions.onToggleVisible(groupId);
+    doc = store.getDocument();
+    expect(doc.nodes[compId]?.visible).toBe(true);
+    expect(doc.nodes[slotAId]?.visible).toBe(false);
+    expect(doc.nodes[slotBId]?.visible).toBe(false);
+    rows = buildOutlinerRows(doc, '', undefined, 'all', new Set([groupId]));
+    expect(rows.find((r) => r.id === groupId)?.visible).toBe(false);
+
+    // Toggle parent again restores both slots to visible.
+    actions.onToggleVisible(groupId);
+    doc = store.getDocument();
+    expect(doc.nodes[slotAId]?.visible).toBe(true);
+    expect(doc.nodes[slotBId]?.visible).toBe(true);
+
+    // Clear hidden owned sketches too, then hide slot A again and verify Show all restores all.
+    showAllNodes(store);
+    expect(hasHiddenNodes(store.getDocument())).toBe(false);
+    actions.onToggleVisible(slotAId);
+    expect(hasHiddenNodes(store.getDocument())).toBe(true);
+    showAllNodes(store);
+    expect(store.getDocument().nodes[slotAId]?.visible).toBe(true);
+    expect(hasHiddenNodes(store.getDocument())).toBe(false);
+  });
+
+  it('toggles all constituent child bodies when hiding and showing a Boolean combo', () => {
+    const { store, runtime } = makeRuntime();
+    const compId = store.getDocument().activeComponentId;
+    const targetFeat: ExtrudeFeature = {
+      id: 'ex-t',
+      kind: 'extrude',
+      name: 'Target',
+      suppressed: false,
+      sketchId: 'sk-t',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+      operation: 'new-body',
+    };
+    const toolFeat: ExtrudeFeature = {
+      id: 'ex-u',
+      kind: 'extrude',
+      name: 'Tool',
+      suppressed: false,
+      sketchId: 'sk-u',
+      profileId: null,
+      distanceMm: 10,
+      direction: 'positive',
+      operation: 'new-body',
+    };
+    const boolFeat: BooleanFeature = {
+      id: 'bool-1',
+      kind: 'boolean',
+      name: 'Boolean 1',
+      suppressed: false,
+      operation: 'union',
+      targetBodyId: 'ex-t',
+      toolBodyIds: ['ex-u'],
+      keepTools: true,
+    };
+    store.dispatchBatch('Seed boolean', [
+      addFeatureCommand(compId, targetFeat),
+      addFeatureCommand(compId, toolFeat),
+      addFeatureCommand(compId, boolFeat),
+      addNodeCommand({
+        id: 'b-t',
+        kind: 'body',
+        name: 'Target',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: 'ex-t',
+      }),
+      addNodeCommand({
+        id: 'b-u',
+        kind: 'body',
+        name: 'Tool',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: 'ex-u',
+      }),
+    ]);
+    const actions = buildOutlinerActions({
+      runtime,
+      selectedId: null,
+      setSelectedId: vi.fn(),
+      setMenuId: vi.fn(),
+      setRenamingId: vi.fn(),
+      setRenameValue: vi.fn(),
+      renameValue: '',
+      renamingId: null,
+      setOpen: vi.fn(),
+      setDocked: vi.fn(),
+      selectNode: vi.fn(),
+      onOpenNewComponent: vi.fn(),
+      onHeaderPointerDown: vi.fn(),
+    });
+    actions.onToggleVisible('bool:bool-1');
+    expect(store.getDocument().nodes['b-t']?.visible).toBe(false);
+    expect(store.getDocument().nodes['b-u']?.visible).toBe(false);
+
+    actions.onToggleVisible('bool:bool-1');
+    expect(store.getDocument().nodes['b-t']?.visible).toBe(true);
+    expect(store.getDocument().nodes['b-u']?.visible).toBe(true);
   });
 });

@@ -1168,6 +1168,10 @@ Owner asks of 2026-12-08, built across two batches (`CH-SKETCH-PART-BATCH` PR #2
 - **Open questions / resolved guesses:**
   - **Scope:** Applies across all Move/Rotate/future Scale gizmo handles and sketch/split/extrude handles on desktop mouse and single-finger inner-screen touch/pen drags.
   - **Guaranteed unlock:** Releases pointer capture and camera lock immediately on `pointerup`, `pointercancel`, `lostpointercapture`, window `blur`/`pointerup`, `Escape` drag cancel (`activeHandle -> null`), or unmount so the camera never stays stuck locked.
+
+### Outliner Hide/Show Across All Objects (RESOLVED 2026-12-12, `design/outliner-options/` `outliner-09..11`)
+
+- **Open guesses recorded (`OU10`):** (1) **Parent/child cascade:** hiding a collapsed Boolean combo or parametric parent hides all constituent child bodies in the viewport without hiding the owning component, and showing restores them, while toggling individual child bodies acts independently; (2) **Hidden selection & gizmo suspend:** hiding any selected object removes it from active viewport selection and suspends/closes its Move gizmo so hidden geometry cannot be dragged accidentally; (3) **Document-wide `Show all` & `Hidden` filter:** `Show all` stays enabled whenever any node in `doc.nodes` is hidden (even inside collapsed combos) and restores all hidden nodes, while `Hidden` surfaces hidden items & ancestors without showing unrelated visible folders; (4) **Click isolation & touch size:** clicking an Outliner eye button stops propagation so it never alters selection or collapse state (`>= 44 × 44 px` target on inner screen clear of `x = 376`).
   - **Empty-canvas pass-through:** Empty-space touches/clicks outside handles (`onDragStart` returns `false`) leave propagation and the camera lock untouched, preserving middle-drag orbit, empty-canvas touch orbit, and two-finger pinch-zoom/pan.
 
 ### Split Bolt & Nut Top Selections (`design/param-addon/`, `SB1`–`SB4`, 2026-12-12)
