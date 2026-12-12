@@ -16,6 +16,16 @@ function walkByTestId(root: Element, testId: string): Element | null {
   return null;
 }
 
+function collectTestIdsWithPrefix(root: Element, prefix: string): string[] {
+  const out: string[] = [];
+  const tid = root.getAttribute('data-testid');
+  if (tid && tid.startsWith(prefix)) out.push(tid);
+  for (const child of Array.from(root.children)) {
+    out.push(...collectTestIdsWithPrefix(child, prefix));
+  }
+  return out;
+}
+
 function queryByTestId(root: HTMLElement, testId: string): HTMLElement {
   const el = walkByTestId(root, testId);
   if (!el) {
@@ -75,6 +85,9 @@ describe('ParamAddonPanel', () => {
     if (!rootEl) throw new Error('missing container');
     expect(queryByTestId(rootEl, 'param-addon-card-case-with-inserts')).toBeTruthy();
 
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-def-case-with-inserts').click();
+    });
     act(() => {
       queryByTestId(rootEl, 'param-addon-configure').click();
     });
@@ -347,7 +360,7 @@ describe('ParamAddonPanel', () => {
     const rootEl = container;
     if (!rootEl) throw new Error('missing container');
 
-    // Organizer Bin (selected by default) does not expose Animate in Configure
+    // Parametric Bolt (selected by default at top) does not expose Animate in Configure
     act(() => {
       queryByTestId(rootEl, 'param-addon-configure').click();
     });
@@ -699,5 +712,165 @@ describe('ParamAddonPanel', () => {
     });
     expect(wInput.value).toBe('700');
     expect(hInput.value).toBe('508');
+  });
+
+  it('lists Bolt and Nut as the top two Library cards, separates fields, syncs mm/in live, and preserves legacy bolt-tool edit', () => {
+    const onApplyPlan = vi.fn();
+    renderPanel({
+      instances: [
+        {
+          id: 'inst-legacy-bolt-tool',
+          definitionId: 'bolt-tool',
+          name: 'Nuts and Bolts (Metric & SAE) (M6 × 1.0 × 25 mm)',
+          values: {
+            partMode: 'bolt-and-nut',
+            system: 'metric',
+            metricSize: 'M6',
+            headStyle: 'hex',
+            metricLength: '25',
+            nutStyle: 'flange',
+            nutClearanceMm: 0.25,
+          },
+          componentId: 'comp-1',
+          ownedPlaneIds: [],
+          ownedSketchIds: [],
+          ownedFeatureIds: ['f-1'],
+          updatedAt: 500,
+        },
+      ],
+      onApplyPlan,
+    });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    // Top two cards in Library are Bolt and Nut; combined bolt-tool is omitted from new picks
+    const cards = collectTestIdsWithPrefix(rootEl, 'param-addon-card-');
+    expect(cards.slice(0, 3)).toEqual([
+      'param-addon-card-bolt',
+      'param-addon-card-nut',
+      'param-addon-card-case-with-inserts',
+    ]);
+    expect(walkByTestId(rootEl, 'param-addon-card-bolt-tool')).toBeNull();
+
+    // Selecting Bolt shows bolt-only parameters & no Nut or partMode controls
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-def-bolt').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-configure').click();
+    });
+    expect(queryByTestId(rootEl, 'param-addon-field-headStyle')).toBeTruthy();
+    expect(queryByTestId(rootEl, 'param-addon-field-lengthMode')).toBeTruthy();
+    expect(walkByTestId(rootEl, 'param-addon-field-partMode')).toBeNull();
+    expect(walkByTestId(rootEl, 'param-addon-field-nutStyle')).toBeNull();
+    expect(walkByTestId(rootEl, 'param-addon-field-nutClearanceMm')).toBeNull();
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-generate').click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(1);
+    const [boltPlan] = onApplyPlan.mock.calls[0] as [ApplyParametricObjectInput, boolean];
+    expect(boltPlan.definitionId).toBe('bolt');
+    expect(boltPlan.features.some((f) => f.name.includes('Nut'))).toBe(false);
+
+    // Go back -> select Nut -> nut-only parameters & real-time mm/in unit update
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-back-library').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-def-nut').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-configure').click();
+    });
+    expect(queryByTestId(rootEl, 'param-addon-field-nutStyle')).toBeTruthy();
+    expect(queryByTestId(rootEl, 'param-addon-field-nutClearanceMm')).toBeTruthy();
+    expect(walkByTestId(rootEl, 'param-addon-field-partMode')).toBeNull();
+    expect(walkByTestId(rootEl, 'param-addon-field-headStyle')).toBeNull();
+    expect(walkByTestId(rootEl, 'param-addon-field-lengthMode')).toBeNull();
+    expect(queryByTestId(rootEl, 'param-addon-summary').textContent).toContain('6.2 mm');
+
+    act(() => {
+      root?.render(
+        <ParamAddonPanel
+          componentId="comp-1"
+          instances={[]}
+          initialDefinitionId="nut"
+          displayUnit="in"
+          onApplyPlan={onApplyPlan}
+          onRemoveInstance={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    const nutClearInput = queryByTestId(
+      rootEl,
+      'param-addon-field-nutClearanceMm',
+    ) as HTMLInputElement;
+    expect(Number(nutClearInput.value)).toBeCloseTo(0.2 / 25.4, 3);
+    expect(queryByTestId(rootEl, 'param-addon-summary').textContent).toContain('0.244 in');
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-generate').click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(2);
+    const [nutPlan] = onApplyPlan.mock.calls[1] as [ApplyParametricObjectInput, boolean];
+    expect(nutPlan.definitionId).toBe('nut');
+    expect(nutPlan.features.some((f) => f.name.includes('Bolt'))).toBe(false);
+
+    // Legacy saved bolt-tool instance still opens & regenerates cleanly from In Project
+    act(() => {
+      root?.render(
+        <ParamAddonPanel
+          componentId="comp-1"
+          instances={[
+            {
+              id: 'inst-legacy-bolt-tool',
+              definitionId: 'bolt-tool',
+              name: 'Nuts and Bolts (Metric & SAE) (M6 × 1.0 × 25 mm)',
+              values: {
+                partMode: 'bolt-and-nut',
+                system: 'metric',
+                metricSize: 'M6',
+                headStyle: 'hex',
+                metricLength: '25',
+                nutStyle: 'flange',
+                nutClearanceMm: 0.25,
+              },
+              componentId: 'comp-1',
+              ownedPlaneIds: [],
+              ownedSketchIds: [],
+              ownedFeatureIds: ['f-1'],
+              updatedAt: 500,
+            },
+          ]}
+          displayUnit="mm"
+          onApplyPlan={onApplyPlan}
+          onRemoveInstance={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-back-library').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-tab-project').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-instance-edit-inst-legacy-bolt-tool').click();
+    });
+    expect(queryByTestId(rootEl, 'param-addon-editing-badge')).toBeTruthy();
+    expect((queryByTestId(rootEl, 'param-addon-field-nutStyle') as HTMLSelectElement).value).toBe(
+      'flange',
+    );
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-generate').click();
+    });
+    expect(onApplyPlan).toHaveBeenCalledTimes(3);
+    const [legacyPlan, legacyIsEdit] = onApplyPlan.mock.calls[2] as [
+      ApplyParametricObjectInput,
+      boolean,
+    ];
+    expect(legacyIsEdit).toBe(true);
+    expect(legacyPlan.definitionId).toBe('bolt-tool');
   });
 });

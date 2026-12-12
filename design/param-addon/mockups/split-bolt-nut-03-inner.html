@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  :root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:752px; height:835px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+  .crease { position:absolute; left:376px; top:0; bottom:0; width:1px; border-left:1px dashed #ffffff33; pointer-events:none; }
+  .pane { position:absolute; left:10px; top:14px; width:350px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px; box-shadow:0 10px 28px #000a; display:flex; flex-direction:column; gap:9px; }
+  .hdr { display:flex; justify-content:space-between; align-items:center; }
+  .hdr h3 { font-size:14.5px; font-weight:700; }
+  .tbtn { min-height:44px; min-width:44px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:600; background:var(--panel2); border:1px solid var(--line); padding:0 12px; }
+  .tbtn.pri { background:var(--tq); color:#0d1f20; border-color:transparent; font-weight:700; }
+  .tabs { display:flex; background:var(--bg); border-radius:10px; padding:3px; gap:4px; }
+  .tab { flex:1; min-height:44px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:600; color:var(--dim); }
+  .tab.on { background:var(--panel2); color:var(--tq); }
+  .card { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:10px; min-height:76px; display:flex; flex-direction:column; gap:5px; }
+  .card.sel { border-color:var(--tq); background:rgba(46,196,198,0.08); }
+  .ctop { display:flex; justify-content:space-between; align-items:center; font-size:13px; }
+  .badge { font-size:10.5px; padding:3px 7px; border-radius:6px; background:var(--panel2); color:var(--tq); font-weight:600; }
+  .card p { font-size:11.5px; color:var(--dim); line-height:1.35; }
+  .acts { display:flex; gap:8px; }
+  .acts .tbtn { flex:1; }
+  .right { position:absolute; left:392px; top:32px; width:346px; display:flex; flex-direction:column; gap:14px; }
+  .rbox { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .rbox h4 { font-size:13px; color:var(--or); }
+  .fld { min-height:44px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:0 12px; display:flex; align-items:center; justify-content:space-between; font-size:12px; }
+  .fld span { color:var(--dim); }
+  .note { background:#262a2ef0; border:1px solid #2ec4c655; color:var(--tq); padding:8px 12px; border-radius:10px; font-size:11.5px; line-height:1.4; }
+</style>
+</head>
+<body>
+  <div class="crease"></div>
+  <div class="pane">
+    <div class="hdr"><h3>Parametric Objects</h3><div class="tbtn">Close</div></div>
+    <div class="tabs"><div class="tab on">Library (11)</div><div class="tab">In Project (0)</div></div>
+    <div class="card sel">
+      <div class="ctop"><strong>Bolt</strong><span class="badge">Built-in · 1 body</span></div>
+      <p>Metric (M2–M12) &amp; SAE (#2–1/2") parametric bolt · 4 head styles.</p>
+    </div>
+    <div class="card">
+      <div class="ctop"><strong>Nut</strong><span class="badge">Built-in · 1 body</span></div>
+      <p>Metric (M2–M12) &amp; SAE (#2–1/2") parametric nut · 6 styles.</p>
+    </div>
+    <div class="card">
+      <div class="ctop"><strong>Parametric Case with Inserts</strong><span class="badge">Built-in · 3 bodies</span></div>
+      <p>Flat-plated 3-body enclosure with insert tray and lid.</p>
+    </div>
+    <div class="acts">
+      <div class="tbtn">Import JSON</div>
+      <div class="tbtn pri">Configure →</div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="rbox">
+      <h4>Nut Form Preview (Inner Screen)</h4>
+      <div class="fld"><span>Standard</span><b>Metric (ISO) ▾</b></div>
+      <div class="fld"><span>Metric size</span><b>M6 (Ø 6 mm) ▾</b></div>
+      <div class="fld"><span>Nut style</span><b>Hex (ISO 4032) ▾</b></div>
+      <div class="fld"><span>Fit clearance (mm)</span><b>0.20</b></div>
+    </div>
+    <div class="note">
+      <b>Crease-Safe Inner Screen Layout:</b><br/>
+      • Left pane width: 350 px (&lt;= 376 px fold)<br/>
+      • Touch targets: all tabs, cards, fields &amp; buttons &gt;= 44 px tall<br/>
+      • Top selections: <b>Bolt</b> &amp; <b>Nut</b> split above Case with Inserts
+    </div>
+  </div>
+</body>
+</html>

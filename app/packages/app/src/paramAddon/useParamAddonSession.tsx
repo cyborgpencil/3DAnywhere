@@ -22,7 +22,8 @@ import {
 } from '@3da/core';
 import type { RailFlyoutItem } from '@3da/ui';
 import {
-  BOLT_TOOL_MANIFEST,
+  BOLT_MANIFEST,
+  NUT_MANIFEST,
   PARAM_ADDON_MANIFEST,
 } from '../../../features/param-addon/src/manifest';
 import type { AppRuntime } from '../runtime';
@@ -38,12 +39,14 @@ function buildAddonFlyoutItems(
   open: boolean,
   initialDefId: string | null,
   openPanel: () => void,
-  openBoltTool: () => void,
+  openBolt: () => void,
+  openNut: () => void,
 ): {
   readonly partMoreItem: RailFlyoutItem | null;
-  readonly boltToolMoreItem: RailFlyoutItem | null;
+  readonly boltMoreItem: RailFlyoutItem | null;
+  readonly nutMoreItem: RailFlyoutItem | null;
 } {
-  if (!enabled) return { partMoreItem: null, boltToolMoreItem: null };
+  if (!enabled) return { partMoreItem: null, boltMoreItem: null, nutMoreItem: null };
   return {
     partMoreItem: {
       id: PARAM_ADDON_MANIFEST.partMoreId,
@@ -53,13 +56,21 @@ function buildAddonFlyoutItems(
       active: open && initialDefId === null,
       onChoose: openPanel,
     },
-    boltToolMoreItem: {
-      id: BOLT_TOOL_MANIFEST.partMoreId,
-      label: BOLT_TOOL_MANIFEST.label,
+    boltMoreItem: {
+      id: BOLT_MANIFEST.partMoreId,
+      label: BOLT_MANIFEST.label,
       icon: 'hole',
-      testId: BOLT_TOOL_MANIFEST.partMoreTestId,
-      active: open && initialDefId === BOLT_TOOL_MANIFEST.definitionId,
-      onChoose: openBoltTool,
+      testId: BOLT_MANIFEST.partMoreTestId,
+      active: open && initialDefId === BOLT_MANIFEST.definitionId,
+      onChoose: openBolt,
+    },
+    nutMoreItem: {
+      id: NUT_MANIFEST.partMoreId,
+      label: NUT_MANIFEST.label,
+      icon: 'hole',
+      testId: NUT_MANIFEST.partMoreTestId,
+      active: open && initialDefId === NUT_MANIFEST.definitionId,
+      onChoose: openNut,
     },
   };
 }
@@ -194,15 +205,7 @@ function dispatchDisplayUnit(runtime: AppRuntime, unit: DisplayUnit): void {
   }
 }
 
-/** Lazy controller session + Part `More` descriptor for Parametric Objects Addon. */
-export function useParamAddonSession(deps: {
-  readonly runtime: AppRuntime;
-  readonly doc: ProjectDocument;
-  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
-  readonly onStartBoxPreview?:
-    ((motion: MotionProjectData, title: string) => Promise<void> | void) | undefined;
-}) {
-  const { runtime, doc, showToast, onStartBoxPreview } = deps;
+function useAddonPanelOpeners() {
   const [open, setOpen] = useState(false);
   const [initialDefId, setInitialDefId] = useState<string | null>(null);
 
@@ -212,8 +215,12 @@ export function useParamAddonSession(deps: {
     setOpen(true);
   }, []);
 
-  const openBoltTool = useCallback(() => {
-    openPanel(BOLT_TOOL_MANIFEST.definitionId);
+  const openBolt = useCallback(() => {
+    openPanel(BOLT_MANIFEST.definitionId);
+  }, [openPanel]);
+
+  const openNut = useCallback(() => {
+    openPanel(NUT_MANIFEST.definitionId);
   }, [openPanel]);
 
   const closePanel = useCallback(() => {
@@ -227,6 +234,21 @@ export function useParamAddonSession(deps: {
     return true;
   }, [closePanel, open]);
 
+  return { open, initialDefId, openPanel, openBolt, openNut, closePanel, cancel };
+}
+
+/** Lazy controller session + Part `More` descriptor for Parametric Objects Addon. */
+export function useParamAddonSession(deps: {
+  readonly runtime: AppRuntime;
+  readonly doc: ProjectDocument;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly onStartBoxPreview?:
+    ((motion: MotionProjectData, title: string) => Promise<void> | void) | undefined;
+}) {
+  const { runtime, doc, showToast, onStartBoxPreview } = deps;
+  const { open, initialDefId, openPanel, openBolt, openNut, closePanel, cancel } =
+    useAddonPanelOpeners();
+
   const { onApplyPlan, onRemoveInstance } = useParamAddonMutations(runtime, closePanel, showToast);
 
   const anim = useParamAddonAnimation({
@@ -237,7 +259,7 @@ export function useParamAddonSession(deps: {
     onStartBoxPreview,
   });
   const enabled = isFeatureEnabled('paramAddon');
-  const { partMoreItem, boltToolMoreItem } = useMemo(
+  const { partMoreItem, boltMoreItem, nutMoreItem } = useMemo(
     () =>
       buildAddonFlyoutItems(
         enabled,
@@ -246,9 +268,10 @@ export function useParamAddonSession(deps: {
         () => {
           openPanel();
         },
-        openBoltTool,
+        openBolt,
+        openNut,
       ),
-    [enabled, initialDefId, open, openBoltTool, openPanel],
+    [enabled, initialDefId, open, openBolt, openNut, openPanel],
   );
 
   const panelChrome = renderParamAddonChrome({
@@ -271,12 +294,15 @@ export function useParamAddonSession(deps: {
   return {
     open,
     openPanel,
-    openBoltTool,
+    openBolt,
+    openNut,
+    openBoltTool: openBolt,
     closePanel,
     cancel,
     onAnimateInstance: onStartBoxPreview ? anim.onAnimateInstance : undefined,
     partMoreItem,
-    boltToolMoreItem,
+    boltMoreItem,
+    nutMoreItem,
     panelChrome,
   };
 }

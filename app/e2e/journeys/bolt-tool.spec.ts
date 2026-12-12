@@ -32,8 +32,8 @@ async function expectOkShapes(harness: HarnessClient, count: number): Promise<vo
 
 test.use({ actionTimeout: 15_000 });
 
-test.describe('Nuts and Bolts addon journey', () => {
-  test('desktop: generates Metric & SAE bolts and 6 nut styles with real OCCT kernel and preserves Lay flat', async ({
+test.describe('Bolt and Nut addon journey', () => {
+  test('desktop: generates Metric & SAE bolts and nuts separately with real OCCT kernel and preserves Lay flat', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
@@ -53,22 +53,21 @@ test.describe('Nuts and Bolts addon journey', () => {
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-more').click();
-    await expect(page.getByTestId('part-more-bolt-tool')).toContainText('Nuts and Bolts');
-    await page.getByTestId('part-more-bolt-tool').click();
+    await expect(page.getByTestId('part-more-bolt')).toContainText('Bolt');
+    await page.getByTestId('part-more-bolt').click();
     await expect(page.getByTestId('param-addon-panel')).toBeVisible();
-    await expect(page.getByTestId('param-addon-panel')).toContainText('Nuts and Bolts');
+    await expect(page.getByTestId('param-addon-panel')).toContainText('Bolt');
 
-    await page.getByTestId('param-addon-preset-m6-hex-nut').click();
+    await page.getByTestId('param-addon-preset-m6-hex').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('ISO 4017');
-    await expect(page.getByTestId('param-addon-summary')).toContainText('ISO 4032');
     await saveShot(page, 'app-01-nuts-bolts-metric.png');
 
     await page.getByTestId('param-addon-generate').click();
     await expect(page.getByTestId('param-addon-panel')).toHaveCount(0);
-    await expectOkShapes(harness, 2);
-    await saveShot(page, 'app-02-metric-hex-bolt-nut.png');
+    await expectOkShapes(harness, 1);
+    await saveShot(page, 'app-02-metric-hex-bolt.png');
 
-    // Edit in place -> SAE 1/4-20 x 1" + Flange Nut (2 bodies)
+    // Edit Bolt in place -> SAE 1/4-20 x 1" Hex (1 body)
     await page.getByTestId('rail-part-more').click();
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-tab-project').click();
@@ -76,25 +75,11 @@ test.describe('Nuts and Bolts addon journey', () => {
     await expect(page.getByTestId('param-addon-editing-badge')).toBeVisible();
     await page.getByTestId('param-addon-preset-sae-14-hex').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('ASME B18.2.1');
-    await expect(page.getByTestId('param-addon-summary')).toContainText('DIN 6923');
-    await saveShot(page, 'app-03-nuts-bolts-sae-flange.png');
-
-    await page.getByTestId('param-addon-generate').click();
-    await expect(page.getByTestId('param-addon-panel')).toHaveCount(0);
-    await expectOkShapes(harness, 2);
-
-    // Edit in place -> Nut-only M8 Wing Nut (1 body)
-    await page.getByTestId('rail-part-more').click();
-    await page.getByTestId('part-more-param-addon').click();
-    await page.getByTestId('param-addon-tab-project').click();
-    await page.locator('[data-testid^="param-addon-instance-edit-"]').first().click();
-    await page.getByTestId('param-addon-preset-m8-wing-nut').click();
-    await expect(page.getByTestId('param-addon-summary')).toContainText('DIN 315');
-    await saveShot(page, 'app-04-m8-wing-nut.png');
+    await saveShot(page, 'app-03-bolt-sae-hex.png');
     await page.getByTestId('param-addon-generate').click();
     await expectOkShapes(harness, 1);
 
-    // Edit in place -> SAE #10-32 Flat Countersunk bolt-only (1 body)
+    // Edit Bolt in place -> SAE #10-32 Flat Countersunk (1 body)
     await page.getByTestId('rail-part-more').click();
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-tab-project').click();
@@ -102,6 +87,16 @@ test.describe('Nuts and Bolts addon journey', () => {
     await page.getByTestId('param-addon-preset-sae-10-flat').click();
     await page.getByTestId('param-addon-generate').click();
     await expectOkShapes(harness, 1);
+
+    // Add separate Nut -> M8 Wing Nut (adds 2nd body) -> edit to SAE 1/4-20 Flange Nut
+    await page.getByTestId('rail-part-more').click();
+    await expect(page.getByTestId('part-more-nut')).toContainText('Nut');
+    await page.getByTestId('part-more-nut').click();
+    await page.getByTestId('param-addon-preset-m8-wing-nut').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('DIN 315');
+    await saveShot(page, 'app-04-m8-wing-nut.png');
+    await page.getByTestId('param-addon-generate').click();
+    await expectOkShapes(harness, 2);
 
     // Verify Lay flat for 3D print remains ON by default in Files export menu
     await page.getByTestId('bottom-files').click();
@@ -111,9 +106,7 @@ test.describe('Nuts and Bolts addon journey', () => {
     expect(errors).toEqual([]);
   });
 
-  test('inner-screen: opens Nuts and Bolts crease-safe and generates bolt + nut', async ({
-    page,
-  }, testInfo) => {
+  test('inner-screen: opens Bolt crease-safe and generates M3 SHCS', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch journey.');
     test.setTimeout(180_000);
     const errors: string[] = [];
@@ -128,7 +121,7 @@ test.describe('Nuts and Bolts addon journey', () => {
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-more').click();
-    await page.getByTestId('part-more-bolt-tool').click();
+    await page.getByTestId('part-more-bolt').click();
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();

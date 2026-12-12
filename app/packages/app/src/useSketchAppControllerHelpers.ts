@@ -105,9 +105,17 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
         uiState.setOpenMenu('none');
         deps.paramAddon.openPanel();
       },
+      onBoltTap: () => {
+        uiState.setOpenMenu('none');
+        deps.paramAddon.openBolt();
+      },
+      onNutTap: () => {
+        uiState.setOpenMenu('none');
+        deps.paramAddon.openNut();
+      },
       onBoltToolTap: () => {
         uiState.setOpenMenu('none');
-        deps.paramAddon.openBoltTool();
+        deps.paramAddon.openBolt();
       },
     }),
   );

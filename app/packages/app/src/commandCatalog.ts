@@ -2,7 +2,11 @@ import { isFeatureEnabled } from '@3da/core';
 import { MODE_REGISTRY, collectModeCommands } from './modes/registry';
 import { PART_MODE_COMMANDS } from './modes/partMode';
 import { PROJECT_IMAGES_MANIFEST } from '../../features/project-images/src/manifest';
-import { BOLT_TOOL_MANIFEST, PARAM_ADDON_MANIFEST } from '../../features/param-addon/src/manifest';
+import {
+  BOLT_MANIFEST,
+  NUT_MANIFEST,
+  PARAM_ADDON_MANIFEST,
+} from '../../features/param-addon/src/manifest';
 
 export type CommandEntry = {
   readonly id: string;
@@ -39,7 +43,8 @@ const CORE_COMMAND_CATALOG: readonly CommandEntry[] = [
   ...(isFeatureEnabled('paramAddon')
     ? [
         { id: PARAM_ADDON_MANIFEST.actionId, label: PARAM_ADDON_MANIFEST.label },
-        { id: BOLT_TOOL_MANIFEST.actionId, label: BOLT_TOOL_MANIFEST.label },
+        { id: BOLT_MANIFEST.actionId, label: BOLT_MANIFEST.label },
+        { id: NUT_MANIFEST.actionId, label: NUT_MANIFEST.label },
       ]
     : []),
   { id: 'view.fitAll', label: 'Fit all', shortcut: 'F' },

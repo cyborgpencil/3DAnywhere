@@ -306,8 +306,14 @@
   .paddon-close-btn,
   .paddon-link-btn,
   .paddon-preset-chip,
-  .paddon-field {
+  .paddon-field,
+  .paddon-card__main {
     min-height: 44px;
+  }
+
+  .paddon-mini-btn {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 

@@ -136,6 +136,8 @@ export type AppActionId =
   | 'tool.addAxis'
   | 'tool.addPoint'
   | 'tool.paramAddon'
+  | 'tool.bolt'
+  | 'tool.nut'
   | 'tool.boltTool'
   | 'project.export'
   | 'machine.export'

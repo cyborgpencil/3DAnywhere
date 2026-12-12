@@ -48,7 +48,7 @@ test.describe('Nuts and Bolts threads and chamfers journey', () => {
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-more').click();
-    await page.getByTestId('part-more-bolt-tool').click();
+    await page.getByTestId('part-more-bolt').click();
     await expect(page.getByTestId('param-addon-panel')).toBeVisible();
 
     await expect(page.getByTestId('param-addon-field-modelThreads')).not.toBeChecked();
@@ -61,9 +61,9 @@ test.describe('Nuts and Bolts threads and chamfers journey', () => {
     await expect(page.getByTestId('param-addon-panel')).toHaveCount(0);
     await expect
       .poll(async () => (await readOkShapes(harness))?.length ?? -1, { timeout: 60_000 })
-      .toBe(2);
+      .toBe(1);
     const plainShapes = await readOkShapes(harness);
-    expect(plainShapes).toHaveLength(2);
+    expect(plainShapes).toHaveLength(1);
     const plainBoltVol = plainShapes?.[0]?.volumeMm3 ?? 0;
     const plainBoltFaces = plainShapes?.[0]?.faceCount ?? 0;
 
@@ -88,7 +88,7 @@ test.describe('Nuts and Bolts threads and chamfers journey', () => {
       .poll(
         async () => {
           const s = await readOkShapes(harness);
-          return s?.length === 2 ? (s[0]?.faceCount ?? 0) : -1;
+          return s?.length === 1 ? (s[0]?.faceCount ?? 0) : -1;
         },
         { timeout: 60_000 },
       )
@@ -112,7 +112,7 @@ test.describe('Nuts and Bolts threads and chamfers journey', () => {
       .poll(
         async () => {
           const s = await readOkShapes(harness);
-          return s?.length === 2 ? (s[0]?.volumeMm3 ?? 0) : -1;
+          return s?.length === 1 ? (s[0]?.volumeMm3 ?? 0) : -1;
         },
         { timeout: 60_000 },
       )
@@ -143,7 +143,7 @@ test.describe('Nuts and Bolts threads and chamfers journey', () => {
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-more').click();
-    await page.getByTestId('part-more-bolt-tool').click();
+    await page.getByTestId('part-more-bolt').click();
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();
@@ -162,7 +162,7 @@ test.describe('Nuts and Bolts threads and chamfers journey', () => {
     await page.getByTestId('param-addon-generate').click();
     await expect
       .poll(async () => (await readOkShapes(harness))?.length ?? -1, { timeout: 60_000 })
-      .toBe(2);
+      .toBe(1);
     expect(errors).toEqual([]);
   });
 });

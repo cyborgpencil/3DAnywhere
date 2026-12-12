@@ -7,6 +7,7 @@ import {
   buildParametricPlan,
   evaluateParamExpr,
   exportDefinitionJson,
+  findParametricDefinitionById,
   parseDefinitionJson,
 } from './index';
 
@@ -21,7 +22,12 @@ describe('parametric expressions, built-ins, and JSON definitions', () => {
   });
 
   it('builds valid multi-body flat-plated plan for Parametric Case with Inserts', () => {
-    expect(BUILTIN_PARAMETRIC_DEFINITIONS).toHaveLength(10);
+    expect(BUILTIN_PARAMETRIC_DEFINITIONS).toHaveLength(11);
+    expect(BUILTIN_PARAMETRIC_DEFINITIONS[0]?.id).toBe('bolt');
+    expect(BUILTIN_PARAMETRIC_DEFINITIONS[1]?.id).toBe('nut');
+    expect(findParametricDefinitionById(BUILTIN_PARAMETRIC_DEFINITIONS, 'bolt-tool')?.id).toBe(
+      'bolt-tool',
+    );
     const res = buildParametricPlan(CASE_WITH_INSERTS_DEFINITION, {}, { componentId: 'comp-1' });
     expect(res.valid).toBe(true);
     expect(res.errors).toEqual([]);

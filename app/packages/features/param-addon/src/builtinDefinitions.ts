@@ -1,5 +1,5 @@
 import type { ParametricObjectDefinition, ParametricValues } from '@3da/core';
-import { BOLT_TOOL_DEFINITION } from './boltDefinition';
+import { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDefinition';
 import { BOX_SEAL_FIELDS } from './boxSealHelper';
 import { makeBoxWindowFields } from './boxWindowHelper';
 import { CLAMPS_DEFINITION } from './clampsDefinition';
@@ -10,7 +10,7 @@ import { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition
 import { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 import { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 
-export { BOLT_TOOL_DEFINITION } from './boltDefinition';
+export { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDefinition';
 export { CLAMPS_DEFINITION } from './clampsDefinition';
 export { CLIP_DEFINITION } from './clipDefinition';
 export { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
@@ -450,17 +450,33 @@ export const ORGANIZER_BIN_DEFINITION: ParametricObjectDefinition = {
 };
 
 export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition[] = [
+  BOLT_DEFINITION,
+  NUT_DEFINITION,
   CASE_WITH_INSERTS_DEFINITION,
   ORGANIZER_BIN_DEFINITION,
   RUGGED_BOX_DEFINITION,
   PARAMETRIC_ENCLOSURE_DEFINITION,
-  BOLT_TOOL_DEFINITION,
   L_BRACKET_DEFINITION,
   HOSE_CONNECTOR_DEFINITION,
   CLAMPS_DEFINITION,
   TRACK_SLIDES_DEFINITION,
   CLIP_DEFINITION,
 ];
+
+/** Legacy definitions omitted from new Library cards but resolved for existing project files. */
+export const LEGACY_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition[] = [
+  BOLT_TOOL_DEFINITION,
+];
+
+/** Finds a definition across Library entries and hidden legacy compatibility definitions. */
+export function findParametricDefinitionById(
+  definitions: readonly ParametricObjectDefinition[],
+  id: string,
+): ParametricObjectDefinition | undefined {
+  return (
+    definitions.find((d) => d.id === id) ?? LEGACY_PARAMETRIC_DEFINITIONS.find((d) => d.id === id)
+  );
+}
 
 /** Fills default parameter values for any missing fields in `values`. */
 export function resolveDefinitionValues(

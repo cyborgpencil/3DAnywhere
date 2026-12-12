@@ -8,12 +8,14 @@ import { setOC } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
 import { describe, expect, it } from 'vitest';
 import {
+  BOLT_DEFINITION,
   BOLT_TOOL_DEFINITION,
   CASE_WITH_INSERTS_DEFINITION,
   CLAMPS_DEFINITION,
   CLIP_DEFINITION,
   HOSE_CONNECTOR_DEFINITION,
   L_BRACKET_DEFINITION,
+  NUT_DEFINITION,
   TRACK_SLIDES_DEFINITION,
   buildParametricPlan,
 } from '../../../features/param-addon/src/index';
@@ -210,5 +212,23 @@ describe('Parametric generators real OCCT rebuild', () => {
     expect(noChamfer.shapes).toHaveLength(2);
     expect(noChamfer.shapes[0]?.volumeMm3).toBeGreaterThan(plainBolt.volumeMm3);
     expect(noChamfer.shapes[1]?.volumeMm3).toBeGreaterThan(plainNut.volumeMm3);
+
+    const splitBolt = await rebuildPlanInOcct(BOLT_DEFINITION, {
+      system: 'metric',
+      metricSize: 'M6',
+      headStyle: 'hex',
+      metricLength: '25',
+    });
+    expect(splitBolt.status).toBe('ok');
+    expect(splitBolt.shapes).toHaveLength(1);
+
+    const splitNut = await rebuildPlanInOcct(NUT_DEFINITION, {
+      system: 'metric',
+      metricSize: 'M6',
+      nutStyle: 'flange',
+      nutClearanceMm: 0.2,
+    });
+    expect(splitNut.status).toBe('ok');
+    expect(splitNut.shapes).toHaveLength(1);
   }, 120_000);
 });

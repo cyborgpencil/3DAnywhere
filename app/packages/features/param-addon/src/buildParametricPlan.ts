@@ -1,6 +1,7 @@
 import {
   createId,
   type ApplyParametricObjectInput,
+  type DisplayUnit,
   type IdGenerator,
   type NodeId,
   type ParametricFeatureBuildSpec,
@@ -171,6 +172,21 @@ function buildDeclarative(
   };
 }
 
+function resolveBoltDefinitionValues(
+  definition: ParametricObjectDefinition,
+  resolved: Record<string, number | string | boolean>,
+): Record<string, number | string | boolean> {
+  if (typeof resolved.partMode === 'string') return resolved;
+  const fieldKeys = new Set(definition.fields.map((f) => f.key));
+  if (definition.id === 'bolt' || (fieldKeys.has('headStyle') && !fieldKeys.has('nutStyle'))) {
+    return { ...resolved, partMode: 'bolt-only' };
+  }
+  if (definition.id === 'nut' || (fieldKeys.has('nutStyle') && !fieldKeys.has('headStyle'))) {
+    return { ...resolved, partMode: 'nut-only' };
+  }
+  return resolved;
+}
+
 /** Validates parameters and builds deterministic planes/sketches/features for an instance. */
 export function buildParametricPlan(
   definition: ParametricObjectDefinition,
@@ -179,6 +195,7 @@ export function buildParametricPlan(
     readonly instanceId?: NodeId | undefined;
     readonly componentId: NodeId;
     readonly idGen?: IdGenerator | undefined;
+    readonly displayUnit?: DisplayUnit | undefined;
   },
 ): ParametricPlanResult {
   const idGen = options.idGen ?? createId;
@@ -195,7 +212,13 @@ export function buildParametricPlan(
   if (definition.generator === 'case-with-inserts') return buildCaseWithInserts(v, meta);
   if (definition.generator === 'organizer-bin') return buildOrganizerBinPlan(resolved, meta);
   if (definition.generator === 'rugged-box') return buildRuggedBox(resolved, meta);
-  if (definition.generator === 'bolt') return buildBoltPlan(resolved, meta);
+  if (definition.generator === 'bolt') {
+    return buildBoltPlan(
+      resolveBoltDefinitionValues(definition, resolved),
+      meta,
+      options.displayUnit,
+    );
+  }
   if (definition.generator === 'l-bracket') return buildLBracketPlan(resolved, meta);
   if (definition.generator === 'hose-connector') return buildHoseConnectorPlan(resolved, meta);
   if (definition.generator === 'clamp') return buildClampsPlan(resolved, meta);

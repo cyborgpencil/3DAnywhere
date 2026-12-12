@@ -1,7 +1,8 @@
-import type { ParametricValues } from '@3da/core';
+import type { DisplayUnit, ParametricValues } from '@3da/core';
 import { emitBoltSolid, emitNutSolid } from './boltEmitter';
 import { resolveBoltSpec, type NutStyle, type ResolvedBoltSpec } from './boltTables';
 import type { ParametricPlanResult } from './buildParametricPlan';
+import { formatParamLength } from './paramUnits';
 import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
 
@@ -53,12 +54,18 @@ function validateBoltSpec(spec: ResolvedBoltSpec): string[] {
   return errors;
 }
 
-function formatBoltSummaryLines(spec: ResolvedBoltSpec, totalZ: number): string[] {
+function formatBoltSummaryLines(
+  spec: ResolvedBoltSpec,
+  totalZ: number,
+  displayUnit: DisplayUnit = 'mm',
+): string[] {
+  const len = (mm: number): string =>
+    displayUnit === 'in' ? formatParamLength(mm, 'in', 2, 3) : `${String(mm)} mm`;
   const headDetail =
     spec.headStyle === 'hex'
-      ? `Hex AF ${String(spec.head.hexAF)} mm · Head H ${String(spec.head.headH)} mm`
-      : `Head Ø ${String(spec.head.headD)} mm · H ${String(spec.head.headH)} mm · Hex key ${String(spec.head.socketAF)} mm`;
-  const nutDetail = `${NUT_STYLE_LABELS[spec.nutStyle]} (${spec.nutStandard}) · AF ${String(spec.nutAFMm)} mm · Bore Ø ${String(r3(spec.dMm + spec.nutClearanceMm))} mm`;
+      ? `Hex AF ${len(spec.head.hexAF)} · Head H ${len(spec.head.headH)}`
+      : `Head Ø ${len(spec.head.headD)} · H ${len(spec.head.headH)} · Hex key ${len(spec.head.socketAF)}`;
+  const nutDetail = `${NUT_STYLE_LABELS[spec.nutStyle]} (${spec.nutStandard}) · AF ${len(spec.nutAFMm)} · Bore Ø ${len(r3(spec.dMm + spec.nutClearanceMm))}`;
 
   const bodyCount =
     spec.partMode === 'bolt-and-nut'
@@ -68,26 +75,30 @@ function formatBoltSummaryLines(spec: ResolvedBoltSpec, totalZ: number): string[
         : '1 body (Bolt)';
   const threadTag = spec.modelThreads ? 'Modeled threads' : 'Plain shank/bore';
   const chamferTag = spec.enableChamfer
-    ? `Chamfer ${String(spec.chamferSizeMm)} mm × ${String(spec.chamferAngleDeg)}° (${spec.chamferMode === 'custom' ? 'Custom' : 'Std'})`
+    ? `Chamfer ${len(spec.chamferSizeMm)} × ${String(spec.chamferAngleDeg)}° (${spec.chamferMode === 'custom' ? 'Custom' : 'Std'})`
     : 'Chamfer Off';
 
   return spec.partMode === 'nut-only'
     ? [
         `${spec.sizeLabel} ${NUT_STYLE_LABELS[spec.nutStyle]}`,
-        `${spec.nutStandard} · Major Ø ${String(spec.dMm)} mm · Pitch ${spec.threadLabel}`,
+        `${spec.nutStandard} · Major Ø ${len(spec.dMm)} · Pitch ${spec.threadLabel}`,
         `${nutDetail} · ${bodyCount}`,
         `${threadTag} · ${chamferTag}`,
       ]
     : [
         `${spec.designation}${spec.partMode === 'bolt-and-nut' ? ` + ${NUT_STYLE_LABELS[spec.nutStyle]}` : ''}`,
-        `${spec.headStandard}${spec.partMode === 'bolt-and-nut' ? ` / ${spec.nutStandard}` : ''} · Major Ø ${String(spec.dMm)} mm · Pitch ${spec.threadLabel}`,
-        `${headDetail} · Overall Z ${String(totalZ)} mm · ${bodyCount}`,
+        `${spec.headStandard}${spec.partMode === 'bolt-and-nut' ? ` / ${spec.nutStandard}` : ''} · Major Ø ${len(spec.dMm)} · Pitch ${spec.threadLabel}`,
+        `${headDetail} · Overall Z ${len(totalZ)} · ${bodyCount}`,
         `${threadTag} · ${chamferTag}`,
       ];
 }
 
 /** Validates bolt/nut specs and builds native 3DA features for Metric ISO & SAE ASME fasteners. */
-export function buildBoltPlan(values: ParametricValues, meta: PlanMeta): ParametricPlanResult {
+export function buildBoltPlan(
+  values: ParametricValues,
+  meta: PlanMeta,
+  displayUnit: DisplayUnit = 'mm',
+): ParametricPlanResult {
   const spec = resolveBoltSpec(values);
   const errors = validateBoltSpec(spec);
   if (errors.length > 0) {
@@ -124,7 +135,7 @@ export function buildBoltPlan(values: ParametricValues, meta: PlanMeta): Paramet
     });
   }
 
-  const summaryLines = formatBoltSummaryLines(spec, totalZ);
+  const summaryLines = formatBoltSummaryLines(spec, totalZ, displayUnit);
 
   return {
     valid: true,

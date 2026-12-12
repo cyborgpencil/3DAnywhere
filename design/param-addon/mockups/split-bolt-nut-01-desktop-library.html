@@ -1,0 +1,127 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  :root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+  .canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 68% 48%, #252a30 0%, #1b1e21 72%); }
+  .rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:6px 0; gap:3px; }
+  .rail.l { left:8px; } .rail.r { right:8px; }
+  .btn { width:60px; height:40px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; color:var(--dim); }
+  .btn.on { background:#2ec4c622; color:var(--tq); outline:1.5px solid var(--tq); }
+  .mdd { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+  .units-pill { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:grid; grid-template-columns:1fr 1fr; padding:2px; gap:2px; font-size:10px; font-weight:700; }
+  .units-pill span { display:flex; align-items:center; justify-content:center; border-radius:5px; color:var(--dim); }
+  .units-pill span.on { background:var(--tq); color:#0d1f20; }
+  .pill { position:absolute; top:10px; left:50%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:5px 14px; border-radius:12px; }
+  .pill b { color:var(--tq); }
+  .dialog { position:absolute; left:84px; top:48px; width:364px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px 14px; box-shadow:0 12px 32px #000b; display:flex; flex-direction:column; gap:10px; }
+  .dhead { display:flex; justify-content:space-between; align-items:center; }
+  .dhead h3 { font-size:14.5px; font-weight:700; }
+  .close { min-height:28px; padding:0 10px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--dim); font-size:11.5px; display:flex; align-items:center; }
+  .tabs { display:flex; background:var(--bg); border-radius:9px; padding:3px; gap:3px; }
+  .tab { flex:1; min-height:30px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; color:var(--dim); }
+  .tab.on { background:var(--panel2); color:var(--tq); }
+  .list { display:flex; flex-direction:column; gap:7px; }
+  .card { background:var(--bg); border:1px solid var(--line); border-radius:11px; padding:8px 10px; display:flex; flex-direction:column; gap:5px; }
+  .card.sel { border-color:var(--tq); background:rgba(46,196,198,0.08); }
+  .ctop { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; }
+  .badge { font-size:10.5px; padding:2px 7px; border-radius:6px; background:var(--panel2); color:var(--tq); font-weight:600; }
+  .card p { font-size:11.5px; color:var(--dim); line-height:1.35; }
+  .ctools { display:flex; justify-content:flex-end; }
+  .mini { min-height:24px; padding:0 8px; border-radius:7px; border:1px solid var(--line); background:var(--panel2); color:var(--dim); font-size:10.5px; display:inline-flex; align-items:center; }
+  .footer { display:flex; gap:8px; }
+  .fbtn { flex:1; min-height:36px; border-radius:10px; border:1px solid var(--line); background:var(--panel2); color:var(--txt); font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+  .fbtn.pri { background:var(--tq); color:#0d1f20; border-color:transparent; font-weight:700; }
+  .flyout { position:absolute; left:84px; top:390px; width:176px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:6px; box-shadow:0 10px 26px #000a; display:flex; flex-direction:column; gap:3px; z-index:2; }
+  .flyout-title { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--dim); padding:2px 8px; }
+  .fitem { height:28px; border-radius:7px; padding:0 8px; display:flex; align-items:center; justify-content:space-between; font-size:11.5px; color:var(--txt); }
+  .fitem.hi { background:#2ec4c622; color:var(--tq); font-weight:700; border:1px solid #2ec4c655; }
+  .callout { position:absolute; background:#262a2ef4; border:1px solid #2ec4c666; border-radius:10px; padding:8px 11px; font-size:11.5px; line-height:1.4; box-shadow:0 6px 18px #0009; }
+  .callout b { color:var(--tq); }
+  .bottom { position:absolute; left:8px; right:8px; bottom:6px; height:38px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; font-size:11.5px; color:var(--dim); }
+  .btabs { display:flex; align-items:center; gap:8px; }
+  .btab { background:var(--panel2); color:var(--txt); padding:4px 10px; border-radius:8px; border-bottom:2px solid var(--tq); }
+  .cube { position:absolute; right:86px; bottom:58px; width:76px; height:76px; background:#262a2edd; border:1px solid var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--dim); text-align:center; }
+</style>
+</head>
+<body>
+  <div class="canvas"></div>
+  <div class="pill"><b>Part</b> · Parametric Objects Library · Top Selections: Bolt &amp; Nut</div>
+  <div class="rail l">
+    <div class="mdd">Part ▾</div>
+    <div class="btn">Extrude</div><div class="btn">Revolve</div><div class="btn">Fillet</div>
+    <div class="btn">Hole</div><div class="btn">Bool</div><div class="btn">Bridge</div>
+    <div class="btn on">More</div>
+  </div>
+  <div class="rail r">
+    <div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Measure</div>
+    <div class="units-pill"><span class="on">mm</span><span>in</span></div>
+    <div class="btn">Snap</div><div class="btn">Show</div><div class="btn">Settings</div>
+  </div>
+
+  <div class="dialog">
+    <div class="dhead"><h3>Parametric Objects</h3><div class="close">Close</div></div>
+    <div class="tabs">
+      <div class="tab on">Library (11)</div>
+      <div class="tab">In Project (0)</div>
+    </div>
+    <div class="list">
+      <div class="card sel">
+        <div class="ctop"><strong>Bolt</strong><span class="badge">Built-in · 1 body</span></div>
+        <p>Standard Metric (ISO M2–M12) and SAE (#2–1/2") parametric bolt with 4 head styles, optional modeled threads, and chamfers.</p>
+        <div class="ctools"><span class="mini">JSON</span></div>
+      </div>
+      <div class="card">
+        <div class="ctop"><strong>Nut</strong><span class="badge">Built-in · 1 body</span></div>
+        <p>Standard Metric (ISO M2–M12) and SAE (#2–1/2") parametric nut in 6 styles with 3D-print fit clearance, modeled threads, and chamfers.</p>
+        <div class="ctools"><span class="mini">JSON</span></div>
+      </div>
+      <div class="card">
+        <div class="ctop"><strong>Parametric Case with Inserts</strong><span class="badge">Built-in · 3 bodies</span></div>
+        <p>Flat-plated 3-body enclosure: base with hinge/latch, removable compartment insert tray, and recessed lid.</p>
+        <div class="ctools"><span class="mini">JSON</span></div>
+      </div>
+      <div class="card" style="opacity:0.78;">
+        <div class="ctop"><strong>Parametric Organizer Bin</strong><span class="badge">Built-in · 1 body</span></div>
+        <p>Single-body parametric storage tray with customizable outer dimensions, grid dividers, and flat/rounded bottom.</p>
+      </div>
+    </div>
+    <div class="footer">
+      <div class="fbtn">Import JSON</div>
+      <div class="fbtn pri">Configure →</div>
+    </div>
+  </div>
+
+  <div class="flyout" style="left:470px; top:84px;">
+    <div class="flyout-title">Part › More Menu</div>
+    <div class="fitem">Parametric objects…</div>
+    <div class="fitem hi"><span>Bolt…</span><span>#1</span></div>
+    <div class="fitem hi"><span>Nut…</span><span>#2</span></div>
+    <div class="fitem" style="color:var(--dim);text-decoration:line-through;opacity:0.55;">Nuts and Bolts… (removed)</div>
+  </div>
+
+  <svg style="position:absolute;left:500px;top:175px;width:670px;height:430px;" viewBox="0 0 670 430">
+    <polygon points="150,150 220,150 250,200 220,250 150,250 120,200" fill="#46525d" stroke="#2ec4c6" stroke-width="3"/>
+    <rect x="250" y="180" width="150" height="40" rx="3" fill="#53616e" stroke="#2ec4c6" stroke-width="2.5"/>
+    <polygon points="400,180 412,186 412,214 400,220" fill="#3a454f" stroke="#2ec4c6" stroke-width="2"/>
+    <polygon points="485,155 545,155 572,200 545,245 485,245 458,200" fill="#46525d" stroke="#ff8a3d" stroke-width="3"/>
+    <circle cx="515" cy="200" r="19" fill="#1b1e21" stroke="#ff8a3d" stroke-width="2.2"/>
+    <circle cx="515" cy="200" r="24" fill="none" stroke="#ff8a3d" stroke-width="1.2" stroke-dasharray="4 3"/>
+  </svg>
+
+  <div class="callout" style="left:675px;top:84px;width:390px;">
+    <b>Split Top Selections:</b> Combined <code>Nuts and Bolts</code> card is replaced at the very top of the Library by <b>Bolt</b> (index 0) and <b>Nut</b> (index 1). Legacy saved <code>bolt-tool</code> projects still open &amp; edit via In Project.
+  </div>
+  <div class="callout" style="left:600px;top:430px;"><b>Bolt</b> · 1 body · M6×25 Hex</div>
+  <div class="callout" style="left:930px;top:430px;border-color:#ff8a3d66;"><b style="color:var(--or);">Nut</b> · 1 body · M6 ISO 4032 (+0.2 mm print fit)</div>
+
+  <div class="cube">TOP / FRONT<br/>View Cube</div>
+  <div class="bottom">
+    <div class="btabs"><div class="btab">Part · Empty</div></div>
+    <div>Units synced real-time: mm / in · 0 errors</div>
+  </div>
+</body>
+</html>

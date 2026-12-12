@@ -1,7 +1,7 @@
 import { applyParametricObjectCommand, createDocument, createDocumentStore } from '@3da/core';
 import { layFlatForPrint } from '@3da/io';
 import { describe, expect, it } from 'vitest';
-import { BOLT_TOOL_DEFINITION } from './boltDefinition';
+import { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDefinition';
 import { buildParametricPlan } from './buildParametricPlan';
 
 function makeIdGen(prefix: string): () => string {
@@ -251,5 +251,54 @@ describe('boltPlan', () => {
     );
     expect(badAngle.valid).toBe(false);
     expect(badAngle.errors[0]).toContain('Chamfer angle');
+  });
+
+  it('generates separate Bolt and Nut plans, mates same nominal size, and formats inches in real time', () => {
+    const boltRes = buildParametricPlan(
+      BOLT_DEFINITION,
+      { system: 'metric', metricSize: 'M6', headStyle: 'hex', metricLength: '25' },
+      { componentId: 'comp-1', idGen: makeIdGen('split-bolt') },
+    );
+    expect(boltRes.valid).toBe(true);
+    expect(boltRes.input?.definitionId).toBe('bolt');
+    expect(boltRes.input?.name).toContain('Bolt');
+    expect(boltRes.summaryLines[2]).toContain('1 body (Bolt)');
+    expect(boltRes.input?.features.some((f) => f.name.includes('Nut'))).toBe(false);
+
+    const nutRes = buildParametricPlan(
+      NUT_DEFINITION,
+      { system: 'metric', metricSize: 'M6', nutStyle: 'hex', nutClearanceMm: 0.2 },
+      { componentId: 'comp-1', idGen: makeIdGen('split-nut') },
+    );
+    expect(nutRes.valid).toBe(true);
+    expect(nutRes.input?.definitionId).toBe('nut');
+    expect(nutRes.input?.name).toBe('Nut (M6 Hex Nut)');
+    expect(nutRes.summaryLines[2]).toContain('1 body (Hex Nut)');
+    expect(nutRes.summaryLines[2]).toContain('Bore Ø 6.2 mm');
+    expect(nutRes.input?.features.some((f) => f.name.includes('Bolt'))).toBe(false);
+
+    // Same nominal size shares Metric M6 pitch (1.0 mm) & major diameter (6 mm) for clean mating
+    expect(boltRes.summaryLines[1]).toContain('Major Ø 6 mm · Pitch 1 mm (ISO Coarse)');
+    expect(nutRes.summaryLines[1]).toContain('Major Ø 6 mm · Pitch 1 mm (ISO Coarse)');
+
+    // Inch display mode converts summary dimensions live without altering canonical mm model geometry
+    const nutIn = buildParametricPlan(
+      NUT_DEFINITION,
+      { system: 'metric', metricSize: 'M6', nutStyle: 'hex', nutClearanceMm: 0.2 },
+      { componentId: 'comp-1', idGen: makeIdGen('split-nut-in'), displayUnit: 'in' },
+    );
+    expect(nutIn.valid).toBe(true);
+    expect(nutIn.summaryLines[1]).toContain('0.236 in');
+    expect(nutIn.summaryLines[2]).toContain('0.244 in');
+
+    // Custom saved templates cloned from Bolt or Nut retain bolt-only / nut-only generation
+    const customNutRes = buildParametricPlan(
+      { ...NUT_DEFINITION, id: 'custom-nut-1234', builtin: false },
+      { system: 'sae', saeSize: '1/4', nutStyle: 'flange', nutClearanceMm: 0.2 },
+      { componentId: 'comp-1', idGen: makeIdGen('custom-nut') },
+    );
+    expect(customNutRes.valid).toBe(true);
+    expect(customNutRes.summaryLines[2]).toContain('1 body (Flange Nut)');
+    expect(customNutRes.input?.features.some((f) => f.name.includes('Bolt'))).toBe(false);
   });
 });

@@ -168,6 +168,22 @@ function solidToolsCommandBindings(
   };
 }
 
+function addonOverlayCommandProps(input: OverlayActionInput) {
+  return {
+    constructOpen: input.constructOpen,
+    cancelConstruct: input.cancelConstruct,
+    onOpenAddPlane: input.onOpenAddPlane,
+    onOpenAddAxis: input.onOpenAddAxis,
+    onOpenAddPoint: input.onOpenAddPoint,
+    paramAddonOpen: input.paramAddonOpen,
+    cancelParamAddon: input.cancelParamAddon,
+    onParamAddonTap: input.onParamAddonTap,
+    onBoltTap: input.onBoltTap,
+    onNutTap: input.onNutTap,
+    onBoltToolTap: input.onBoltToolTap,
+  };
+}
+
 function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditContext) {
   const { modelUi, outliner, uiState, pad, step2, aux, move, split, pattern, solidTools } = input;
   const clearTransient = () => {
@@ -208,15 +224,7 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
     machineExportOpen: input.machineExportOpen,
     onOpenMachineExport: input.onOpenMachineExport,
     onCloseMachineExport: input.onCloseMachineExport,
-    constructOpen: input.constructOpen,
-    cancelConstruct: input.cancelConstruct,
-    onOpenAddPlane: input.onOpenAddPlane,
-    onOpenAddAxis: input.onOpenAddAxis,
-    onOpenAddPoint: input.onOpenAddPoint,
-    paramAddonOpen: input.paramAddonOpen,
-    cancelParamAddon: input.cancelParamAddon,
-    onParamAddonTap: input.onParamAddonTap,
-    onBoltToolTap: input.onBoltToolTap,
+    ...addonOverlayCommandProps(input),
     ...imageOverlayCommandProps(input),
     onMeasure: () => {
       if (input.isPartMode) {
@@ -299,6 +307,8 @@ type OverlayActionInput = {
   readonly paramAddonOpen?: boolean | undefined;
   readonly cancelParamAddon?: (() => boolean) | undefined;
   readonly onParamAddonTap?: (() => void) | undefined;
+  readonly onBoltTap?: (() => void) | undefined;
+  readonly onNutTap?: (() => void) | undefined;
   readonly onBoltToolTap?: (() => void) | undefined;
 };
 

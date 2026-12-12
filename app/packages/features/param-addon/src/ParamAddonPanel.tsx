@@ -9,8 +9,9 @@ import type {
 } from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import {
+  BOLT_DEFINITION,
   BUILTIN_PARAMETRIC_DEFINITIONS,
-  CASE_WITH_INSERTS_DEFINITION,
+  findParametricDefinitionById,
   resolveDefinitionValues,
 } from './builtinDefinitions';
 import { buildParametricPlan } from './buildParametricPlan';
@@ -128,24 +129,22 @@ function useParamAddonState(
     [savedDefs],
   );
   const startDef = initialDefinitionId
-    ? allDefinitions.find((d) => d.id === initialDefinitionId)
+    ? findParametricDefinitionById(allDefinitions, initialDefinitionId)
     : undefined;
   const [tab, setTab] = useState<PanelTab>(startDef ? 'configure' : 'library');
-  const [selectedDefId, setSelectedDefId] = useState<string>(
-    startDef?.id ?? CASE_WITH_INSERTS_DEFINITION.id,
-  );
+  const [selectedDefId, setSelectedDefId] = useState<string>(startDef?.id ?? BOLT_DEFINITION.id);
   const [editingInstanceId, setEditingInstanceId] = useState<NodeId | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
   const selectedDef =
-    allDefinitions.find((d) => d.id === selectedDefId) ?? CASE_WITH_INSERTS_DEFINITION;
+    findParametricDefinitionById(allDefinitions, selectedDefId) ?? BOLT_DEFINITION;
   const [values, setValues] = useState<Record<string, number | string | boolean>>(() =>
     resolveDefinitionValues(startDef ?? selectedDef),
   );
 
   useEffect(() => {
     if (!initialDefinitionId) return;
-    const target = allDefinitions.find((d) => d.id === initialDefinitionId);
+    const target = findParametricDefinitionById(allDefinitions, initialDefinitionId);
     if (!target) return;
     setSelectedDefId(target.id);
     setValues(resolveDefinitionValues(target));
@@ -154,7 +153,7 @@ function useParamAddonState(
   }, [allDefinitions, initialDefinitionId]);
 
   const openConfigure = (defId: string, overrideValues?: ParametricValues, instanceId?: NodeId) => {
-    const target = allDefinitions.find((d) => d.id === defId) ?? CASE_WITH_INSERTS_DEFINITION;
+    const target = findParametricDefinitionById(allDefinitions, defId) ?? BOLT_DEFINITION;
     setSelectedDefId(target.id);
     setValues(resolveDefinitionValues(target, overrideValues));
     setEditingInstanceId(instanceId ?? null);
@@ -172,8 +171,9 @@ function useParamAddonState(
       buildParametricPlan(selectedDef, effectiveValues, {
         instanceId: editingInstanceId ?? undefined,
         componentId,
+        displayUnit,
       }),
-    [selectedDef, effectiveValues, editingInstanceId, componentId],
+    [selectedDef, effectiveValues, editingInstanceId, componentId, displayUnit],
   );
 
   const saveAsCustom = (name: string) => {
@@ -373,7 +373,7 @@ function ParamAddonBody(props: {
       }}
       onDeleteDef={(id) => {
         s.setSavedDefs(deleteCustomDefinition(id));
-        if (s.selectedDefId === id) s.setSelectedDefId(CASE_WITH_INSERTS_DEFINITION.id);
+        if (s.selectedDefId === id) s.setSelectedDefId(BOLT_DEFINITION.id);
       }}
       onImportJson={(txt) => {
         handleImportCustomJson(s, txt);

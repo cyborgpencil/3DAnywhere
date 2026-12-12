@@ -55,6 +55,8 @@ describe('bottomTimelineModel', () => {
     expect(formatGroupShortLabel('Case with Inserts')).toBe('Case');
     expect(formatGroupShortLabel('Organizer Bin')).toBe('Bin');
     expect(formatGroupShortLabel('Nuts and Bolts')).toBe('Bolt');
+    expect(formatGroupShortLabel('Bolt (M6 × 1.0 × 25 mm)')).toBe('Bolt');
+    expect(formatGroupShortLabel('Nut (M6 Hex Nut)')).toBe('Nut');
     expect(formatGroupShortLabel('L-Bracket')).toBe('L-Brk');
     expect(formatGroupShortLabel('Custom Enclosure')).toBe('Custom');
   });

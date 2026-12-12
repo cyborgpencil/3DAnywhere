@@ -152,6 +152,8 @@ type RuntimeActionHookDeps = {
   readonly paramAddonOpen?: boolean | undefined;
   readonly cancelParamAddon?: (() => boolean) | undefined;
   readonly onParamAddonTap?: (() => void) | undefined;
+  readonly onBoltTap?: (() => void) | undefined;
+  readonly onNutTap?: (() => void) | undefined;
   readonly onBoltToolTap?: (() => void) | undefined;
   readonly onDesktopAction: (action: AppActionId) => boolean;
   readonly onAuxTap: (event: ToolEvent) => boolean;

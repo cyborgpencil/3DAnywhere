@@ -8,12 +8,25 @@ export const PARAM_ADDON_MANIFEST = {
   partMoreTestId: 'part-more-param-addon',
 } as const;
 
-export const BOLT_TOOL_MANIFEST = {
-  id: 'bolt-tool',
-  actionId: 'tool.boltTool' as const,
-  label: 'Nuts and Bolts…',
-  tooltipLabel: 'Standard Metric (ISO) and SAE (ASME) parametric nuts and bolts',
-  partMoreId: 'bolt-tool',
-  partMoreTestId: 'part-more-bolt-tool',
-  definitionId: 'bolt-tool',
+export const BOLT_MANIFEST = {
+  id: 'bolt',
+  actionId: 'tool.bolt' as const,
+  label: 'Bolt…',
+  tooltipLabel: 'Standard Metric (ISO) and SAE (ASME) parametric bolt',
+  partMoreId: 'bolt',
+  partMoreTestId: 'part-more-bolt',
+  definitionId: 'bolt',
 } as const;
+
+export const NUT_MANIFEST = {
+  id: 'nut',
+  actionId: 'tool.nut' as const,
+  label: 'Nut…',
+  tooltipLabel: 'Standard Metric (ISO) and SAE (ASME) parametric nut',
+  partMoreId: 'nut',
+  partMoreTestId: 'part-more-nut',
+  definitionId: 'nut',
+} as const;
+
+/** Legacy manifest alias pointing to the Bolt selection for backwards compatibility. */
+export const BOLT_TOOL_MANIFEST = BOLT_MANIFEST;

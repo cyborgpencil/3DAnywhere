@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  :root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+  .canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 55% 48%, #252a30 0%, #1b1e21 72%); }
+  .pill { position:absolute; top:10px; left:50%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:5px 14px; border-radius:12px; }
+  .pill b { color:var(--tq); }
+  .dialog { position:absolute; top:52px; width:364px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px 14px; box-shadow:0 12px 32px #000b; display:flex; flex-direction:column; gap:8px; }
+  .dhead { display:flex; justify-content:space-between; align-items:center; }
+  .dhead h3 { font-size:14.5px; font-weight:700; }
+  .subhead { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; }
+  .back { font-size:11px; padding:4px 9px; border-radius:7px; border:1px solid var(--line); background:var(--panel2); color:var(--dim); }
+  .presets { display:flex; flex-wrap:wrap; gap:5px; }
+  .pchip { min-height:26px; padding:0 8px; border-radius:7px; border:1px solid var(--line); background:var(--bg); font-size:10.5px; display:flex; align-items:center; color:var(--txt); }
+  .pchip.sel { border-color:var(--tq); color:var(--tq); background:#2ec4c618; font-weight:700; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .sec { grid-column:1 / -1; font-size:10.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--tq); padding-top:2px; }
+  .fld { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:4px 8px; display:flex; flex-direction:column; gap:2px; font-size:10.5px; }
+  .fld span { color:var(--dim); } .fld b { font-size:12px; color:var(--txt); }
+  .fld.dis { opacity:0.45; }
+  .sum { background:rgba(46,196,198,0.09); border:1px solid rgba(46,196,198,0.3); border-radius:9px; padding:7px 9px; font-size:10.8px; line-height:1.4; }
+  .footer { display:flex; gap:8px; }
+  .btn { flex:1; min-height:34px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+  .btn.pri { background:var(--tq); color:#0d1f20; border-color:transparent; font-weight:700; }
+  .btn.nut { background:var(--or); color:#1a1109; border-color:transparent; font-weight:700; }
+  .outliner { position:absolute; right:20px; top:52px; width:270px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px 12px; box-shadow:0 12px 28px #000a; display:flex; flex-direction:column; gap:6px; }
+  .outliner h4 { font-size:12.5px; font-weight:700; color:var(--tq); }
+  .orow { display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:8px; background:var(--bg); border:1px solid var(--line); font-size:11.5px; }
+  .orow.sel { border-color:var(--tq); background:#2ec4c61a; color:var(--tq); font-weight:700; }
+  .callout { position:absolute; right:20px; width:270px; background:#262a2ef0; border:1px solid #2ec4c655; border-radius:12px; padding:9px 11px; font-size:11px; line-height:1.45; }
+  .callout b { color:var(--tq); }
+</style>
+</head>
+<body>
+  <div class="canvas"></div>
+  <div class="pill"><b>Separate Configure Forms</b> · Bolt Form (Bolt-Only) &amp; Nut Form (Nut-Only) · Real-time mm / in</div>
+
+  <!-- Bolt Form (Left) -->
+  <div class="dialog" style="left:24px;">
+    <div class="dhead"><h3>Parametric Objects</h3><span class="back">Close</span></div>
+    <div class="subhead"><strong>Bolt</strong><span class="back">← Library</span></div>
+    <div class="presets">
+      <div class="pchip sel">M6×25 Hex</div>
+      <div class="pchip">M3×16 SHCS</div>
+      <div class="pchip">1/4-20 × 1" Hex</div>
+      <div class="pchip">#10-32 Flat</div>
+    </div>
+    <div class="grid">
+      <div class="sec">Standard &amp; Size</div>
+      <div class="fld"><span>Standard</span><b>Metric (ISO) ▾</b></div>
+      <div class="fld"><span>Metric size</span><b>M6 (Ø 6 mm) ▾</b></div>
+      <div class="fld dis"><span>SAE size</span><b>1/4" ▾</b></div>
+      <div class="fld"><span>Thread series</span><b>Coarse (ISO) ▾</b></div>
+      <div class="sec">Head &amp; Length</div>
+      <div class="fld"><span>Head style</span><b>Hex head ▾</b></div>
+      <div class="fld"><span>Length mode</span><b>Standard ▾</b></div>
+      <div class="fld"><span>Metric length</span><b>25 mm ▾</b></div>
+      <div class="fld"><span>Partial thread shank</span><b>[ ] Off</b></div>
+      <div class="sec">Threads &amp; Chamfers</div>
+      <div class="fld"><span>Modeled threads</span><b>[ ] Off</b></div>
+      <div class="fld"><span>Chamfers</span><b>[✓] On (45°)</b></div>
+    </div>
+    <div class="sum">
+      M6 × 1.0 × 25 mm<br/>
+      ISO 4017 · Major Ø 6 mm · Pitch 1 mm Coarse<br/>
+      Hex AF 10 mm · Head H 4 mm · Overall Z 29 mm · <b>1 body (Bolt)</b><br/>
+      Plain shank · Chamfer 0.8 mm × 45° (Std)
+    </div>
+    <div class="footer">
+      <div class="btn">Save definition</div>
+      <div class="btn pri">Generate</div>
+    </div>
+  </div>
+
+  <!-- Nut Form (Center) -->
+  <div class="dialog" style="left:410px; border-color:#ff8a3d66;">
+    <div class="dhead"><h3>Parametric Objects</h3><span class="back">Close</span></div>
+    <div class="subhead"><strong style="color:var(--or);">Nut</strong><span class="back">← Library</span></div>
+    <div class="presets">
+      <div class="pchip sel" style="border-color:var(--or);color:var(--or);background:#ff8a3d18;">M6 Hex Nut</div>
+      <div class="pchip">M3 Nyloc</div>
+      <div class="pchip">M8 Wing Nut</div>
+      <div class="pchip">1/4-20 Flange</div>
+    </div>
+    <div class="grid">
+      <div class="sec" style="color:var(--or);">Standard &amp; Size</div>
+      <div class="fld"><span>Standard</span><b>Metric (ISO) ▾</b></div>
+      <div class="fld"><span>Metric size</span><b>M6 (Ø 6 mm) ▾</b></div>
+      <div class="fld dis"><span>SAE size</span><b>1/4" ▾</b></div>
+      <div class="fld"><span>Thread series</span><b>Coarse (ISO) ▾</b></div>
+      <div class="sec" style="color:var(--or);">Nut Style &amp; Fit</div>
+      <div class="fld"><span>Nut style</span><b>Hex (ISO 4032) ▾</b></div>
+      <div class="fld"><span>Nut fit clearance (in)</span><b>0.008 in</b></div>
+      <div class="sec" style="color:var(--or);">Threads &amp; Chamfers</div>
+      <div class="fld"><span>Modeled threads</span><b>[ ] Off</b></div>
+      <div class="fld"><span>Chamfers</span><b>[✓] On (45°)</b></div>
+    </div>
+    <div class="sum" style="border-color:#ff8a3d55; background:rgba(255,138,61,0.08);">
+      M6 Hex Nut<br/>
+      ISO 4032 · Major Ø 0.236 in · Pitch 1 mm Coarse<br/>
+      Hex Nut · AF 0.394 in · Bore Ø 0.244 in · <b>1 body (Nut)</b><br/>
+      Plain bore · Chamfer 0.031 in × 45° (Std)
+    </div>
+    <div class="footer">
+      <div class="btn">Save definition</div>
+      <div class="btn nut">Generate</div>
+    </div>
+  </div>
+
+  <!-- Outliner + Unit Sync Callout (Right) -->
+  <div class="outliner">
+    <h4>Outliner (Active Selection)</h4>
+    <div class="orow sel"><span>▸</span><span>Bolt (M6 × 1.0 × 25 mm)</span></div>
+    <div class="orow"><span>▸</span><span>Nut (M6 Hex Nut)</span></div>
+    <div class="orow" style="opacity:0.75;"><span>▸</span><span>Legacy: Nuts and Bolts (bolt-tool)</span></div>
+  </div>
+
+  <div class="callout" style="top:220px;">
+    <b>Shared Standards &amp; Fit Presets:</b> Both Bolt and Nut share the exact Metric (M2–M12) and SAE (#2–1/2") tables &amp; 3D-print bore clearance (0.2 mm), so matching Bolt &amp; Nut sizes mate cleanly out of the box.<br/><br/>
+    <b>Real-time mm / in Sync:</b> Right-rail toggle updates labels (<code>mm</code> ↔ <code>in</code>), values, and summary readouts live.<br/><br/>
+    <b>No Unused Fields:</b> Bolt hides all Nut controls &amp; <code>partMode</code>; Nut hides all Bolt Head/Length controls &amp; <code>partMode</code>.
+  </div>
+</body>
+</html>

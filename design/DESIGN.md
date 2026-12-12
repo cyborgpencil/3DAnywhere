@@ -1169,3 +1169,9 @@ Owner asks of 2026-12-08, built across two batches (`CH-SKETCH-PART-BATCH` PR #2
   - **Scope:** Applies across all Move/Rotate/future Scale gizmo handles and sketch/split/extrude handles on desktop mouse and single-finger inner-screen touch/pen drags.
   - **Guaranteed unlock:** Releases pointer capture and camera lock immediately on `pointerup`, `pointercancel`, `lostpointercapture`, window `blur`/`pointerup`, `Escape` drag cancel (`activeHandle -> null`), or unmount so the camera never stays stuck locked.
   - **Empty-canvas pass-through:** Empty-space touches/clicks outside handles (`onDragStart` returns `false`) leave propagation and the camera lock untouched, preserving middle-drag orbit, empty-canvas touch orbit, and two-finger pinch-zoom/pan.
+
+### Split Bolt & Nut Top Selections (`design/param-addon/`, `SB1`–`SB4`, 2026-12-12)
+
+- **`SB1`–`SB2` (Top selections & shared standards guess):** Parametric Objects Library now places separate **`Bolt`** (index 0) and **`Nut`** (index 1) selections at the very top (`Part › More › Bolt…` / `Nut…`, `tool.bolt` / `tool.nut`), each showing only its relevant parameters (`Head & Length` vs `Nut Style & Fit` plus `Threads & Chamfers`), synced live with `mm / in` and Outliner selection, while sharing Metric/SAE thread tables and `0.2 mm` print clearance so same-size fasteners mate out of the box.
+- **`SB3` (Open question — Washer):** No washer option is currently bundled; open question whether future washer support should be a toggle on `Bolt`/`Nut` or a third top-level selection.
+- **`SB4` (Backward compatibility guess):** Legacy `bolt-tool` (`Nuts and Bolts (Metric & SAE)`) stays lookup-only via `LEGACY_PARAMETRIC_DEFINITIONS` so existing `.3da` projects open, edit, and regenerate without breaking.

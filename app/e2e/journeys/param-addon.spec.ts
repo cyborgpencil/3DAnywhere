@@ -53,6 +53,7 @@ test.describe('Parametric Objects Addon journey', () => {
     await page.getByTestId('part-more-param-addon').click();
     await expect(page.getByTestId('param-addon-panel')).toBeVisible();
 
+    await page.getByTestId('param-addon-def-case-with-inserts').click();
     await page.getByTestId('param-addon-configure').click();
     await expect(page.getByTestId('param-addon-generate')).toBeEnabled();
     await page.getByTestId('param-addon-generate').click();
@@ -92,6 +93,7 @@ test.describe('Parametric Objects Addon journey', () => {
     // Save custom definition into Library
     await page.getByTestId('rail-part-more').click();
     await page.getByTestId('part-more-param-addon').click();
+    await page.getByTestId('param-addon-def-case-with-inserts').click();
     await page.getByTestId('param-addon-configure').click();
     await page.getByTestId('param-addon-save-def').click();
     await page.getByTestId('param-addon-save-name').fill('Custom E2E Case');
