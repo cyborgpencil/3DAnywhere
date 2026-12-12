@@ -1,4 +1,5 @@
-import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
+import { useMoveGizmoNativePointer } from './useMoveGizmoNativePointer';
 import './model-chrome.css';
 
 export type MoveAxisLabelOverlay = {
@@ -61,19 +62,6 @@ export type MoveGizmoOverlayProps = {
   readonly onRightClickCancel: () => void;
 };
 
-function localPoint(event: ReactPointerEvent<HTMLDivElement>): { x: number; y: number } {
-  const rect = event.currentTarget.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-}
-
-function tryReleaseCapture(el: HTMLDivElement, pointerId: number): void {
-  try {
-    if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
-  } catch {
-    // Ignore release errors for synthetic pointer events.
-  }
-}
-
 function clampReadoutPos(
   x: number,
   y: number,
@@ -119,62 +107,6 @@ function buildAnchorDataAttrs(
   };
 }
 
-function buildPointerHandlers(props: MoveGizmoOverlayProps) {
-  return {
-    onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.button === 2) {
-        event.preventDefault();
-        event.stopPropagation();
-        props.onRightClickCancel();
-        return;
-      }
-      if (event.button !== 0) return;
-      const started = props.onDragStart(localPoint(event), {
-        ctrl: event.ctrlKey,
-        shift: event.shiftKey,
-      });
-      if (started) {
-        event.preventDefault();
-        event.stopPropagation();
-        try {
-          event.currentTarget.setPointerCapture(event.pointerId);
-        } catch {
-          // Synthetic events may disallow pointer capture.
-        }
-      }
-    },
-    onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
-      const pt = localPoint(event);
-      if (props.activeHandle !== null) {
-        event.preventDefault();
-        event.stopPropagation();
-        props.onDragMove(pt, { ctrl: event.ctrlKey, shift: event.shiftKey });
-        return;
-      }
-      props.onHoverPointer(pt);
-    },
-    onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (props.activeHandle === null) return;
-      event.stopPropagation();
-      tryReleaseCapture(event.currentTarget, event.pointerId);
-      props.onDragEnd();
-    },
-    onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (props.activeHandle === null) return;
-      tryReleaseCapture(event.currentTarget, event.pointerId);
-      props.onDragEnd();
-    },
-    onPointerLeave: () => {
-      if (props.activeHandle === null) props.onHoverEnd();
-    },
-    onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      event.stopPropagation();
-      props.onRightClickCancel();
-    },
-  };
-}
-
 function ReadoutChip({
   readout,
   viewport,
@@ -206,6 +138,19 @@ function ReadoutChip({
 
 /** Interactive pointer overlay, axis labels, and live delta readout chip for the 3D move gizmo. */
 export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | null {
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  useMoveGizmoNativePointer({
+    layerRef,
+    active: props.active,
+    activeHandle: props.activeHandle,
+    onHoverPointer: props.onHoverPointer,
+    onHoverEnd: props.onHoverEnd,
+    onDragStart: props.onDragStart,
+    onDragMove: props.onDragMove,
+    onDragEnd: props.onDragEnd,
+    onRightClickCancel: props.onRightClickCancel,
+  });
+
   if (!props.active) return null;
   const cursorClass =
     props.activeHandle !== null
@@ -216,12 +161,12 @@ export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | n
 
   return (
     <div
+      ref={layerRef}
       className={`move-gizmo-layer${cursorClass}`}
       data-testid="move-gizmo-layer"
       data-gizmo-hovered={props.hoveredHandle ?? ''}
       data-gizmo-dragging={props.activeHandle ?? ''}
       {...buildAnchorDataAttrs(props.anchors, props.deltaMm, props.rotationDeg)}
-      {...buildPointerHandlers(props)}
     >
       {props.labels.map((label) =>
         label.visible ? (

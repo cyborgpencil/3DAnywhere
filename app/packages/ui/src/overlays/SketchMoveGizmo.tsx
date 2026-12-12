@@ -1,5 +1,5 @@
-import { useRef, useState, type ReactElement } from 'react';
-import type { CameraState, Point2D, Vec2Mm } from '@3da/core';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { acquireGizmoCameraLock, type CameraState, type Point2D, type Vec2Mm } from '@3da/core';
 import { DEFAULT_BASE_PX_PER_MM, sketchToScreen, type ViewportRect } from '@3da/ui';
 
 export type SketchMoveGizmoProps = {
@@ -30,13 +30,15 @@ function GizmoAxisArrow(props: {
   return (
     <g
       data-testid={props.testId}
-      style={{ pointerEvents: 'auto', cursor: props.cursor }}
+      data-gizmo-handle="true"
+      style={{ pointerEvents: 'auto', cursor: props.cursor, touchAction: 'none' }}
       onPointerDown={(e) => {
         props.startDrag(props.axis, e);
       }}
       onPointerMove={props.moveDrag}
       onPointerUp={props.endDrag}
       onPointerCancel={props.endDrag}
+      onLostPointerCapture={props.endDrag}
     >
       <line
         x1={props.start.x}
@@ -94,6 +96,7 @@ function SketchGizmoSvg(props: {
       />
       <circle
         data-testid="move-gizmo-origin"
+        data-gizmo-handle="true"
         cx={centerPx.x}
         cy={centerPx.y}
         r={8}
@@ -101,29 +104,62 @@ function SketchGizmoSvg(props: {
         fillOpacity={0.35}
         stroke="#1fd1c1"
         strokeWidth={2}
-        style={{ pointerEvents: 'auto', cursor: 'move' }}
+        style={{ pointerEvents: 'auto', cursor: 'move', touchAction: 'none' }}
         onPointerDown={(e) => {
           startDrag('xy', e);
         }}
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
       />
     </svg>
   );
 }
 
+type DragSession = {
+  readonly pointerId: number;
+  readonly axis: DragAxis;
+  readonly startClientX: number;
+  readonly startClientY: number;
+  readonly baseDx: number;
+  readonly baseDy: number;
+};
+
+function computeNextDelta(
+  st: DragSession,
+  clientX: number,
+  clientY: number,
+  scalePxPerMm: number,
+): { readonly dx: number; readonly dy: number } {
+  const dxMm = (clientX - st.startClientX) / scalePxPerMm;
+  const dyMm = -(clientY - st.startClientY) / scalePxPerMm;
+  const nextDx = st.axis === 'y' ? st.baseDx : st.baseDx + dxMm;
+  const nextDy = st.axis === 'x' ? st.baseDy : st.baseDy + dyMm;
+  return { dx: Math.round(nextDx * 100) / 100, dy: Math.round(nextDy * 100) / 100 };
+}
+
 /** Interactive 2D X/Y move gizmo overlay rendered in face-on Sketch mode (spb-06 / spb-inner-02). */
 export function SketchMoveGizmo(props: SketchMoveGizmoProps): ReactElement | null {
   const [dragAxis, setDragAxis] = useState<DragAxis | null>(null);
-  const startRef = useRef<{
-    readonly pointerId: number;
-    readonly axis: DragAxis;
-    readonly startClientX: number;
-    readonly startClientY: number;
-    readonly baseDx: number;
-    readonly baseDy: number;
-  } | null>(null);
+  const lockRef = useRef<(() => void) | null>(null);
+  const startRef = useRef<DragSession | null>(null);
+
+  const releaseLock = (): void => {
+    const release = lockRef.current;
+    lockRef.current = null;
+    release?.();
+  };
+
+  useEffect(() => {
+    if (!props.open || !props.visible) {
+      startRef.current = null;
+      releaseLock();
+    }
+    return () => {
+      releaseLock();
+    };
+  }, [props.open, props.visible]);
 
   if (!props.open || !props.visible) return null;
 
@@ -146,6 +182,8 @@ export function SketchMoveGizmo(props: SketchMoveGizmoProps): ReactElement | nul
       baseDx: props.deltaMm.x,
       baseDy: props.deltaMm.y,
     };
+    releaseLock();
+    lockRef.current = acquireGizmoCameraLock();
     setDragAxis(axis);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
@@ -154,11 +192,7 @@ export function SketchMoveGizmo(props: SketchMoveGizmoProps): ReactElement | nul
     const st = startRef.current;
     if (!st || st.pointerId !== e.pointerId) return;
     e.stopPropagation();
-    const dxMm = (e.clientX - st.startClientX) / scalePxPerMm;
-    const dyMm = -(e.clientY - st.startClientY) / scalePxPerMm;
-    const nextDx = st.axis === 'y' ? st.baseDx : st.baseDx + dxMm;
-    const nextDy = st.axis === 'x' ? st.baseDy : st.baseDy + dyMm;
-    props.onDragDelta({ dx: Math.round(nextDx * 100) / 100, dy: Math.round(nextDy * 100) / 100 });
+    props.onDragDelta(computeNextDelta(st, e.clientX, e.clientY, scalePxPerMm));
   };
 
   const endDrag = (e: React.PointerEvent<SVGElement>): void => {
@@ -166,6 +200,7 @@ export function SketchMoveGizmo(props: SketchMoveGizmoProps): ReactElement | nul
     if (!st || st.pointerId !== e.pointerId) return;
     e.stopPropagation();
     startRef.current = null;
+    releaseLock();
     setDragAxis(null);
   };
 

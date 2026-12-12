@@ -495,3 +495,9 @@ export {
   type ParametricRoundedRectBuildSpec,
   type ParametricSketchBuildSpec,
 } from './commands/parametricCommands';
+export {
+  acquireGizmoCameraLock,
+  isGizmoCameraLocked,
+  resetGizmoCameraLocks,
+  subscribeGizmoCameraLock,
+} from './gizmoCameraLock';

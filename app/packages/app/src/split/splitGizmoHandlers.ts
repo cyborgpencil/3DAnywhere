@@ -1,5 +1,5 @@
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { clampSplitTiltDeg, type CameraState } from '@3da/core';
+import { acquireGizmoCameraLock, clampSplitTiltDeg, type CameraState } from '@3da/core';
 import type { SplitDraft } from '../../../features/split/src/manifest';
 import type { WorldViewModule } from '../world/worldViewLoader';
 import {
@@ -115,6 +115,19 @@ function buildTiltSession(args: {
   };
 }
 
+function createLockController(lockRef: { current: (() => void) | null }) {
+  const release = () => {
+    const prev = lockRef.current;
+    lockRef.current = null;
+    prev?.();
+  };
+  const acquire = () => {
+    release();
+    lockRef.current = acquireGizmoCameraLock();
+  };
+  return { acquire, release };
+}
+
 export function createGizmoDragHandlers(args: {
   readonly mod: WorldViewModule;
   readonly visual: SplitPlaneVisual;
@@ -123,10 +136,13 @@ export function createGizmoDragHandlers(args: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly geom: ReturnType<typeof projectSplitGizmoGeometry>;
   readonly dragRef: { current: DragSession | null };
+  readonly lockRef: { current: (() => void) | null };
   readonly setActive: (handle: ActiveHandleKind | null) => void;
   readonly onUpdateDraft: (patch: Partial<SplitDraft>) => void;
 }) {
-  const { mod, visual, draft, camera, viewport, geom, dragRef, setActive, onUpdateDraft } = args;
+  const { mod, visual, draft, camera, viewport, geom, dragRef, lockRef, setActive, onUpdateDraft } =
+    args;
+  const lock = createLockController(lockRef);
   const reachAlongNormal = (pt: Pt): number | null =>
     mod.projectRayOntoAxis(
       mod.screenRayAt(pt, camera, viewport),
@@ -144,6 +160,7 @@ export function createGizmoDragHandlers(args: {
     event.stopPropagation();
     releasePointerSafe(event);
     dragRef.current = null;
+    lock.release();
     setActive(null);
   };
   const onStartOffset = (
@@ -153,6 +170,7 @@ export function createGizmoDragHandlers(args: {
     if (event.button !== 0) return;
     event.stopPropagation();
     event.preventDefault();
+    lock.acquire();
     capturePointerSafe(event);
     const reach = reachAlongNormal(localPoint(event));
     dragRef.current = {
@@ -166,6 +184,7 @@ export function createGizmoDragHandlers(args: {
     if (event.button !== 0) return;
     event.stopPropagation();
     event.preventDefault();
+    lock.acquire();
     capturePointerSafe(event);
     dragRef.current = buildTiltSession({
       handle,

@@ -238,4 +238,133 @@ describe('attachCanvasInput', () => {
       vi.useRealTimers();
     }
   });
+
+  it('skips [data-gizmo-handle="true"] pointer events on touch drags', () => {
+    const canvas = document.createElement('div');
+    canvas.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 752,
+      height: 835,
+      right: 752,
+      bottom: 835,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    const handle = document.createElement('div');
+    handle.dataset.gizmoHandle = 'true';
+    canvas.appendChild(handle);
+    document.body.appendChild(canvas);
+
+    const intents: NormalizedIntent[] = [];
+    const detach = attachCanvasInput({
+      element: canvas,
+      normalizer: createInputNormalizer({ hasActiveTool: () => false }),
+      onIntent: (intent) => {
+        intents.push(intent);
+        return true;
+      },
+    });
+
+    dispatchPointer(handle, 'pointerdown', {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 120,
+      clientY: 140,
+      button: 0,
+      buttons: 1,
+    });
+    dispatchPointer(handle, 'pointermove', {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 180,
+      clientY: 190,
+      button: 0,
+      buttons: 1,
+    });
+    dispatchPointer(handle, 'pointerup', {
+      pointerId: 10,
+      pointerType: 'touch',
+      clientX: 180,
+      clientY: 190,
+      button: 0,
+      buttons: 0,
+    });
+    expect(intents).toEqual([]);
+
+    detach();
+    canvas.remove();
+  });
+
+  it('suppresses pointer and wheel view intents while isCameraLocked is true and restores when unlocked', () => {
+    const canvas = document.createElement('div');
+    canvas.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 752,
+      height: 835,
+      right: 752,
+      bottom: 835,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    document.body.appendChild(canvas);
+
+    let locked = true;
+    const intents: NormalizedIntent[] = [];
+    const detach = attachCanvasInput({
+      element: canvas,
+      normalizer: createInputNormalizer({ hasActiveTool: () => false }),
+      isCameraLocked: () => locked,
+      onIntent: (intent) => {
+        intents.push(intent);
+        return true;
+      },
+    });
+
+    dispatchPointer(canvas, 'pointerdown', {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 300,
+      clientY: 300,
+      button: 0,
+      buttons: 1,
+    });
+    dispatchPointer(canvas, 'pointermove', {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 350,
+      clientY: 340,
+      button: 0,
+      buttons: 1,
+    });
+    dispatchPointer(canvas, 'pointerup', {
+      pointerId: 11,
+      pointerType: 'touch',
+      clientX: 350,
+      clientY: 340,
+      button: 0,
+      buttons: 0,
+    });
+    const wheelEvent = new WheelEvent('wheel', {
+      clientX: 300,
+      clientY: 300,
+      deltaY: -120,
+      cancelable: true,
+    });
+    canvas.dispatchEvent(wheelEvent);
+    expect(wheelEvent.defaultPrevented).toBe(true);
+    expect(intents).toEqual([]);
+
+    locked = false;
+    canvas.dispatchEvent(
+      new WheelEvent('wheel', { clientX: 300, clientY: 300, deltaY: -120, cancelable: true }),
+    );
+    expect(intents.some((i) => i.channel === 'view' && i.event.kind === 'zoom')).toBe(true);
+
+    detach();
+    canvas.remove();
+  });
 });

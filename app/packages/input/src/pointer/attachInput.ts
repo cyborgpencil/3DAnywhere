@@ -29,7 +29,36 @@ export type AttachCanvasInputOptions = {
   readonly onPointerFrame?: ((rect: DOMRect) => void) | undefined;
   readonly onDeviceChange?: ((device: RawPointerDevice) => void) | undefined;
   readonly longPress?: AttachCanvasLongPressOptions | undefined;
+  readonly isCameraLocked?: (() => boolean) | undefined;
 };
+
+function isGizmoHandleTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-gizmo-handle="true"]') !== null;
+}
+
+function shouldSkipGizmoOrLockedPointer(
+  element: HTMLElement,
+  phase: RawPointerPhase,
+  event: PointerEvent,
+  longPress: LongPressRecognizer | null,
+  isCameraLocked: (() => boolean) | undefined,
+): boolean {
+  if (isGizmoHandleTarget(event.target)) {
+    if (phase === 'up' || phase === 'cancel') {
+      longPress?.cancel();
+      tryReleasePointerCapture(element, event.pointerId);
+    }
+    return true;
+  }
+  if (isCameraLocked?.()) {
+    longPress?.cancel();
+    if (phase === 'up' || phase === 'cancel' || phase === 'leave') {
+      tryReleasePointerCapture(element, event.pointerId);
+    }
+    return true;
+  }
+  return false;
+}
 
 function toRawDevice(pointerType: string): RawPointerDevice {
   if (pointerType === 'touch') {
@@ -271,6 +300,9 @@ export function attachCanvasInput(options: AttachCanvasInputOptions): Unsubscrib
   };
 
   const handlePointer = (phase: RawPointerPhase) => (event: PointerEvent) => {
+    if (shouldSkipGizmoOrLockedPointer(element, phase, event, longPress, options.isCameraLocked)) {
+      return;
+    }
     const rect = element.getBoundingClientRect();
     onPointerFrame?.(rect);
     const device = toRawDevice(event.pointerType);
@@ -304,6 +336,7 @@ export function attachCanvasInput(options: AttachCanvasInputOptions): Unsubscrib
       onWheel: (event: WheelEvent) => {
         longPress?.cancel();
         event.preventDefault();
+        if (options.isCameraLocked?.()) return;
         const rect = element.getBoundingClientRect();
         onPointerFrame?.(rect);
         dispatchIntents(normalizer.handleWheel(buildWheelSample(event, rect)));

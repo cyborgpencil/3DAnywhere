@@ -1,4 +1,10 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+} from 'react';
 import type { CameraState, DisplayUnit } from '@3da/core';
 import type { SplitDraft } from '../../../features/split/src/manifest';
 import { getLoadedWorldView } from '../world/worldViewLoader';
@@ -46,6 +52,7 @@ function GizmoHandle(args: {
       />
       <circle
         data-testid={args.testId}
+        data-gizmo-handle="true"
         cx={args.pt.x}
         cy={args.pt.y}
         r={args.hitR}
@@ -55,6 +62,7 @@ function GizmoHandle(args: {
         onPointerMove={args.onPointerMove}
         onPointerUp={args.onPointerUp}
         onPointerCancel={args.onPointerUp}
+        onLostPointerCapture={args.onPointerUp}
       >
         <title>{args.title}</title>
       </circle>
@@ -213,6 +221,15 @@ function SplitGizmoSvg(args: {
 export function SplitGizmoOverlay(props: SplitGizmoOverlayProps): ReactElement | null {
   const [active, setActive] = useState<ActiveHandleKind | null>(null);
   const dragRef = useRef<DragSession | null>(null);
+  const lockRef = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      const release = lockRef.current;
+      lockRef.current = null;
+      release?.();
+    },
+    [],
+  );
   const mod = getLoadedWorldView();
   if (!mod) return null;
 
@@ -228,6 +245,7 @@ export function SplitGizmoOverlay(props: SplitGizmoOverlayProps): ReactElement |
     viewport,
     geom,
     dragRef,
+    lockRef,
     setActive,
     onUpdateDraft,
   });

@@ -100,6 +100,7 @@ export function createRuntimeDispatcher(deps: {
   readonly projectToSketch: (pt: Point2D) => Vec2Mm;
   readonly getCanvasSize: () => CanvasSize;
   readonly getZoomToCursor?: (() => boolean) | undefined;
+  readonly isCameraLocked?: (() => boolean) | undefined;
   readonly onCameraOrbit?: (() => void) | undefined;
   readonly tracker: {
     readonly recordToolEvent: (nextHover: Vec2Mm | null | undefined) => void;
@@ -139,6 +140,9 @@ export function createRuntimeDispatcher(deps: {
       return true;
     }
     if (intent.channel === 'view') {
+      if (deps.isCameraLocked?.()) {
+        return true;
+      }
       applyViewIntent(
         deps.store,
         intent.event,

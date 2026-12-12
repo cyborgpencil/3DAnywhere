@@ -15,6 +15,8 @@ import {
   getMeshBodies,
   getScanNodes,
   getSketchNode,
+  isGizmoCameraLocked,
+  resetGizmoCameraLocks,
   type AppActionId,
   type CameraState,
   type DocumentStore,
@@ -315,7 +317,7 @@ function createRuntimeServices(
   const normalizer = createInputNormalizer({
     keymap: buildAppKeymap(),
     hasActiveTool: () => toolManager.getActiveTool() !== null || deps.isRegionSelectToolActive(),
-    isViewLocked: () => viewLock.getLockedFace() !== null,
+    isViewLocked: () => viewLock.getLockedFace() !== null || isGizmoCameraLocked(),
     canDragSelectionAt: (pt) => idleNodeController.canDragSelectionAt(pt),
   });
   return {
@@ -348,6 +350,7 @@ function resetRuntimeForTest(
   svc.toolManager.deactivate({ force: 'discard' });
   svc.workspace.requestRestore(svc.store.getDocument().id, null);
   svc.normalizer.reset();
+  resetGizmoCameraLocks();
   idGenRef.current = resetOptions?.deterministicIds ? createSequentialIdGenerator() : createId;
   svc.store.replaceDocument(createDocument({ idGenerator: idGenRef.current }), 'Test reset');
   if (resetOptions?.withActiveSketch !== false)
@@ -462,6 +465,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     projectToSketch: svc.projectToSketch,
     getCanvasSize: canvasSizeState.get,
     getZoomToCursor: nav.getZoomToCursor,
+    isCameraLocked: isGizmoCameraLocked,
     onCameraOrbit: svc.viewSnapGrid.clearSnapTempGrid,
     tracker,
     ...hooks,

@@ -8,6 +8,7 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
+import { isGizmoCameraLocked } from '@3da/core';
 import { attachCanvasInput, type LongPressEvent, type LongPressFeedback } from '@3da/input';
 import { attachSvgCanvasDrop } from './files/svgSession';
 import { attachImageCanvasDrop } from './images/imageTransfer';
@@ -92,6 +93,7 @@ function useCanvasWiring(
       keyTarget: window,
       onPointerFrame: updateSize,
       onDeviceChange: runtime.setLastInputDevice,
+      isCameraLocked: isGizmoCameraLocked,
       longPress: {
         isToolActive: () => isToolActiveRef.current,
         onFeedbackChange,
