@@ -16,6 +16,10 @@ export type NamedView =
   | 'iso-nw'
   | 'iso-se'
   | 'iso-sw'
+  | 'iso-bottom-ne'
+  | 'iso-bottom-nw'
+  | 'iso-bottom-se'
+  | 'iso-bottom-sw'
   | 'edge-top-front'
   | 'edge-top-back'
   | 'edge-top-left'
@@ -123,6 +127,10 @@ const NAMED_VIEW_DIRS: Readonly<Record<NamedView, Vec3>> = {
   'iso-nw': normalize({ x: -1, y: 1, z: 1 }),
   'iso-se': normalize({ x: 1, y: -1, z: 1 }),
   'iso-sw': normalize({ x: -1, y: -1, z: 1 }),
+  'iso-bottom-ne': normalize({ x: 1, y: 1, z: -1 }),
+  'iso-bottom-nw': normalize({ x: -1, y: 1, z: -1 }),
+  'iso-bottom-se': normalize({ x: 1, y: -1, z: -1 }),
+  'iso-bottom-sw': normalize({ x: -1, y: -1, z: -1 }),
   'edge-top-front': normalize({ x: 0, y: -1, z: 1 }),
   'edge-top-back': normalize({ x: 0, y: 1, z: 1 }),
   'edge-top-left': normalize({ x: -1, y: 0, z: 1 }),
@@ -136,6 +144,8 @@ const NAMED_VIEW_DIRS: Readonly<Record<NamedView, Vec3>> = {
   'edge-back-left': normalize({ x: -1, y: 1, z: 0 }),
   'edge-back-right': normalize({ x: 1, y: 1, z: 0 }),
 };
+
+export const ALL_NAMED_VIEWS: readonly NamedView[] = Object.keys(NAMED_VIEW_DIRS) as NamedView[];
 
 function upForDirection(dir: Vec3): Vec3 {
   const worldUp = Math.abs(dir.z) > 0.9 ? { x: 0, y: 1, z: 0 } : { x: 0, y: 0, z: 1 };
@@ -285,6 +295,10 @@ const VIEW_LABELS: Readonly<Record<NamedView, string>> = {
   'iso-nw': 'Iso',
   'iso-se': 'Iso',
   'iso-sw': 'Iso',
+  'iso-bottom-ne': 'Iso',
+  'iso-bottom-nw': 'Iso',
+  'iso-bottom-se': 'Iso',
+  'iso-bottom-sw': 'Iso',
   'edge-top-front': 'Top-Front',
   'edge-top-back': 'Top-Back',
   'edge-top-left': 'Top-Left',
@@ -334,7 +348,7 @@ export type CubePickResult =
   | { readonly kind: 'lock'; readonly face: CubeFace }
   | { readonly kind: 'snap'; readonly view: NamedView };
 
-function isCubeFace(view: NamedView): view is CubeFace {
+export function isCubeFace(view: NamedView): view is CubeFace {
   return (
     view === 'top' ||
     view === 'bottom' ||
@@ -440,8 +454,15 @@ function edgeFromFaces(a: CubeFace, b: CubeFace): NamedView {
 function isoFromFaces(a: CubeFace, b: CubeFace, c: CubeFace): NamedView {
   const xs = [a, b, c];
   const has = (f: CubeFace) => xs.includes(f);
+  const bottom = has('bottom');
   const north = has('back');
   const east = has('right');
+  if (bottom) {
+    if (north && east) return 'iso-bottom-ne';
+    if (north && !east) return 'iso-bottom-nw';
+    if (!north && east) return 'iso-bottom-se';
+    return 'iso-bottom-sw';
+  }
   if (north && east) return 'iso-ne';
   if (north && !east) return 'iso-nw';
   if (!north && east) return 'iso-se';

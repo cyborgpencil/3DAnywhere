@@ -249,4 +249,26 @@ describe('planWorldSceneUpdate', () => {
       displaySceneDirty: true,
     });
   });
+
+  it('rebuilds only the grid layer when tempSnapGrid appears, changes, or hides', () => {
+    const frontTemp = {
+      view: 'front',
+      frame: { origin: v(0, 0, 0), normal: v(0, -1, 0), xAxis: v(1, 0, 0), yAxis: v(0, 0, 1) },
+    };
+    const rightTemp = {
+      view: 'right',
+      frame: { origin: v(0, 0, 0), normal: v(1, 0, 0), xAxis: v(0, 1, 0), yAxis: v(0, 0, 1) },
+    };
+    const withFront: WorldSceneInput = { ...base, tempSnapGrid: frontTemp };
+    expect(planWorldSceneUpdate(base, withFront).rebuild).toEqual(['grid']);
+    expect(
+      planWorldSceneUpdate(withFront, { ...withFront, camera: { ...camera, zoom: 1.5 } }).rebuild,
+    ).toEqual([]);
+    expect(planWorldSceneUpdate(withFront, { ...base, tempSnapGrid: rightTemp }).rebuild).toEqual([
+      'grid',
+    ]);
+    expect(planWorldSceneUpdate(withFront, { ...base, tempSnapGrid: null }).rebuild).toEqual([
+      'grid',
+    ]);
+  });
 });

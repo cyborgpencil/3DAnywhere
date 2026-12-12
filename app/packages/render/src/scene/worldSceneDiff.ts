@@ -52,6 +52,19 @@ export type WorldSceneInput = {
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly showGrid?: boolean | undefined;
+  /** Temporary View Cube snap grid aligned to the snapped view plane (null when hidden). */
+  readonly tempSnapGrid?:
+    | {
+        readonly view: string;
+        readonly frame: {
+          readonly origin: Vec3;
+          readonly normal: Vec3;
+          readonly xAxis: Vec3;
+          readonly yAxis: Vec3;
+        };
+      }
+    | null
+    | undefined;
   /** Part-mode select mode (selection bar); Vertex mode shows every vertex as a dot. */
   readonly selectMode?: SelectMode | undefined;
   /** X-ray: see-through bodies; far-side vertex and edge marks show. */
@@ -129,14 +142,29 @@ export function cameraEq(a: CameraState, b: CameraState): boolean {
   );
 }
 
+function frameEq(a: WorldSceneInput['frame'], b: WorldSceneInput['frame']): boolean {
+  return (
+    vecEq(a.origin, b.origin) &&
+    vecEq(a.normal, b.normal) &&
+    vecEq(a.xAxis, b.xAxis) &&
+    vecEq(a.yAxis, b.yAxis)
+  );
+}
+
+function tempSnapGridEq(
+  a: WorldSceneInput['tempSnapGrid'],
+  b: WorldSceneInput['tempSnapGrid'],
+): boolean {
+  if (!a || !b) return !a && !b;
+  return a === b || (a.view === b.view && frameEq(a.frame, b.frame));
+}
+
 function gridEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
   return (
     (a.showGrid !== false) === (b.showGrid !== false) &&
     a.gridSizeMm === b.gridSizeMm &&
-    vecEq(a.frame.origin, b.frame.origin) &&
-    vecEq(a.frame.normal, b.frame.normal) &&
-    vecEq(a.frame.xAxis, b.frame.xAxis) &&
-    vecEq(a.frame.yAxis, b.frame.yAxis)
+    frameEq(a.frame, b.frame) &&
+    tempSnapGridEq(a.tempSnapGrid, b.tempSnapGrid)
   );
 }
 

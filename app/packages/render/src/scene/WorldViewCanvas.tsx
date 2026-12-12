@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type ReactElement, type RefObject } from 'react';
 import './worldView.css';
 import type { SelectMode } from './selectionMarksData';
+import type { WorldSceneInput } from './worldSceneDiff';
 import { isFeatureEnabled, type CameraState, type TimeCursorStore, type Vec3 } from '@3da/core';
 import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
@@ -73,6 +74,7 @@ export type WorldViewCanvasProps = {
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly showGrid?: boolean | undefined;
+  readonly tempSnapGrid?: WorldSceneInput['tempSnapGrid'];
   /** Part-mode select mode from the selection bar (Vertex mode shows vertex dots). */
   readonly selectMode?: SelectMode | undefined;
   /** X-ray: see-through bodies; far-side vertex and edge marks show. */
@@ -120,6 +122,8 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
     'data-cam-segments': props.camOverlay?.segments?.length ?? 0,
     'data-cam-sim-mesh': props.camOverlay?.stockMesh ? 'true' : 'false',
     'data-grid-visible': props.showGrid !== false ? 'true' : 'false',
+    'data-temp-grid-visible': props.tempSnapGrid ? 'true' : 'false',
+    'data-temp-grid-view': props.tempSnapGrid?.view ?? 'none',
   };
 }
 

@@ -100,6 +100,8 @@ export type SketchSceneData = {
   readonly viewport: ViewportRect;
   readonly originPx: Point2D;
   readonly gridLines: readonly GridLineDescriptor[];
+  readonly tempGridLines?: readonly GridLineDescriptor[] | undefined;
+  readonly tempGridView?: string | null | undefined;
   readonly closedRegionsPx: readonly RenderProfileRegion[];
   readonly previewPolygonPx: readonly Point2D[] | null;
   readonly ghostFlatBodies?: readonly RenderGhostFlatBody[] | undefined;
@@ -364,6 +366,15 @@ function renderPreviewAndNodes(scene: SketchSceneData, nodeScale: number): React
   );
 }
 
+function sketchGridDataAttrs(scene: SketchSceneData) {
+  return {
+    'data-grid-visible': scene.gridLines.length > 0 ? 'true' : 'false',
+    'data-temp-grid-visible':
+      scene.tempGridLines && scene.tempGridLines.length > 0 ? 'true' : 'false',
+    'data-temp-grid-view': scene.tempGridView ?? 'none',
+  };
+}
+
 /** 2D SVG sketch canvas matching design/sketch/mockups/sketch.py and gap.py. */
 export function SketchCanvas({
   scene,
@@ -388,7 +399,7 @@ export function SketchCanvas({
       height={height}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
       data-testid="sketch-svg"
-      data-grid-visible={scene.gridLines.length > 0 ? 'true' : 'false'}
+      {...sketchGridDataAttrs(scene)}
       aria-hidden={!visible}
     >
       <defs>

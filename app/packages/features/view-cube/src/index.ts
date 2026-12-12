@@ -1,4 +1,5 @@
 export {
+  ALL_NAMED_VIEWS,
   cameraForNamedView,
   cameraFromDirection,
   cameraDistance,
@@ -7,6 +8,7 @@ export {
   defaultIsoCamera,
   formatViewLabel,
   homeCamera,
+  isCubeFace,
   isExactXyTopOrtho,
   isSketchNormalView,
   lookAtSketchPlane,
@@ -24,6 +26,12 @@ export {
   type NamedView,
   type SketchPlaneId,
 } from './cube/views';
+export {
+  buildSnapTempGrid,
+  cameraFromDir,
+  isCameraAlignedWithSnap,
+  type SnapTempGridState,
+} from './cube/tempGrid';
 export { CUBE_GRAB_RAD_PER_PX, cubeGrabOrbit } from './cube/cubeGrab';
 export {
   lookAtFace,

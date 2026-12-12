@@ -243,6 +243,7 @@ function assembleViewportScene(deps: {
   readonly lastInputDevice: RawPointerDevice;
   readonly blockedDrag: RenderBlockedDrag | null;
   readonly showGrid?: boolean | undefined;
+  readonly tempSnapGridView?: string | null | undefined;
   readonly images?: readonly RenderSketchImage[] | undefined;
 }): SketchSceneData {
   const snapPosPx =
@@ -260,6 +261,10 @@ function assembleViewportScene(deps: {
       deps.showGrid === false
         ? []
         : computeGridLines(deps.camera, deps.viewport, deps.gridSizeMm, DEFAULT_BASE_PX_PER_MM),
+    tempGridLines: deps.tempSnapGridView
+      ? computeGridLines(deps.camera, deps.viewport, deps.gridSizeMm, DEFAULT_BASE_PX_PER_MM)
+      : [],
+    tempGridView: deps.tempSnapGridView ?? null,
     closedRegionsPx: deps.closedRegionsPx,
     previewPolygonPx: deps.preview.previewPolygonPx,
     appliedLines: deps.applied.appliedLines,
@@ -306,6 +311,7 @@ export type SketchViewportModelDeps = {
   readonly showSketchDimensions: boolean;
   readonly measureHint?: string | null | undefined;
   readonly showGrid?: boolean | undefined;
+  readonly tempSnapGridView?: string | null | undefined;
   readonly sketchSelection?:
     { readonly entityIds: readonly string[]; readonly hoveredEntityId: string | null } | undefined;
   readonly moveHighlightIds?: readonly NodeId[] | undefined;
@@ -384,6 +390,7 @@ export function buildSketchViewportModel(deps: SketchViewportModelDeps) {
     camera,
     gridSizeMm: deps.gridSizeMm,
     showGrid: deps.showGrid,
+    tempSnapGridView: deps.tempSnapGridView,
     projector,
     closedRegionsPx: buildClosedRegionsPx(analysis, projector.toScreen, hoveredProfileId),
     applied,

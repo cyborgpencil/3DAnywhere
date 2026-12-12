@@ -1,6 +1,7 @@
 import {
   BufferGeometry,
   Float32BufferAttribute,
+  Group,
   LineSegments,
   LineBasicMaterial,
   type Object3D,
@@ -17,6 +18,9 @@ export type GridFrame = {
 
 const GRID = 0x46505a;
 const GRID_MAJOR = 0x5d6a76;
+const TEMP_GRID_MINOR = 0x3b6e78;
+const TEMP_GRID_MAJOR = 0x4ea5b0;
+const TEMP_GRID_AXIS = 0x2ec4c6;
 const AXIS_X = 0xe5534b;
 const AXIS_Y = 0x57ab5a;
 const AXIS_Z = 0x539bf5;
@@ -198,6 +202,67 @@ function addLocalSketchOriginCrosshair(scene: Object3D, frame: GridFrame): void 
   scene.add(cross);
 }
 
+function unitVec(v: Xyz): Xyz {
+  const len = Math.hypot(v.x, v.y, v.z);
+  if (len < 1e-9) return { x: 0, y: 0, z: 1 };
+  return { x: v.x / len, y: v.y / len, z: v.z / len };
+}
+
+/** True when two grid frames share the same infinite plane (parallel normals and coplanar origins). */
+export function areGridFramesCoplanar(a: GridFrame, b: GridFrame): boolean {
+  const na = unitVec(a.normal);
+  const nb = unitVec(b.normal);
+  const normalDot = Math.abs(na.x * nb.x + na.y * nb.y + na.z * nb.z);
+  if (normalDot <= 0.999) return false;
+  const dx = b.origin.x - a.origin.x;
+  const dy = b.origin.y - a.origin.y;
+  const dz = b.origin.z - a.origin.z;
+  const planeDist = Math.abs(dx * na.x + dy * na.y + dz * na.z);
+  return planeDist < 1e-3;
+}
+
+/** Renders the subtle cool-cyan temporary snap reference grid aligned to a snapped View Cube plane. */
+export function addTempSnapGrid(scene: Object3D, frame: GridFrame, gridSizeMm: number): void {
+  const group = new Group();
+  group.name = 'view-snap-temp-grid';
+  const step = gridSizeMm > 0 ? gridSizeMm : 5;
+  const minorExtent = Math.min(MINOR_EXTENT, step * 150);
+  const minor = new Map<number, number[]>();
+  const major = new Map<number, number[]>();
+  addLines(
+    minor,
+    frame,
+    step,
+    minorExtent,
+    false,
+    (i) => i === 0 || Math.abs(i * step) % 50 < 0.001,
+  );
+  addLines(major, frame, 50, MAJOR_EXTENT, true, (i) => i === 0);
+  addBuckets(group, minor, TEMP_GRID_MINOR);
+  addBuckets(group, major, TEMP_GRID_MAJOR);
+
+  const n = Math.floor(MAJOR_EXTENT / 50);
+  const crossAxes = new Map<number, number[]>();
+  splitLine(
+    crossAxes,
+    pointAt(frame, 50, -n, 0),
+    pointAt(frame, 50, n, 0),
+    frame.origin,
+    MAJOR_EXTENT,
+    false,
+  );
+  splitLine(
+    crossAxes,
+    pointAt(frame, 50, 0, -n),
+    pointAt(frame, 50, 0, n),
+    frame.origin,
+    MAJOR_EXTENT,
+    false,
+  );
+  addBuckets(group, crossAxes, TEMP_GRID_AXIS);
+  scene.add(group);
+}
+
 /**
  * Sketch-plane grid that fades out with distance. World red +X, green +Y axes, and gold Origin
  * marker stay stationary at world `(0, 0, 0)` even when the active sketch plane translates or
@@ -207,9 +272,14 @@ export function addFadingGrid(
   scene: Object3D,
   frame: GridFrame,
   gridSizeMm: number,
-  options?: { readonly showGridLines?: boolean | undefined },
+  options?: {
+    readonly showGridLines?: boolean | undefined;
+    readonly tempSnapGrid?: GridFrame | null | undefined;
+  },
 ): void {
-  if (options?.showGridLines !== false) {
+  const tempGrid = options?.tempSnapGrid ?? null;
+  const coplanarWithTemp = Boolean(tempGrid && areGridFramesCoplanar(frame, tempGrid));
+  if (options?.showGridLines !== false && !coplanarWithTemp) {
     const step = gridSizeMm > 0 ? gridSizeMm : 5;
     const minorExtent = Math.min(MINOR_EXTENT, step * 150);
     const minor = new Map<number, number[]>();
@@ -225,6 +295,9 @@ export function addFadingGrid(
     addLines(major, frame, 50, MAJOR_EXTENT, true, (i) => i === 0);
     addBuckets(scene, minor, GRID);
     addBuckets(scene, major, GRID_MAJOR);
+  }
+  if (tempGrid) {
+    addTempSnapGrid(scene, tempGrid, gridSizeMm);
   }
   const n = Math.floor(MAJOR_EXTENT / 50);
   const xAxis = new Map<number, number[]>();

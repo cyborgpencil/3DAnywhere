@@ -103,6 +103,7 @@ export function viewportModelFor(
     viewport: rt.viewport,
     gridSizeMm: rt.snapSettings.gridSizeMm,
     showGrid: showGridOverride ?? rt.snapSettings.showGrid,
+    tempSnapGridView: rt.snapTempGrid?.view ?? null,
     sketchSelection: rt.sketchSelection,
     toolSnapshot: rt.toolSnapshot,
     idleNode: rt.idleNode,

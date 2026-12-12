@@ -32,7 +32,7 @@ import {
 } from '@3da/ui';
 import { LazyNewSketchPanel, LazyShortcutHelp } from './panels/LazyPanels';
 import type { MovePreview } from '../../features/move/src/index';
-import { cubePickFromUv } from '../../features/view-cube/src/index';
+import { cubePickFromUv, type SnapTempGridState } from '../../features/view-cube/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
@@ -139,6 +139,7 @@ function renderViewChrome(deps: {
   readonly runtime: AppRuntime;
   readonly camera: CameraState;
   readonly lockedFace: ViewCubeFace | null;
+  readonly snapTempGrid?: SnapTempGridState | null | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly viewTools: ViewToolsProps;
   readonly newSketchOpen: boolean;
@@ -174,6 +175,7 @@ function renderViewChrome(deps: {
         }}
         onOrbitStart={() => {
           cubeDragCameraRef.current = runtime.store.getCamera();
+          runtime.clearSnapTempGrid();
         }}
         onOrbitDrag={(delta) => {
           applyOrbitDrag(runtime, delta);
@@ -196,6 +198,7 @@ export type SketchViewChromeDeps = {
   readonly idleDrag?: IdleNodeSnapshot['dragState'] | undefined;
   readonly camera: CameraState;
   readonly lockedFace: ViewCubeFace | null;
+  readonly snapTempGrid?: SnapTempGridState | null | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly gridSizeMm: number;
   readonly viewMode: 'sketch' | '3d-view';
@@ -433,6 +436,7 @@ function renderWorldUnderlay(
         selectMode={deps.changePlaneOpen ? 'face' : deps.selectMode}
         xray={deps.xray}
         showGrid={deps.showGrid}
+        tempSnapGrid={deps.snapTempGrid ?? null}
       />
       <SelectShapesOverlay
         box={deps.selectBox ?? null}

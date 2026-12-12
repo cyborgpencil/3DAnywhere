@@ -16,6 +16,7 @@ import {
   getScanNodes,
   getSketchNode,
   type AppActionId,
+  type CameraState,
   type DocumentStore,
   type IdGenerator,
   type NodeId,
@@ -46,7 +47,11 @@ import {
   type ManagedSketchSolver,
   type SnapSettingsStore,
 } from '@3da/sketch';
-import { type CubeFace } from '../../features/view-cube/src/index';
+import {
+  type CubeFace,
+  type NamedView,
+  type SnapTempGridState,
+} from '../../features/view-cube/src/index';
 import {
   createIdleNodeController,
   type IdleNodeController,
@@ -72,9 +77,15 @@ import {
 } from './workspaceState/toolPanelRegistry';
 import { createPickStore, type PickStore } from './modeView/pickStore';
 import { createTwoPointStore, type TwoPointStore } from './measure/measureTwoPointStore';
-import { createRuntimeDispatcher, createRuntimeHooks } from './runtimeDispatch';
+import {
+  createHarnessTracker,
+  createRuntimeDispatcher,
+  createRuntimeHooks,
+} from './runtimeDispatch';
 import { createSequentialIdGenerator } from './sequentialIds';
+import { isCameraAnimating } from './cameraAnimation';
 import { createViewLockStore } from './viewLockStore';
+import { createViewSnapGridStore } from './viewSnapGridStore';
 
 export { CANVAS_PX_PER_MM, projectCanvasToSketch } from './sketchProjection';
 export { ACTION_TO_TOOL_ID } from './runtimeDispatch';
@@ -131,6 +142,10 @@ export type AppRuntime = {
   readonly getLockedFace: () => CubeFace | null;
   readonly setLockedFace: (face: CubeFace | null) => void;
   readonly subscribeLockedFace: (listener: () => void) => Unsubscribe;
+  readonly getSnapTempGrid: () => SnapTempGridState | null;
+  readonly setSnapTempGrid: (view: NamedView, targetCamera: CameraState) => void;
+  readonly clearSnapTempGrid: () => void;
+  readonly subscribeSnapTempGrid: (listener: () => void) => Unsubscribe;
   readonly getNavigationPrefs: () => WorkspaceNavigation;
   readonly setNavigationPrefs: (next: WorkspaceNavigation) => void;
   readonly subscribeNavigationPrefs: (listener: () => void) => Unsubscribe;
@@ -174,41 +189,6 @@ function createSnapAdapter(
       viewScalePxPerMm: getViewScale(),
       options: snapOptions,
     });
-  };
-}
-
-function createHarnessTracker() {
-  let counts: HarnessCounts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
-  const listeners = new Set<() => void>();
-  const notify = (): void => {
-    for (const listener of [...listeners]) {
-      listener();
-    }
-  };
-  return {
-    getCounts: (): HarnessCounts => counts,
-    subscribe: (listener: () => void): Unsubscribe => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    recordToolEvent: (nextHover: Vec2Mm | null | undefined): void => {
-      counts = {
-        ...counts,
-        toolEventCount: counts.toolEventCount + 1,
-        lastHoverMm: nextHover === undefined ? counts.lastHoverMm : nextHover,
-      };
-      notify();
-    },
-    recordViewEvent: (): void => {
-      counts = { ...counts, viewGestureCount: counts.viewGestureCount + 1 };
-      notify();
-    },
-    reset: (): void => {
-      counts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
-      notify();
-    },
   };
 }
 
@@ -331,6 +311,7 @@ function createRuntimeServices(
     solver: solverBridge.solver,
   });
   const viewLock = createViewLockStore(store);
+  const viewSnapGrid = createViewSnapGridStore(store, isCameraAnimating);
   const normalizer = createInputNormalizer({
     keymap: buildAppKeymap(),
     hasActiveTool: () => toolManager.getActiveTool() !== null || deps.isRegionSelectToolActive(),
@@ -350,6 +331,7 @@ function createRuntimeServices(
     idleNodeController,
     normalizer,
     viewLock,
+    viewSnapGrid,
   };
 }
 
@@ -372,6 +354,7 @@ function resetRuntimeForTest(
     seedActiveSketchInStore(svc.store, idGenRef.current);
   svc.store.setCamera(createDefaultCamera());
   svc.viewLock.clearAll();
+  svc.viewSnapGrid.clearSnapTempGrid();
   svc.solverBridge.recompute();
   tracker.reset();
 }
@@ -423,6 +406,34 @@ function runFullTestReset(
   resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
 }
 
+function buildRuntimeViewAccessors(
+  svc: ReturnType<typeof createRuntimeServices>,
+  canvasSizeState: ReturnType<typeof createReactiveValue<CanvasSize>>,
+  deviceState: ReturnType<typeof createReactiveValue<RawPointerDevice>>,
+  nav: ReturnType<typeof createNavigationPrefsController>,
+) {
+  return {
+    setCanvasSize: (width: number, height: number) => {
+      canvasSizeState.set({ width, height });
+    },
+    getCanvasSize: canvasSizeState.get,
+    subscribeCanvasSize: canvasSizeState.subscribe,
+    setLastInputDevice: deviceState.set,
+    getLastInputDevice: deviceState.get,
+    subscribeInputDevice: deviceState.subscribe,
+    getLockedFace: svc.viewLock.getLockedFace,
+    setLockedFace: svc.viewLock.setLockedFace,
+    subscribeLockedFace: svc.viewLock.subscribe,
+    getSnapTempGrid: svc.viewSnapGrid.getSnapTempGrid,
+    setSnapTempGrid: svc.viewSnapGrid.setSnapTempGrid,
+    clearSnapTempGrid: svc.viewSnapGrid.clearSnapTempGrid,
+    subscribeSnapTempGrid: svc.viewSnapGrid.subscribe,
+    getNavigationPrefs: nav.get,
+    setNavigationPrefs: nav.set,
+    subscribeNavigationPrefs: nav.subscribe,
+  };
+}
+
 export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
   const idGenRef: { current: IdGenerator } = { current: createId };
   const canvasSizeState = createReactiveValue<CanvasSize>(
@@ -451,6 +462,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     projectToSketch: svc.projectToSketch,
     getCanvasSize: canvasSizeState.get,
     getZoomToCursor: nav.getZoomToCursor,
+    onCameraOrbit: svc.viewSnapGrid.clearSnapTempGrid,
     tracker,
     ...hooks,
     deleteSelectedIdleNode: deleteIdle,
@@ -472,20 +484,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     solver: svc.solverBridge.solver,
     getSolverState: svc.solverBridge.getState,
     subscribeSolverState: svc.solverBridge.subscribe,
-    setCanvasSize: (width, height) => {
-      canvasSizeState.set({ width, height });
-    },
-    getCanvasSize: canvasSizeState.get,
-    subscribeCanvasSize: canvasSizeState.subscribe,
-    setLastInputDevice: deviceState.set,
-    getLastInputDevice: deviceState.get,
-    subscribeInputDevice: deviceState.subscribe,
-    getLockedFace: svc.viewLock.getLockedFace,
-    setLockedFace: svc.viewLock.setLockedFace,
-    subscribeLockedFace: svc.viewLock.subscribe,
-    getNavigationPrefs: nav.get,
-    setNavigationPrefs: nav.set,
-    subscribeNavigationPrefs: nav.subscribe,
+    ...buildRuntimeViewAccessors(svc, canvasSizeState, deviceState, nav),
     setActionHandler: hooks.setActionHandler,
     runAction: hooks.runAction,
     setTapInterceptor: hooks.setTapInterceptor,

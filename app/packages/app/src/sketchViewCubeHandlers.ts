@@ -92,6 +92,7 @@ export function lookAtSketchFrame(
 }
 
 export function lookAtActiveSketch(runtime: AppRuntime): void {
+  runtime.clearSnapTempGrid();
   const cam = cameraWithProjection(
     runtime.store.getCamera(),
     'orthographic',
@@ -102,6 +103,7 @@ export function lookAtActiveSketch(runtime: AppRuntime): void {
 }
 
 export function finishActiveSketch(runtime: AppRuntime): void {
+  runtime.clearSnapTempGrid();
   runtime.toolManager.deactivate({ force: 'discard' });
   runtime.store.dispatch(setActiveSketchCommand(null));
   setCam(runtime, defaultIsoCamera(runtime.store.getCamera()));
@@ -173,10 +175,15 @@ export function createSketchOnViewPlane(runtime: AppRuntime): void {
 export function applyCubeSnap(runtime: AppRuntime, view: NamedView): void {
   const cam = runtime.store.getCamera();
   runtime.setLockedFace(null);
-  setCam(
-    runtime,
-    cameraForNamedView(view, cam.target, cameraDistance(cam), cam.projection, cam.zoom),
+  const targetCam = cameraForNamedView(
+    view,
+    cam.target,
+    cameraDistance(cam),
+    cam.projection,
+    cam.zoom,
   );
+  runtime.setSnapTempGrid(view, targetCam);
+  setCam(runtime, targetCam);
 }
 
 export function applyCubeFaceTap(runtime: AppRuntime, face: CubeFace): void {
@@ -187,6 +194,7 @@ export function applyCubeFaceTap(runtime: AppRuntime, face: CubeFace): void {
   if (!next.animated) {
     return;
   }
+  runtime.setSnapTempGrid(face, next.camera);
   if (cam.projection !== next.camera.projection) {
     runtime.store.setCamera(cameraWithProjection(cam, next.camera.projection, viewport));
   }
@@ -202,14 +210,18 @@ export function applyStandardViewShortcut(runtime: AppRuntime, face: CubeFace): 
     cam.projection === 'orthographic'
       ? cam.zoom
       : zoomForMatchedFraming(cam, 'orthographic', viewport);
+  const targetCam = cameraForNamedView(
+    face,
+    cam.target,
+    cameraDistance(cam),
+    'orthographic',
+    nextZoom,
+  );
+  runtime.setSnapTempGrid(face, targetCam);
   if (cam.projection !== 'orthographic') {
     runtime.store.setCamera({ ...cam, projection: 'orthographic', zoom: nextZoom });
   }
-  setCam(
-    runtime,
-    cameraForNamedView(face, cam.target, cameraDistance(cam), 'orthographic', nextZoom),
-    true,
-  );
+  setCam(runtime, targetCam, true);
 }
 
 export function applyRoll(runtime: AppRuntime, sign: 1 | -1): void {
@@ -225,6 +237,7 @@ export function applyLookAtSelection(
     readonly outlinerSelectedNodeId: NodeId | null;
   },
 ): LookAtTarget {
+  runtime.clearSnapTempGrid();
   const target = resolveLookAtTarget({
     doc: runtime.store.getDocument(),
     ...selection,
@@ -282,6 +295,7 @@ export function applyOrbitDrag(
   runtime: AppRuntime,
   delta: { readonly x: number; readonly y: number },
 ): void {
+  runtime.clearSnapTempGrid();
   setCam(runtime, cubeGrabOrbit(runtime.store.getCamera(), delta), false);
 }
 
@@ -292,6 +306,7 @@ export function applyOrbitStep(
   dySign: number,
   deg = 15,
 ): void {
+  runtime.clearSnapTempGrid();
   setCam(
     runtime,
     orbitCameraWithPointer(

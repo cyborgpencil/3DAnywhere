@@ -1,0 +1,148 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:720px;background:var(--bg);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);overflow:hidden;position:relative}
+.canvas{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,#272d33 0%,#1d2125 58%,#16191c 100%)}
+.rail{position:absolute;top:10px;bottom:52px;width:66px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px;box-shadow:0 6px 18px #0007}
+.rail.l{left:8px}.rail.r{right:8px}
+.mdd{width:58px;height:28px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 6px;font-size:11px;font-weight:700;margin-bottom:3px}
+.mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
+.btn{width:60px;height:44px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--dim);position:relative}
+.btn svg{width:18px;height:18px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{background:#2ec4c622;color:var(--tq);outline:1.5px solid var(--tq)}
+.btn.on svg{stroke:var(--tq)}
+.sdot{position:absolute;top:5px;right:8px;width:6px;height:6px;border-radius:3px;background:#5cf07c}
+.sep{width:40px;height:1px;background:var(--line);margin:4px 0}
+.spacer{flex:1}
+.pill{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:12px;background:#262a2ef2;border:1px solid var(--line);padding:6px 14px;border-radius:12px;color:var(--txt);white-space:nowrap}
+.pill b{color:var(--tq)}
+.tbadge{position:absolute;top:48px;left:50%;transform:translateX(-50%);font-size:11.5px;background:#182a2cee;border:1px solid #2ec4c688;padding:4px 12px;border-radius:10px;color:#bceeee}
+.tbadge b{color:#5ae0e2}
+.tbadge.off{background:#262a2ee8;border-color:var(--line);color:var(--dim)}
+.tbadge.off b{color:var(--txt)}
+.note{position:absolute;left:92px;top:16px;background:#1b1e21eb;border:1px dashed #ff8a3d;border-radius:10px;padding:7px 11px;font-size:11px;color:var(--txt);max-width:300px;line-height:1.35}
+.note strong{color:var(--or);display:block;font-size:10px;letter-spacing:.05em;margin-bottom:2px}
+.vb{position:absolute;width:36px;height:36px;border-radius:18px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px #0006}
+.vb svg{width:17px;height:17px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.vseg{position:absolute;height:32px;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:3px;box-shadow:0 3px 8px #0006}
+.vseg div{padding:0 10px;border-radius:13px;font-size:11px;font-weight:700;color:var(--dim);display:flex;align-items:center}
+.vseg .sel{background:var(--tq);color:#0d1f20}
+.cap{position:absolute;font-size:9.5px;color:var(--dim);transform:translateX(-50%);white-space:nowrap}
+.bbar{position:absolute;left:8px;right:8px;bottom:6px;height:38px;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;padding:0 8px;gap:6px;font-size:11.5px}
+.chip{height:26px;padding:0 10px;border-radius:8px;background:var(--panel2);display:flex;align-items:center;gap:6px;color:var(--txt)}
+.rb{width:3px;height:20px;border-radius:2px;background:var(--or)}
+.ctx{height:26px;padding:0 10px;border-radius:8px;background:#2ec4c61a;border:1px solid #2ec4c655;color:var(--tq);display:flex;align-items:center;font-weight:600}
+.files{margin-left:auto;height:26px;padding:0 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;color:var(--txt);font-weight:600}
+</style>
+</head>
+<body>
+<div class="canvas">
+<svg style="position:absolute;inset:0" width="1280" height="720" viewBox="0 0 1280 720">
+<line x1="176.1" y1="385.0" x2="640.0" y2="146.0" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="176.1" y1="385.0" x2="640.0" y2="624.0" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="205.1" y1="399.9" x2="669.0" y2="161.0" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="205.1" y1="370.1" x2="669.0" y2="609.0" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="234.1" y1="414.9" x2="698.0" y2="175.9" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="234.1" y1="355.1" x2="698.0" y2="594.1" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="263.1" y1="429.8" x2="727.0" y2="190.8" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="263.1" y1="340.2" x2="727.0" y2="579.2" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="292.1" y1="444.7" x2="756.0" y2="205.8" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="292.1" y1="325.3" x2="756.0" y2="564.2" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="321.1" y1="459.7" x2="785.0" y2="220.7" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="321.1" y1="310.3" x2="785.0" y2="549.3" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="350.1" y1="474.6" x2="813.9" y2="235.7" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="350.1" y1="295.4" x2="813.9" y2="534.3" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="379.1" y1="489.5" x2="842.9" y2="250.6" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="379.1" y1="280.5" x2="842.9" y2="519.4" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="408.1" y1="504.5" x2="871.9" y2="265.5" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="408.1" y1="265.5" x2="871.9" y2="504.5" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="437.1" y1="519.4" x2="900.9" y2="280.5" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="437.1" y1="250.6" x2="900.9" y2="489.5" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="466.1" y1="534.3" x2="929.9" y2="295.4" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="466.1" y1="235.7" x2="929.9" y2="474.6" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="495.0" y1="549.3" x2="958.9" y2="310.3" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="495.0" y1="220.7" x2="958.9" y2="459.7" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="524.0" y1="564.2" x2="987.9" y2="325.3" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="524.0" y1="205.8" x2="987.9" y2="444.7" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="553.0" y1="579.2" x2="1016.9" y2="340.2" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="553.0" y1="190.8" x2="1016.9" y2="429.8" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="582.0" y1="594.1" x2="1045.9" y2="355.1" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="582.0" y1="175.9" x2="1045.9" y2="414.9" stroke="#4f5862" stroke-width="1.2" stroke-opacity="0.34"/>
+<line x1="611.0" y1="609.0" x2="1074.9" y2="370.1" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="611.0" y1="161.0" x2="1074.9" y2="399.9" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="640.0" y1="624.0" x2="1103.9" y2="385.0" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+<line x1="640.0" y1="146.0" x2="1103.9" y2="385.0" stroke="#3a4046" stroke-width="0.8" stroke-opacity="0.19"/>
+
+<line x1="393.6" y1="258.1" x2="886.4" y2="511.9" stroke="#e5534b" stroke-width="1.6" stroke-opacity="0.82"/>
+<line x1="393.6" y1="511.9" x2="886.4" y2="258.1" stroke="#57ab5a" stroke-width="1.6" stroke-opacity="0.82"/>
+<circle cx="640.0" cy="385.0" r="4.5" fill="none" stroke="#ffd166" stroke-width="1.8"/>
+<polygon points="516.8,352.7 661.7,427.4 763.2,375.1 618.3,300.4" fill="#b8bec3" stroke="#22272b" stroke-opacity="0.85" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="600.9,309.4 745.8,384.1 745.8,261.1 600.9,186.4" fill="#989da1" stroke="#22272b" stroke-opacity="0.85" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="516.8,373.8 661.7,448.5 661.7,427.4 516.8,352.7" fill="#989da1" stroke="#22272b" stroke-opacity="0.85" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="600.9,186.4 745.8,261.1 763.2,252.1 618.3,177.4" fill="#b8bec3" stroke="#22272b" stroke-opacity="0.85" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="661.7,448.5 763.2,396.2 763.2,375.1 661.7,427.4" fill="#82868a" stroke="#22272b" stroke-opacity="0.85" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="745.8,384.1 763.2,375.1 763.2,252.1 745.8,261.1" fill="#82868a" stroke="#22272b" stroke-opacity="0.85" stroke-width="1.3" stroke-linejoin="round"/>
+<polygon points="609.6,360.0 611.9,358.6 613.6,356.9 614.6,355.1 615.0,353.3 614.6,351.4 613.6,349.6 611.9,348.0 609.6,346.6 606.8,345.4 603.6,344.5 600.1,344.0 596.5,343.8 592.9,344.0 589.5,344.5 586.3,345.4 583.5,346.6 581.2,348.0 579.5,349.6 578.4,351.4 578.1,353.3 578.4,355.1 579.5,356.9 581.2,358.6 583.5,360.0 586.3,361.2 589.5,362.1 592.9,362.6 596.5,362.8 600.1,362.6 603.6,362.1 606.8,361.2" fill="#5c6369" stroke="#22272b" stroke-width="1.1"/>
+<polygon points="673.3,392.9 675.6,391.4 677.3,389.8 678.4,388.0 678.7,386.1 678.4,384.3 677.3,382.5 675.6,380.9 673.3,379.4 670.5,378.2 667.4,377.4 663.9,376.8 660.3,376.6 656.7,376.8 653.2,377.4 650.0,378.2 647.2,379.4 645.0,380.9 643.2,382.5 642.2,384.3 641.8,386.1 642.2,388.0 643.2,389.8 645.0,391.4 647.2,392.9 650.0,394.0 653.2,394.9 656.7,395.5 660.3,395.6 663.9,395.5 667.4,394.9 670.5,394.0" fill="#5c6369" stroke="#22272b" stroke-width="1.1"/>
+<polygon points="687.7,284.0 687.4,280.4 686.6,276.7 685.2,273.0 683.4,269.4 681.2,266.1 678.7,263.2 676.0,260.8 673.2,259.0 670.4,257.8 667.6,257.4 665.1,257.8 662.9,258.8 661.1,260.6 659.8,262.9 659.0,265.8 658.7,269.1 659.0,272.6 659.8,276.4 661.1,280.1 662.9,283.7 665.1,287.0 667.6,289.9 670.4,292.3 673.2,294.1 676.0,295.2 678.7,295.6 681.2,295.3 683.4,294.2 685.2,292.5 686.6,290.2 687.4,287.3" fill="#5c6369" stroke="#22272b" stroke-width="1.1"/>
+</svg>
+</div>
+
+<div class="pill">Bracket · Iso · <b>Ortho</b></div>
+<div class="tbadge off">Temp grid: <b>Hidden</b> (orbited off snap)</div>
+<div class="note"><strong>MOCKUP · VIEW CUBE TEMP GRID</strong>Orbited off snapped view: temporary snap grid hides automatically; XY ground grid stays.</div>
+
+<div class="rail l">
+  <div class="mdd">Part<i></i></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 16l8 4 8-4M4 16V9l8-4 8 4v7"/></svg>Extrude</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V10a6 6 0 0 1 6-6h10"/></svg>Fillet</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>Hole</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>Boolean</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M4 7h5v10H4zM15 7h5v10h-5z"/></svg>Split</div>
+  <div class="spacer"></div><div class="sep"></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
+</div>
+
+<div class="rail r">
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Select</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Move</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/></svg>Measure</div>
+  <div class="sep"></div>
+  <div class="btn"><span class="sdot"></span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Snap</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/></svg>Show</div>
+  <div class="spacer"></div><div class="sep"></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3"/></svg>Redo</div>
+  <div class="sep"></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</div>
+</div>
+
+<svg style="position:absolute;inset:0;pointer-events:none" width="1280" height="720" viewBox="0 0 1280 720">
+<polygon points="1059.1,529.1 1110.0,555.4 1160.9,529.1 1110.0,502.9" fill="#3a4046" fill-opacity="1.0" stroke="#539bf5" stroke-width="1.5" stroke-linejoin="round"/>
+<text transform="matrix(0.7071 0.3643 -0.7071 0.3643 1110.0 529.1)" font-size="13" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#d9dde1" font-family="Inter,sans-serif">TOP</text>
+<polygon points="1059.1,590.9 1110.0,617.1 1110.0,555.4 1059.1,529.1" fill="#30363b" fill-opacity="1.0" stroke="#e5534b" stroke-width="1.5" stroke-linejoin="round"/>
+<text transform="matrix(0.7071 0.3643 -0.0000 0.8571 1084.5 573.1)" font-size="13" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#d9dde1" font-family="Inter,sans-serif">FRONT</text>
+<polygon points="1110.0,617.1 1160.9,590.9 1160.9,529.1 1110.0,555.4" fill="#2a2f34" fill-opacity="1.0" stroke="#57ab5a" stroke-width="1.5" stroke-linejoin="round"/>
+<text transform="matrix(0.7071 -0.3643 -0.0000 0.8571 1135.5 573.1)" font-size="13" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#d9dde1" font-family="Inter,sans-serif">RIGHT</text>
+</svg>
+<div class="vseg" style="left:1060px;top:430px"><div class="sel">Ortho</div><div>Persp</div></div>
+<div class="vb" style="left:1014px;top:470px"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg></div><div class="cap" style="left:1032px;top:508px">90° CCW</div>
+<div class="vb" style="left:1158px;top:470px"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg></div><div class="cap" style="left:1176px;top:508px">90° CW</div>
+<div class="vb" style="left:988px;top:524px"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></div><div class="cap" style="left:1006px;top:562px">Fit</div>
+<div class="vb" style="left:1004px;top:582px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/></svg></div><div class="cap" style="left:1022px;top:620px">Look at…</div>
+
+<div class="bbar">
+  <div class="chip">Sketch 1</div>
+  <div class="chip">Extrude 1</div>
+  <div class="chip">Hole 1</div>
+  <div class="rb"></div>
+  <div class="ctx">+ New Sketch</div>
+  <div style="margin-left:12px;color:var(--dim)">1 body</div>
+  <div class="files">Files · Bracket</div>
+</div>
+</body>
+</html>

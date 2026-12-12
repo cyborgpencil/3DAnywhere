@@ -90,11 +90,16 @@ export function renderSketchGridAndAxes(
   viewport: ViewportRect,
   originPx: Point2D,
   gridLines: readonly GridLineDescriptor[],
+  tempGridLines?: readonly GridLineDescriptor[],
 ): ReactElement {
   const { width, height } = viewport;
+  const hasTemp = Boolean(tempGridLines && tempGridLines.length > 0);
+  const activeLines = hasTemp ? (tempGridLines ?? []) : gridLines;
+  const majorColor = hasTemp ? '#4ea5b0' : '#5d6a76';
+  const minorColor = hasTemp ? '#3b6e78' : '#3d454e';
   return (
-    <g mask="url(#grid-fade)">
-      {gridLines.map((line, idx) =>
+    <g mask="url(#grid-fade)" data-testid={hasTemp ? 'sketch-temp-grid' : 'sketch-ground-grid'}>
+      {activeLines.map((line, idx) =>
         line.axis === 'x' ? (
           <line
             key={`gx-${String(idx)}`}
@@ -102,7 +107,7 @@ export function renderSketchGridAndAxes(
             y1={0}
             x2={line.posPx}
             y2={height}
-            stroke={line.major ? '#5d6a76' : '#3d454e'}
+            stroke={line.major ? majorColor : minorColor}
             strokeWidth={line.major ? 1.15 : line.mid ? 0.75 : 0.4}
           />
         ) : (
@@ -112,7 +117,7 @@ export function renderSketchGridAndAxes(
             y1={line.posPx}
             x2={width}
             y2={line.posPx}
-            stroke={line.major ? '#5d6a76' : '#3d454e'}
+            stroke={line.major ? majorColor : minorColor}
             strokeWidth={line.major ? 1.15 : line.mid ? 0.75 : 0.4}
           />
         ),
@@ -151,13 +156,19 @@ export function renderSketchUnderlays(input: {
   readonly viewport: ViewportRect;
   readonly originPx: Point2D;
   readonly gridLines: readonly GridLineDescriptor[];
+  readonly tempGridLines?: readonly GridLineDescriptor[] | undefined;
   readonly images?: readonly RenderSketchImage[] | undefined;
   readonly ghostFlatBodies?: readonly RenderGhostFlatBody[] | undefined;
   readonly ghostFlatTransform?: string | undefined;
 }): ReactElement {
   return (
     <>
-      {renderSketchGridAndAxes(input.viewport, input.originPx, input.gridLines)}
+      {renderSketchGridAndAxes(
+        input.viewport,
+        input.originPx,
+        input.gridLines,
+        input.tempGridLines,
+      )}
       <SketchImagesLayer images={input.images} />
       <GhostFlatLayer bodies={input.ghostFlatBodies} transform={input.ghostFlatTransform} />
     </>

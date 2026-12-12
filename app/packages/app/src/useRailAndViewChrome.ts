@@ -27,7 +27,7 @@ import {
   type ViewToolsProps,
 } from '@3da/ui';
 import type { MovePreview } from '../../features/move/src/index';
-import { viewModeFromCamera } from '../../features/view-cube/src/index';
+import { viewModeFromCamera, type SnapTempGridState } from '../../features/view-cube/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import type { AppRuntime } from './runtime';
 import { getActivePlaneFrame } from './sketchProjection';
@@ -63,6 +63,7 @@ export type RailAndViewChromeDeps = {
     readonly idleNode?: IdleNodeSnapshot | undefined;
     readonly camera: CameraState;
     readonly lockedFace: ViewCubeFace | null;
+    readonly snapTempGrid?: SnapTempGridState | null | undefined;
     readonly viewport: { readonly width: number; readonly height: number };
     readonly snapSettings: { readonly gridSizeMm: number; readonly showGrid?: boolean | undefined };
     readonly toolSnapshot?: { readonly activeToolId: string | null } | undefined;
@@ -150,6 +151,7 @@ function useSketchChromeForRail(
     idleDrag: rt.idleNode?.dragState,
     camera: rt.camera,
     lockedFace: rt.lockedFace,
+    snapTempGrid: rt.snapTempGrid ?? null,
     viewport: rt.viewport,
     gridSizeMm: rt.snapSettings.gridSizeMm,
     showGrid: deps.showGrid ?? rt.snapSettings.showGrid,

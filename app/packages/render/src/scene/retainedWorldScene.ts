@@ -195,6 +195,7 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
   grid: (group, input) => {
     addFadingGrid(group, input.frame, input.gridSizeMm, {
       showGridLines: input.showGrid !== false,
+      tempSnapGrid: input.tempSnapGrid?.frame ?? null,
     });
   },
   images: (group) => {

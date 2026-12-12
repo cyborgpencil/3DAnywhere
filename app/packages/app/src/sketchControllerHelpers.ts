@@ -49,6 +49,7 @@ export function useRuntimeSubscriptions(runtime: AppRuntime) {
     runtime.getLastInputDevice,
   );
   const lockedFace = useSyncExternalStore(runtime.subscribeLockedFace, runtime.getLockedFace);
+  const snapTempGrid = useSyncExternalStore(runtime.subscribeSnapTempGrid, runtime.getSnapTempGrid);
   const sketchSelection = useSyncExternalStore(
     runtime.sketchSelection.subscribe,
     runtime.sketchSelection.getSnapshot,
@@ -68,6 +69,7 @@ export function useRuntimeSubscriptions(runtime: AppRuntime) {
     viewport,
     lastInputDevice,
     lockedFace,
+    snapTempGrid,
     sketchSelection,
     imageEntries,
     history,

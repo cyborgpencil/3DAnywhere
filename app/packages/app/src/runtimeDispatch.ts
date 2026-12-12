@@ -6,12 +6,13 @@ import {
   type Point2D,
   type ToolEvent,
   type ToolManager,
+  type Unsubscribe,
   type Vec2Mm,
 } from '@3da/core';
 import type { IdleNodeController } from '../../features/close-gap/src/index';
 import { panCameraInViewPlane, zoomCameraAtCursor } from '../../features/view-cube/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
-import type { CanvasSize } from './runtime';
+import type { CanvasSize, HarnessCounts } from './runtime';
 import { CANVAS_PX_PER_MM } from './sketchProjection';
 import type { SketchSelection } from './sketchSelection';
 
@@ -69,6 +70,7 @@ function applyViewIntent(
   event: Extract<NormalizedIntent, { channel: 'view' }>['event'],
   canvasSize: CanvasSize,
   zoomToCursor: boolean,
+  onCameraOrbit: (() => void) | undefined,
 ): void {
   cancelCameraAnimation();
   const cam = store.getCamera();
@@ -85,6 +87,8 @@ function applyViewIntent(
     );
     return;
   }
+  // Only 'orbit' reaches here; 'pan' and 'zoom' return above.
+  onCameraOrbit?.();
   store.setCamera(applyViewGestureToCamera(cam, event));
 }
 
@@ -96,6 +100,7 @@ export function createRuntimeDispatcher(deps: {
   readonly projectToSketch: (pt: Point2D) => Vec2Mm;
   readonly getCanvasSize: () => CanvasSize;
   readonly getZoomToCursor?: (() => boolean) | undefined;
+  readonly onCameraOrbit?: (() => void) | undefined;
   readonly tracker: {
     readonly recordToolEvent: (nextHover: Vec2Mm | null | undefined) => void;
     readonly recordViewEvent: () => void;
@@ -139,6 +144,7 @@ export function createRuntimeDispatcher(deps: {
         intent.event,
         deps.getCanvasSize(),
         deps.getZoomToCursor?.() ?? true,
+        deps.onCameraOrbit,
       );
       deps.tracker.recordViewEvent();
       return true;
@@ -175,5 +181,41 @@ export function createRuntimeHooks() {
       hoverObserver = handler;
     },
     runAction: (action: AppActionId): boolean => actionHandler?.(action) ?? false,
+  };
+}
+
+/** Tracks tool event and view gesture counts for deterministic UI telemetry/tests. */
+export function createHarnessTracker() {
+  let counts: HarnessCounts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
+  const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of [...listeners]) {
+      listener();
+    }
+  };
+  return {
+    getCounts: (): HarnessCounts => counts,
+    subscribe: (listener: () => void): Unsubscribe => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    recordToolEvent: (nextHover: Vec2Mm | null | undefined): void => {
+      counts = {
+        ...counts,
+        toolEventCount: counts.toolEventCount + 1,
+        lastHoverMm: nextHover === undefined ? counts.lastHoverMm : nextHover,
+      };
+      notify();
+    },
+    recordViewEvent: (): void => {
+      counts = { ...counts, viewGestureCount: counts.viewGestureCount + 1 };
+      notify();
+    },
+    reset: (): void => {
+      counts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
+      notify();
+    },
   };
 }
