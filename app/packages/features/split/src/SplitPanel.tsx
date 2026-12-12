@@ -321,6 +321,7 @@ export function SplitPanel(props: SplitPanelProps): ReactElement {
         toolKind={props.toolKind}
         keep={props.keep}
         volumes={props.volumes}
+        displayUnit={props.displayUnit}
         errorMessage={props.errorMessage}
         editing={Boolean(props.editing)}
       />

@@ -240,6 +240,53 @@ describe('One-click panel close and dialog action guards (B2)', () => {
     expect(onApply).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores pointerdown on rail-units-toggle and updates SnapMenu live when displayUnit toggles', () => {
+    const onClose = vi.fn();
+    const host = renderEl(
+      <div>
+        <button type="button" data-testid="rail-units-toggle">
+          mm / in
+        </button>
+        <OutsideProbe onClose={onClose} ignore={['rail-settings']} />
+      </div>,
+    );
+    dispatchOutsideDown(findByTestId(host, 'rail-units-toggle'));
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      root?.render(
+        <SnapMenu
+          enabled
+          gridSizeMm={5}
+          displayUnit="in"
+          displayPrecision={0.001}
+          types={{
+            grid: true,
+            node: true,
+            midpoint: true,
+            center: true,
+            faceCenter: false,
+            intersection: true,
+            onCurve: false,
+            perpendicular: true,
+            tangent: true,
+            alignment: true,
+          }}
+          editingGridSize={false}
+          gridSizeBuffer="5"
+          onToggleMaster={vi.fn()}
+          onToggleType={vi.fn()}
+          onEditGridSize={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    const gridBtn = findByTestId(host, 'snap-grid-size');
+    expect(gridBtn?.textContent).toContain('0.197');
+    expect(gridBtn?.textContent).toContain('in');
+    expect(host.textContent).toContain('in');
+  });
+
   it('keeps docked OutlinerPanel open on image-remove-dialog pointerdown', () => {
     const onClose = vi.fn();
     const host = renderEl(

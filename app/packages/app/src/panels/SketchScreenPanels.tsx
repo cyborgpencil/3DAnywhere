@@ -80,6 +80,8 @@ function renderSnapMenu(props: SketchScreenPanelsProps): ReactElement {
     <LazySnapMenu
       enabled={props.snapSettings.enabled}
       gridSizeMm={props.snapSettings.gridSizeMm}
+      displayUnit={props.displayUnit ?? props.fileMenu?.displayUnit ?? 'mm'}
+      displayPrecision={props.displayPrecision}
       types={props.snapSettings.types}
       editingGridSize={props.numberPad.state?.fieldKey === 'snapGridSize'}
       gridSizeBuffer={props.numberPad.state?.buffer ?? ''}

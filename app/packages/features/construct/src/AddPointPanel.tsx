@@ -1,5 +1,11 @@
 import { useRef, type ReactElement } from 'react';
-import type { Vec3Mm } from '@3da/core';
+import {
+  displayToMm,
+  mmToDisplay,
+  roundToPrecision,
+  type DisplayUnit,
+  type Vec3Mm,
+} from '@3da/core';
 import {
   DialogActionButtons,
   DialogSegmentedRow,
@@ -27,6 +33,7 @@ export type AddPointPanelProps = {
   readonly centerOptions: readonly AxisSelectOption[];
   readonly planeOptions: readonly AxisSelectOption[];
   readonly axisOptions: readonly AxisSelectOption[];
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly errorMessage: string | null;
   readonly onChangeDraft: (patch: Partial<AddPointDraft>) => void;
   readonly onApply: () => void;
@@ -43,25 +50,34 @@ const METHOD_OPTIONS = [
 function PointXyzRow(props: {
   readonly label: string;
   readonly value: Vec3Mm;
+  readonly displayUnit: DisplayUnit;
   readonly testIdPrefix: string;
   readonly onChange: (next: Vec3Mm) => void;
 }): ReactElement {
+  const prec = props.displayUnit === 'in' ? 0.001 : 0.01;
+  const step = props.displayUnit === 'in' ? '0.05' : '1';
   return (
     <div>
-      <div className="dlg-row__label">{props.label} (mm)</div>
+      <div className="dlg-row__label">
+        {props.label} ({props.displayUnit})
+      </div>
       <div className="construct-xyz">
         {(['x', 'y', 'z'] as const).map((axis) => (
           <label key={axis}>
             <span>{axis.toUpperCase()}</span>
             <input
               type="number"
-              step="1"
+              step={step}
               className="construct-input construct-input--num"
               data-testid={`${props.testIdPrefix}-${axis}`}
-              value={String(props.value[axis])}
+              value={String(
+                roundToPrecision(mmToDisplay(props.value[axis], props.displayUnit), prec),
+              )}
               onChange={(e) => {
                 const n = Number(e.target.value);
-                if (Number.isFinite(n)) props.onChange({ ...props.value, [axis]: n });
+                if (Number.isFinite(n)) {
+                  props.onChange({ ...props.value, [axis]: displayToMm(n, props.displayUnit) });
+                }
               }}
             />
           </label>
@@ -118,11 +134,41 @@ function PlaneAxisPointFields(props: {
   );
 }
 
+function MidpointFields(props: {
+  readonly draft: AddPointDraft;
+  readonly displayUnit: DisplayUnit;
+  readonly onChangeDraft: (patch: Partial<AddPointDraft>) => void;
+}): ReactElement {
+  return (
+    <>
+      <PointXyzRow
+        label="Point A"
+        value={props.draft.pointA}
+        displayUnit={props.displayUnit}
+        testIdPrefix="add-point-a"
+        onChange={(pointA) => {
+          props.onChangeDraft({ pointA });
+        }}
+      />
+      <PointXyzRow
+        label="Point B"
+        value={props.draft.pointB}
+        displayUnit={props.displayUnit}
+        testIdPrefix="add-point-b"
+        onChange={(pointB) => {
+          props.onChangeDraft({ pointB });
+        }}
+      />
+    </>
+  );
+}
+
 function PointMethodFields(props: {
   readonly draft: AddPointDraft;
   readonly centerOptions: readonly AxisSelectOption[];
   readonly planeOptions: readonly AxisSelectOption[];
   readonly axisOptions: readonly AxisSelectOption[];
+  readonly displayUnit: DisplayUnit;
   readonly onChangeDraft: (patch: Partial<AddPointDraft>) => void;
 }): ReactElement | null {
   const { draft } = props;
@@ -131,6 +177,7 @@ function PointMethodFields(props: {
       <PointXyzRow
         label="Coordinates"
         value={draft.coords}
+        displayUnit={props.displayUnit}
         testIdPrefix="add-point"
         onChange={(coords) => {
           props.onChangeDraft({ coords });
@@ -140,24 +187,11 @@ function PointMethodFields(props: {
   }
   if (draft.method === 'midpoint') {
     return (
-      <>
-        <PointXyzRow
-          label="Point A"
-          value={draft.pointA}
-          testIdPrefix="add-point-a"
-          onChange={(pointA) => {
-            props.onChangeDraft({ pointA });
-          }}
-        />
-        <PointXyzRow
-          label="Point B"
-          value={draft.pointB}
-          testIdPrefix="add-point-b"
-          onChange={(pointB) => {
-            props.onChangeDraft({ pointB });
-          }}
-        />
-      </>
+      <MidpointFields
+        draft={draft}
+        displayUnit={props.displayUnit}
+        onChangeDraft={props.onChangeDraft}
+      />
     );
   }
   if (draft.method === 'center') {
@@ -230,6 +264,7 @@ export function AddPointPanel(props: AddPointPanelProps): ReactElement {
         centerOptions={props.centerOptions}
         planeOptions={props.planeOptions}
         axisOptions={props.axisOptions}
+        displayUnit={props.displayUnit ?? 'mm'}
         onChangeDraft={props.onChangeDraft}
       />
       <div className="dlg-row">

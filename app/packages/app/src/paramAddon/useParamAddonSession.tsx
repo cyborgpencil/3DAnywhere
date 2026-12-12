@@ -12,7 +12,9 @@ import {
   applyParametricObjectCommand,
   isFeatureEnabled,
   removeParametricObjectCommand,
+  setDisplayUnitCommand,
   type ApplyParametricObjectInput,
+  type DisplayUnit,
   type MotionProjectData,
   type NodeId,
   type ParametricObjectInstance,
@@ -138,6 +140,7 @@ function renderParamAddonChrome(args: {
     ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
+  readonly onChangeDisplayUnit: (unit: DisplayUnit) => void;
   readonly onClose: () => void;
 }): ReactNode {
   if (!args.enabled || !args.open) return null;
@@ -147,6 +150,8 @@ function renderParamAddonChrome(args: {
         componentId={args.componentId}
         instances={args.doc.parametricObjects ?? []}
         initialDefinitionId={args.initialDefId}
+        displayUnit={args.doc.units.displayUnit}
+        onChangeDisplayUnit={args.onChangeDisplayUnit}
         animatingInstanceId={args.animatingInstanceId}
         onAnimateInstance={args.onAnimateInstance}
         onAnimatePlan={args.onAnimatePlan}
@@ -181,6 +186,12 @@ function useParamAddonMutations(
   );
 
   return { onApplyPlan, onRemoveInstance };
+}
+
+function dispatchDisplayUnit(runtime: AppRuntime, unit: DisplayUnit): void {
+  if (runtime.store.getDocument().units.displayUnit !== unit) {
+    runtime.store.dispatch(setDisplayUnitCommand(unit));
+  }
 }
 
 /** Lazy controller session + Part `More` descriptor for Parametric Objects Addon. */
@@ -251,6 +262,9 @@ export function useParamAddonSession(deps: {
     onAnimatePlan: onStartBoxPreview ? anim.onAnimatePlan : undefined,
     onApplyPlan,
     onRemoveInstance,
+    onChangeDisplayUnit: (unit) => {
+      dispatchDisplayUnit(runtime, unit);
+    },
     onClose: closePanel,
   });
 

@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-import type { ModeId, NodeId, Tool, WorkspaceNavigation } from '@3da/core';
+import {
+  setDisplayUnitCommand,
+  type ModeId,
+  type NodeId,
+  type Tool,
+  type WorkspaceNavigation,
+} from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   BottomTabItem,
@@ -317,6 +323,12 @@ export function assembleSketchScreenProps(
     selectModifierOp: ui.selectModifierOp,
     onChangeSelectToolKind: ui.setSelectToolKind,
     onChangeSelectModifierOp: ui.setSelectModifierOp,
+    displayUnit: rt.doc.units.displayUnit,
+    displayPrecision: rt.doc.units.precision,
+    onToggleUnits: () => {
+      const unit = deps.runtime.store.getDocument().units.displayUnit;
+      deps.runtime.store.dispatch(setDisplayUnitCommand(unit === 'mm' ? 'in' : 'mm'));
+    },
     canUndo: rt.history.sessionCanUndo || rt.history.canUndo,
     canRedo: rt.history.sessionCanRedo || rt.history.canRedo,
     canExtrude: vm.hasExtrudableGeometry,

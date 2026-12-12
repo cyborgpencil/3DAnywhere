@@ -1,5 +1,12 @@
 import { useRef, type ReactElement } from 'react';
-import type { DirectEditMode, Vec3Mm } from '@3da/core';
+import {
+  displayToMm,
+  mmToDisplay,
+  roundToPrecision,
+  type DirectEditMode,
+  type DisplayUnit,
+  type Vec3Mm,
+} from '@3da/core';
 import {
   DialogActionButtons,
   DialogSegmentedRow,
@@ -16,22 +23,29 @@ const MODES = [
 
 function DeltaXyzInputs(props: {
   readonly deltaMm: Vec3Mm;
+  readonly displayUnit: DisplayUnit;
   readonly onChange: (next: Vec3Mm) => void;
 }): ReactElement {
+  const prec = props.displayUnit === 'in' ? 0.001 : 0.01;
+  const step = props.displayUnit === 'in' ? '0.05' : '1';
   return (
     <div className="stplus-xyz">
       {(['x', 'y', 'z'] as const).map((k) => (
         <label key={k}>
-          <span>{k.toUpperCase()}</span>
+          <span>
+            {k.toUpperCase()} ({props.displayUnit})
+          </span>
           <input
             type="number"
-            step="1"
+            step={step}
             className="stplus-inp"
             data-testid={`de-delta-${k}`}
-            value={String(props.deltaMm[k])}
+            value={String(roundToPrecision(mmToDisplay(props.deltaMm[k], props.displayUnit), prec))}
             onChange={(e) => {
               const n = Number(e.target.value);
-              if (Number.isFinite(n)) props.onChange({ ...props.deltaMm, [k]: n });
+              if (Number.isFinite(n)) {
+                props.onChange({ ...props.deltaMm, [k]: displayToMm(n, props.displayUnit) });
+              }
             }}
           />
         </label>
@@ -42,26 +56,31 @@ function DeltaXyzInputs(props: {
 
 function DirectEditInputs(props: {
   readonly draft: DirectEditDraft;
+  readonly displayUnit: DisplayUnit;
   readonly onChange: (patch: Partial<DirectEditDraft>) => void;
 }): ReactElement {
+  const prec = props.displayUnit === 'in' ? 0.001 : 0.01;
   return props.draft.mode === 'push-pull' ? (
     <div className="dlg-row">
-      <span className="dlg-row__label">Distance (mm)</span>
+      <span className="dlg-row__label">Distance ({props.displayUnit})</span>
       <input
         type="number"
-        step="1"
+        step={props.displayUnit === 'in' ? '0.05' : '1'}
         className="stplus-inp"
         data-testid="de-distance"
-        value={String(props.draft.distanceMm)}
+        value={String(
+          roundToPrecision(mmToDisplay(props.draft.distanceMm, props.displayUnit), prec),
+        )}
         onChange={(e) => {
           const n = Number(e.target.value);
-          if (Number.isFinite(n)) props.onChange({ distanceMm: n });
+          if (Number.isFinite(n)) props.onChange({ distanceMm: displayToMm(n, props.displayUnit) });
         }}
       />
     </div>
   ) : (
     <DeltaXyzInputs
       deltaMm={props.draft.deltaMm}
+      displayUnit={props.displayUnit}
       onChange={(deltaMm) => {
         props.onChange({ deltaMm });
       }}
@@ -72,6 +91,7 @@ function DirectEditInputs(props: {
 /** Direct face Push/Pull & Move face dialog (`C32`, `direct-edit-01`, `direct-edit-02`). */
 export function DirectEditPanel(props: {
   readonly draft: DirectEditDraft;
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly errorMessage: string | null;
   readonly onChange: (patch: Partial<DirectEditDraft>) => void;
   readonly onUseSelectedFace: () => void;
@@ -123,7 +143,11 @@ export function DirectEditPanel(props: {
           </button>
         </div>
       ) : null}
-      <DirectEditInputs draft={props.draft} onChange={props.onChange} />
+      <DirectEditInputs
+        draft={props.draft}
+        displayUnit={props.displayUnit ?? 'mm'}
+        onChange={props.onChange}
+      />
       {props.errorMessage && !props.draft.broken ? (
         <div className="stplus-warn">{props.errorMessage}</div>
       ) : null}

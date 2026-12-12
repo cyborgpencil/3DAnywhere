@@ -1635,6 +1635,19 @@
     height: 44px;
   }
 
+  .morem__close {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    position: relative;
+    z-index: 2;
+    margin: -6px -4px -14px 0;
+  }
+
+  .snapm .morem__close {
+    margin: 0;
+  }
+
   .showm__item,
   .morem__item {
     min-height: 44px;

@@ -1,9 +1,11 @@
 import './meshPanels.css';
 import type { ReactElement } from 'react';
+import { displayToMm, mmToDisplay, roundToPrecision, type DisplayUnit } from '@3da/core';
 
 export type MeshExtrudePanelProps = {
   readonly bodyName: string;
   readonly distanceMm: number;
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly direction: 'normal' | 'z';
   readonly faceMode: 'region' | 'each';
   readonly beforeFaces: number;
@@ -97,16 +99,20 @@ export function MeshExtrudePanel(props: MeshExtrudePanelProps): ReactElement {
         <span className="mesh-panel__badge">E</span>
       </div>
       <div className="mesh-panel__row">
-        <span>Distance (mm)</span>
+        <span>Distance ({props.displayUnit ?? 'mm'})</span>
         <input
           type="number"
-          step={1}
+          step={props.displayUnit === 'in' ? 0.05 : 1}
           className="mesh-panel__input"
           data-testid="mesh-extrude-distance"
-          value={props.distanceMm}
+          value={roundToPrecision(
+            mmToDisplay(props.distanceMm, props.displayUnit ?? 'mm'),
+            props.displayUnit === 'in' ? 0.001 : 0.01,
+          )}
           onChange={(e) => {
             const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v)) props.onChangeDistance(v);
+            if (Number.isFinite(v))
+              props.onChangeDistance(displayToMm(v, props.displayUnit ?? 'mm'));
           }}
         />
       </div>

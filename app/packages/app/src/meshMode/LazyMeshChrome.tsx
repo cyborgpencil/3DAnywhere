@@ -110,6 +110,7 @@ function renderMeshSecondaryTool(props: LazyMeshChromeProps): ReactElement | nul
         bodyName={props.activeBodyName}
         mode={props.mergeMode}
         thresholdMm={props.mergeThresholdMm}
+        displayUnit={props.displayUnit}
         selectedVertexCount={props.selectedVertexCount}
         previewRemovedCount={props.mergePreviewRemovedCount}
         onChangeMode={props.onChangeMergeMode}
@@ -157,6 +158,7 @@ function renderActiveMeshTool(props: LazyMeshChromeProps): ReactElement | null {
     return (
       <LazyAddMenu
         params={props.addParams}
+        displayUnit={props.displayUnit}
         onChangeParams={props.onChangeAddParams}
         onApply={props.onApplyAdd}
         onCancel={props.onCloseTool}
@@ -181,6 +183,7 @@ function renderActiveMeshTool(props: LazyMeshChromeProps): ReactElement | null {
         <LazyExtrudePanel
           bodyName={props.activeBodyName}
           distanceMm={props.extrudeDistanceMm}
+          displayUnit={props.displayUnit}
           direction={props.extrudeDirection}
           faceMode={props.extrudeFaceMode}
           beforeFaces={props.extrudeStats.beforeFaces}

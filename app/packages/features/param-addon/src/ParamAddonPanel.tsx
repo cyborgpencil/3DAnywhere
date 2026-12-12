@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type {
   ApplyParametricObjectInput,
+  DisplayUnit,
   NodeId,
   ParametricObjectDefinition,
   ParametricObjectInstance,
@@ -31,6 +32,8 @@ export type ParamAddonPanelProps = {
   readonly componentId: NodeId;
   readonly instances: readonly ParametricObjectInstance[];
   readonly initialDefinitionId?: string | null | undefined;
+  readonly displayUnit?: DisplayUnit | undefined;
+  readonly onChangeDisplayUnit?: ((unit: DisplayUnit) => void) | undefined;
   readonly busy?: boolean | undefined;
   readonly animatingInstanceId?: NodeId | null | undefined;
   readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
@@ -112,7 +115,11 @@ function createCustomDefinitionFromValues(
   };
 }
 
-function useParamAddonState(componentId: NodeId, initialDefinitionId?: string | null) {
+function useParamAddonState(
+  componentId: NodeId,
+  initialDefinitionId?: string | null,
+  displayUnit: DisplayUnit = 'mm',
+) {
   const [savedDefs, setSavedDefs] = useState<readonly ParametricObjectDefinition[]>(() =>
     loadSavedDefinitions(),
   );
@@ -154,17 +161,23 @@ function useParamAddonState(componentId: NodeId, initialDefinitionId?: string | 
     setTab('configure');
   };
 
+  const effectiveValues = useMemo(
+    () =>
+      selectedDef.generator === 'parametric-enclosure' ? { ...values, units: displayUnit } : values,
+    [displayUnit, selectedDef.generator, values],
+  );
+
   const planPreview = useMemo(
     () =>
-      buildParametricPlan(selectedDef, values, {
+      buildParametricPlan(selectedDef, effectiveValues, {
         instanceId: editingInstanceId ?? undefined,
         componentId,
       }),
-    [selectedDef, values, editingInstanceId, componentId],
+    [selectedDef, effectiveValues, editingInstanceId, componentId],
   );
 
   const saveAsCustom = (name: string) => {
-    const customDef = createCustomDefinitionFromValues(selectedDef, name, values);
+    const customDef = createCustomDefinitionFromValues(selectedDef, name, effectiveValues);
     setSavedDefs(saveCustomDefinition(customDef));
     setSelectedDefId(customDef.id);
   };
@@ -182,7 +195,7 @@ function useParamAddonState(componentId: NodeId, initialDefinitionId?: string | 
     setEditingInstanceId,
     importError,
     setImportError,
-    values,
+    values: effectiveValues,
     setValues,
     openConfigure,
     planPreview,
@@ -190,9 +203,39 @@ function useParamAddonState(componentId: NodeId, initialDefinitionId?: string | 
   };
 }
 
+function applyConfiguredFieldChange(
+  s: ReturnType<typeof useParamAddonState>,
+  key: string,
+  val: number | string | boolean,
+  onChangeDisplayUnit?: (unit: DisplayUnit) => void,
+): void {
+  if (
+    s.selectedDef.generator === 'parametric-enclosure' &&
+    key === 'units' &&
+    (val === 'mm' || val === 'in')
+  ) {
+    onChangeDisplayUnit?.(val);
+  }
+  s.setValues((prev) => {
+    if (
+      s.selectedDef.generator === 'parametric-enclosure' &&
+      key === 'sheetPreset' &&
+      typeof val === 'string' &&
+      val !== 'custom' &&
+      val in SHEET_PRESETS
+    ) {
+      const preset = SHEET_PRESETS[val as SheetPresetId];
+      return { ...prev, [key]: val, t: preset.actualMm };
+    }
+    return { ...prev, [key]: val };
+  });
+}
+
 function ParamAddonConfigureView(props: {
   readonly s: ReturnType<typeof useParamAddonState>;
   readonly instances: readonly ParametricObjectInstance[];
+  readonly displayUnit: DisplayUnit;
+  readonly onChangeDisplayUnit?: ((unit: DisplayUnit) => void) | undefined;
   readonly busy?: boolean | undefined;
   readonly animatingInstanceId?: NodeId | null | undefined;
   readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
@@ -212,6 +255,7 @@ function ParamAddonConfigureView(props: {
     <ParamAddonForm
       definition={s.selectedDef}
       values={s.values}
+      displayUnit={props.displayUnit}
       editingInstanceId={s.editingInstanceId}
       planPreview={s.planPreview}
       busy={props.busy}
@@ -232,19 +276,7 @@ function ParamAddonConfigureView(props: {
           : undefined
       }
       onChangeField={(k, v) => {
-        s.setValues((prev) => {
-          if (
-            s.selectedDef.generator === 'parametric-enclosure' &&
-            k === 'sheetPreset' &&
-            typeof v === 'string' &&
-            v !== 'custom' &&
-            v in SHEET_PRESETS
-          ) {
-            const preset = SHEET_PRESETS[v as SheetPresetId];
-            return { ...prev, [k]: v, t: preset.actualMm };
-          }
-          return { ...prev, [k]: v };
-        });
+        applyConfiguredFieldChange(s, k, v, props.onChangeDisplayUnit);
       }}
       onApplyPreset={(presetVals) => {
         s.setValues(resolveDefinitionValues(s.selectedDef, presetVals));
@@ -263,9 +295,22 @@ function ParamAddonConfigureView(props: {
   );
 }
 
+function handleImportCustomJson(s: ReturnType<typeof useParamAddonState>, txt: string): void {
+  try {
+    const parsed = parseDefinitionJson(txt);
+    s.setSavedDefs(saveCustomDefinition(parsed));
+    s.setSelectedDefId(parsed.id);
+    s.setImportError(null);
+  } catch (err) {
+    s.setImportError(err instanceof Error ? err.message : 'Failed to import JSON.');
+  }
+}
+
 function ParamAddonBody(props: {
   readonly s: ReturnType<typeof useParamAddonState>;
   readonly instances: readonly ParametricObjectInstance[];
+  readonly displayUnit: DisplayUnit;
+  readonly onChangeDisplayUnit?: ((unit: DisplayUnit) => void) | undefined;
   readonly busy?: boolean | undefined;
   readonly animatingInstanceId?: NodeId | null | undefined;
   readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
@@ -298,6 +343,8 @@ function ParamAddonBody(props: {
       <ParamAddonConfigureView
         s={s}
         instances={props.instances}
+        displayUnit={props.displayUnit}
+        onChangeDisplayUnit={props.onChangeDisplayUnit}
         busy={props.busy}
         animatingInstanceId={props.animatingInstanceId}
         onAnimateInstance={props.onAnimateInstance}
@@ -329,14 +376,7 @@ function ParamAddonBody(props: {
         if (s.selectedDefId === id) s.setSelectedDefId(CASE_WITH_INSERTS_DEFINITION.id);
       }}
       onImportJson={(txt) => {
-        try {
-          const parsed = parseDefinitionJson(txt);
-          s.setSavedDefs(saveCustomDefinition(parsed));
-          s.setSelectedDefId(parsed.id);
-          s.setImportError(null);
-        } catch (err) {
-          s.setImportError(err instanceof Error ? err.message : 'Failed to import JSON.');
-        }
+        handleImportCustomJson(s, txt);
       }}
     />
   );
@@ -346,7 +386,8 @@ function ParamAddonBody(props: {
 export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(panelRef);
-  const s = useParamAddonState(props.componentId, props.initialDefinitionId);
+  const displayUnit = props.displayUnit ?? 'mm';
+  const s = useParamAddonState(props.componentId, props.initialDefinitionId, displayUnit);
 
   return (
     <div
@@ -399,6 +440,8 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
       <ParamAddonBody
         s={s}
         instances={props.instances}
+        displayUnit={displayUnit}
+        onChangeDisplayUnit={props.onChangeDisplayUnit}
         busy={props.busy}
         animatingInstanceId={props.animatingInstanceId}
         onAnimateInstance={props.onAnimateInstance}

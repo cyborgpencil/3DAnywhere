@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><style>
+:root {
+  --bg: #1b1e21;
+  --panel: #262a2e;
+  --panel2: #2f3439;
+  --line: #3a4046;
+  --text: #d9dde1;
+  --muted: #8b939b;
+  --accent: #2ec4c6;
+  --orange: #ff8a3d;
+  --green: #5cf07c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+.canvas-bg {
+  position: fixed; inset: 0;
+  background:
+    linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px) 0 0 / 32px 32px,
+    radial-gradient(circle at 54% 48%, #24292f 0%, #1b1e21 72%);
+}
+.status-pill {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+  height: 28px; padding: 0 14px; border-radius: 12px;
+  background: rgba(38,42,46,0.94); border: 1px solid var(--line);
+  display: flex; align-items: center; gap: 6px; font-size: 12px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.4); z-index: 12; white-space: nowrap;
+}
+.status-pill .kw { color: var(--accent); font-weight: 700; }
+.rail {
+  position: fixed; top: 10px; bottom: 52px; width: 68px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45); z-index: 11;
+}
+.rail--left { left: 8px; }
+.rail--right { right: 8px; }
+.mode-btn {
+  width: 100%; height: 24px; border-radius: 8px; background: var(--bg);
+  border: 1px solid var(--line); color: var(--text); font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 6px;
+}
+.rb {
+  width: 100%; height: 42px; border-radius: 10px; border: 0;
+  background: transparent; color: var(--muted); font-size: 10.5px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  position: relative;
+}
+.rb--on {
+  background: rgba(46,196,198,0.14); color: var(--accent);
+  outline: 1.5px solid var(--accent); font-weight: 700;
+}
+.rb__dot {
+  position: absolute; top: 5px; right: 9px; width: 7px; height: 7px;
+  border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green);
+}
+.rail-sep { width: 40px; height: 1px; background: var(--line); margin: 2px 0; flex-shrink: 0; }
+.rail-spacer { flex: 1 1 auto; }
+.rail-units {
+  width: 100%; height: 28px; padding: 2px; border-radius: 9px;
+  border: 1px solid var(--accent); background: var(--bg);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px; align-items: center;
+  box-shadow: 0 0 0 1px rgba(46,196,198,0.22);
+}
+.rail-units__seg {
+  height: 100%; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: var(--muted);
+}
+.rail-units__seg--on {
+  background: rgba(46,196,198,0.24); color: var(--accent);
+}
+.card {
+  position: fixed; background: rgba(38,42,46,0.96); border: 1px solid var(--line);
+  border-radius: 16px; padding: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.55); z-index: 20;
+}
+.paddon-card { left: 86px; top: 50px; width: 328px; max-height: 604px; display: flex; flex-direction: column; gap: 8px; }
+.card-hd { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
+.badge-unit {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(46,196,198,0.16); color: var(--accent); border: 1px solid rgba(46,196,198,0.45);
+}
+.field-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 5px 8px; border-radius: 8px; background: var(--panel2); font-size: 12px;
+}
+.field-val {
+  min-width: 82px; text-align: right; padding: 3px 8px; border-radius: 6px;
+  background: var(--bg); border: 1px solid var(--line); color: var(--text); font-weight: 600; font-size: 12px;
+}
+.field-val--hi { border-color: var(--accent); color: var(--accent); }
+.cutlist-box {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px;
+  font-size: 11px; display: flex; flex-direction: column; gap: 4px;
+}
+.cutlist-row { display: flex; justify-content: space-between; gap: 6px; color: var(--text); }
+.cutlist-row span:last-child { color: var(--accent); font-variant-numeric: tabular-nums; }
+.bom-bar {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  background: var(--panel2); border-radius: 8px; padding: 7px 8px; font-size: 11px;
+}
+.bom-bar strong { color: var(--text); display: block; font-size: 12px; }
+.snap-pop {
+  right: 86px; top: 248px; width: 214px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.snap-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.snap-gs {
+  padding: 2px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--accent);
+  color: var(--accent); font-weight: 700; font-size: 12px;
+}
+.measure-pop {
+  right: 86px; top: 52px; width: 224px; display: flex; flex-direction: column; gap: 6px;
+}
+.measure-read {
+  padding: 6px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line);
+  font-size: 12px; display: flex; justify-content: space-between;
+}
+.measure-read strong { color: var(--accent); }
+.bottom-bar {
+  position: fixed; left: 8px; right: 8px; bottom: 8px; height: 38px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 0 10px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 11.5px; z-index: 11;
+}
+.chip {
+  padding: 4px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line);
+  font-weight: 600;
+}
+.chip--accent { border-color: rgba(46,196,198,0.5); color: var(--accent); background: rgba(46,196,198,0.12); }
+.cursor-read { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+.dim-tag {
+  position: fixed; left: 530px; top: 388px;
+  padding: 3px 9px; border-radius: 8px; background: rgba(38,42,46,0.95);
+  border: 1.5px solid var(--orange); color: var(--orange); font-size: 12px; font-weight: 700;
+}
+.model-box {
+  position: fixed; left: 490px; top: 150px; width: 320px; height: 220px;
+  pointer-events: none;
+}
+.callout {
+  position: fixed; right: 84px; bottom: 132px;
+  padding: 4px 9px; border-radius: 8px; background: rgba(46,196,198,0.16);
+  border: 1px solid var(--accent); color: var(--accent); font-size: 11px; font-weight: 700;
+  z-index: 25;
+}
+</style></head>
+<body>
+  <div class="canvas-bg"></div>
+  <div class="status-pill"><span>Untitled · Part 1 ·</span><span class="kw">Parametric Enclosure (Millimetres (mm))</span></div>
+
+  <svg class="model-box" viewBox="0 0 320 220">
+    <polygon points="60,55 215,28 275,68 120,96" fill="#cfd6dd" fill-opacity="0.22" stroke="#2ec4c6" stroke-width="2"/>
+    <polygon points="60,55 120,96 120,196 60,152" fill="#9aa4af" fill-opacity="0.28" stroke="#e9ecef" stroke-width="1.5"/>
+    <polygon points="120,96 275,68 275,168 120,196" fill="#7c8792" fill-opacity="0.22" stroke="#e9ecef" stroke-width="1.5"/>
+    <rect x="148" y="106" width="96" height="58" rx="4" transform="skewY(-10)" fill="#2ec4c6" fill-opacity="0.12" stroke="#2ec4c6" stroke-width="1.4"/>
+  </svg>
+  <div class="dim-tag">50.80 mm</div>
+
+  <nav class="rail rail--left">
+    <div class="mode-btn"><span>Part</span><span>▾</span></div>
+    <div class="rb">Extrude</div>
+    <div class="rb">Revolve</div>
+    <div class="rb">Fillet</div>
+    <div class="rb">Hole</div>
+    <div class="rb">Boolean</div>
+    <div class="rb rb--on">More ▸</div>
+    <div class="rail-spacer"></div>
+    <div class="rb">Features</div>
+  </nav>
+
+  <section class="card paddon-card">
+    <div class="card-hd">
+      <span>Parametric Enclosure</span>
+      <span class="badge-unit">Live: mm</span>
+    </div>
+    <div class="field-row"><span>Width W (mm)</span><span class="field-val field-val--hi">700</span></div>
+    <div class="field-row"><span>Depth D (mm)</span><span class="field-val">600</span></div>
+    <div class="field-row"><span>Height H (mm)</span><span class="field-val">800</span></div>
+    <div class="field-row"><span>Actual sheet t (mm)</span><span class="field-val field-val--hi">18.26</span></div>
+    <div class="cutlist-box">
+      <strong style="color:var(--muted)">Cut List (mm / in)</strong>
+      <div class="cutlist-row"><span>Left/Right Side (×2)</span><span>800 × 581.74 × 18.26</span></div>
+      <div class="cutlist-row"><span>Top/Bottom (×2)</span><span>681.74 × 581.74 × 18.26</span></div>
+    </div>
+    <div class="bom-bar">
+      <div><span style="color:var(--muted)">Total weight</span><strong>22.2 kg</strong></div>
+      <div><span style="color:var(--muted)">Glazing area</span><strong>0.27 m²</strong></div>
+    </div>
+  </section>
+
+  <section class="card measure-pop">
+    <div class="card-hd"><span>Measure (2-point)</span><span class="badge-unit">mm</span></div>
+    <div class="measure-read"><span>Distance</span><strong>700.00 mm</strong></div>
+    <div class="measure-read"><span>ΔX</span><strong>600.00 mm</strong></div>
+  </section>
+
+  <section class="card snap-pop">
+    <div class="card-hd"><span>Snapping</span><span style="color:var(--green);font-size:11px">ON</span></div>
+    <div class="snap-row"><span>Grid spacing</span><span class="snap-gs">5 mm</span></div>
+    <div class="snap-row" style="color:var(--muted)"><span>Node / Endpoint</span><span>✓</span></div>
+  </section>
+
+  <nav class="rail rail--right">
+    <div class="rb">Select</div>
+    <div class="rb">Move</div>
+    <div class="rb">Array</div>
+    <div class="rb rb--on">Measure</div>
+    <div class="rail-sep"></div>
+    <div class="rb"><span class="rb__dot"></span>Snap</div>
+    <div class="rb">Show</div>
+    <div class="rail-units" aria-label="Right rail unit toggle">
+      <span class="rail-units__seg rail-units__seg--on">mm</span>
+      <span class="rail-units__seg">in</span>
+    </div>
+    <div class="rail-spacer"></div>
+    <div class="rail-sep"></div>
+    <div class="rb">Undo</div>
+    <div class="rb">Redo</div>
+    <div class="rail-sep"></div>
+    <div class="rb">Settings</div>
+  </nav>
+
+  <div class="callout">One-tap right-rail mm toggle · stays open</div>
+
+  <footer class="bottom-bar">
+    <div style="display:flex;gap:6px;align-items:center">
+      <span class="chip chip--accent">Enclosure (14 ops) ▾</span>
+      <span class="chip">Ex1</span>
+    </div>
+    <div style="display:flex;gap:14px;align-items:center">
+      <span style="color:var(--muted)">9 bodies</span>
+      <span class="cursor-read">X 104.20  Y 62.00 mm</span>
+      <span class="chip">Files · Untitled</span>
+    </div>
+  </footer>
+</body></html>

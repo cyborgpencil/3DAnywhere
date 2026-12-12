@@ -190,6 +190,32 @@ describe('RightRail Select-pressed contract (R3) and Spline hook (R6)', () => {
     });
     expect(onSpline).toHaveBeenCalledTimes(1);
   });
+
+  it('renders right-rail mm/in unit toggle with active state and click callback', () => {
+    const onToggleUnits = vi.fn();
+    const el = mount(
+      <RightRail {...baseRightProps} displayUnit="mm" onToggleUnits={onToggleUnits} />,
+    );
+    const toggle = queryByTestId(el, 'rail-units-toggle') as HTMLButtonElement | null;
+    expect(toggle).not.toBeNull();
+    expect(toggle?.getAttribute('data-unit')).toBe('mm');
+    expect(toggle?.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle?.textContent).toContain('mm');
+    expect(toggle?.textContent).toContain('in');
+
+    act(() => {
+      toggle?.click();
+    });
+    expect(onToggleUnits).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      root?.render(
+        <RightRail {...baseRightProps} displayUnit="in" onToggleUnits={onToggleUnits} />,
+      );
+    });
+    expect(toggle?.getAttribute('data-unit')).toBe('in');
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true');
+  });
 });
 
 describe('RailFlyout and ModifyFlyout (R2)', () => {

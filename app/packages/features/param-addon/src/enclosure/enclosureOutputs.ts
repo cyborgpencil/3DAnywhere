@@ -5,6 +5,7 @@ import {
   computeGlazingThermalClearance,
 } from './enclosureData';
 import { r2, r3 } from './enclosureParams';
+import { formatParamLength } from '../paramUnits';
 import type {
   BomLineItem,
   BomSummary,
@@ -79,8 +80,8 @@ function appendDoorHardwareBom(
           : 'Aluminum sliding track kit';
     hw.push({
       item: trackItem,
-      qtyLabel: `${String(trackLenMm)} mm`,
-      note: `Top+bottom (${String(r2(carcassDims.Wi))} mm ea, ${String(r2(doorMeta.slidingGrooveW))} mm W)`,
+      qtyLabel: formatParamLength(trackLenMm, p.units, 2, 2),
+      note: `Top+bottom (${formatParamLength(carcassDims.Wi, p.units, 2, 2)} ea, ${formatParamLength(doorMeta.slidingGrooveW, p.units, 2, 3)} W)`,
     });
     if (p.slidingFingerPull !== 'none') {
       hw.push({
@@ -98,13 +99,13 @@ function appendDoorHardwareBom(
     hw.push({
       item: p.hingeType === 'euro' ? 'Euro 35mm hinges' : `${p.hingeType} hinges`,
       qtyLabel: `${String(totalHinges)} ea`,
-      note: `${String(doorMeta.hingeCountPerLeaf)}/leaf (overlay ${String(r2(doorMeta.overlayMm))} mm${sideNote})`,
+      note: `${String(doorMeta.hingeCountPerLeaf)}/leaf (overlay ${formatParamLength(doorMeta.overlayMm, p.units, 2, 3)}${sideNote})`,
     });
     if (p.hingeType === 'euro') {
       hw.push({
         item: 'Hinge mounting plates',
         qtyLabel: `${String(totalHinges)} ea`,
-        note: `Plate height ${String(p.hingePlateH)} mm`,
+        note: `Plate height ${formatParamLength(p.hingePlateH, p.units, 1, 3)}`,
       });
     }
   }
@@ -182,7 +183,7 @@ function buildHardwareBomLines(
     hw.push({
       item: `Drawer slides (${p.drawerSlide}-mount)`,
       qtyLabel: `${String(drawerMeta.drawerCount * 2)} ea`,
-      note: `${String(p.drawerSlideLen)} mm nominal`,
+      note: `${formatParamLength(p.drawerSlideLen, p.units, 0, 2)} nominal`,
     });
   }
   if (p.baseEnabled && p.casterCount > 0) {

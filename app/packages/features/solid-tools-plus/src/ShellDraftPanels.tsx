@@ -1,5 +1,12 @@
 import { useRef, type ReactElement } from 'react';
-import type { NodeId, ShellDirection } from '@3da/core';
+import {
+  displayToMm,
+  mmToDisplay,
+  roundToPrecision,
+  type DisplayUnit,
+  type NodeId,
+  type ShellDirection,
+} from '@3da/core';
 import {
   DialogActionButtons,
   DialogSegmentedRow,
@@ -50,6 +57,7 @@ function SelectRow(props: {
 function ShellFields(props: {
   readonly draft: ShellDraft;
   readonly bodyOptions: readonly SelectOptionItem[];
+  readonly displayUnit: DisplayUnit;
   readonly onChange: (patch: Partial<ShellDraft>) => void;
 }): ReactElement {
   return (
@@ -90,16 +98,22 @@ function ShellFields(props: {
         }}
       />
       <div className="dlg-row">
-        <span className="dlg-row__label">Thickness (mm)</span>
+        <span className="dlg-row__label">Thickness ({props.displayUnit})</span>
         <input
           type="number"
-          step="0.5"
+          step={props.displayUnit === 'in' ? '0.02' : '0.5'}
           className="stplus-inp"
           data-testid="shell-thickness"
-          value={String(props.draft.thicknessMm)}
+          value={String(
+            roundToPrecision(
+              mmToDisplay(props.draft.thicknessMm, props.displayUnit),
+              props.displayUnit === 'in' ? 0.001 : 0.01,
+            ),
+          )}
           onChange={(e) => {
             const n = Number(e.target.value);
-            if (Number.isFinite(n)) props.onChange({ thicknessMm: n });
+            if (Number.isFinite(n))
+              props.onChange({ thicknessMm: displayToMm(n, props.displayUnit) });
           }}
         />
       </div>
@@ -111,6 +125,7 @@ function ShellFields(props: {
 export function ShellPanel(props: {
   readonly draft: ShellDraft;
   readonly bodyOptions: readonly SelectOptionItem[];
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly errorMessage: string | null;
   readonly onChange: (patch: Partial<ShellDraft>) => void;
   readonly onApply: () => void;
@@ -134,7 +149,12 @@ export function ShellPanel(props: {
       <div className="stplus-card__hd">
         <h2 className="stplus-card__title">Shell</h2>
       </div>
-      <ShellFields draft={props.draft} bodyOptions={props.bodyOptions} onChange={props.onChange} />
+      <ShellFields
+        draft={props.draft}
+        bodyOptions={props.bodyOptions}
+        displayUnit={props.displayUnit ?? 'mm'}
+        onChange={props.onChange}
+      />
       {props.errorMessage ? <div className="stplus-warn">{props.errorMessage}</div> : null}
       <DialogActionButtons
         cancelLabel="Cancel"

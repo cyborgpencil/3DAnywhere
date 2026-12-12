@@ -90,6 +90,7 @@ function renderSecondHalfPanels(props: {
   }
   return renderPanel(eager?.DirectEditPanel ?? null, LazyDirectEdit, {
     draft: draft.data,
+    displayUnit: doc.units.displayUnit,
     errorMessage,
     onChange: props.onChangeDraft,
     onUseSelectedFace: props.onUseSelectedFace,
@@ -140,6 +141,7 @@ export function SolidToolsPanelsChrome(props: {
       renderPanel(eager?.ShellPanel ?? null, LazyShell, {
         draft: draft.data,
         bodyOptions: bodies,
+        displayUnit: doc.units.displayUnit,
         errorMessage,
         onChange: props.onChangeDraft,
         onApply: props.onApply,

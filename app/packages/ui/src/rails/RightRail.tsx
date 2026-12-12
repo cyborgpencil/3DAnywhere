@@ -1,4 +1,4 @@
-import type { ModeId } from '@3da/core';
+import type { DisplayUnit, ModeId } from '@3da/core';
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { useSnapButtonAnchor } from '../popups/snapMenuAnchor';
 import { RailButton } from './RailButton';
@@ -40,6 +40,8 @@ export type RightRailProps = {
   readonly selectModifierOp?: SelectModifierOp | undefined;
   readonly onChangeSelectToolKind?: ((kind: SelectToolKind) => void) | undefined;
   readonly onChangeSelectModifierOp?: ((op: SelectModifierOp) => void) | undefined;
+  readonly displayUnit?: DisplayUnit | undefined;
+  readonly onToggleUnits?: (() => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -270,6 +272,54 @@ function RightRailTopGroup(props: RightRailProps): ReactElement {
   );
 }
 
+function RightRailUnitsToggle({
+  displayUnit,
+  onToggleUnits,
+  onButtonHint,
+}: {
+  readonly displayUnit: DisplayUnit;
+  readonly onToggleUnits: () => void;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+}): ReactElement {
+  const isInch = displayUnit === 'in';
+  const hint = isInch ? 'Units: Inches (click for mm)' : 'Units: Millimetres (click for in)';
+  return (
+    <button
+      type="button"
+      className="rail-units"
+      data-testid="rail-units-toggle"
+      data-unit={displayUnit}
+      aria-label={
+        isInch
+          ? 'Display units: inches (click for millimetres)'
+          : 'Display units: millimetres (click for inches)'
+      }
+      aria-pressed={isInch}
+      data-tooltip={hint}
+      onClick={() => {
+        onButtonHint?.(null);
+        onToggleUnits();
+      }}
+      onPointerEnter={() => {
+        onButtonHint?.(hint);
+      }}
+      onPointerLeave={() => {
+        onButtonHint?.(null);
+      }}
+    >
+      <span
+        className={`rail-units__seg${!isInch ? ' rail-units__seg--on' : ''}`}
+        aria-hidden="true"
+      >
+        mm
+      </span>
+      <span className={`rail-units__seg${isInch ? ' rail-units__seg--on' : ''}`} aria-hidden="true">
+        in
+      </span>
+    </button>
+  );
+}
+
 function RightRailBottomGroup(
   props: RightRailProps & { readonly snapButtonRef: RefObject<HTMLButtonElement | null> },
 ): ReactElement {
@@ -298,6 +348,13 @@ function RightRailBottomGroup(
         onClick={props.onToggleShowMenu}
         onButtonHint={props.onButtonHint}
       />
+      {props.onToggleUnits ? (
+        <RightRailUnitsToggle
+          displayUnit={props.displayUnit ?? 'mm'}
+          onToggleUnits={props.onToggleUnits}
+          onButtonHint={props.onButtonHint}
+        />
+      ) : null}
       <div className="rail-spacer" />
       <div className="rail-sep" />
       <RailButton

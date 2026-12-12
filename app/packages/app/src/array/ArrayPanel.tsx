@@ -1,4 +1,5 @@
 import { useRef, type ReactElement } from 'react';
+import { displayToMm, mmToDisplay, type DisplayUnit } from '@3da/core';
 import type { LinearArrayParams } from '@3da/sketch';
 import {
   DialogActionButtons,
@@ -33,6 +34,18 @@ const FIELDS: readonly {
   { key: 'angleDeg', label: 'Angle', unit: 'deg', testId: 'array-angle' },
 ];
 
+function formatArrayValue(
+  raw: number,
+  unitKind: 'count' | 'length' | 'deg',
+  displayUnit: DisplayUnit,
+): number {
+  if (!Number.isFinite(raw)) return 0;
+  if (unitKind !== 'length') return raw;
+  const converted = mmToDisplay(raw, displayUnit);
+  const factor = displayUnit === 'in' ? 1000 : 100;
+  return Math.round(converted * factor) / factor;
+}
+
 function ArrayNumberRow(props: {
   readonly field: (typeof FIELDS)[number];
   readonly value: number;
@@ -41,7 +54,11 @@ function ArrayNumberRow(props: {
   readonly onChange: (value: number) => void;
 }): ReactElement {
   const { field } = props;
+  const displayUnit: DisplayUnit = props.unitLabel === 'in' ? 'in' : 'mm';
   const unit = field.unit === 'count' ? '' : field.unit === 'deg' ? '°' : props.unitLabel;
+  const shown = formatArrayValue(props.value, field.unit, displayUnit);
+  const stepVal =
+    field.unit === 'count' ? 1 : field.unit === 'length' && displayUnit === 'in' ? 0.05 : 0.5;
   return (
     <div className="dlg-row">
       <label className="dlg-row__label" htmlFor={field.testId}>
@@ -54,13 +71,15 @@ function ArrayNumberRow(props: {
             id={field.testId}
             type="number"
             className="dlg-field__input array-field__input"
-            step={field.unit === 'count' ? 1 : 0.5}
+            step={stepVal}
             min={field.unit === 'count' ? 1 : undefined}
-            value={Number.isFinite(props.value) ? props.value : 0}
+            value={shown}
             data-testid={field.testId}
             onChange={(e) => {
               const next = e.currentTarget.valueAsNumber;
-              if (Number.isFinite(next)) props.onChange(next);
+              if (Number.isFinite(next)) {
+                props.onChange(field.unit === 'length' ? displayToMm(next, displayUnit) : next);
+              }
             }}
           />
           {unit ? <span className="dlg-field__unit">{unit}</span> : null}

@@ -1,5 +1,6 @@
 import './meshPanels.css';
 import type { ReactElement } from 'react';
+import { displayToMm, mmToDisplay, roundToPrecision, type DisplayUnit } from '@3da/core';
 
 export type MeshMergeMode = 'center' | 'distance';
 
@@ -7,6 +8,7 @@ export type MeshMergePanelProps = {
   readonly bodyName: string;
   readonly mode: MeshMergeMode;
   readonly thresholdMm: number;
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly selectedVertexCount: number;
   readonly previewRemovedCount: number;
   readonly onChangeMode: (mode: MeshMergeMode) => void;
@@ -75,17 +77,22 @@ export function MeshMergePanel(props: MeshMergePanelProps): ReactElement {
       <MergeMethodRow mode={props.mode} onChangeMode={props.onChangeMode} />
       {props.mode === 'distance' ? (
         <div className="mesh-panel__row">
-          <span>Distance (mm)</span>
+          <span>Distance ({props.displayUnit ?? 'mm'})</span>
           <input
             type="number"
-            min={0.001}
-            step={0.1}
+            min={props.displayUnit === 'in' ? 0.0001 : 0.001}
+            step={props.displayUnit === 'in' ? 0.005 : 0.1}
             className="mesh-panel__input"
             data-testid="mesh-merge-distance"
-            value={props.thresholdMm}
+            value={roundToPrecision(
+              mmToDisplay(props.thresholdMm, props.displayUnit ?? 'mm'),
+              props.displayUnit === 'in' ? 0.001 : 0.01,
+            )}
             onChange={(e) => {
               const v = Number.parseFloat(e.target.value);
-              if (Number.isFinite(v) && v >= 0) props.onChangeThresholdMm(v);
+              if (Number.isFinite(v) && v >= 0) {
+                props.onChangeThresholdMm(displayToMm(v, props.displayUnit ?? 'mm'));
+              }
             }}
           />
         </div>

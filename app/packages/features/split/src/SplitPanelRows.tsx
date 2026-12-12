@@ -30,8 +30,12 @@ const TOOL_OPTIONS: readonly {
   { value: 'body', label: 'Body', testId: 'split-tool-body' },
 ];
 
-function formatVolMm3(volumeMm3: number | null): string {
+function formatVolMm3(volumeMm3: number | null, displayUnit: DisplayUnit = 'mm'): string {
   if (volumeMm3 === null || !Number.isFinite(volumeMm3)) return '—';
+  if (displayUnit === 'in') {
+    const cuIn = volumeMm3 / 16387.064;
+    return `${cuIn.toFixed(2)} in³`;
+  }
   return `${Math.round(volumeMm3).toLocaleString('en-US')} mm³`;
 }
 
@@ -84,12 +88,14 @@ export function SplitResultBox({
   toolKind,
   keep,
   volumes,
+  displayUnit = 'mm',
   errorMessage,
   editing,
 }: {
   readonly toolKind: SplitToolKind;
   readonly keep: SplitKeep;
   readonly volumes: SplitVolumesSummary;
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly errorMessage: string | null;
   readonly editing?: boolean | undefined;
 }): ReactElement {
@@ -111,13 +117,13 @@ export function SplitResultBox({
       <div>
         {keep !== 'b' ? (
           <>
-            <span className="split-vol-a">{labelA}</span> {formatVolMm3(volumes.a)}
+            <span className="split-vol-a">{labelA}</span> {formatVolMm3(volumes.a, displayUnit)}
           </>
         ) : null}
         {keep === 'both' ? ' · ' : null}
         {keep !== 'a' ? (
           <>
-            <span className="split-vol-b">{labelB}</span> {formatVolMm3(volumes.b)}
+            <span className="split-vol-b">{labelB}</span> {formatVolMm3(volumes.b, displayUnit)}
           </>
         ) : null}
       </div>

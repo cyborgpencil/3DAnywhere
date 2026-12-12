@@ -53,6 +53,8 @@ describe('ParamAddonPanel', () => {
           componentId="comp-1"
           instances={overrides.instances ?? []}
           initialDefinitionId={overrides.initialDefinitionId}
+          displayUnit={overrides.displayUnit}
+          onChangeDisplayUnit={overrides.onChangeDisplayUnit}
           animatingInstanceId={overrides.animatingInstanceId}
           onAnimateInstance={overrides.onAnimateInstance}
           onAnimatePlan={overrides.onAnimatePlan}
@@ -628,5 +630,74 @@ describe('ParamAddonPanel', () => {
     expect((queryByTestId(rootEl, 'param-addon-generate') as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it('updates Enclosure fields, Cut List, BOM, Door preview and preserves focused edit across mm/in toggles', () => {
+    const onChangeDisplayUnit = vi.fn();
+    renderPanel({
+      initialDefinitionId: 'parametric-enclosure',
+      displayUnit: 'mm',
+      onChangeDisplayUnit,
+    });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    const wInput = queryByTestId(rootEl, 'param-addon-field-W') as HTMLInputElement;
+    expect(wInput.value).toBe('700');
+    act(() => {
+      queryByTestId(rootEl, 'enclosure-tab-cutlist').click();
+    });
+    expect(queryByTestId(rootEl, 'enclosure-cutlist-table').textContent).toContain('mm');
+
+    const unitsSelect = queryByTestId(rootEl, 'param-addon-field-units') as HTMLSelectElement;
+    act(() => {
+      unitsSelect.value = 'in';
+      unitsSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onChangeDisplayUnit).toHaveBeenCalledWith('in');
+
+    act(() => {
+      root?.render(
+        <ParamAddonPanel
+          componentId="comp-1"
+          instances={[]}
+          initialDefinitionId="parametric-enclosure"
+          displayUnit="in"
+          onChangeDisplayUnit={onChangeDisplayUnit}
+          onApplyPlan={vi.fn()}
+          onRemoveInstance={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    expect(Number(wInput.value)).toBeCloseTo(700 / 25.4, 2);
+    expect(queryByTestId(rootEl, 'enclosure-cutlist-table').textContent).toContain('in');
+    expect(queryByTestId(rootEl, 'enclosure-door-preview').textContent).toContain('in');
+    act(() => {
+      queryByTestId(rootEl, 'enclosure-tab-bom').click();
+    });
+    expect(queryByTestId(rootEl, 'enclosure-bom-panel').textContent).toContain('in');
+
+    const hInput = queryByTestId(rootEl, 'param-addon-field-H') as HTMLInputElement;
+    const valueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    act(() => {
+      hInput.focus();
+      valueDesc?.set?.call(hInput, '20');
+      hInput.dispatchEvent(new Event('input', { bubbles: true }));
+      root?.render(
+        <ParamAddonPanel
+          componentId="comp-1"
+          instances={[]}
+          initialDefinitionId="parametric-enclosure"
+          displayUnit="mm"
+          onChangeDisplayUnit={onChangeDisplayUnit}
+          onApplyPlan={vi.fn()}
+          onRemoveInstance={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    expect(wInput.value).toBe('700');
+    expect(hInput.value).toBe('508');
   });
 });

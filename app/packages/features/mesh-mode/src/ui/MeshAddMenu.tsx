@@ -1,5 +1,6 @@
 import './meshPanels.css';
 import type { ReactElement } from 'react';
+import { displayToMm, mmToDisplay, roundToPrecision, type DisplayUnit } from '@3da/core';
 
 export type MeshPrimitiveKind = 'cube' | 'sphere' | 'cylinder' | 'plane';
 
@@ -14,6 +15,7 @@ export type MeshAddParams = {
 
 export type MeshAddMenuProps = {
   readonly params: MeshAddParams;
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly onChangeParams: (next: MeshAddParams) => void;
   readonly onApply: () => void;
   readonly onCancel: () => void;
@@ -83,43 +85,58 @@ function AddSecondaryParamRow(props: {
 
 function AddPrimitiveParamRows(props: {
   readonly params: MeshAddParams;
+  readonly displayUnit: DisplayUnit;
   readonly onChangeParams: (next: MeshAddParams) => void;
 }): ReactElement {
-  const { params, onChangeParams } = props;
+  const { params, displayUnit, onChangeParams } = props;
+  const prec = displayUnit === 'in' ? 0.001 : 0.01;
+  const step = displayUnit === 'in' ? 0.05 : 1;
+  const minVal = roundToPrecision(mmToDisplay(1, displayUnit), prec);
+  const maxVal = roundToPrecision(mmToDisplay(2000, displayUnit), prec);
+  const sizeShown = roundToPrecision(mmToDisplay(params.sizeMm, displayUnit), prec);
+  const heightShown = roundToPrecision(mmToDisplay(params.heightMm, displayUnit), prec);
   return (
     <>
       <div className="mesh-panel__row">
         <span>
-          {params.kind === 'sphere' || params.kind === 'cylinder' ? 'Diameter (mm)' : 'Size (mm)'}
+          {params.kind === 'sphere' || params.kind === 'cylinder'
+            ? `Diameter (${displayUnit})`
+            : `Size (${displayUnit})`}
         </span>
         <input
           type="number"
-          min={1}
-          max={2000}
-          step={1}
+          min={minVal}
+          max={maxVal}
+          step={step}
           className="mesh-panel__input"
           data-testid="mesh-add-size"
-          value={params.sizeMm}
+          value={sizeShown}
           onChange={(e) => {
-            onChangeParams({ ...params, sizeMm: clampNum(e.target.value, 1, 2000, params.sizeMm) });
+            onChangeParams({
+              ...params,
+              sizeMm: displayToMm(clampNum(e.target.value, minVal, maxVal, sizeShown), displayUnit),
+            });
           }}
         />
       </div>
       {params.kind === 'cylinder' ? (
         <div className="mesh-panel__row">
-          <span>Height (mm)</span>
+          <span>Height ({displayUnit})</span>
           <input
             type="number"
-            min={1}
-            max={2000}
-            step={1}
+            min={minVal}
+            max={maxVal}
+            step={step}
             className="mesh-panel__input"
             data-testid="mesh-add-height"
-            value={params.heightMm}
+            value={heightShown}
             onChange={(e) => {
               onChangeParams({
                 ...params,
-                heightMm: clampNum(e.target.value, 1, 2000, params.heightMm),
+                heightMm: displayToMm(
+                  clampNum(e.target.value, minVal, maxVal, heightShown),
+                  displayUnit,
+                ),
               });
             }}
           />
@@ -167,7 +184,11 @@ export function MeshAddMenu(props: MeshAddMenuProps): ReactElement {
           </button>
         ))}
       </div>
-      <AddPrimitiveParamRows params={props.params} onChangeParams={props.onChangeParams} />
+      <AddPrimitiveParamRows
+        params={props.params}
+        displayUnit={props.displayUnit ?? 'mm'}
+        onChangeParams={props.onChangeParams}
+      />
       <div className="mesh-panel__actions">
         <button
           type="button"

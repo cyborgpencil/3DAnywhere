@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactElement } from 'react';
+import { formatLength, type DisplayUnit } from '@3da/core';
 import { useAnchoredSnapMenu } from './snapMenuAnchor';
 import { UiIcon } from '../components/Icons';
 import type { NumberPadKey } from '../numberpad';
@@ -10,6 +11,8 @@ import './popups.css';
 export type SnapMenuProps = {
   readonly enabled: boolean;
   readonly gridSizeMm: number;
+  readonly displayUnit?: DisplayUnit | undefined;
+  readonly displayPrecision?: number | undefined;
   readonly types: Readonly<Record<SnapTypeEntry['key'], boolean>>;
   readonly editingGridSize: boolean;
   readonly gridSizeBuffer: string;
@@ -25,8 +28,27 @@ export type SnapMenuProps = {
   readonly onClose?: (() => void) | undefined;
 };
 
+function formatSnapGridValue(
+  gridSizeMm: number,
+  displayUnit: DisplayUnit,
+  displayPrecision?: number,
+): string {
+  if (displayUnit === 'mm' && Number.isInteger(gridSizeMm)) {
+    return String(gridSizeMm);
+  }
+  return formatLength(
+    gridSizeMm,
+    displayUnit,
+    displayPrecision !== undefined
+      ? { precision: displayPrecision, includeUnit: false }
+      : { includeUnit: false },
+  );
+}
+
 function SnapGridSizeControl({
   gridSizeMm,
+  displayUnit,
+  displayPrecision,
   editingGridSize,
   gridSizeBuffer,
   showKeypadButton,
@@ -38,6 +60,8 @@ function SnapGridSizeControl({
   onEditGridSize,
 }: {
   readonly gridSizeMm: number;
+  readonly displayUnit: DisplayUnit;
+  readonly displayPrecision?: number | undefined;
   readonly editingGridSize: boolean;
   readonly gridSizeBuffer: string;
   readonly showKeypadButton?: boolean | undefined;
@@ -56,6 +80,7 @@ function SnapGridSizeControl({
   }, [editingGridSize, padVisible]);
 
   if (!editingGridSize) {
+    const formatted = formatSnapGridValue(gridSizeMm, displayUnit, displayPrecision);
     return (
       <button
         type="button"
@@ -63,8 +88,8 @@ function SnapGridSizeControl({
         onClick={onEditGridSize}
         data-testid="snap-grid-size"
       >
-        {String(gridSizeMm)}
-        <span>mm</span>
+        {formatted}
+        <span>{displayUnit}</span>
       </button>
     );
   }
@@ -86,7 +111,7 @@ function SnapGridSizeControl({
           }}
           data-testid="snap-grid-size-input"
         />
-        <span>mm</span>
+        <span>{displayUnit}</span>
       </div>
       {showKeypadButton && onTogglePad ? (
         <FieldKeypadButton padVisible={Boolean(padVisible)} onTogglePad={onTogglePad} />
@@ -125,6 +150,8 @@ function SnapTypeRow({
       {entry.key === 'grid' ? (
         <SnapGridSizeControl
           gridSizeMm={props.gridSizeMm}
+          displayUnit={props.displayUnit ?? 'mm'}
+          displayPrecision={props.displayPrecision}
           editingGridSize={props.editingGridSize}
           gridSizeBuffer={props.gridSizeBuffer}
           showKeypadButton={props.showKeypadButton}

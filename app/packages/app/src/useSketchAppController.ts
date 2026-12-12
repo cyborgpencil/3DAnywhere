@@ -268,6 +268,7 @@ function useControllerScreenProps(
         screen: screenWithContext,
       }),
       rightSlider: resolveRightSliderForController({
+        displayUnit: rt.doc.units.displayUnit,
         deviceUi: deps.deviceUi,
         ui,
         activeTool: deps.activeTool,

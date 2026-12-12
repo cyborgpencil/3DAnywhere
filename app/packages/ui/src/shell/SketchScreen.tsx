@@ -40,6 +40,7 @@ function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
       <RailPullTabs
         featuresOpen={props.openMenu === 'features'}
         outlinerOpen={props.outlinerOpen ?? false}
+        hideRight={props.openMenu === 'snap'}
         onToggleFeatures={props.onToggleFeaturesPanel}
         onToggleOutliner={props.onToggleOutliner}
         onButtonHint={props.onButtonHint}
@@ -182,6 +183,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         selectModifierOp={props.selectModifierOp}
         onChangeSelectToolKind={props.onChangeSelectToolKind}
         onChangeSelectModifierOp={props.onChangeSelectModifierOp}
+        displayUnit={props.displayUnit ?? props.fileMenu?.displayUnit}
+        onToggleUnits={props.onToggleUnits ?? props.fileMenu?.onToggleUnits}
         onButtonHint={props.onButtonHint}
       />
     </>

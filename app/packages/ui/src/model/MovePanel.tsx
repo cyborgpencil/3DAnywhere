@@ -58,11 +58,13 @@ export type MovePanelProps = {
   readonly onCancel: () => void;
 };
 
-const SNAP_OPTIONS = [
-  { value: 'off', label: 'Off', testId: 'move-snap-off' },
-  { value: '1mm', label: '1 mm', testId: 'move-snap-1mm' },
-  { value: 'grid', label: 'Grid', testId: 'move-snap-grid' },
-] as const;
+function snapOptionsFor(unit: DisplayUnit) {
+  return [
+    { value: 'off', label: 'Off', testId: 'move-snap-off' },
+    { value: '1mm', label: unit === 'in' ? '0.039 in' : '1 mm', testId: 'move-snap-1mm' },
+    { value: 'grid', label: 'Grid', testId: 'move-snap-grid' },
+  ] as const;
+}
 
 const AXIS_ROWS: readonly {
   readonly axis: 'x' | 'y' | 'z';
@@ -86,13 +88,14 @@ const ROTATION_ROWS: readonly {
 
 function MoveSnapRow(props: {
   readonly snapMode: MoveSnapModeUi;
+  readonly displayUnit: DisplayUnit;
   readonly onSnapMode?: ((mode: MoveSnapModeUi) => void) | undefined;
 }): ReactElement {
   return (
     <DialogSegmentedRow
       label="Snap"
       testId="move-snap"
-      options={SNAP_OPTIONS}
+      options={snapOptionsFor(props.displayUnit)}
       selectedValue={props.snapMode}
       onSelect={(val) => {
         if (val === 'off' || val === '1mm' || val === 'grid') {
@@ -275,7 +278,11 @@ export function MovePanel(props: MovePanelProps): ReactElement {
       )}
 
       {props.snapMode !== undefined && (
-        <MoveSnapRow snapMode={props.snapMode} onSnapMode={props.onSnapMode} />
+        <MoveSnapRow
+          snapMode={props.snapMode}
+          displayUnit={props.displayUnit}
+          onSnapMode={props.onSnapMode}
+        />
       )}
 
       <DialogActionButtons

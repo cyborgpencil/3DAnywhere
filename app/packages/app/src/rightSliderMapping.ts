@@ -1,7 +1,40 @@
-import type { Tool } from '@3da/core';
+import { displayToMm, mmToDisplay, type DisplayUnit, type Tool } from '@3da/core';
 import type { RightSliderBinding, SelectToolKind } from '@3da/ui';
 
+function mmLengthSlider(
+  unit: DisplayUnit,
+  cfg: {
+    readonly paramKey: string;
+    readonly label: string;
+    readonly ariaLabel: string;
+    readonly valueMm: number;
+    readonly minMm: number;
+    readonly maxMm: number;
+    readonly stepMm: number;
+    readonly onChangeMm: (mm: number) => void;
+  },
+): RightSliderBinding {
+  const step =
+    unit === 'in' ? Math.max(0.005, Math.round((cfg.stepMm / 25.4) * 1000) / 1000) : cfg.stepMm;
+  const round = (v: number): number =>
+    unit === 'in' ? Math.round(v * 1000) / 1000 : Math.round(v * 100) / 100;
+  return {
+    paramKey: cfg.paramKey,
+    label: cfg.label,
+    ariaLabel: cfg.ariaLabel,
+    value: round(mmToDisplay(cfg.valueMm, unit)),
+    min: round(mmToDisplay(cfg.minMm, unit)),
+    max: round(mmToDisplay(cfg.maxMm, unit)),
+    step,
+    unit,
+    onChange: (v) => {
+      cfg.onChangeMm(displayToMm(v, unit));
+    },
+  };
+}
+
 export type RightSliderContext = {
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly snapStrengthPx: number;
   readonly onChangeSnapStrengthPx: (px: number) => void;
   readonly selectToolKind: SelectToolKind;
@@ -41,6 +74,7 @@ export type RightSliderContext = {
 };
 
 function resolveCamRightSlider(ctx: RightSliderContext): RightSliderBinding | null {
+  const unit = ctx.displayUnit ?? 'mm';
   if (ctx.camPanel === 'simulate' && ctx.onChangeCamProgress01) {
     const onScrub = ctx.onChangeCamProgress01;
     return {
@@ -62,103 +96,98 @@ function resolveCamRightSlider(ctx: RightSliderContext): RightSliderBinding | nu
     ctx.camStepMm != null &&
     ctx.onChangeCamStepMm
   ) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: 'cam-step',
       label: 'STEP',
       ariaLabel: 'Stepover / stepdown',
-      value: ctx.camStepMm,
-      min: 0.2,
-      max: 20,
-      step: 0.2,
-      unit: 'mm',
-      onChange: ctx.onChangeCamStepMm,
-    };
+      valueMm: ctx.camStepMm,
+      minMm: 0.2,
+      maxMm: 20,
+      stepMm: 0.2,
+      onChangeMm: ctx.onChangeCamStepMm,
+    });
   }
   if (ctx.camPanel === 'drilling' && ctx.camPeckMm != null && ctx.onChangeCamPeckMm) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: 'cam-peck',
       label: 'PECK',
       ariaLabel: 'Peck depth',
-      value: ctx.camPeckMm,
-      min: 0.5,
-      max: 30,
-      step: 0.5,
-      unit: 'mm',
-      onChange: ctx.onChangeCamPeckMm,
-    };
+      valueMm: ctx.camPeckMm,
+      minMm: 0.5,
+      maxMm: 30,
+      stepMm: 0.5,
+      onChangeMm: ctx.onChangeCamPeckMm,
+    });
   }
   return null;
 }
 
 function resolveBridgeRightSlider(ctx: RightSliderContext): RightSliderBinding | null {
+  const unit = ctx.displayUnit ?? 'mm';
   if (ctx.bridgeWidthMm != null && ctx.onChangeBridgeWidthMm) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: 'bridge-width',
       label: 'WIDTH',
       ariaLabel: 'Bridge width',
-      value: ctx.bridgeWidthMm,
-      min: 0.5,
-      max: 100,
-      step: 0.5,
-      unit: 'mm',
-      onChange: ctx.onChangeBridgeWidthMm,
-    };
+      valueMm: ctx.bridgeWidthMm,
+      minMm: 0.5,
+      maxMm: 100,
+      stepMm: 0.5,
+      onChangeMm: ctx.onChangeBridgeWidthMm,
+    });
   }
   if (ctx.bridgeDiameterMm != null && ctx.onChangeBridgeDiameterMm) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: 'bridge-diameter',
       label: 'DIA',
       ariaLabel: 'Bridge diameter',
-      value: ctx.bridgeDiameterMm,
-      min: 0.5,
-      max: 100,
-      step: 0.5,
-      unit: 'mm',
-      onChange: ctx.onChangeBridgeDiameterMm,
-    };
+      valueMm: ctx.bridgeDiameterMm,
+      minMm: 0.5,
+      maxMm: 100,
+      stepMm: 0.5,
+      onChangeMm: ctx.onChangeBridgeDiameterMm,
+    });
   }
   return null;
 }
 
 function resolveHoleAndPatternRightSlider(ctx: RightSliderContext): RightSliderBinding | null {
+  const unit = ctx.displayUnit ?? 'mm';
   if (ctx.holeHasReference && ctx.holeRefOffsetMm != null && ctx.onChangeHoleRefOffsetMm) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: 'hole-ref-offset',
       label: 'OFFS',
       ariaLabel: 'Hole reference offset',
-      value: ctx.holeRefOffsetMm,
-      min: -50,
-      max: 100,
-      step: 0.5,
-      unit: 'mm',
-      onChange: ctx.onChangeHoleRefOffsetMm,
-    };
+      valueMm: ctx.holeRefOffsetMm,
+      minMm: -50,
+      maxMm: 100,
+      stepMm: 0.5,
+      onChangeMm: ctx.onChangeHoleRefOffsetMm,
+    });
   }
   if (ctx.holeDiameterMm != null && ctx.onChangeHoleDiameterMm) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: 'hole-diameter',
       label: 'DIA',
       ariaLabel: 'Hole diameter',
-      value: ctx.holeDiameterMm,
-      min: 1,
-      max: 50,
-      step: 0.5,
-      unit: 'mm',
-      onChange: ctx.onChangeHoleDiameterMm,
-    };
+      valueMm: ctx.holeDiameterMm,
+      minMm: 1,
+      maxMm: 50,
+      stepMm: 0.5,
+      onChangeMm: ctx.onChangeHoleDiameterMm,
+    });
   }
   if (ctx.holeDepthMm != null && ctx.onChangeHoleDepthMm) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: 'hole-depth',
       label: 'DEPTH',
       ariaLabel: 'Hole depth',
-      value: ctx.holeDepthMm,
-      min: 1,
-      max: 200,
-      step: 1,
-      unit: 'mm',
-      onChange: ctx.onChangeHoleDepthMm,
-    };
+      valueMm: ctx.holeDepthMm,
+      minMm: 1,
+      maxMm: 200,
+      stepMm: 1,
+      onChangeMm: ctx.onChangeHoleDepthMm,
+    });
   }
   const bridge = resolveBridgeRightSlider(ctx);
   if (bridge) return bridge;
@@ -178,34 +207,33 @@ function resolveHoleAndPatternRightSlider(ctx: RightSliderContext): RightSliderB
     };
   }
   if (ctx.splitOffsetMm != null && ctx.onChangeSplitOffsetMm) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: 'split-offset',
       label: 'OFFS',
       ariaLabel: 'Split offset',
-      value: ctx.splitOffsetMm,
-      min: -50,
-      max: 50,
-      step: 0.5,
-      unit: 'mm',
-      onChange: ctx.onChangeSplitOffsetMm,
-    };
+      valueMm: ctx.splitOffsetMm,
+      minMm: -50,
+      maxMm: 50,
+      stepMm: 0.5,
+      onChangeMm: ctx.onChangeSplitOffsetMm,
+    });
   }
   return null;
 }
 
 function resolveModelRightSlider(ctx: RightSliderContext): RightSliderBinding | null {
+  const unit = ctx.displayUnit ?? 'mm';
   if (ctx.extrudeDepthMm != null && ctx.onChangeExtrudeDepthMm) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: 'extrude-depth',
       label: 'DEPTH',
       ariaLabel: 'Extrude depth',
-      value: ctx.extrudeDepthMm,
-      min: 1,
-      max: 200,
-      step: 1,
-      unit: 'mm',
-      onChange: ctx.onChangeExtrudeDepthMm,
-    };
+      valueMm: ctx.extrudeDepthMm,
+      minMm: 1,
+      maxMm: 200,
+      stepMm: 1,
+      onChangeMm: ctx.onChangeExtrudeDepthMm,
+    });
   }
   if (ctx.revolveAngleDeg != null && ctx.onChangeRevolveAngleDeg) {
     return {
@@ -221,17 +249,16 @@ function resolveModelRightSlider(ctx: RightSliderContext): RightSliderBinding | 
     };
   }
   if (ctx.filletMode && ctx.filletSizeMm != null && ctx.onChangeFilletSizeMm) {
-    return {
+    return mmLengthSlider(unit, {
       paramKey: ctx.filletMode === 'chamfer' ? 'chamfer-dist' : 'fillet-radius',
       label: ctx.filletMode === 'chamfer' ? 'DIST' : 'RAD',
       ariaLabel: ctx.filletMode === 'chamfer' ? 'Chamfer distance' : 'Fillet radius',
-      value: ctx.filletSizeMm,
-      min: 0.5,
-      max: 50,
-      step: 0.5,
-      unit: 'mm',
-      onChange: ctx.onChangeFilletSizeMm,
-    };
+      valueMm: ctx.filletSizeMm,
+      minMm: 0.5,
+      maxMm: 50,
+      stepMm: 0.5,
+      onChangeMm: ctx.onChangeFilletSizeMm,
+    });
   }
   return resolveHoleAndPatternRightSlider(ctx);
 }
@@ -269,6 +296,7 @@ export function resolveRightSliderBinding(ctx: RightSliderContext): RightSliderB
 }
 
 export type ControllerRightSliderDeps = {
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly snapStrengthPx: number;
   readonly setSnapStrengthPx: (px: number) => void;
   readonly selectToolKind: SelectToolKind;
@@ -307,6 +335,7 @@ export function buildControllerRightSlider(deps: ControllerRightSliderDeps): Rig
   const fillet = deps.filletDraft;
   const updateFillet = deps.updateFilletSize;
   return resolveRightSliderBinding({
+    displayUnit: deps.displayUnit,
     snapStrengthPx: deps.snapStrengthPx,
     onChangeSnapStrengthPx: deps.setSnapStrengthPx,
     selectToolKind: deps.selectToolKind,
@@ -412,6 +441,7 @@ function mapHoleAndBridgeSliderProps(modelUi: ControllerModelUiSliderArg) {
 
 /** Builds `rightSlider` directly from controller workspaces to keep controller compact. */
 export function resolveRightSliderForController(args: {
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly deviceUi: {
     readonly snapStrengthPx: number;
     readonly setSnapStrengthPx: (px: number) => void;
@@ -432,8 +462,9 @@ export function resolveRightSliderForController(args: {
       }
     | undefined;
 }): RightSliderBinding {
-  const { deviceUi, ui, activeTool, modelUi, split } = args;
+  const { displayUnit, deviceUi, ui, activeTool, modelUi, split } = args;
   return buildControllerRightSlider({
+    displayUnit,
     snapStrengthPx: deviceUi.snapStrengthPx,
     setSnapStrengthPx: deviceUi.setSnapStrengthPx,
     selectToolKind: ui.selectToolKind,

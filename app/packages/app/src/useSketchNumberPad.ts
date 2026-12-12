@@ -3,10 +3,18 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import { displayToMm, mmToDisplay, type Tool, type UnitSettings } from '@3da/core';
+import {
+  displayToMm,
+  mmToDisplay,
+  roundToPrecision,
+  type DisplayUnit,
+  type Tool,
+  type UnitSettings,
+} from '@3da/core';
 import { setSnapGridSize } from '@3da/sketch';
 import {
   getNextNumericFieldKey,
@@ -40,11 +48,11 @@ function buildNumberPadSpec(
     return {
       key,
       label: 'Grid',
-      unit: 'mm',
-      precision: 0.01,
+      unit: units.displayUnit,
+      precision: units.precision,
       allowNegative: false,
-      min: 0.1,
-      initialValue: gridSizeMm,
+      min: mmToDisplay(0.1, units.displayUnit),
+      initialValue: mmToDisplay(gridSizeMm, units.displayUnit),
     };
   }
   const param = activeTool?.params.find((p) => p.key === key);
@@ -114,7 +122,8 @@ function applyParsedValue(
   customBridge?: readonly CustomNumberPadBridge[],
 ): void {
   if (fieldKey === 'snapGridSize') {
-    runtime.snapSettings.update((s) => setSnapGridSize(s, value));
+    const mm = displayToMm(value, runtime.store.getDocument().units.displayUnit);
+    runtime.snapSettings.update((s) => setSnapGridSize(s, mm));
     return;
   }
   const activeBridge = findActiveBridge(customBridge);
@@ -258,6 +267,46 @@ function usePadVisibilityCallbacks(deps: {
   return { clearPad, flushPad, cancelPad, hidePadOnly, togglePadVisible };
 }
 
+function convertOpenPadUnit(
+  curr: NumberPadState | null,
+  docUnits: { readonly displayUnit: DisplayUnit; readonly precision: number },
+  runtime: AppRuntime,
+  customBridge?: readonly CustomNumberPadBridge[],
+): NumberPadState | null {
+  if (!curr || (curr.unit !== 'mm' && curr.unit !== 'in') || curr.unit === docUnits.displayUnit) {
+    return null;
+  }
+  const oldUnit: DisplayUnit = curr.unit;
+  const nextUnit = docUnits.displayUnit;
+  const nextSpec = resolveFieldSpec(runtime, curr.fieldKey, customBridge);
+  if (curr.replaceOnFirstDigit && nextSpec) {
+    return openNumberPad(nextSpec);
+  }
+  const parsed = parseNumberPadValue(curr.buffer, curr.min, curr.max);
+  const converted =
+    parsed !== null
+      ? roundToPrecision(mmToDisplay(displayToMm(parsed, oldUnit), nextUnit), docUnits.precision)
+      : null;
+  const nextBuffer = converted !== null ? String(converted) : curr.buffer;
+  return {
+    ...curr,
+    unit: nextUnit,
+    precision: docUnits.precision,
+    min:
+      nextSpec?.min ??
+      (curr.min !== undefined ? mmToDisplay(displayToMm(curr.min, oldUnit), nextUnit) : undefined),
+    max:
+      nextSpec?.max ??
+      (curr.max !== undefined ? mmToDisplay(displayToMm(curr.max, oldUnit), nextUnit) : undefined),
+    initialValue:
+      nextSpec?.initialValue ??
+      (curr.initialValue !== null
+        ? mmToDisplay(displayToMm(curr.initialValue, oldUnit), nextUnit)
+        : null),
+    buffer: nextBuffer,
+  };
+}
+
 /** Manages the Step 1 & Step 2 NumberPad open/visibility/buffer/commit/next lifecycle. */
 export function useNumberPadControls(
   runtime: AppRuntime,
@@ -273,6 +322,18 @@ export function useNumberPadControls(
   useEffect(() => {
     padPinnedRef.current = false;
   }, [dialogScopeKey]);
+
+  const docUnits = useSyncExternalStore(
+    runtime.store.subscribe,
+    () => runtime.store.getSnapshot().units,
+  );
+
+  useEffect(() => {
+    const nextState = convertOpenPadUnit(padStateRef.current, docUnits, runtime, customBridge);
+    if (!nextState) return;
+    padStateRef.current = nextState;
+    setPadState(nextState);
+  }, [customBridge, docUnits, runtime]);
 
   const commitPadBuffer = useCallback(
     (state: NumberPadState | null) => {

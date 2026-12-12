@@ -4,6 +4,7 @@ import { RuggedPlanBuilder, type PlanMeta, type ProfileShapes } from '../ruggedB
 import { buildBomSummary, buildCutList, formatCutListCsv } from './enclosureOutputs';
 import { generateEnclosurePanels } from './enclosurePanels';
 import { formatDimPair, r3, readEnclosureParams } from './enclosureParams';
+import { formatParamLength, formatParamWeight } from '../paramUnits';
 import type {
   EnclosureEvaluation,
   EnclosureParams,
@@ -26,7 +27,7 @@ export function evaluateParametricEnclosure(raw: ParametricValues): EnclosureEva
   const warnCount = issues.filter((i) => i.level === 'warning').length;
   const summaryLines = [
     `Outside: ${formatDimPair(carcassDims.W, params.units)} × ${formatDimPair(carcassDims.D, params.units)} × ${formatDimPair(carcassDims.H, params.units)}`,
-    `t = ${String(r3(params.t))} mm · ${String(panels.length)} panel groups · ${String(bom.sheetCount)} sheet(s) (${String(bom.wastePct)}% waste) · ${String(bom.totalWeightKg)} kg`,
+    `t = ${formatParamLength(params.t, params.units, 3, 3)} · ${String(panels.length)} panel groups · ${String(bom.sheetCount)} sheet(s) (${String(bom.wastePct)}% waste) · ${formatParamWeight(bom.totalWeightKg, params.units)}`,
     `Validation: ${String(errCount)} error(s), ${String(warnCount)} warning(s)`,
   ];
 

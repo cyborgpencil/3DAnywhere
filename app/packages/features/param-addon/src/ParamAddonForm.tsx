@@ -1,7 +1,18 @@
-import { useState, type ReactElement } from 'react';
-import type { ParamFieldSpec, ParametricObjectDefinition, ParametricValues } from '@3da/core';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import type {
+  DisplayUnit,
+  ParamFieldSpec,
+  ParametricObjectDefinition,
+  ParametricValues,
+} from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import { EnclosureOutputsPanel } from './enclosure/EnclosureOutputsPanel';
+import {
+  formatParamFieldLabel,
+  isParamFieldMmLength,
+  mmToParamDisplay,
+  paramDisplayToMm,
+} from './paramUnits';
 
 function matchesDisabledRule(
   rule: NonNullable<ParamFieldSpec['disabledWhen']>,
@@ -27,40 +38,122 @@ function resolveDisabledReason(
   return undefined;
 }
 
-function ParamAddonFieldControl(props: {
+function ParamAddonLengthInput(props: {
   readonly field: ParamFieldSpec;
-  readonly val: number | string | boolean;
+  readonly valMm: number;
+  readonly displayUnit: DisplayUnit;
+  readonly disabled: boolean;
+  readonly onChangeField: (key: string, value: number | string | boolean) => void;
+}): ReactElement {
+  const { field, valMm, displayUnit, disabled, onChangeField } = props;
+  const [editingText, setEditingText] = useState<string | null>(null);
+  const prevUnitRef = useRef<DisplayUnit>(displayUnit);
+
+  useEffect(() => {
+    const prevUnit = prevUnitRef.current;
+    if (prevUnit === displayUnit) return;
+    prevUnitRef.current = displayUnit;
+    if (editingText !== null) {
+      const parsed = Number(editingText);
+      if (Number.isFinite(parsed)) {
+        const mm = paramDisplayToMm(parsed, prevUnit);
+        setEditingText(String(mmToParamDisplay(mm, displayUnit)));
+      }
+    }
+  }, [displayUnit, editingText]);
+
+  const minVal = field.min !== undefined ? mmToParamDisplay(field.min, displayUnit) : undefined;
+  const maxVal = field.max !== undefined ? mmToParamDisplay(field.max, displayUnit) : undefined;
+  const baseStep = field.step ?? 0.2;
+  const stepVal =
+    displayUnit === 'in' ? Math.max(0.005, Math.round((baseStep / 25.4) * 1000) / 1000) : baseStep;
+  const shown = editingText !== null ? editingText : String(mmToParamDisplay(valMm, displayUnit));
+
+  return (
+    <input
+      type="number"
+      step={stepVal}
+      min={minVal}
+      max={maxVal}
+      data-testid={`param-addon-field-${field.key}`}
+      disabled={disabled}
+      value={shown}
+      onFocus={() => {
+        setEditingText(String(mmToParamDisplay(valMm, displayUnit)));
+      }}
+      onBlur={() => {
+        setEditingText(null);
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setEditingText(raw);
+        const num = Number(raw);
+        if (raw.trim() !== '' && Number.isFinite(num)) {
+          onChangeField(field.key, paramDisplayToMm(num, displayUnit));
+        }
+      }}
+    />
+  );
+}
+
+function ParamAddonChoiceControl(props: {
+  readonly field: ParamFieldSpec;
+  readonly val: string;
+  readonly labelText: string;
+  readonly cls: string;
   readonly disabled: boolean;
   readonly title: string | undefined;
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
-  const { field, val, disabled, title, onChangeField } = props;
+  return (
+    <label className={props.cls} title={props.title}>
+      <span>{props.labelText}</span>
+      <select
+        data-testid={`param-addon-field-${props.field.key}`}
+        disabled={props.disabled}
+        value={props.val}
+        onChange={(e) => {
+          props.onChangeField(props.field.key, e.target.value);
+        }}
+      >
+        {(props.field.options ?? []).map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ParamAddonFieldControl(props: {
+  readonly field: ParamFieldSpec;
+  readonly val: number | string | boolean;
+  readonly displayUnit: DisplayUnit;
+  readonly disabled: boolean;
+  readonly title: string | undefined;
+  readonly onChangeField: (key: string, value: number | string | boolean) => void;
+}): ReactElement {
+  const { field, val, displayUnit, disabled, title, onChangeField } = props;
   const cls = `paddon-field${disabled ? ' paddon-field--disabled' : ''}`;
+  const labelText = formatParamFieldLabel(field, displayUnit);
   if (field.kind === 'choice') {
     return (
-      <label className={cls} title={title}>
-        <span>{field.label}</span>
-        <select
-          data-testid={`param-addon-field-${field.key}`}
-          disabled={disabled}
-          value={String(val)}
-          onChange={(e) => {
-            onChangeField(field.key, e.target.value);
-          }}
-        >
-          {(field.options ?? []).map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ParamAddonChoiceControl
+        field={field}
+        val={String(val)}
+        labelText={labelText}
+        cls={cls}
+        disabled={disabled}
+        title={title}
+        onChangeField={onChangeField}
+      />
     );
   }
   if (field.kind === 'boolean') {
     return (
       <label className={cls} title={title}>
-        <span>{field.label}</span>
+        <span>{labelText}</span>
         <input
           type="checkbox"
           data-testid={`param-addon-field-${field.key}`}
@@ -73,9 +166,23 @@ function ParamAddonFieldControl(props: {
       </label>
     );
   }
+  if (isParamFieldMmLength(field)) {
+    return (
+      <label className={cls} title={title}>
+        <span>{labelText}</span>
+        <ParamAddonLengthInput
+          field={field}
+          valMm={typeof val === 'number' && Number.isFinite(val) ? val : 0}
+          displayUnit={displayUnit}
+          disabled={disabled}
+          onChangeField={onChangeField}
+        />
+      </label>
+    );
+  }
   return (
     <label className={cls} title={title}>
-      <span>{field.label}</span>
+      <span>{labelText}</span>
       <input
         type="number"
         step={field.step ?? (field.kind === 'integer' ? 1 : 0.2)}
@@ -98,6 +205,7 @@ function ParamAddonFieldControl(props: {
 function ParamAddonFieldsGrid(props: {
   readonly fields: readonly ParamFieldSpec[];
   readonly values: Readonly<Record<string, number | string | boolean>>;
+  readonly displayUnit: DisplayUnit;
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
   let prevSection: string | undefined;
@@ -114,6 +222,7 @@ function ParamAddonFieldsGrid(props: {
             <ParamAddonFieldControl
               field={field}
               val={props.values[field.key] ?? field.defaultValue}
+              displayUnit={props.displayUnit}
               disabled={disabled}
               title={disabledReason ?? field.helpText}
               onChangeField={props.onChangeField}
@@ -273,9 +382,34 @@ function ParamAddonFormFooter(props: {
   );
 }
 
+function ParamAddonPreviewSection(props: {
+  readonly planPreview: ParametricPlanResult;
+  readonly displayUnit: DisplayUnit;
+  readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
+}): ReactElement {
+  if (!props.planPreview.enclosure) {
+    return <ParamAddonSummaryBox plan={props.planPreview} />;
+  }
+  return (
+    <>
+      {props.planPreview.errors.length > 0 ? (
+        <div className="paddon-error" role="status" data-testid="param-addon-validation-error">
+          {props.planPreview.errors[0]}
+        </div>
+      ) : null}
+      <EnclosureOutputsPanel
+        evaluation={props.planPreview.enclosure}
+        displayUnit={props.displayUnit}
+        onExportCsv={props.onExportCsv}
+      />
+    </>
+  );
+}
+
 export function ParamAddonForm(props: {
   readonly definition: ParametricObjectDefinition;
   readonly values: Readonly<Record<string, number | string | boolean>>;
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly editingInstanceId: string | null;
   readonly planPreview: ParametricPlanResult;
   readonly busy?: boolean | undefined;
@@ -291,6 +425,7 @@ export function ParamAddonForm(props: {
 }): ReactElement {
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState(`${props.definition.name} Custom`);
+  const displayUnit = props.displayUnit ?? 'mm';
 
   return (
     <div className="paddon-body">
@@ -308,23 +443,14 @@ export function ParamAddonForm(props: {
       <ParamAddonFieldsGrid
         fields={props.definition.fields}
         values={props.values}
+        displayUnit={displayUnit}
         onChangeField={props.onChangeField}
       />
-      {props.planPreview.enclosure ? (
-        <>
-          {props.planPreview.errors.length > 0 ? (
-            <div className="paddon-error" role="status" data-testid="param-addon-validation-error">
-              {props.planPreview.errors[0]}
-            </div>
-          ) : null}
-          <EnclosureOutputsPanel
-            evaluation={props.planPreview.enclosure}
-            onExportCsv={props.onExportCsv}
-          />
-        </>
-      ) : (
-        <ParamAddonSummaryBox plan={props.planPreview} />
-      )}
+      <ParamAddonPreviewSection
+        planPreview={props.planPreview}
+        displayUnit={displayUnit}
+        onExportCsv={props.onExportCsv}
+      />
       {saveOpen ? (
         <ParamAddonSaveRow
           saveName={saveName}

@@ -4,6 +4,7 @@ import { UiIcon } from '../components/Icons';
 export type RailPullTabsProps = {
   readonly featuresOpen: boolean;
   readonly outlinerOpen: boolean;
+  readonly hideRight?: boolean | undefined;
   readonly onToggleFeatures: () => void;
   readonly onToggleOutliner: () => void;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
@@ -47,7 +48,7 @@ export function RailPullTabs(props: RailPullTabsProps): ReactElement {
           <UiIcon name="chevr" size={13} />
         </button>
       ) : null}
-      {!props.outlinerOpen ? (
+      {!props.outlinerOpen && !props.hideRight ? (
         <button
           type="button"
           className="rail-pull rail-pull--right"

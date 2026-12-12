@@ -1,5 +1,12 @@
 import { useRef, type ReactElement } from 'react';
-import type { BasePlaneName, NodeId } from '@3da/core';
+import {
+  displayToMm,
+  mmToDisplay,
+  roundToPrecision,
+  type BasePlaneName,
+  type DisplayUnit,
+  type NodeId,
+} from '@3da/core';
 import {
   DialogActionButtons,
   DialogSegmentedRow,
@@ -34,6 +41,7 @@ export type AddPlanePanelProps = {
   readonly draft: AddPlaneDraft;
   readonly fromOptions: readonly AddPlaneFromOption[];
   readonly hingeOptions: readonly AddPlaneHingeOption[];
+  readonly displayUnit?: DisplayUnit | undefined;
   readonly errorMessage: string | null;
   readonly basePlanes?: readonly BasePlaneName[] | undefined;
   readonly existingPlaneIds?: readonly NodeId[] | undefined;
@@ -50,22 +58,24 @@ const MODE_OPTIONS = [
 
 function OffsetControls(props: {
   readonly offsetMm: number;
+  readonly displayUnit: DisplayUnit;
   readonly onChange: (n: number) => void;
   readonly onFlip: () => void;
 }): ReactElement {
+  const prec = props.displayUnit === 'in' ? 0.001 : 0.01;
   return (
     <div className="dlg-row">
-      <span className="dlg-row__label">Offset (mm)</span>
+      <span className="dlg-row__label">Offset ({props.displayUnit})</span>
       <div className="dlg-row__ctrl">
         <input
           type="number"
-          step="1"
+          step={props.displayUnit === 'in' ? '0.05' : '1'}
           className="construct-input construct-input--num"
           data-testid="add-plane-offset-input"
-          value={String(props.offsetMm)}
+          value={String(roundToPrecision(mmToDisplay(props.offsetMm, props.displayUnit), prec))}
           onChange={(e) => {
             const n = Number(e.target.value);
-            if (Number.isFinite(n)) props.onChange(n);
+            if (Number.isFinite(n)) props.onChange(displayToMm(n, props.displayUnit));
           }}
         />
         <button
@@ -141,6 +151,7 @@ function AddPlaneBodyFields(props: {
   readonly draft: AddPlaneDraft;
   readonly fromOptions: readonly AddPlaneFromOption[];
   readonly hingeOptions: readonly AddPlaneHingeOption[];
+  readonly displayUnit: DisplayUnit;
   readonly onChangeDraft: (patch: Partial<AddPlaneDraft>) => void;
   readonly onFlip: () => void;
 }): ReactElement {
@@ -175,6 +186,7 @@ function AddPlaneBodyFields(props: {
       {draft.mode === 'offset' ? (
         <OffsetControls
           offsetMm={draft.offsetMm}
+          displayUnit={props.displayUnit}
           onChange={(offsetMm) => {
             props.onChangeDraft({ offsetMm });
           }}
@@ -230,6 +242,7 @@ export function AddPlanePanel(props: AddPlanePanelProps): ReactElement {
         draft={draft}
         fromOptions={props.fromOptions}
         hingeOptions={props.hingeOptions}
+        displayUnit={props.displayUnit ?? 'mm'}
         onChangeDraft={props.onChangeDraft}
         onFlip={props.onFlip}
       />

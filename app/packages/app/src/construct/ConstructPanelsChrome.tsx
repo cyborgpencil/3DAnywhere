@@ -84,6 +84,7 @@ export function ConstructPanelsChrome(props: {
         draft: props.planeDraft,
         fromOptions: buildAddPlaneFromOptions(props.doc, props.faceEval),
         hingeOptions: buildHingeOptions(props.doc),
+        displayUnit: props.doc.units.displayUnit,
         errorMessage: props.planeError,
         onChangeDraft: (patch: Partial<AddPlaneDraft>) => {
           props.setPlaneDraft((cur) => (cur ? { ...cur, ...patch } : cur));
@@ -122,6 +123,7 @@ export function ConstructPanelsChrome(props: {
         centerOptions: buildCircleCenterOptions(props.doc),
         planeOptions: buildPlaneSelectOptions(props.doc),
         axisOptions: buildAxisSelectOptions(props.doc),
+        displayUnit: props.doc.units.displayUnit,
         errorMessage: props.pointError,
         onChangeDraft: (patch: Partial<AddPointDraft>) => {
           props.setPointDraft((cur) => (cur ? { ...cur, ...patch } : cur));

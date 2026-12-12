@@ -95,5 +95,18 @@ describe('resolveRightSliderBinding (B5)', () => {
     expect(splitOffs.value).toBe(-7.5);
     splitOffs.onChange(-12);
     expect(onSplitOffset).toHaveBeenCalledWith(-12);
+
+    const onDepthIn = vi.fn();
+    const depthIn = resolveRightSliderBinding(
+      baseCtx({
+        displayUnit: 'in',
+        extrudeDepthMm: 25.4,
+        onChangeExtrudeDepthMm: onDepthIn,
+      }),
+    );
+    expect(depthIn.unit).toBe('in');
+    expect(depthIn.value).toBeCloseTo(1, 3);
+    depthIn.onChange(2);
+    expect(onDepthIn.mock.calls[0]?.[0]).toBeCloseTo(50.8, 3);
   });
 });

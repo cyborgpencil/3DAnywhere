@@ -308,7 +308,11 @@ export function useOutsideClickClose(
 
   useEffect(() => {
     if (!active) return;
-    const ignored = new Set<string>(['number-pad', ...(ignoreKey ? ignoreKey.split('\n') : [])]);
+    const ignored = new Set<string>([
+      'number-pad',
+      'rail-units-toggle',
+      ...(ignoreKey ? ignoreKey.split('\n') : []),
+    ]);
     const handlePointerDown = (event: PointerEvent): void => {
       const cb = onCloseRef.current;
       const el = ref.current;

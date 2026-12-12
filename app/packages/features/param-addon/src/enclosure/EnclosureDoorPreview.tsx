@@ -1,11 +1,14 @@
 import type { ReactElement } from 'react';
+import type { DisplayUnit } from '@3da/core';
 import type { EnclosureEvaluation } from './enclosureTypes';
+import { formatParamLength } from '../paramUnits';
 
-const r1 = (n: number): number => Math.round(n * 10) / 10;
-
-function SlidingPreviewSvg(props: { readonly evaluation: EnclosureEvaluation }): ReactElement {
+function SlidingPreviewSvg(props: {
+  readonly evaluation: EnclosureEvaluation;
+  readonly displayUnit: DisplayUnit;
+}): ReactElement {
   const { doorMeta, params } = props.evaluation;
-  const eng = r1(doorMeta.slidingTopEngagementMm);
+  const u = props.displayUnit;
   return (
     <div
       className="paddon-encl-door-preview"
@@ -26,21 +29,27 @@ function SlidingPreviewSvg(props: { readonly evaluation: EnclosureEvaluation }):
       <div className="paddon-encl-door-meta">
         <strong>2-Panel Sliding Bypass · No hinges</strong>
         <div>
-          Panels: {String(r1(doorMeta.slidingPanelW))} × {String(r1(doorMeta.slidingPanelH))} mm (
-          {String(params.slidingOverlapMm)} mm overlap)
+          Panels: {formatParamLength(doorMeta.slidingPanelW, u)} ×{' '}
+          {formatParamLength(doorMeta.slidingPanelH, u)} (
+          {formatParamLength(params.slidingOverlapMm, u)} overlap)
         </div>
         <div>
-          Grooves: {String(r1(doorMeta.slidingGrooveW))} mm W · Top{' '}
-          {String(params.slidingTopGrooveMm)}
-          /Bot {String(params.slidingBottomGrooveMm)} mm ({String(eng)} mm eng.)
+          Grooves: {formatParamLength(doorMeta.slidingGrooveW, u)} W · Top{' '}
+          {formatParamLength(params.slidingTopGrooveMm, u)}/Bot{' '}
+          {formatParamLength(params.slidingBottomGrooveMm, u)} (
+          {formatParamLength(doorMeta.slidingTopEngagementMm, u)} eng.)
         </div>
       </div>
     </div>
   );
 }
 
-function HingedPreviewSvg(props: { readonly evaluation: EnclosureEvaluation }): ReactElement {
+function HingedPreviewSvg(props: {
+  readonly evaluation: EnclosureEvaluation;
+  readonly displayUnit: DisplayUnit;
+}): ReactElement {
   const { doorMeta, params } = props.evaluation;
+  const u = props.displayUnit;
   const isSingle = doorMeta.leafCount === 1;
   const isRight = isSingle && doorMeta.hingeSide === 'right';
   const showHinges = params.doorStyle !== 'liftOff';
@@ -102,8 +111,8 @@ function HingedPreviewSvg(props: { readonly evaluation: EnclosureEvaluation }): 
             : 'French Double Doors'}
         </strong>
         <div>
-          Leaf: {String(r1(doorMeta.leafW))} × {String(r1(doorMeta.leafH))} mm (A=
-          {String(r1(doorMeta.overlayMm))} mm)
+          Leaf: {formatParamLength(doorMeta.leafW, u)} × {formatParamLength(doorMeta.leafH, u)} (A=
+          {formatParamLength(doorMeta.overlayMm, u)})
         </div>
         <div>
           {showHinges
@@ -118,9 +127,12 @@ function HingedPreviewSvg(props: { readonly evaluation: EnclosureEvaluation }): 
 /** Compact top-down SVG preview of door swing arcs or sliding bypass tracks. */
 export function EnclosureDoorPreview(props: {
   readonly evaluation: EnclosureEvaluation;
+  readonly displayUnit?: DisplayUnit | undefined;
 }): ReactElement | null {
   const { doorMeta } = props.evaluation;
+  const unit = props.displayUnit ?? props.evaluation.params.units;
   if (!doorMeta.enabled) return null;
-  if (doorMeta.isSliding) return <SlidingPreviewSvg evaluation={props.evaluation} />;
-  return <HingedPreviewSvg evaluation={props.evaluation} />;
+  if (doorMeta.isSliding)
+    return <SlidingPreviewSvg evaluation={props.evaluation} displayUnit={unit} />;
+  return <HingedPreviewSvg evaluation={props.evaluation} displayUnit={unit} />;
 }
