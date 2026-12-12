@@ -1,4 +1,5 @@
 export { ProjectScreen, type ProjectScreenProps } from './ProjectScreen';
+export { DeleteProjectDialog, type DeleteProjectDialogProps } from './DeleteProjectDialog';
 export { NewProjectDialog, type NewProjectDialogProps } from './NewProjectDialog';
 export { ProjectCard, type ProjectCardData } from './ProjectCard';
 export {
@@ -6,6 +7,7 @@ export {
   MAX_PROJECT_NAME_LENGTH,
   formatEditedLabel,
   formatProjectLocation,
+  isProjectDeletable,
   normalizeProjectName,
   suggestProjectName,
 } from './projectScreenFormat';

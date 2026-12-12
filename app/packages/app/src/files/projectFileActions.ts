@@ -112,17 +112,13 @@ export async function duplicateOpenProject(runtime: AppRuntime): Promise<void> {
   await reloadProjectMeshes(runtime.storage, copy);
 }
 
-export async function deleteOpenProject(runtime: AppRuntime): Promise<void> {
-  const id = runtime.store.getDocument().id;
-  runtime.workspace.autosave.cancel();
-  await runtime.storage.deleteProject(id);
-  const next = createBlankProject(runtime);
-  openBlankProject(runtime, next);
-  await runtime.storage.saveProject(next);
-}
+export type DeleteProjectFromScreenResult = {
+  readonly deletedActive: boolean;
+  readonly switchedToId: NodeId | null;
+  readonly empty: boolean;
+};
 
-export async function openStoredProject(runtime: AppRuntime, projectId: NodeId): Promise<void> {
-  await flushBoth(runtime);
+async function loadStoredProjectIntoRuntime(runtime: AppRuntime, projectId: NodeId): Promise<void> {
   const stored = await runtime.storage.loadProject(projectId);
   if (!stored) {
     throw new Error('That project is no longer in storage.');
@@ -139,6 +135,53 @@ export async function openStoredProject(runtime: AppRuntime, projectId: NodeId):
   await reloadProjectScans(runtime.storage, stored.document);
   await reloadProjectMeshes(runtime.storage, stored.document);
   await runtime.storage.markOpened(projectId);
+}
+
+export async function deleteOpenProject(runtime: AppRuntime): Promise<void> {
+  const id = runtime.store.getDocument().id;
+  runtime.workspace.autosave.cancel();
+  await runtime.storage.deleteProject(id);
+  const next = createBlankProject(runtime);
+  openBlankProject(runtime, next);
+  await runtime.storage.saveProject(next);
+}
+
+/**
+ * Permanently deletes a project from storage. When the deleted project was open, switches to the
+ * next most recent saved project without flushing the deleted one, or opens an unsaved blank
+ * Untitled Sketch project when no saved projects remain.
+ */
+export async function deleteProjectFromScreen(
+  runtime: AppRuntime,
+  projectId: NodeId,
+): Promise<DeleteProjectFromScreenResult> {
+  const wasCurrent = projectId === runtime.store.getDocument().id;
+  if (wasCurrent) {
+    runtime.workspace.autosave.cancel();
+  }
+  await runtime.storage.deleteProject(projectId);
+  if (!wasCurrent) {
+    return { deletedActive: false, switchedToId: null, empty: false };
+  }
+  const remaining = (await runtime.storage.listProjects())
+    .filter((entry) => entry.id !== projectId)
+    .sort((a, b) => (b.updatedAt ?? b.lastOpenedAt) - (a.updatedAt ?? a.lastOpenedAt));
+  for (const entry of remaining) {
+    try {
+      await loadStoredProjectIntoRuntime(runtime, entry.id);
+      return { deletedActive: true, switchedToId: entry.id, empty: false };
+    } catch {
+      // Skip unreadable entries and fall through to the next saved project or a blank one.
+    }
+  }
+  const next = createBlankProject(runtime);
+  openBlankProject(runtime, next);
+  return { deletedActive: true, switchedToId: null, empty: true };
+}
+
+export async function openStoredProject(runtime: AppRuntime, projectId: NodeId): Promise<void> {
+  await flushBoth(runtime);
+  await loadStoredProjectIntoRuntime(runtime, projectId);
 }
 
 export async function restoreSnapshot(runtime: AppRuntime, snapshotId: string): Promise<void> {

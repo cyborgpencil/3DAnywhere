@@ -1,11 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { createHarnessClient, createInputDriver, gotoApp } from '../drivers';
 import { drawCenteredRect, resetSketchScene } from '../frame-check/scenarios/scenarioHelpers';
 
 const CARD = '[data-testid^="project-card-"]';
+const DELETE_BTN = '[data-testid^="project-delete-"]';
 const FOLD_GAP_PX = 8;
 
-test.describe('Project Screen (proj-01..04)', () => {
+async function assertCreaseClearAndTouchSize(locator: Locator, creaseX: number): Promise<void> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('Missing bounding box on the Project Screen.');
+  const clear = box.x + box.width <= creaseX - FOLD_GAP_PX || box.x >= creaseX + FOLD_GAP_PX;
+  expect(clear).toBe(true);
+  expect(box.height).toBeGreaterThanOrEqual(44 - 1);
+  expect(box.width).toBeGreaterThanOrEqual(44 - 1);
+}
+
+test.describe('Project Screen (proj-01..06)', () => {
   test('lists projects, creates a named one, reopens the first and keeps it after a reload', async ({
     page,
   }, testInfo) => {
@@ -94,5 +104,114 @@ test.describe('Project Screen (proj-01..04)', () => {
     await page.getByTestId('files-projects').click();
     await page.getByTestId('project-screen-back').click();
     await expect(screen).toHaveCount(0);
+  });
+
+  test('deletes projects with confirmation, switches away from a deleted active project, and shows empty state on last delete', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'inner-screen-pen', 'Touch covers the inner screen.');
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    await resetSketchScene(harness);
+    await drawCenteredRect(page, driver);
+
+    const screen = page.getByTestId('project-screen');
+    const openProjects = async () => {
+      await page.getByTestId('bottom-files').click();
+      await page.getByTestId('files-projects').click();
+      await expect(screen).toBeVisible();
+      await expect(page.getByTestId('project-grid')).toHaveAttribute('aria-busy', 'false');
+    };
+    const createNamed = async (name: string) => {
+      await page.getByTestId('project-new').click();
+      await expect(page.getByTestId('new-project-dialog')).toBeVisible();
+      await page.getByTestId('new-project-name').fill(name);
+      await page.getByTestId('new-project-create').click();
+      await expect(screen).toHaveCount(0);
+    };
+
+    await openProjects();
+    const firstCard = page.locator(CARD).first();
+    const firstId =
+      (await firstCard.getAttribute('data-testid'))?.replace('project-card-', '') ?? '';
+    const firstName = (await page.getByTestId(`project-name-${firstId}`).textContent()) ?? '';
+    await createNamed('Beta Bracket');
+    await openProjects();
+    await createNamed('Gamma Plate');
+    await openProjects();
+
+    await expect(page.locator(CARD)).toHaveCount(3);
+    await expect(page.locator(DELETE_BTN)).toHaveCount(3);
+
+    const viewport = page.viewportSize();
+    const isInner = testInfo.project.name === 'inner-screen-touch' && viewport !== null;
+    const crease = viewport ? viewport.width / 2 : 0;
+    if (isInner) {
+      await assertCreaseClearAndTouchSize(page.getByTestId(`project-delete-${firstId}`), crease);
+    }
+
+    // Cancel keeps the project.
+    await page.getByTestId(`project-delete-${firstId}`).click();
+    const dialog = page.getByTestId('delete-project-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('delete-project-message')).toContainText(firstName);
+    if (isInner) {
+      await assertCreaseClearAndTouchSize(dialog, crease);
+      await assertCreaseClearAndTouchSize(page.getByTestId('delete-project-cancel'), crease);
+      await assertCreaseClearAndTouchSize(page.getByTestId('delete-project-confirm'), crease);
+    }
+    await page.getByTestId('delete-project-cancel').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(CARD)).toHaveCount(3);
+
+    // Confirming Delete on a non-active project removes it permanently and keeps it gone across reload.
+    await page.getByTestId(`project-delete-${firstId}`).click();
+    await page.getByTestId('delete-project-confirm').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(CARD)).toHaveCount(2);
+    await expect(page.getByTestId(`project-card-${firstId}`)).toHaveCount(0);
+
+    await gotoApp(page);
+    await openProjects();
+    await expect(page.locator(CARD)).toHaveCount(2);
+    await expect(page.getByTestId(`project-card-${firstId}`)).toHaveCount(0);
+
+    // Deleting the active project switches cleanly to the next most recent saved project (Beta Bracket).
+    const activeCard = page.locator(`${CARD}[data-current="true"]`);
+    const activeId =
+      (await activeCard.getAttribute('data-testid'))?.replace('project-card-', '') ?? '';
+    await expect(page.getByTestId(`project-name-${activeId}`)).toHaveText('Gamma Plate');
+    await page.getByTestId(`project-delete-${activeId}`).click();
+    await expect(page.getByTestId('delete-project-message')).toContainText('Gamma Plate');
+    await page.getByTestId('delete-project-confirm').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(CARD)).toHaveCount(1);
+    await expect(page.locator(CARD).first()).toHaveAttribute('data-current', 'true');
+    await expect(page.locator(CARD).first()).toContainText('Beta Bracket');
+    await expect(page.getByTestId('project-screen-back')).toContainText('Beta Bracket');
+
+    // Deleting the last saved project shows the empty state and leaves a fresh Untitled workspace.
+    const lastId =
+      (await page.locator(CARD).first().getAttribute('data-testid'))?.replace(
+        'project-card-',
+        '',
+      ) ?? '';
+    await page.getByTestId(`project-delete-${lastId}`).click();
+    await expect(page.getByTestId('delete-project-message')).toContainText('Beta Bracket');
+    await page.getByTestId('delete-project-confirm').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(CARD)).toHaveCount(0);
+    const emptyState = page.getByTestId('project-empty-state');
+    await expect(emptyState).toBeVisible();
+    if (isInner) {
+      await assertCreaseClearAndTouchSize(emptyState, crease);
+      await assertCreaseClearAndTouchSize(page.getByTestId('project-empty-new'), crease);
+    }
+
+    await page.getByTestId('project-screen-back').click();
+    await expect(screen).toHaveCount(0);
+    await page.getByTestId('bottom-files').click();
+    await expect(page.getByTestId('files-project-name')).toHaveText('Untitled.3da');
   });
 });

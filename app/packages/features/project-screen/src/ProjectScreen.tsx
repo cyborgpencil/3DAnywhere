@@ -1,7 +1,9 @@
 import { useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { UiIcon, useDialogAutoFocus } from '@3da/ui';
+import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { NewProjectDialog } from './NewProjectDialog';
 import { ProjectCard, type ProjectCardData } from './ProjectCard';
+import { isProjectDeletable } from './projectScreenFormat';
 import './projectScreen.css';
 
 export type ProjectScreenProps = {
@@ -15,8 +17,32 @@ export type ProjectScreenProps = {
   readonly now: number;
   readonly onOpen: (id: string) => void;
   readonly onCreate: (name: string) => void;
+  readonly onDelete?: ((id: string) => Promise<boolean>) | undefined;
   readonly onClose: () => void;
 };
+
+function ProjectEmptyState(props: { readonly onNew: () => void }): ReactElement {
+  return (
+    <div className="proj-empty" data-testid="project-empty-state">
+      <span className="proj-empty__icon" aria-hidden="true">
+        <UiIcon name="folder" size={28} />
+      </span>
+      <h2 className="proj-empty__title">No saved projects</h2>
+      <p className="proj-empty__body">
+        Your workspace is ready with a fresh Untitled project, or create a named project.
+      </p>
+      <button
+        type="button"
+        className="proj-btn proj-btn--primary"
+        data-testid="project-empty-new"
+        onClick={props.onNew}
+      >
+        <UiIcon name="plus" size={16} />
+        New project
+      </button>
+    </div>
+  );
+}
 
 function NewProjectTile(props: { readonly onClick: () => void }): ReactElement {
   return (
@@ -72,6 +98,71 @@ function ProjectScreenHeader(props: {
   );
 }
 
+function ProjectGrid(props: {
+  readonly projects: readonly ProjectCardData[];
+  readonly loading: boolean;
+  readonly now: number;
+  readonly busy: boolean;
+  readonly canDelete: boolean;
+  readonly onOpen: (id: string) => void;
+  readonly onRequestDelete: (project: ProjectCardData) => void;
+  readonly onNew: () => void;
+}): ReactElement {
+  if (!props.loading && props.projects.length === 0) {
+    return <ProjectEmptyState onNew={props.onNew} />;
+  }
+  return (
+    <ul className="proj-grid" data-testid="project-grid" aria-busy={props.loading}>
+      {props.projects.map((project) => (
+        <ProjectCard
+          key={project.id}
+          project={project}
+          now={props.now}
+          busy={props.busy}
+          onOpen={props.onOpen}
+          onRequestDelete={props.canDelete ? props.onRequestDelete : undefined}
+        />
+      ))}
+      <NewProjectTile onClick={props.onNew} />
+    </ul>
+  );
+}
+
+function ProjectDialogs(props: {
+  readonly creating: boolean;
+  readonly pendingDelete: ProjectCardData | null;
+  readonly defaultNewName: string;
+  readonly busy: boolean;
+  readonly errorMessage: string | null;
+  readonly onCreate: (name: string) => void;
+  readonly onConfirmDelete: () => void;
+  readonly onCancelCreate: () => void;
+  readonly onCancelDelete: () => void;
+}): ReactElement {
+  return (
+    <>
+      {props.creating ? (
+        <NewProjectDialog
+          defaultName={props.defaultNewName}
+          busy={props.busy}
+          errorMessage={props.errorMessage}
+          onCreate={props.onCreate}
+          onCancel={props.onCancelCreate}
+        />
+      ) : null}
+      {props.pendingDelete ? (
+        <DeleteProjectDialog
+          project={props.pendingDelete}
+          busy={props.busy}
+          errorMessage={props.errorMessage}
+          onConfirm={props.onConfirmDelete}
+          onCancel={props.onCancelDelete}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Full-screen Project Screen: every stored project with its thumbnail, name, location and last
  * edited time. Tap a card to open it, or create a new named project. On the inner screen each
@@ -80,15 +171,31 @@ function ProjectScreenHeader(props: {
 export function ProjectScreen(props: ProjectScreenProps): ReactElement {
   const rootRef = useRef<HTMLElement>(null);
   const [creating, setCreating] = useState(false);
-  useDialogAutoFocus(rootRef, { trapFocus: true });
+  const [pendingDelete, setPendingDelete] = useState<ProjectCardData | null>(null);
+  useDialogAutoFocus(rootRef, { trapFocus: !creating && !pendingDelete });
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
-    // Keys stay inside the overlay: the canvas shortcuts behind it must not fire.
     event.stopPropagation();
-    if (event.key === 'Escape' && !creating) {
+    if (event.key === 'Escape' && !creating && !pendingDelete) {
       event.preventDefault();
       props.onClose();
     }
+  };
+  const requestDelete = (project: ProjectCardData): void => {
+    if (!isProjectDeletable(project) || props.busy) return;
+    setPendingDelete(project);
+  };
+  const confirmDelete = (): void => {
+    if (!pendingDelete || !props.onDelete || props.busy) return;
+    void props.onDelete(pendingDelete.id).then((result) => {
+      if (result) {
+        setPendingDelete(null);
+        rootRef.current?.focus({ preventScroll: true });
+      }
+    });
+  };
+  const openCreate = (): void => {
+    setCreating(true);
   };
 
   return (
@@ -105,39 +212,41 @@ export function ProjectScreen(props: ProjectScreenProps): ReactElement {
       <ProjectScreenHeader
         currentName={props.currentName}
         onClose={props.onClose}
-        onNew={() => {
-          setCreating(true);
-        }}
+        onNew={openCreate}
       />
-      {props.errorMessage && !creating ? (
+      {props.errorMessage && !creating && !pendingDelete ? (
         <p className="proj-error" role="alert" data-testid="project-screen-error">
           {props.errorMessage}
         </p>
       ) : null}
-      <ul className="proj-grid" data-testid="project-grid" aria-busy={props.loading}>
-        {props.projects.map((project) => (
-          <ProjectCard key={project.id} project={project} now={props.now} onOpen={props.onOpen} />
-        ))}
-        <NewProjectTile
-          onClick={() => {
-            setCreating(true);
-          }}
-        />
-      </ul>
+      <ProjectGrid
+        projects={props.projects}
+        loading={props.loading}
+        now={props.now}
+        busy={props.busy}
+        canDelete={Boolean(props.onDelete)}
+        onOpen={props.onOpen}
+        onRequestDelete={requestDelete}
+        onNew={openCreate}
+      />
       <footer className="proj-foot">Stored on this device. Export .3da to keep a copy.</footer>
-      {creating ? (
-        <NewProjectDialog
-          defaultName={props.defaultNewName}
-          busy={props.busy}
-          errorMessage={props.errorMessage}
-          onCreate={props.onCreate}
-          onCancel={() => {
-            setCreating(false);
-            // The dialog's input is about to unmount: keep focus (and Esc) inside the screen.
-            rootRef.current?.focus({ preventScroll: true });
-          }}
-        />
-      ) : null}
+      <ProjectDialogs
+        creating={creating}
+        pendingDelete={pendingDelete}
+        defaultNewName={props.defaultNewName}
+        busy={props.busy}
+        errorMessage={props.errorMessage}
+        onCreate={props.onCreate}
+        onConfirmDelete={confirmDelete}
+        onCancelCreate={() => {
+          setCreating(false);
+          rootRef.current?.focus({ preventScroll: true });
+        }}
+        onCancelDelete={() => {
+          setPendingDelete(null);
+          rootRef.current?.focus({ preventScroll: true });
+        }}
+      />
     </section>
   );
 }

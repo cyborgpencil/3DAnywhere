@@ -55,6 +55,21 @@ describe('collectProjectCards', () => {
       [],
     );
     expect(data.projects).toHaveLength(1);
-    expect(data.projects[0]).toMatchObject({ name: 'Renamed live', isCurrent: true });
+    expect(data.projects[0]).toMatchObject({
+      name: 'Renamed live',
+      isCurrent: true,
+      isSample: false,
+    });
+  });
+
+  it('returns an empty list after the last saved project is deleted when includeUnsavedCurrent is false', async () => {
+    const storage = createMemoryProjectStorage();
+    const unsavedBlank = createDocument({ name: 'Untitled' });
+    const data = await collectProjectCards(runtimeFor(storage, unsavedBlank), feature, [], {
+      includeUnsavedCurrent: false,
+    });
+    expect(data.projects).toEqual([]);
+    expect(data.defaultNewName).toBe('Untitled project 0');
+    expect(data.loading).toBe(false);
   });
 });

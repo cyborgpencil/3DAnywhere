@@ -41,6 +41,14 @@ export function normalizeProjectName(raw: string): string | null {
   return cleaned.length > 0 ? cleaned : null;
 }
 
+/** Returns true when a project card represents a user-saved project that can be deleted. */
+export function isProjectDeletable(project: {
+  readonly isSample?: boolean | undefined;
+  readonly deletable?: boolean | undefined;
+}): boolean {
+  return !project.isSample && project.deletable !== false;
+}
+
 /** "Untitled project", then "Untitled project 2", "Untitled project 3" and so on. */
 export function suggestProjectName(existing: readonly string[]): string {
   const taken = new Set(existing.map((name) => name.toLowerCase()));

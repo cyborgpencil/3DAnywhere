@@ -21,12 +21,20 @@ async function prepareProjectScreen(runtime: AppRuntime): Promise<void> {
   }
 }
 
+export type UseProjectScreenDataOptions = {
+  readonly skipPrepare?: boolean | undefined;
+  readonly includeUnsavedCurrent?: boolean | undefined;
+};
+
 /** Loads the project list (and thumbnails) each time the screen opens; revokes picture URLs on close. */
 export function useProjectScreenData(
   open: boolean,
   runtime: AppRuntime,
   reloadKey: number,
+  options?: UseProjectScreenDataOptions,
 ): ProjectScreenData {
+  const skipPrepare = options?.skipPrepare ?? false;
+  const includeUnsavedCurrent = options?.includeUnsavedCurrent ?? true;
   const [data, setData] = useState<ProjectScreenData>(() => blankProjectScreenData());
   useEffect(() => {
     if (!open) return undefined;
@@ -35,8 +43,10 @@ export function useProjectScreenData(
     setData(blankProjectScreenData());
     void (async () => {
       const feature = await loadProjectScreenFeature();
-      await prepareProjectScreen(runtime);
-      const next = await collectProjectCards(runtime, feature, urls);
+      if (!skipPrepare) {
+        await prepareProjectScreen(runtime);
+      }
+      const next = await collectProjectCards(runtime, feature, urls, { includeUnsavedCurrent });
       if (!state.cancelled) setData(next);
     })().catch(() => {
       if (!state.cancelled) setData((prev) => ({ ...prev, loading: false }));
@@ -45,6 +55,6 @@ export function useProjectScreenData(
       state.cancelled = true;
       for (const url of urls) URL.revokeObjectURL(url);
     };
-  }, [open, runtime, reloadKey]);
+  }, [open, runtime, reloadKey, skipPrepare, includeUnsavedCurrent]);
   return data;
 }

@@ -40,6 +40,7 @@ import { runOffset03Scenario, runOffset04Scenario } from './scenarios/offset.ts'
 import {
   runProj03ListDesktopScenario,
   runProj04NewDesktopScenario,
+  runProj05DeleteDesktopScenario,
 } from './scenarios/projectScreen.ts';
 import {
   runExtrude01Scenario,
@@ -144,6 +145,13 @@ export const FRAME_SCENARIOS: readonly FrameScenarioEntry[] = [
     htmlRelPath: 'project-screen/mockups/proj-04-new-desktop.html',
     is3d: false,
     run: runProj04NewDesktopScenario,
+  },
+  {
+    id: 'proj-05-delete-desktop',
+    aliases: ['proj-05', 'project-screen/mockups/proj-05-delete-desktop.html'],
+    htmlRelPath: 'project-screen/mockups/proj-05-delete-desktop.html',
+    is3d: false,
+    run: runProj05DeleteDesktopScenario,
   },
   {
     id: 'offset-03-linked-after-change',

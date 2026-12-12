@@ -51,7 +51,7 @@ const PROJECTS: readonly ProjectCardData[] = [
   },
 ];
 
-describe('project screen feature (proj-01 .. proj-04)', () => {
+describe('project screen feature (proj-01 .. proj-06)', () => {
   let container: HTMLDivElement | null = null;
   let root: Root | null = null;
 
@@ -67,7 +67,12 @@ describe('project screen feature (proj-01 .. proj-04)', () => {
   });
 
   function mount(overrides: Partial<Parameters<typeof ProjectScreen>[0]> = {}) {
-    const handlers = { onOpen: vi.fn(), onCreate: vi.fn(), onClose: vi.fn() };
+    const handlers = {
+      onOpen: vi.fn(),
+      onCreate: vi.fn(),
+      onDelete: vi.fn(),
+      onClose: vi.fn(),
+    };
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -162,6 +167,74 @@ describe('project screen feature (proj-01 .. proj-04)', () => {
   it('shows an error message from a failed open', () => {
     const { host } = mount({ errorMessage: 'That project is no longer in storage.' });
     expect(findByTestId(host, 'project-screen-error')?.textContent).toContain('no longer');
+  });
+
+  it('opens a confirmation dialog naming the project on Delete, cancels cleanly, and confirms delete', async () => {
+    const onDelete = vi.fn().mockResolvedValue(true);
+    const { host, onOpen, onClose } = mount({ onDelete });
+    act(() => {
+      (findByTestId(host, 'project-delete-p-2') as HTMLElement).click();
+    });
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(findByTestId(host, 'delete-project-dialog')).not.toBeNull();
+    expect(findByTestId(host, 'delete-project-message')?.textContent).toContain('Drone plate');
+
+    act(() => {
+      (findByTestId(host, 'delete-project-cancel') as HTMLElement).click();
+    });
+    expect(findByTestId(host, 'delete-project-dialog')).toBeNull();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    act(() => {
+      (findByTestId(host, 'project-delete-p-2') as HTMLElement).click();
+    });
+    act(() => {
+      findByTestId(host, 'delete-project-dialog')?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+    });
+    expect(findByTestId(host, 'delete-project-dialog')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      (findByTestId(host, 'project-delete-p-2') as HTMLElement).click();
+    });
+    await act(async () => {
+      (findByTestId(host, 'delete-project-confirm') as HTMLElement).click();
+      await Promise.resolve();
+    });
+    expect(onDelete).toHaveBeenCalledWith('p-2');
+    expect(findByTestId(host, 'delete-project-dialog')).toBeNull();
+  });
+
+  it('keeps sample projects protected without a delete button', () => {
+    const { host } = mount({
+      projects: [
+        ...PROJECTS,
+        {
+          id: 'sample-1',
+          name: 'L-Bracket Starter',
+          location: 'Built-in sample',
+          updatedAt: NOW,
+          thumbnailUrl: null,
+          isCurrent: false,
+          isSample: true,
+        },
+      ],
+    });
+    expect(findByTestId(host, 'project-card-sample-1')).not.toBeNull();
+    expect(findByTestId(host, 'project-delete-sample-1')).toBeNull();
+    expect(findByTestId(host, 'project-delete-p-1')).not.toBeNull();
+  });
+
+  it('shows a clean empty state when no saved projects remain and opens New project from it', () => {
+    const { host } = mount({ projects: [], loading: false });
+    expect(findByTestId(host, 'project-grid')).toBeNull();
+    expect(findByTestId(host, 'project-empty-state')).not.toBeNull();
+    act(() => {
+      (findByTestId(host, 'project-empty-new') as HTMLElement).click();
+    });
+    expect(findByTestId(host, 'new-project-dialog')).not.toBeNull();
   });
 });
 

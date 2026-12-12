@@ -22,3 +22,10 @@ export async function runProj04NewDesktopScenario(ctx: FrameScenarioContext): Pr
   await ctx.page.getByTestId('project-new').click();
   await expect(ctx.page.getByTestId('new-project-dialog')).toBeVisible();
 }
+
+/** Reproduces `proj-05-delete-desktop`: the Delete project confirmation over the list. */
+export async function runProj05DeleteDesktopScenario(ctx: FrameScenarioContext): Promise<void> {
+  await openProjectScreen(ctx);
+  await ctx.page.locator('[data-testid^="project-delete-"]').first().click();
+  await expect(ctx.page.getByTestId('delete-project-dialog')).toBeVisible();
+}

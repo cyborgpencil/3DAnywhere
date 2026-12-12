@@ -27,14 +27,20 @@ async function loadThumbnailUrl(
   return url;
 }
 
+export type CollectProjectCardsOptions = {
+  readonly includeUnsavedCurrent?: boolean | undefined;
+};
+
 /**
  * Builds the cards for every stored project, the open project first (it is listed even before its
- * first save), the rest newest first. Picture URLs are appended to `urls` so the caller can revoke them.
+ * first save unless `includeUnsavedCurrent` is false), the rest newest first. Picture URLs are
+ * appended to `urls` so the caller can revoke them.
  */
 export async function collectProjectCards(
   runtime: AppRuntime,
   feature: Pick<ProjectScreenFeatureModule, 'suggestProjectName'>,
   urls: string[],
+  options?: CollectProjectCardsOptions,
 ): Promise<ProjectScreenData> {
   const doc = runtime.store.getDocument();
   const now = Date.now();
@@ -45,16 +51,22 @@ export async function collectProjectCards(
     .filter((entry) => entry.id !== doc.id)
     .sort((a, b) => (b.updatedAt ?? b.lastOpenedAt) - (a.updatedAt ?? a.lastOpenedAt));
   const own = stored.find((entry) => entry.id === doc.id);
-  const current: ProjectIndexEntry = {
-    id: doc.id,
-    name: doc.name,
-    lastOpenedAt: own?.lastOpenedAt ?? now,
-    lastExportedAt: own?.lastExportedAt ?? null,
-    updatedAt: own?.updatedAt ?? now,
-    location: own?.location,
-    thumbnailAt: own?.thumbnailAt ?? null,
-  };
-  const entries = [current, ...rest];
+  const includeUnsavedCurrent = options?.includeUnsavedCurrent ?? true;
+  const entries: readonly ProjectIndexEntry[] =
+    own === undefined && rest.length === 0 && !includeUnsavedCurrent
+      ? []
+      : [
+          {
+            id: doc.id,
+            name: doc.name,
+            lastOpenedAt: own?.lastOpenedAt ?? now,
+            lastExportedAt: own?.lastExportedAt ?? null,
+            updatedAt: own?.updatedAt ?? now,
+            location: own?.location,
+            thumbnailAt: own?.thumbnailAt ?? null,
+          },
+          ...rest,
+        ];
   const projects = await Promise.all(
     entries.map(async (entry): Promise<ProjectCardData> => {
       const isCurrent = entry.id === doc.id;
@@ -65,6 +77,7 @@ export async function collectProjectCards(
         updatedAt: entry.updatedAt ?? entry.lastOpenedAt,
         thumbnailUrl: await loadThumbnailUrl(runtime, entry, urls),
         isCurrent,
+        isSample: false,
       };
     }),
   );

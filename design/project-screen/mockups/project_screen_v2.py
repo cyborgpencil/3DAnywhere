@@ -1,8 +1,8 @@
 # Project Screen frames: inner screen (752 x 835) and desktop (1280 x 720).
 # Usage (from the repo root):
 #   python design/project-screen/mockups/project_screen_v2.py
-#   python design/mockup-kit/render_v2.py design/project-screen/mockups/proj-01-list-inner.html design/project-screen/mockups/proj-02-new-inner.html
-#   python design/mockup-kit/render_v2.py --size 1280x720 --scale 1 design/project-screen/mockups/proj-03-list-desktop.html design/project-screen/mockups/proj-04-new-desktop.html
+#   python design/mockup-kit/render_v2.py --size 752x835 --scale 3 design/project-screen/mockups/proj-01-list-inner.html design/project-screen/mockups/proj-02-new-inner.html design/project-screen/mockups/proj-06-delete-inner.html
+#   python design/mockup-kit/render_v2.py --size 1280x720 --scale 1 design/project-screen/mockups/proj-03-list-desktop.html design/project-screen/mockups/proj-04-new-desktop.html design/project-screen/mockups/proj-05-delete-desktop.html
 # Inner frames are drawn at 752 x 835 CSS px and rendered at 3x by `render_v2.py` (see the inner-screen README).
 # The sample project names, thumbnails, dates and locations are invented for the frames.
 import os
@@ -23,12 +23,15 @@ svg{display:block}
 .sp{flex:1}
 .pri{display:flex;align-items:center;justify-content:center;gap:7px;border:1.5px solid var(--tq);background:var(--tq);color:#0d1f20;font-weight:700;border-radius:10px;font-size:13px}
 .sec{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-weight:600;border-radius:10px;font-size:13px}
+.danger{display:flex;align-items:center;justify-content:center;border:1.5px solid #d33a3a;background:#d33a3a;color:#ffffff;font-weight:700;border-radius:10px;font-size:13px}
 .grid{position:absolute;display:grid}
 .card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .card.cur{border-color:var(--tq);box-shadow:0 0 0 1px var(--tq) inset}
 .thumb{position:relative;background:#17191c;border-bottom:1px solid var(--line)}
 .thumb svg{width:100%;height:100%}
 .badge{position:absolute;left:8px;top:8px;background:#0d1f20e6;border:1px solid var(--tq);color:var(--tq);font-size:10.5px;font-weight:700;border-radius:8px;padding:3px 8px}
+.del{position:absolute;right:8px;top:8px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--line);background:#17191cd6;color:#c4ccd4}
+.del .ico{width:15px;height:15px}
 .info{padding:9px 12px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .name{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .loc{display:flex;align-items:center;gap:5px;color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -40,6 +43,7 @@ svg{display:block}
 .dim{position:absolute;inset:0;background:#0c0e1085}
 .dlg{position:absolute;background:#262a2ef7;border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 52px #000a;display:flex;flex-direction:column;gap:10px;padding:16px}
 .dlg h2{font-size:15px;font-weight:700}
+.dlg .body{font-size:13px;line-height:1.45;color:var(--txt)}
 .field{display:flex;flex-direction:column;gap:5px}
 .field label{font-size:11px;color:var(--dim)}
 .input{border:1.5px solid var(--tq);background:var(--bg);border-radius:10px;padding:0 12px;display:flex;align-items:center;font-size:13.5px;color:var(--txt)}
@@ -56,6 +60,7 @@ ICON = {
     'plus': '<svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     'folder': '<svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
     'device': '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+    'trash': '<svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
 }
 
 BG = '<defs><linearGradient id="bg{n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3036"/><stop offset="1" stop-color="#17191c"/></linearGradient></defs><rect width="320" height="200" fill="url(#bg{n})"/><path d="M0 150 L320 150" stroke="#2c3238" stroke-width="1"/>'
@@ -133,12 +138,14 @@ PROJECTS = [
 ]
 
 
-def card(i, p, w, th):
+def card(i, p, w, th, inner=False):
     name, loc, when, kind, cur = p
     badge = '<div class="badge">Open now</div>' if cur else ''
+    del_style = 'width:44px;height:44px;border-radius:10px' if inner else 'width:28px;height:28px'
+    del_btn = '<div class="del" style="%s" title="Delete %s">%s</div>' % (del_style, name, ICON['trash'])
     return (
         '<div class="card%s" style="width:%dpx">' % (' cur' if cur else '', w)
-        + '<div class="thumb" style="height:%dpx">%s%s</div>' % (th, art(kind, i), badge)
+        + '<div class="thumb" style="height:%dpx">%s%s%s</div>' % (th, art(kind, i), badge, del_btn)
         + '<div class="info"><div class="name">%s</div><div class="loc">%s<span>%s</span></div><div class="when">Edited %s</div></div></div>'
         % (name, ICON['folder'], loc, when)
     )
@@ -159,9 +166,9 @@ def write(name, html):
 
 
 # ---------- inner screen: 752 x 835, crease at x = 376 ----------
-def inner_list(with_dialog):
+def inner_list(with_dialog, delete_confirm=False):
     cw, th = 344, 215
-    cells = [card(i, p, cw, th) for i, p in enumerate(PROJECTS[:5])] + [newtile(cw, 80)]
+    cells = [card(i, p, cw, th, inner=True) for i, p in enumerate(PROJECTS[:5])] + [newtile(cw, 80)]
     # left column x 16..360, right column x 392..736: every card sits wholly in one half, 16 px from the crease
     body = '<div class="crease"></div>'
     body += (
@@ -183,13 +190,23 @@ def inner_list(with_dialog):
             '<div class="acts"><div class="sec" style="min-height:44px">Cancel</div><div class="pri" style="min-height:44px">Create</div></div></div>'
         )
         body += '<div class="note" style="left:392px;top:90px"><b>1</b>The dialog stays in the left half of the fold; the keyboard opens below it.</div>'
+    elif delete_confirm:
+        body += '<div class="dim"></div>'
+        body += (
+            '<div class="dlg" style="left:16px;top:84px;width:344px">'
+            '<h2>Delete project?</h2>'
+            '<div class="body">Permanently delete &ldquo;Drone plate&rdquo; from this device?</div>'
+            '<div class="hint">This cannot be undone. Export .3da first to keep a copy.</div>'
+            '<div class="acts"><div class="sec" style="min-height:44px">Cancel</div><div class="danger" style="min-height:44px">Delete</div></div></div>'
+        )
+        body += '<div class="note" style="left:392px;top:90px"><b>1</b>44 px trash icon on each card; confirmation names the project and stays left of the crease.</div>'
     return page(752, 835, body)
 
 
 # ---------- desktop: 1280 x 720 ----------
-def desktop_list(with_dialog):
+def desktop_list(with_dialog, delete_confirm=False):
     cw, th = 289, 181
-    cells = [card(i, p, cw, th) for i, p in enumerate(PROJECTS)] + [newtile(cw, 262)]
+    cells = [card(i, p, cw, th, inner=False) for i, p in enumerate(PROJECTS)] + [newtile(cw, 262)]
     body = (
         '<div class="hd" style="padding:16px 32px">'
         '<div class="back" style="min-height:32px;padding:0 12px 0 8px">%s<span>Back<small> &middot; Wall bracket</small></span></div>'
@@ -207,6 +224,15 @@ def desktop_list(with_dialog):
             '<div class="hint">Saved to Browser storage / projects. Opens as a blank Sketch project. Enter creates, Esc cancels.</div>'
             '<div class="acts" style="justify-content:flex-end"><div class="sec" style="min-height:32px;flex:none;padding:0 16px">Cancel</div><div class="pri" style="min-height:32px;flex:none;padding:0 20px">Create</div></div></div>'
         )
+    elif delete_confirm:
+        body += '<div class="dim"></div>'
+        body += (
+            '<div class="dlg" style="left:430px;top:210px;width:420px">'
+            '<h2>Delete project?</h2>'
+            '<div class="body">Permanently delete &ldquo;Drone plate&rdquo; from this device?</div>'
+            '<div class="hint">This cannot be undone. Export .3da first to keep a copy.</div>'
+            '<div class="acts" style="justify-content:flex-end"><div class="sec" style="min-height:32px;flex:none;padding:0 16px">Cancel</div><div class="danger" style="min-height:32px;flex:none;padding:0 20px">Delete</div></div></div>'
+        )
     return page(1280, 720, body)
 
 
@@ -214,3 +240,5 @@ write('proj-01-list-inner', inner_list(False))
 write('proj-02-new-inner', inner_list(True))
 write('proj-03-list-desktop', desktop_list(False))
 write('proj-04-new-desktop', desktop_list(True))
+write('proj-05-delete-desktop', desktop_list(False, delete_confirm=True))
+write('proj-06-delete-inner', inner_list(False, delete_confirm=True))

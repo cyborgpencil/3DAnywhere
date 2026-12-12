@@ -1,5 +1,10 @@
 import type { ReactElement } from 'react';
-import { formatEditedLabel, formatProjectLocation } from './projectScreenFormat';
+import { UiIcon } from '@3da/ui';
+import {
+  formatEditedLabel,
+  formatProjectLocation,
+  isProjectDeletable,
+} from './projectScreenFormat';
 
 export type ProjectCardData = {
   readonly id: string;
@@ -10,6 +15,9 @@ export type ProjectCardData = {
   /** An object URL or data URL of the thumbnail, or null for the placeholder. */
   readonly thumbnailUrl: string | null;
   readonly isCurrent: boolean;
+  /** Built-in sample/starter projects cannot be deleted. */
+  readonly isSample?: boolean | undefined;
+  readonly deletable?: boolean | undefined;
 };
 
 function PlaceholderThumb(): ReactElement {
@@ -33,10 +41,13 @@ function PlaceholderThumb(): ReactElement {
 export function ProjectCard(props: {
   readonly project: ProjectCardData;
   readonly now: number;
+  readonly busy?: boolean | undefined;
   readonly onOpen: (id: string) => void;
+  readonly onRequestDelete?: ((project: ProjectCardData) => void) | undefined;
 }): ReactElement {
   const { project } = props;
   const location = formatProjectLocation(project.location);
+  const canDelete = Boolean(props.onRequestDelete) && isProjectDeletable(project);
   return (
     <li className="proj-grid__cell">
       <button
@@ -62,7 +73,11 @@ export function ProjectCard(props: {
           ) : (
             <PlaceholderThumb />
           )}
-          {project.isCurrent ? <span className="proj-card__badge">Open now</span> : null}
+          {project.isCurrent ? (
+            <span className="proj-card__badge">Open now</span>
+          ) : project.isSample ? (
+            <span className="proj-card__badge proj-card__badge--sample">Sample</span>
+          ) : null}
         </span>
         <span className="proj-card__info">
           <span className="proj-card__name" data-testid={`project-name-${project.id}`}>
@@ -80,6 +95,21 @@ export function ProjectCard(props: {
           </span>
         </span>
       </button>
+      {canDelete ? (
+        <button
+          type="button"
+          className="proj-card__delete"
+          data-testid={`project-delete-${project.id}`}
+          data-tooltip={`Delete ${project.name}`}
+          aria-label={`Delete ${project.name}`}
+          disabled={props.busy}
+          onClick={() => {
+            props.onRequestDelete?.(project);
+          }}
+        >
+          <UiIcon name="trash" size={16} />
+        </button>
+      ) : null}
     </li>
   );
 }
