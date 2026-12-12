@@ -129,6 +129,35 @@ function buildMoveToMenuActions(
   }));
 }
 
+function buildSyntheticComboMenuActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+  visibilityAction: OutlinerMenuAction,
+): readonly OutlinerMenuAction[] {
+  return [
+    visibilityAction,
+    {
+      key: 'show-all',
+      label: 'Show all',
+      testId: `outliner-menu-show-all-${row.id}`,
+      run: () => {
+        panel.onShowAll();
+      },
+    },
+    {
+      key: 'delete',
+      label: 'Delete',
+      testId: `outliner-delete-${row.id}`,
+      disabled: !row.canDelete,
+      danger: true,
+      tooltip: !row.canDelete ? 'Delete the parent parametric object instead' : 'Delete',
+      run: () => {
+        panel.onDelete(row.id);
+      },
+    },
+  ];
+}
+
 /** Builds all Outliner row context-menu actions in display order. */
 export function buildRowMenuActions(
   row: OutlinerRow,
@@ -144,6 +173,9 @@ export function buildRowMenuActions(
   };
   if (row.menuActions) {
     return [visibilityAction, ...row.menuActions];
+  }
+  if (row.kind === 'parametric' || row.booleanFeatureId || row.id.startsWith('param-body:')) {
+    return buildSyntheticComboMenuActions(row, panel, visibilityAction);
   }
   const canLock = row.kind !== 'assembly' && row.role !== 'images' && row.kind !== 'image';
   const lockAction: OutlinerMenuAction = {

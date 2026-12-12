@@ -10,7 +10,11 @@ import type {
 import type { OpenMenuKind } from '@3da/ui';
 import { collectVisibleConstructionVisuals } from './construct/constructHelpers';
 import type { useConstructSession } from './construct/useConstructSession';
-import { findSolidForOutlinerBody } from './outliner/outlinerSelectionSync';
+import {
+  findSolidForOutlinerBody,
+  findSolidsForOutlinerRow,
+} from './outliner/outlinerSelectionSync';
+import { parseBoolGroupRowId, resolveBooleanCombos } from '../../features/3d-view/src/outliner';
 import { sketchSelectionRef } from './model/partSketchInput';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
@@ -136,6 +140,26 @@ export function outlinerWorkspaceCallbacks(
       const solid = findSolidForOutlinerBody(rt.doc, modelUi.solids, bodyId);
       if (!solid) return false;
       modelUi.setSelectedSolids(() => [{ kind: 'body', handleId: solid.handleId }]);
+      runtime.pickState.clearPicked();
+      return true;
+    },
+    onViewportSelectRow: (rowId: NodeId) => {
+      const boolFeatId = parseBoolGroupRowId(rowId);
+      if (modelUi.booleanSession.open && boolFeatId !== null) {
+        for (const node of Object.values(rt.doc.nodes)) {
+          if (node.kind !== 'component') continue;
+          const combo = resolveBooleanCombos(rt.doc, node.id).find(
+            (c) => c.featureId === boolFeatId,
+          );
+          if (combo) {
+            modelUi.booleanSession.pickBody(combo.targetFeatureId);
+            return true;
+          }
+        }
+      }
+      const solids = findSolidsForOutlinerRow(rt.doc, modelUi.solids, rowId);
+      if (solids.length === 0) return false;
+      modelUi.setSelectedSolids(() => solids.map((s) => ({ kind: 'body', handleId: s.handleId })));
       runtime.pickState.clearPicked();
       return true;
     },

@@ -1,5 +1,20 @@
-import { isContainerNode, type DocumentNode, type NodeId, type ProjectDocument } from '@3da/core';
+import {
+  isContainerNode,
+  type BodyNode,
+  type DocumentNode,
+  type NodeId,
+  type ParametricObjectInstance,
+  type ProjectDocument,
+} from '@3da/core';
 import { modeViewTag, type ModeView, type ModeViewTag } from './modeView';
+import {
+  collectParametricOwnedNodeIds,
+  paramGroupRowId,
+  resolveBooleanCombos,
+  resolveParametricBodySlots,
+  type BooleanComboGroup,
+  type OutlinerSolidRef,
+} from './parametricTree';
 import { isNodeShown, isParentHidden, isSketchConsumed } from './visibility';
 
 export type OutlinerConstraintRow = {
@@ -12,7 +27,7 @@ export type OutlinerFilter = 'all' | 'bodies' | 'sketches' | 'construct' | 'hidd
 export type OutlinerRow = {
   readonly id: NodeId;
   readonly name: string;
-  readonly kind: DocumentNode['kind'];
+  readonly kind: DocumentNode['kind'] | 'parametric';
   readonly role?: 'images' | undefined;
   readonly depth: number;
   readonly visible: boolean;
@@ -22,6 +37,10 @@ export type OutlinerRow = {
   readonly parentId: NodeId | null;
   readonly hasChildren: boolean;
   readonly collapsed: boolean;
+  readonly isCombo?: boolean | undefined;
+  readonly parametricInstanceId?: NodeId | undefined;
+  readonly booleanFeatureId?: NodeId | undefined;
+  readonly sourceFeatureId?: NodeId | undefined;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
   readonly canDuplicate: boolean;
@@ -71,7 +90,7 @@ function matchesFilter(row: OutlinerRow, filter: OutlinerFilter): boolean {
     case 'all':
       return true;
     case 'bodies':
-      return row.kind === 'body';
+      return row.kind === 'body' || row.kind === 'parametric';
     case 'sketches':
       return row.kind === 'sketch';
     case 'construct':
@@ -151,68 +170,230 @@ export function listMoveTargetContainers(
   return targets;
 }
 
-function walkRows(
-  doc: ProjectDocument,
-  parentId: NodeId,
+type WalkContext = {
+  readonly doc: ProjectDocument;
+  readonly view: ModeView | undefined;
+  readonly autoExpand: boolean;
+  readonly collapsedIds: ReadonlySet<NodeId> | undefined;
+  readonly solids: readonly OutlinerSolidRef[] | undefined;
+  readonly paramOwnedIds: ReadonlySet<NodeId>;
+};
+
+function buildDocumentNodeRow(
+  ctx: WalkContext,
+  node: DocumentNode,
+  depth: number,
+  parentIdOverride: NodeId | null,
+  idx: number,
+  siblingCount: number,
+  allowReorder: boolean,
+): OutlinerRow {
+  const { doc, view, autoExpand, collapsedIds } = ctx;
+  const isImagesFolder = node.kind === 'folder' && node.role === 'images';
+  const isImage = node.kind === 'image';
+  const hiddenByParent = isParentHidden(doc, node.id);
+  const visible = isNodeShown(doc, node.id);
+  const statusTag = hiddenByParent
+    ? { text: 'overridden', tone: 'muted' as const }
+    : node.kind === 'sketch' && !node.visible && isSketchConsumed(doc, node.id)
+      ? { text: 'used · hidden', tone: 'muted' as const }
+      : (scanStatusTag(node) ?? planeStatusTag(doc, node));
+  const canReparent =
+    allowReorder && !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
+  const canReorder =
+    allowReorder && !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
+  const hasChildren = isContainerNode(node) && node.childIds.length > 0;
+  const collapsed = hasChildren && !autoExpand && Boolean(collapsedIds?.has(node.id));
+  return {
+    id: node.id,
+    name: node.name,
+    kind: node.kind,
+    ...(isImagesFolder ? { role: 'images' as const } : {}),
+    depth,
+    visible,
+    ownVisible: node.visible,
+    hiddenByParent,
+    locked: node.locked,
+    parentId: parentIdOverride,
+    hasChildren,
+    collapsed,
+    canMoveUp: canReorder && idx > 0,
+    canMoveDown: canReorder && idx < siblingCount - 1,
+    canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked && !isImagesFolder,
+    canDelete: allowReorder && canDeleteNode(doc, node),
+    canReparent,
+    ...(node.kind === 'component' ? { isActiveComponent: node.id === doc.activeComponentId } : {}),
+    ...(node.kind === 'body' && node.sourceFeatureId
+      ? { sourceFeatureId: node.sourceFeatureId }
+      : {}),
+    ...(canReparent ? { moveTargets: listMoveTargetContainers(doc, node) } : {}),
+    constraints: constraintRows(node),
+    ...(statusTag ? { statusTag } : {}),
+    modeTag: modeViewTag(doc, node.id, view),
+  };
+}
+
+function appendParametricGroupRows(
+  ctx: WalkContext,
+  inst: ParametricObjectInstance,
   depth: number,
   rows: OutlinerRow[],
-  view: ModeView | undefined,
-  autoExpand: boolean,
-  collapsedIds?: ReadonlySet<NodeId>,
 ): void {
+  const { doc, autoExpand, collapsedIds, solids } = ctx;
+  const slots = resolveParametricBodySlots(doc, inst, solids);
+  const groupId = paramGroupRowId(inst.id);
+  const childSketches = inst.ownedSketchIds
+    .map((sid) => doc.nodes[sid])
+    .filter((n): n is DocumentNode => Boolean(n));
+  const childPlanes = inst.ownedPlaneIds
+    .map((pid) => doc.nodes[pid])
+    .filter((n): n is DocumentNode => Boolean(n));
+  const hasChildren = slots.length > 0 || childSketches.length > 0 || childPlanes.length > 0;
+  const collapsed = hasChildren && !autoExpand && Boolean(collapsedIds?.has(groupId));
+  const compShown = isNodeShown(doc, inst.componentId);
+  const bodyLabel = slots.length === 1 ? '1 body' : `${String(slots.length)} bodies`;
+
+  rows.push({
+    id: groupId,
+    name: inst.name,
+    kind: 'parametric',
+    depth,
+    visible: compShown,
+    ownVisible: true,
+    hiddenByParent: !compShown,
+    locked: false,
+    parentId: inst.componentId,
+    hasChildren,
+    collapsed,
+    isCombo: true,
+    parametricInstanceId: inst.id,
+    canMoveUp: false,
+    canMoveDown: false,
+    canDuplicate: false,
+    canDelete: true,
+    canReparent: false,
+    constraints: [],
+    ...(slots.length > 0 ? { statusTag: { text: bodyLabel, tone: 'muted' as const } } : {}),
+    modeTag: null,
+  });
+
+  if (collapsed) return;
+
+  for (const slot of slots) {
+    const realBody = slot.bodyNodeId ? doc.nodes[slot.bodyNodeId] : undefined;
+    const bodyShown = realBody ? isNodeShown(doc, realBody.id) : compShown;
+    rows.push({
+      id: slot.rowId,
+      name: slot.name,
+      kind: 'body',
+      depth: depth + 1,
+      visible: bodyShown,
+      ownVisible: realBody ? realBody.visible : true,
+      hiddenByParent: !compShown,
+      locked: realBody ? realBody.locked : false,
+      parentId: groupId,
+      hasChildren: false,
+      collapsed: false,
+      parametricInstanceId: inst.id,
+      sourceFeatureId: slot.currentFeatureId,
+      canMoveUp: false,
+      canMoveDown: false,
+      canDuplicate: false,
+      canDelete: false,
+      canReparent: false,
+      constraints: [],
+      modeTag: realBody ? modeViewTag(doc, realBody.id, ctx.view) : null,
+    });
+  }
+  for (const sk of childSketches) {
+    rows.push(buildDocumentNodeRow(ctx, sk, depth + 1, groupId, 0, 1, false));
+  }
+  for (const pl of childPlanes) {
+    rows.push(buildDocumentNodeRow(ctx, pl, depth + 1, groupId, 0, 1, false));
+  }
+}
+
+function appendBooleanComboRows(
+  ctx: WalkContext,
+  combo: BooleanComboGroup,
+  depth: number,
+  rows: OutlinerRow[],
+): void {
+  const { doc, autoExpand, collapsedIds } = ctx;
+  const childNodes = combo.childBodyNodeIds
+    .map((id) => doc.nodes[id])
+    .filter((n): n is BodyNode => n?.kind === 'body');
+  if (childNodes.length === 0) return;
+  const targetNode = childNodes[0];
+  const hasChildren = childNodes.length > 0;
+  const collapsed = hasChildren && !autoExpand && Boolean(collapsedIds?.has(combo.rowId));
+  const visible = targetNode
+    ? isNodeShown(doc, targetNode.id)
+    : isNodeShown(doc, combo.componentId);
+  rows.push({
+    id: combo.rowId,
+    name: combo.name,
+    kind: 'body',
+    depth,
+    visible,
+    ownVisible: targetNode ? targetNode.visible : true,
+    hiddenByParent: !isNodeShown(doc, combo.componentId),
+    locked: false,
+    parentId: combo.componentId,
+    hasChildren,
+    collapsed,
+    isCombo: true,
+    booleanFeatureId: combo.featureId,
+    sourceFeatureId: combo.targetFeatureId,
+    canMoveUp: false,
+    canMoveDown: false,
+    canDuplicate: false,
+    canDelete: true,
+    canReparent: false,
+    constraints: [],
+    statusTag: { text: combo.operation, tone: 'muted' },
+    modeTag: targetNode ? modeViewTag(doc, targetNode.id, ctx.view) : null,
+  });
+  if (collapsed) return;
+  for (const child of childNodes) {
+    rows.push(buildDocumentNodeRow(ctx, child, depth + 1, combo.rowId, 0, 1, false));
+  }
+}
+
+function walkRows(ctx: WalkContext, parentId: NodeId, depth: number, rows: OutlinerRow[]): void {
+  const { doc, paramOwnedIds } = ctx;
   const parent = doc.nodes[parentId];
   if (!parent || !isContainerNode(parent)) {
     return;
   }
+  const boolCombos = parent.kind === 'component' ? resolveBooleanCombos(doc, parent.id) : [];
+  const boolOwnedIds = new Set<NodeId>();
+  for (const combo of boolCombos) {
+    for (const bid of combo.childBodyNodeIds) boolOwnedIds.add(bid);
+  }
+
   const siblingCount = parent.childIds.length;
   for (let idx = 0; idx < siblingCount; idx++) {
     const childId = parent.childIds[idx];
     if (childId === undefined) continue;
+    if (paramOwnedIds.has(childId) || boolOwnedIds.has(childId)) continue;
     const node = doc.nodes[childId];
-    if (!node) {
-      continue;
+    if (!node) continue;
+    const row = buildDocumentNodeRow(ctx, node, depth, node.parentId, idx, siblingCount, true);
+    rows.push(row);
+    if (isContainerNode(node) && !row.collapsed) {
+      walkRows(ctx, node.id, depth + 1, rows);
     }
-    const isImagesFolder = node.kind === 'folder' && node.role === 'images';
-    const isImage = node.kind === 'image';
-    const hiddenByParent = isParentHidden(doc, node.id);
-    const visible = isNodeShown(doc, node.id);
-    const statusTag = hiddenByParent
-      ? { text: 'overridden', tone: 'muted' as const }
-      : node.kind === 'sketch' && !node.visible && isSketchConsumed(doc, node.id)
-        ? { text: 'used · hidden', tone: 'muted' as const }
-        : (scanStatusTag(node) ?? planeStatusTag(doc, node));
-    const canReparent = !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
-    const canReorder = !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
-    const hasChildren = isContainerNode(node) && node.childIds.length > 0;
-    const collapsed = hasChildren && !autoExpand && Boolean(collapsedIds?.has(node.id));
-    rows.push({
-      id: node.id,
-      name: node.name,
-      kind: node.kind,
-      ...(isImagesFolder ? { role: 'images' as const } : {}),
-      depth,
-      visible,
-      ownVisible: node.visible,
-      hiddenByParent,
-      locked: node.locked,
-      parentId: node.parentId,
-      hasChildren,
-      collapsed,
-      canMoveUp: canReorder && idx > 0,
-      canMoveDown: canReorder && idx < siblingCount - 1,
-      canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked && !isImagesFolder,
-      canDelete: canDeleteNode(doc, node),
-      canReparent,
-      ...(node.kind === 'component'
-        ? { isActiveComponent: node.id === doc.activeComponentId }
-        : {}),
-      ...(canReparent ? { moveTargets: listMoveTargetContainers(doc, node) } : {}),
-      constraints: constraintRows(node),
-      ...(statusTag ? { statusTag } : {}),
-      modeTag: modeViewTag(doc, node.id, view),
-    });
-    if (isContainerNode(node) && !collapsed) {
-      walkRows(doc, node.id, depth + 1, rows, view, autoExpand, collapsedIds);
+  }
+
+  if (parent.kind === 'component') {
+    for (const inst of doc.parametricObjects ?? []) {
+      if (inst.componentId === parent.id) {
+        appendParametricGroupRows(ctx, inst, depth, rows);
+      }
+    }
+    for (const combo of boolCombos) {
+      appendBooleanComboRows(ctx, combo, depth, rows);
     }
   }
 }
@@ -224,10 +405,19 @@ export function buildOutlinerRows(
   view?: ModeView,
   filter: OutlinerFilter = 'all',
   collapsedIds?: ReadonlySet<NodeId>,
+  solids?: readonly OutlinerSolidRef[],
 ): readonly OutlinerRow[] {
   const query = search.trim().toLowerCase();
   const autoExpand = query.length > 0 || filter !== 'all';
   const rows: OutlinerRow[] = [];
+  const ctx: WalkContext = {
+    doc,
+    view,
+    autoExpand,
+    collapsedIds,
+    solids,
+    paramOwnedIds: collectParametricOwnedNodeIds(doc),
+  };
   const root = doc.nodes[doc.rootAssemblyId];
   if (root) {
     const hasChildren = isContainerNode(root) && root.childIds.length > 0;
@@ -253,7 +443,7 @@ export function buildOutlinerRows(
       modeTag: null,
     });
     if (!collapsed) {
-      walkRows(doc, root.id, 1, rows, view, autoExpand, collapsedIds);
+      walkRows(ctx, root.id, 1, rows);
     }
   }
   if (!autoExpand) {

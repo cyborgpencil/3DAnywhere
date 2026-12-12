@@ -130,6 +130,16 @@ function RowLockOrFolder({
       </span>
     );
   }
+  if (row.kind === 'parametric') {
+    return (
+      <span className="outliner-row__folder-icon" aria-hidden="true">
+        <UiIcon name="pattern" size={13} />
+      </span>
+    );
+  }
+  if (row.booleanFeatureId || row.id.startsWith('param-body:')) {
+    return <span className="outliner-row__folder-icon" aria-hidden="true" />;
+  }
   return (
     <button
       type="button"
@@ -373,6 +383,8 @@ export function OutlinerRowView(props: {
         style={{ '--row-depth': row.depth } as Record<string, string | number>}
         data-testid={`outliner-row-${row.id}`}
         data-kind={row.kind}
+        data-collapsible={row.hasChildren ? 'true' : 'false'}
+        data-collapsed={row.collapsed ? 'true' : 'false'}
         data-selected={selected ? 'true' : 'false'}
         data-viewport-selected={viewportSelected ? 'true' : 'false'}
         aria-selected={selected}
@@ -398,9 +410,9 @@ export function OutlinerRowView(props: {
         <span className="outliner-row__handle" aria-hidden="true">
           ⋮⋮
         </span>
-        <RowCaret row={row} panel={panel} />
         <RowVisibilityButton row={row} panel={panel} />
         <RowLockOrFolder row={row} panel={panel} />
+        <RowCaret row={row} panel={panel} />
         <RowExtraVisual row={row} />
         {viewportSelected ? (
           <span

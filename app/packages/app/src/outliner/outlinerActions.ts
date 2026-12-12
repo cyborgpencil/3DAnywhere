@@ -2,6 +2,7 @@ import {
   ensureImagesFolderCommand,
   isContainerNode,
   removeFeatureCommand,
+  removeParametricObjectCommand,
   reorderChildNodeCommand,
   updateSplitFeatureCommand,
   type Command,
@@ -18,9 +19,12 @@ import {
   duplicateNodeCommand,
   isolateNode,
   moveNode,
+  parseBoolGroupRowId,
+  parseParamGroupRowId,
   removeNodeCommand,
   renameNodeCommand,
   reparentNodeCommand,
+  resolveBooleanCombos,
   setActiveComponentCommand,
   setNodeLockedCommand,
   setNodeVisibilityCommand,
@@ -106,9 +110,25 @@ function hasSiblingSplitBody(
   return false;
 }
 
-/** Deletes an Outliner node and syncs removed body features (including Split halves) in one undoable batch. */
+/** Deletes an Outliner node (or parametric/boolean combo) and syncs removed features in one undoable batch. */
 export function deleteOutlinerNode(runtime: AppRuntime, id: NodeId): void {
   const doc = runtime.store.getDocument();
+  const paramId = parseParamGroupRowId(id);
+  if (paramId !== null) {
+    runtime.store.dispatch(removeParametricObjectCommand(paramId, true));
+    return;
+  }
+  const boolFeatId = parseBoolGroupRowId(id);
+  if (boolFeatId !== null) {
+    const owner = Object.values(doc.nodes).find(
+      (node): node is ComponentNode =>
+        node.kind === 'component' && node.features.some((f) => f.id === boolFeatId),
+    );
+    if (owner) {
+      runtime.store.dispatch(removeFeatureCommand(owner.id, boolFeatId));
+    }
+    return;
+  }
   const subtree = collectSubtreeIds(doc, id);
   const survivingComps = Object.values(doc.nodes).filter(
     (node): node is ComponentNode => node.kind === 'component' && !subtree.has(node.id),
@@ -270,6 +290,47 @@ function buildNodeEditActions(state: OutlinerActionState) {
   };
 }
 
+function toggleOutlinerVisibility(runtime: AppRuntime, id: NodeId): void {
+  if (id === SYNTHETIC_IMAGES_FOLDER_ID) {
+    runtime.store.dispatch(ensureImagesFolderCommand(runtime.nextId(), { visible: false }));
+    return;
+  }
+  const doc = runtime.store.getDocument();
+  const paramId = parseParamGroupRowId(id);
+  if (paramId !== null) {
+    const inst = (doc.parametricObjects ?? []).find((item) => item.id === paramId);
+    if (!inst) return;
+    const ownedFeat = new Set(inst.ownedFeatureIds);
+    const bodyIds = Object.values(doc.nodes)
+      .filter((n) => n.kind === 'body' && n.sourceFeatureId && ownedFeat.has(n.sourceFeatureId))
+      .map((n) => n.id);
+    const targetIds = bodyIds.length > 0 ? bodyIds : [inst.componentId];
+    const anyVisible = targetIds.some((tid) => doc.nodes[tid]?.visible);
+    runtime.store.dispatchBatch(
+      anyVisible ? `Hide ${inst.name}` : `Show ${inst.name}`,
+      targetIds.map((tid) => setNodeVisibilityCommand(tid, !anyVisible)),
+    );
+    return;
+  }
+  const boolFeatId = parseBoolGroupRowId(id);
+  if (boolFeatId !== null) {
+    for (const node of Object.values(doc.nodes)) {
+      if (node.kind !== 'component') continue;
+      const combo = resolveBooleanCombos(doc, node.id).find((c) => c.featureId === boolFeatId);
+      if (combo?.childBodyNodeIds[0]) {
+        toggleFlag(runtime, combo.childBodyNodeIds[0], 'visible', (nodeId, value) => {
+          runtime.store.dispatch(setNodeVisibilityCommand(nodeId, value));
+        });
+        return;
+      }
+    }
+    return;
+  }
+  toggleFlag(runtime, id, 'visible', (nodeId, value) => {
+    runtime.store.dispatch(setNodeVisibilityCommand(nodeId, value));
+  });
+}
+
 /** Builds OutlinerPanel callbacks from session state and the document store. */
 export function buildOutlinerActions(state: OutlinerActionState): OutlinerActions {
   const { runtime } = state;
@@ -280,13 +341,7 @@ export function buildOutlinerActions(state: OutlinerActionState): OutlinerAction
       state.selectNode(runtime, id);
     },
     onToggleVisible: (id) => {
-      if (id === SYNTHETIC_IMAGES_FOLDER_ID) {
-        runtime.store.dispatch(ensureImagesFolderCommand(runtime.nextId(), { visible: false }));
-        return;
-      }
-      toggleFlag(runtime, id, 'visible', (nodeId, value) => {
-        runtime.store.dispatch(setNodeVisibilityCommand(nodeId, value));
-      });
+      toggleOutlinerVisibility(runtime, id);
     },
     onToggleLock: (id) => {
       toggleFlag(runtime, id, 'locked', (nodeId, value) => {

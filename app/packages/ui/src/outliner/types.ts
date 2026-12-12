@@ -25,6 +25,7 @@ export type OutlinerRow = {
     | 'component'
     | 'folder'
     | 'body'
+    | 'parametric'
     | 'sketch'
     | 'plane'
     | 'axis'
@@ -40,6 +41,10 @@ export type OutlinerRow = {
   readonly parentId: NodeId | null;
   readonly hasChildren?: boolean | undefined;
   readonly collapsed?: boolean | undefined;
+  readonly isCombo?: boolean | undefined;
+  readonly parametricInstanceId?: NodeId | undefined;
+  readonly booleanFeatureId?: NodeId | undefined;
+  readonly sourceFeatureId?: NodeId | undefined;
   readonly canMoveUp?: boolean | undefined;
   readonly canMoveDown?: boolean | undefined;
   readonly canDuplicate: boolean;

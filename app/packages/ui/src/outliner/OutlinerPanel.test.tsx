@@ -319,4 +319,86 @@ describe('OutlinerPanel options & menu', () => {
       'false',
     );
   });
+
+  it('places collapse chevron directly to the left of the name, aligns non-collapsible rows, and marks parametric active selection', () => {
+    const onSelect = vi.fn();
+    const onToggleCollapse = vi.fn();
+    const paramRow: OutlinerRow = {
+      id: 'param:inst-1',
+      name: 'Parametric Enclosure',
+      kind: 'parametric',
+      depth: 1,
+      visible: true,
+      ownVisible: true,
+      hiddenByParent: false,
+      locked: false,
+      parentId: 'comp-1',
+      hasChildren: true,
+      collapsed: true,
+      isCombo: true,
+      parametricInstanceId: 'inst-1',
+      canMoveUp: false,
+      canMoveDown: false,
+      canDuplicate: false,
+      canDelete: true,
+      canReparent: false,
+      constraints: [],
+      statusTag: { text: '9 bodies', tone: 'muted' },
+    };
+    const baseLeaf = SAMPLE_ROWS[1];
+    if (!baseLeaf) throw new Error('Expected sample leaf row');
+    const leafRow: OutlinerRow = { ...baseLeaf, depth: 1 };
+    const props = makeProps({
+      rows: [paramRow, leafRow],
+      selectedId: 'param:inst-1',
+      selectedIds: new Set(['param:inst-1']),
+      viewportSelectedIds: new Set(['param:inst-1']),
+      onSelect,
+      onToggleCollapse,
+    });
+    renderPanel(props);
+
+    const rowEl = findByTestId(document.body, 'outliner-row-param:inst-1');
+    expect(rowEl?.getAttribute('data-selected')).toBe('true');
+    expect(rowEl?.getAttribute('data-viewport-selected')).toBe('true');
+    expect(rowEl?.getAttribute('data-collapsed')).toBe('true');
+    expect(rowEl?.classList.contains('is-selected')).toBe(true);
+    expect(findByTestId(document.body, 'outliner-selection-count')?.textContent).toBe('1 selected');
+
+    // Verify DOM order inside row: visibility -> icon/lock -> caret -> dot -> name.
+    const children = Array.from(rowEl?.children ?? []);
+    const visIdx = children.findIndex(
+      (c) => c.getAttribute('data-testid') === 'outliner-vis-param:inst-1',
+    );
+    const caretIdx = children.findIndex(
+      (c) => c.getAttribute('data-testid') === 'outliner-toggle-param:inst-1',
+    );
+    const nameIdx = children.findIndex(
+      (c) => c.getAttribute('data-testid') === 'outliner-name-param:inst-1',
+    );
+    expect(visIdx).toBeGreaterThanOrEqual(0);
+    expect(caretIdx).toBeGreaterThan(visIdx);
+    expect(nameIdx).toBeGreaterThan(caretIdx);
+
+    // Non-collapsible row keeps a matching empty caret placeholder directly left of name.
+    const leafEl = findByTestId(document.body, `outliner-row-${leafRow.id}`);
+    const leafChildren = Array.from(leafEl?.children ?? []);
+    const emptyCaretIdx = leafChildren.findIndex((c) =>
+      c.classList.contains('outliner-row__caret--empty'),
+    );
+    const leafNameIdx = leafChildren.findIndex(
+      (c) => c.getAttribute('data-testid') === `outliner-name-${leafRow.id}`,
+    );
+    expect(emptyCaretIdx).toBeGreaterThan(0);
+    expect(leafNameIdx).toBeGreaterThan(emptyCaretIdx);
+
+    // Clicking chevron toggles collapse without triggering row selection.
+    const caretBtn = findByTestId(document.body, 'outliner-toggle-param:inst-1');
+    expect(caretBtn?.textContent).toBe('▸');
+    act(() => {
+      caretBtn?.click();
+    });
+    expect(onToggleCollapse).toHaveBeenCalledWith('param:inst-1');
+    expect(onSelect).not.toHaveBeenCalled();
+  });
 });

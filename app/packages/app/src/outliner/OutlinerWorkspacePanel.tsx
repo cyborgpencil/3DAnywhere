@@ -7,6 +7,7 @@ import {
   type ReactElement,
 } from 'react';
 import { isFeatureEnabled, removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
+import type { WorldSolidMesh } from '@3da/render';
 import { OutlinerPanel, getFoldCreaseZone, type OutlinerRow } from '@3da/ui';
 import {
   addComponent,
@@ -36,6 +37,7 @@ import { buildOutlinerActions } from './outlinerActions';
 export type OutlinerWorkspacePanelProps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
+  readonly viewportSolids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedId: NodeId | null;
   readonly selectedIds?: ReadonlySet<NodeId> | undefined;
   readonly viewportSelectedIds?: ReadonlySet<NodeId> | undefined;
@@ -52,6 +54,7 @@ export type OutlinerWorkspacePanelProps = {
   readonly renameValue: string;
   readonly onBodyPick?: ((featureId: NodeId) => void) | undefined;
   readonly onViewportSelectBody?: ((bodyId: NodeId) => boolean) | undefined;
+  readonly onViewportSelectRow?: ((rowId: NodeId) => boolean) | undefined;
   readonly onClearViewportSelection?: (() => void) | undefined;
   readonly onEditSketch?: ((sketchId: NodeId) => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
@@ -79,6 +82,7 @@ function selectNode(
   nodeId: NodeId,
   onBodyPick?: (featureId: NodeId) => void,
   onViewportSelectBody?: (bodyId: NodeId) => boolean,
+  onViewportSelectRow?: (rowId: NodeId) => boolean,
   onClearViewportSelection?: () => void,
   onSketchPick?: (sketchId: NodeId) => boolean,
 ): void {
@@ -102,6 +106,7 @@ function selectNode(
     runtime.setLockedFace(null);
     return;
   }
+  if (onViewportSelectRow?.(nodeId)) return;
   onClearViewportSelection?.();
 }
 
@@ -199,6 +204,7 @@ function buildWorkspaceOutlinerActions(
         id,
         props.onBodyPick,
         props.onViewportSelectBody,
+        props.onViewportSelectRow,
         props.onClearViewportSelection,
         props.onSketchPick,
       );
@@ -286,8 +292,9 @@ function useOutlinerRows(
         modeView,
         props.filter,
         props.collapsedIds,
+        props.viewportSolids,
       ) as readonly OutlinerRow[],
-    [props.doc, props.search, modeView, props.filter, props.collapsedIds],
+    [props.doc, props.search, modeView, props.filter, props.collapsedIds, props.viewportSolids],
   );
   const styledRows = useMemo((): readonly OutlinerRow[] => {
     const styles = isFeatureEnabled('materialsMode') ? props.doc.bodyStyles : undefined;
@@ -295,8 +302,12 @@ function useOutlinerRows(
       const node = props.doc.nodes[row.id];
       const canEditConstruct = isEditableConstructNode(node);
       const colorDotHex =
-        styles && row.kind === 'body' && node?.kind === 'body'
-          ? (styles[node.sourceFeatureId ?? node.id]?.colorHex ?? styles[row.id]?.colorHex)
+        styles && row.kind === 'body'
+          ? node?.kind === 'body'
+            ? (styles[node.sourceFeatureId ?? node.id]?.colorHex ?? styles[row.id]?.colorHex)
+            : row.sourceFeatureId
+              ? styles[row.sourceFeatureId]?.colorHex
+              : undefined
           : undefined;
       if (!canEditConstruct && !colorDotHex) return row;
       return {

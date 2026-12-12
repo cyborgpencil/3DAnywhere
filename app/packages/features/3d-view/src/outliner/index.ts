@@ -7,6 +7,29 @@ export {
   type OutlinerRow,
   type OutlinerConstraintRow,
 } from './tree';
+export {
+  BOOL_GROUP_PREFIX,
+  PARAM_BODY_PREFIX,
+  PARAM_GROUP_PREFIX,
+  activeFeaturesForComponent,
+  boolGroupRowId,
+  collectContainerSolidTargets,
+  collectDefaultCollapsedComboIds,
+  collectOutlinerParentMap,
+  collectParametricOwnedNodeIds,
+  findBodyIdByFeatureLineage,
+  isValidOutlinerRowId,
+  paramBodyRowId,
+  paramGroupRowId,
+  parseBoolGroupRowId,
+  parseParamBodyRowId,
+  parseParamGroupRowId,
+  resolveBooleanCombos,
+  resolveParametricBodySlots,
+  type BooleanComboGroup,
+  type OutlinerSolidRef,
+  type ParametricBodySlot,
+} from './parametricTree';
 export { hasHiddenNodes, isNodeShown, isParentHidden, isSketchConsumed } from './visibility';
 export {
   ghostNodeIds,

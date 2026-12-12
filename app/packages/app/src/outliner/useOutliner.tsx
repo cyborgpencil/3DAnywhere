@@ -7,14 +7,21 @@ import {
   useSyncExternalStore,
   type ReactElement,
 } from 'react';
-import type { NodeId, ProjectDocument } from '@3da/core';
+import { isContainerNode, type NodeId, type ProjectDocument } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { OutlinerFilter } from '../../../features/3d-view/src/outliner';
+import {
+  collectDefaultCollapsedComboIds,
+  collectOutlinerParentMap,
+  parseBoolGroupRowId,
+  parseParamGroupRowId,
+  type OutlinerFilter,
+} from '../../../features/3d-view/src/outliner';
+import { SYNTHETIC_IMAGES_FOLDER_ID } from '../images/projectImagesFeature';
 import { LazyOutlinerWorkspacePanel } from '../panels/LazyPanels';
 import { loadLazyPanels } from '../panels/panelsLoader';
 import type { AppRuntime } from '../runtime';
 import {
-  collectAncestorContainerIds,
+  projectSelectedIdsToVisibleRows,
   resolveViewportSelectedOutlinerIds,
 } from './outlinerSelectionSync';
 
@@ -39,6 +46,7 @@ export type OutlinerActionsExtra = {
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly sketchEntityIds?: readonly string[] | undefined;
   readonly onViewportSelectBody?: ((bodyId: NodeId) => boolean) | undefined;
+  readonly onViewportSelectRow?: ((rowId: NodeId) => boolean) | undefined;
   readonly onClearViewportSelection?: (() => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
@@ -49,11 +57,79 @@ export type OutlinerActionsExtra = {
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
 };
 
-function useOutlinerUiState(doc: ProjectDocument) {
+function isComboRowId(doc: ProjectDocument, rowId: NodeId): boolean {
+  if (parseParamGroupRowId(rowId) !== null || parseBoolGroupRowId(rowId) !== null) return true;
+  const node = doc.nodes[rowId];
+  return Boolean(node && isContainerNode(node));
+}
+
+function collectAllContainerIds(doc: ProjectDocument): NodeId[] {
+  return Object.values(doc.nodes)
+    .filter((n) => n.kind === 'folder' || n.kind === 'component' || n.kind === 'assembly')
+    .map((n) => n.id);
+}
+
+function useDefaultCollapsedSync(
+  doc: ProjectDocument,
+  defaultComboIds: ReadonlySet<NodeId>,
+  setCollapsedIds: (
+    fn: ReadonlySet<NodeId> | ((prev: ReadonlySet<NodeId>) => ReadonlySet<NodeId>),
+  ) => void,
+): void {
+  const docIdRef = useRef(doc.id);
+  const seenContainersRef = useRef<Set<NodeId> | null>(null);
+  if (seenContainersRef.current === null) {
+    seenContainersRef.current = new Set([...defaultComboIds, ...collectAllContainerIds(doc)]);
+  }
+  useEffect(() => {
+    const allContainerIds = new Set(collectAllContainerIds(doc));
+    if (docIdRef.current !== doc.id) {
+      docIdRef.current = doc.id;
+      seenContainersRef.current = new Set([...defaultComboIds, ...allContainerIds]);
+      setCollapsedIds(new Set(defaultComboIds));
+      return;
+    }
+    const seen = seenContainersRef.current ?? new Set<NodeId>();
+    for (const id of [...seen]) {
+      if (!allContainerIds.has(id) && !defaultComboIds.has(id)) {
+        seen.delete(id);
+      }
+    }
+    const addedCombos: NodeId[] = [];
+    for (const id of defaultComboIds) {
+      if (!seen.has(id)) {
+        addedCombos.push(id);
+      }
+      seen.add(id);
+    }
+    for (const id of allContainerIds) {
+      seen.add(id);
+    }
+    seenContainersRef.current = seen;
+    if (addedCombos.length > 0) {
+      setCollapsedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of addedCombos) next.add(id);
+        return next;
+      });
+    }
+  }, [doc, defaultComboIds, setCollapsedIds]);
+}
+
+function useOutlinerUiState(doc: ProjectDocument, solids: readonly WorldSolidMesh[] | undefined) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<OutlinerFilter>('all');
-  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<NodeId>>(() => new Set());
+  const parentMap = useMemo(() => collectOutlinerParentMap(doc, solids), [doc, solids]);
+  const defaultComboIds = useMemo(
+    () => collectDefaultCollapsedComboIds(doc, solids),
+    [doc, solids],
+  );
+  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<NodeId>>(() =>
+    collectDefaultCollapsedComboIds(doc, solids),
+  );
+  useDefaultCollapsedSync(doc, defaultComboIds, setCollapsedIds);
+
   const [docked, setDocked] = useState(true);
   const [floatLeft, setFloatLeft] = useState(16);
   const [floatTop, setFloatTop] = useState(60);
@@ -61,22 +137,15 @@ function useOutlinerUiState(doc: ProjectDocument) {
   const [menuId, setMenuId] = useState<NodeId | null>(null);
   const [renamingId, setRenamingId] = useState<NodeId | null>(null);
   const [renameValue, setRenameValue] = useState('');
-  const effectiveSelectedId = selectedId !== null && doc.nodes[selectedId] ? selectedId : null;
+  const effectiveSelectedId =
+    selectedId !== null && (parentMap.has(selectedId) || selectedId === SYNTHETIC_IMAGES_FOLDER_ID)
+      ? selectedId
+      : null;
   const toggleCollapse = useCallback((id: NodeId): void => {
     setCollapsedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      return next;
-    });
-  }, []);
-  const expandIds = useCallback((ids: ReadonlySet<NodeId>): void => {
-    if (ids.size === 0) return;
-    setCollapsedIds((prev) => {
-      const hasAny = Array.from(ids).some((id) => prev.has(id));
-      if (!hasAny) return prev;
-      const next = new Set(prev);
-      for (const id of ids) next.delete(id);
       return next;
     });
   }, []);
@@ -87,9 +156,9 @@ function useOutlinerUiState(doc: ProjectDocument) {
     setSearch,
     filter,
     setFilter,
+    parentMap,
     collapsedIds,
     toggleCollapse,
-    expandIds,
     docked,
     setDocked,
     floatLeft,
@@ -108,17 +177,22 @@ function useOutlinerUiState(doc: ProjectDocument) {
 }
 
 function useSelectionSets(
-  viewportSelectedIds: readonly NodeId[],
+  visibleViewportSelectedIds: readonly NodeId[],
   effectiveSelectedId: NodeId | null,
+  pinnedComboId: NodeId | null,
 ) {
-  const viewportSelectedSet = useMemo(
-    () => new Set<NodeId>(viewportSelectedIds),
-    [viewportSelectedIds],
-  );
+  const viewportSelectedSet = useMemo(() => {
+    if (pinnedComboId !== null && visibleViewportSelectedIds.length > 0) {
+      return new Set<NodeId>([pinnedComboId]);
+    }
+    return new Set<NodeId>(visibleViewportSelectedIds);
+  }, [pinnedComboId, visibleViewportSelectedIds]);
   const primarySelectedId =
-    viewportSelectedIds.length > 0
-      ? (viewportSelectedIds[viewportSelectedIds.length - 1] ?? null)
-      : effectiveSelectedId;
+    pinnedComboId !== null && visibleViewportSelectedIds.length > 0
+      ? pinnedComboId
+      : visibleViewportSelectedIds.length > 0
+        ? (visibleViewportSelectedIds[visibleViewportSelectedIds.length - 1] ?? null)
+        : effectiveSelectedId;
   const selectedIds = useMemo(() => {
     if (viewportSelectedSet.size > 0) return viewportSelectedSet;
     return primarySelectedId !== null ? new Set<NodeId>([primarySelectedId]) : new Set<NodeId>();
@@ -126,22 +200,98 @@ function useSelectionSets(
   return { primarySelectedId, selectedIds, viewportSelectedSet };
 }
 
+function useSelectionSyncEffect(args: {
+  readonly open: boolean;
+  readonly parentMap: ReadonlyMap<NodeId, NodeId | null>;
+  readonly rawCount: number;
+  readonly visibleViewportSelectedIds: readonly NodeId[];
+  readonly viewportSelectedKey: string;
+  readonly pendingOutlinerComboRef: { current: NodeId | null };
+  readonly skipNextClearRef: { current: boolean };
+  readonly setPinnedComboId: (id: NodeId | null) => void;
+  readonly setSelectedId: (id: NodeId | null) => void;
+  readonly setScrollVersion: (fn: (v: number) => number) => void;
+}): void {
+  const {
+    open,
+    parentMap,
+    rawCount,
+    visibleViewportSelectedIds,
+    viewportSelectedKey,
+    pendingOutlinerComboRef,
+    skipNextClearRef,
+    setPinnedComboId,
+    setSelectedId,
+    setScrollVersion,
+  } = args;
+  const prevViewportKeyRef = useRef(viewportSelectedKey);
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    const prevKey = prevViewportKeyRef.current;
+    const prevOpen = wasOpenRef.current;
+    prevViewportKeyRef.current = viewportSelectedKey;
+    wasOpenRef.current = open;
+    const viewportChanged = prevKey !== viewportSelectedKey;
+    const justOpenedWithSelection = !prevOpen && open && visibleViewportSelectedIds.length > 0;
+    if (viewportChanged) {
+      const pendingCombo = pendingOutlinerComboRef.current;
+      pendingOutlinerComboRef.current = null;
+      if (rawCount > 0) {
+        skipNextClearRef.current = false;
+        if (pendingCombo && parentMap.has(pendingCombo)) {
+          setPinnedComboId(pendingCombo);
+          setSelectedId(pendingCombo);
+        } else {
+          setPinnedComboId(null);
+          setSelectedId(visibleViewportSelectedIds[visibleViewportSelectedIds.length - 1] ?? null);
+        }
+      } else if (skipNextClearRef.current) {
+        skipNextClearRef.current = false;
+        setPinnedComboId(null);
+      } else {
+        setPinnedComboId(null);
+        setSelectedId(null);
+      }
+    }
+    if ((viewportChanged || justOpenedWithSelection) && visibleViewportSelectedIds.length > 0) {
+      setScrollVersion((version) => version + 1);
+    }
+  }, [
+    open,
+    parentMap,
+    pendingOutlinerComboRef,
+    rawCount,
+    setPinnedComboId,
+    setScrollVersion,
+    setSelectedId,
+    skipNextClearRef,
+    viewportSelectedKey,
+    visibleViewportSelectedIds,
+  ]);
+}
+
 function useViewportOutlinerSync(args: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
   readonly open: boolean;
+  readonly parentMap: ReadonlyMap<NodeId, NodeId | null>;
+  readonly collapsedIds: ReadonlySet<NodeId>;
   readonly effectiveSelectedId: NodeId | null;
   readonly setSelectedId: (id: NodeId | null) => void;
-  readonly expandIds: (ids: ReadonlySet<NodeId>) => void;
   readonly extra: OutlinerActionsExtra | undefined;
 }) {
-  const { runtime, doc, open, effectiveSelectedId, setSelectedId, expandIds, extra } = args;
+  const { runtime, doc, open, parentMap, collapsedIds, effectiveSelectedId, setSelectedId, extra } =
+    args;
   const pickSnapshot = useSyncExternalStore(
     runtime.pickState.subscribe,
     runtime.pickState.getSnapshot,
   );
   const [scrollVersion, setScrollVersion] = useState(0);
-  const viewportSelectedIds = useMemo(
+  const [pinnedComboId, setPinnedComboId] = useState<NodeId | null>(null);
+  const pendingOutlinerComboRef = useRef<NodeId | null>(null);
+  const skipNextClearRef = useRef(false);
+
+  const rawViewportSelectedIds = useMemo(
     () =>
       resolveViewportSelectedOutlinerIds({
         doc,
@@ -158,41 +308,52 @@ function useViewportOutlinerSync(args: {
       extra?.sketchEntityIds,
     ],
   );
-  const viewportSelectedKey = viewportSelectedIds.join('\n');
-  const prevViewportKeyRef = useRef(viewportSelectedKey);
-  const wasOpenRef = useRef(open);
-  const skipNextClearRef = useRef(false);
+  const visibleViewportSelectedIds = useMemo(
+    () => projectSelectedIdsToVisibleRows(parentMap, collapsedIds, rawViewportSelectedIds),
+    [collapsedIds, parentMap, rawViewportSelectedIds],
+  );
+  const viewportSelectedKey = rawViewportSelectedIds.join('\n');
+
+  const handleSelectFromOutliner = useCallback(
+    (id: NodeId | null) => {
+      if (id !== null && isComboRowId(doc, id)) {
+        pendingOutlinerComboRef.current = id;
+        setPinnedComboId(id);
+      } else {
+        pendingOutlinerComboRef.current = null;
+        setPinnedComboId(null);
+      }
+      setSelectedId(id);
+    },
+    [doc, setSelectedId],
+  );
 
   const handleClearViewportSelection = useCallback(() => {
-    if (viewportSelectedIds.length > 0) skipNextClearRef.current = true;
+    if (rawViewportSelectedIds.length > 0) skipNextClearRef.current = true;
     extra?.onClearViewportSelection?.();
-  }, [extra, viewportSelectedIds.length]);
+  }, [extra, rawViewportSelectedIds.length]);
 
-  useEffect(() => {
-    const prevKey = prevViewportKeyRef.current;
-    const prevOpen = wasOpenRef.current;
-    prevViewportKeyRef.current = viewportSelectedKey;
-    wasOpenRef.current = open;
-    const viewportChanged = prevKey !== viewportSelectedKey;
-    const justOpenedWithSelection = !prevOpen && open && viewportSelectedIds.length > 0;
-    if (viewportChanged) {
-      if (viewportSelectedIds.length > 0) {
-        skipNextClearRef.current = false;
-        setSelectedId(viewportSelectedIds[viewportSelectedIds.length - 1] ?? null);
-      } else if (skipNextClearRef.current) {
-        skipNextClearRef.current = false;
-      } else {
-        setSelectedId(null);
-      }
-    }
-    if ((viewportChanged || justOpenedWithSelection) && viewportSelectedIds.length > 0) {
-      expandIds(collectAncestorContainerIds(doc, viewportSelectedIds));
-      setScrollVersion((version) => version + 1);
-    }
-  }, [doc, expandIds, open, setSelectedId, viewportSelectedIds, viewportSelectedKey]);
+  useSelectionSyncEffect({
+    open,
+    parentMap,
+    rawCount: rawViewportSelectedIds.length,
+    visibleViewportSelectedIds,
+    viewportSelectedKey,
+    pendingOutlinerComboRef,
+    skipNextClearRef,
+    setPinnedComboId,
+    setSelectedId,
+    setScrollVersion,
+  });
 
-  const sets = useSelectionSets(viewportSelectedIds, effectiveSelectedId);
-  return { ...sets, scrollVersion, handleClearViewportSelection };
+  const effectivePinnedComboId =
+    pinnedComboId !== null && parentMap.has(pinnedComboId) ? pinnedComboId : null;
+  const sets = useSelectionSets(
+    visibleViewportSelectedIds,
+    effectiveSelectedId,
+    effectivePinnedComboId,
+  );
+  return { ...sets, scrollVersion, handleSelectFromOutliner, handleClearViewportSelection };
 }
 
 function renderOutlinerPanel(args: {
@@ -210,6 +371,7 @@ function renderOutlinerPanel(args: {
     <LazyOutlinerWorkspacePanel
       runtime={runtime}
       doc={doc}
+      viewportSolids={extra?.viewportSolids}
       selectedId={sync.primarySelectedId}
       selectedIds={sync.selectedIds}
       viewportSelectedIds={sync.viewportSelectedSet}
@@ -226,6 +388,7 @@ function renderOutlinerPanel(args: {
       renameValue={st.renameValue}
       onBodyPick={onBodyPick}
       onViewportSelectBody={extra?.onViewportSelectBody}
+      onViewportSelectRow={extra?.onViewportSelectRow}
       onClearViewportSelection={sync.handleClearViewportSelection}
       onEditSketch={onEditSketch}
       onOpenAddPlane={extra?.onOpenAddPlane}
@@ -235,7 +398,7 @@ function renderOutlinerPanel(args: {
       onSelectNodeOverride={extra?.onSelectNodeOverride}
       onSketchPick={extra?.onSketchPick}
       showToast={extra?.showToast}
-      setSelectedId={st.setSelectedId}
+      setSelectedId={sync.handleSelectFromOutliner}
       setSearch={st.setSearch}
       setFilter={st.setFilter}
       onToggleCollapse={st.toggleCollapse}
@@ -258,14 +421,15 @@ export function useOutliner(
   extra?: OutlinerActionsExtra,
 ): OutlinerWorkspace {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
-  const st = useOutlinerUiState(doc);
+  const st = useOutlinerUiState(doc, extra?.viewportSolids);
   const sync = useViewportOutlinerSync({
     runtime,
     doc,
     open: st.open,
+    parentMap: st.parentMap,
+    collapsedIds: st.collapsedIds,
     effectiveSelectedId: st.effectiveSelectedId,
     setSelectedId: st.setSelectedId,
-    expandIds: st.expandIds,
     extra,
   });
   const selectedSketchId =
