@@ -8,6 +8,7 @@ import {
 } from '@3da/input';
 import type { SpikeInitResult, SpikeStepRoundTripResult } from '@3da/kernel';
 import type { PlanegcsSpikeResult } from '@3da/sketch';
+import type { WasmFeatureReport } from './wasmProbe';
 
 export const PHASE0_LIMITS = {
   coldStartMaxMs: 3000,
@@ -71,6 +72,7 @@ export type SpikeResultPayload = {
   readonly kernelCandidate: string;
   readonly solverCandidate: string;
   readonly deviceInfo: SpikeDeviceInfo;
+  readonly wasmFeatures: WasmFeatureReport;
   readonly benchmark: SpikeBenchmarkRun | null;
   readonly gates: Phase0GateReport | null;
   readonly pointerTrace: {
@@ -173,6 +175,7 @@ export function evaluatePhase0Gates(benchmark: SpikeBenchmarkRun): Phase0GateRep
  */
 export function buildSpikeResultPayload(params: {
   readonly deviceInfo: SpikeDeviceInfo;
+  readonly wasmFeatures: WasmFeatureReport;
   readonly benchmark: SpikeBenchmarkRun | null;
   readonly pointerEvents: readonly PointerTraceEvent[];
   readonly totalPointerEventsRecorded?: number;
@@ -192,6 +195,7 @@ export function buildSpikeResultPayload(params: {
     kernelCandidate: 'replicad@1.2.1 + replicad-opencascadejs@1.2.1 (single-threaded)',
     solverCandidate: '@salusoft89/planegcs@1.3.0',
     deviceInfo: params.deviceInfo,
+    wasmFeatures: params.wasmFeatures,
     benchmark: params.benchmark,
     gates,
     pointerTrace: {

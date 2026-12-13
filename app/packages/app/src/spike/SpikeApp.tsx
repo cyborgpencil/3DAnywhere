@@ -3,6 +3,7 @@ import { GateSummary } from './GateSummary';
 import { PointerTracePad } from './PointerTracePad';
 import { SpikeActions } from './SpikeActions';
 import { useSpikeController } from './useSpikeController';
+import { WasmFeatureCard } from './WasmFeatureCard';
 
 export function SpikeApp() {
   const ctrl = useSpikeController();
@@ -31,6 +32,7 @@ export function SpikeApp() {
           {ctrl.sendStatus.message}
         </div>
       ) : null}
+      <WasmFeatureCard report={ctrl.wasmFeatures} />
       <GateSummary report={ctrl.payload.gates} />
       <BenchmarkDetails benchmark={ctrl.benchmark} />
       <PointerTracePad
