@@ -283,14 +283,16 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(findByTestId(elSet03, 'update-prompt-dismiss')?.textContent).toBe('Later');
   });
 
-  it('renders Save and Save As in SettingsMenu, omits Snapshots from Settings, and keeps Snapshots in FilesMenu', () => {
+  it('renders Save and Save As in SettingsMenu and FilesMenu, calls onMenuOpen, omits Snapshots from Settings, and keeps Snapshots in FilesMenu', () => {
     const onSaveProject = vi.fn();
     const onSaveAsProject = vi.fn();
     const onClose = vi.fn();
+    const onSettingsOpen = vi.fn();
     const onFilesOpen = vi.fn();
     const el = renderIntoRoot(
       <SettingsMenu
         onClose={onClose}
+        onMenuOpen={onSettingsOpen}
         onSaveProject={onSaveProject}
         onSaveAsProject={onSaveAsProject}
         snapshots={[{ id: 'snap-1', label: 'Snapshot 1 · Today' }]}
@@ -300,6 +302,7 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
       />,
     );
 
+    expect(onSettingsOpen).toHaveBeenCalledTimes(1);
     const saveBtn = findByTestId(el, 'settings-save') as HTMLButtonElement;
     const saveAsBtn = findByTestId(el, 'settings-save-as') as HTMLButtonElement;
     expect(saveBtn.textContent).toBe('Save');
@@ -319,14 +322,28 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     const filesEl = renderIntoRoot(
       <FilesMenu
         projectName="Alpha Plate"
+        onClose={onClose}
+        onSaveProject={onSaveProject}
+        onSaveAsProject={onSaveAsProject}
         snapshots={[{ id: 'snap-1', label: 'Snapshot 1 · Today' }]}
         onRestoreSnapshot={vi.fn()}
         onMenuOpen={onFilesOpen}
       />,
     );
     expect(onFilesOpen).toHaveBeenCalledTimes(1);
+    const filesSaveBtn = findByTestId(filesEl, 'files-save') as HTMLButtonElement;
+    const filesSaveAsBtn = findByTestId(filesEl, 'files-save-as') as HTMLButtonElement;
+    expect(filesSaveBtn.textContent).toBe('Save');
+    expect(filesSaveAsBtn.textContent).toBe('Save As…');
     expect(filesEl.textContent).toContain('SNAPSHOTS');
     expect(findByTestId(filesEl, 'files-snapshot-snap-1')?.textContent).toBe('Snapshot 1 · Today');
+    act(() => {
+      filesSaveBtn.click();
+      filesSaveAsBtn.click();
+    });
+    expect(onSaveProject).toHaveBeenCalledTimes(2);
+    expect(onSaveAsProject).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledTimes(4);
   });
 
   it('handles SaveAsProjectDialog input, existing project overwrite selection, Enter, and Escape', () => {

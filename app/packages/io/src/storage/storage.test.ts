@@ -371,4 +371,22 @@ describe('packages/io storage & recovery', () => {
     expect((await owStorage.listSnapshots(baseDoc.id)).length).toBe(1);
     launchReset.dispose();
   });
+
+  it('overwriteProject purges leftover files even when snapshots/manifest.json is corrupt', async () => {
+    const files = createMemoryFileBackend();
+    const index = createMemoryIndexBackend();
+    const storage = createProjectStorage({
+      files,
+      index,
+      persistence: createMemoryStoragePersistence(),
+    });
+    const doc = createDocument();
+    await storage.saveProject(doc);
+    await files.writeText(`projects/${doc.id}/snapshots/snap-stale.json`, '{}');
+    await files.writeText(`projects/${doc.id}/snapshots/manifest.json`, '{not-valid-json');
+
+    await storage.overwriteProject({ ...doc, name: 'Clean Overwrite' }, { clearAttachments: true });
+    expect(await storage.listSnapshots(doc.id)).toEqual([]);
+    expect(await files.list(`projects/${doc.id}/snapshots`)).toEqual(['manifest.json']);
+  });
 });

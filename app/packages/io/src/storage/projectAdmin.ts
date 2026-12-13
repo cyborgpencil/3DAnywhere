@@ -57,9 +57,13 @@ async function purgeSnapshotsDir(files: RawFileBackend, projectId: NodeId): Prom
   const manifestPath = `${snapshotsDir}/manifest.json`;
   const manifestRaw = await files.readText(manifestPath);
   if (manifestRaw) {
-    const manifest = JSON.parse(manifestRaw) as SnapshotManifest;
-    for (const snapshot of manifest.snapshots) {
-      await files.remove(`${snapshotsDir}/${snapshot.id}.json`).catch(() => undefined);
+    try {
+      const manifest = JSON.parse(manifestRaw) as SnapshotManifest;
+      for (const snapshot of manifest.snapshots) {
+        await files.remove(`${snapshotsDir}/${snapshot.id}.json`).catch(() => undefined);
+      }
+    } catch {
+      // Corrupt manifest JSON still gets cleaned up by removeDirFiles below.
     }
     await files.remove(manifestPath).catch(() => undefined);
   }

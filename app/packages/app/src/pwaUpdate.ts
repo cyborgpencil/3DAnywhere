@@ -12,6 +12,7 @@ export type RegisterSwCallbacks = {
   readonly onNeedReload?: () => void;
   readonly onOfflineReady?: () => void;
   readonly onRegisterError?: (error: unknown) => void;
+  readonly onRegisteredSW?: (swUrl: string, registration?: ServiceWorkerRegistration) => void;
 };
 
 export type UpdateServiceWorkerFn = (reloadPage?: boolean) => Promise<void>;
@@ -94,6 +95,29 @@ async function applyUpdate(rt: UpdateRuntime, deps: PwaUpdateDeps): Promise<void
   }
 }
 
+const SW_UPDATE_CHECK_MIN_INTERVAL_MS = 30_000;
+
+function attachSwUpdateTriggers(registration: ServiceWorkerRegistration): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return;
+  }
+  let lastCheckAt = Date.now();
+  const checkNow = (): void => {
+    const now = Date.now();
+    if (now - lastCheckAt < SW_UPDATE_CHECK_MIN_INTERVAL_MS) {
+      return;
+    }
+    lastCheckAt = now;
+    void registration.update().catch(() => undefined);
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkNow();
+    }
+  });
+  window.addEventListener('online', checkNow);
+}
+
 /** Manages PWA update prompts so the app never auto-reloads mid-edit. */
 export function createPwaUpdateController(deps: PwaUpdateDeps): PwaUpdateController {
   const rt: UpdateRuntime = {
@@ -126,6 +150,11 @@ export function createPwaUpdateController(deps: PwaUpdateDeps): PwaUpdateControl
       },
       onOfflineReady: () => {
         publishState(rt, { ...rt.state, offlineReady: true });
+      },
+      onRegisteredSW: (_swUrl, registration) => {
+        if (registration) {
+          attachSwUpdateTriggers(registration);
+        }
       },
       onRegisterError: () => {
         // Offline precache registration errors should not block the editor shell.

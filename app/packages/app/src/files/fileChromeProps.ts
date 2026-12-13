@@ -40,6 +40,14 @@ export type FileChromeState = {
   readonly setAboutOpen: (value: boolean) => void;
 };
 
+function normalizeProjectMatchName(name: string): string {
+  return name
+    .trim()
+    .replace(/\.3da$/i, '')
+    .trim()
+    .toLowerCase();
+}
+
 function buildSaveAsChromeProps(state: FileChromeState) {
   return {
     saveAsOpen: state.saveAsOpen,
@@ -51,8 +59,9 @@ function buildSaveAsChromeProps(state: FileChromeState) {
     onApplySaveAs: () => {
       const trimmed = state.saveAsValue.trim().slice(0, 80);
       if (!trimmed) return;
+      const needle = normalizeProjectMatchName(trimmed);
       const existing = state.saveAsProjects.find(
-        (entry) => entry.name.trim().toLowerCase() === trimmed.toLowerCase(),
+        (entry) => normalizeProjectMatchName(entry.name) === needle,
       );
       if (existing) {
         state.setOverwriteTarget(existing);

@@ -169,4 +169,32 @@ describe('createPwaUpdateController', () => {
     // 8. defaultSaveBeforeReload resolves
     await expect(defaultSaveBeforeReload()).resolves.toBeUndefined();
   });
+
+  it('triggers throttled registration.update() on visibilitychange and online without auto-reloading', () => {
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(100_000);
+    const update = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    const h = createHarness();
+    h.controller.start();
+    h.callbacks().onRegisteredSW?.('/sw.js', { update } as unknown as ServiceWorkerRegistration);
+
+    // Within 30 s window: throttled
+    nowSpy.mockReturnValue(110_000);
+    window.dispatchEvent(new Event('online'));
+    expect(update).not.toHaveBeenCalled();
+
+    // After 30 s: visibilitychange visible triggers update()
+    nowSpy.mockReturnValue(135_000);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(h.reload).not.toHaveBeenCalled();
+
+    // After another 30 s: online triggers update()
+    nowSpy.mockReturnValue(170_000);
+    window.dispatchEvent(new Event('online'));
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(h.reload).not.toHaveBeenCalled();
+
+    nowSpy.mockRestore();
+  });
 });

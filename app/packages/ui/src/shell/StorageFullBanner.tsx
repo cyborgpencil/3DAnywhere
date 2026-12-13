@@ -45,7 +45,7 @@ function StorageFullActions({
         <button
           type="button"
           className="storage-full-modal__btn"
-          data-tooltip="Open Settings to restore or clear snapshots"
+          data-tooltip="Open Files to restore or inspect snapshots"
           onClick={onManageSnapshots}
           data-testid="storage-full-snapshots"
         >

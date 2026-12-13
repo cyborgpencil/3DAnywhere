@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { isFeatureEnabled, type WorkspaceNavigation } from '@3da/core';
 import { NAVIGATION_PRESETS } from '@3da/input';
 import { UiIcon } from '../components/Icons';
@@ -296,6 +296,11 @@ export function SettingsMenu({
 }: SettingsMenuProps): ReactElement {
   const menuRef = useRef<HTMLElement>(null);
   const [navOpen, setNavOpen] = useState(false);
+  const onMenuOpenRef = useRef(props.onMenuOpen);
+  onMenuOpenRef.current = props.onMenuOpen;
+  useEffect(() => {
+    onMenuOpenRef.current?.();
+  }, []);
   useDialogAutoFocus(menuRef);
   useOutsideClickClose(menuRef, true, onClose, ['rail-settings', 'navigation-presets-panel']);
   return (

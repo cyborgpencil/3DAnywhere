@@ -51,7 +51,12 @@ function asErrorMessage(error: unknown): string {
 function useFileLists(runtime: AppRuntime, projectId: string, refreshTick: number) {
   const [recent, setRecent] = useState<readonly FileMenuProject[]>([]);
   const [snapshots, setSnapshots] = useState<readonly FileMenuSnapshot[]>([]);
+  const prevProjectIdRef = useRef(projectId);
   useEffect(() => {
+    if (prevProjectIdRef.current !== projectId) {
+      prevProjectIdRef.current = projectId;
+      setSnapshots([]);
+    }
     let cancelled = false;
     void Promise.all([
       runtime.storage.listProjects(),
@@ -332,13 +337,9 @@ export function useProjectFiles(
     setListVersion((v) => v + 1);
   };
   const { layFlatExport, onToggleLayFlatExport } = useLayFlatExport();
-  const docId = runtime.store.getDocument().id;
+  const docId = useSyncExternalStore(runtime.store.subscribe, () => runtime.store.getDocument().id);
   const schemaWarning = useSchemaMigrationWarning(runtime, docId);
-  const lists = useFileLists(
-    runtime,
-    docId,
-    listVersion + (modal.renameOpen || modal.deleteOpen || modal.saveAsOpen ? 1 : 0),
-  );
+  const lists = useFileLists(runtime, docId, listVersion);
   const storageUsageTag = useStorageUsageTag(isFeatureEnabled('storageDiagnosticsPanel'));
   const run = (work: () => Promise<void>, fallback: string): void => {
     void work().catch((error: unknown) => {

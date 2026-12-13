@@ -43,13 +43,23 @@ async function assertSettingsHasSaveAndNoSnapshots(page: Page): Promise<void> {
   await expect(page.locator('[data-testid^="settings-snapshot-"]')).toHaveCount(0);
 }
 
-async function assertFilesShowsSnapshots(page: Page, expectedName: string): Promise<void> {
+async function assertFilesShowsSaveAndSnapshots(
+  page: Page,
+  expectedName: string,
+  expectedCount?: number,
+): Promise<void> {
   await page.getByTestId('bottom-files').click();
   const filesMenu = page.getByTestId('files-menu');
   await expect(filesMenu).toBeVisible();
   await expect(page.getByTestId('files-project-name')).toHaveText(expectedName);
-  await expect(filesMenu).toContainText('SNAPSHOTS');
-  await expect(page.locator('[data-testid^="files-snapshot-"]').first()).toBeVisible();
+  await expect(page.getByTestId('files-save')).toBeVisible();
+  await expect(page.getByTestId('files-save-as')).toBeVisible();
+  if (expectedCount === undefined) {
+    await expect(filesMenu).toContainText('SNAPSHOTS');
+    await expect(page.locator('[data-testid^="files-snapshot-"]').first()).toBeVisible();
+  } else {
+    await expect(page.locator('[data-testid^="files-snapshot-"]')).toHaveCount(expectedCount);
+  }
   await page.keyboard.press('Escape');
 }
 
@@ -122,6 +132,9 @@ async function testSaveAsOverwriteAndReload(args: {
   await page.getByTestId('bottom-files').click();
   await expect(page.getByTestId('files-project-name')).toHaveText('Alpha Plate');
   await page.keyboard.press('Escape');
+
+  await assertSettingsHasSaveAndNoSnapshots(page);
+  await page.keyboard.press('Escape');
   expect(activeSketchEntityCount(await harness.readDocument())).toBe(betaCount);
 }
 
@@ -136,8 +149,20 @@ test.describe('Settings Save / Save As overwrite & Snapshots in Files (set-01, s
     await resetSketchScene(harness);
     await drawCenteredRect(page, driver);
 
-    // 1. Settings shows Save + Save As and NO Snapshots.
+    const viewport = page.viewportSize();
+    const isInner = testInfo.project.name === 'inner-screen-touch' && viewport !== null;
+    const crease = viewport ? viewport.width / 2 : 0;
+
+    // 1. Settings shows Save + Save As (touch-sized right of fold on inner screen) and NO Snapshots.
     await assertSettingsHasSaveAndNoSnapshots(page);
+    if (isInner) {
+      const sBox = await page.getByTestId('settings-save').boundingBox();
+      const saBox = await page.getByTestId('settings-save-as').boundingBox();
+      expect(sBox?.x ?? 0).toBeGreaterThanOrEqual(crease + FOLD_GAP_PX);
+      expect(sBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+      expect(saBox?.x ?? 0).toBeGreaterThanOrEqual(crease + FOLD_GAP_PX);
+      expect(saBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+    }
 
     // 2. Save on untitled project opens name prompt -> saves as "Alpha Plate".
     await page.getByTestId('settings-save').click();
@@ -147,23 +172,30 @@ test.describe('Settings Save / Save As overwrite & Snapshots in Files (set-01, s
     await expect(page.getByTestId('file-save-as-dialog')).toHaveCount(0);
     await expect(page.getByTestId('toast-bar')).toContainText('Saved as Alpha Plate');
 
-    // 3. Edit and click Save directly -> saves silently ("Saved" toast), Snapshots appear on Files only.
+    // 3. Edit and click Save from Files menu -> saves silently ("Saved" toast), Snapshots appear on Files only.
     await drawExtraLine(page, driver, 30);
     const alphaCount = activeSketchEntityCount(await harness.readDocument());
-    await assertSettingsHasSaveAndNoSnapshots(page);
-    await page.getByTestId('settings-save').click();
+    await page.getByTestId('bottom-files').click();
+    await expect(page.getByTestId('files-save')).toBeVisible();
+    await expect(page.getByTestId('files-save-as')).toBeVisible();
+    if (isInner) {
+      const fSaveBox = await page.getByTestId('files-save').boundingBox();
+      const fSaveAsBox = await page.getByTestId('files-save-as').boundingBox();
+      expect(fSaveBox?.x ?? 0).toBeGreaterThanOrEqual(crease + FOLD_GAP_PX);
+      expect(fSaveBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+      expect(fSaveAsBox?.x ?? 0).toBeGreaterThanOrEqual(crease + FOLD_GAP_PX);
+      expect(fSaveAsBox?.height ?? 0).toBeGreaterThanOrEqual(43);
+    }
+    await page.getByTestId('files-save').click();
     await expect(page.getByTestId('file-save-as-dialog')).toHaveCount(0);
     await expect(page.getByTestId('toast-bar')).toContainText('Saved');
-    await assertFilesShowsSnapshots(page, 'Alpha Plate');
+    await assertFilesShowsSaveAndSnapshots(page, 'Alpha Plate');
 
     // Re-check Settings still omits Snapshots even after a manual snapshot exists.
     await assertSettingsHasSaveAndNoSnapshots(page);
     await page.keyboard.press('Escape');
 
     // 4. Save As new name, then Save As overwrite existing with confirmation & reload persistence.
-    const viewport = page.viewportSize();
-    const isInner = testInfo.project.name === 'inner-screen-touch' && viewport !== null;
-    const crease = viewport ? viewport.width / 2 : 0;
     await testSaveAsOverwriteAndReload({ page, driver, harness, isInner, crease, alphaCount });
     await driver.dispose();
   });

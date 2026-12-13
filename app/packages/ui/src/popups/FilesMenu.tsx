@@ -9,6 +9,14 @@ export type FilesMenuProps = FileActionsMenuProps & {
   readonly onClose?: (() => void) | undefined;
 };
 
+function closeThen(onClose: (() => void) | undefined, fn: (() => void) | undefined) {
+  if (!fn) return undefined;
+  return () => {
+    onClose?.();
+    fn();
+  };
+}
+
 function FilesExtraLists(
   props: Pick<
     FilesMenuProps,
@@ -57,6 +65,18 @@ function FilesPrimaryActions(props: FilesMenuProps): ReactElement {
       ) : null}
       <MenuActionItem testId="files-new-project" label="New project" onClick={props.onNewProject} />
       <MenuActionItem testId="files-open" label="Open / Import…" onClick={props.onOpenImport} />
+      <MenuActionItem
+        testId="files-save"
+        label="Save"
+        tooltip="Save changes to the open project in browser storage"
+        onClick={closeThen(props.onClose, props.onSaveProject)}
+      />
+      <MenuActionItem
+        testId="files-save-as"
+        label="Save As…"
+        tooltip="Save as a new project or overwrite an existing saved project"
+        onClick={closeThen(props.onClose, props.onSaveAsProject)}
+      />
       {props.onImportImage ? (
         <MenuActionItem
           testId="files-import-image"
