@@ -8,7 +8,7 @@ Right-rail **Align** tool for Part mode supporting Edge-to-Edge, Face-to-Face, V
 | `align-01-edge-to-edge-desktop` | `1280 × 720` | Edge-to-Edge align active (`Keep rotation` / `Match angle`, `Flip`, `Offset`), live cyan ghost & dashed guide line | Built |
 | `align-02-face-to-face-desktop` | `1280 × 720` | Face-to-Face `Mate` / `Flush (Flip)` toggle, live coplanar ghost, unit-synced Offset | Built |
 | `align-03-body-to-body-desktop` | `1280 × 720` | Body-to-Body bounding-box axis align (`X: Left/Center/Right`, `Y: Front/Center/Back`, `Z: Bottom/Center/Top`) | Built |
-| `align-04-inner-screen` | `752 × 835` (3×) | Zfold8U inner screen layout: Align panel clear of `x = 376 px` fold, `>= 44 px` targets | Built |
+| `align-04-inner-screen` | `752 × 835` (3×) | Inner screen layout: Align panel clear of `x = 376 px` fold, `>= 44 px` targets | Built |
 
 ## Resolved Design Guesses (`AL1`–`AL4`)
 - **AL1 (Edge-to-Edge default):** Defaults to `Keep rotation` (translate midpoint-to-midpoint without spinning parts unexpectedly) with a one-click `Match angle` toggle and `Flip`.
