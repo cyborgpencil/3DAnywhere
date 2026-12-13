@@ -382,7 +382,7 @@ describe('parametric addon commands and flag', () => {
         result: 'new-body',
       }),
       addFeatureCommand(compId, {
-        id: 'de-1',
+        id: 'pushpull-1',
         kind: 'direct-edit',
         name: 'Push/Pull 1',
         suppressed: false,
@@ -476,7 +476,7 @@ describe('parametric addon commands and flag', () => {
     expect(byId.get('pat-1')).toMatchObject({ bodyId: 'f-cut-v2' });
     expect(byId.get('cpat-1')).toMatchObject({ bodyId: 'f-cut-v2' });
     expect(byId.get('mir-1')).toMatchObject({ bodyId: 'f-cut-v2' });
-    expect(byId.get('de-1')).toMatchObject({
+    expect(byId.get('pushpull-1')).toMatchObject({
       bodyId: 'f-cut-v2',
       face: { kind: 'face', featureId: 'f-base-v2', role: 'cap:end' },
     });
