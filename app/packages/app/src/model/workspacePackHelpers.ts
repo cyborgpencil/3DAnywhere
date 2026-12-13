@@ -1,4 +1,11 @@
-import { isFeatureEnabled, type NodeId, type ProjectDocument } from '@3da/core';
+import {
+  isFeatureEnabled,
+  reorderFeatureCommand,
+  setRollbackCommand,
+  suppressFeatureCommand,
+  type NodeId,
+  type ProjectDocument,
+} from '@3da/core';
 import type { ModelSelectionRef, ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type { MoveFieldKey, TimelineFeatureStatus } from '@3da/ui';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
@@ -53,6 +60,7 @@ export type PackWorkspaceDeps = {
   readonly setHoveredRegionId: (id: NodeId | null) => void;
   /** Sketches drawn ghosted in Part mode (Outliner eye on); their profiles are pickable. */
   readonly ghostSketchIds: readonly NodeId[];
+  readonly snapEnabled: boolean;
   readonly revolve: RevolveSession;
   readonly hole: HoleSession;
   readonly bridge: BridgeSession;
@@ -409,4 +417,47 @@ export function packWorkspaceActions(deps: {
       deps.moveFieldOpenerRef.current = fn;
     },
   };
+}
+
+export function bindTimeline(runtime: AppRuntime, componentId: NodeId, featureCount: number) {
+  return {
+    onSuppress: (featureId: NodeId, suppressed: boolean) => {
+      runtime.store.dispatch(suppressFeatureCommand(componentId, featureId, suppressed));
+    },
+    onRollbackAfter: (featureId: NodeId | null) => {
+      runtime.store.dispatch(
+        setRollbackCommand(
+          componentId,
+          featureId === null ? { mode: 'end' } : { mode: 'after', featureId },
+        ),
+      );
+    },
+    onSetRollback: (rollback: Parameters<typeof setRollbackCommand>[1]) => {
+      runtime.store.dispatch(setRollbackCommand(componentId, rollback));
+    },
+    onMove: (featureId: NodeId, direction: -1 | 1) => {
+      const features = runtime.store.getDocument().nodes[componentId];
+      const list = features?.kind === 'component' ? features.features : [];
+      const from = list.findIndex((item) => item.id === featureId);
+      const to = from + direction;
+      if (from < 0 || to < 0 || to >= featureCount) return;
+      runtime.store.dispatch(reorderFeatureCommand(componentId, featureId, to));
+    },
+  };
+}
+
+export function componentHasBodyExcept(
+  doc: ProjectDocument,
+  importedCount: number,
+  excludeFeatureId: NodeId | null,
+): boolean {
+  return (
+    importedCount > 0 ||
+    Object.values(doc.nodes).some(
+      (node) =>
+        node.kind === 'body' &&
+        node.parentId === doc.activeComponentId &&
+        node.sourceFeatureId !== excludeFeatureId,
+    )
+  );
 }

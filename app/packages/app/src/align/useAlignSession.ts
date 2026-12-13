@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import type { Point2D } from '@3da/core';
 import type {
   AlignComputeResult,
   AlignEntityRef,
@@ -8,6 +9,9 @@ import type {
 } from '../../../features/alignment-tools/src/types';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { AppRuntime } from '../runtime';
+import { scheduleRefSnapPreload } from '../snap/refSnapLoader';
+import { clearUniversalSnap, probeUniversalSnap } from '../snap/universalSnapHelper';
+import { getLoadedWorldView } from '../world/worldViewLoader';
 import { loadAlignFeature, type AlignFeatureModule } from './alignFeatureLoader';
 import {
   ALIGN_FALLBACK_RESULT,
@@ -36,8 +40,8 @@ export type AlignSession = {
   readonly cancel: () => boolean;
   readonly selectSlot: (slot: 'from' | 'to') => void;
   readonly updateOptions: (patch: Partial<AlignOptions>) => void;
-  readonly onHoverHit: (hit: ModelSelectionRef | null) => void;
-  readonly onPickHit: (hit: ModelSelectionRef | null) => void;
+  readonly onHoverHit: (hit: ModelSelectionRef | null, pointPx?: Point2D) => void;
+  readonly onPickHit: (hit: ModelSelectionRef | null, pointPx?: Point2D) => void;
   readonly apply: () => void;
 };
 
@@ -125,6 +129,66 @@ function useAlignLifecycleEffects(args: {
   );
 }
 
+function resolveAlignSnapEntity(
+  mod: AlignFeatureModule,
+  solids: readonly WorldSolidMesh[],
+  runtime: AppRuntime,
+  modelUi: ModelWorkspace,
+  hit: ModelSelectionRef | null,
+  pointPx?: Point2D,
+): AlignEntityRef | null {
+  if (!pointPx || !runtime.snapSettings.getSettings().enabled) return null;
+  const worldView = getLoadedWorldView();
+  if (!worldView) return null;
+  const units = runtime.store.getDocument().units;
+  const match = probeUniversalSnap({
+    worldView,
+    camera: runtime.store.getCamera(),
+    viewport: runtime.getCanvasSize(),
+    pointerPx: pointPx,
+    solids,
+    enabled: true,
+    coarse: runtime.getLastInputDevice() === 'touch',
+    displayUnit: units.displayUnit,
+    precision: units.precision,
+  });
+  if (!match) return null;
+  if (match.target.kind === 'part-center' && (hit?.kind === 'face' || hit?.kind === 'edge')) {
+    return null;
+  }
+  const solid = solids.find((s) => s.handleId === match.target.handleId);
+  if (!solid) return null;
+  const selectionRef: ModelSelectionRef =
+    match.target.kind === 'edge-midpoint' && match.target.edgeId !== undefined
+      ? {
+          kind: 'edge',
+          handleId: match.target.handleId,
+          edgeId: match.target.edgeId,
+          pointMm: match.target.worldMm,
+        }
+      : match.target.kind === 'face-center' && match.target.faceId !== undefined
+        ? {
+            kind: 'face',
+            handleId: match.target.handleId,
+            faceId: match.target.faceId,
+            pointMm: match.target.worldMm,
+          }
+        : {
+            kind: 'vertex',
+            handleId: match.target.handleId,
+            pointMm: match.target.worldMm,
+          };
+  const extracted = mod.extractAlignEntityFromSolid(
+    selectionRef,
+    solid,
+    runtime.store.getDocument(),
+    modelUi.lastRebuild ?? null,
+  );
+  if (!extracted) return null;
+  if (selectionRef.kind === 'edge' || selectionRef.kind === 'face') return extracted;
+  return { ...extracted, elementLabel: `${extracted.bodyLabel} · ${match.target.label}` };
+}
+
 function useAlignPickHandler(
   state: AlignInternalState,
   modelUi: ModelWorkspace,
@@ -132,16 +196,28 @@ function useAlignPickHandler(
   setState: (updater: (prev: AlignInternalState) => AlignInternalState) => void,
 ) {
   return useCallback(
-    (hit: ModelSelectionRef | null): void => {
-      if (!state.open || !state.mod || !hit || hit.kind === 'sketch') return;
-      const solid = modelUi.solids.find((s) => s.handleId === hit.handleId);
-      if (!solid) return;
-      const picked = state.mod.extractAlignEntityFromSolid(
+    (hit: ModelSelectionRef | null, pointPx?: Point2D): void => {
+      if (!state.open || !state.mod) return;
+      const snappedPicked = resolveAlignSnapEntity(
+        state.mod,
+        modelUi.solids,
+        runtime,
+        modelUi,
         hit,
-        solid,
-        runtime.store.getDocument(),
-        modelUi.lastRebuild ?? null,
+        pointPx,
       );
+      let picked = snappedPicked;
+      if (!picked) {
+        if (!hit || hit.kind === 'sketch') return;
+        const solid = modelUi.solids.find((s) => s.handleId === hit.handleId);
+        if (!solid) return;
+        picked = state.mod.extractAlignEntityFromSolid(
+          hit,
+          solid,
+          runtime.store.getDocument(),
+          modelUi.lastRebuild ?? null,
+        );
+      }
       if (!picked) return;
       const slot = state.pickingSlot ?? 'to';
       const opposite = slot === 'from' ? state.toRef : state.fromRef;
@@ -164,11 +240,43 @@ function useAlignPickHandler(
       state.pickingSlot,
       state.fromRef,
       state.toRef,
-      modelUi.solids,
-      modelUi.lastRebuild,
+      modelUi,
       runtime,
       setState,
     ],
+  );
+}
+
+function useAlignHoverHandler(
+  open: boolean,
+  solids: readonly WorldSolidMesh[],
+  runtime: AppRuntime,
+  setState: (updater: (prev: AlignInternalState) => AlignInternalState) => void,
+) {
+  return useCallback(
+    (hoveredRef: ModelSelectionRef | null, pointPx?: Point2D): void => {
+      if (open && pointPx) {
+        const worldView = getLoadedWorldView();
+        if (worldView) {
+          const units = runtime.store.getDocument().units;
+          probeUniversalSnap({
+            worldView,
+            camera: runtime.store.getCamera(),
+            viewport: runtime.getCanvasSize(),
+            pointerPx: pointPx,
+            solids,
+            enabled: runtime.snapSettings.getSettings().enabled,
+            coarse: runtime.getLastInputDevice() === 'touch',
+            displayUnit: units.displayUnit,
+            precision: units.precision,
+          });
+        }
+      } else {
+        clearUniversalSnap();
+      }
+      setState((prev) => ({ ...prev, hoveredRef }));
+    },
+    [open, solids, runtime, setState],
   );
 }
 
@@ -196,6 +304,7 @@ function useAlignSessionLifecycle(args: {
   } = args;
   const cancel = useCallback((): boolean => {
     if (!open) return false;
+    clearUniversalSnap();
     setState((prev) => ({ ...prev, open: false, hoveredRef: null, sameBodyHint: null }));
     if (ownsPreviewRef.current) {
       ownsPreviewRef.current = false;
@@ -213,6 +322,7 @@ function useAlignSessionLifecycle(args: {
       showToast(tooltip, 'warn');
       return;
     }
+    scheduleRefSnapPreload();
     onBeforeOpen();
     void loadAlignFeature().then((loaded) => {
       const pre = resolvePreselection(loaded, modelUi, runtime);
@@ -272,6 +382,7 @@ export function useAlignSession(
   });
 
   const onPickHit = useAlignPickHandler(state, modelUi, runtime, setState);
+  const onHoverHit = useAlignHoverHandler(state.open, modelUi.solids, runtime, setState);
 
   return {
     open: state.open,
@@ -295,9 +406,7 @@ export function useAlignSession(
     updateOptions: (patch) => {
       setState((prev) => ({ ...prev, options: { ...prev.options, ...patch } }));
     },
-    onHoverHit: (hoveredRef) => {
-      setState((prev) => ({ ...prev, hoveredRef }));
-    },
+    onHoverHit,
     onPickHit,
     apply: () => {
       if (!state.open || !state.mod || !result.ok || !state.fromRef || !state.toRef) return;

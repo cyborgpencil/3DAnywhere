@@ -8,6 +8,7 @@ import {
   type SnapResult,
   type Vec2Mm,
 } from '@3da/core';
+import { collectQuadrantCandidates } from './quadrantSnap';
 import { computeThreePointArc, type ThreePointArcGeometry } from '../geometry/arcMath';
 import { nearestPointOnEllipse } from '../geometry/ellipseMath';
 import { distanceMm, midpointMm, roundCoordMm } from '../geometry/primitives';
@@ -468,9 +469,7 @@ function tryGridSnap(pointMm: Vec2Mm, gridSizeMm: number, radiusMm: number): Sna
   const gx = roundCoordMm(Math.round(pointMm.x / gridSizeMm) * gridSizeMm);
   const gy = roundCoordMm(Math.round(pointMm.y / gridSizeMm) * gridSizeMm);
   const candidate = { x: gx, y: gy };
-  if (distanceMm(pointMm, candidate) > radiusMm) {
-    return null;
-  }
+  if (distanceMm(pointMm, candidate) > radiusMm) return null;
   return {
     positionMm: candidate,
     kind: 'grid',
@@ -481,20 +480,13 @@ function tryGridSnap(pointMm: Vec2Mm, gridSizeMm: number, radiusMm: number): Sna
 /** Computes the snapped sketch target and badge label for a point in millimetres. */
 export function snapPoint(input: SnapInput): SnapResult {
   const { pointMm, sketch, settings, viewScalePxPerMm, options } = input;
-  if (!settings.enabled) {
-    return { positionMm: pointMm, kind: 'none' };
-  }
+  if (!settings.enabled) return { positionMm: pointMm, kind: 'none' };
   const radiusMm = settings.snapRadiusPx / Math.max(viewScalePxPerMm, 1e-6);
   const excluded = toExcludeSet(options?.excludeEntityIds);
   const geom = collectSketchGeom(sketch, excluded);
   const { types } = settings;
 
-  const tiers: readonly (readonly SnapResult[])[] = [
-    types.node ? collectNodeCandidates(geom, options) : [],
-    types.midpoint ? collectMidpointCandidates(geom) : [],
-    types.center ? collectCenterCandidates(geom) : [],
-    types.faceCenter ? collectFaceCenterCandidates(sketch, excluded) : [],
-    types.intersection ? collectIntersectionCandidates(geom) : [],
+  const perpOrTangent =
     types.perpendicular || types.tangent
       ? collectPerpTangentCandidates(
           geom,
@@ -502,23 +494,27 @@ export function snapPoint(input: SnapInput): SnapResult {
           types.perpendicular,
           types.tangent,
         )
-      : [],
+      : [];
+  const tiers: readonly (readonly SnapResult[])[] = [
+    types.node ? collectNodeCandidates(geom, options) : [],
+    types.center ? collectCenterCandidates(geom) : [],
+    perpOrTangent,
+    types.center ? collectQuadrantCandidates(geom) : [],
+    types.midpoint ? collectMidpointCandidates(geom) : [],
+    types.faceCenter ? collectFaceCenterCandidates(sketch, excluded) : [],
+    types.intersection ? collectIntersectionCandidates(geom) : [],
     types.onCurve ? collectOnCurveCandidates(pointMm, geom) : [],
     types.alignment ? collectAlignmentCandidates(pointMm, geom, options?.referencePointMm) : [],
   ];
 
   for (const tier of tiers) {
     const hit = pickClosest(pointMm, radiusMm, tier);
-    if (hit) {
-      return hit;
-    }
+    if (hit) return hit;
   }
 
   if (types.grid) {
     const gridHit = tryGridSnap(pointMm, settings.gridSizeMm, radiusMm);
-    if (gridHit) {
-      return gridHit;
-    }
+    if (gridHit) return gridHit;
   }
 
   return { positionMm: pointMm, kind: 'none' };

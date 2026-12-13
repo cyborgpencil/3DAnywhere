@@ -41,7 +41,7 @@ import {
 import { buildTimelineStripProps, selectionBarShown } from './modelPartActions';
 import {
   applySolidHits,
-  dispatchSelectLayerHits,
+  buildSelectLayerEvents,
   selectLayerFilters,
   type SelectLayerOptions,
 } from './modelSelectLayerHelpers';
@@ -49,6 +49,7 @@ import type { BooleanSession } from '../boolean/useBooleanSession';
 import type { RevolvePadBindings, RevolveSession } from '../revolve/useRevolveSession';
 import type { MoveGizmoSession } from './useMoveGizmoSession';
 import type { ModelWorkspace } from './useModelWorkspace';
+import { RefSnapOverlayHost } from '../snap/RefSnapOverlayHost';
 
 export { applySolidHits, type SelectLayerOptions };
 
@@ -147,6 +148,7 @@ export type ModelViewBindings = {
     readonly fileName: string;
   }) => void;
   readonly hasExtrudeProfile: boolean;
+  readonly snapEnabled?: boolean | undefined;
   readonly canHole: boolean;
   readonly onHoleTap: () => void;
   readonly hole: HoleSession;
@@ -242,19 +244,31 @@ function canDoubleClickModelBody(
   return noPanel && !options?.measureActive && (options?.allowBodyDoubleClick ?? true);
 }
 
-function createSelectLayerRenderer(v: ModelViewBindings) {
-  const pickingForBoolean = v.booleanSession.open;
-  return (options?: SelectLayerOptions): ReactElement => {
-    const splitPick = options?.splitPick;
-    const edgePick = options?.edgePick;
-    const extrudeFilter =
-      v.draft !== null && (v.draft.pickFilter === 'bodies' || v.draft.pickFilter === 'faces')
-        ? v.draft.pickFilter
-        : undefined;
-    const pickingModal = pickingForBoolean || splitPick !== undefined || edgePick !== undefined;
-    const pickSolids = pickingModal ? v.committedSolids : v.solids;
-    const canDoubleClickBody = canDoubleClickModelBody(v, pickingModal, options);
-    return (
+function renderSelectLayerContent(
+  v: ModelViewBindings,
+  options: SelectLayerOptions | undefined,
+  pickingForBoolean: boolean,
+): ReactElement {
+  const { splitPick, edgePick } = options ?? {};
+  const extrudeFilter =
+    v.draft !== null && (v.draft.pickFilter === 'bodies' || v.draft.pickFilter === 'faces')
+      ? v.draft.pickFilter
+      : undefined;
+  const pickingModal = pickingForBoolean || splitPick !== undefined || edgePick !== undefined;
+  const pickSolids = pickingModal ? v.committedSolids : v.solids;
+  const canDoubleClickBody = canDoubleClickModelBody(v, pickingModal, options);
+  const events = buildSelectLayerEvents({
+    draft: v.draft,
+    updateDraft: v.updateDraft,
+    booleanSession: v.booleanSession,
+    setSelectedSolids: v.setSelectedSolids,
+    setHoveredSolids: v.setHoveredSolids,
+    options,
+    pickSolids,
+    onDoubleClickBody: canDoubleClickBody ? (options?.onEditFeature ?? v.onEditFeature) : undefined,
+  });
+  return (
+    <>
       <ModelSelectChrome
         selectEnabled={v.selectEnabled}
         suppressed={options?.suppressed ?? false}
@@ -264,6 +278,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         pick={options?.pick}
         isTouch={options?.isTouch}
         touchTolerancePx={options?.touchTolerancePx}
+        snapEnabled={options?.snapEnabled ?? v.snapEnabled}
         measureActive={options?.measureActive}
         onMeasureHover={options?.onMeasureHover}
         onMeasurePick={options?.onMeasurePick}
@@ -298,28 +313,17 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         )}
         displayUnit={v.displayUnit}
         displayPrecision={v.displayPrecision}
-        onHoverHit={(hit) => {
-          v.setHoveredSolids(hit ? [hit] : []);
-        }}
-        onSelectHits={(hits, mode, fromBox) => {
-          dispatchSelectLayerHits({
-            draft: v.draft,
-            updateDraft: v.updateDraft,
-            booleanSession: v.booleanSession,
-            setSelectedSolids: v.setSelectedSolids,
-            options,
-            pickSolids,
-            hits,
-            mode,
-            fromBox,
-          });
-        }}
-        onDoubleClickBody={
-          canDoubleClickBody ? (options?.onEditFeature ?? v.onEditFeature) : undefined
-        }
+        {...events}
       />
-    );
-  };
+      <RefSnapOverlayHost camera={v.camera} viewport={v.viewport} />
+    </>
+  );
+}
+
+function createSelectLayerRenderer(v: ModelViewBindings) {
+  const pickingForBoolean = v.booleanSession.open;
+  return (options?: SelectLayerOptions): ReactElement =>
+    renderSelectLayerContent(v, options, pickingForBoolean);
 }
 
 function createHolePanelRenderer(v: ModelViewBindings) {

@@ -12,6 +12,7 @@ import {
   type HoleFacePlane,
   type HoleReferenceSpec,
 } from '../../../features/hole/src/index';
+import type { UniversalSnapMatch } from '../../../features/ref-center-snap/src/types';
 import {
   collectHistoryTaggedFaces,
   formatFaceRoleLabel,
@@ -384,6 +385,46 @@ function pickEdgeOrVertexRef(
       label: edgeHit.label,
       anchorWorldMm: edgeHit.startWorldMm,
       endWorldMm: edgeHit.endWorldMm,
+    },
+    selectedPointIndex,
+    face,
+    slot,
+  );
+}
+
+/** Resolves an active Universal Reference Autosnap match into a Hole reference. */
+export function resolveUniversalSnapHoleReference(
+  deps: CanvasRefPickDeps,
+  match: UniversalSnapMatch,
+  current: HoleDraft,
+  selectedPointIndex: number | null,
+  slot: 1 | 2 = 1,
+): { readonly nextDraft: HoleDraft; readonly nextSelectedPointIndex: number } | null {
+  const { target } = match;
+  const featureName =
+    (target.featureId ? findFeatureName(deps.doc, target.featureId) : undefined) ?? 'Body';
+  const face = ensureFallbackFace(
+    deps.doc,
+    deps.lastRebuild,
+    deps.meshes,
+    current,
+    target.featureId,
+  );
+  const kind =
+    target.kind === 'circle-center'
+      ? 'hole-center'
+      : target.kind === 'face-center'
+        ? 'face'
+        : target.kind === 'part-center'
+          ? 'object'
+          : 'node';
+  return applyReferenceToHoleDraft(
+    current,
+    {
+      kind,
+      id: target.id,
+      label: `${featureName} · ${target.label}`,
+      anchorWorldMm: target.worldMm,
     },
     selectedPointIndex,
     face,

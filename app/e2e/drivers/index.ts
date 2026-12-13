@@ -122,6 +122,20 @@ export type HarnessSnapshot = {
   readonly sketchSelection?: { readonly entityIds: readonly string[] };
 };
 
+export type HarnessUniversalSnapTarget = {
+  readonly id: string;
+  readonly kind: string;
+  readonly label: string;
+  readonly featureId: string | null;
+  readonly quadrant?: string | undefined;
+  readonly worldMm: { readonly x: number; readonly y: number; readonly z: number };
+  readonly circleAxisU?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
+  readonly circleAxisV?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
+  readonly circleCenterMm?:
+    { readonly x: number; readonly y: number; readonly z: number } | undefined;
+  readonly screen: { readonly x: number; readonly y: number; readonly visible: boolean };
+};
+
 export type HarnessClient = {
   readonly reset: (options?: {
     readonly deterministicIds?: boolean;
@@ -149,6 +163,7 @@ export type HarnessClient = {
   readonly simulateUpdate: (visible: boolean) => Promise<void>;
   readonly readDocument: () => Promise<ProjectDocument>;
   readonly readHarnessState: () => Promise<HarnessSnapshot>;
+  readonly queryUniversalSnapTargets: () => Promise<readonly HarnessUniversalSnapTarget[]>;
 };
 
 /** Selects the matching input driver (mouse, touch, or pen) for the active Playwright project. */
@@ -226,5 +241,19 @@ export function createHarnessClient(page: Page): HarnessClient {
       return JSON.parse(text ?? '{}') as ProjectDocument;
     },
     readHarnessState,
+    queryUniversalSnapTargets: async () => {
+      const el = page.getByTestId('test-universal-snap-targets');
+      const before = (await el.getAttribute('data-seq')) ?? '0';
+      await sendCommand({ type: 'refreshUniversalSnapTargets' });
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const current = (await el.getAttribute('data-seq')) ?? '0';
+        if (current !== before) {
+          const text = await el.textContent();
+          return JSON.parse(text ?? '[]') as readonly HarnessUniversalSnapTarget[];
+        }
+        await page.waitForTimeout(20);
+      }
+      throw new Error('Timed out waiting for universal snap target snapshot');
+    },
   };
 }

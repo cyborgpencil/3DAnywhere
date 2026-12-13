@@ -12,6 +12,8 @@ import type { ModelSelectionRef, ToolPreviewTone, WorldSolidMesh } from '@3da/re
 import { computeSensibleHoleOffsetMm, type HoleDraft } from '../../../features/hole/src/index';
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
+import { scheduleRefSnapPreload } from '../snap/refSnapLoader';
+import { clearUniversalSnap } from '../snap/universalSnapHelper';
 import { getLoadedWorldView } from '../world/worldViewLoader';
 import type { HoleHoverState } from './HoleCanvasOverlay';
 import {
@@ -210,6 +212,8 @@ function useHoleLifecycle(
   );
   const openHole = useCallback(
     (feature?: HoleFeature) => {
+      scheduleRefSnapPreload();
+      clearUniversalSnap();
       setHoverState(null);
       setSelectedPointIndex(null);
       editingIdRef.current = feature?.id ?? null;
@@ -227,6 +231,7 @@ function useHoleLifecycle(
     ],
   );
   const cancelDraft = useCallback(() => {
+    clearUniversalSnap();
     if (draftRef.current === null) return;
     deps.rebuild.clearPreview();
     draftRef.current = null;
@@ -313,6 +318,7 @@ function useHoleCanvasCallbacks(args: {
     [deps, draftRef, setHoverState],
   );
   const onCanvasHoverEnd = useCallback(() => {
+    clearUniversalSnap();
     setHoverState(null);
   }, [setHoverState]);
   const onDragPoint = useCallback(

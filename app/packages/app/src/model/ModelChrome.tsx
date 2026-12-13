@@ -42,7 +42,13 @@ import { ExtrudeRegionsOverlay } from './ExtrudeRegionsOverlay';
 import type { SelectLayerOptions } from './modelSelectLayerHelpers';
 import { BODY_ONLY_FILTERS } from './modelPartActions';
 import { pickFilletEdgeAt, type EdgePickResult } from './pickEdgeAdapter';
-import { handleAlignOrMeasureHover, handleAlignOrMeasureTap } from './modelSelectLayerHelpers';
+import {
+  clearUniversalSnap,
+  handleAlignOrMeasureHover,
+  handleAlignOrMeasureTap,
+  handleMoveGizmoHover,
+  probePartHoverSnap,
+} from './modelSelectLayerHelpers';
 import { pickBodyFeatureIdAt, pickSolidElementAt } from './pickFaceAdapter';
 import type { BodyMeshView } from './rebuildController';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
@@ -116,8 +122,11 @@ type ModelSelectChromeProps = {
   readonly onFilletHoverEdge?: ((result: EdgePickResult | null) => void) | undefined;
   readonly onFilletPickEdge?:
     ((result: EdgePickResult | null, mode: ModelSelectMode) => void) | undefined;
+  readonly snapEnabled?: boolean | undefined;
   readonly measureActive?: boolean | undefined;
-  readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onMeasureHover?:
+    | ((hit: ModelSelectionRef | null, point?: { readonly x: number; readonly y: number }) => void)
+    | undefined;
   readonly onMeasurePick?:
     | ((
         hit: ModelSelectionRef | null,
@@ -126,8 +135,12 @@ type ModelSelectChromeProps = {
       ) => void)
     | undefined;
   readonly alignActive?: boolean | undefined;
-  readonly onAlignHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
-  readonly onAlignPick?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onAlignHover?:
+    | ((hit: ModelSelectionRef | null, point?: { readonly x: number; readonly y: number }) => void)
+    | undefined;
+  readonly onAlignPick?:
+    | ((hit: ModelSelectionRef | null, point?: { readonly x: number; readonly y: number }) => void)
+    | undefined;
   readonly onLongPress?:
     ((point: { readonly x: number; readonly y: number }, coarse: boolean) => void) | undefined;
   readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
@@ -186,10 +199,12 @@ function handleHoverPick(
   source: 'pointer' | 'touch' = 'pointer',
 ): void {
   if (props.newSketchPick) {
+    clearUniversalSnap();
     props.newSketchPick.onHover(point);
     return;
   }
   if (hoverExtrudePick(props, point)) {
+    clearUniversalSnap();
     props.onHoverHit?.(null);
     return;
   }
@@ -199,12 +214,14 @@ function handleHoverPick(
     return;
   }
   if (props.filletActive) {
+    clearUniversalSnap();
     const result = pickFilletWithMod(mod, props, point);
     props.onFilletHoverEdge?.(result);
     props.onHoverHit?.(edgeResultToRef(result));
     return;
   }
   if (handleAlignOrMeasureHover(mod, props, point)) return;
+  probePartHoverSnap(mod, props, point);
   const resolved = resolvePick(mod, props, point);
   props.onHoverHit?.(resolved.solid);
   const pick = props.pick;
@@ -341,8 +358,13 @@ function renderMoveGizmoOverlay(
       rotationDeg={move.rotationDeg}
       scale={move.scale}
       viewport={props.viewport}
-      onHoverPointer={move.onHoverPointer}
-      onHoverEnd={move.onHoverEnd}
+      onHoverPointer={(point) => {
+        handleMoveGizmoHover(move, getLoadedWorldView, props, point);
+      }}
+      onHoverEnd={() => {
+        move.onHoverEnd();
+        clearUniversalSnap();
+      }}
       onDragStart={move.onDragStart}
       onDragMove={move.onDragMove}
       onDragEnd={move.onDragEnd}
@@ -384,6 +406,7 @@ function renderInteractiveSelectSurface(
         }}
         isTouch={props.isTouch}
         onHoverEnd={() => {
+          clearUniversalSnap();
           props.extrudeRegionPick?.onHoverRegion(null);
           props.onMeasureHover?.(null);
           props.onHoverHit?.(null);

@@ -6,16 +6,37 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import { getAppDiagnosticsLogger, type SnapshotReason } from '@3da/io';
+import { getImportedBodies } from './files/importRegistry';
+import { toWorldSolids } from './model/partSketchInput';
+import { loadRefSnapFeature } from './snap/refSnapLoader';
+import { getRefSnapMatch } from './snap/refSnapStore';
+import { loadWorldView } from './world/worldViewLoader';
 import { isCameraAnimating, subscribeCameraAnimation } from './cameraAnimation';
 import { setSimulatedError, type SimulatedErrorKind } from './errors/errorsBus';
 import { setSimulatedUpdateAvailable } from './settings/settingsBus';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
 import { buildHarnessOverlayAnchors } from './testHarnessOverlays';
 
+export type TestUniversalSnapTargetSnapshot = {
+  readonly id: string;
+  readonly kind: string;
+  readonly label: string;
+  readonly featureId: string | null;
+  readonly quadrant?: string | undefined;
+  readonly worldMm: { readonly x: number; readonly y: number; readonly z: number };
+  readonly circleAxisU?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
+  readonly circleAxisV?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
+  readonly circleCenterMm?:
+    { readonly x: number; readonly y: number; readonly z: number } | undefined;
+  readonly screen: { readonly x: number; readonly y: number; readonly visible: boolean };
+};
+
 export type LiveTestHookHandle = {
   readonly enabled: true;
   readonly flag: '3da-test';
   readonly readDocument: () => ProjectDocument;
+  readonly getActiveUniversalSnap?: () => ReturnType<typeof getRefSnapMatch>;
+  readonly queryUniversalSnapTargets?: () => Promise<readonly TestUniversalSnapTargetSnapshot[]>;
   readonly readState: () => {
     readonly camera: ReturnType<AppRuntime['store']['getCamera']>;
     readonly cameraAnimating: boolean;
@@ -51,6 +72,7 @@ export type TestHarnessCommand =
   | { readonly type: 'saveAcknowledged' }
   | { readonly type: 'flushSnapshot'; readonly reason?: SnapshotReason }
   | { readonly type: 'startKernel' }
+  | { readonly type: 'refreshUniversalSnapTargets' }
   | {
       readonly type: 'simulateError';
       readonly kind: SimulatedErrorKind | 'clear';
@@ -158,12 +180,40 @@ function summarizeLaunch(launchState: ReturnType<AppRuntime['launch']['getSnapsh
   };
 }
 
-function useLiveTestHook(runtime: AppRuntime, onStorageActionDone: () => void): void {
+async function collectSnapTargetSnapshots(
+  runtime: AppRuntime,
+): Promise<readonly TestUniversalSnapTargetSnapshot[]> {
+  const [refSnapMod, worldView] = await Promise.all([loadRefSnapFeature(), loadWorldView()]);
+  const doc = runtime.store.getDocument();
+  const solids = toWorldSolids(doc, runtime.model.rebuild.getMeshes(), false, getImportedBodies());
+  const camera = runtime.store.getCamera();
+  const viewport = runtime.getCanvasSize();
+  return refSnapMod.collectUniversalSnapTargets(solids).map((target) => ({
+    id: target.id,
+    kind: target.kind,
+    label: target.label,
+    featureId: target.featureId,
+    quadrant: target.quadrant,
+    worldMm: target.worldMm,
+    circleAxisU: target.circleAxisU,
+    circleAxisV: target.circleAxisV,
+    circleCenterMm: target.circleCenterMm,
+    screen: worldView.projectWorldToScreen(target.worldMm, camera, viewport),
+  }));
+}
+
+function useLiveTestHook(
+  runtime: AppRuntime,
+  onStorageActionDone: () => void,
+  onRefreshSnapTargets: () => void,
+): void {
   useEffect(() => {
     const handle: LiveTestHookHandle = Object.freeze({
       enabled: true as const,
       flag: '3da-test' as const,
       readDocument: () => runtime.store.getSnapshot(),
+      getActiveUniversalSnap: () => getRefSnapMatch(),
+      queryUniversalSnapTargets: () => collectSnapTargetSnapshots(runtime),
       readState: () =>
         Object.freeze({
           camera: runtime.store.getCamera(),
@@ -185,14 +235,19 @@ function useLiveTestHook(runtime: AppRuntime, onStorageActionDone: () => void): 
   useEffect(() => {
     const onCommand = (event: Event): void => {
       if (event instanceof CustomEvent && event.detail && typeof event.detail === 'object') {
-        executeCommand(runtime, event.detail as TestHarnessCommand, onStorageActionDone);
+        const detail = event.detail as TestHarnessCommand;
+        if (detail.type === 'refreshUniversalSnapTargets') {
+          onRefreshSnapTargets();
+          return;
+        }
+        executeCommand(runtime, detail, onStorageActionDone);
       }
     };
     window.addEventListener(TEST_COMMAND_EVENT, onCommand);
     return () => {
       window.removeEventListener(TEST_COMMAND_EVENT, onCommand);
     };
-  }, [runtime, onStorageActionDone]);
+  }, [runtime, onStorageActionDone, onRefreshSnapTargets]);
 }
 
 /** Lazy dev/test-only bridge exposing read-only state and command events (`?3da-test=1` on live). */
@@ -218,16 +273,27 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
     runtime.sketchSelection.getSnapshot,
   );
   const [storageActionCount, setStorageActionCount] = useState(0);
+  const [snapTargets, setSnapTargets] = useState<readonly TestUniversalSnapTargetSnapshot[]>([]);
+  const [snapTargetsSeq, setSnapTargetsSeq] = useState(0);
   const bumpStorageCount = useCallback(() => {
     setStorageActionCount((prev) => prev + 1);
   }, []);
-  useLiveTestHook(runtime, bumpStorageCount);
+  const refreshSnapTargets = useCallback(() => {
+    void collectSnapTargetSnapshots(runtime).then((items) => {
+      setSnapTargets(items);
+      setSnapTargetsSeq((prev) => prev + 1);
+    });
+  }, [runtime]);
+  useLiveTestHook(runtime, bumpStorageCount, refreshSnapTargets);
 
   const launchSummary = summarizeLaunch(launchState);
 
   return (
     <div hidden>
       <pre data-testid="test-document-state">{JSON.stringify(doc)}</pre>
+      <pre data-testid="test-universal-snap-targets" data-seq={snapTargetsSeq}>
+        {JSON.stringify(snapTargets)}
+      </pre>
       <pre data-testid="test-harness-state">
         {JSON.stringify({
           camera,

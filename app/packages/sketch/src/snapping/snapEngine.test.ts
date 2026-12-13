@@ -260,4 +260,65 @@ describe('snapping engine and defaults', () => {
       label: 'Snap · face center',
     });
   });
+
+  it('snaps to circle and rotated ellipse 4 quadrants with center > quadrant > tangent priority', () => {
+    const sketch: SketchNode = {
+      ...makeTestSketch(),
+      entities: {
+        ...makeTestSketch().entities,
+        eCenter: { id: 'eCenter', kind: 'point', xMm: 200, yMm: 200, construction: false },
+        e1: {
+          id: 'e1',
+          kind: 'ellipse',
+          centerPointId: 'eCenter',
+          majorRadiusMm: 20,
+          minorRadiusMm: 10,
+          angleDeg: 30,
+          construction: false,
+        },
+      },
+    };
+    const circleQuadrants = [
+      { x: 80, y: 90, suffix: 'Top' },
+      { x: 90, y: 80, suffix: 'Right' },
+      { x: 80, y: 70, suffix: 'Bottom' },
+      { x: 70, y: 80, suffix: 'Left' },
+    ];
+    for (const q of circleQuadrants) {
+      expect(
+        snapPoint({
+          pointMm: { x: q.x + 0.3, y: q.y - 0.2 },
+          sketch,
+          settings: DEFAULT_SNAP_SETTINGS,
+          viewScalePxPerMm: 4,
+        }),
+      ).toMatchObject({
+        kind: 'quadrant',
+        label: `Snap · Quadrant (${q.suffix})`,
+        positionMm: { x: q.x, y: q.y },
+      });
+    }
+    const cos30 = Math.cos(Math.PI / 6);
+    const sin30 = Math.sin(Math.PI / 6);
+    const rotRight = { x: 200 + 20 * cos30, y: 200 + 20 * sin30 };
+    expect(
+      snapPoint({
+        pointMm: { x: rotRight.x + 0.2, y: rotRight.y - 0.2 },
+        sketch,
+        settings: DEFAULT_SNAP_SETTINGS,
+        viewScalePxPerMm: 4,
+      }),
+    ).toMatchObject({ kind: 'quadrant', label: 'Snap · Quadrant (Right)' });
+
+    const withTangent = toggleSnapType(DEFAULT_SNAP_SETTINGS, 'tangent', true);
+    expect(
+      snapPoint({
+        pointMm: { x: 80.2, y: 90.2 },
+        sketch,
+        settings: withTangent,
+        viewScalePxPerMm: 4,
+        options: { referencePointMm: { x: 60, y: 90 } },
+      }),
+    ).toMatchObject({ kind: 'tangent' });
+  });
 });

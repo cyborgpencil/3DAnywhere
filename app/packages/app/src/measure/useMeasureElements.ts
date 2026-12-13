@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Point2D } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { ModelSelectMode } from '@3da/ui';
+import type { UniversalSnapKind } from '../../../features/ref-center-snap/src/types';
 import type { AppRuntime } from '../runtime';
-import { getLoadedWorldView } from '../world/worldViewLoader';
+import { scheduleRefSnapPreload } from '../snap/refSnapLoader';
+import { clearUniversalSnap, probeUniversalSnap } from '../snap/universalSnapHelper';
+import { getLoadedWorldView, type WorldViewModule } from '../world/worldViewLoader';
 import {
   hasKernelElements,
   measureRailTooltip,
@@ -46,7 +49,7 @@ export type PartMeasureSession = {
   /** Esc: clears a pending 2-point pair first, then leaves Measure. */
   readonly escape: () => boolean;
   readonly clearOverlay: () => void;
-  readonly onHoverHit: (hit: ModelSelectionRef | null) => void;
+  readonly onHoverHit: (hit: ModelSelectionRef | null, pointPx?: Point2D) => void;
   readonly onPickHit: (
     hit: ModelSelectionRef | null,
     pointPx: Point2D,
@@ -216,6 +219,52 @@ function useMeasurePickAction(deps: {
   );
 }
 
+const ALL_MEASURE_SNAP_KINDS = new Set<UniversalSnapKind>([
+  'circle-center',
+  'circle-quadrant',
+  'edge-midpoint',
+  'face-center',
+  'part-center',
+]);
+
+const NO_MIDPOINT_SNAP_KINDS = new Set<UniversalSnapKind>([
+  'circle-center',
+  'circle-quadrant',
+  'face-center',
+  'part-center',
+]);
+
+function probeMeasureUniversalSnap(
+  runtime: AppRuntime,
+  solids: readonly WorldSolidMesh[],
+  worldView: WorldViewModule,
+  pointPx: Point2D,
+) {
+  const globalSnapEnabled = runtime.snapSettings.getSettings().enabled;
+  const twoState = runtime.measureTwoPoint.getState();
+  const enabled = globalSnapEnabled && (twoState.mode !== 'two-point' || twoState.snap.enabled);
+  if (!enabled) {
+    clearUniversalSnap();
+    return null;
+  }
+  const units = runtime.store.getDocument().units;
+  return probeUniversalSnap({
+    worldView,
+    camera: runtime.store.getCamera(),
+    viewport: runtime.getCanvasSize(),
+    pointerPx: pointPx,
+    solids,
+    enabled: true,
+    coarse: runtime.getLastInputDevice() === 'touch',
+    includeKinds:
+      twoState.mode === 'two-point' && !twoState.snap.midpoint
+        ? NO_MIDPOINT_SNAP_KINDS
+        : ALL_MEASURE_SNAP_KINDS,
+    displayUnit: units.displayUnit,
+    precision: units.precision,
+  });
+}
+
 /** Picks the world point under a 2-point Measure click (snapped per the card's chips) and adds it. */
 function pickTwoPointAt(
   runtime: AppRuntime,
@@ -226,6 +275,14 @@ function pickTwoPointAt(
   const mod = getLoadedWorldView();
   if (!mod) return;
   const { snap } = store.getState();
+  const universalMatch =
+    snap.enabled && runtime.snapSettings.getSettings().enabled
+      ? probeMeasureUniversalSnap(runtime, solids, mod, pointPx)
+      : null;
+  if (universalMatch) {
+    store.clickPoint(universalMatch.target.worldMm);
+    return;
+  }
   const hit = mod.pickSolidElement({
     camera: runtime.store.getCamera(),
     viewport: runtime.getCanvasSize(),
@@ -324,14 +381,17 @@ function useMeasureArming(deps: {
     reqSeqRef.current += 1;
     setArmed(false);
     setImportedHoverHint(null);
+    clearUniversalSnap();
     twoPointStore.clearPending();
     setSnapshot({ hovered: null, measured: null });
     return hadState;
   }, [reqSeqRef, setImportedHoverHint, setSnapshot, snapshotRef, twoPointStore]);
   const start = useCallback(() => {
+    scheduleRefSnapPreload();
     onClearPointMeasure?.();
     reqSeqRef.current += 1;
     setImportedHoverHint(null);
+    clearUniversalSnap();
     twoPointStore.clearPending();
     setSnapshot({ hovered: null, measured: null });
     setArmed(true);
@@ -340,6 +400,47 @@ function useMeasureArming(deps: {
     if (uiMode !== 'part') cancel();
   }, [uiMode, cancel]);
   return { armed, armedRef, cancel, start };
+}
+
+function syncMeasureHoverUniversalSnap(
+  runtime: AppRuntime,
+  solids: readonly WorldSolidMesh[],
+  hit: ModelSelectionRef | null,
+  pointPx?: Point2D,
+): void {
+  if (pointPx) {
+    const mod = getLoadedWorldView();
+    if (mod) probeMeasureUniversalSnap(runtime, solids, mod, pointPx);
+    else scheduleRefSnapPreload();
+  } else if (hit === null) {
+    clearUniversalSnap();
+  }
+}
+
+function useMeasureElementHover(args: {
+  readonly runtime: AppRuntime;
+  readonly armedRef: { readonly current: boolean };
+  readonly solidsRef: { readonly current: readonly WorldSolidMesh[] };
+  readonly snapshotRef: { readonly current: PartMeasureSnapshot };
+  readonly setSnapshot: (next: PartMeasureSnapshot) => void;
+  readonly setImportedHoverHint: (hint: string | null) => void;
+}) {
+  const { runtime, armedRef, solidsRef, snapshotRef, setSnapshot, setImportedHoverHint } = args;
+  return useCallback(
+    (hit: ModelSelectionRef | null, pointPx?: Point2D) => {
+      if (!armedRef.current) return;
+      syncMeasureHoverUniversalSnap(runtime, solidsRef.current, hit, pointPx);
+      if (runtime.measureTwoPoint.getState().mode === 'two-point') return;
+      const target = toMeasureElementTarget(hit, solidsRef.current);
+      setImportedHoverHint(
+        !target && hit !== null ? 'Edge length and face area need a modelled solid' : null,
+      );
+      if (snapshotRef.current.hovered !== target) {
+        setSnapshot({ hovered: target, measured: snapshotRef.current.measured });
+      }
+    },
+    [armedRef, runtime, setImportedHoverHint, setSnapshot, snapshotRef, solidsRef],
+  );
 }
 
 /** Part-mode edge/face Measure session (hover highlight without kernel wait, job-lane click readout). */
@@ -367,19 +468,14 @@ export function useMeasureElements(
     setImportedHoverHint(null);
     clearOverlay();
   }, [clearOverlay]);
-  const onHoverHit = useCallback(
-    (hit: ModelSelectionRef | null) => {
-      if (!armedRef.current || runtime.measureTwoPoint.getState().mode === 'two-point') return;
-      const target = toMeasureElementTarget(hit, solidsRef.current);
-      setImportedHoverHint(
-        !target && hit !== null ? 'Edge length and face area need a modelled solid' : null,
-      );
-      if (snapshotRef.current.hovered !== target) {
-        setSnapshot({ hovered: target, measured: snapshotRef.current.measured });
-      }
-    },
-    [armedRef, runtime, setSnapshot, snapshotRef],
-  );
+  const onHoverHit = useMeasureElementHover({
+    runtime,
+    armedRef,
+    solidsRef,
+    snapshotRef,
+    setSnapshot,
+    setImportedHoverHint,
+  });
   const onAutoPickHit = useMeasurePickAction({
     runtime,
     armedRef,

@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
-import {
-  reorderFeatureCommand,
-  setRollbackCommand,
-  suppressFeatureCommand,
-  type DisplayUnit,
-  type NodeId,
-  type ProjectDocument,
-} from '@3da/core';
+import { type DisplayUnit, type NodeId, type ProjectDocument } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type {
@@ -33,6 +26,7 @@ import { type FilletSession } from '../fillet/useFilletSession';
 import type { AppRuntime } from '../runtime';
 import type { HoleSession } from '../hole/useHoleSession';
 import { setActiveBuiltResults } from '../sketchProjection';
+import { usePartUniversalSnapSync } from '../snap/universalSnapHelper';
 import { loadModelEngine } from './modelEngineLoader';
 import {
   buildModelWorkspaceView,
@@ -58,9 +52,11 @@ import { useModelSubscriptions } from './useModelSubscriptions';
 import { useMoveGizmoSession, type MoveGizmoSession } from './useMoveGizmoSession';
 import { useExtrudeAndFilletSessions, usePartFeatureSessions } from './usePartFeatureSessions';
 import {
+  bindTimeline,
   buildFeatureStatusMap,
   canUseHoleFeature,
   collectVisibleExtrudableSketches,
+  componentHasBodyExcept,
   packExtrudeBindings,
   packModelSelectionProps,
   packWorkspaceActions,
@@ -150,33 +146,6 @@ export type ModelWorkspace = {
   };
 };
 
-function bindTimeline(runtime: AppRuntime, componentId: NodeId, featureCount: number) {
-  return {
-    onSuppress: (featureId: NodeId, suppressed: boolean) => {
-      runtime.store.dispatch(suppressFeatureCommand(componentId, featureId, suppressed));
-    },
-    onRollbackAfter: (featureId: NodeId | null) => {
-      runtime.store.dispatch(
-        setRollbackCommand(
-          componentId,
-          featureId === null ? { mode: 'end' } : { mode: 'after', featureId },
-        ),
-      );
-    },
-    onSetRollback: (rollback: Parameters<typeof setRollbackCommand>[1]) => {
-      runtime.store.dispatch(setRollbackCommand(componentId, rollback));
-    },
-    onMove: (featureId: NodeId, direction: -1 | 1) => {
-      const features = runtime.store.getDocument().nodes[componentId];
-      const list = features?.kind === 'component' ? features.features : [];
-      const from = list.findIndex((item) => item.id === featureId);
-      const to = from + direction;
-      if (from < 0 || to < 0 || to >= featureCount) return;
-      runtime.store.dispatch(reorderFeatureCommand(componentId, featureId, to));
-    },
-  };
-}
-
 /** Rebuilds whenever the rebuild signature changes, including down to 0 features (clears solids). */
 function useAutoRebuild(
   doc: ProjectDocument,
@@ -197,22 +166,6 @@ function useAutoRebuild(
       setActiveBuiltResults(null);
     };
   }, [lastRebuild]);
-}
-
-function componentHasBodyExcept(
-  doc: ProjectDocument,
-  importedCount: number,
-  excludeFeatureId: NodeId | null,
-): boolean {
-  return (
-    importedCount > 0 ||
-    Object.values(doc.nodes).some(
-      (node) =>
-        node.kind === 'body' &&
-        node.parentId === doc.activeComponentId &&
-        node.sourceFeatureId !== excludeFeatureId,
-    )
-  );
 }
 
 function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'toolSessions'> {
@@ -245,6 +198,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'tool
     featureStatuses: buildFeatureStatusMap(s.lastResult),
     rollback: s.component?.rollback ?? { mode: 'end' },
     ...packModelSelectionProps(s, solids, toolPreview, committedSolids),
+    snapEnabled: deps.snapEnabled,
     canHole: deps.canHole,
     hole,
     bridge,
@@ -462,6 +416,7 @@ export function useModelWorkspace(
       void loadFilletFeature().catch(() => undefined);
     }
   }, [s.doc.activeSketchId]);
+  const snapEnabled = usePartUniversalSnapSync(runtime, s.doc.activeSketchId === null);
 
   const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
   const meshRev = useSyncExternalStore(subscribeMeshes, getMeshRegistryRevision);
@@ -514,6 +469,7 @@ export function useModelWorkspace(
     hoveredRegionId,
     setHoveredRegionId,
     ghostSketchIds,
+    snapEnabled,
     ...sessions,
   });
   return { ...packed, toolSessions: { extrude: sessions.extrude, revolve: sessions.revolve } };

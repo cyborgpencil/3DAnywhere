@@ -8,12 +8,14 @@ import {
 import type { ToolPreviewTone } from '@3da/render';
 import { applyHoleSpacingPattern, type HoleDraft } from '../../../features/hole/src/index';
 import type { AppRuntime } from '../runtime';
+import { scheduleRefSnapPreload } from '../snap/refSnapLoader';
+import { clearUniversalSnap, probeUniversalSnap } from '../snap/universalSnapHelper';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 import type { HoleHoverState } from './HoleCanvasOverlay';
 import { estimateFaceSpan2DMm } from './holeFaceReferencePick';
 import { findFeatureName, resolvePickedHoleFace, worldToFace2D } from './holeFaceResolve';
 import type { getLoadedHoleFeature } from './holeFeatureLoader';
-import { pickCanvasHoleReference } from './holeReferencePick';
+import { pickCanvasHoleReference, resolveUniversalSnapHoleReference } from './holeReferencePick';
 import type { HoleSessionDeps } from './useHoleSession';
 
 export { createInitialHoleDraft, draftFromExistingHole } from './holeDraftInit';
@@ -151,6 +153,58 @@ function isSameHoleFace(a: FacePlaneSource, b: FacePlaneSource): boolean {
   return a.featureId === b.featureId && a.role === b.role;
 }
 
+function probeHoleSnap(
+  deps: HoleSessionDeps,
+  worldView: WorldViewModule,
+  pointPx: { readonly x: number; readonly y: number },
+) {
+  return probeUniversalSnap({
+    worldView,
+    camera: deps.camera,
+    viewport: deps.viewport,
+    pointerPx: pointPx,
+    solids: deps.solids,
+    enabled: deps.runtime.snapSettings.getSettings().enabled,
+    coarse: deps.runtime.getLastInputDevice() === 'touch',
+    displayUnit: deps.doc.units.displayUnit,
+    precision: deps.doc.units.precision,
+  });
+}
+
+function isWorldPointOnHolePlane(
+  plane: NonNullable<HoleDraft['facePlane']>,
+  pt: { readonly x: number; readonly y: number; readonly z: number },
+): boolean {
+  const dx = pt.x - plane.originMm.x;
+  const dy = pt.y - plane.originMm.y;
+  const dz = pt.z - plane.originMm.z;
+  return Math.abs(dx * plane.normal.x + dy * plane.normal.y + dz * plane.normal.z) <= 0.5;
+}
+
+function handleHoleReferenceClick(
+  deps: HoleSessionDeps,
+  worldView: WorldViewModule,
+  pointPx: { readonly x: number; readonly y: number },
+  current: HoleDraft,
+  selectedPointIndex: number | null,
+  setSelectedPointIndex: (index: number | null) => void,
+  commitDraftState: (next: HoleDraft | null) => void,
+): void {
+  const slot = current.referencePickSlot ?? 1;
+  const snapMatch = probeHoleSnap(deps, worldView, pointPx);
+  const pickedRef =
+    (snapMatch
+      ? resolveUniversalSnapHoleReference(deps, snapMatch, current, selectedPointIndex, slot)
+      : null) ??
+    pickCanvasHoleReference(deps, worldView, pointPx, current, selectedPointIndex, slot);
+  if (!pickedRef) {
+    deps.showToast('Click an edge, hole center, vertex, face, or body as reference', 'warn');
+    return;
+  }
+  setSelectedPointIndex(pickedRef.nextSelectedPointIndex);
+  commitDraftState(pickedRef.nextDraft);
+}
+
 export function handleHoleCanvasClick(
   deps: HoleSessionDeps,
   draftRef: { current: HoleDraft | null },
@@ -163,22 +217,18 @@ export function handleHoleCanvasClick(
     const current = draftRef.current;
     if (!current) return;
     if (current.referencePicking) {
-      const pickedRef = pickCanvasHoleReference(
+      handleHoleReferenceClick(
         deps,
         worldView,
         pointPx,
         current,
         selectedPointIndex,
-        current.referencePickSlot ?? 1,
+        setSelectedPointIndex,
+        commitDraftState,
       );
-      if (!pickedRef) {
-        deps.showToast('Click an edge, hole center, vertex, face, or body as reference', 'warn');
-        return;
-      }
-      setSelectedPointIndex(pickedRef.nextSelectedPointIndex);
-      commitDraftState(pickedRef.nextDraft);
       return;
     }
+    const snapMatch = probeHoleSnap(deps, worldView, pointPx);
     const picked = resolvePickedHoleFace(deps, worldView, pointPx);
     if (!picked) {
       deps.showToast('Click any face on a body to place a hole', 'warn');
@@ -191,7 +241,11 @@ export function handleHoleCanvasClick(
       deps.showToast('All holes in one feature must be on the same face', 'warn');
       return;
     }
-    const clickedPt = worldToFace2D(picked.plane, picked.pointMm);
+    const clickedWorldMm =
+      snapMatch && isWorldPointOnHolePlane(picked.plane, snapMatch.target.worldMm)
+        ? snapMatch.target.worldMm
+        : picked.pointMm;
+    const clickedPt = worldToFace2D(picked.plane, clickedWorldMm);
     const faceSpanMm =
       (sameFace ? current.faceSpanMm : undefined) ??
       estimateFaceSpan2DMm(deps.meshes, picked.targetBodyId, picked.plane);
@@ -236,17 +290,25 @@ export function handleHoleCanvasHover(
   setHoverState: (next: HoleHoverState | null) => void,
 ): void {
   const current = draftRef.current;
-  if (!current || current.referencePicking) {
+  if (!current) {
+    clearUniversalSnap();
     setHoverState(null);
     return;
   }
   const worldView = getLoadedWorldView();
   if (!worldView) {
+    scheduleRefSnapPreload();
     void loadWorldView().catch(() => undefined);
+    return;
+  }
+  const snapMatch = probeHoleSnap(deps, worldView, pointPx);
+  if (current.referencePicking) {
+    setHoverState(null);
     return;
   }
   const picked = resolvePickedHoleFace(deps, worldView, pointPx);
   if (!picked) {
+    clearUniversalSnap();
     setHoverState(null);
     return;
   }
@@ -257,12 +319,21 @@ export function handleHoleCanvasHover(
     current.face !== null &&
     !isSameHoleFace(current.face, picked.face);
   if (lockedMismatch) {
+    clearUniversalSnap();
     setHoverState(null);
     return;
   }
+  const snapped =
+    snapMatch && isWorldPointOnHolePlane(picked.plane, snapMatch.target.worldMm)
+      ? snapMatch.target.worldMm
+      : null;
+  const hoveredWorldMm = snapped ?? picked.pointMm;
+  const projected = snapped
+    ? worldView.projectWorldToScreen(snapped, deps.camera, deps.viewport)
+    : null;
   setHoverState({
-    screenPx: pointPx,
-    pt2dMm: worldToFace2D(picked.plane, picked.pointMm),
+    screenPx: projected?.visible ? { x: projected.x, y: projected.y } : pointPx,
+    pt2dMm: worldToFace2D(picked.plane, hoveredWorldMm),
     plane: picked.plane,
     targetBboxMm: picked.targetBboxMm,
     faceLabel: picked.faceLabel,

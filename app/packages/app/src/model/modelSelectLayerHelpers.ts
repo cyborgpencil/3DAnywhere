@@ -1,4 +1,4 @@
-import type { CameraState, NodeId } from '@3da/core';
+import type { CameraState, DisplayUnit, NodeId } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   ExtrudeSelectionFilterKind,
@@ -13,6 +13,7 @@ import { handleExtrudeBodyFilterPick } from './extrudeSelectionHelpers';
 import { BODY_ONLY_FILTERS, EDGE_ONLY_FILTERS, FACE_ONLY_FILTERS } from './modelPartActions';
 import type { GhostPickBinding } from './ghostPick';
 import { pickAlignElementAt, pickMeasureElementAt } from './pickFaceAdapter';
+import { clearUniversalSnap, probeUniversalSnap } from '../snap/universalSnapHelper';
 import type { WorldViewModule } from '../world/worldViewLoader';
 
 export type SelectLayerOptions = {
@@ -28,8 +29,11 @@ export type SelectLayerOptions = {
   /** True while the last input came from a finger (touch hover). */
   readonly isTouch?: (() => boolean) | undefined;
   readonly touchTolerancePx?: number | undefined;
+  readonly snapEnabled?: boolean | undefined;
   readonly measureActive?: boolean | undefined;
-  readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onMeasureHover?:
+    | ((hit: ModelSelectionRef | null, point?: { readonly x: number; readonly y: number }) => void)
+    | undefined;
   readonly onMeasurePick?:
     | ((
         hit: ModelSelectionRef | null,
@@ -38,8 +42,12 @@ export type SelectLayerOptions = {
       ) => void)
     | undefined;
   readonly alignActive?: boolean | undefined;
-  readonly onAlignHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
-  readonly onAlignPick?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onAlignHover?:
+    | ((hit: ModelSelectionRef | null, point?: { readonly x: number; readonly y: number }) => void)
+    | undefined;
+  readonly onAlignPick?:
+    | ((hit: ModelSelectionRef | null, point?: { readonly x: number; readonly y: number }) => void)
+    | undefined;
   /** Active Split Face / Body pick mode while the Split panel is open. */
   readonly splitPick?:
     | {
@@ -164,8 +172,13 @@ export type AlignMeasureChromePickProps = {
   readonly touchTolerancePx?: number | undefined;
   readonly pick?: GhostPickBinding | undefined;
   readonly onHoverHit?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly snapEnabled?: boolean | undefined;
+  readonly displayUnit?: DisplayUnit | undefined;
+  readonly displayPrecision?: number | undefined;
   readonly measureActive?: boolean | undefined;
-  readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onMeasureHover?:
+    | ((hit: ModelSelectionRef | null, point?: { readonly x: number; readonly y: number }) => void)
+    | undefined;
   readonly onMeasurePick?:
     | ((
         hit: ModelSelectionRef | null,
@@ -174,9 +187,85 @@ export type AlignMeasureChromePickProps = {
       ) => void)
     | undefined;
   readonly alignActive?: boolean | undefined;
-  readonly onAlignHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
-  readonly onAlignPick?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onAlignHover?:
+    | ((hit: ModelSelectionRef | null, point?: { readonly x: number; readonly y: number }) => void)
+    | undefined;
+  readonly onAlignPick?:
+    | ((hit: ModelSelectionRef | null, point?: { readonly x: number; readonly y: number }) => void)
+    | undefined;
 };
+
+/** Probes the Universal Reference Autosnap engine on Part canvas hover. */
+export function probePartHoverSnap(
+  mod: WorldViewModule,
+  props: AlignMeasureChromePickProps,
+  point: { readonly x: number; readonly y: number },
+): void {
+  probeUniversalSnap({
+    worldView: mod,
+    camera: props.camera,
+    viewport: props.viewport,
+    pointerPx: point,
+    solids: props.solids,
+    enabled: props.snapEnabled !== false,
+    coarse: props.isTouch?.(),
+    displayUnit: props.displayUnit,
+    precision: props.displayPrecision,
+  });
+}
+
+/** Handles hover pointer inside the Move gizmo overlay cleanly with universal snap support. */
+export function handleMoveGizmoHover(
+  move: {
+    readonly activeHandle: unknown;
+    readonly onHoverPointer: (pt: { readonly x: number; readonly y: number }) => void;
+  },
+  getWorldView: () => WorldViewModule | null,
+  props: AlignMeasureChromePickProps,
+  point: { readonly x: number; readonly y: number },
+): void {
+  move.onHoverPointer(point);
+  const mod = getWorldView();
+  if (mod && !move.activeHandle) probePartHoverSnap(mod, props, point);
+  else clearUniversalSnap();
+}
+
+export function buildSelectLayerEvents(args: {
+  readonly draft: ExtrudeDraft | null;
+  readonly updateDraft: (patch: Partial<ExtrudeDraft>) => void;
+  readonly booleanSession: BooleanSession;
+  readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
+  readonly setHoveredSolids: (next: ModelSelectionRef[]) => void;
+  readonly options?: SelectLayerOptions | undefined;
+  readonly pickSolids: readonly WorldSolidMesh[];
+  readonly onDoubleClickBody?: ((featureId: NodeId) => void) | undefined;
+}) {
+  return {
+    onHoverHit: (hit: ModelSelectionRef | null) => {
+      args.setHoveredSolids(hit ? [hit] : []);
+    },
+    onSelectHits: (
+      hits: readonly ModelSelectionRef[],
+      mode: ModelSelectMode,
+      fromBox?: boolean,
+    ) => {
+      dispatchSelectLayerHits({
+        draft: args.draft,
+        updateDraft: args.updateDraft,
+        booleanSession: args.booleanSession,
+        setSelectedSolids: args.setSelectedSolids,
+        options: args.options,
+        pickSolids: args.pickSolids,
+        hits,
+        mode,
+        fromBox,
+      });
+    },
+    onDoubleClickBody: args.onDoubleClickBody,
+  };
+}
+
+export { clearUniversalSnap };
 
 /** Handles Measure/Align hover hit-testing cleanly before default selection resolution. */
 export function handleAlignOrMeasureHover(
@@ -198,6 +287,7 @@ export function handleAlignOrMeasureHover(
         solids: props.solids,
         xray: props.filters.xray,
       }),
+      point,
     );
     clearHover();
     return true;
@@ -212,10 +302,12 @@ export function handleAlignOrMeasureHover(
         xray: props.filters.xray,
         tolerancePx: props.isTouch?.() ? props.touchTolerancePx : undefined,
       }),
+      point,
     );
     clearHover();
     return true;
   }
+  clearUniversalSnap();
   return false;
 }
 
@@ -250,6 +342,7 @@ export function handleAlignOrMeasureTap(
         xray: props.filters.xray,
         tolerancePx: props.isTouch?.() ? props.touchTolerancePx : undefined,
       }),
+      point,
     );
     return true;
   }

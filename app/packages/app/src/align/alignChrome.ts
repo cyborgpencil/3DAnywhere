@@ -207,8 +207,8 @@ export function withAlignModelUi(modelUi: ModelWorkspace, align: AlignSession): 
         ...options,
         alignActive: true,
         onAlignHover: align.onHoverHit,
-        onAlignPick: (hit) => {
-          align.onPickHit(hit);
+        onAlignPick: (hit, point) => {
+          align.onPickHit(hit, point);
         },
       }),
   };
