@@ -1,5 +1,6 @@
 import {
   addFeatureCommand,
+  isIdentityScale,
   isZeroVec3Deg,
   type Command,
   type MoveFeature,
@@ -21,7 +22,7 @@ import {
   type MoveStep,
 } from './types';
 
-/** Validates a move selection + delta/rotation and builds the ordered per-type steps. */
+/** Validates a move selection + delta/rotation/scale and builds the ordered per-type steps. */
 export function collectMoveSteps(
   doc: ProjectDocument,
   selection: MoveSelection,
@@ -33,7 +34,10 @@ export function collectMoveSteps(
   const hasRot =
     !isZeroVec3Deg(options?.rotationDeg) &&
     (selection.solids.length > 0 || (selection.sketches.length > 0 && selection.entities === null));
-  if (isZeroDelta(delta) && !hasRot) return failure('rejected', 'Enter a distance to move.');
+  const hasScale = !isIdentityScale(options?.scale) && selection.solids.length > 0;
+  if (isZeroDelta(delta) && !hasRot && !hasScale) {
+    return failure('rejected', 'Enter a transform value first.');
+  }
   const plans = plansFor(doc, selection, delta, env, options);
   const steps: MoveStep[] = [];
   for (const plan of plans) {
@@ -52,7 +56,7 @@ function plansFor(
 ) {
   const plans: MovePlan[] = [];
   if (selection.solids.length > 0) {
-    plans.push(planSolidMove(doc, selection.solids, delta, options?.rotationDeg));
+    plans.push(planSolidMove(doc, selection.solids, delta, options?.rotationDeg, options?.scale));
   }
   if (selection.sketches.length > 0) {
     plans.push(planSketchMove(doc, selection.sketches, delta, env.nextId, options));
@@ -72,17 +76,28 @@ function nextMoveNumber(doc: ProjectDocument): number {
   return moves.length + 1;
 }
 
+function verbForStep(step: MoveStep): string {
+  const hasDelta = !isZeroDelta(step.deltaMm);
+  const hasRot = !isZeroVec3Deg(step.rotationDeg);
+  const hasScale = !isIdentityScale(step.scale);
+  if (!hasDelta && hasScale && !hasRot) return 'Scale';
+  if (!hasDelta && hasRot && !hasScale) return 'Rotate';
+  return 'Move';
+}
+
 function featureFor(step: MoveStep, number: number, id: NodeId): MoveFeature {
+  const verb = verbForStep(step);
   return {
     id,
     kind: 'move',
-    name: `Move ${String(number)} · ${step.description}`,
+    name: `${verb} ${String(number)} · ${step.description}`,
     suppressed: false,
     targetKind: step.targetKind,
     targetIds: step.targetIds,
     sketchId: step.sketchId,
     deltaMm: step.deltaMm,
     ...(step.rotationDeg ? { rotationDeg: step.rotationDeg } : {}),
+    ...(step.scale ? { scale: step.scale } : {}),
   };
 }
 

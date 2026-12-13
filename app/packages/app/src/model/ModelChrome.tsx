@@ -40,6 +40,7 @@ import {
 } from './extrudeRegionPick';
 import { ExtrudeRegionsOverlay } from './ExtrudeRegionsOverlay';
 import type { SelectLayerOptions } from './modelSelectLayerHelpers';
+import { BODY_ONLY_FILTERS } from './modelPartActions';
 import { pickFilletEdgeAt, type EdgePickResult } from './pickEdgeAdapter';
 import { handleAlignOrMeasureHover, handleAlignOrMeasureTap } from './modelSelectLayerHelpers';
 import { pickBodyFeatureIdAt, pickSolidElementAt } from './pickFaceAdapter';
@@ -323,11 +324,12 @@ function handleChromeFor(props: ModelSelectChromeProps): ReactElement {
 
 function renderMoveGizmoOverlay(
   move: MoveGizmoSession,
-  viewport: ModelSelectChromeProps['viewport'],
+  props: ModelSelectChromeProps,
 ): ReactElement {
   return (
     <LazyMoveGizmoOverlay
       active
+      mode={move.mode}
       hoveredHandle={move.hoveredHandle}
       activeHandle={move.activeHandle}
       labels={move.labels}
@@ -335,13 +337,17 @@ function renderMoveGizmoOverlay(
       anchors={move.anchors}
       deltaMm={move.deltaMm}
       rotationDeg={move.rotationDeg}
-      viewport={viewport}
+      scale={move.scale}
+      viewport={props.viewport}
       onHoverPointer={move.onHoverPointer}
       onHoverEnd={move.onHoverEnd}
       onDragStart={move.onDragStart}
       onDragMove={move.onDragMove}
       onDragEnd={move.onDragEnd}
       onRightClickCancel={move.onRightClickCancel}
+      onCanvasTap={(point, tapMode) => {
+        handleTapPick({ ...props, filters: BODY_ONLY_FILTERS }, point, tapMode);
+      }}
     />
   );
 }
@@ -406,7 +412,7 @@ function renderInteractiveSelectSurface(
 export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement | null {
   const move = props.moveGizmo;
   if (move?.open) {
-    return renderMoveGizmoOverlay(move, props.viewport);
+    return renderMoveGizmoOverlay(move, props);
   }
   const handle = handleChromeFor(props);
   const hole = props.hole;

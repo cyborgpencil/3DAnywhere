@@ -1,7 +1,8 @@
 import {
+  isIdentityScale,
   isZeroVec3Deg,
   rotateVec3EulerDeg,
-  transformPointEulerDeg,
+  transformPointTransform,
   type ExtrudeDirection,
   type RevolveFeature,
   type Vec2Mm,
@@ -236,26 +237,29 @@ export function translateFaceInfos(
   return transformFaceInfos(faces, deltaMm);
 }
 
-/** Transforms planar face planes by XYZ Euler rotation around `pivotMm`, then `deltaMm` translation. */
+/** Transforms planar face planes by optional scale + XYZ Euler rotation around `pivotMm`, then `deltaMm` translation. */
 export function transformFaceInfos(
   faces: readonly KernelFaceInfo[] | undefined,
   deltaMm: Vec3Mm,
   pivotMm?: Vec3Mm,
   rotDeg?: Vec3,
+  scaleFactor?: Vec3,
 ): readonly KernelFaceInfo[] | undefined {
   if (!faces) return undefined;
-  const canRotate = pivotMm !== undefined && rotDeg !== undefined && !isZeroVec3Deg(rotDeg);
+  const hasRot = rotDeg !== undefined && !isZeroVec3Deg(rotDeg);
+  const hasScale = scaleFactor !== undefined && !isIdentityScale(scaleFactor);
+  const canTransformPivot = pivotMm !== undefined && (hasRot || hasScale);
   return faces.map((f) => {
     if (!f.plane) return f;
-    const nextOrigin = canRotate
-      ? transformPointEulerDeg(f.plane.originMm, pivotMm, rotDeg, deltaMm)
+    const nextOrigin = canTransformPivot
+      ? transformPointTransform(f.plane.originMm, pivotMm, deltaMm, rotDeg, scaleFactor)
       : {
           x: f.plane.originMm.x + deltaMm.x,
           y: f.plane.originMm.y + deltaMm.y,
           z: f.plane.originMm.z + deltaMm.z,
         };
-    const nextNormal = canRotate ? rotateVec3EulerDeg(f.plane.normal, rotDeg) : f.plane.normal;
-    const nextXAxis = canRotate ? rotateVec3EulerDeg(f.plane.xAxis, rotDeg) : f.plane.xAxis;
+    const nextNormal = hasRot ? rotateVec3EulerDeg(f.plane.normal, rotDeg) : f.plane.normal;
+    const nextXAxis = hasRot ? rotateVec3EulerDeg(f.plane.xAxis, rotDeg) : f.plane.xAxis;
     return {
       ...f,
       plane: {
@@ -267,13 +271,16 @@ export function transformFaceInfos(
   });
 }
 
-/** Computes bounding box center and applies XYZ Euler rotation around center + translation. */
+/** Computes bounding box center and applies optional scale + XYZ Euler rotation around center + translation. */
 export function transformBoundingBoxEulerDeg(
   box: { readonly min: Vec3Mm; readonly max: Vec3Mm },
   deltaMm: Vec3Mm,
   rotDeg?: Vec3,
+  scaleFactor?: Vec3,
 ): { readonly min: Vec3Mm; readonly max: Vec3Mm } {
-  if (isZeroVec3Deg(rotDeg) || !rotDeg) {
+  const hasRot = rotDeg !== undefined && !isZeroVec3Deg(rotDeg);
+  const hasScale = scaleFactor !== undefined && !isIdentityScale(scaleFactor);
+  if (!hasRot && !hasScale) {
     return {
       min: { x: box.min.x + deltaMm.x, y: box.min.y + deltaMm.y, z: box.min.z + deltaMm.z },
       max: { x: box.max.x + deltaMm.x, y: box.max.y + deltaMm.y, z: box.max.z + deltaMm.z },
@@ -293,7 +300,7 @@ export function transformBoundingBoxEulerDeg(
   for (const x of [box.min.x, box.max.x]) {
     for (const y of [box.min.y, box.max.y]) {
       for (const z of [box.min.z, box.max.z]) {
-        const pt = transformPointEulerDeg({ x, y, z }, pivot, rotDeg, deltaMm);
+        const pt = transformPointTransform({ x, y, z }, pivot, deltaMm, rotDeg, scaleFactor);
         minX = Math.min(minX, pt.x);
         minY = Math.min(minY, pt.y);
         minZ = Math.min(minZ, pt.z);

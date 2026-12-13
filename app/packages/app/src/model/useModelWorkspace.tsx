@@ -390,6 +390,7 @@ function useDisplayWorldSolids(
   const activeMeshes = rawActive?.meshes;
   const activeOffset = rawActive?.offsetMm;
   const activeRotDeg = rawActive?.rotationDeg;
+  const activeScale = rawActive?.scale;
   const activePivotMm = rawActive?.pivotMm;
   const activeToolPreview = useMemo<ToolPreviewSessionState | null>(
     () =>
@@ -401,10 +402,20 @@ function useDisplayWorldSolids(
             meshes: activeMeshes,
             offsetMm: activeOffset,
             rotationDeg: activeRotDeg,
+            scale: activeScale,
             pivotMm: activePivotMm,
           }
         : null,
-    [activeOpen, activeEditId, activeTone, activeMeshes, activeOffset, activeRotDeg, activePivotMm],
+    [
+      activeOpen,
+      activeEditId,
+      activeTone,
+      activeMeshes,
+      activeOffset,
+      activeRotDeg,
+      activeScale,
+      activePivotMm,
+    ],
   );
   const solids = useMemo(
     () =>

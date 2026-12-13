@@ -183,6 +183,8 @@ async function verifyPart3dGizmoLocks(
   expect(afterCenterX !== beforeCenterX || afterCenterZ !== beforeCenterZ).toBe(true);
 
   // Rotate Z ring drag (tangential vector perpendicular to center -> rotZ) keeps camera locked
+  await page.getByTestId('move-mode-rotate').click();
+  await expect(layer).toHaveAttribute('data-gizmo-mode', 'rotate');
   const nextBox = await layer.boundingBox();
   if (!nextBox) throw new Error('move-gizmo-layer boundingBox missing before rotate');
   const rotCenter = await readAnchor(layer, nextBox, 'data-center');
@@ -199,6 +201,24 @@ async function verifyPart3dGizmoLocks(
     touchId: 34,
   });
   expect(Number(await layer.getAttribute('data-rot-z'))).not.toBe(0);
+
+  // Scale center cube + X tip drags keep camera locked
+  await page.getByTestId('move-mode-scale').click();
+  await expect(layer).toHaveAttribute('data-gizmo-mode', 'scale');
+  const scaleBox = await layer.boundingBox();
+  if (!scaleBox) throw new Error('move-gizmo-layer boundingBox missing before scale');
+  const scaleCenter = await readAnchor(layer, scaleBox, 'data-center');
+  await runLockedDragCheck({
+    page,
+    harness,
+    cdp,
+    from: scaleCenter,
+    to: { x: scaleCenter.x + 36, y: scaleCenter.y - 24 },
+    touchId: 35,
+  });
+  expect(Number(await layer.getAttribute('data-scale-x'))).not.toBe(1);
+  await page.getByTestId('move-mode-move').click();
+  await expect(layer).toHaveAttribute('data-gizmo-mode', 'move');
 }
 
 async function verifyEscapeCancelAndUnlock(

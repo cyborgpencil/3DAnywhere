@@ -113,6 +113,19 @@ function hasToolPanelOpen(props: SketchScreenProps): boolean {
   );
 }
 
+function moveRailProps(moveUi: SketchScreenProps['moveUi']) {
+  return {
+    onMove: moveUi?.onMove,
+    moveActive: moveUi?.open,
+    canMove: moveUi?.canMove,
+    activeTransformMode: moveUi?.open ? (moveUi.mode ?? 'move') : null,
+    onRotate: moveUi?.onRotate,
+    canRotate: moveUi?.canRotate,
+    onScale: moveUi?.onScale,
+    canScale: moveUi?.canScale,
+  };
+}
+
 function rightRailExtraProps(props: SketchScreenProps) {
   return {
     onMeasure: props.onMeasure,
@@ -122,9 +135,7 @@ function rightRailExtraProps(props: SketchScreenProps) {
     alignActive: props.alignActive,
     canAlign: props.canAlign,
     alignTooltip: props.alignTooltip,
-    onMove: props.moveUi?.onMove,
-    moveActive: props.moveUi?.open,
-    canMove: props.moveUi?.canMove,
+    ...moveRailProps(props.moveUi),
     onArray: props.onArray,
     arrayActive: props.arrayActive,
     onSpline: props.onSpline,

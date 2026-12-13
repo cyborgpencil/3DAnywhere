@@ -381,7 +381,18 @@ export {
   projectPointOntoPlane,
   type SplitPlaneBasis,
 } from './document/splitPlaneMath';
-export { isZeroVec3Deg, rotateVec3EulerDeg, transformPointEulerDeg } from './math/vec3Euler';
+export {
+  IDENTITY_SCALE,
+  MAX_SCALE_FACTOR,
+  MIN_SCALE_FACTOR,
+  clampScaleFactor,
+  isIdentityScale,
+  isUniformScale,
+  isZeroVec3Deg,
+  rotateVec3EulerDeg,
+  transformPointEulerDeg,
+  transformPointTransform,
+} from './math/vec3Euler';
 export type * from './document/camTypes';
 export {
   addCamOperationCommand,

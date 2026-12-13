@@ -1,5 +1,5 @@
 import { createElement, Fragment, type ReactElement, type ReactNode } from 'react';
-import { isZeroVec3Deg } from '@3da/core';
+import { isIdentityScale, isZeroVec3Deg } from '@3da/core';
 import { parseNumberPadValue, type OpenMenuKind, type SketchScreenProps } from '@3da/ui';
 import {
   buildModelPadShared,
@@ -9,7 +9,7 @@ import {
 import type { ProjectFilesWorkspace } from '../files/useProjectFiles';
 import type { MachineExportSession } from '../machine/useMachineExport';
 import type { MoveSession } from '../move/useMoveSession';
-import { routeMoveStart } from '../move/moveWiring';
+import { buildMoveUiProp, routeMoveStart } from '../move/moveWiring';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
 import { PATTERN_COUNT_KEY, PATTERN_DISTANCE_KEY } from '../pattern/patternNumberPad';
 import type { PatternSession } from '../pattern/usePatternSession';
@@ -95,11 +95,6 @@ function buildExtrudeAndMoveChrome(
   };
 }
 
-/** Gizmo pill text, named like the Move card's ("Extrude 1 · Move · ..."). */
-function gizmoHint(selectionName: string, detail: string): string {
-  return selectionName === '' ? `Move · ${detail}` : `${selectionName} · Move · ${detail}`;
-}
-
 export { routeMoveStart };
 
 /** Builds Move keyboard/shortcut action hooks for useRuntimeActionHooks (gizmo or Move card). */
@@ -112,11 +107,15 @@ export function buildMoveActionBindings(
   const gizmoOpen = modelUi.moveGizmo.open;
   const d = modelUi.moveGizmo.deltaMm;
   const r = modelUi.moveGizmo.rotationDeg;
+  const s = modelUi.moveGizmo.scale;
+  const hasDelta = Math.hypot(d.x, d.y, d.z) > 1e-6 || !isZeroVec3Deg(r) || !isIdentityScale(s);
   return {
     moveOpen: gizmoOpen || move.open,
     canApplyMove:
       !isMovePadInvalid(pad.padState) &&
-      (gizmoOpen ? Math.hypot(d.x, d.y, d.z) > 1e-6 || !isZeroVec3Deg(r) : move.canApply),
+      (gizmoOpen
+        ? !modelUi.moveGizmo.noSelection && !modelUi.moveGizmo.nonUniformCommitBlocked && hasDelta
+        : move.canApply),
     applyMove: () => {
       pad.flushPad();
       if (gizmoOpen) modelUi.moveGizmo.applyMove();
@@ -147,43 +146,6 @@ function resolveModelHint(
 
 function buildModelViewChrome(...nodes: ReactNode[]): ReactElement {
   return createElement(Fragment, null, ...nodes);
-}
-
-function buildMoveUiProp(
-  modelUi: ModelWorkspace,
-  move: MoveSession,
-  editingMovePad: boolean,
-  pad: ReturnType<typeof useNumberPadControls>,
-  setOpenMenu: (value: OpenMenuKind) => void,
-  split: SplitSession,
-  pattern?: PatternSession,
-) {
-  return {
-    open: modelUi.moveGizmo.open || move.open,
-    canMove: true,
-    hint: move.open
-      ? (move.hint ?? undefined)
-      : modelUi.moveGizmo.editingFeatureName && !editingMovePad
-        ? `Editing ${modelUi.moveGizmo.editingFeatureName} · delta & rotation unlocked`
-        : gizmoHint(
-            move.selectionName,
-            editingMovePad
-              ? 'type a distance · Tab next · Enter OK · Esc cancel'
-              : modelUi.moveGizmo.moveHint,
-          ),
-    onMove: () => {
-      pad.clearPad();
-      modelUi.booleanSession.cancelBoolean();
-      split.cancelSplit();
-      pattern?.cancelPattern();
-      modelUi.hole.cancelDraft();
-      modelUi.bridge.cancelDraft();
-      modelUi.fillet.cancelDraft();
-      modelUi.cancelRevolve();
-      setOpenMenu('none');
-      routeMoveStart(modelUi, move);
-    },
-  };
 }
 
 type AssembledModelScreenProps = Omit<

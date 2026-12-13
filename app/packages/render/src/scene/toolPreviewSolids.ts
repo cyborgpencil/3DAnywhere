@@ -12,7 +12,7 @@ import {
   Uint32BufferAttribute,
   type Object3D,
 } from 'three';
-import type { Vec3, Vec3Mm } from '@3da/core';
+import { IDENTITY_SCALE, isIdentityScale, type Vec3, type Vec3Mm } from '@3da/core';
 import { EDGE_THRESHOLD_DEG } from './worldLook';
 import type { WorldSolidMeshData } from './worldSolids';
 
@@ -25,6 +25,8 @@ export type ToolPreviewSpec = {
   readonly offsetMm?: Vec3Mm | undefined;
   /** Optional XYZ Euler rotation (degrees) around `pivotMm` for Move previews. */
   readonly rotationDeg?: Vec3 | undefined;
+  /** Optional scale factor around `pivotMm` for Transform previews. */
+  readonly scale?: Vec3 | undefined;
   readonly pivotMm?: Vec3Mm | undefined;
 };
 
@@ -96,16 +98,21 @@ export function addToolPreviewSolids(
   const style = TOOL_PREVIEW_STYLE[spec.tone];
   const off = spec.offsetMm ?? { x: 0, y: 0, z: 0 };
   const rot = spec.rotationDeg;
+  const sc = spec.scale ?? IDENTITY_SCALE;
   const hasRot = rot !== undefined && Math.hypot(rot.x, rot.y, rot.z) > 1e-6;
+  const hasScale = spec.scale !== undefined && !isIdentityScale(spec.scale);
   let target: Object3D = group;
-  const meshOff = hasRot ? { x: 0, y: 0, z: 0 } : off;
-  if (hasRot) {
+  const meshOff = hasRot || hasScale ? { x: 0, y: 0, z: 0 } : off;
+  if (hasRot || hasScale) {
     const pivot = spec.pivotMm ?? { x: 0, y: 0, z: 0 };
     const outer = new Group();
     outer.position.set(pivot.x + off.x, pivot.y + off.y, pivot.z + off.z);
-    outer.rotation.copy(
-      new Euler((rot.x * Math.PI) / 180, (rot.y * Math.PI) / 180, (rot.z * Math.PI) / 180, 'ZYX'),
-    );
+    if (rot !== undefined && Math.hypot(rot.x, rot.y, rot.z) > 1e-6) {
+      outer.rotation.copy(
+        new Euler((rot.x * Math.PI) / 180, (rot.y * Math.PI) / 180, (rot.z * Math.PI) / 180, 'ZYX'),
+      );
+    }
+    outer.scale.set(sc.x, sc.y, sc.z);
     const container = new Group();
     container.position.set(-pivot.x, -pivot.y, -pivot.z);
     outer.add(container);

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { isZeroVec3Deg, type Vec3, type Vec3Mm } from '@3da/core';
+import { IDENTITY_SCALE, isIdentityScale, isZeroVec3Deg, type Vec3, type Vec3Mm } from '@3da/core';
 import type {
   GizmoHandleId,
+  GizmoMode,
   GizmoModifiers,
   GizmoSnapMode,
   MoveGizmoRenderState,
@@ -14,11 +15,13 @@ import type { MoveGizmoSessionDeps } from './useMoveGizmoSession';
 
 export type MoveDerivedInput = {
   readonly open: boolean;
+  readonly mode: GizmoMode;
   readonly editingFeatureId?: string | null | undefined;
   readonly pivotMm: Vec3Mm | null;
   readonly targetHandleIds: readonly string[];
   readonly deltaMm: Vec3Mm;
   readonly rotationDeg: Vec3;
+  readonly scale: Vec3;
   readonly zLocked?: boolean | undefined;
   readonly snapMode: GizmoSnapMode;
   readonly hoveredHandle: GizmoHandleId | null;
@@ -28,6 +31,13 @@ export type MoveDerivedInput = {
   readonly typedBuffer: string | null;
   readonly pointerPx: { readonly x: number; readonly y: number } | null;
 };
+
+function hintForMode(mode: GizmoMode, typing: boolean): string {
+  if (typing) return 'type a value · Tab next · Enter OK · Esc cancel';
+  if (mode === 'rotate') return 'drag a ring or type an angle · click another body to switch';
+  if (mode === 'scale') return 'drag an axis cube or center · click another body to switch';
+  return 'drag arrows or planes · click another body to switch';
+}
 
 export function useMoveDerivedView(
   deps: MoveGizmoSessionDeps,
@@ -39,6 +49,9 @@ export function useMoveDerivedView(
     ? worldView.resolveSnapStepMm(st.snapMode, deps.gridSizeMm, st.modifiers)
     : null;
   const snapDeg = worldView ? worldView.resolveAngleSnapDeg(st.snapMode, st.modifiers) : null;
+  const snapScaleStep = worldView
+    ? worldView.resolveScaleSnapStep(st.snapMode, st.modifiers)
+    : null;
   const layout = useMemo(
     () =>
       st.open && currentPivotMm && worldView
@@ -47,13 +60,17 @@ export function useMoveDerivedView(
     [currentPivotMm, deps.camera, deps.viewport, st.open, worldView],
   );
   const hasNonZero =
-    Math.hypot(st.deltaMm.x, st.deltaMm.y, st.deltaMm.z) > 1e-6 || !isZeroVec3Deg(st.rotationDeg);
+    Math.hypot(st.deltaMm.x, st.deltaMm.y, st.deltaMm.z) > 1e-6 ||
+    !isZeroVec3Deg(st.rotationDeg) ||
+    !isIdentityScale(st.scale);
   const renderState: MoveGizmoRenderState | null =
     st.open && st.pivotMm
       ? {
+          mode: st.mode,
           pivotMm: st.pivotMm,
           deltaMm: st.deltaMm,
           rotationDeg: st.rotationDeg,
+          scale: st.scale,
           zLocked: st.zLocked,
           movingHandleIds: st.editingFeatureId ? [] : st.targetHandleIds,
           hoveredHandle:
@@ -66,9 +83,9 @@ export function useMoveDerivedView(
   const labels = useMemo(
     () =>
       layout && worldView
-        ? worldView.buildGizmoLabels(layout, st.hoveredHandle, st.activeHandle)
+        ? worldView.buildGizmoLabels(layout, st.hoveredHandle, st.activeHandle, st.mode)
         : [],
-    [layout, st.activeHandle, st.hoveredHandle, worldView],
+    [layout, st.activeHandle, st.hoveredHandle, st.mode, worldView],
   );
   const anchors = useMemo(
     () => (layout && worldView ? worldView.buildGizmoAnchors(layout) : null),
@@ -83,10 +100,12 @@ export function useMoveDerivedView(
             lastActiveHandle: st.lastActiveHandle,
             deltaMm: st.deltaMm,
             rotationDeg: st.rotationDeg,
+            scale: st.scale,
             units: deps.doc.units,
             snapMode: st.snapMode,
             snapStepMm,
             snapDeg,
+            snapScaleStep,
             modifiers: st.modifiers,
             typedAxis: axisForHandle(st.activeHandle),
             typedBuffer: st.typedBuffer,
@@ -94,12 +113,9 @@ export function useMoveDerivedView(
             layout,
           })
         : null,
-    [deps.doc.units, layout, snapDeg, snapStepMm, st, worldView],
+    [deps.doc.units, layout, snapDeg, snapScaleStep, snapStepMm, st, worldView],
   );
-  const moveHint =
-    st.typedBuffer !== null
-      ? 'type a value · Tab next · Enter OK · Esc cancel'
-      : 'drag an arrow or ring, or type a value';
+  const moveHint = hintForMode(st.mode, st.typedBuffer !== null);
   return { renderState, labels, anchors, activeAxis, readout, moveHint };
 }
 
@@ -110,13 +126,15 @@ export function usePublishMoveGizmoPreview(
   targetHandleIds: readonly string[],
   deltaMm: Vec3Mm,
   rotationDeg: Vec3,
-  pivotMm: Vec3Mm | null,
+  scale: Vec3 = IDENTITY_SCALE,
+  pivotMm: Vec3Mm | null = null,
   editingFeatureId: string | null = null,
 ): void {
   const publishedRef = useRef(false);
+  const hasScale = !isIdentityScale(scale);
   const hasTransform =
     editingFeatureId === null &&
-    (Math.hypot(deltaMm.x, deltaMm.y, deltaMm.z) > 1e-6 || !isZeroVec3Deg(rotationDeg));
+    (Math.hypot(deltaMm.x, deltaMm.y, deltaMm.z) > 1e-6 || !isZeroVec3Deg(rotationDeg) || hasScale);
   const movingSolids = useMemo(
     () =>
       open && hasTransform
@@ -135,13 +153,15 @@ export function usePublishMoveGizmoPreview(
         tone: 'add',
         meshes: movingSolids,
         offsetMm: deltaMm,
-        ...(isZeroVec3Deg(rotationDeg) || !pivotMm ? {} : { rotationDeg, pivotMm }),
+        ...(isZeroVec3Deg(rotationDeg) || !pivotMm ? {} : { rotationDeg }),
+        ...(hasScale && pivotMm ? { scale } : {}),
+        ...(pivotMm && (!isZeroVec3Deg(rotationDeg) || hasScale) ? { pivotMm } : {}),
       });
     } else if (publishedRef.current) {
       publishedRef.current = false;
       store.set(null);
     }
-  }, [deltaMm, hasTransform, movingSolids, open, pivotMm, rotationDeg, runtime]);
+  }, [deltaMm, hasScale, hasTransform, movingSolids, open, pivotMm, rotationDeg, runtime, scale]);
   useEffect(
     () => () => {
       if (publishedRef.current) {

@@ -47,12 +47,15 @@ export function buildModelNumberPadBridges(
     }),
     createMoveNumberPadBridge({
       isOpen: () => modelUi.moveGizmo.open,
+      getMode: modelUi.moveGizmo.getMode,
       getDeltaMm: modelUi.moveGizmo.getDeltaMm,
       getUnits: () => runtime.store.getDocument().units,
       updateDeltaMm: modelUi.moveGizmo.updateDeltaMm,
       hasRotation: () => true,
       getRotationDeg: modelUi.moveGizmo.getRotationDeg,
       updateRotationDeg: modelUi.moveGizmo.updateRotationDeg,
+      getScale: modelUi.moveGizmo.getScale,
+      updateScale: modelUi.moveGizmo.updateScale,
     }),
     createHoleNumberPadBridge({
       isOpen: () => modelUi.holeOpen,

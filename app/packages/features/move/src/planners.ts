@@ -2,6 +2,9 @@ import {
   addNodeCommand,
   breakProjectionLinkCommand,
   findBreakLinkTargets,
+  isFeatureEnabled,
+  isIdentityScale,
+  isUniformScale,
   isZeroVec3Deg,
   rotateVec3EulerDeg,
   setSketchPlaneCommand,
@@ -32,12 +35,13 @@ function describeMany(names: readonly string[], noun: string): string {
   return names.length === 1 && first !== undefined ? first : `${String(names.length)} ${noun}`;
 }
 
-/** Per-type adapter: solids are moved by the kernel when the timeline replays the Move row. */
+/** Per-type adapter: solids are transformed by the kernel when the timeline replays the Move row. */
 export function planSolidMove(
   doc: ProjectDocument,
   featureIds: readonly NodeId[],
   delta: Vec3Mm,
   rotationDeg?: Vec3,
+  scaleFactor?: Vec3,
 ): MovePlan {
   const component = doc.nodes[doc.activeComponentId];
   const features = component?.kind === 'component' ? component.features : [];
@@ -52,6 +56,20 @@ export function planSolidMove(
     names.push(body?.name ?? feature.name);
   }
   const hasRot = !isZeroVec3Deg(rotationDeg);
+  const hasScale = scaleFactor !== undefined && !isIdentityScale(scaleFactor);
+  if (scaleFactor !== undefined && !isIdentityScale(scaleFactor)) {
+    const valid =
+      Number.isFinite(scaleFactor.x) &&
+      Number.isFinite(scaleFactor.y) &&
+      Number.isFinite(scaleFactor.z) &&
+      scaleFactor.x > 0 &&
+      scaleFactor.y > 0 &&
+      scaleFactor.z > 0;
+    if (!valid) return failure('rejected', 'Scale factors must be positive numbers.');
+    if (!isUniformScale(scaleFactor) && !isFeatureEnabled('nonUniformBrepScale')) {
+      return failure('rejected', 'Enable Uniform scale to apply scaling to CAD solids.');
+    }
+  }
   return {
     ok: true,
     step: {
@@ -59,6 +77,7 @@ export function planSolidMove(
       targetIds: featureIds,
       deltaMm: delta,
       ...(hasRot ? { rotationDeg } : {}),
+      ...(hasScale ? { scale: scaleFactor } : {}),
       commands: [],
       description: describeMany(names, 'solids'),
     },

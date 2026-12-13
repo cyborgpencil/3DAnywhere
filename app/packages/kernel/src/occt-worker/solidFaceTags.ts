@@ -156,15 +156,20 @@ export function tagRevolveFaces(
   return assignRolesToFaces(faces, candidates, feature.id);
 }
 
-/** Re-maps role tags onto a moved/rotated OCCT shape (since transforms allocate new `hashCode`s). */
+/** Re-maps role tags onto a moved/rotated/scaled OCCT shape (since transforms allocate new `hashCode`s). */
 export function carryRolesAfterMove(
   movedShape: Shape3D,
   prevFaces: readonly KernelFaceInfo[] | undefined,
   deltaMm: Vec3Mm,
-  rotation?: { readonly pivotMm: Vec3Mm; readonly deg: Vec3 },
+  rotation?: {
+    readonly pivotMm: Vec3Mm;
+    readonly deg?: Vec3 | undefined;
+    readonly scale?: Vec3 | undefined;
+  },
 ): KernelFaceInfo[] {
   const nextFaces = inspectShapeFaces(movedShape);
-  const shifted = transformFaceInfos(prevFaces, deltaMm, rotation?.pivotMm, rotation?.deg) ?? [];
+  const shifted =
+    transformFaceInfos(prevFaces, deltaMm, rotation?.pivotMm, rotation?.deg, rotation?.scale) ?? [];
   const candidates: TaggedFaceCandidate[] = [];
   const used = new Set<string>();
   return nextFaces.map((f) => {

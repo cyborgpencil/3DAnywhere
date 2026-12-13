@@ -144,15 +144,28 @@ describe('MoveGizmoOverlay native pointer & camera lock', () => {
   });
 
   it('lets empty-space presses bubble to parent canvas and keeps camera unlocked', () => {
+    const onCanvasTap = vi.fn();
     const { layer, parentDown, parentMove } = mount({
+      mode: 'scale',
       onDragStart: () => false,
+      onCanvasTap,
     });
 
+    expect(layer.dataset.gizmoMode).toBe('scale');
     firePointer(layer, 'pointerdown', 40, 40, 9);
     expect(isGizmoCameraLocked()).toBe(false);
     expect(parentDown).toHaveBeenCalledTimes(1);
 
-    firePointer(layer, 'pointermove', 80, 60, 9);
+    firePointer(layer, 'pointerup', 42, 41, 9);
+    expect(onCanvasTap).toHaveBeenCalledTimes(1);
+    expect(onCanvasTap).toHaveBeenCalledWith({ x: 42, y: 41 }, 'replace');
+
+    // Dragging > 6 px orbits/boxes without triggering body tap
+    onCanvasTap.mockClear();
+    firePointer(layer, 'pointerdown', 40, 40, 10);
+    firePointer(layer, 'pointermove', 80, 60, 10);
     expect(parentMove).toHaveBeenCalledTimes(1);
+    firePointer(layer, 'pointerup', 80, 60, 10);
+    expect(onCanvasTap).not.toHaveBeenCalled();
   });
 });

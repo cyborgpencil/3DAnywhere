@@ -18,6 +18,7 @@ import {
   subVec3,
   type GizmoAxis,
   type GizmoHandleId,
+  type GizmoMode,
   type GizmoRay,
   type GizmoScreenLayout,
   type GizmoScreenPoint,
@@ -209,24 +210,108 @@ function pickPlaneHandle(
   return best?.id ?? null;
 }
 
-/** Screen-space hit-test of gizmo handles (center dot > plane squares > axis arrows > rotation rings). */
+function pickMoveAxisHandle(args: {
+  readonly pointerPx: { readonly x: number; readonly y: number };
+  readonly pivotMm: Vec3Mm;
+  readonly center: GizmoScreenPoint;
+  readonly worldLen: number;
+  readonly cam: Camera;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly zLocked?: boolean | undefined;
+}): GizmoHandleId | null {
+  const axes: readonly GizmoAxis[] = args.zLocked ? ['x', 'y'] : ['x', 'y', 'z'];
+  let bestAxis: { id: GizmoHandleId; dist: number } | null = null;
+  for (const axis of axes) {
+    const tipWorld = addVec3(args.pivotMm, scaleVec3(GIZMO_AXIS_DIRS[axis], args.worldLen * 1.06));
+    const tip = projectWithCamera(tipWorld, args.cam, args.viewport);
+    if (!tip.visible || Math.hypot(tip.x - args.center.x, tip.y - args.center.y) < 4) continue;
+    const dist = distPointToSegment2D(
+      args.pointerPx.x,
+      args.pointerPx.y,
+      args.center.x,
+      args.center.y,
+      tip.x,
+      tip.y,
+    );
+    if (dist <= GIZMO_HIT_AXIS_RADIUS_PX && (bestAxis === null || dist < bestAxis.dist)) {
+      bestAxis = { id: `axis-${axis}`, dist };
+    }
+  }
+  return bestAxis?.id ?? null;
+}
+
+function pickScaleHandle(args: {
+  readonly pointerPx: { readonly x: number; readonly y: number };
+  readonly pivotMm: Vec3Mm;
+  readonly center: GizmoScreenPoint;
+  readonly worldLen: number;
+  readonly cam: Camera;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly zLocked?: boolean | undefined;
+}): GizmoHandleId | null {
+  if (
+    Math.hypot(args.pointerPx.x - args.center.x, args.pointerPx.y - args.center.y) <=
+    GIZMO_HIT_CENTER_RADIUS_PX + 2
+  ) {
+    return 'scale-uniform';
+  }
+  const axes: readonly GizmoAxis[] = args.zLocked ? ['x', 'y'] : ['x', 'y', 'z'];
+  let best: { id: GizmoHandleId; dist: number } | null = null;
+  for (const axis of axes) {
+    const tipWorld = addVec3(args.pivotMm, scaleVec3(GIZMO_AXIS_DIRS[axis], args.worldLen));
+    const tip = projectWithCamera(tipWorld, args.cam, args.viewport);
+    if (!tip.visible || Math.hypot(tip.x - args.center.x, tip.y - args.center.y) < 4) continue;
+    const tipDist = Math.hypot(args.pointerPx.x - tip.x, args.pointerPx.y - tip.y);
+    const segDist = distPointToSegment2D(
+      args.pointerPx.x,
+      args.pointerPx.y,
+      args.center.x,
+      args.center.y,
+      tip.x,
+      tip.y,
+    );
+    const hit = tipDist <= 16 || segDist <= GIZMO_HIT_AXIS_RADIUS_PX;
+    const score = Math.min(tipDist, segDist);
+    if (hit && (best === null || score < best.dist)) {
+      best = { id: `scale-${axis}`, dist: score };
+    }
+  }
+  return best?.id ?? null;
+}
+
+/** Screen-space hit-test isolated to the active gizmo mode (`move`, `rotate`, or `scale`). */
 export function pickGizmoHandle(args: {
   readonly pointerPx: { readonly x: number; readonly y: number };
   readonly pivotMm: Vec3Mm;
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
+  readonly mode?: GizmoMode | undefined;
   readonly zLocked?: boolean | undefined;
 }): GizmoHandleId | null {
+  const mode = args.mode ?? 'move';
   const cam = threeCameraFor(args.camera, args.viewport);
   const center = projectWithCamera(args.pivotMm, cam, args.viewport);
   if (!center.visible) return null;
+  const worldLen = computeGizmoWorldLength(args.pivotMm, args.camera, args.viewport);
+  if (mode === 'rotate') {
+    return pickRotationRingHandle({
+      pointerPx: args.pointerPx,
+      pivotMm: args.pivotMm,
+      worldLen,
+      cam,
+      viewport: args.viewport,
+      zLocked: args.zLocked,
+    });
+  }
+  if (mode === 'scale') {
+    return pickScaleHandle({ ...args, center, worldLen, cam });
+  }
   if (
     Math.hypot(args.pointerPx.x - center.x, args.pointerPx.y - center.y) <=
     GIZMO_HIT_CENTER_RADIUS_PX
   ) {
     return 'center';
   }
-  const worldLen = computeGizmoWorldLength(args.pivotMm, args.camera, args.viewport);
   const viewDir = normalizeVec3(subVec3(args.camera.position, args.camera.target));
   const planeHit = pickPlaneHandle(
     args.pointerPx,
@@ -238,34 +323,7 @@ export function pickGizmoHandle(args: {
     args.zLocked,
   );
   if (planeHit !== null) return planeHit;
-
-  const axes: readonly GizmoAxis[] = args.zLocked ? ['x', 'y'] : ['x', 'y', 'z'];
-  let bestAxis: { id: GizmoHandleId; dist: number } | null = null;
-  for (const axis of axes) {
-    const tipWorld = addVec3(args.pivotMm, scaleVec3(GIZMO_AXIS_DIRS[axis], worldLen * 1.06));
-    const tip = projectWithCamera(tipWorld, cam, args.viewport);
-    if (!tip.visible || Math.hypot(tip.x - center.x, tip.y - center.y) < 4) continue;
-    const dist = distPointToSegment2D(
-      args.pointerPx.x,
-      args.pointerPx.y,
-      center.x,
-      center.y,
-      tip.x,
-      tip.y,
-    );
-    if (dist <= GIZMO_HIT_AXIS_RADIUS_PX && (bestAxis === null || dist < bestAxis.dist)) {
-      bestAxis = { id: `axis-${axis}`, dist };
-    }
-  }
-  if (bestAxis !== null) return bestAxis.id;
-  return pickRotationRingHandle({
-    pointerPx: args.pointerPx,
-    pivotMm: args.pivotMm,
-    worldLen,
-    cam,
-    viewport: args.viewport,
-    zLocked: args.zLocked,
-  });
+  return pickMoveAxisHandle({ ...args, center, worldLen, cam });
 }
 
 /** Projects the gizmo's center, arrow tips, label spots, plane handles, and rotation rings to screen px. */

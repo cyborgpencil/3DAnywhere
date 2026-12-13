@@ -66,8 +66,13 @@ export type ContextMenuAnchor = {
 export type MoveUiChromeState = {
   readonly open: boolean;
   readonly canMove: boolean;
+  readonly mode?: 'move' | 'rotate' | 'scale' | undefined;
   readonly hint?: string | undefined;
   readonly onMove: () => void;
+  readonly onRotate?: (() => void) | undefined;
+  readonly canRotate?: boolean | undefined;
+  readonly onScale?: (() => void) | undefined;
+  readonly canScale?: boolean | undefined;
 };
 
 export type SketchScreenProps = Omit<

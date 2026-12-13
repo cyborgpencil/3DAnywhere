@@ -263,6 +263,7 @@ function toolPreviewEq(
     (a.tone === b.tone &&
       optionalVecEq(a.offsetMm, b.offsetMm) &&
       optionalVecEq(a.rotationDeg, b.rotationDeg) &&
+      optionalVecEq(a.scale, b.scale) &&
       optionalVecEq(a.pivotMm, b.pivotMm) &&
       listEq(a.meshes, b.meshes, (x, y) => x === y))
   );
@@ -298,9 +299,11 @@ function gizmoEq(
   if (!a || !b) return !a && !b;
   return (
     a === b ||
-    (vecEq(a.pivotMm, b.pivotMm) &&
+    ((a.mode ?? 'move') === (b.mode ?? 'move') &&
+      vecEq(a.pivotMm, b.pivotMm) &&
       vecEq(a.deltaMm, b.deltaMm) &&
       optionalVecEq(a.rotationDeg, b.rotationDeg) &&
+      optionalVecEq(a.scale, b.scale) &&
       Boolean(a.zLocked) === Boolean(b.zLocked) &&
       listEq(a.movingHandleIds, b.movingHandleIds, (x, y) => x === y) &&
       a.hoveredHandle === b.hoveredHandle &&

@@ -11,6 +11,8 @@ export type ExternalToolPreviewSession = {
   readonly offsetMm?: Vec3Mm | undefined;
   /** Optional Euler XYZ rotation angles (deg) applied around `pivotMm` before `offsetMm`. */
   readonly rotationDeg?: Vec3 | undefined;
+  /** Optional scale factor applied around `pivotMm`. */
+  readonly scale?: Vec3 | undefined;
   readonly pivotMm?: Vec3Mm | undefined;
 };
 
@@ -50,6 +52,7 @@ export function createExternalToolPreviewStore(): ExternalToolPreviewStore {
           meshesEqual(next.meshes, current.meshes) &&
           vec3sEqual(next.offsetMm, current.offsetMm) &&
           vec3sEqual(next.rotationDeg, current.rotationDeg) &&
+          vec3sEqual(next.scale, current.scale) &&
           vec3sEqual(next.pivotMm, current.pivotMm));
       if (same) return;
       current = next;

@@ -27,6 +27,7 @@ export {
   type MoveFieldKey,
   type MovePanelProps,
   type MoveSnapModeUi,
+  type TransformMode,
 } from './MovePanel';
 export {
   ModelSelectLayer,

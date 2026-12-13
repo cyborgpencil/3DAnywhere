@@ -1,7 +1,15 @@
-import { rotateVec3EulerDeg, type CameraState, type Vec3, type Vec3Mm } from '@3da/core';
+import {
+  IDENTITY_SCALE,
+  clampScaleFactor,
+  rotateVec3EulerDeg,
+  type CameraState,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import { WORLD_VIEW_FOV_DEG } from '../camera/constants';
 import type { ModelSelectionRef, WorldSolidMesh } from '../scene/worldSolids';
 
+export type GizmoMode = 'move' | 'rotate' | 'scale';
 export type GizmoAxis = 'x' | 'y' | 'z';
 export type GizmoPlane = 'xy' | 'yz' | 'zx';
 export type GizmoHandleId =
@@ -14,6 +22,10 @@ export type GizmoHandleId =
   | 'rot-x'
   | 'rot-y'
   | 'rot-z'
+  | 'scale-x'
+  | 'scale-y'
+  | 'scale-z'
+  | 'scale-uniform'
   | 'center';
 
 export type GizmoSnapMode = 'off' | '1mm' | 'grid';
@@ -52,9 +64,11 @@ export type GizmoScreenLayout = {
 };
 
 export type MoveGizmoRenderState = {
+  readonly mode?: GizmoMode | undefined;
   readonly pivotMm: Vec3Mm;
   readonly deltaMm: Vec3Mm;
   readonly rotationDeg?: Vec3 | undefined;
+  readonly scale?: Vec3 | undefined;
   readonly zLocked?: boolean | undefined;
   readonly movingHandleIds: readonly string[];
   readonly hoveredHandle: GizmoHandleId | null;
@@ -269,6 +283,40 @@ export function isRotationHandle(handle: GizmoHandleId | null): boolean {
   return rotationAxisKey(handle) !== null;
 }
 
+export function scaleAxisKey(handle: GizmoHandleId | null): GizmoAxis | null {
+  if (handle === 'scale-x') return 'x';
+  if (handle === 'scale-y') return 'y';
+  if (handle === 'scale-z') return 'z';
+  return null;
+}
+
+export function isScaleHandle(handle: GizmoHandleId | null): boolean {
+  return scaleAxisKey(handle) !== null || handle === 'scale-uniform';
+}
+
+export function resolveScaleSnapStep(
+  mode: GizmoSnapMode,
+  modifiers: GizmoModifiers,
+): number | null {
+  if (mode === 'off') {
+    if (modifiers.ctrl) return 0.05;
+    if (modifiers.shift) return 0.01;
+    return null;
+  }
+  if (modifiers.ctrl) return null;
+  if (modifiers.shift) return 0.01;
+  return 0.05;
+}
+
+export function snapScaleFactor(value: number, step: number | null): number {
+  const clamped = clampScaleFactor(value);
+  const snapped =
+    step !== null && step > 0
+      ? clampScaleFactor(Math.round(clamped / step) * step)
+      : Math.round(clamped * 1000) / 1000;
+  return Math.round(snapped * 1000) / 1000;
+}
+
 export function resolveAngleSnapDeg(mode: GizmoSnapMode, modifiers: GizmoModifiers): number | null {
   if (mode === 'off') {
     if (modifiers.ctrl) return 5;
@@ -299,7 +347,7 @@ export function computeGizmoHandleStartHit(args: {
   readonly pivotMm: Vec3Mm;
   readonly camera: CameraState;
 }): Vec3Mm | null {
-  const axis = handleAxisKey(args.handle);
+  const axis = handleAxisKey(args.handle) ?? scaleAxisKey(args.handle);
   if (axis) {
     const dir = GIZMO_AXIS_DIRS[axis];
     const t = projectRayOntoAxis(args.ray, args.pivotMm, dir);
@@ -324,6 +372,50 @@ export function computeGizmoHandleStartHit(args: {
     normal,
     args.camera.projection === 'perspective',
   );
+}
+
+/** Computes updated scale factors while dragging a Scale axis cube or central uniform cube. */
+export function computeGizmoScaleDrag(args: {
+  readonly handle: GizmoHandleId;
+  readonly startScale: Vec3;
+  readonly startHitWorldMm: Vec3Mm;
+  readonly pivotAtDragStartMm: Vec3Mm;
+  readonly currentRay: GizmoRay;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly snapStep: number | null;
+  readonly uniform: boolean;
+}): Vec3 {
+  const worldLen = Math.max(
+    1,
+    computeGizmoWorldLength(args.pivotAtDragStartMm, args.camera, args.viewport),
+  );
+  const hit = computeGizmoHandleStartHit({
+    handle: args.handle,
+    ray: args.currentRay,
+    pivotMm: args.pivotAtDragStartMm,
+    camera: args.camera,
+  });
+  if (!hit) return args.startScale;
+  const move = subVec3(hit, args.startHitWorldMm);
+  const axis = scaleAxisKey(args.handle);
+  if (axis) {
+    const deltaAlong = dotVec3(move, GIZMO_AXIS_DIRS[axis]);
+    const raw = (args.startScale[axis] || 1) + deltaAlong / worldLen;
+    const next = snapScaleFactor(raw, args.snapStep);
+    if (args.uniform) return { x: next, y: next, z: next };
+    return { ...args.startScale, [axis]: next };
+  }
+  const camRight = normalizeVec3({
+    x: -(args.camera.target.y - args.camera.position.y),
+    y: args.camera.target.x - args.camera.position.x,
+    z: 0,
+  });
+  const camUp = normalizeVec3(args.camera.up);
+  const proj = dotVec3(move, camRight) + dotVec3(move, camUp);
+  const base = args.startScale.x || IDENTITY_SCALE.x;
+  const next = snapScaleFactor(base + proj / worldLen, args.snapStep);
+  return { x: next, y: next, z: next };
 }
 
 /** Computes updated XYZ Euler angles (deg) while dragging a rotation ring handle. */

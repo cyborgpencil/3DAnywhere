@@ -1,31 +1,55 @@
-import { useRef, type ReactElement } from 'react';
-import { mmToDisplay, type DisplayUnit, type Vec3, type Vec3Mm } from '@3da/core';
+import { useRef, useState, type ReactElement } from 'react';
+import { type DisplayUnit, type Vec3, type Vec3Mm } from '@3da/core';
 import type { NumberPadKey } from '../numberpad';
-import {
-  DialogActionButtons,
-  DialogNumericRow,
-  DialogSegmentedRow,
-} from '../popups/DialogControls';
+import { DialogActionButtons } from '../popups/DialogControls';
+import { OptionHelpPopover } from '../popups/OptionHelp';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '../popups/dialogHooks';
+import {
+  MoveAxisRows,
+  MoveRotationRows,
+  MoveScaleRows,
+  MoveSnapRow,
+  MoveUnlockRow,
+  TransformHeader,
+  TransformModeTabs,
+  isMoveKeyValid,
+  resolveTransformHelpEntry,
+  type MoveFieldKey,
+  type MoveSnapModeUi,
+  type TransformFieldSharedProps,
+  type TransformMode,
+} from './MovePanelModeControls';
 import '../popups/popups.css';
 import './model-chrome.css';
 
-export type MoveSnapModeUi = 'off' | '1mm' | 'grid';
-export type MoveFieldKey = 'move-x' | 'move-y' | 'move-z' | 'move-rx' | 'move-ry' | 'move-rz';
-/** Same keys as {@link MoveFieldKey}; the Move card (sketches, entities, planes) name. */
-export type MoveAxisKey = MoveFieldKey;
+export type {
+  MoveAxisKey,
+  MoveFieldKey,
+  MoveSnapModeUi,
+  TransformMode,
+} from './MovePanelModeControls';
 
 /**
- * One Move panel for both entry points (merge): the 3D gizmo passes `deltaMm` plus the Snap
- * row; the Move card passes display-unit `x` / `y` / `z`, `zEnabled` and `targetName`.
+ * One Transform/Move panel: in 3D Transform mode (`mode` set) shows separated Move/Rotate/Scale tabs
+ * and stays open across body selection changes; in sketch Move card mode (`mode` omitted) shows
+ * classic Move/Rotate inputs.
  */
 export type MovePanelProps = {
+  /** Active Transform gizmo mode (`'move' | 'rotate' | 'scale'`) for 3D Transform panel. */
+  readonly mode?: TransformMode | undefined;
+  readonly onChangeMode?: ((mode: TransformMode) => void) | undefined;
   /** Gizmo: delta in mm (shown in the display unit). */
   readonly deltaMm?: Vec3Mm | undefined;
   /** Optional Euler XYZ rotation angles in degrees. */
   readonly rotationDeg?: Vec3 | undefined;
   /** True when Rx/Ry/Rz rotation inputs are enabled (solids & whole sketches). */
   readonly rotationEnabled?: boolean | undefined;
+  /** Scale factors (1,1,1 = identity). */
+  readonly scale?: Vec3 | undefined;
+  readonly uniformScale?: boolean | undefined;
+  readonly onToggleUniformScale?: (() => void) | undefined;
+  readonly nonUniformCommitBlocked?: boolean | undefined;
+  readonly noSelection?: boolean | undefined;
   /** Move card: distances already in the display unit (used when `deltaMm` is absent). */
   readonly x?: number | undefined;
   readonly y?: number | undefined;
@@ -34,7 +58,7 @@ export type MovePanelProps = {
   readonly zEnabled?: boolean | undefined;
   /** Optional whole-sketch plane unlock toggle (`Unlock plane (Z)`). */
   readonly planeUnlock?: { readonly unlocked: boolean; readonly onToggle: () => void } | undefined;
-  /** What moves ("Sketch 2", "4 entities"), for the dialog name. */
+  /** What moves ("Extrude 1", "2 bodies"), for the header pill/dialog name. */
   readonly targetName?: string | undefined;
   /** Feature name when reopening an existing Move timeline row for editing. */
   readonly editingName?: string | undefined;
@@ -56,240 +80,233 @@ export type MovePanelProps = {
   readonly onSnapMode?: ((mode: MoveSnapModeUi) => void) | undefined;
   readonly onApply: () => void;
   readonly onCancel: () => void;
+  readonly onClose?: (() => void) | undefined;
 };
 
-function snapOptionsFor(unit: DisplayUnit) {
-  return [
-    { value: 'off', label: 'Off', testId: 'move-snap-off' },
-    { value: '1mm', label: unit === 'in' ? '0.039 in' : '1 mm', testId: 'move-snap-1mm' },
-    { value: 'grid', label: 'Grid', testId: 'move-snap-grid' },
-  ] as const;
-}
-
-const AXIS_ROWS: readonly {
-  readonly axis: 'x' | 'y' | 'z';
-  readonly key: MoveFieldKey;
-  readonly label: string;
-}[] = [
-  { axis: 'x', key: 'move-x', label: 'X' },
-  { axis: 'y', key: 'move-y', label: 'Y' },
-  { axis: 'z', key: 'move-z', label: 'Z' },
-];
-
-const ROTATION_ROWS: readonly {
-  readonly axis: 'x' | 'y' | 'z';
-  readonly key: MoveFieldKey;
-  readonly label: string;
-}[] = [
-  { axis: 'x', key: 'move-rx', label: 'Rx' },
-  { axis: 'y', key: 'move-ry', label: 'Ry' },
-  { axis: 'z', key: 'move-rz', label: 'Rz' },
-];
-
-function MoveSnapRow(props: {
-  readonly snapMode: MoveSnapModeUi;
-  readonly displayUnit: DisplayUnit;
-  readonly onSnapMode?: ((mode: MoveSnapModeUi) => void) | undefined;
+function renderTransformModeBody(args: {
+  readonly props: MovePanelProps;
+  readonly mode: TransformMode;
+  readonly shared: TransformFieldSharedProps;
+  readonly zEnabled: boolean;
+  readonly activeHelpKey: string | null;
+  readonly onToggleHelp: (key: string) => void;
 }): ReactElement {
+  const { props: p, mode, shared, zEnabled, activeHelpKey, onToggleHelp } = args;
+  if (p.noSelection) {
+    return (
+      <div className="transform-empty-note" data-testid="transform-empty-note">
+        Select a body in the viewport or Outliner to transform it.
+      </div>
+    );
+  }
+  if (mode === 'rotate') {
+    return (
+      <MoveRotationRows
+        {...shared}
+        rotationDeg={p.rotationDeg}
+        hasPlaneUnlock={Boolean(p.planeUnlock)}
+        planeUnlocked={p.planeUnlock?.unlocked}
+        activeHelpKey={activeHelpKey}
+        onToggleHelp={onToggleHelp}
+      />
+    );
+  }
+  if (mode === 'scale') {
+    return (
+      <MoveScaleRows
+        {...shared}
+        scale={p.scale}
+        uniformScale={p.uniformScale ?? true}
+        onToggleUniformScale={p.onToggleUniformScale}
+        nonUniformCommitBlocked={p.nonUniformCommitBlocked}
+        activeHelpKey={activeHelpKey}
+        onToggleHelp={onToggleHelp}
+      />
+    );
+  }
   return (
-    <DialogSegmentedRow
-      label="Snap"
-      testId="move-snap"
-      options={snapOptionsFor(props.displayUnit)}
-      selectedValue={props.snapMode}
-      onSelect={(val) => {
-        if (val === 'off' || val === '1mm' || val === 'grid') {
-          props.onSnapMode?.(val);
-        }
-      }}
+    <MoveAxisRows
+      {...shared}
+      deltaMm={p.deltaMm}
+      x={p.x}
+      y={p.y}
+      z={p.z}
+      zEnabled={zEnabled}
+      activeHelpKey={activeHelpKey}
+      onToggleHelp={onToggleHelp}
     />
   );
 }
 
-function MoveUnlockRow(props: {
-  readonly planeUnlock: NonNullable<MovePanelProps['planeUnlock']>;
-}): ReactElement {
-  return (
-    <div className="move-unlock-row">
-      <button
-        type="button"
-        className={`move-unlock-btn${props.planeUnlock.unlocked ? ' move-unlock-btn--active' : ''}`}
-        data-testid="move-unlock-plane"
-        aria-pressed={props.planeUnlock.unlocked}
-        title="Unlock the sketch plane to move along Z or tilt in 3D"
-        onClick={props.planeUnlock.onToggle}
-      >
-        {props.planeUnlock.unlocked ? 'Plane unlocked (Z/3D)' : 'Unlock plane (Z)'}
-      </button>
-    </div>
-  );
-}
-
-function MoveRotationRows(props: {
-  readonly props: MovePanelProps;
-  readonly dialogRef: { readonly current: HTMLElement | null };
-  readonly applyDisabled: boolean;
-  readonly onOpenMoveField: (key: string) => void;
-}): ReactElement {
-  const { props: p } = props;
-  const rotLocked = (axis: 'x' | 'y' | 'z'): boolean =>
-    Boolean(p.planeUnlock && !p.planeUnlock.unlocked && axis !== 'z');
-  return (
-    <>
-      {ROTATION_ROWS.map((row) => (
-        <DialogNumericRow
-          key={row.key}
-          fieldKey={row.key}
-          label={row.label}
-          testId={row.key}
-          inputTestId={`${row.key}-input`}
-          value={rotLocked(row.axis) ? null : (p.rotationDeg?.[row.axis] ?? 0)}
-          unit="°"
-          precision={0.1}
-          readOnly={rotLocked(row.axis)}
-          fallbackZero={true}
-          highlighted={false}
-          isEditing={p.editingFieldKey === row.key}
-          editingBuffer={p.editingBuffer}
-          showKeypadButton={p.showKeypadButton}
-          padVisible={p.padVisible}
-          dialogRef={props.dialogRef}
-          applyDisabled={props.applyDisabled}
-          onApply={p.onApply}
-          onTogglePad={p.onTogglePad}
-          onOpenField={props.onOpenMoveField}
-          onPadKey={p.onPadKey}
-          onPadNext={p.onPadNext}
-          onPadDone={p.onPadDone}
-        />
-      ))}
-    </>
-  );
-}
-
-function MoveAxisRows(props: {
-  readonly props: MovePanelProps;
-  readonly dialogRef: { readonly current: HTMLElement | null };
-  readonly applyDisabled: boolean;
-  readonly precision: number;
+function MovePanelBody(props: {
+  readonly panelProps: MovePanelProps;
+  readonly shared: TransformFieldSharedProps;
   readonly zEnabled: boolean;
-  readonly onOpenMoveField: (key: string) => void;
+  readonly helpKey: string | null;
+  readonly onToggleHelp: (key: string) => void;
 }): ReactElement {
-  const { props: p, zEnabled, precision } = props;
-  const valueFor = (axis: 'x' | 'y' | 'z'): number | null => {
-    if (axis === 'z' && !zEnabled) return null;
-    if (p.deltaMm) return mmToDisplay(p.deltaMm[axis], p.displayUnit);
-    return p[axis] ?? 0;
-  };
+  const { panelProps: p, shared, zEnabled, helpKey, onToggleHelp } = props;
+  const showRotationInCard =
+    p.mode === undefined && ((p.rotationEnabled ?? false) || p.rotationDeg !== undefined);
+  if (p.mode !== undefined) {
+    return renderTransformModeBody({
+      props: p,
+      mode: p.mode,
+      shared,
+      zEnabled,
+      activeHelpKey: helpKey,
+      onToggleHelp,
+    });
+  }
   return (
     <>
-      {AXIS_ROWS.map((row) => (
-        <DialogNumericRow
-          key={row.key}
-          fieldKey={row.key}
-          label={row.label}
-          testId={row.key}
-          inputTestId={`${row.key}-input`}
-          value={valueFor(row.axis)}
-          unit={p.displayUnit}
-          precision={precision}
-          readOnly={row.axis === 'z' && !zEnabled}
-          fallbackZero={p.deltaMm !== undefined}
-          highlighted={p.editingFieldKey === null && p.activeAxis === row.axis}
-          isEditing={p.editingFieldKey === row.key}
-          editingBuffer={p.editingBuffer}
-          showKeypadButton={p.showKeypadButton}
-          padVisible={p.padVisible}
-          dialogRef={props.dialogRef}
-          applyDisabled={props.applyDisabled}
-          onApply={p.onApply}
-          onTogglePad={p.onTogglePad}
-          onOpenField={props.onOpenMoveField}
-          onPadKey={p.onPadKey}
-          onPadNext={p.onPadNext}
-          onPadDone={p.onPadDone}
+      <MoveAxisRows {...shared} deltaMm={p.deltaMm} x={p.x} y={p.y} z={p.z} zEnabled={zEnabled} />
+      {p.planeUnlock && <MoveUnlockRow planeUnlock={p.planeUnlock} />}
+      {showRotationInCard && (
+        <MoveRotationRows
+          {...shared}
+          rotationDeg={p.rotationDeg}
+          hasPlaneUnlock={Boolean(p.planeUnlock)}
+          planeUnlocked={p.planeUnlock?.unlocked}
         />
-      ))}
+      )}
     </>
   );
 }
 
-/** Floating Move numeric panel using the shared v2 dialog controls and desktop keyboard rules. */
+function MovePanelTop(props: {
+  readonly panelProps: MovePanelProps;
+  readonly isTransform: boolean;
+  readonly helpKey: string | null;
+  readonly toggleHelp: (key: string) => void;
+  readonly clearHelp: () => void;
+}): ReactElement {
+  const { panelProps: p, isTransform, helpKey, toggleHelp, clearHelp } = props;
+  return (
+    <>
+      {isTransform ? (
+        <TransformHeader
+          editingName={p.editingName}
+          targetName={p.targetName}
+          noSelection={p.noSelection}
+          onClose={p.onClose ?? p.onCancel}
+        />
+      ) : p.editingName ? (
+        <div className="move-panel__hd" data-testid="move-panel-header">
+          <span className="move-panel__hd-title">
+            {p.editingName.split(' · ')[0] ?? p.editingName} · editing
+          </span>
+          {p.targetName ? <span className="move-panel__target">{p.targetName}</span> : null}
+        </div>
+      ) : null}
+
+      {p.mode !== undefined && p.onChangeMode ? (
+        <TransformModeTabs
+          mode={p.mode}
+          onChangeMode={p.onChangeMode}
+          activeHelpKey={helpKey}
+          onToggleHelp={toggleHelp}
+        />
+      ) : null}
+
+      {helpKey ? (
+        <OptionHelpPopover
+          entry={resolveTransformHelpEntry(helpKey, p.displayUnit)}
+          onDismiss={clearHelp}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function buildSharedFieldProps(
+  props: MovePanelProps,
+  dialogRef: { current: HTMLElement | null },
+  firstFieldRef: { current: HTMLButtonElement | null },
+  applyDisabled: boolean,
+): TransformFieldSharedProps {
+  return {
+    displayUnit: props.displayUnit,
+    displayPrecision: props.displayPrecision ?? 0.01,
+    editingFieldKey: props.editingFieldKey,
+    editingBuffer: props.editingBuffer,
+    activeAxis: props.activeAxis,
+    applyDisabled,
+    showKeypadButton: props.showKeypadButton,
+    padVisible: props.padVisible,
+    dialogRef,
+    firstFieldRef,
+    onApply: props.onApply,
+    onTogglePad: props.onTogglePad,
+    onOpenField: (key: MoveFieldKey) => {
+      if (isMoveKeyValid(key)) props.onOpenField(key);
+    },
+    onPadKey: props.onPadKey,
+    onPadNext: props.onPadNext,
+    onPadDone: props.onPadDone,
+  };
+}
+
+/** Floating Transform / Move numeric panel using the shared v2 controls and desktop keyboard rules. */
 export function MovePanel(props: MovePanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
-  const isDesktopInput = Boolean(props.showKeypadButton);
-  useDialogAutoFocus(dialogRef, { trapFocus: isDesktopInput && !props.padVisible });
-  const precision = props.displayPrecision ?? 0.01;
-  const zEnabled = props.zEnabled ?? true;
-  const showRotation = (props.rotationEnabled ?? false) || props.rotationDeg !== undefined;
-  const applyDisabled = !props.canApply;
-  const handleOpenMoveField = (key: string): void => {
-    if (
-      key === 'move-x' ||
-      key === 'move-y' ||
-      key === 'move-z' ||
-      key === 'move-rx' ||
-      key === 'move-ry' ||
-      key === 'move-rz'
-    ) {
-      props.onOpenField(key);
-    }
+  const firstFieldRef = useRef<HTMLButtonElement>(null);
+  const [helpKey, setHelpKey] = useState<string | null>(null);
+  useDialogAutoFocus(dialogRef, {
+    trapFocus: Boolean(props.showKeypadButton) && !props.padVisible,
+    initialFocusRef: firstFieldRef,
+  });
+  const applyDisabled = !props.canApply || Boolean(props.noSelection);
+  const isTransform = props.mode !== undefined;
+  const toggleHelp = (key: string): void => {
+    setHelpKey((cur) => (cur === key ? null : key));
   };
+  const shared = buildSharedFieldProps(props, dialogRef, firstFieldRef, applyDisabled);
 
   return (
     <section
       ref={dialogRef}
       tabIndex={-1}
       role="dialog"
-      aria-label={props.targetName ? `Move ${props.targetName} options` : 'Move options'}
+      aria-label={props.targetName ? `Transform ${props.targetName}` : 'Transform options'}
       className="dlg-card extrude-panel move-panel"
       data-testid="move-panel"
       onKeyDown={(e) => {
         handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
       }}
     >
-      {props.editingName ? (
-        <div className="move-panel__hd" data-testid="move-panel-header">
-          <span className="move-panel__hd-title">
-            {props.editingName.split(' · ')[0] ?? props.editingName} · editing
-          </span>
-          {props.targetName ? <span className="move-panel__target">{props.targetName}</span> : null}
-        </div>
-      ) : null}
-
-      <MoveAxisRows
-        props={props}
-        dialogRef={dialogRef}
-        applyDisabled={applyDisabled}
-        precision={precision}
-        zEnabled={zEnabled}
-        onOpenMoveField={handleOpenMoveField}
+      <MovePanelTop
+        panelProps={props}
+        isTransform={isTransform}
+        helpKey={helpKey}
+        toggleHelp={toggleHelp}
+        clearHelp={() => {
+          setHelpKey(null);
+        }}
       />
-
-      {props.planeUnlock && <MoveUnlockRow planeUnlock={props.planeUnlock} />}
-
-      {showRotation && (
-        <MoveRotationRows
-          props={props}
-          dialogRef={dialogRef}
-          applyDisabled={applyDisabled}
-          onOpenMoveField={handleOpenMoveField}
-        />
-      )}
-
-      {props.snapMode !== undefined && (
+      <MovePanelBody
+        panelProps={props}
+        shared={shared}
+        zEnabled={props.zEnabled ?? true}
+        helpKey={helpKey}
+        onToggleHelp={toggleHelp}
+      />
+      {props.snapMode !== undefined && !props.noSelection && (
         <MoveSnapRow
           snapMode={props.snapMode}
           displayUnit={props.displayUnit}
+          mode={props.mode}
+          activeHelpKey={helpKey}
+          onToggleHelp={isTransform ? toggleHelp : undefined}
           onSnapMode={props.onSnapMode}
         />
       )}
-
       <DialogActionButtons
+        cancelLabel={isTransform ? 'Close' : 'Cancel'}
         cancelTestId="move-cancel"
         applyTestId="move-apply"
         applyDisabled={applyDisabled}
-        readyGlow={props.canApply}
+        readyGlow={props.canApply && !props.noSelection}
         onCancel={props.onCancel}
         onApply={props.onApply}
       />

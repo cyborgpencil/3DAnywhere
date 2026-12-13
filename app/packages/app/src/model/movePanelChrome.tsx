@@ -25,14 +25,22 @@ export function MovePanelChrome(props: {
   return move.open ? (
     <LazyMovePanel
       {...rest}
+      mode={move.mode}
+      onChangeMode={move.setMode}
       deltaMm={move.deltaMm}
       rotationDeg={move.rotationDeg}
       rotationEnabled={true}
+      scale={move.scale}
+      uniformScale={move.uniformScale}
+      onToggleUniformScale={move.toggleUniformScale}
+      nonUniformCommitBlocked={move.nonUniformCommitBlocked}
+      noSelection={move.noSelection}
       editingName={move.editingFeatureName ?? undefined}
-      targetName={move.editingTargetName ?? undefined}
+      targetName={move.editingTargetName ?? (move.targetName || undefined)}
       snapMode={move.snapMode}
       activeAxis={move.activeAxis}
       onSnapMode={move.setSnapMode}
+      onClose={move.cancelMove}
     />
   ) : (
     <></>

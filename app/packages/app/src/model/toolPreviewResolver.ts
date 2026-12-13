@@ -12,6 +12,7 @@ export type ToolPreviewSessionState = {
   readonly meshes?: readonly ToolPreviewMeshSource[] | undefined;
   readonly offsetMm?: Vec3Mm | undefined;
   readonly rotationDeg?: Vec3 | undefined;
+  readonly scale?: Vec3 | undefined;
   readonly pivotMm?: Vec3Mm | undefined;
 };
 
@@ -43,6 +44,7 @@ export type PartToolSessionsPreviewInput = {
     readonly meshes?: readonly ToolPreviewMeshSource[] | undefined;
     readonly offsetMm?: Vec3Mm | undefined;
     readonly rotationDeg?: Vec3 | undefined;
+    readonly scale?: Vec3 | undefined;
     readonly pivotMm?: Vec3Mm | undefined;
   };
   readonly boolean: {
@@ -89,6 +91,7 @@ export function partSessionsPreviewInput(
       meshes: externalToolPreview?.meshes,
       offsetMm: externalToolPreview?.offsetMm,
       rotationDeg: externalToolPreview?.rotationDeg,
+      scale: externalToolPreview?.scale,
       pivotMm: externalToolPreview?.pivotMm,
     },
     boolean: {
@@ -139,6 +142,7 @@ export function activeToolPreviewFromPartSessions(
       meshes: sessions.split.meshes,
       offsetMm: sessions.split.offsetMm,
       rotationDeg: sessions.split.rotationDeg,
+      scale: sessions.split.scale,
       pivotMm: sessions.split.pivotMm,
     },
     {
@@ -170,6 +174,7 @@ export function buildToolPreviewSpec(
     tone: active.tone,
     ...(active.offsetMm ? { offsetMm: active.offsetMm } : {}),
     ...(active.rotationDeg ? { rotationDeg: active.rotationDeg } : {}),
+    ...(active.scale ? { scale: active.scale } : {}),
     ...(active.pivotMm ? { pivotMm: active.pivotMm } : {}),
   };
 }

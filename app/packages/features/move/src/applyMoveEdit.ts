@@ -1,5 +1,6 @@
 import {
   getComponentNode,
+  isIdentityScale,
   isZeroVec3Deg,
   updateMoveFeatureCommand,
   type MoveFeature,
@@ -25,6 +26,16 @@ function rotEqual(a: Vec3 | undefined, b: Vec3 | undefined): boolean {
   const by = b?.y ?? 0;
   const bz = b?.z ?? 0;
   return Math.abs(ax - bx) < 1e-9 && Math.abs(ay - by) < 1e-9 && Math.abs(az - bz) < 1e-9;
+}
+
+function scaleEqual(a: Vec3 | undefined, b: Vec3 | undefined): boolean {
+  const ax = a?.x ?? 1;
+  const ay = a?.y ?? 1;
+  const az = a?.z ?? 1;
+  const bx = b?.x ?? 1;
+  const by = b?.y ?? 1;
+  const bz = b?.z ?? 1;
+  return Math.abs(ax - bx) < 1e-6 && Math.abs(ay - by) < 1e-6 && Math.abs(az - bz) < 1e-6;
 }
 
 function subVec3(a: Vec3Mm, b: Vec3Mm): Vec3Mm {
@@ -142,19 +153,33 @@ export function applyMoveEdit(
       : rawRot && !isZeroVec3Deg(rawRot)
         ? rawRot
         : undefined;
-  if (isZeroDelta(normalizedDelta) && !normalizedRot) {
-    return failure('rejected', 'Enter a distance to move.');
+  const rawScale = options?.scale;
+  const normalizedScale =
+    feature.targetKind === 'solid' && rawScale && !isIdentityScale(rawScale) ? rawScale : undefined;
+  if (isZeroDelta(normalizedDelta) && !normalizedRot && !normalizedScale) {
+    return failure('rejected', 'Enter a transform value first.');
   }
-  if (vec3Equal(normalizedDelta, feature.deltaMm) && rotEqual(normalizedRot, feature.rotationDeg)) {
+  if (
+    vec3Equal(normalizedDelta, feature.deltaMm) &&
+    rotEqual(normalizedRot, feature.rotationDeg) &&
+    scaleEqual(normalizedScale, feature.scale)
+  ) {
     return { ok: true, featureIds: [featureId], label: feature.name };
   }
   if (feature.targetKind === 'solid') {
-    const plan = planSolidMove(doc, feature.targetIds, normalizedDelta, normalizedRot);
+    const plan = planSolidMove(
+      doc,
+      feature.targetIds,
+      normalizedDelta,
+      normalizedRot,
+      normalizedScale,
+    );
     if (!plan.ok) return plan;
     const ok = env.store.dispatch(
       updateMoveFeatureCommand(doc.activeComponentId, featureId, {
         deltaMm: normalizedDelta,
         rotationDeg: normalizedRot,
+        scale: normalizedScale,
       }),
     );
     return ok

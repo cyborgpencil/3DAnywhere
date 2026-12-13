@@ -652,4 +652,64 @@ describe('applyMoveEdit reopens and updates existing Move features in place', ()
     expect(store.undo()).toBe('document');
     expect(store.getDocument()).toEqual(beforeEdits);
   });
+
+  it('commits uniform solid scaling, updates FakeKernel bbox/volume, edits scale, and blocks non-uniform B-Rep commit', async () => {
+    const { store, env, xyId } = seed();
+    addRect(store, 'sk', xyId, 'Sketch 1');
+    addExtrude(store, 'sk', 'ex-1');
+    const before = store.getDocument();
+
+    // Non-uniform solid scale is rejected while nonUniformBrepScale flag is off
+    expect(
+      planSolidMove(store.getDocument(), ['ex-1'], { x: 0, y: 0, z: 0 }, undefined, {
+        x: 2,
+        y: 1,
+        z: 1,
+      }),
+    ).toMatchObject({ ok: false, reason: 'rejected' });
+
+    // Uniform solid scale 2x succeeds and names the feature "Scale 1 · ..."
+    const applied = applyMoveDelta(sel({ solids: ['ex-1'] }), { x: 0, y: 0, z: 0 }, env, {
+      scale: { x: 2, y: 2, z: 2 },
+    });
+    expect(applied.ok).toBe(true);
+    const mv = moveRows(store.getDocument())[0];
+    expect(mv?.name).toContain('Scale');
+    expect(mv?.scale).toEqual({ x: 2, y: 2, z: 2 });
+
+    const kernel = createFakeKernel();
+    const profiles: Record<string, KernelProfile2D> = {
+      sk: {
+        id: 'sk',
+        closed: true,
+        boundsMm: { minX: 0, minY: 0, maxX: 30, maxY: 20 },
+        loopsMm: [
+          {
+            pointsMm: [
+              { x: 0, y: 0 },
+              { x: 30, y: 0 },
+              { x: 30, y: 20 },
+              { x: 0, y: 20 },
+            ],
+          },
+        ],
+      },
+    };
+    const comp = getComponentNode(store.getDocument(), store.getDocument().activeComponentId);
+    const rebuilt = await kernel.rebuild({ profiles, features: comp?.features ?? [] });
+    expect(rebuilt.status).toBe('ok');
+    expect(rebuilt.shapes[0]?.volumeMm3).toBeCloseTo(30 * 20 * 10 * 8, 2);
+
+    // Editing scale in place updates feature scale and Undo reverses cleanly
+    expect(
+      applyMoveEdit(mv?.id ?? '', { x: 0, y: 0, z: 0 }, env, {
+        scale: { x: 0.5, y: 0.5, z: 0.5 },
+      }).ok,
+    ).toBe(true);
+    expect(moveRows(store.getDocument())[0]?.scale).toEqual({ x: 0.5, y: 0.5, z: 0.5 });
+
+    expect(store.undo()).toBe('document');
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument()).toEqual(before);
+  });
 });

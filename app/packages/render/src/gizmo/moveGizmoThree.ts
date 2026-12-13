@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   BufferGeometry,
   ConeGeometry,
   CylinderGeometry,
@@ -270,25 +271,62 @@ function addRotationRing(
   group.add(ring);
 }
 
-/** Adds the constant-screen-size 3D translate & rotate gizmo (axes, planes, rings, center handle). */
-export function addMoveGizmoToScene(
-  scene: Object3D,
-  camera: CameraState,
-  viewport: { readonly width: number; readonly height: number },
-  gizmo: MoveGizmoRenderState,
+function addScaleAxisHandle(
+  group: Group,
+  axis: GizmoAxis,
+  highlighted: boolean,
+  isActive: boolean,
 ): void {
-  const currentPivot = addVec3(gizmo.pivotMm, gizmo.deltaMm);
-  const worldLen = computeGizmoWorldLength(currentPivot, camera, viewport);
+  const color = highlighted ? GIZMO_COLORS.highlight : GIZMO_COLORS[axis];
+  const dir = GIZMO_AXIS_DIRS[axis];
+  const shaftRadius = isActive ? 0.022 : highlighted ? 0.019 : 0.015;
+  const shaftLen = 0.86;
+  const cubeSize = isActive ? 0.145 : highlighted ? 0.13 : 0.115;
 
-  const activeAxis = activeAxisFromHandle(gizmo.activeHandle);
-  if (activeAxis) {
-    addAxisSnapGuide(scene, gizmo.pivotMm, currentPivot, activeAxis, worldLen, gizmo.snapStepMm);
-  }
+  const mat = new MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: false });
+  const shaft = new Mesh(new CylinderGeometry(shaftRadius, shaftRadius, shaftLen, 10), mat);
+  orientCylinderAlongAxis(shaft, axis);
+  shaft.position.set(dir.x * (shaftLen / 2), dir.y * (shaftLen / 2), dir.z * (shaftLen / 2));
+  shaft.renderOrder = 110;
+  group.add(shaft);
 
-  const group = new Group();
-  group.position.set(currentPivot.x, currentPivot.y, currentPivot.z);
-  group.scale.set(worldLen, worldLen, worldLen);
+  const cubeMat = new MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: false });
+  const cube = new Mesh(new BoxGeometry(cubeSize, cubeSize, cubeSize), cubeMat);
+  const tipPos = shaftLen + cubeSize * 0.45;
+  cube.position.set(dir.x * tipPos, dir.y * tipPos, dir.z * tipPos);
+  cube.renderOrder = 112;
+  group.add(cube);
+}
 
+function addUniformScaleCenter(group: Group, highlighted: boolean, isActive: boolean): void {
+  const outerSize = isActive || highlighted ? 0.165 : 0.145;
+  const innerSize = isActive || highlighted ? 0.132 : 0.116;
+  const outline = new Mesh(
+    new BoxGeometry(outerSize, outerSize, outerSize),
+    new MeshBasicMaterial({
+      color: GIZMO_COLORS.centerStroke,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  outline.renderOrder = 118;
+  group.add(outline);
+
+  const box = new Mesh(
+    new BoxGeometry(innerSize, innerSize, innerSize),
+    new MeshBasicMaterial({
+      color: highlighted || isActive ? GIZMO_COLORS.highlight : GIZMO_COLORS.center,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  box.renderOrder = 120;
+  group.add(box);
+}
+
+function addMoveHandlesToGroup(group: Group, gizmo: MoveGizmoRenderState): void {
   const planes: readonly GizmoPlane[] = gizmo.zLocked ? ['xy'] : ['xy', 'yz', 'zx'];
   for (const plane of planes) {
     const id: GizmoHandleId = `plane-${plane}`;
@@ -309,6 +347,10 @@ export function addMoveGizmoToScene(
       gizmo.activeHandle === id,
     );
   }
+  addCenterHandle(group, isHighlighted('center', gizmo.hoveredHandle, gizmo.activeHandle));
+}
+
+function addRotateHandlesToGroup(group: Group, gizmo: MoveGizmoRenderState): void {
   for (const axis of ['x', 'y', 'z'] as const) {
     const id: GizmoHandleId = `rot-${axis}`;
     const dimmed = Boolean(gizmo.zLocked && axis !== 'z');
@@ -320,7 +362,63 @@ export function addMoveGizmoToScene(
       dimmed,
     );
   }
-  addCenterHandle(group, isHighlighted('center', gizmo.hoveredHandle, gizmo.activeHandle));
+  const dot = new Mesh(
+    new SphereGeometry(0.036, 12, 8),
+    new MeshBasicMaterial({
+      color: GIZMO_COLORS.center,
+      transparent: true,
+      opacity: 0.75,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  dot.renderOrder = 115;
+  group.add(dot);
+}
+
+function addScaleHandlesToGroup(group: Group, gizmo: MoveGizmoRenderState): void {
+  const axes: readonly GizmoAxis[] = gizmo.zLocked ? ['x', 'y'] : ['x', 'y', 'z'];
+  for (const axis of axes) {
+    const id: GizmoHandleId = `scale-${axis}`;
+    addScaleAxisHandle(
+      group,
+      axis,
+      isHighlighted(id, gizmo.hoveredHandle, gizmo.activeHandle),
+      gizmo.activeHandle === id,
+    );
+  }
+  addUniformScaleCenter(
+    group,
+    isHighlighted('scale-uniform', gizmo.hoveredHandle, gizmo.activeHandle),
+    gizmo.activeHandle === 'scale-uniform',
+  );
+}
+
+/** Draws the constant-screen-size 3D gizmo isolated to the active mode (`move`, `rotate`, or `scale`). */
+export function addMoveGizmoToScene(
+  scene: Object3D,
+  camera: CameraState,
+  viewport: { readonly width: number; readonly height: number },
+  gizmo: MoveGizmoRenderState,
+): void {
+  const mode = gizmo.mode ?? 'move';
+  const currentPivot = addVec3(gizmo.pivotMm, gizmo.deltaMm);
+  const worldLen = computeGizmoWorldLength(currentPivot, camera, viewport);
+
+  const activeAxis = mode === 'move' ? activeAxisFromHandle(gizmo.activeHandle) : null;
+  if (activeAxis) {
+    addAxisSnapGuide(scene, gizmo.pivotMm, currentPivot, activeAxis, worldLen, gizmo.snapStepMm);
+  }
+
+  const group = new Group();
+  group.position.set(currentPivot.x, currentPivot.y, currentPivot.z);
+  group.scale.set(worldLen, worldLen, worldLen);
+
+  if (mode === 'rotate') addRotateHandlesToGroup(group, gizmo);
+  else if (mode === 'scale') addScaleHandlesToGroup(group, gizmo);
+  else addMoveHandlesToGroup(group, gizmo);
+
   scene.add(group);
 }
 

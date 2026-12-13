@@ -280,13 +280,17 @@ function applySolidMove(
       source.boundingBoxMm,
       feature.deltaMm,
       feature.rotationDeg,
+      feature.scale,
+      feature.id,
     );
     const rawSummary = summarizeShape(session, moved, source.featureId);
     const movedFaces = carryRolesAfterMove(
       moved,
       source.faces,
       feature.deltaMm,
-      feature.rotationDeg ? { pivotMm, deg: feature.rotationDeg } : undefined,
+      feature.rotationDeg || feature.scale
+        ? { pivotMm, deg: feature.rotationDeg, scale: feature.scale }
+        : undefined,
     );
     const movedEdges = inspectShapeEdges(moved, movedFaces, source.featureId);
     const summary: KernelShapeSummary = {

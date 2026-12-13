@@ -5,6 +5,7 @@
  * placeholder.
  */
 import {
+  isIdentityScale,
   isZeroVec3Deg,
   type DocumentStore,
   type IdGenerator,
@@ -40,24 +41,33 @@ function resolveSolidTargetIds(
   return [...ids];
 }
 
-/** Commits the gizmo delta and optional Euler rotation for the selected solids; false when nothing moved. */
+/** Commits the gizmo delta, optional Euler rotation, and optional scale; false when nothing changed. */
 export function applyMoveDelta(
   selection: MoveSelection,
   delta: Vec3Mm,
   rotationDeg?: Vec3,
+  scale?: Vec3,
 ): boolean {
-  if (Math.hypot(delta.x, delta.y, delta.z) < 1e-6 && isZeroVec3Deg(rotationDeg)) {
+  if (
+    Math.hypot(delta.x, delta.y, delta.z) < 1e-6 &&
+    isZeroVec3Deg(rotationDeg) &&
+    isIdentityScale(scale)
+  ) {
     return false;
   }
   const solids = resolveSolidTargetIds(selection.solids, selection.solidMeshes);
   if (solids.length === 0) {
     return false;
   }
+  const hasRot = !isZeroVec3Deg(rotationDeg);
+  const hasScale = scale !== undefined && !isIdentityScale(scale);
   const result = applySharedMoveDelta(
     { solids, sketches: [], planes: [], entities: null },
     { x: delta.x, y: delta.y, z: delta.z },
     { store: selection.store, solver: selection.solver, nextId: selection.nextId },
-    isZeroVec3Deg(rotationDeg) ? undefined : { rotationDeg },
+    hasRot || hasScale
+      ? { ...(hasRot ? { rotationDeg } : {}), ...(hasScale ? { scale } : {}) }
+      : undefined,
   );
   return result.ok;
 }

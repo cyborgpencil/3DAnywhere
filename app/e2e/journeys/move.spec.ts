@@ -85,7 +85,9 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await page.getByTestId('rail-move').click();
       await expect(page.getByTestId('move-panel')).toHaveCount(0);
       await expect(page.getByTestId('status-pill')).toContainText('Select something to move');
-      await page.getByRole('button', { name: 'Sketch 1' }).click();
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('bottom-ctx-action-0').click();
       await page.getByTestId('view-cube-face-top').click();
       await settledCamera(() => harness.readHarnessState());
 
@@ -192,7 +194,9 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       // Sketch entity: clear the solid selection, go back to the sketch, pick the corner node and
       // move it 5 mm in X in the plane.
       await driver.tap({ dx: -200, dy: 150 });
-      await page.getByRole('button', { name: 'Sketch 1' }).click();
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('bottom-ctx-action-0').click();
       await page.getByTestId('view-cube-look-at').click();
       await settledCamera(() => harness.readHarnessState());
       const camState = (await harness.readHarnessState()).camera;
@@ -351,6 +355,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await enterNumericValue(page, 'mouse', '15', 'done');
       await page.getByTestId('move-z').click();
       await enterNumericValue(page, 'mouse', '5', 'done');
+      await page.getByTestId('move-mode-rotate').click();
       await page.getByTestId('move-rz').click();
       await enterNumericValue(page, 'mouse', '15', 'apply');
       await expect(page.getByTestId('move-panel')).toHaveCount(0);

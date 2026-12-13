@@ -298,6 +298,7 @@ export {
   type MovePanelProps,
   type MoveReadoutOverlay,
   type MoveSnapModeUi,
+  type TransformMode,
   type PickChipViewProps,
   type SelectOtherMenuProps,
   type SelectOtherRow,

@@ -1,20 +1,31 @@
 import { useEffect } from 'react';
 import type { ToolEvent } from '@3da/core';
+import type { GizmoMode } from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { OutlinerWorkspace } from '../outliner/useOutliner';
+import type { PatternSession } from '../pattern/usePatternSession';
 import type { AppRuntime } from '../runtime';
 import type { useSketchAuxTools } from '../sketchAux';
+import type { SplitSession } from '../split/useSplitSession';
 import type { useNumberPadControls } from '../useSketchNumberPad';
 import { useMoveSession, type MoveSession } from './useMoveSession';
 
 /**
- * One Move entry point: with solids selected in Part / 3D view (no active sketch) `G` / rail Move
- * opens the 3D gizmo; anything else opens the Move card. Both commit through `applyMoveDelta`.
+ * Unified Transform entry point (`G`, Move, Rotate, Scale): with solids in Part / 3D view opens the
+ * separated 3D Transform gizmo in the requested mode (or switches mode if already open); otherwise opens Move.
  */
-export function routeMoveStart(modelUi: ModelWorkspace, move: MoveSession): void {
+export function routeMoveStart(
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+  requestedMode?: GizmoMode,
+): void {
   if (modelUi.moveGizmo.open) {
-    modelUi.moveGizmo.cancelMove();
+    if (requestedMode && requestedMode !== modelUi.moveGizmo.mode) {
+      modelUi.moveGizmo.setMode(requestedMode);
+    } else {
+      modelUi.moveGizmo.cancelMove();
+    }
     return;
   }
   if (move.open) {
@@ -22,9 +33,9 @@ export function routeMoveStart(modelUi: ModelWorkspace, move: MoveSession): void
     return;
   }
   if (modelUi.moveGizmo.canMove) {
-    modelUi.moveGizmo.toggleMove();
+    modelUi.moveGizmo.openMove(requestedMode ?? 'move');
   } else if (move.partSolidHandles.length > 0) {
-    modelUi.moveGizmo.openMoveWithHandles(move.partSolidHandles);
+    modelUi.moveGizmo.openMoveWithHandles(move.partSolidHandles, requestedMode ?? 'move');
   } else {
     move.start();
   }
@@ -79,5 +90,65 @@ export function moveActionFields(
     },
     onAuxTap: (event: ToolEvent) => aux.onTap(event) || move.onTap(event),
     onCancelAux: aux.cancel,
+  };
+}
+
+function gizmoHint(selectionName: string, mode: GizmoMode | undefined, detail: string): string {
+  const modeLabel = mode === 'rotate' ? 'Rotate' : mode === 'scale' ? 'Scale' : 'Move';
+  return selectionName === ''
+    ? `${modeLabel} · ${detail}`
+    : `${selectionName} · ${modeLabel} · ${detail}`;
+}
+
+/** Builds the Right Rail Move/Rotate/Scale UI state for the active model workspace. */
+export function buildMoveUiProp(
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+  editingMovePad: boolean,
+  pad: ReturnType<typeof useNumberPadControls>,
+  setOpenMenu: (value: OpenMenuKind) => void,
+  split: SplitSession,
+  pattern?: PatternSession,
+) {
+  const triggerTransform = (requestedMode: GizmoMode) => {
+    pad.clearPad();
+    modelUi.booleanSession.cancelBoolean();
+    split.cancelSplit();
+    pattern?.cancelPattern();
+    modelUi.hole.cancelDraft();
+    modelUi.bridge.cancelDraft();
+    modelUi.fillet.cancelDraft();
+    modelUi.cancelRevolve();
+    setOpenMenu('none');
+    routeMoveStart(modelUi, move, requestedMode);
+  };
+  const label = move.selectionName !== '' ? move.selectionName : modelUi.moveGizmo.targetName;
+  const activeMode = modelUi.moveGizmo.open ? modelUi.moveGizmo.mode : undefined;
+  return {
+    open: modelUi.moveGizmo.open || move.open,
+    canMove: true,
+    mode: activeMode,
+    hint: move.open
+      ? (move.hint ?? undefined)
+      : modelUi.moveGizmo.editingFeatureName && !editingMovePad
+        ? `Editing ${modelUi.moveGizmo.editingFeatureName} · delta, rotation & scale unlocked`
+        : gizmoHint(
+            label,
+            activeMode,
+            editingMovePad
+              ? 'type a value · Tab next · Enter OK · Esc cancel'
+              : modelUi.moveGizmo.moveHint,
+          ),
+    onMove: () => {
+      triggerTransform('move');
+    },
+    onRotate: () => {
+      triggerTransform('rotate');
+    },
+    canRotate: true,
+    onScale: () => {
+      triggerTransform('scale');
+    },
+    canScale: modelUi.solids.length > 0 || modelUi.moveGizmo.open,
   };
 }

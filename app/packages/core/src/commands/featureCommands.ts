@@ -245,13 +245,14 @@ export function updateBooleanFeatureCommand(
   });
 }
 
-/** Updates delta and/or rotation of an existing Move feature, keeping its id, kind, and targets. */
+/** Updates delta, rotation, and/or scale of an existing Move feature, keeping its id, kind, and targets. */
 export function updateMoveFeatureCommand(
   componentId: NodeId,
   featureId: NodeId,
   patch: {
     readonly deltaMm?: Vec3Mm | undefined;
     readonly rotationDeg?: Vec3 | undefined;
+    readonly scale?: Vec3 | undefined;
   },
 ): Command {
   return createCommand('feature.updateMove', 'Update Move', (draft) => {
@@ -271,6 +272,23 @@ export function updateMoveFeatureCommand(
     } else if (current.rotationDeg && !isZeroVec3Deg(current.rotationDeg)) {
       nextRot = { ...current.rotationDeg };
     }
+    let nextScale: Vec3 | undefined;
+    if ('scale' in patch) {
+      nextScale =
+        patch.scale &&
+        (Math.abs(patch.scale.x - 1) > 1e-6 ||
+          Math.abs(patch.scale.y - 1) > 1e-6 ||
+          Math.abs(patch.scale.z - 1) > 1e-6)
+          ? { ...patch.scale }
+          : undefined;
+    } else if (
+      current.scale &&
+      (Math.abs(current.scale.x - 1) > 1e-6 ||
+        Math.abs(current.scale.y - 1) > 1e-6 ||
+        Math.abs(current.scale.z - 1) > 1e-6)
+    ) {
+      nextScale = { ...current.scale };
+    }
     const { id, name, suppressed, targetKind, targetIds, sketchId } = current;
     component.features[index] = {
       id,
@@ -282,6 +300,7 @@ export function updateMoveFeatureCommand(
       ...(sketchId ? { sketchId } : {}),
       deltaMm: nextDelta,
       ...(nextRot ? { rotationDeg: nextRot } : {}),
+      ...(nextScale ? { scale: nextScale } : {}),
     };
   });
 }

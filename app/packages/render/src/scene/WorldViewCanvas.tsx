@@ -92,6 +92,10 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
   const previewOffsetAttr = previewOffset
     ? `${previewOffset.x.toFixed(1)},${previewOffset.y.toFixed(1)},${previewOffset.z.toFixed(1)}`
     : '';
+  const previewScale = props.toolPreview?.scale;
+  const previewScaleAttr = previewScale
+    ? `${previewScale.x.toFixed(2)},${previewScale.y.toFixed(2)},${previewScale.z.toFixed(2)}`
+    : '';
   return {
     'data-image-count': props.images?.length ?? 0,
     'data-image-preview': props.images?.some((img) => img.preview) ? 'true' : 'false',
@@ -113,6 +117,7 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
     'data-tool-preview-meshes': props.toolPreview?.meshes.length ?? 0,
     'data-tool-preview-extent': previewExtent,
     'data-tool-preview-offset': previewOffsetAttr,
+    'data-tool-preview-scale': previewScaleAttr,
     'data-preview-planes': props.previewPlanes?.length ?? 0,
     'data-select-mode': props.selectMode ?? 'body',
     'data-hover-kind': props.hoveredSolids?.[0]?.kind ?? '',

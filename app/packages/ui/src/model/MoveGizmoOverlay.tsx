@@ -40,6 +40,7 @@ export type MoveGizmoHandleAnchors = {
 
 export type MoveGizmoOverlayProps = {
   readonly active: boolean;
+  readonly mode?: 'move' | 'rotate' | 'scale' | undefined;
   readonly hoveredHandle: string | null;
   readonly activeHandle: string | null;
   readonly labels: readonly MoveAxisLabelOverlay[];
@@ -47,6 +48,7 @@ export type MoveGizmoOverlayProps = {
   readonly anchors?: MoveGizmoHandleAnchors | null | undefined;
   readonly deltaMm?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
   readonly rotationDeg?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
+  readonly scale?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly onHoverPointer: (point: { x: number; y: number }) => void;
   readonly onHoverEnd: () => void;
@@ -60,6 +62,8 @@ export type MoveGizmoOverlayProps = {
   ) => void;
   readonly onDragEnd: () => void;
   readonly onRightClickCancel: () => void;
+  readonly onCanvasTap?:
+    ((point: { x: number; y: number }, mode: 'replace' | 'add' | 'toggle') => void) | undefined;
 };
 
 function clampReadoutPos(
@@ -76,11 +80,14 @@ function clampReadoutPos(
 }
 
 function buildAnchorDataAttrs(
+  mode: 'move' | 'rotate' | 'scale',
   anchors: MoveGizmoHandleAnchors | null | undefined,
   deltaMm: MoveGizmoOverlayProps['deltaMm'],
   rotationDeg: MoveGizmoOverlayProps['rotationDeg'],
+  scale: MoveGizmoOverlayProps['scale'],
 ): Record<string, string> {
   const r = (v: number | undefined): string => (v === undefined ? '' : String(Math.round(v)));
+  const isMoveOrScale = mode === 'move' || mode === 'scale';
   return {
     'data-delta-x': deltaMm ? String(deltaMm.x) : '0',
     'data-delta-y': deltaMm ? String(deltaMm.y) : '0',
@@ -88,22 +95,25 @@ function buildAnchorDataAttrs(
     'data-rot-x': rotationDeg ? String(rotationDeg.x) : '0',
     'data-rot-y': rotationDeg ? String(rotationDeg.y) : '0',
     'data-rot-z': rotationDeg ? String(rotationDeg.z) : '0',
+    'data-scale-x': scale ? String(scale.x) : '1',
+    'data-scale-y': scale ? String(scale.y) : '1',
+    'data-scale-z': scale ? String(scale.z) : '1',
     'data-center-x': r(anchors?.centerX),
     'data-center-y': r(anchors?.centerY),
-    'data-x-tip-x': r(anchors?.xTipX),
-    'data-x-tip-y': r(anchors?.xTipY),
-    'data-y-tip-x': r(anchors?.yTipX),
-    'data-y-tip-y': r(anchors?.yTipY),
-    'data-z-tip-x': r(anchors?.zTipX),
-    'data-z-tip-y': r(anchors?.zTipY),
-    'data-plane-xy-x': r(anchors?.planeXyX),
-    'data-plane-xy-y': r(anchors?.planeXyY),
-    'data-rot-x-x': r(anchors?.rotXX),
-    'data-rot-x-y': r(anchors?.rotXY),
-    'data-rot-y-x': r(anchors?.rotYX),
-    'data-rot-y-y': r(anchors?.rotYY),
-    'data-rot-z-x': r(anchors?.rotZX),
-    'data-rot-z-y': r(anchors?.rotZY),
+    'data-x-tip-x': isMoveOrScale ? r(anchors?.xTipX) : '',
+    'data-x-tip-y': isMoveOrScale ? r(anchors?.xTipY) : '',
+    'data-y-tip-x': isMoveOrScale ? r(anchors?.yTipX) : '',
+    'data-y-tip-y': isMoveOrScale ? r(anchors?.yTipY) : '',
+    'data-z-tip-x': isMoveOrScale ? r(anchors?.zTipX) : '',
+    'data-z-tip-y': isMoveOrScale ? r(anchors?.zTipY) : '',
+    'data-plane-xy-x': mode === 'move' ? r(anchors?.planeXyX) : '',
+    'data-plane-xy-y': mode === 'move' ? r(anchors?.planeXyY) : '',
+    'data-rot-x-x': mode === 'rotate' ? r(anchors?.rotXX) : '',
+    'data-rot-x-y': mode === 'rotate' ? r(anchors?.rotXY) : '',
+    'data-rot-y-x': mode === 'rotate' ? r(anchors?.rotYX) : '',
+    'data-rot-y-y': mode === 'rotate' ? r(anchors?.rotYY) : '',
+    'data-rot-z-x': mode === 'rotate' ? r(anchors?.rotZX) : '',
+    'data-rot-z-y': mode === 'rotate' ? r(anchors?.rotZY) : '',
   };
 }
 
@@ -136,8 +146,9 @@ function ReadoutChip({
   );
 }
 
-/** Interactive pointer overlay, axis labels, and live delta readout chip for the 3D move gizmo. */
+/** Interactive pointer overlay, axis labels, and live delta readout chip for the 3D Transform gizmo. */
 export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | null {
+  const mode = props.mode ?? 'move';
   const layerRef = useRef<HTMLDivElement | null>(null);
   useMoveGizmoNativePointer({
     layerRef,
@@ -149,6 +160,7 @@ export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | n
     onDragMove: props.onDragMove,
     onDragEnd: props.onDragEnd,
     onRightClickCancel: props.onRightClickCancel,
+    onCanvasTap: props.onCanvasTap,
   });
 
   if (!props.active) return null;
@@ -164,9 +176,10 @@ export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | n
       ref={layerRef}
       className={`move-gizmo-layer${cursorClass}`}
       data-testid="move-gizmo-layer"
+      data-gizmo-mode={mode}
       data-gizmo-hovered={props.hoveredHandle ?? ''}
       data-gizmo-dragging={props.activeHandle ?? ''}
-      {...buildAnchorDataAttrs(props.anchors, props.deltaMm, props.rotationDeg)}
+      {...buildAnchorDataAttrs(mode, props.anchors, props.deltaMm, props.rotationDeg, props.scale)}
     >
       {props.labels.map((label) =>
         label.visible ? (

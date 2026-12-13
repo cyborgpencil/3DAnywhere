@@ -291,14 +291,19 @@ export function applyFakeMove(
       feature.deltaMm,
       pivotMm,
       feature.rotationDeg,
+      feature.scale,
     );
+    const sc = feature.scale;
+    const volMul = sc ? Math.abs(sc.x * sc.y * sc.z) : 1;
     const moved: KernelShapeSummary = cache.get(key) ?? {
       ...source,
       handleId: `fake-move-${feature.id}-${source.handleId}`,
+      volumeMm3: source.volumeMm3 * volMul,
       boundingBoxMm: transformBoundingBoxEulerDeg(
         source.boundingBoxMm,
         feature.deltaMm,
         feature.rotationDeg,
+        feature.scale,
       ),
       ...(movedFaces ? { faces: movedFaces } : {}),
     };

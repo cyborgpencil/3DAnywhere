@@ -1,4 +1,5 @@
 import {
+  isIdentityScale,
   mmToDisplay,
   precisionToDecimals,
   type UnitSettings,
@@ -8,9 +9,12 @@ import {
 import {
   GIZMO_PLANE_SPECS,
   isRotationHandle,
+  isScaleHandle,
   rotationAxisKey,
+  scaleAxisKey,
   type GizmoAxis,
   type GizmoHandleId,
+  type GizmoMode,
   type GizmoModifiers,
   type GizmoScreenLayout,
   type GizmoSnapMode,
@@ -37,30 +41,34 @@ export function buildGizmoLabels(
   layout: GizmoScreenLayout,
   hoveredHandle: GizmoHandleId | null,
   activeHandle: GizmoHandleId | null,
+  mode: GizmoMode = 'move',
 ): readonly MoveAxisLabelOverlay[] {
-  const lit = (id: GizmoHandleId): boolean =>
-    activeHandle === id || (activeHandle === null && hoveredHandle === id);
+  if (mode === 'rotate') return [];
+  const lit = (axis: GizmoAxis): boolean => {
+    const id = mode === 'scale' ? (`scale-${axis}` as const) : (`axis-${axis}` as const);
+    return activeHandle === id || (activeHandle === null && hoveredHandle === id);
+  };
   return [
     {
       axis: 'x',
       x: layout.xLabel.x,
       y: layout.xLabel.y,
       visible: layout.xLabel.visible,
-      highlighted: lit('axis-x'),
+      highlighted: lit('x'),
     },
     {
       axis: 'y',
       x: layout.yLabel.x,
       y: layout.yLabel.y,
       visible: layout.yLabel.visible,
-      highlighted: lit('axis-y'),
+      highlighted: lit('y'),
     },
     {
       axis: 'z',
       x: layout.zLabel.x,
       y: layout.zLabel.y,
       visible: layout.zLabel.visible,
-      highlighted: lit('axis-z'),
+      highlighted: lit('z'),
     },
   ];
 }
@@ -109,15 +117,44 @@ function formatSignedDeg(deg: number): string {
   return `${sign}${Math.abs(deg).toFixed(1)}°`;
 }
 
+function resolveScaleReadoutValue(args: {
+  readonly handle: GizmoHandleId | null;
+  readonly scale: Vec3;
+  readonly typedAxis: GizmoAxis | null;
+  readonly typedBuffer: string | null;
+}): { readonly badge: string; readonly valueText: string } {
+  const axis = scaleAxisKey(args.handle);
+  if (axis) {
+    const val =
+      args.typedAxis === axis && args.typedBuffer !== null && args.typedBuffer.length > 0
+        ? `${args.typedBuffer}×`
+        : `${args.scale[axis].toFixed(2)}×`;
+    return { badge: `S${axis.toUpperCase()}`, valueText: val };
+  }
+  return {
+    badge: 'Scale',
+    valueText: `${args.scale.x.toFixed(2)}× · ${args.scale.y.toFixed(2)}× · ${args.scale.z.toFixed(2)}×`,
+  };
+}
+
 function resolveReadoutValue(args: {
   readonly handle: GizmoHandleId | null;
   readonly deltaMm: Vec3Mm;
   readonly rotationDeg?: Vec3 | undefined;
+  readonly scale?: Vec3 | undefined;
   readonly units: UnitSettings;
   readonly typedAxis: GizmoAxis | null;
   readonly typedBuffer: string | null;
 }): { readonly badge: string; readonly valueText: string } {
-  const { handle, deltaMm, rotationDeg, units, typedAxis, typedBuffer } = args;
+  const { handle, deltaMm, rotationDeg, scale, units, typedAxis, typedBuffer } = args;
+  if (isScaleHandle(handle) || (scale && !isIdentityScale(scale) && handle === null)) {
+    return resolveScaleReadoutValue({
+      handle,
+      scale: scale ?? { x: 1, y: 1, z: 1 },
+      typedAxis,
+      typedBuffer,
+    });
+  }
   const rotAxis = rotationAxisKey(handle);
   if (rotAxis) {
     const val =
@@ -176,10 +213,12 @@ export function buildMoveReadout(args: {
   readonly lastActiveHandle: GizmoHandleId | null;
   readonly deltaMm: Vec3Mm;
   readonly rotationDeg?: Vec3 | undefined;
+  readonly scale?: Vec3 | undefined;
   readonly units: UnitSettings;
   readonly snapMode: GizmoSnapMode;
   readonly snapStepMm: number | null;
   readonly snapDeg?: number | null | undefined;
+  readonly snapScaleStep?: number | null | undefined;
   readonly modifiers: GizmoModifiers;
   readonly typedAxis: GizmoAxis | null;
   readonly typedBuffer: string | null;
@@ -190,8 +229,9 @@ export function buildMoveReadout(args: {
   const hasRotation =
     args.rotationDeg !== undefined &&
     Math.hypot(args.rotationDeg.x, args.rotationDeg.y, args.rotationDeg.z) > 1e-4;
+  const hasScale = args.scale !== undefined && !isIdentityScale(args.scale);
   const isDragging = args.activeHandle !== null;
-  if (!isDragging && !hasDelta && !hasRotation && args.typedBuffer === null) {
+  if (!isDragging && !hasDelta && !hasRotation && !hasScale && args.typedBuffer === null) {
     return null;
   }
   const handle = args.activeHandle ?? args.lastActiveHandle;
@@ -199,6 +239,7 @@ export function buildMoveReadout(args: {
     handle,
     deltaMm: args.deltaMm,
     rotationDeg: args.rotationDeg,
+    scale: args.scale,
     units: args.units,
     typedAxis: args.typedAxis,
     typedBuffer: args.typedBuffer,
@@ -209,7 +250,15 @@ export function buildMoveReadout(args: {
   let snapText: string | undefined;
   let ctrlHintText: string | undefined;
   if (isDragging && args.typedBuffer === null) {
-    if (isRotationHandle(handle)) {
+    if (isScaleHandle(handle)) {
+      if (args.snapScaleStep !== undefined && args.snapScaleStep !== null) {
+        snapText = `snap ${String(args.snapScaleStep)}×`;
+        if (!args.modifiers.ctrl && !args.modifiers.shift) ctrlHintText = 'off';
+      } else {
+        snapText = 'free';
+        if (args.snapMode === 'off' && !args.modifiers.ctrl) ctrlHintText = 'snap';
+      }
+    } else if (isRotationHandle(handle)) {
       if (args.snapDeg !== undefined && args.snapDeg !== null) {
         snapText = `snap ${String(args.snapDeg)}°`;
         if (!args.modifiers.ctrl && !args.modifiers.shift) ctrlHintText = 'off';

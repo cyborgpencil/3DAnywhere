@@ -17,11 +17,21 @@ export type MoveGizmoNativePointerArgs = {
   ) => void;
   readonly onDragEnd: () => void;
   readonly onRightClickCancel: () => void;
+  readonly onCanvasTap?:
+    ((point: { x: number; y: number }, mode: 'replace' | 'add' | 'toggle') => void) | undefined;
+};
+
+type TapCandidate = {
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly mode: 'replace' | 'add' | 'toggle';
 };
 
 type DragState = {
   pointerId: number | null;
   releaseLock: (() => void) | null;
+  tapCandidate: TapCandidate | null;
 };
 
 function layerLocalPoint(el: HTMLDivElement, event: { clientX: number; clientY: number }) {
@@ -89,7 +99,19 @@ function makePointerDownHandler(
     }
     if (event.button !== 0) return;
     const mods = { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey };
-    if (!callbacksRef.current.onDragStart(layerLocalPoint(el, event), mods)) return;
+    const pt = layerLocalPoint(el, event);
+    if (!callbacksRef.current.onDragStart(pt, mods)) {
+      state.tapCandidate = callbacksRef.current.onCanvasTap
+        ? {
+            pointerId: event.pointerId,
+            startX: pt.x,
+            startY: pt.y,
+            mode: mods.ctrl ? 'toggle' : mods.shift ? 'add' : 'replace',
+          }
+        : null;
+      return;
+    }
+    state.tapCandidate = null;
     state.pointerId = event.pointerId;
     state.releaseLock = acquireGizmoCameraLock();
     event.preventDefault();
@@ -98,12 +120,12 @@ function makePointerDownHandler(
   };
 }
 
-function createGizmoPointerHandlers(
+function makeMoveEndCallback(
   el: HTMLDivElement,
   state: DragState,
   callbacksRef: { current: MoveGizmoNativePointerArgs },
 ) {
-  const end = (notify: boolean) => {
+  return (notify: boolean) => {
     releaseDragState(
       state,
       el,
@@ -114,6 +136,14 @@ function createGizmoPointerHandlers(
         : null,
     );
   };
+}
+
+function createGizmoPointerHandlers(
+  el: HTMLDivElement,
+  state: DragState,
+  callbacksRef: { current: MoveGizmoNativePointerArgs },
+) {
+  const end = makeMoveEndCallback(el, state, callbacksRef);
   const onPointerMove = (event: PointerEvent) => {
     const pt = layerLocalPoint(el, event);
     if (state.pointerId !== null) {
@@ -127,9 +157,33 @@ function createGizmoPointerHandlers(
       }
       return;
     }
+    const tap = state.tapCandidate;
+    if (
+      tap &&
+      event.pointerId === tap.pointerId &&
+      Math.hypot(pt.x - tap.startX, pt.y - tap.startY) > 6
+    ) {
+      state.tapCandidate = null;
+    }
     callbacksRef.current.onHoverPointer(pt);
   };
   const onPointerFinish = (event: Event) => {
+    const tap = state.tapCandidate;
+    if (
+      state.pointerId === null &&
+      tap &&
+      event.type === 'pointerup' &&
+      'pointerId' in event &&
+      (event as PointerEvent).pointerId === tap.pointerId
+    ) {
+      const pt = layerLocalPoint(el, event as PointerEvent);
+      state.tapCandidate = null;
+      if (Math.hypot(pt.x - tap.startX, pt.y - tap.startY) <= 6) {
+        callbacksRef.current.onCanvasTap?.(pt, tap.mode);
+      }
+      return;
+    }
+    if (event.type === 'pointercancel' || event.type === 'blur') state.tapCandidate = null;
     if (state.pointerId === null || !isMatchingPointerEnd(event, state.pointerId)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -145,10 +199,10 @@ function createGizmoPointerHandlers(
     callbacksRef.current.onRightClickCancel();
   };
   const onWindowFinish = (event: Event) => {
+    if (event.type === 'blur' || event.type === 'pointercancel') state.tapCandidate = null;
     if (state.pointerId === null) return;
-    if (event.type !== 'blur' && 'pointerId' in event && event.pointerId !== state.pointerId) {
+    if (event.type !== 'blur' && 'pointerId' in event && event.pointerId !== state.pointerId)
       return;
-    }
     end(true);
   };
   return {
@@ -201,7 +255,11 @@ function bindNativeMoveGizmoListeners(
 export function useMoveGizmoNativePointer(args: MoveGizmoNativePointerArgs): void {
   const callbacksRef = useRef(args);
   callbacksRef.current = args;
-  const dragStateRef = useRef<DragState>({ pointerId: null, releaseLock: null });
+  const dragStateRef = useRef<DragState>({
+    pointerId: null,
+    releaseLock: null,
+    tapCandidate: null,
+  });
 
   useEffect(() => {
     if (!args.active) return undefined;

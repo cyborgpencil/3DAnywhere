@@ -4,6 +4,7 @@ import type { WorldSolidMesh } from '../scene/worldSolids';
 import {
   computeGizmoDragDelta,
   computeGizmoHandleStartHit,
+  computeGizmoScaleDrag,
   computeGizmoScreenLayout,
   computeGizmoWorldLength,
   computeSelectionPivot,
@@ -13,6 +14,7 @@ import {
   projectRayOntoAxis,
   projectRayOntoPlane,
   projectWorldToScreen,
+  resolveScaleSnapStep,
   resolveSnapStepMm,
   screenRayAt,
   snapScalarMm,
@@ -255,6 +257,141 @@ describe('move gizmo math', () => {
         snapStepMm: 5,
       });
       expect(deltaXY).toEqual({ x: 35, y: -10, z: 3 });
+    }
+  });
+
+  it('isolates pickGizmoHandle strictly to move, rotate, or scale handles and computes uniform vs per-axis scale drags', () => {
+    const pivot = { x: 10, y: 10, z: 10 };
+    const layout = computeGizmoScreenLayout(pivot, ISO_PERSP, VIEWPORT);
+
+    // Move mode ignores rotation rings and picks X tip + plane XY + center
+    expect(
+      pickGizmoHandle({
+        pointerPx: layout.rotZ,
+        pivotMm: pivot,
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        mode: 'move',
+      }),
+    ).toBeNull();
+    expect(
+      pickGizmoHandle({
+        pointerPx: layout.xTip,
+        pivotMm: pivot,
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        mode: 'move',
+      }),
+    ).toBe('axis-x');
+
+    // Rotate mode picks rot-z ring and ignores move arrow tips & center handle
+    expect(
+      pickGizmoHandle({
+        pointerPx: layout.rotZ,
+        pivotMm: pivot,
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        mode: 'rotate',
+      }),
+    ).toBe('rot-z');
+    expect(
+      pickGizmoHandle({
+        pointerPx: layout.xTip,
+        pivotMm: pivot,
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        mode: 'rotate',
+      }),
+    ).toBeNull();
+    expect(
+      pickGizmoHandle({
+        pointerPx: layout.center,
+        pivotMm: pivot,
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        mode: 'rotate',
+      }),
+    ).toBeNull();
+
+    // Scale mode picks scale-uniform center and scale-x tip, ignoring rotate rings
+    expect(
+      pickGizmoHandle({
+        pointerPx: layout.center,
+        pivotMm: pivot,
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        mode: 'scale',
+      }),
+    ).toBe('scale-uniform');
+    expect(
+      pickGizmoHandle({
+        pointerPx: layout.xTip,
+        pivotMm: pivot,
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        mode: 'scale',
+      }),
+    ).toBe('scale-x');
+    expect(
+      pickGizmoHandle({
+        pointerPx: layout.rotZ,
+        pivotMm: pivot,
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        mode: 'scale',
+      }),
+    ).toBeNull();
+
+    // Scale snap steps + uniform vs per-axis drags
+    expect(resolveScaleSnapStep('1mm', { ctrl: false, shift: false })).toBe(0.05);
+    expect(resolveScaleSnapStep('1mm', { ctrl: true, shift: false })).toBeNull();
+    expect(resolveScaleSnapStep('1mm', { ctrl: false, shift: true })).toBe(0.01);
+
+    const worldLen = computeGizmoWorldLength(pivot, ISO_PERSP, VIEWPORT);
+    const startPt = projectWorldToScreen(pivot, ISO_PERSP, VIEWPORT);
+    const draggedPt = projectWorldToScreen(
+      { x: pivot.x + worldLen * 0.5, y: pivot.y, z: pivot.z },
+      ISO_PERSP,
+      VIEWPORT,
+    );
+    const startRay = screenRayAt(startPt, ISO_PERSP, VIEWPORT);
+    const startHit = computeGizmoHandleStartHit({
+      handle: 'scale-x',
+      ray: startRay,
+      pivotMm: pivot,
+      camera: ISO_PERSP,
+    });
+    expect(startHit).not.toBeNull();
+    if (startHit) {
+      const uniform = computeGizmoScaleDrag({
+        handle: 'scale-x',
+        startScale: { x: 1, y: 1, z: 1 },
+        startHitWorldMm: startHit,
+        pivotAtDragStartMm: pivot,
+        currentRay: screenRayAt(draggedPt, ISO_PERSP, VIEWPORT),
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        snapStep: 0.05,
+        uniform: true,
+      });
+      expect(uniform.x).toBeGreaterThan(1.4);
+      expect(uniform.y).toBe(uniform.x);
+      expect(uniform.z).toBe(uniform.x);
+
+      const perAxis = computeGizmoScaleDrag({
+        handle: 'scale-x',
+        startScale: { x: 1, y: 1, z: 1 },
+        startHitWorldMm: startHit,
+        pivotAtDragStartMm: pivot,
+        currentRay: screenRayAt(draggedPt, ISO_PERSP, VIEWPORT),
+        camera: ISO_PERSP,
+        viewport: VIEWPORT,
+        snapStep: 0.05,
+        uniform: false,
+      });
+      expect(perAxis.x).toBe(uniform.x);
+      expect(perAxis.y).toBe(1);
+      expect(perAxis.z).toBe(1);
     }
   });
 });

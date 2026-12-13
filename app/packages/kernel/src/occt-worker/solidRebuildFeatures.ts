@@ -1,4 +1,13 @@
-import type { ExtrudeFeature, FilletFeature, HoleFeature, NodeId, Vec3, Vec3Mm } from '@3da/core';
+import {
+  isIdentityScale,
+  isUniformScale,
+  type ExtrudeFeature,
+  type FilletFeature,
+  type HoleFeature,
+  type NodeId,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import { measureVolume, type Shape3D } from 'replicad';
 import { defaultVolumeSanityCheck, KernelError } from '../api/types';
 import type {
@@ -188,12 +197,14 @@ export function applyExtrudeCombine(args: {
   return summary;
 }
 
-/** Clones `shape`, applies optional XYZ Euler rotation around `box` center, then translates. */
+/** Clones `shape`, applies optional uniform scale + XYZ Euler rotation around `box` center, then translates. */
 export function transformMovedShape(
   shape: Shape3D,
   box: { readonly min: Vec3Mm; readonly max: Vec3Mm },
   deltaMm: Vec3Mm,
   rotationDeg?: Vec3,
+  scaleFactor?: Vec3,
+  featureId?: NodeId,
 ): { readonly moved: Shape3D; readonly pivotMm: Vec3Mm } {
   const pivotMm: Vec3Mm = {
     x: (box.min.x + box.max.x) / 2,
@@ -201,8 +212,19 @@ export function transformMovedShape(
     z: (box.min.z + box.max.z) / 2,
   };
   let moved = shape.clone();
+  const c: [number, number, number] = [pivotMm.x, pivotMm.y, pivotMm.z];
+  if (scaleFactor && !isIdentityScale(scaleFactor)) {
+    if (!isUniformScale(scaleFactor)) {
+      moved.delete();
+      throw new KernelError(
+        'invalid-input',
+        'Non-uniform scaling on CAD solids requires Uniform Scale ON.',
+        featureId,
+      );
+    }
+    moved = moved.scale(scaleFactor.x, c);
+  }
   if (rotationDeg) {
-    const c: [number, number, number] = [pivotMm.x, pivotMm.y, pivotMm.z];
     if (Math.abs(rotationDeg.x) > 1e-9) moved = moved.rotate(rotationDeg.x, c, [1, 0, 0]);
     if (Math.abs(rotationDeg.y) > 1e-9) moved = moved.rotate(rotationDeg.y, c, [0, 1, 0]);
     if (Math.abs(rotationDeg.z) > 1e-9) moved = moved.rotate(rotationDeg.z, c, [0, 0, 1]);

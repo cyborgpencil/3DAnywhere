@@ -1,5 +1,29 @@
 import type { Vec3, Vec3Mm } from '../document/types';
 
+export const IDENTITY_SCALE: Vec3 = { x: 1, y: 1, z: 1 };
+export const MIN_SCALE_FACTOR = 0.05;
+export const MAX_SCALE_FACTOR = 100;
+
+/** Clamps a finite positive scale factor into safe CAD bounds. */
+export function clampScaleFactor(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.max(MIN_SCALE_FACTOR, Math.min(MAX_SCALE_FACTOR, value));
+}
+
+/** True when scale is omitted or all components equal 1 within tolerance. */
+export function isIdentityScale(scale: Vec3 | undefined): boolean {
+  if (!scale) return true;
+  return (
+    Math.abs(scale.x - 1) < 1e-6 && Math.abs(scale.y - 1) < 1e-6 && Math.abs(scale.z - 1) < 1e-6
+  );
+}
+
+/** True when scale is omitted or all axes have equal factors. */
+export function isUniformScale(scale: Vec3 | undefined): boolean {
+  if (!scale) return true;
+  return Math.abs(scale.x - scale.y) < 1e-6 && Math.abs(scale.y - scale.z) < 1e-6;
+}
+
 function rotateAroundAxis(v: Vec3, axis: 'x' | 'y' | 'z', deg: number): Vec3 {
   if (Math.abs(deg) < 1e-9) return v;
   const rad = (deg * Math.PI) / 180;
@@ -31,10 +55,24 @@ export function transformPointEulerDeg(
   rotDeg: Vec3 | undefined,
   deltaMm: Vec3Mm,
 ): Vec3Mm {
+  return transformPointTransform(point, pivotMm, deltaMm, rotDeg);
+}
+
+/** Scales around `pivotMm`, applies XYZ Euler rotation around `pivotMm`, then translates by `deltaMm`. */
+export function transformPointTransform(
+  point: Vec3Mm,
+  pivotMm: Vec3Mm,
+  deltaMm: Vec3Mm,
+  rotDeg?: Vec3,
+  scale?: Vec3,
+): Vec3Mm {
+  const sx = scale?.x ?? 1;
+  const sy = scale?.y ?? 1;
+  const sz = scale?.z ?? 1;
   const rel = {
-    x: point.x - pivotMm.x,
-    y: point.y - pivotMm.y,
-    z: point.z - pivotMm.z,
+    x: (point.x - pivotMm.x) * sx,
+    y: (point.y - pivotMm.y) * sy,
+    z: (point.z - pivotMm.z) * sz,
   };
   const rotated = rotDeg ? rotateVec3EulerDeg(rel, rotDeg) : rel;
   return {

@@ -32,6 +32,11 @@ export type RightRailProps = {
   readonly onMove?: (() => void) | undefined;
   readonly moveActive?: boolean | undefined;
   readonly canMove?: boolean | undefined;
+  readonly activeTransformMode?: 'move' | 'rotate' | 'scale' | null | undefined;
+  readonly onRotate?: (() => void) | undefined;
+  readonly canRotate?: boolean | undefined;
+  readonly onScale?: (() => void) | undefined;
+  readonly canScale?: boolean | undefined;
   readonly onSpline?: (() => void) | undefined;
   readonly onArray?: (() => void) | undefined;
   readonly arrayActive?: boolean | undefined;
@@ -71,42 +76,72 @@ function RightRailAlignButton(props: RightRailProps): ReactElement | null {
   );
 }
 
+function railModeBtn(args: {
+  readonly testId: string;
+  readonly icon: 'move' | 'rotate' | 'scale';
+  readonly label: string;
+  readonly active: boolean;
+  readonly can: boolean | undefined;
+  readonly handler: (() => void) | undefined;
+  readonly tip: string;
+  readonly disabledTip: string;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+}): ReactElement {
+  return (
+    <RailButton
+      testId={args.testId}
+      icon={args.icon}
+      label={args.label}
+      tooltip={
+        args.handler ? (args.can ? args.tip : args.disabledTip) : `${args.label}: coming later`
+      }
+      active={args.active}
+      ariaPressed={args.active}
+      disabled={!args.handler || !args.can}
+      onClick={args.handler}
+      onButtonHint={args.onButtonHint}
+    />
+  );
+}
+
 function RightRailTransformButtons(props: RightRailProps): ReactElement {
+  const txMode = props.activeTransformMode ?? 'move';
+  const open = Boolean(props.moveActive);
   return (
     <>
-      <RailButton
-        testId="rail-move"
-        icon="move"
-        label="Move"
-        tooltip={
-          props.onMove
-            ? props.canMove
-              ? 'Move (G)'
-              : 'Move (G): select a solid first'
-            : 'Move: coming later'
-        }
-        active={props.moveActive}
-        ariaPressed={props.moveActive}
-        disabled={!props.onMove || !props.canMove}
-        onClick={props.onMove}
-        onButtonHint={props.onButtonHint}
-      />
-      <RailButton
-        testId="rail-rotate"
-        icon="rotate"
-        label="Rotate"
-        tooltip="Rotate: coming later"
-        disabled
-        onButtonHint={props.onButtonHint}
-      />
-      <RailButton
-        testId="rail-scale"
-        icon="scale"
-        label="Scale"
-        tooltip="Scale: coming later"
-        disabled
-        onButtonHint={props.onButtonHint}
-      />
+      {railModeBtn({
+        testId: 'rail-move',
+        icon: 'move',
+        label: 'Move',
+        active: open && txMode === 'move',
+        can: props.canMove,
+        handler: props.onMove,
+        tip: 'Move (G)',
+        disabledTip: 'Move (G): select a solid first',
+        onButtonHint: props.onButtonHint,
+      })}
+      {railModeBtn({
+        testId: 'rail-rotate',
+        icon: 'rotate',
+        label: 'Rotate',
+        active: open && txMode === 'rotate',
+        can: props.canRotate,
+        handler: props.onRotate,
+        tip: 'Rotate (Transform)',
+        disabledTip: 'Rotate: select a solid first',
+        onButtonHint: props.onButtonHint,
+      })}
+      {railModeBtn({
+        testId: 'rail-scale',
+        icon: 'scale',
+        label: 'Scale',
+        active: open && txMode === 'scale',
+        can: props.canScale,
+        handler: props.onScale,
+        tip: 'Scale (Transform)',
+        disabledTip: 'Scale: select a solid first',
+        onButtonHint: props.onButtonHint,
+      })}
       {props.onArray ? (
         <RailButton
           testId="rail-array"

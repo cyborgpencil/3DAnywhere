@@ -1,4 +1,5 @@
 import {
+  isIdentityScale,
   isZeroVec3Deg,
   type CameraState,
   type DisplayUnit,
@@ -352,8 +353,11 @@ function createMovePanelRenderer(v: ModelViewBindings) {
       editingBuffer={pad.editingBuffer}
       canApply={
         !pad.padInvalid &&
+        !v.moveGizmo.noSelection &&
+        !v.moveGizmo.nonUniformCommitBlocked &&
         (Math.hypot(v.moveGizmo.deltaMm.x, v.moveGizmo.deltaMm.y, v.moveGizmo.deltaMm.z) > 1e-6 ||
-          !isZeroVec3Deg(v.moveGizmo.rotationDeg))
+          !isZeroVec3Deg(v.moveGizmo.rotationDeg) ||
+          !isIdentityScale(v.moveGizmo.scale))
       }
       showKeypadButton={pad.showKeypadButton}
       padVisible={pad.padVisible}
