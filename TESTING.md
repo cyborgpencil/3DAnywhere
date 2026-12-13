@@ -50,7 +50,7 @@ Physical-device-only manual checks (manual airplane-mode offline checks, hands-o
 
 ## 6. CI gates
 
-GitHub Actions (`.github/workflows/ci.yml`, working directory `app\`, Node 26) runs on pushes to `main` and pull requests. Path gating (`changes` job) skips heavy `checks` steps for docs-only changes while `privacy` and `licenses` always run. For code or CI changes, the fast CI tier runs the gates below (`npm run check` runs the full local suite; `npm run test:e2e:phase1` runs the minimal E2E gate; Chromium browser downloads are cached by `package-lock.json`):
+GitHub Actions (`.github/workflows/ci.yml`, working directory `app\`, Node 26) runs the fast tier on pushes to branches (including `main`) and pull requests, and skips a duplicate run on `main` when the exact commit already passed CI on its branch. Path gating (`changes` job) skips heavy `checks` steps for docs-only changes while `privacy` and `licenses` run on every non-skipped push and pull request. For code or CI changes, the fast CI tier runs the gates below (`npm run check` runs the full local suite; `npm run test:e2e:phase1` runs the minimal E2E gate; Chromium browser downloads are cached by `package-lock.json`):
 
 1. **Typecheck:** `tsc` for the main, worker and node projects (strict).
 2. **Lint:** ESLint including the **boundary rules**, the **banned device APIs** (`pointerType`, window size, `matchMedia`, user agent, raw touch/mouse events outside `input\` and `ui\src\shell`), no `getElementById`/`querySelector`, no `window.__` globals (except the read-only URL-flagged `window.__3DA_TEST__` handle inside `testHarness.tsx` and its tests).

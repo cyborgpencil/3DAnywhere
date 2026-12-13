@@ -3,28 +3,52 @@ name: CI
 on:
   push:
     branches:
-      - main
+      - "**"
   pull_request:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      app_changed: ${{ steps.filter.outputs.app_changed }}
+      already_passed: ${{ steps.dedup.outputs.already_passed == 'true' && 'true' || 'false' }}
+      app_changed: ${{ steps.filter.outputs.app_changed == 'true' && 'true' || 'false' }}
     steps:
+      - id: dedup
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PUSH_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          passed=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${PUSH_SHA}&status=completed&per_page=100" \
+            --jq "[.workflow_runs[] | select(.id != ${RUN_ID} and .event == \"push\" and .head_branch != \"main\" and .conclusion == \"success\")] | length" \
+            2>/dev/null || echo "0")
+          if [ "${passed:-0}" -gt 0 ]; then
+            echo "Commit ${PUSH_SHA} already passed CI on a branch (${passed} run(s)); skipping duplicate main run."
+            echo "already_passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No prior passing branch CI run for ${PUSH_SHA}; running CI on main."
+            echo "already_passed=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.dedup.outputs.already_passed != 'true'
         with:
           fetch-depth: 0
       - id: filter
+        if: steps.dedup.outputs.already_passed != 'true'
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
           BASE_REF: ${{ github.base_ref }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
@@ -32,6 +56,9 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             changed=$(git diff --name-only "origin/${BASE_REF}...${PR_HEAD_SHA}")
+          elif [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            git rev-parse --verify origin/main >/dev/null 2>&1 || git fetch --no-tags origin main:refs/remotes/origin/main
+            changed=$(git diff --name-only "origin/main...${PUSH_SHA}")
           else
             zero_sha="0000000000000000000000000000000000000000"
             if [ -z "$PUSH_BEFORE" ] || [ "$PUSH_BEFORE" = "$zero_sha" ] || ! git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
@@ -49,9 +76,11 @@ jobs:
             echo "app_changed=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Phase 1 fast push tier; docs-only pushes and PRs skip heavy build/test steps via the changes job.
+  # Phase 1 fast push tier; skipped on main when the exact commit already passed on a branch,
+  # and docs-only pushes/PRs skip heavy build/test steps via the changes job.
   checks:
     needs: changes
+    if: needs.changes.outputs.already_passed != 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -108,6 +137,8 @@ jobs:
       # npm run build also runs the gzipped-JS budget check (ARCHITECTURE.md §16).
 
   privacy:
+    needs: changes
+    if: needs.changes.outputs.already_passed != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,6 +151,7 @@ jobs:
         working-directory: app
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
           BASE_REF: ${{ github.base_ref }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
@@ -131,6 +163,15 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             range="origin/${BASE_REF}..${PR_HEAD_SHA}"
+          elif [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            git rev-parse --verify origin/main >/dev/null 2>&1 || git fetch --no-tags origin main:refs/remotes/origin/main
+            if [ "$(git rev-list --count "origin/main..${PUSH_SHA}" 2>/dev/null || echo 0)" -gt 0 ]; then
+              range="origin/main..${PUSH_SHA}"
+            elif git rev-parse --verify "${PUSH_SHA}^" >/dev/null 2>&1; then
+              range="${PUSH_SHA}^..${PUSH_SHA}"
+            else
+              range="${PUSH_SHA}"
+            fi
           else
             zero_sha="0000000000000000000000000000000000000000"
             if [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "$zero_sha" ] && [ "$PUSH_BEFORE" != "$PUSH_SHA" ] && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
@@ -144,6 +185,8 @@ jobs:
           node tools/privacy-scan.ts "$range"
 
   licenses:
+    needs: changes
+    if: needs.changes.outputs.already_passed != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
