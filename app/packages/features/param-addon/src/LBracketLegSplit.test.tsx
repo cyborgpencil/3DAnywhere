@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DisplayUnit, ParametricObjectInstance } from '@3da/core';
+import { ParamAddonPanel } from './index';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+function walkByTestId(root: Element, testId: string): Element | null {
+  if (root.getAttribute('data-testid') === testId) return root;
+  for (const child of Array.from(root.children)) {
+    const hit = walkByTestId(child, testId);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function queryByTestId(root: HTMLElement, testId: string): HTMLElement {
+  const el = walkByTestId(root, testId);
+  if (!el) throw new Error(`Missing data-testid="${testId}"`);
+  return el as HTMLElement;
+}
+
+function queryInput(root: HTMLElement, testId: string): HTMLInputElement {
+  return queryByTestId(root, testId) as HTMLInputElement;
+}
+
+function setInputValue(input: HTMLInputElement, value: string): void {
+  const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  proto?.set?.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+describe('Parametric L-Bracket Separate Leg A & Leg B UI', () => {
+  let container: HTMLDivElement | null = null;
+  let root: Root | null = null;
+
+  afterEach(() => {
+    localStorage.clear();
+    if (root) {
+      act(() => {
+        root?.unmount();
+      });
+    }
+    container?.remove();
+    root = null;
+    container = null;
+  });
+
+  function renderLBracketPanel(opts?: {
+    displayUnit?: DisplayUnit;
+    instances?: readonly ParametricObjectInstance[];
+    initialDefinitionId?: string | null;
+  }) {
+    const onPreviewPlanChange = vi.fn();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const projectWorldToScreen = (pt: { x: number; y: number; z: number }) => ({
+      x: 500 + pt.x * 2,
+      y: 350 - pt.y * 1.5 - pt.z,
+      visible: true,
+    });
+    const renderUnit = (unit: DisplayUnit) => {
+      act(() => {
+        root?.render(
+          <ParamAddonPanel
+            componentId="comp-1"
+            instances={opts?.instances ?? []}
+            initialDefinitionId={
+              opts && 'initialDefinitionId' in opts ? opts.initialDefinitionId : 'l-bracket'
+            }
+            displayUnit={unit}
+            viewport={{ width: 1280, height: 720 }}
+            projectWorldToScreen={projectWorldToScreen}
+            onApplyPlan={vi.fn()}
+            onPreviewPlanChange={onPreviewPlanChange}
+            onRemoveInstance={vi.fn()}
+            onClose={vi.fn()}
+          />,
+        );
+      });
+    };
+    renderUnit(opts?.displayUnit ?? 'mm');
+    return { onPreviewPlanChange, renderUnit };
+  }
+
+  it('renders Leg A and Leg B sections, updates ghost labels/rings, supports Match Leg A and mm/in sync', () => {
+    vi.useFakeTimers();
+    try {
+      const { onPreviewPlanChange, renderUnit } = renderLBracketPanel({ displayUnit: 'mm' });
+      const rootEl = container;
+      if (!rootEl) throw new Error('missing container');
+
+      expect(rootEl.textContent).toContain('Shared Bracket Dimensions');
+      expect(rootEl.textContent).toContain('Leg A (X Axis)');
+      expect(rootEl.textContent).toContain('Leg B (Y Axis)');
+      expect(queryByTestId(rootEl, 'lbracket-ghost-badge-a').textContent).toContain(
+        'Leg A · 101.6 mm · 2× Ø9.53 mm',
+      );
+      expect(queryByTestId(rootEl, 'lbracket-ghost-badge-b').textContent).toContain(
+        'Leg B · 101.6 mm · 2× Ø9.53 mm',
+      );
+
+      // Change Leg A independently
+      act(() => {
+        setInputValue(queryInput(rootEl, 'param-addon-field-legA'), '120');
+        setInputValue(queryInput(rootEl, 'param-addon-field-legAHoles'), '3');
+        setInputValue(queryInput(rootEl, 'param-addon-field-legAHoleDia'), '8');
+        setInputValue(queryInput(rootEl, 'param-addon-field-legAHoleEdgeOffset'), '20');
+        setInputValue(queryInput(rootEl, 'param-addon-field-legAHoleSpacing'), '32');
+      });
+
+      // Change Leg B independently to 0 holes -> hole fields disable
+      act(() => {
+        setInputValue(queryInput(rootEl, 'param-addon-field-legB'), '70');
+        setInputValue(queryInput(rootEl, 'param-addon-field-legBHoles'), '0');
+      });
+
+      expect(queryInput(rootEl, 'param-addon-field-legBHoleDia').disabled).toBe(true);
+      expect(queryByTestId(rootEl, 'lbracket-ghost-badge-a').textContent).toContain(
+        'Leg A · 120 mm · 3× Ø8 mm',
+      );
+      expect(queryByTestId(rootEl, 'lbracket-ghost-badge-b').textContent).toContain(
+        'Leg B · 70 mm · 0 holes',
+      );
+      expect(walkByTestId(rootEl, 'lbracket-ghost-hole-a-2')).not.toBeNull();
+      expect(walkByTestId(rootEl, 'lbracket-ghost-hole-b-0')).toBeNull();
+
+      // Open ? help on Leg A hole spacing and toggle mm -> in
+      act(() => {
+        queryByTestId(rootEl, 'param-help-legAHoleSpacing').click();
+      });
+      expect(queryByTestId(rootEl, 'opt-help-popover').textContent).toContain('Leg A');
+
+      renderUnit('in');
+      expect(queryByTestId(rootEl, 'lbracket-ghost-badge-a').textContent).toContain('4.72 in');
+      expect(queryByTestId(rootEl, 'opt-help-popover').textContent).toContain('(in)');
+
+      // Match Leg A copies Leg A values to Leg B and updates ghost preview
+      renderUnit('mm');
+      act(() => {
+        queryByTestId(rootEl, 'param-addon-match-leg-a').click();
+        vi.advanceTimersByTime(80);
+      });
+      expect(queryInput(rootEl, 'param-addon-field-legB').value).toBe('120');
+      expect(queryInput(rootEl, 'param-addon-field-legBHoles').value).toBe('3');
+      expect(queryInput(rootEl, 'param-addon-field-legBHoleDia').value).toBe('8');
+      expect(queryByTestId(rootEl, 'lbracket-ghost-badge-b').textContent).toContain(
+        'Leg B · 120 mm · 3× Ø8 mm',
+      );
+      expect(walkByTestId(rootEl, 'lbracket-ghost-hole-b-2')).not.toBeNull();
+      expect(onPreviewPlanChange).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('migrates legacy saved L-bracket instance values into Leg A and Leg B on edit', () => {
+    const legacyInstance: ParametricObjectInstance = {
+      id: 'inst-legacy-lb',
+      definitionId: 'l-bracket',
+      name: 'Legacy Bracket',
+      values: {
+        legA: 95,
+        legB: 85,
+        width: 40,
+        thickness: 5,
+        legAHoles: 2,
+        legBHoles: 2,
+        holeDia: 7,
+        holeEdgeOffset: 18,
+        holeSpacing: 26,
+      },
+      componentId: 'comp-1',
+      ownedPlaneIds: [],
+      ownedSketchIds: [],
+      ownedFeatureIds: [],
+      updatedAt: 1000,
+    };
+
+    renderLBracketPanel({
+      displayUnit: 'mm',
+      instances: [legacyInstance],
+      initialDefinitionId: null,
+    });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-tab-project').click();
+    });
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-instance-edit-inst-legacy-lb').click();
+    });
+
+    expect(queryInput(rootEl, 'param-addon-field-legAHoleDia').value).toBe('7');
+    expect(queryInput(rootEl, 'param-addon-field-legBHoleDia').value).toBe('7');
+    expect(queryInput(rootEl, 'param-addon-field-legAHoleEdgeOffset').value).toBe('18');
+    expect(queryInput(rootEl, 'param-addon-field-legBHoleSpacing').value).toBe('26');
+  });
+});

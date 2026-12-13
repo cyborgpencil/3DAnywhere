@@ -3,7 +3,8 @@ import type { DisplayUnit, ParametricObjectDefinition, ParametricValues } from '
 import { OptionHelpPopover, useLongPressHelp, type OptionHelpEntry } from '@3da/ui';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import { EnclosureOutputsPanel } from './enclosure/EnclosureOutputsPanel';
-import { ParamAddonFieldsGrid } from './ParamAddonFields';
+import { ParamAddonFieldsGrid, type ParamSectionAction } from './ParamAddonFields';
+import { copyLegAToLegBValues } from './lBracketDefinition';
 import { resolveParamFieldHelp } from './paramFieldHelp';
 import { formatParamFieldLabel } from './paramUnits';
 
@@ -260,7 +261,25 @@ function ParamAddonFormActionsFooter({
   );
 }
 
-export function ParamAddonForm(props: {
+function resolveFormSectionActions(
+  definition: ParametricObjectDefinition,
+  values: ParametricValues,
+  onBatchChangeFields?: (patch: ParametricValues) => void,
+): Readonly<Record<string, ParamSectionAction>> | undefined {
+  if (definition.generator !== 'l-bracket' || !onBatchChangeFields) return undefined;
+  return {
+    'Leg B (Y Axis)': {
+      label: 'Match Leg A',
+      testId: 'param-addon-match-leg-a',
+      tooltip: 'Copy Leg A length and hole settings to Leg B',
+      onClick: () => {
+        onBatchChangeFields(copyLegAToLegBValues(values));
+      },
+    },
+  };
+}
+
+export type ParamAddonFormProps = {
   readonly definition: ParametricObjectDefinition;
   readonly values: Readonly<Record<string, number | string | boolean>>;
   readonly displayUnit?: DisplayUnit | undefined;
@@ -271,12 +290,15 @@ export function ParamAddonForm(props: {
   readonly animating?: boolean | undefined;
   readonly onAnimate?: (() => void) | undefined;
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
+  readonly onBatchChangeFields?: ((patch: ParametricValues) => void) | undefined;
   readonly onApplyPreset: (presetValues: ParametricValues) => void;
   readonly onSaveCustomDefinition: (name: string) => void;
   readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
   readonly onBackToLibrary: () => void;
   readonly onGenerate: () => void;
-}): ReactElement {
+};
+
+export function ParamAddonForm(props: ParamAddonFormProps): ReactElement {
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState(`${props.definition.name} Custom`);
   const [helpActiveKey, setHelpActiveKey] = useState<string | null>(null);
@@ -284,6 +306,11 @@ export function ParamAddonForm(props: {
   const { bindLongPress } = useLongPressHelp((entry) => {
     setHelpActiveKey(entry.key);
   });
+  const sectionActions = resolveFormSectionActions(
+    props.definition,
+    props.values,
+    props.onBatchChangeFields,
+  );
   return (
     <div className="paddon-body">
       <ParamAddonFormHeader
@@ -309,6 +336,7 @@ export function ParamAddonForm(props: {
         values={props.values}
         displayUnit={displayUnit}
         helpActiveKey={helpActiveKey}
+        sectionActions={sectionActions}
         onToggleHelpKey={(key) => {
           setHelpActiveKey((prev) => (prev === key ? null : key));
         }}

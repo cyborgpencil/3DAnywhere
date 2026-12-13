@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import type {
   ApplyParametricObjectInput,
   DisplayUnit,
@@ -22,8 +22,14 @@ import {
   parseDefinitionJson,
   saveCustomDefinition,
 } from './definitionStorage';
+import { LBracketGhostOverlay, type WorldToScreenProjector } from './LBracketGhostOverlay';
 import { ParamAddonForm } from './ParamAddonForm';
 import { ParamAddonLibraryView, ParamAddonProjectInstancesView } from './ParamAddonSavedList';
+import {
+  createCustomDefinitionFromValues,
+  downloadTextFile,
+  useDebouncedParamPreview,
+} from './paramPanelUtils';
 import { SHEET_PRESETS } from './enclosure/enclosureData';
 import type { SheetPresetId } from './enclosure/enclosureTypes';
 import { isAnimatableBoxDefinition } from './ruggedBoxMotionRig';
@@ -34,6 +40,8 @@ export type ParamAddonPanelProps = {
   readonly instances: readonly ParametricObjectInstance[];
   readonly initialDefinitionId?: string | null | undefined;
   readonly displayUnit?: DisplayUnit | undefined;
+  readonly viewport?: { readonly width: number; readonly height: number } | undefined;
+  readonly projectWorldToScreen?: WorldToScreenProjector | undefined;
   readonly onChangeDisplayUnit?: ((unit: DisplayUnit) => void) | undefined;
   readonly busy?: boolean | undefined;
   readonly animatingInstanceId?: NodeId | null | undefined;
@@ -49,18 +57,6 @@ export type ParamAddonPanelProps = {
 };
 
 type PanelTab = 'library' | 'configure' | 'project';
-
-function downloadTextFile(fileName: string, text: string): void {
-  const blob = new Blob([text], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 1000);
-}
 
 function ParamAddonTabsBar(props: {
   readonly tab: PanelTab;
@@ -96,25 +92,6 @@ function ParamAddonTabsBar(props: {
       </button>
     </div>
   );
-}
-
-function createCustomDefinitionFromValues(
-  baseDef: ParametricObjectDefinition,
-  name: string,
-  values: Readonly<Record<string, number | string | boolean>>,
-): ParametricObjectDefinition {
-  const customId = `custom-${baseDef.id}-${String(Date.now())}`;
-  return {
-    ...baseDef,
-    id: customId,
-    name,
-    category: 'Custom',
-    builtin: false,
-    fields: baseDef.fields.map((f) => ({
-      ...f,
-      defaultValue: values[f.key] ?? f.defaultValue,
-    })),
-  };
 }
 
 function useParamAddonState(
@@ -279,6 +256,9 @@ function ParamAddonConfigureView(props: {
       onChangeField={(k, v) => {
         applyConfiguredFieldChange(s, k, v, props.onChangeDisplayUnit);
       }}
+      onBatchChangeFields={(patch) => {
+        s.setValues((prev) => ({ ...prev, ...patch }));
+      }}
       onApplyPreset={(presetVals) => {
         s.setValues(resolveDefinitionValues(s.selectedDef, presetVals));
       }}
@@ -318,7 +298,6 @@ function ParamAddonBody(props: {
   readonly onAnimatePlan?:
     ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
-  readonly onPreviewPlanChange?: ((plan: ApplyParametricObjectInput | null) => void) | undefined;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
   readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
   readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
@@ -384,43 +363,45 @@ function ParamAddonBody(props: {
   );
 }
 
-function useDebouncedParamPreview(
-  s: ReturnType<typeof useParamAddonState>,
-  componentId: string,
-  displayUnit: DisplayUnit,
-  onPreviewPlanChange?: (plan: ApplyParametricObjectInput | null) => void,
-): void {
-  const libraryPlan = useMemo(
-    () =>
-      s.tab === 'library'
-        ? buildParametricPlan(s.selectedDef, resolveDefinitionValues(s.selectedDef), {
-            componentId,
-            displayUnit,
-          }).input
-        : null,
-    [componentId, displayUnit, s.selectedDef, s.tab],
+function renderLBracketGhostOverlay(args: {
+  readonly s: ReturnType<typeof useParamAddonState>;
+  readonly displayUnit: DisplayUnit;
+  readonly viewport?: { readonly width: number; readonly height: number } | undefined;
+  readonly projectWorldToScreen?: WorldToScreenProjector | undefined;
+}): ReactElement | null {
+  const { s, displayUnit, viewport, projectWorldToScreen } = args;
+  if (!viewport || !projectWorldToScreen || s.selectedDef.generator !== 'l-bracket') return null;
+  if (s.tab === 'project' || (s.tab === 'configure' && !s.planPreview.valid)) return null;
+  const overlayValues = s.tab === 'library' ? resolveDefinitionValues(s.selectedDef) : s.values;
+  return (
+    <LBracketGhostOverlay
+      values={overlayValues}
+      displayUnit={displayUnit}
+      viewport={viewport}
+      projectWorldToScreen={projectWorldToScreen}
+    />
   );
-  const activePreviewPlan =
-    s.tab === 'configure' ? s.planPreview.input : s.tab === 'library' ? libraryPlan : null;
-  const previewCbRef = useRef(onPreviewPlanChange);
-  previewCbRef.current = onPreviewPlanChange;
+}
 
-  useEffect(() => {
-    const cb = previewCbRef.current;
-    if (!cb) return undefined;
-    const timer = setTimeout(() => {
-      cb(activePreviewPlan);
-    }, 60);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [activePreviewPlan]);
-
-  useEffect(
-    () => () => {
-      previewCbRef.current?.(null);
+function handleParamAddonKeyDown(
+  e: KeyboardEvent<HTMLDivElement>,
+  s: ReturnType<typeof useParamAddonState>,
+  props: ParamAddonPanelProps,
+): void {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    props.onClose();
+    return;
+  }
+  handleDialogContainerKeyDown(
+    e,
+    s.tab !== 'configure' || !s.planPreview.valid || Boolean(props.busy),
+    () => {
+      if (s.tab === 'configure' && s.planPreview.input) {
+        props.onApplyPlan(s.planPreview.input, Boolean(s.editingInstanceId));
+      }
     },
-    [],
   );
 }
 
@@ -430,70 +411,72 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
   useDialogAutoFocus(panelRef);
   const displayUnit = props.displayUnit ?? 'mm';
   const s = useParamAddonState(props.componentId, props.initialDefinitionId, displayUnit);
-  useDebouncedParamPreview(s, props.componentId, displayUnit, props.onPreviewPlanChange);
+  useDebouncedParamPreview(
+    s.tab,
+    s.selectedDef,
+    s.planPreview,
+    props.componentId,
+    displayUnit,
+    props.onPreviewPlanChange,
+  );
+  const overlay = renderLBracketGhostOverlay({
+    s,
+    displayUnit,
+    viewport: props.viewport,
+    projectWorldToScreen: props.projectWorldToScreen,
+  });
 
   return (
-    <div
-      ref={panelRef}
-      tabIndex={-1}
-      role="dialog"
-      aria-label="Parametric objects"
-      data-testid="param-addon-panel"
-      className="paddon-panel"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          props.onClose();
-          return;
-        }
-        handleDialogContainerKeyDown(
-          e,
-          s.tab !== 'configure' || !s.planPreview.valid || Boolean(props.busy),
-          () => {
-            if (s.tab === 'configure' && s.planPreview.input) {
-              props.onApplyPlan(s.planPreview.input, Boolean(s.editingInstanceId));
-            }
-          },
-        );
-      }}
-    >
-      <div className="paddon-header">
-        <h3>Parametric Objects</h3>
-        <button
-          type="button"
-          className="paddon-close-btn"
-          data-testid="param-addon-close"
-          aria-label="Close parametric objects"
-          onClick={props.onClose}
-        >
-          Close
-        </button>
-      </div>
-      {s.tab !== 'configure' ? (
-        <ParamAddonTabsBar
-          tab={s.tab}
-          libraryCount={s.allDefinitions.length}
-          instanceCount={props.instances.length}
-          onSelectTab={(t) => {
-            s.setTab(t);
-          }}
+    <>
+      {overlay}
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-label="Parametric objects"
+        data-testid="param-addon-panel"
+        className="paddon-panel"
+        onKeyDown={(e) => {
+          handleParamAddonKeyDown(e, s, props);
+        }}
+      >
+        <div className="paddon-header">
+          <h3>Parametric Objects</h3>
+          <button
+            type="button"
+            className="paddon-close-btn"
+            data-testid="param-addon-close"
+            aria-label="Close parametric objects"
+            onClick={props.onClose}
+          >
+            Close
+          </button>
+        </div>
+        {s.tab !== 'configure' ? (
+          <ParamAddonTabsBar
+            tab={s.tab}
+            libraryCount={s.allDefinitions.length}
+            instanceCount={props.instances.length}
+            onSelectTab={(t) => {
+              s.setTab(t);
+            }}
+          />
+        ) : null}
+        <ParamAddonBody
+          s={s}
+          instances={props.instances}
+          displayUnit={displayUnit}
+          onChangeDisplayUnit={props.onChangeDisplayUnit}
+          busy={props.busy}
+          animatingInstanceId={props.animatingInstanceId}
+          onAnimateInstance={props.onAnimateInstance}
+          onAnimatePlan={props.onAnimatePlan}
+          onApplyPlan={props.onApplyPlan}
+          onRemoveInstance={props.onRemoveInstance}
+          onExportJson={props.onExportJson}
+          onExportCsv={props.onExportCsv}
         />
-      ) : null}
-      <ParamAddonBody
-        s={s}
-        instances={props.instances}
-        displayUnit={displayUnit}
-        onChangeDisplayUnit={props.onChangeDisplayUnit}
-        busy={props.busy}
-        animatingInstanceId={props.animatingInstanceId}
-        onAnimateInstance={props.onAnimateInstance}
-        onAnimatePlan={props.onAnimatePlan}
-        onApplyPlan={props.onApplyPlan}
-        onRemoveInstance={props.onRemoveInstance}
-        onExportJson={props.onExportJson}
-        onExportCsv={props.onExportCsv}
-      />
-    </div>
+      </div>
+    </>
   );
 }

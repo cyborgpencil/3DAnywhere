@@ -219,7 +219,9 @@ export function buildParametricPlan(
       options.displayUnit,
     );
   }
-  if (definition.generator === 'l-bracket') return buildLBracketPlan(resolved, meta);
+  if (definition.generator === 'l-bracket') {
+    return buildLBracketPlan(resolved, meta, options.displayUnit);
+  }
   if (definition.generator === 'hose-connector') return buildHoseConnectorPlan(resolved, meta);
   if (definition.generator === 'clamp') return buildClampsPlan(resolved, meta);
   if (definition.generator === 'track-slide') return buildTrackSlidesPlan(resolved, meta);

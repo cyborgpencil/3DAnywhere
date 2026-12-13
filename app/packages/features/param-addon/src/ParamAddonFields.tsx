@@ -44,6 +44,14 @@ function ParamAddonLengthInput(props: {
   const { inputId, field, valMm, displayUnit, disabled, onChangeField } = props;
   const [editingText, setEditingText] = useState<string | null>(null);
   const prevUnitRef = useRef<DisplayUnit>(displayUnit);
+  const lastEmittedMmRef = useRef<number>(valMm);
+
+  useEffect(() => {
+    if (Math.abs(valMm - lastEmittedMmRef.current) > 1e-6) {
+      lastEmittedMmRef.current = valMm;
+      setEditingText(null);
+    }
+  }, [valMm]);
 
   useEffect(() => {
     const prevUnit = prevUnitRef.current;
@@ -76,6 +84,7 @@ function ParamAddonLengthInput(props: {
       disabled={disabled}
       value={shown}
       onFocus={() => {
+        lastEmittedMmRef.current = valMm;
         setEditingText(String(mmToParamDisplay(valMm, displayUnit)));
       }}
       onBlur={() => {
@@ -86,7 +95,9 @@ function ParamAddonLengthInput(props: {
         setEditingText(raw);
         const num = Number(raw);
         if (raw.trim() !== '' && Number.isFinite(num)) {
-          onChangeField(field.key, paramDisplayToMm(num, displayUnit));
+          const nextMm = paramDisplayToMm(num, displayUnit);
+          lastEmittedMmRef.current = nextMm;
+          onChangeField(field.key, nextMm);
         }
       }}
     />
@@ -275,11 +286,19 @@ function ParamAddonFieldControl(props: {
   );
 }
 
+export type ParamSectionAction = {
+  readonly label: string;
+  readonly testId: string;
+  readonly tooltip: string;
+  readonly onClick: () => void;
+};
+
 export function ParamAddonFieldsGrid(props: {
   readonly fields: readonly ParamFieldSpec[];
   readonly values: Readonly<Record<string, number | string | boolean>>;
   readonly displayUnit: DisplayUnit;
   readonly helpActiveKey: string | null;
+  readonly sectionActions?: Readonly<Record<string, ParamSectionAction>> | undefined;
   readonly onToggleHelpKey: (key: string) => void;
   readonly bindLongPress: ReturnType<typeof useLongPressHelp>['bindLongPress'];
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
@@ -290,11 +309,29 @@ export function ParamAddonFieldsGrid(props: {
       {props.fields.map((field) => {
         const showSection = field.section !== undefined && field.section !== prevSection;
         if (field.section !== undefined) prevSection = field.section;
+        const sectionAction =
+          showSection && field.section ? props.sectionActions?.[field.section] : undefined;
         const disabledReason = resolveDisabledReason(field, props.values);
         const disabled = disabledReason !== undefined;
         return (
           <div key={field.key} className="paddon-field-wrap">
-            {showSection ? <div className="paddon-section-title">{field.section}</div> : null}
+            {showSection ? (
+              <div className="paddon-section-header">
+                <div className="paddon-section-title">{field.section}</div>
+                {sectionAction ? (
+                  <button
+                    type="button"
+                    className="paddon-section-action"
+                    data-testid={sectionAction.testId}
+                    data-tooltip={sectionAction.tooltip}
+                    title={sectionAction.tooltip}
+                    onClick={sectionAction.onClick}
+                  >
+                    {sectionAction.label}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             <ParamAddonFieldControl
               field={field}
               val={props.values[field.key] ?? field.defaultValue}

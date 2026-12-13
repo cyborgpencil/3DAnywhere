@@ -102,6 +102,21 @@ describe('Parametric generators real OCCT rebuild', () => {
     expect(lBracket.status).toBe('ok');
     expect(lBracket.shapes).toHaveLength(1);
 
+    const asymBracket = await rebuildPlanInOcct(L_BRACKET_DEFINITION, {
+      legA: 120,
+      legAHoles: 3,
+      legAHoleDia: 8,
+      legAHoleEdgeOffset: 20,
+      legAHoleSpacing: 32,
+      legB: 75,
+      legBHoles: 1,
+      legBHoleDia: 10,
+      legBHoleEdgeOffset: 30,
+      legBHoleSpacing: 25,
+    });
+    expect(asymBracket.status).toBe('ok');
+    expect(asymBracket.shapes).toHaveLength(1);
+
     const hoseR2S = await rebuildPlanInOcct(HOSE_CONNECTOR_DEFINITION, {
       connectorType: 'coupler',
       endAShape: 'round',

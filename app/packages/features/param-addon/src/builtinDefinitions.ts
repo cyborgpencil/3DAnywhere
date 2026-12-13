@@ -5,7 +5,7 @@ import { makeBoxWindowFields } from './boxWindowHelper';
 import { CLAMPS_DEFINITION } from './clampsDefinition';
 import { CLIP_DEFINITION } from './clipDefinition';
 import { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
-import { L_BRACKET_DEFINITION } from './lBracketDefinition';
+import { L_BRACKET_DEFINITION, migrateLBracketValues } from './lBracketDefinition';
 import { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition';
 import { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 import { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
@@ -14,7 +14,11 @@ export { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDef
 export { CLAMPS_DEFINITION } from './clampsDefinition';
 export { CLIP_DEFINITION } from './clipDefinition';
 export { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
-export { L_BRACKET_DEFINITION } from './lBracketDefinition';
+export {
+  L_BRACKET_DEFINITION,
+  copyLegAToLegBValues,
+  migrateLBracketValues,
+} from './lBracketDefinition';
 export { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition';
 export { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 export { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
@@ -483,9 +487,10 @@ export function resolveDefinitionValues(
   definition: ParametricObjectDefinition,
   partial?: ParametricValues,
 ): Record<string, number | string | boolean> {
+  const source = definition.generator === 'l-bracket' ? migrateLBracketValues(partial) : partial;
   const out: Record<string, number | string | boolean> = {};
   for (const field of definition.fields) {
-    const raw = partial?.[field.key];
+    const raw = source?.[field.key];
     if (field.kind === 'length' || field.kind === 'integer') {
       const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : Number(field.defaultValue);
       out[field.key] = field.kind === 'integer' ? Math.round(n) : n;

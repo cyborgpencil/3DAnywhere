@@ -14,11 +14,13 @@ import {
   removeParametricObjectCommand,
   setDisplayUnitCommand,
   type ApplyParametricObjectInput,
+  type CameraState,
   type DisplayUnit,
   type MotionProjectData,
   type NodeId,
   type ParametricObjectInstance,
   type ProjectDocument,
+  type Vec3,
 } from '@3da/core';
 import type { RailFlyoutItem } from '@3da/ui';
 import {
@@ -27,6 +29,7 @@ import {
   PARAM_ADDON_MANIFEST,
 } from '../../../features/param-addon/src/manifest';
 import type { AppRuntime } from '../runtime';
+import { getLoadedWorldView } from '../world/worldViewLoader';
 
 const LazyParamAddonPanel = lazy(() =>
   import('../../../features/param-addon/src/index').then((m) => ({
@@ -148,6 +151,12 @@ function renderParamAddonChrome(args: {
   readonly componentId: NodeId;
   readonly doc: ProjectDocument;
   readonly initialDefId: string | null;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly projectWorldToScreen: (pt: Vec3) => {
+    readonly x: number;
+    readonly y: number;
+    readonly visible: boolean;
+  } | null;
   readonly animatingInstanceId: NodeId | null;
   readonly onAnimateInstance: ((inst: ParametricObjectInstance) => void) | undefined;
   readonly onAnimatePlan:
@@ -166,6 +175,8 @@ function renderParamAddonChrome(args: {
         instances={args.doc.parametricObjects ?? []}
         initialDefinitionId={args.initialDefId}
         displayUnit={args.doc.units.displayUnit}
+        viewport={args.viewport}
+        projectWorldToScreen={args.projectWorldToScreen}
         onChangeDisplayUnit={args.onChangeDisplayUnit}
         animatingInstanceId={args.animatingInstanceId}
         onAnimateInstance={args.onAnimateInstance}
@@ -297,15 +308,31 @@ function useAddonPanelOpeners() {
   return { open, initialDefId, openPanel, openBolt, openNut, closePanel, cancel };
 }
 
+function useWorldToScreenProjector(
+  camera: CameraState,
+  viewport: { readonly width: number; readonly height: number },
+) {
+  return useCallback(
+    (worldMm: Vec3) => {
+      const worldView = getLoadedWorldView();
+      return worldView ? worldView.projectWorldToScreen(worldMm, camera, viewport) : null;
+    },
+    [camera, viewport],
+  );
+}
+
 /** Lazy controller session + Part `More` descriptor for Parametric Objects Addon. */
 export function useParamAddonSession(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly onStartBoxPreview?:
     ((motion: MotionProjectData, title: string) => Promise<void> | void) | undefined;
 }) {
-  const { runtime, doc, showToast, onStartBoxPreview } = deps;
+  const { runtime, doc, camera, viewport, showToast, onStartBoxPreview } = deps;
+  const projectWorldToScreen = useWorldToScreenProjector(camera, viewport);
   const { open, initialDefId, openPanel, openBolt, openNut, closePanel, cancel } =
     useAddonPanelOpeners();
   const { clearGhost, onPreviewPlanChange } = useParamAddonGhostPreview(runtime, open);
@@ -346,6 +373,8 @@ export function useParamAddonSession(deps: {
     componentId: doc.activeComponentId,
     doc,
     initialDefId,
+    viewport,
+    projectWorldToScreen,
     animatingInstanceId: anim.animatingInstanceId,
     onAnimateInstance: onStartBoxPreview ? anim.onAnimateInstance : undefined,
     onAnimatePlan: onStartBoxPreview ? anim.onAnimatePlan : undefined,

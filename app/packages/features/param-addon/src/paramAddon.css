@@ -375,6 +375,15 @@
   display: contents;
 }
 
+.paddon-section-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 3px;
+}
+
 .paddon-section-title {
   grid-column: 1 / -1;
   font-size: 11px;
@@ -382,7 +391,52 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--tq, #2ec4c6);
-  padding-top: 3px;
+}
+
+.paddon-section-action {
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(46, 196, 198, 0.5);
+  background: rgba(46, 196, 198, 0.12);
+  color: var(--tq, #2ec4c6);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.paddon-section-action:hover {
+  background: rgba(46, 196, 198, 0.22);
+}
+
+.lbracket-ghost-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 36;
+}
+
+.lbracket-ghost-overlay svg {
+  display: block;
+}
+
+.lbracket-ghost-badge {
+  position: fixed;
+  background: rgba(27, 30, 33, 0.92);
+  border: 1.5px solid var(--tq, #2ec4c6);
+  border-radius: 9px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--tq, #2ec4c6);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+.lbracket-ghost-badge--b {
+  border-color: var(--or, #ff8a3d);
+  color: var(--or, #ff8a3d);
 }
 
 .paddon-field--disabled {
@@ -597,7 +651,9 @@
 }
 
 @media (max-width: 999px), (pointer: coarse) {
-  .paddon-encl-tab {
+  .paddon-encl-tab,
+  .paddon-section-action {
     min-height: 44px;
+    padding: 0 12px;
   }
 }

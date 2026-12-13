@@ -16,6 +16,8 @@ export {
   RUGGED_BOX_DEFINITION,
   TRACK_SLIDES_DEFINITION,
   findParametricDefinitionById,
+  migrateLBracketValues,
+  copyLegAToLegBValues,
   resolveDefinitionValues,
 } from './builtinDefinitions';
 export {
@@ -52,7 +54,7 @@ export {
 export { buildClampsPlan } from './clampsPlan';
 export { buildClipPlan } from './clipPlan';
 export { buildHoseConnectorPlan } from './hoseConnectorPlan';
-export { buildLBracketPlan } from './lBracketPlan';
+export { buildLBracketPlan, readLBracketDims, type LBracketDims } from './lBracketPlan';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
 export { buildTrackSlidesPlan } from './trackSlidesPlan';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
@@ -68,4 +70,9 @@ export {
   parseDefinitionJson,
   saveCustomDefinition,
 } from './definitionStorage';
+export {
+  LBracketGhostOverlay,
+  type ScreenProjection,
+  type WorldToScreenProjector,
+} from './LBracketGhostOverlay';
 export { ParamAddonPanel, type ParamAddonPanelProps } from './ParamAddonPanel';

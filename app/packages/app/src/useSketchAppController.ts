@@ -312,7 +312,14 @@ export function useControllerWorkspaces(
     selectedSolids: modelUi.selectedSolids,
     showToast,
   });
-  const paramAddon = useParamAddonSession({ runtime, doc: rt.doc, showToast, onStartBoxPreview });
+  const paramAddon = useParamAddonSession({
+    runtime,
+    doc: rt.doc,
+    camera: rt.camera,
+    viewport: rt.viewport,
+    showToast,
+    onStartBoxPreview,
+  });
   const outliner = useOutliner(
     runtime,
     (id: NodeId) => {

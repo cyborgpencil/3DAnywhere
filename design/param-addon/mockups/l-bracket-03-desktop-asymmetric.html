@@ -1,0 +1,115 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  :root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+  .canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 64% 48%, #262b31 0%, #1b1e21 72%); }
+  .pill { position:absolute; top:10px; left:50%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:5px 14px; border-radius:12px; white-space:nowrap; }
+  .pill b { color:var(--tq); }
+  .rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:8px 4px; gap:5px; box-shadow:0 6px 18px #0007; }
+  .rail.l { left:8px; } .rail.r { right:8px; }
+  .rbtn { width:58px; height:42px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:10.5px; color:var(--dim); border:1px solid transparent; }
+  .rbtn.on { background:#2ec4c622; color:var(--tq); border-color:var(--tq); font-weight:700; }
+  .mdd { width:58px; height:28px; border-radius:8px; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+  .unit-pill { width:58px; display:flex; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:2px; gap:2px; }
+  .unit-pill span { flex:1; height:24px; display:flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:700; border-radius:6px; color:var(--dim); }
+  .unit-pill .on { background:var(--tq); color:#0d1f20; }
+  .dialog { position:absolute; left:84px; top:48px; width:368px; max-height:616px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 12px 32px #000b; display:flex; flex-direction:column; gap:7px; }
+  .dhead { display:flex; justify-content:space-between; align-items:center; }
+  .dhead h3 { font-size:14px; font-weight:700; }
+  .subhead { display:flex; justify-content:space-between; align-items:center; font-size:12px; gap:6px; }
+  .subhead-l { display:flex; align-items:center; gap:6px; }
+  .ghost-tag { font-size:10px; padding:2px 7px; border-radius:999px; background:rgba(46,196,198,0.14); border:1px solid rgba(46,196,198,0.45); color:var(--tq); font-weight:600; }
+  .back { font-size:10.5px; padding:3px 8px; border-radius:7px; border:1px solid var(--line); background:var(--panel2); color:var(--dim); }
+  .help-pop { background:#0f1113; border:1px solid var(--tq); border-radius:9px; padding:7px 9px; font-size:10.5px; line-height:1.35; }
+  .help-pop strong { color:var(--tq); display:block; margin-bottom:2px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  .sec-row { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; padding-top:2px; }
+  .sec { font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--tq); }
+  .sec.b { color:var(--or); }
+  .match-btn { font-size:10px; font-weight:700; padding:2px 8px; border-radius:6px; border:1px solid var(--tq); background:rgba(46,196,198,0.22); color:var(--tq); }
+  .fld { background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:3px 7px; display:flex; flex-direction:column; gap:1px; font-size:10px; }
+  .fld-top { display:flex; justify-content:space-between; align-items:center; gap:3px; }
+  .fld span { color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fld b { font-size:11.5px; color:var(--txt); }
+  .qmark { width:15px; height:15px; border-radius:50%; border:1px solid var(--line); background:var(--panel2); color:var(--dim); font-size:9.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .qmark.on { border-color:var(--tq); color:var(--tq); }
+  .sum { background:rgba(46,196,198,0.09); border:1px solid rgba(46,196,198,0.3); border-radius:8px; padding:6px 8px; font-size:10.3px; line-height:1.35; }
+  .footer { display:flex; gap:7px; }
+  .btn { flex:1; min-height:31px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); font-size:11.5px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+  .btn.pri { background:var(--tq); color:#0d1f20; border-color:transparent; font-weight:700; }
+  .gbadge { position:absolute; background:#1b1e21ee; border:1.5px solid var(--tq); border-radius:9px; padding:4px 9px; font-size:11px; font-weight:700; color:var(--tq); box-shadow:0 6px 16px #000a; white-space:nowrap; }
+  .gbadge.b { border-color:var(--or); color:var(--or); }
+  .tabs { position:absolute; left:8px; right:8px; bottom:6px; height:38px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; align-items:center; padding:0 10px; gap:6px; font-size:12px; color:var(--dim); }
+  .tab.sel { background:var(--panel2); color:var(--txt); padding:4px 12px; border-radius:8px; border-bottom:2px solid var(--tq); }
+</style>
+</head>
+<body>
+  <div class="canvas"></div>
+  <svg style="position:absolute;inset:0;width:1280px;height:720px;pointer-events:none;" viewBox="0 0 1280 720">
+    <g>
+      <polygon points="660,470 790,260 790,175 660,385" fill="rgba(46,196,198,0.32)" stroke="#2ec4c6" stroke-width="1.8"/>
+      <polygon points="660,470 980,530 980,445 660,385" fill="rgba(46,196,198,0.35)" stroke="#2ec4c6" stroke-width="1.8"/>
+      <polygon points="660,385 980,445 996,432 676,372" fill="rgba(46,196,198,0.42)" stroke="#2ec4c6" stroke-width="1.8"/>
+      <ellipse cx="775" cy="449" rx="11" ry="16" fill="#1b1e21bb" stroke="#2ec4c6" stroke-width="2.2"/>
+      <ellipse cx="890" cy="471" rx="11" ry="16" fill="#1b1e21bb" stroke="#2ec4c6" stroke-width="2.2"/>
+      <ellipse cx="705" cy="316" rx="11" ry="16" fill="#1b1e21bb" stroke="#ff8a3d" stroke-width="2.2"/>
+      <ellipse cx="755" cy="238" rx="11" ry="16" fill="#1b1e21bb" stroke="#ff8a3d" stroke-width="2.2"/>
+    </g>
+  </svg>
+
+  <div class="pill"><b>Part 1</b> · Real-Time Inches Sync + Match Leg A Quick Copy</div>
+
+  <div class="rail l">
+    <div class="mdd">Part ▾</div>
+    <div class="rbtn">Extrude</div>
+    <div class="rbtn">Hole</div>
+    <div class="rbtn on">More</div>
+  </div>
+
+  <div class="rail r">
+    <div class="rbtn on">Select</div>
+    <div class="rbtn">Move</div>
+    <div class="unit-pill"><span>mm</span><span class="on">in</span></div>
+    <div class="rbtn">Settings</div>
+  </div>
+
+  <div class="dialog">
+    <div class="dhead"><h3>Parametric Objects</h3><span class="back">Close</span></div>
+    <div class="subhead">
+      <div class="subhead-l"><strong>Parametric L-Bracket</strong><span class="ghost-tag">Live ghost</span></div>
+      <span class="back">← Library</span>
+    </div>
+    <div class="help-pop">
+      <strong>Leg B hole Ø (in)</strong>
+      Diameter of mounting holes cut along Leg B (Y axis). Range: 0.079–1.181 in.
+    </div>
+    <div class="grid">
+      <div class="sec-row"><span class="sec">Shared Bracket Dimensions</span></div>
+      <div class="fld"><div class="fld-top"><span>Bracket width (in)</span><i class="qmark">?</i></div><b>2</b></div>
+      <div class="fld"><div class="fld-top"><span>Thickness (in)</span><i class="qmark">?</i></div><b>0.25</b></div>
+
+      <div class="sec-row"><span class="sec">Leg A (X Axis)</span></div>
+      <div class="fld"><div class="fld-top"><span>Leg A length (in)</span><i class="qmark">?</i></div><b>4</b></div>
+      <div class="fld"><div class="fld-top"><span>Leg A holes</span><i class="qmark">?</i></div><b>2</b></div>
+      <div class="fld"><div class="fld-top"><span>Leg A hole Ø (in)</span><i class="qmark">?</i></div><b>0.375</b></div>
+      <div class="fld"><div class="fld-top"><span>Leg A edge offset (in)</span><i class="qmark">?</i></div><b>1</b></div>
+
+      <div class="sec-row"><span class="sec b">Leg B (Y Axis)</span><span class="match-btn">Match Leg A</span></div>
+      <div class="fld"><div class="fld-top"><span>Leg B length (in)</span><i class="qmark">?</i></div><b>4</b></div>
+      <div class="fld"><div class="fld-top"><span>Leg B holes</span><i class="qmark">?</i></div><b>2</b></div>
+      <div class="fld"><div class="fld-top"><span>Leg B hole Ø (in)</span><i class="qmark on">?</i></div><b>0.375</b></div>
+      <div class="fld"><div class="fld-top"><span>Leg B edge offset (in)</span><i class="qmark">?</i></div><b>1</b></div>
+    </div>
+    <div class="sum">L-Bracket: 4.00 × 4.00 × 2.00 in (wall 0.25 in)<br/>Leg A: 2× Ø0.38 in · Leg B: 2× Ø0.38 in · 1 body</div>
+    <div class="footer"><div class="btn">Save definition</div><div class="btn pri">Generate</div></div>
+  </div>
+
+  <div class="gbadge" style="left:820px;top:375px;">Leg A · 4.00 in · 2× Ø0.38 in</div>
+  <div class="gbadge b" style="left:625px;top:155px;">Leg B · 4.00 in · 2× Ø0.38 in</div>
+  <div class="tabs"><div class="tab">Sketch 1</div><div class="tab sel">Part 1</div><div class="tab" style="margin-left:auto;">Files ▾</div></div>
+</body>
+</html>
