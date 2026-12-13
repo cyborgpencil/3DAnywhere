@@ -4,7 +4,6 @@ import { useBackNavigation, type OpenMenuKind, type RenderGhostFlatBody } from '
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
 import { COMMAND_CATALOG } from './commandCatalog';
 import type { useDeviceUiSettings } from './deviceUiSettings';
-import { routeMoveStart } from './model/composeModelScreen';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
 import { useGhostFlatBodies } from './modeView/useModeView';
@@ -12,7 +11,6 @@ import type { AppRuntime } from './runtime';
 import type { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import {
   buildBlockedMovePromptProps,
-  buildRailAndMenuCallbacks,
   createBackActionExecutor,
   type useRuntimeSubscriptions,
   type useUiOverlayState,
@@ -30,10 +28,8 @@ import { buildSketchImageRenderables } from './images/imageProjection';
 import { getPreviewImageOverride, subscribeImagePreview } from './images/imageRegistry';
 import { getActivePlaneFrame } from './sketchProjection';
 import { useNumberPadControls, type CustomNumberPadBridge } from './useSketchNumberPad';
-import type { useSketchAuxTools } from './sketchAux';
 import type { useStep2Controller } from './useStep2Controller';
 import type { SketchToolHandlers } from './sketchControllerHelpers';
-import type { PartMeasureSession } from './measure/useMeasureElements';
 export { useRailChromeFor } from './useRailChromeFor';
 
 /** Closes the 3D gizmo or the Move card, whichever is open (true when one was open). */
@@ -195,48 +191,6 @@ export function desktopAssembleFields(
       modelUi.holeOpen ||
       modelUi.fillet.draft !== null,
   };
-}
-
-export function railCallbacksFor(
-  runtime: AppRuntime,
-  ui: ReturnType<typeof useUiOverlayState> & {
-    readonly pad: ReturnType<typeof useNumberPadControls>;
-    readonly handlers: SketchToolHandlers;
-    readonly aux: ReturnType<typeof useSketchAuxTools>;
-    readonly partMeasure: PartMeasureSession;
-  },
-  step2: ReturnType<typeof useStep2Controller>,
-  modelUi: ModelWorkspace,
-  move: MoveSession,
-  uiMode: 'sketch' | 'part',
-  clearToast?: () => void,
-) {
-  return buildRailAndMenuCallbacks({
-    runtime,
-    setOpenMenu: ui.setOpenMenu,
-    pad: ui.pad,
-    step2,
-    handlers: ui.handlers,
-    solids: modelUi.solids,
-    clearToast,
-    onMeasure: () => {
-      if (uiMode === 'part') {
-        ui.aux.cancel();
-        ui.partMeasure.start();
-      } else {
-        ui.partMeasure.cancel();
-        ui.aux.startMeasure();
-      }
-    },
-    onConstruct: ui.aux.startConstruct,
-    measureActive: uiMode === 'part' ? ui.partMeasure.armed : ui.aux.measureArmed,
-    measureTooltip: ui.partMeasure.tooltip,
-    constructActive: ui.aux.constructArmed,
-    onMove: () => {
-      routeMoveStart(modelUi, move);
-    },
-    moveActive: move.open || modelUi.moveGizmo.open,
-  });
 }
 
 export function faceRailArgs(sketchOnFace: ReturnType<typeof useSketchOnFace>) {

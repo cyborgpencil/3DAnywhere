@@ -216,6 +216,40 @@ describe('RightRail Select-pressed contract (R3) and Spline hook (R6)', () => {
     expect(toggle?.getAttribute('data-unit')).toBe('in');
     expect(toggle?.getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('renders right-rail Align button in Part mode with enabled and disabled states', () => {
+    const onAlign = vi.fn();
+    const elDisabled = mount(
+      <RightRail
+        {...baseRightProps}
+        uiMode="part"
+        onAlign={onAlign}
+        canAlign={false}
+        alignActive={false}
+      />,
+    );
+    const disabledBtn = queryByTestId(elDisabled, 'rail-align') as HTMLButtonElement | null;
+    expect(disabledBtn).not.toBeNull();
+    expect(disabledBtn?.disabled).toBe(true);
+
+    const elEnabled = mount(
+      <RightRail
+        {...baseRightProps}
+        uiMode="part"
+        onAlign={onAlign}
+        canAlign={true}
+        alignActive={true}
+      />,
+    );
+    const enabledBtn = queryByTestId(elEnabled, 'rail-align') as HTMLButtonElement | null;
+    expect(enabledBtn?.disabled).toBe(false);
+    expect(enabledBtn?.getAttribute('data-tooltip')).toContain('Align');
+    expect(enabledBtn?.getAttribute('aria-pressed')).toBe('true');
+    act(() => {
+      enabledBtn?.click();
+    });
+    expect(onAlign).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('RailFlyout and ModifyFlyout (R2)', () => {

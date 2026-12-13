@@ -21,7 +21,6 @@ import {
   deviceUiFields,
   moveEntityPreviewFor,
   numericKeysForTool,
-  railCallbacksFor,
   useRailChromeFor,
   useViewportModelFor,
   visibleToolLabelFor,
@@ -31,6 +30,7 @@ import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
 import { useSplitAndPatternFor } from './pattern/patternControllerHelpers';
 import { useModelWorkspace } from './model/useModelWorkspace';
 import { useWithEditContextScreenProps } from './model/useEditContextState';
+import { railCallbacksFor, withAlignLayer, withAlignModelUi } from './align/alignChrome';
 import { withMeasureLayer, withPartMeasureModelUi } from './measure/measureChrome';
 import { resolveRightSliderForController } from './rightSliderMapping';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
@@ -174,13 +174,10 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
     },
     railCallbacks,
   );
-  const measuredChrome = withMeasureLayer(
-    chrome,
-    runtime,
+  const measuredChrome = withAlignLayer(
+    withMeasureLayer(chrome, runtime, rt, ui.aux.measureView, ui.partMeasure, modelUi.solids),
     rt,
-    ui.aux.measureView,
-    ui.partMeasure,
-    modelUi.solids,
+    ui.partAlign,
   );
   return assembleBaseScreenForController(deps, vm, railCallbacks, measuredChrome);
 }
@@ -202,9 +199,12 @@ function composeScreenModelProps(
         canBridge: ws.modelUi.bridge.canOpen,
       }),
     },
-    withImageModelUi(
-      withPartMeasureModelUi(ws.modelUi, ui.partMeasure, ui.aux.measurePointTap),
-      ws.projectImages,
+    withAlignModelUi(
+      withImageModelUi(
+        withPartMeasureModelUi(ws.modelUi, ui.partMeasure, ui.aux.measurePointTap),
+        ws.projectImages,
+      ),
+      ui.partAlign,
     ),
     ui.pad,
     ui.setOpenMenu,

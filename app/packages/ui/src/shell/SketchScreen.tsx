@@ -28,6 +28,7 @@ function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
         showRight={
           !(props.outlinerOpen ?? false) &&
           !(props.uiMode === 'part' && Boolean(props.measureActive)) &&
+          !(props.uiMode === 'part' && Boolean(props.alignActive)) &&
           !(props.arrayActive ?? false) &&
           props.openMenu !== 'show' &&
           props.openMenu !== 'settings' &&
@@ -107,8 +108,28 @@ function hasToolPanelOpen(props: SketchScreenProps): boolean {
     Boolean(props.combineRegionsOpen) ||
     Boolean(props.traceOpen) ||
     Boolean(props.constructActive) ||
+    Boolean(props.alignActive) ||
     Boolean(props.toolPanelOpen)
   );
+}
+
+function rightRailExtraProps(props: SketchScreenProps) {
+  return {
+    onMeasure: props.onMeasure,
+    measureActive: props.measureActive,
+    measureTooltip: props.measureTooltip,
+    onAlign: props.onAlign,
+    alignActive: props.alignActive,
+    canAlign: props.canAlign,
+    alignTooltip: props.alignTooltip,
+    onMove: props.moveUi?.onMove,
+    moveActive: props.moveUi?.open,
+    canMove: props.moveUi?.canMove,
+    onArray: props.onArray,
+    arrayActive: props.arrayActive,
+    onSpline: props.onSpline,
+    splineActive: props.splineActive,
+  };
 }
 
 function SketchScreenRails(props: SketchScreenProps): ReactElement {
@@ -169,16 +190,7 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onUndo={props.onUndo}
         onRedo={props.onRedo}
         onToggleSettingsMenu={props.onToggleSettingsMenu}
-        onMeasure={props.onMeasure}
-        measureActive={props.measureActive}
-        measureTooltip={props.measureTooltip}
-        onMove={props.moveUi?.onMove}
-        moveActive={props.moveUi?.open}
-        canMove={props.moveUi?.canMove}
-        onArray={props.onArray}
-        arrayActive={props.arrayActive}
-        onSpline={props.onSpline}
-        splineActive={props.splineActive}
+        {...rightRailExtraProps(props)}
         selectToolKind={props.selectToolKind}
         selectModifierOp={props.selectModifierOp}
         onChangeSelectToolKind={props.onChangeSelectToolKind}

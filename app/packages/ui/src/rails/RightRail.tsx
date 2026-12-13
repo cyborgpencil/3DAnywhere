@@ -35,6 +35,10 @@ export type RightRailProps = {
   readonly onSpline?: (() => void) | undefined;
   readonly onArray?: (() => void) | undefined;
   readonly arrayActive?: boolean | undefined;
+  readonly onAlign?: (() => void) | undefined;
+  readonly alignActive?: boolean | undefined;
+  readonly canAlign?: boolean | undefined;
+  readonly alignTooltip?: string | undefined;
   readonly splineActive?: boolean | undefined;
   readonly selectToolKind?: SelectToolKind | undefined;
   readonly selectModifierOp?: SelectModifierOp | undefined;
@@ -44,6 +48,28 @@ export type RightRailProps = {
   readonly onToggleUnits?: (() => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
+
+function RightRailAlignButton(props: RightRailProps): ReactElement | null {
+  if (!props.onAlign) return null;
+  return (
+    <RailButton
+      testId="rail-align"
+      icon="align"
+      label="Align"
+      tooltip={
+        props.alignTooltip ??
+        (props.canAlign
+          ? 'Align bodies, faces, edges, or vertices'
+          : 'Align: create at least 2 bodies first')
+      }
+      active={props.alignActive}
+      ariaPressed={props.alignActive}
+      disabled={!props.canAlign}
+      onClick={props.onAlign}
+      onButtonHint={props.onButtonHint}
+    />
+  );
+}
 
 function RightRailTransformButtons(props: RightRailProps): ReactElement {
   return (
@@ -97,6 +123,7 @@ function RightRailTransformButtons(props: RightRailProps): ReactElement {
           onButtonHint={props.onButtonHint}
         />
       ) : null}
+      <RightRailAlignButton {...props} />
       <RailButton
         testId="rail-measure"
         icon="measure"

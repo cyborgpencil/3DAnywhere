@@ -23,7 +23,7 @@ import type { useArraySession } from './array/useArraySession';
 import type { AppRuntime } from './runtime';
 import type { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import type { useRuntimeSubscriptions, useToastNotifier } from './sketchControllerHelpers';
-import type { railCallbacksFor } from './sketchControllerWiring';
+import type { railCallbacksFor } from './align/alignChrome';
 import { faceRailArgs } from './sketchControllerWiring';
 import { createSketchOnPlaneNode } from './sketchViewCubeHandlers';
 import { useRailAndViewChrome } from './useRailAndViewChrome';

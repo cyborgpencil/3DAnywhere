@@ -13,6 +13,7 @@ import type { ParamAddonSession } from './paramAddon/useParamAddonSession';
 import type { ProjectFilesWorkspace } from './files/useProjectFiles';
 import type { MachineExportSession } from './machine/useMachineExport';
 import { overlayActionArgs } from './overlayActionArgs';
+import { usePartAlignForController } from './align/alignChrome';
 import { usePartMeasureForController } from './measure/measureChrome';
 import { useSketchAuxTools } from './sketchAux';
 import type { useRuntimeSubscriptions } from './sketchControllerHelpers';
@@ -83,6 +84,18 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
     patternOpen: deps.pattern.open,
     onClearPointMeasure: aux.cancel,
   });
+  const partAlign = usePartAlignForController({
+    runtime: deps.runtime,
+    modelUi: deps.modelUi,
+    uiMode: deps.uiMode,
+    splitOpen: deps.split.open,
+    patternOpen: deps.pattern.open,
+    onBeforeOpen: () => {
+      aux.cancel();
+      partMeasure.cancel();
+    },
+    showToast: deps.showToast,
+  });
   useRuntimeActionHooks(
     overlayActionArgs({
       ...deps,
@@ -92,6 +105,7 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
       blockedPromptOpen,
       aux,
       partMeasure,
+      partAlign,
       machineExportOpen: deps.machineExport.open,
       onOpenMachineExport: deps.machineExport.openExportMachine,
       onCloseMachineExport: deps.machineExport.closeExportMachine,
@@ -119,5 +133,5 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
       },
     }),
   );
-  return { ...uiState, pad, handlers, backNav, aux, partMeasure };
+  return { ...uiState, pad, handlers, backNav, aux, partMeasure, partAlign };
 }

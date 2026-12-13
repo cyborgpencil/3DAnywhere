@@ -1,0 +1,215 @@
+import { createElement, Fragment, useEffect, type ReactNode } from 'react';
+import type { CameraState, ProjectDocument } from '@3da/core';
+import type { ModelWorkspace } from '../model/useModelWorkspace';
+import { routeMoveStart } from '../move/moveWiring';
+import type { MoveSession } from '../move/useMoveSession';
+import type { PartMeasureSession } from '../measure/useMeasureElements';
+import type { AppRuntime } from '../runtime';
+import type { useSketchAuxTools } from '../sketchAux';
+import {
+  buildRailAndMenuCallbacks,
+  type SketchToolHandlers,
+  type useUiOverlayState,
+} from '../sketchControllerHelpers';
+import type { useNumberPadControls } from '../useSketchNumberPad';
+import type { useStep2Controller } from '../useStep2Controller';
+import { getLoadedWorldView } from '../world/worldViewLoader';
+import { useAlignSession, type AlignSession } from './useAlignSession';
+
+export type { AlignSession } from './useAlignSession';
+
+/** Hooks Part-mode Align and auto-cancels when any other Part dialog opens. */
+export function usePartAlignForController(deps: {
+  readonly runtime: AppRuntime;
+  readonly modelUi: ModelWorkspace;
+  readonly uiMode: 'sketch' | 'part';
+  readonly splitOpen: boolean;
+  readonly patternOpen?: boolean | undefined;
+  readonly onBeforeOpen: () => void;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+}): AlignSession {
+  const align = useAlignSession(
+    deps.runtime,
+    deps.modelUi,
+    deps.uiMode,
+    deps.onBeforeOpen,
+    deps.showToast,
+  );
+  const { modelUi, splitOpen, patternOpen } = deps;
+  const anyOtherDialogOpen =
+    modelUi.extrudeOpen ||
+    modelUi.revolveOpen ||
+    modelUi.booleanSession.open ||
+    modelUi.moveGizmo.open ||
+    splitOpen ||
+    Boolean(patternOpen) ||
+    modelUi.holeOpen ||
+    modelUi.fillet.draft !== null;
+  const { cancel } = align;
+  useEffect(() => {
+    if (anyOtherDialogOpen) cancel();
+  }, [anyOtherDialogOpen, cancel]);
+  return align;
+}
+
+/** Adds the lazy Align guide overlay (`align-guide-overlay`) and Align panel (`align-panel`). */
+export function withAlignLayer<
+  T extends { readonly canvasUnderlay: ReactNode; readonly viewChrome?: ReactNode },
+>(
+  chrome: T,
+  rt: {
+    readonly doc: ProjectDocument;
+    readonly camera: CameraState;
+    readonly viewport: { readonly width: number; readonly height: number };
+  },
+  align?: AlignSession,
+): T {
+  if (!align || !align.open || !align.module) return chrome;
+  const mod = align.module;
+  const worldView = getLoadedWorldView();
+  const projectPoint = (pt: { readonly x: number; readonly y: number; readonly z: number }) =>
+    worldView
+      ? worldView.projectWorldToScreen(pt, rt.camera, rt.viewport)
+      : { x: 0, y: 0, visible: false };
+  return {
+    ...chrome,
+    canvasUnderlay: createElement(
+      Fragment,
+      null,
+      chrome.canvasUnderlay,
+      createElement(mod.AlignOverlayLayer, {
+        key: 'align-guide',
+        open: align.open,
+        result: align.result,
+        viewport: rt.viewport,
+        displayUnit: rt.doc.units.displayUnit,
+        projectPoint,
+      }),
+    ),
+    viewChrome: createElement(
+      Fragment,
+      null,
+      chrome.viewChrome,
+      createElement(mod.AlignPanel, {
+        key: 'align-panel',
+        open: align.open,
+        pickingSlot: align.pickingSlot,
+        fromRef: align.fromRef,
+        toRef: align.toRef,
+        extraMovingCount: align.extraMovingCount,
+        mode: align.mode,
+        options: align.options,
+        result: align.result,
+        sameBodyHint: align.sameBodyHint,
+        displayUnit: rt.doc.units.displayUnit,
+        onSelectSlot: align.selectSlot,
+        onUpdateOptions: align.updateOptions,
+        onApply: align.apply,
+        onCancel: align.cancel,
+      }),
+    ),
+  };
+}
+
+/** Builds right-rail Align callbacks for `railCallbacksFor`. */
+export function buildAlignRailCallbacks(
+  partAlign:
+    | {
+        readonly open: boolean;
+        readonly canOpen: boolean;
+        readonly tooltip: string;
+        readonly start: () => void;
+      }
+    | undefined,
+  uiMode: 'sketch' | 'part',
+  onBeforeOpen: () => void,
+) {
+  return {
+    onAlign:
+      uiMode === 'part' && partAlign
+        ? () => {
+            onBeforeOpen();
+            partAlign.start();
+          }
+        : undefined,
+    alignActive: uiMode === 'part' && Boolean(partAlign?.open),
+    canAlign: uiMode === 'part' && Boolean(partAlign?.canOpen),
+    alignTooltip: partAlign?.tooltip,
+  };
+}
+
+/** Assembles right-rail and top-level menu callbacks, including Part Measure and Align. */
+export function railCallbacksFor(
+  runtime: AppRuntime,
+  ui: ReturnType<typeof useUiOverlayState> & {
+    readonly pad: ReturnType<typeof useNumberPadControls>;
+    readonly handlers: SketchToolHandlers;
+    readonly aux: ReturnType<typeof useSketchAuxTools>;
+    readonly partMeasure: PartMeasureSession;
+    readonly partAlign?: {
+      readonly open: boolean;
+      readonly canOpen: boolean;
+      readonly tooltip: string;
+      readonly start: () => void;
+      readonly cancel: () => boolean;
+    };
+  },
+  step2: ReturnType<typeof useStep2Controller>,
+  modelUi: ModelWorkspace,
+  move: MoveSession,
+  uiMode: 'sketch' | 'part',
+  clearToast?: () => void,
+) {
+  const onBeforeAlign = () => {
+    ui.aux.cancel();
+    ui.partMeasure.cancel();
+  };
+  return buildRailAndMenuCallbacks({
+    runtime,
+    setOpenMenu: ui.setOpenMenu,
+    pad: ui.pad,
+    step2,
+    handlers: ui.handlers,
+    solids: modelUi.solids,
+    clearToast,
+    onMeasure: () => {
+      ui.partAlign?.cancel();
+      if (uiMode === 'part') {
+        ui.aux.cancel();
+        ui.partMeasure.start();
+      } else {
+        ui.partMeasure.cancel();
+        ui.aux.startMeasure();
+      }
+    },
+    onConstruct: ui.aux.startConstruct,
+    measureActive: uiMode === 'part' ? ui.partMeasure.armed : ui.aux.measureArmed,
+    measureTooltip: ui.partMeasure.tooltip,
+    ...buildAlignRailCallbacks(ui.partAlign, uiMode, onBeforeAlign),
+    constructActive: ui.aux.constructArmed,
+    onMove: () => {
+      routeMoveStart(modelUi, move);
+    },
+    moveActive: move.open || modelUi.moveGizmo.open,
+  });
+}
+
+/** Injects Align hover/pick handlers into `modelUi.renderSelectLayer` and highlights hovered entity. */
+export function withAlignModelUi(modelUi: ModelWorkspace, align: AlignSession): ModelWorkspace {
+  if (!align.open) return modelUi;
+  return {
+    ...modelUi,
+    hoveredSolids: align.hoveredRef ? [align.hoveredRef] : [],
+    selectionBar: null,
+    selectionBarVisible: false,
+    renderSelectLayer: (options) =>
+      modelUi.renderSelectLayer({
+        ...options,
+        alignActive: true,
+        onAlignHover: align.onHoverHit,
+        onAlignPick: (hit) => {
+          align.onPickHit(hit);
+        },
+      }),
+  };
+}

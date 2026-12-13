@@ -104,7 +104,7 @@ export function addToolPreviewSolids(
     const outer = new Group();
     outer.position.set(pivot.x + off.x, pivot.y + off.y, pivot.z + off.z);
     outer.rotation.copy(
-      new Euler((rot.x * Math.PI) / 180, (rot.y * Math.PI) / 180, (rot.z * Math.PI) / 180, 'XYZ'),
+      new Euler((rot.x * Math.PI) / 180, (rot.y * Math.PI) / 180, (rot.z * Math.PI) / 180, 'ZYX'),
     );
     const container = new Group();
     container.position.set(-pivot.x, -pivot.y, -pivot.z);

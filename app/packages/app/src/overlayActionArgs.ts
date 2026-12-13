@@ -25,6 +25,7 @@ import {
 } from './sketchControllerHelpers';
 import type { useSketchAuxTools } from './sketchAux';
 import type { PartMeasureSession } from './measure/useMeasureElements';
+import type { AlignSession } from './align/alignChrome';
 import type { useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
 
@@ -190,8 +191,51 @@ function addonOverlayCommandProps(input: OverlayActionInput) {
   };
 }
 
+function auxOverlayCommandProps(input: OverlayActionInput, desktop: DesktopEditContext) {
+  const { uiState, aux, move } = input;
+  return {
+    onMeasure: () => {
+      input.partAlign?.cancel();
+      if (input.isPartMode) {
+        aux.cancel();
+        input.partMeasure?.start();
+      } else {
+        input.partMeasure?.cancel();
+        aux.startMeasure();
+      }
+    },
+    onAlign: () => {
+      if (input.isPartMode) {
+        aux.cancel();
+        input.partMeasure?.cancel();
+        input.partAlign?.start();
+      }
+    },
+    onConstruct: aux.startConstruct,
+    onSketchOnFace: input.onSketchOnFace,
+    onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
+      runDesktopAction(desktop, action),
+    onAuxTap: (event: ToolEvent) =>
+      (input.onChangePlaneTap?.(event) ?? false) ||
+      aux.onTap(event) ||
+      move.onTap(event) ||
+      (uiState.openMenu === 'none' && (input.trace?.onTap(event) ?? false)) ||
+      (uiState.openMenu === 'none' && (input.artwork?.onTap(event) ?? false)) ||
+      (uiState.openMenu === 'none' &&
+        !input.isPartMode &&
+        event.kind === 'tap' &&
+        (input.projectImages?.onCanvasTap(event.position) ?? false)),
+    onCancelAux: () => {
+      const cancelledAlign = input.partAlign?.cancel() ?? false;
+      const cancelledPart = input.partMeasure?.escape() ?? false;
+      const cancelledAux = aux.cancel();
+      return cancelledAlign || cancelledPart || cancelledAux;
+    },
+  };
+}
+
 function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditContext) {
-  const { modelUi, outliner, uiState, pad, step2, aux, move, split, pattern, solidTools } = input;
+  const { modelUi, outliner, uiState, pad, step2, move, split, pattern, solidTools } = input;
   const clearTransient = () => {
     pad.clearPad();
     move.cancel();
@@ -232,34 +276,7 @@ function overlayCommandHandlers(input: OverlayActionInput, desktop: DesktopEditC
     onCloseMachineExport: input.onCloseMachineExport,
     ...addonOverlayCommandProps(input),
     ...imageOverlayCommandProps(input),
-    onMeasure: () => {
-      if (input.isPartMode) {
-        aux.cancel();
-        input.partMeasure?.start();
-      } else {
-        input.partMeasure?.cancel();
-        aux.startMeasure();
-      }
-    },
-    onConstruct: aux.startConstruct,
-    onSketchOnFace: input.onSketchOnFace,
-    onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
-      runDesktopAction(desktop, action),
-    onAuxTap: (event: ToolEvent) =>
-      (input.onChangePlaneTap?.(event) ?? false) ||
-      aux.onTap(event) ||
-      move.onTap(event) ||
-      (uiState.openMenu === 'none' && (input.trace?.onTap(event) ?? false)) ||
-      (uiState.openMenu === 'none' && (input.artwork?.onTap(event) ?? false)) ||
-      (uiState.openMenu === 'none' &&
-        !input.isPartMode &&
-        event.kind === 'tap' &&
-        (input.projectImages?.onCanvasTap(event.position) ?? false)),
-    onCancelAux: () => {
-      const cancelledPart = input.partMeasure?.escape() ?? false;
-      const cancelledAux = aux.cancel();
-      return cancelledPart || cancelledAux;
-    },
+    ...auxOverlayCommandProps(input, desktop),
   };
 }
 
@@ -292,6 +309,7 @@ type OverlayActionInput = {
   readonly blockedPromptOpen: boolean;
   readonly aux: ReturnType<typeof useSketchAuxTools>;
   readonly partMeasure?: PartMeasureSession | undefined;
+  readonly partAlign?: AlignSession | undefined;
   readonly isPartMode?: boolean | undefined;
   readonly move: MoveSession;
   readonly split: SplitSession;

@@ -167,3 +167,24 @@ export function pickMeasureElementAt(
     filters: { body: false, edge: true, face: true, xray: args.xray },
   });
 }
+
+/** Picks a solid vertex, edge, face, or body under the pointer for the Alignment tool. */
+export function pickAlignElementAt(
+  worldView: Pick<WorldViewModule, 'pickWorldSolid'>,
+  args: Omit<PickSolidElementArgs, 'filters'> & { readonly xray?: boolean | undefined },
+): ModelSelectionRef | null {
+  return worldView.pickWorldSolid({
+    camera: args.camera,
+    viewport: args.viewport,
+    pointerPx: args.point,
+    solids: args.solids,
+    filters: {
+      body: true,
+      face: true,
+      edge: true,
+      vertex: true,
+      xray: args.xray,
+      tolerancePx: args.tolerancePx,
+    },
+  });
+}

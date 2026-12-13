@@ -1,5 +1,13 @@
-import { Group, LineSegments, Mesh, MeshBasicMaterial, type LineBasicMaterial } from 'three';
+import {
+  Group,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  Vector3,
+  type LineBasicMaterial,
+} from 'three';
 import { describe, expect, it } from 'vitest';
+import { transformPointEulerDeg } from '@3da/core';
 import {
   addToolPreviewSolids,
   TOOL_PREVIEW_EDGE_OPACITY,
@@ -80,6 +88,30 @@ describe('addToolPreviewSolids', () => {
     expect(mesh.position).toMatchObject({ x: 20, y: -5, z: 3 });
     expect(edges.position).toMatchObject({ x: 20, y: -5, z: 3 });
     expect(mesh.geometry.getAttribute('position').array[0]).toBe(0);
+  });
+
+  it('applies multi-axis rotationDeg around pivotMm before offsetMm matching @3da/core XYZ->ZYX order', () => {
+    const group = new Group();
+    const pivotMm = { x: 5, y: 5, z: 5 };
+    const rotationDeg = { x: 25, y: -40, z: 65 };
+    const offsetMm = { x: 12, y: -8, z: 4 };
+    addToolPreviewSolids(group, {
+      meshes: [BOX_MESH],
+      tone: 'add',
+      pivotMm,
+      rotationDeg,
+      offsetMm,
+    });
+    expect(group.children).toHaveLength(1);
+    const outer = group.children[0] as Group;
+    const inner = outer.children[0] as Group;
+    const fill = inner.children[0] as Mesh;
+    fill.updateWorldMatrix(true, false);
+    const pt = new Vector3(10, 0, 10).applyMatrix4(fill.matrixWorld);
+    const expected = transformPointEulerDeg({ x: 10, y: 0, z: 10 }, pivotMm, rotationDeg, offsetMm);
+    expect(pt.x).toBeCloseTo(expected.x, 4);
+    expect(pt.y).toBeCloseTo(expected.y, 4);
+    expect(pt.z).toBeCloseTo(expected.z, 4);
   });
 });
 

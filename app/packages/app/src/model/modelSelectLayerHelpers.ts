@@ -1,4 +1,4 @@
-import type { NodeId } from '@3da/core';
+import type { CameraState, NodeId } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   ExtrudeSelectionFilterKind,
@@ -12,6 +12,8 @@ import type { BooleanSession } from '../boolean/useBooleanSession';
 import { handleExtrudeBodyFilterPick } from './extrudeSelectionHelpers';
 import { BODY_ONLY_FILTERS, EDGE_ONLY_FILTERS, FACE_ONLY_FILTERS } from './modelPartActions';
 import type { GhostPickBinding } from './ghostPick';
+import { pickAlignElementAt, pickMeasureElementAt } from './pickFaceAdapter';
+import type { WorldViewModule } from '../world/worldViewLoader';
 
 export type SelectLayerOptions = {
   readonly allowBodyDoubleClick?: boolean | undefined;
@@ -35,6 +37,9 @@ export type SelectLayerOptions = {
         mode?: ModelSelectMode,
       ) => void)
     | undefined;
+  readonly alignActive?: boolean | undefined;
+  readonly onAlignHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onAlignPick?: ((hit: ModelSelectionRef | null) => void) | undefined;
   /** Active Split Face / Body pick mode while the Split panel is open. */
   readonly splitPick?:
     | {
@@ -145,4 +150,105 @@ export function dispatchSelectLayerHits(args: {
     return;
   }
   setSelectedSolids((current) => applySolidHits(current, hits, mode, fromBox));
+}
+
+export type AlignMeasureChromePickProps = {
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly solids: readonly WorldSolidMesh[];
+  readonly filters: SelectionFilterState;
+  readonly isTouch?: (() => boolean) | undefined;
+  readonly touchTolerancePx?: number | undefined;
+  readonly pick?: GhostPickBinding | undefined;
+  readonly onHoverHit?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly measureActive?: boolean | undefined;
+  readonly onMeasureHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onMeasurePick?:
+    | ((
+        hit: ModelSelectionRef | null,
+        point: { readonly x: number; readonly y: number },
+        mode?: ModelSelectMode,
+      ) => void)
+    | undefined;
+  readonly alignActive?: boolean | undefined;
+  readonly onAlignHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onAlignPick?: ((hit: ModelSelectionRef | null) => void) | undefined;
+};
+
+/** Handles Measure/Align hover hit-testing cleanly before default selection resolution. */
+export function handleAlignOrMeasureHover(
+  mod: WorldViewModule,
+  props: AlignMeasureChromePickProps,
+  point: { readonly x: number; readonly y: number },
+): boolean {
+  const clearHover = () => {
+    props.onHoverHit?.(null);
+    props.pick?.store.setHoverSketch(null);
+    props.pick?.store.setChip(null);
+  };
+  if (props.measureActive) {
+    props.onMeasureHover?.(
+      pickMeasureElementAt(mod, {
+        camera: props.camera,
+        viewport: props.viewport,
+        point,
+        solids: props.solids,
+        xray: props.filters.xray,
+      }),
+    );
+    clearHover();
+    return true;
+  }
+  if (props.alignActive) {
+    props.onAlignHover?.(
+      pickAlignElementAt(mod, {
+        camera: props.camera,
+        viewport: props.viewport,
+        point,
+        solids: props.solids,
+        xray: props.filters.xray,
+        tolerancePx: props.isTouch?.() ? props.touchTolerancePx : undefined,
+      }),
+    );
+    clearHover();
+    return true;
+  }
+  return false;
+}
+
+/** Handles Measure/Align tap hit-testing cleanly before default selection resolution. */
+export function handleAlignOrMeasureTap(
+  mod: WorldViewModule,
+  props: AlignMeasureChromePickProps,
+  point: { readonly x: number; readonly y: number },
+  mode: ModelSelectMode,
+): boolean {
+  if (props.measureActive && props.onMeasurePick) {
+    props.onMeasurePick(
+      pickMeasureElementAt(mod, {
+        camera: props.camera,
+        viewport: props.viewport,
+        point,
+        solids: props.solids,
+        xray: props.filters.xray,
+      }),
+      point,
+      mode,
+    );
+    return true;
+  }
+  if (props.alignActive && props.onAlignPick) {
+    props.onAlignPick(
+      pickAlignElementAt(mod, {
+        camera: props.camera,
+        viewport: props.viewport,
+        point,
+        solids: props.solids,
+        xray: props.filters.xray,
+        tolerancePx: props.isTouch?.() ? props.touchTolerancePx : undefined,
+      }),
+    );
+    return true;
+  }
+  return false;
 }

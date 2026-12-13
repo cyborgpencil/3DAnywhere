@@ -1,0 +1,250 @@
+.align-panel {
+  position: fixed;
+  left: 84px;
+  bottom: 54px;
+  width: 282px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(34, 38, 43, 0.96);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  color: #e9eef2;
+  font-size: 12px;
+  z-index: 36;
+  pointer-events: auto;
+}
+
+.align-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.align-hd-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f3f6f8;
+}
+
+.align-hd-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.align-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #0d1f20;
+  background: #2ec4c6;
+  border-radius: 99px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.align-slots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+.align-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #1b1e21;
+  color: #e9eef2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.align-slot--pick {
+  border-color: #2ec4c6;
+  box-shadow: 0 0 0 1px rgba(46, 196, 198, 0.45);
+  background: rgba(46, 196, 198, 0.12);
+}
+
+.align-slot-kicker {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #9ba5af;
+}
+
+.align-slot-value {
+  width: 100%;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.align-hint {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 209, 102, 0.5);
+  background: rgba(255, 209, 102, 0.14);
+  color: #ffe39e;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.align-seg {
+  display: flex;
+  gap: 5px;
+}
+
+.align-chip {
+  flex: 1;
+  min-height: 30px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #1b1e21;
+  color: #b4bec8;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.align-chip--on {
+  border-color: #2ec4c6;
+  background: rgba(46, 196, 198, 0.18);
+  color: #2ec4c6;
+  font-weight: 700;
+}
+
+.align-ctrl-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.align-ax-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.align-ax-label {
+  width: 16px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9ba5af;
+  text-align: center;
+}
+
+.align-offset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #141619;
+}
+
+.align-offset-label {
+  font-size: 11.5px;
+  color: #b4bec8;
+  white-space: nowrap;
+}
+
+.align-offset-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: #f3f6f8;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+  outline: none;
+}
+
+.align-offset-unit {
+  font-size: 11px;
+  font-weight: 700;
+  color: #2ec4c6;
+}
+
+.align-summary {
+  font-size: 11px;
+  color: #9ba5af;
+  line-height: 1.3;
+}
+
+.align-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.align-btn {
+  flex: 1;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #2f3439;
+  color: #f3f6f8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.align-btn--apply {
+  background: #0f7a7c;
+  border-color: #0f7a7c;
+  color: #ffffff;
+}
+
+.align-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.align-btn:focus-visible,
+.align-slot:focus-visible,
+.align-chip:focus-visible {
+  outline: 2px solid #2ec4c6;
+  outline-offset: 1px;
+}
+
+@media (max-width: 999px), (pointer: coarse) {
+  .align-panel {
+    width: min(276px, calc(50vw - var(--popup-left, 86px) - 8px));
+    left: 84px;
+    bottom: 62px;
+  }
+
+  .align-slot,
+  .align-chip,
+  .align-offset-row,
+  .align-btn,
+  .align-panel .opt-help-btn {
+    min-height: 44px;
+  }
+
+  .align-panel .opt-help-btn {
+    min-width: 44px;
+  }
+}

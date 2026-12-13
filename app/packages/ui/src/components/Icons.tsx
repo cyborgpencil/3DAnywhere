@@ -30,6 +30,7 @@ export type UiIconName =
   | 'features'
   | 'select'
   | 'move'
+  | 'align'
   | 'rotate'
   | 'scale'
   | 'measure'
@@ -110,6 +111,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   features: 'M4 6h16M4 12h16M4 18h10',
   select: 'M5 3l12 8-5 1 3 6-2 1-3-6-4 3z',
   move: 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M21 12l-3-3M21 12l-3 3',
+  align: 'M4 5v14M7.5 7h12.5v4H7.5zM7.5 13h8.5v4H7.5z',
   rotate: 'M20 12a8 8 0 1 1-3-6.2M20 4v5h-5',
   scale: 'M3 11h10v10H3zM13 11l8-8M15 3h6v6',
   measure: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',

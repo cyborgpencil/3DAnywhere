@@ -245,6 +245,10 @@ export type SketchScreenProps = Omit<
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
   readonly measureTooltip?: string | undefined;
+  readonly onAlign?: (() => void) | undefined;
+  readonly alignActive?: boolean | undefined;
+  readonly canAlign?: boolean | undefined;
+  readonly alignTooltip?: string | undefined;
   readonly onSpline?: (() => void) | undefined;
   /** Right-rail Array (sketch geometry copies, or the Linear pattern on a body). */
   readonly onArray?: (() => void) | undefined;

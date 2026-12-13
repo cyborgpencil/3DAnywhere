@@ -41,7 +41,8 @@ import {
 import { ExtrudeRegionsOverlay } from './ExtrudeRegionsOverlay';
 import type { SelectLayerOptions } from './modelSelectLayerHelpers';
 import { pickFilletEdgeAt, type EdgePickResult } from './pickEdgeAdapter';
-import { pickBodyFeatureIdAt, pickMeasureElementAt, pickSolidElementAt } from './pickFaceAdapter';
+import { handleAlignOrMeasureHover, handleAlignOrMeasureTap } from './modelSelectLayerHelpers';
+import { pickBodyFeatureIdAt, pickSolidElementAt } from './pickFaceAdapter';
 import type { BodyMeshView } from './rebuildController';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 
@@ -123,6 +124,9 @@ type ModelSelectChromeProps = {
         mode?: ModelSelectMode,
       ) => void)
     | undefined;
+  readonly alignActive?: boolean | undefined;
+  readonly onAlignHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onAlignPick?: ((hit: ModelSelectionRef | null) => void) | undefined;
   readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
 };
 
@@ -197,21 +201,7 @@ function handleHoverPick(
     props.onHoverHit?.(edgeResultToRef(result));
     return;
   }
-  if (props.measureActive) {
-    props.onMeasureHover?.(
-      pickMeasureElementAt(mod, {
-        camera: props.camera,
-        viewport: props.viewport,
-        point,
-        solids: props.solids,
-        xray: props.filters.xray,
-      }),
-    );
-    props.onHoverHit?.(null);
-    props.pick?.store.setHoverSketch(null);
-    props.pick?.store.setChip(null);
-    return;
-  }
+  if (handleAlignOrMeasureHover(mod, props, point)) return;
   const resolved = resolvePick(mod, props, point);
   props.onHoverHit?.(resolved.solid);
   const pick = props.pick;
@@ -233,20 +223,7 @@ function handleTapPick(
       props.onFilletPickEdge(pickFilletWithMod(mod, props, point), mode);
       return;
     }
-    if (props.measureActive && props.onMeasurePick) {
-      props.onMeasurePick(
-        pickMeasureElementAt(mod, {
-          camera: props.camera,
-          viewport: props.viewport,
-          point,
-          solids: props.solids,
-          xray: props.filters.xray,
-        }),
-        point,
-        mode,
-      );
-      return;
-    }
+    if (handleAlignOrMeasureTap(mod, props, point, mode)) return;
     const resolved = resolvePick(mod, props, point);
     const pick = props.pick;
     if (pick && resolved.ghostSketchId !== null) {
