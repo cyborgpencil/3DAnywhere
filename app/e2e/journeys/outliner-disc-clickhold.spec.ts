@@ -200,13 +200,19 @@ async function runJourney(
 
   const [discPt] = await bodyScreenPoints(page, harness);
   if (!discPt) throw new Error('Expected projected disc screen point');
+  const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
+  if (!canvasBox) throw new Error('Expected canvas bounding box');
+  const emptyPt = {
+    x: Math.round(canvasBox.x + canvasBox.width * 0.25),
+    y: Math.round(canvasBox.y + 160),
+  };
 
   await page.getByTestId('select-mode-body').click();
   await expect(page.getByTestId('select-mode-body')).toHaveAttribute('aria-checked', 'true');
   if (isTouch) {
-    await page.touchscreen.tap(24, 140);
+    await page.touchscreen.tap(emptyPt.x, emptyPt.y);
   } else {
-    await page.mouse.click(24, 140);
+    await page.mouse.click(emptyPt.x, emptyPt.y);
   }
   await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-selected-count', '0');
 
@@ -218,10 +224,14 @@ async function runJourney(
     isTouch ? 'app-04-body-clickhold-inner.png' : 'app-02-body-clickhold-desktop.png',
   );
 
-  // Switching to Auto while a whole body is already selected must keep the whole body on hold.
+  // Switching to Auto intentionally clears selection, so re-select the whole body via Outliner
+  // and verify click-and-hold in Auto mode still preserves the whole body.
   await page.keyboard.press('Escape');
   await page.getByTestId('select-mode-auto').click();
+  await page.getByTestId('rail-pull-right').click();
+  await page.getByTestId(`outliner-name-${discBodyId}`).click();
   await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-selected-kind', 'body');
+  await page.getByTestId('outliner-close').click();
   await holdBodyAndExpectContext(page, discPt.x, discPt.y, isTouch);
   await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-selected-kind', 'body');
 }

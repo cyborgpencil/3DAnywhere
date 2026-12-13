@@ -136,4 +136,20 @@ describe('ModelSelectLayer hover', () => {
       vi.useRealTimers();
     }
   });
+
+  it('calls onTap when pointerdown and pointerup arrive synchronously before re-render', () => {
+    const onTap = vi.fn();
+    const layer = mount({ onTap, isTouch: () => true });
+    const makeEvent = (type: string): MouseEvent => {
+      const ev = new MouseEvent(type, { bubbles: true, button: 0, clientX: 80, clientY: 90 });
+      Object.defineProperty(ev, 'pointerId', { value: 9 });
+      return ev;
+    };
+    act(() => {
+      layer.dispatchEvent(makeEvent('pointerdown'));
+      layer.dispatchEvent(makeEvent('pointerup'));
+    });
+    expect(onTap).toHaveBeenCalledOnce();
+    expect(onTap).toHaveBeenCalledWith({ x: 80, y: 90 }, 'replace');
+  });
 });

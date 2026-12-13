@@ -202,6 +202,7 @@ type LayerDragState = {
   readonly toolKind: SelectToolKind;
   readonly paintRadius: number;
   readonly activePointerIdRef: { current: number | null };
+  readonly startRef: { current: OverlayPointPx | null };
   readonly hold: ReturnType<typeof useHoldHover>;
   readonly longPress: ReturnType<typeof useSelectLayerLongPress>;
   readonly start: OverlayPointPx | null;
@@ -229,10 +230,11 @@ type LayerDragState = {
 };
 
 function buildMoveHandler(s: LayerDragState) {
-  const { props, toolKind, paintRadius, activePointerIdRef, hold, longPress, start } = s;
+  const { props, toolKind, paintRadius, activePointerIdRef, startRef, hold, longPress } = s;
   return (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (longPress.isConsumed(event.pointerId)) return;
     const now = localPoint(event);
+    const start = startRef.current;
     if (toolKind === 'paint' && start === null) {
       s.setHoverBrush({ centerX: now.x, centerY: now.y, radiusPx: paintRadius });
     }
@@ -274,7 +276,8 @@ function buildMoveHandler(s: LayerDragState) {
 }
 
 function buildLayerHandlers(s: LayerDragState) {
-  const { props, toolKind, paintRadius, activePointerIdRef, hold, longPress, start, clearDrag } = s;
+  const { props, toolKind, paintRadius, activePointerIdRef, startRef, hold, longPress, clearDrag } =
+    s;
   return {
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>): void => {
       if (event.button !== 0 || props.suppressed) return;
@@ -285,6 +288,7 @@ function buildLayerHandlers(s: LayerDragState) {
       }
       const point = localPoint(event);
       activePointerIdRef.current = event.pointerId;
+      startRef.current = point;
       s.setStart(point);
       s.setBox(null);
       s.setCircle(null);
@@ -311,7 +315,7 @@ function buildLayerHandlers(s: LayerDragState) {
         clearDrag();
         return;
       }
-      if (start === null || activePointerIdRef.current !== event.pointerId) return;
+      if (startRef.current === null || activePointerIdRef.current !== event.pointerId) return;
       const now = localPoint(event);
       const mode = selectMode(event, props.multi, props.selectModifierOp);
       finishDragShape({
@@ -342,6 +346,16 @@ function useResetDragWhenDisabled(
   }, [enabled, suppressed]);
 }
 
+function releaseCaptureSafely(el: HTMLDivElement | null, pointerId: number): void {
+  try {
+    if (el?.hasPointerCapture(pointerId)) {
+      el.releasePointerCapture(pointerId);
+    }
+  } catch {
+    // Ignore release errors when synthetic pointers lack capture.
+  }
+}
+
 function useSelectLayerDragState(props: ModelSelectLayerProps) {
   const [start, setStart] = useState<OverlayPointPx | null>(null);
   const [box, setBox] = useState<ModelSelectBox | null>(null);
@@ -351,12 +365,14 @@ function useSelectLayerDragState(props: ModelSelectLayerProps) {
   const [hoverBrush, setHoverBrush] = useState<OverlayCirclePx | null>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const activePointerIdRef = useRef<number | null>(null);
+  const startRef = useRef<OverlayPointPx | null>(null);
   const hold = useHoldHover(props);
   const toolKind = props.selectToolKind ?? 'click';
   const paintRadius = props.paintRadiusPx ?? 24;
 
   const clearDrag = (): void => {
     activePointerIdRef.current = null;
+    startRef.current = null;
     setStart(null);
     setBox(null);
     setCircle(null);
@@ -371,13 +387,7 @@ function useSelectLayerDragState(props: ModelSelectLayerProps) {
     onFireCleanup: (pointerId) => {
       hold.end();
       clearDrag();
-      try {
-        if (layerRef.current?.hasPointerCapture(pointerId)) {
-          layerRef.current.releasePointerCapture(pointerId);
-        }
-      } catch {
-        // Ignore release errors when synthetic pointers lack capture.
-      }
+      releaseCaptureSafely(layerRef.current, pointerId);
     },
   });
 
@@ -396,6 +406,7 @@ function useSelectLayerDragState(props: ModelSelectLayerProps) {
     toolKind,
     paintRadius,
     activePointerIdRef,
+    startRef,
     hold,
     longPress,
     start,
