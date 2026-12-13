@@ -3,6 +3,7 @@ export {
   defaultSvgPlace,
   detectedImportUnit,
   exportSketchNow,
+  shareQuickSketchSvg,
   type ExportDraft,
   type ImportDraft,
   type SvgPlace,

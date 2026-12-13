@@ -22,9 +22,12 @@ export function useFileWorkspace(
   useEffect(() => {
     syncSvgContext({ partMode: mode === 'part', selectedNodeId, desktop });
   }, [desktop, mode, selectedNodeId]);
-  const fileMenu = desktop
-    ? { ...files.fileMenu, onImportSvg: svg.beginPicker, onExportSvg: svg.beginExport }
-    : files.fileMenu;
+  const fileMenu = {
+    ...files.fileMenu,
+    ...(desktop ? { onImportSvg: svg.beginPicker } : {}),
+    onExportSvg: svg.beginExport,
+    onShareSvg: svg.beginShareSvg,
+  };
   const chrome: ReactElement = (
     <>
       {files.chrome}

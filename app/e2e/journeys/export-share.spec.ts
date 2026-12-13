@@ -1,0 +1,299 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { createHarnessClient, createInputDriver, gotoApp, setExtrudeDepth } from '../drivers';
+import {
+  drawCenteredRect,
+  resetSketchScene,
+  switchToPartAndWaitKernel,
+} from '../frame-check/scenarios/scenarioHelpers';
+
+type ShareMode = 'share' | 'abort' | 'unsupported';
+
+type RecordedShareCall = {
+  readonly mode: ShareMode;
+  readonly name: string;
+  readonly type: string;
+  readonly size: number;
+  readonly textSnippet: string;
+  readonly stlZSpan: number | null;
+};
+
+type ShareMockState = {
+  mode: ShareMode;
+  readonly calls: RecordedShareCall[];
+};
+
+const KERNEL_WAIT_MS = 480_000;
+const FOLD_CREASE_X = 376;
+const FOLD_GAP_PX = 8;
+
+async function installShareMock(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const parseBinaryStlZSpan = (buf: ArrayBuffer): number | null => {
+      if (buf.byteLength < 84) return null;
+      const view = new DataView(buf);
+      const triCount = view.getUint32(80, true);
+      if (84 + triCount * 50 > buf.byteLength || triCount === 0) return null;
+      let minZ = Number.POSITIVE_INFINITY;
+      let maxZ = Number.NEGATIVE_INFINITY;
+      for (let t = 0; t < triCount; t += 1) {
+        const base = 84 + t * 50;
+        for (let v = 0; v < 3; v += 1) {
+          const z = view.getFloat32(base + 12 + v * 12 + 8, true);
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+      return maxZ - minZ;
+    };
+
+    const state: ShareMockState = { mode: 'share', calls: [] };
+    Object.defineProperty(window, '__shareMock', { value: state, writable: true });
+
+    Object.defineProperty(navigator, 'canShare', {
+      configurable: true,
+      value: (data?: ShareData): boolean => {
+        if (state.mode === 'unsupported') return false;
+        return Array.isArray(data?.files) && data.files.length > 0;
+      },
+    });
+
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data?: ShareData): Promise<void> => {
+        const file = data?.files?.[0];
+        if (!file) throw new TypeError('Expected a File in share payload');
+        const buf = await file.arrayBuffer();
+        const isStl = file.name.toLowerCase().endsWith('.stl');
+        const isText = file.type.includes('svg') || file.type.includes('step');
+        const textSnippet = isText ? new TextDecoder().decode(buf.slice(0, 512)) : '';
+        state.calls.push({
+          mode: state.mode,
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          textSnippet,
+          stlZSpan: isStl ? parseBinaryStlZSpan(buf) : null,
+        });
+        if (state.mode === 'abort') {
+          throw new DOMException('Share canceled', 'AbortError');
+        }
+      },
+    });
+  });
+}
+
+async function readShareCalls(page: Page): Promise<readonly RecordedShareCall[]> {
+  return page.evaluate(() => {
+    const mock = (window as { __shareMock?: ShareMockState }).__shareMock;
+    return mock?.calls ?? [];
+  });
+}
+
+async function setShareMode(page: Page, mode: ShareMode): Promise<void> {
+  await page.evaluate((nextMode) => {
+    const mock = (window as { __shareMock?: ShareMockState }).__shareMock;
+    if (mock) mock.mode = nextMode;
+  }, mode);
+}
+
+async function ensureFilesOpen(page: Page): Promise<void> {
+  const menu = page.getByTestId('files-menu');
+  if (!(await menu.isVisible())) {
+    await page.getByTestId('bottom-files').click();
+    await expect(menu).toBeVisible();
+  }
+}
+
+async function closeFilesIfOpen(page: Page): Promise<void> {
+  const menu = page.getByTestId('files-menu');
+  if (await menu.isVisible()) {
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  }
+}
+
+async function assertClearsFoldAndTouchHeight(locator: Locator, minHeight = 43): Promise<void> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('Missing bounding box on inner screen');
+  const clearsFold =
+    box.x >= FOLD_CREASE_X + FOLD_GAP_PX || box.x + box.width <= FOLD_CREASE_X - FOLD_GAP_PX;
+  expect(clearsFold).toBe(true);
+  expect(box.height).toBeGreaterThanOrEqual(minHeight);
+}
+
+async function verifySketchSvgShareFlows(page: Page, isInner: boolean): Promise<void> {
+  await ensureFilesOpen(page);
+  const svgShareBtn = page.getByTestId('files-share-svg');
+  await svgShareBtn.scrollIntoViewIfNeeded();
+  if (isInner) {
+    await assertClearsFoldAndTouchHeight(page.getByTestId('files-menu'));
+    await assertClearsFoldAndTouchHeight(svgShareBtn);
+  }
+  await svgShareBtn.click();
+  await expect.poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 }).toBe(1);
+  const quickSvg = (await readShareCalls(page))[0];
+  expect(quickSvg?.name).toMatch(/\.svg$/);
+  expect(quickSvg?.type).toBe('image/svg+xml');
+  expect(quickSvg?.textSnippet).toContain('<svg');
+  await expect(page.getByTestId('toast-bar')).toContainText('.svg');
+
+  await closeFilesIfOpen(page);
+  await page.getByTestId('rail-settings').click();
+  await expect(page.getByTestId('settings-menu')).toBeVisible();
+  await page.getByTestId('settings-export-svg').click();
+  const svgDialog = page.getByTestId('svg-export-dialog');
+  await expect(svgDialog).toBeVisible();
+  const dlgShareBtn = page.getByTestId('svg-export-share');
+  await expect(dlgShareBtn).toHaveText('Share…');
+  if (isInner) {
+    await assertClearsFoldAndTouchHeight(svgDialog, 44);
+    await assertClearsFoldAndTouchHeight(dlgShareBtn);
+  }
+  await dlgShareBtn.click();
+  await expect(svgDialog).toHaveCount(0);
+  await expect.poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 }).toBe(2);
+  const dialogSvg = (await readShareCalls(page))[1];
+  expect(dialogSvg?.type).toBe('image/svg+xml');
+  expect(dialogSvg?.textSnippet).toContain('<svg');
+  await expect(page.getByTestId('toast-bar')).toContainText('Shared ');
+}
+
+test.describe('export Share… across all formats', () => {
+  test.setTimeout(KERNEL_WAIT_MS + 60_000);
+
+  test('shares SVG, .3da, STL (with Lay flat parity), 3MF, STEP, silent AbortError, and download fallback', async ({
+    page,
+  }, testInfo) => {
+    const isInner = testInfo.project.name === 'inner-screen-touch';
+    await installShareMock(page);
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+
+    try {
+      await resetSketchScene(harness);
+      await drawCenteredRect(page, driver);
+
+      await verifySketchSvgShareFlows(page, isInner);
+
+      // Build a tall 60 x 40 x 100 mm solid so Lay flat changes Z extent from 100 mm down to 40 mm.
+      await switchToPartAndWaitKernel(page, harness);
+      await page.getByTestId('rail-part-extrude').click();
+      await setExtrudeDepth(page, 100, isInner ? 'touch' : 'mouse');
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expect
+        .poll(async () => ((await harness.readHarnessState()).model?.shapes.length ?? 0) > 0, {
+          timeout: 60_000,
+        })
+        .toBe(true);
+
+      // Consolidated split Export + Share rows in Files menu (no duplicate standalone Share .3da).
+      await ensureFilesOpen(page);
+      for (const key of ['3da', 'stl', '3mf', 'step'] as const) {
+        await expect(page.getByTestId(`files-export-${key}`)).toBeVisible();
+        const shareBtn = page.getByTestId(`files-share-${key}`);
+        await expect(shareBtn).toBeVisible();
+        await expect(shareBtn).toHaveText('Share…');
+      }
+      await expect(page.getByTestId('files-share-3da')).toHaveCount(1);
+      await expect(page.getByTestId('files-menu')).not.toContainText('Share .3da');
+      if (isInner) {
+        await assertClearsFoldAndTouchHeight(page.getByTestId('files-share-3da'));
+        await assertClearsFoldAndTouchHeight(page.getByTestId('files-share-stl'));
+      }
+
+      // .3da archive Share.
+      await page.getByTestId('files-share-3da').click();
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+        .toBe(3);
+      const call3da = (await readShareCalls(page)).at(-1);
+      expect(call3da?.name).toMatch(/\.3da$/);
+      expect(call3da?.type).toBe('application/zip');
+      expect(call3da?.size ?? 0).toBeGreaterThan(0);
+      await expect(page.getByTestId('toast-bar')).toContainText('Shared ');
+
+      // STL Share with Lay flat default ON (60x40x100 -> 40 mm Z extent).
+      await ensureFilesOpen(page);
+      await expect(page.getByTestId('files-export-lay-flat')).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      await page.getByTestId('files-share-stl').click();
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+        .toBe(4);
+      const callStlFlat = (await readShareCalls(page)).at(-1);
+      expect(callStlFlat?.type).toBe('model/stl');
+      expect(callStlFlat?.stlZSpan ?? 999).toBeLessThanOrEqual(45);
+      await expect(page.getByTestId('toast-bar')).toContainText('(laid flat)');
+
+      // Toggle Lay flat OFF and confirm STL Share keeps 100 mm upright Z extent.
+      await ensureFilesOpen(page);
+      await page.getByTestId('files-export-lay-flat').click();
+      await expect(page.getByTestId('files-export-lay-flat')).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
+      await page.getByTestId('files-share-stl').click();
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+        .toBe(5);
+      const callStlUpright = (await readShareCalls(page)).at(-1);
+      expect(callStlUpright?.stlZSpan ?? 0).toBeGreaterThanOrEqual(95);
+      await expect(page.getByTestId('toast-bar')).not.toContainText('(laid flat)');
+
+      // Restore Lay flat ON, then share 3MF & STEP.
+      await ensureFilesOpen(page);
+      await page.getByTestId('files-export-lay-flat').click();
+      await page.getByTestId('files-share-3mf').click();
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+        .toBe(6);
+      const call3mf = (await readShareCalls(page)).at(-1);
+      expect(call3mf?.name).toMatch(/\.3mf$/);
+      expect(call3mf?.type).toBe('model/3mf');
+      await expect(page.getByTestId('toast-bar')).toContainText('(laid flat)');
+
+      await ensureFilesOpen(page);
+      await page.getByTestId('files-share-step').click();
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 20_000 })
+        .toBe(7);
+      const callStep = (await readShareCalls(page)).at(-1);
+      expect(callStep?.name).toMatch(/\.step$/);
+      expect(callStep?.type).toBe('model/step');
+      expect(callStep?.textSnippet).toContain('ISO-10303-21');
+      await expect(page.getByTestId('toast-bar')).toContainText('.step');
+
+      await closeFilesIfOpen(page);
+
+      // Silent cancel (AbortError) in Settings menu produces no new toast or error.
+      const prevToast = (await page.getByTestId('toast-bar').textContent()) ?? '';
+      await setShareMode(page, 'abort');
+      await page.getByTestId('rail-settings').click();
+      await expect(page.getByTestId('settings-menu')).toBeVisible();
+      await page.getByTestId('settings-share-3da').click();
+      await expect(page.getByTestId('settings-menu')).toHaveCount(0);
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+        .toBe(8);
+      if (await page.getByTestId('toast-bar').isVisible()) {
+        expect(await page.getByTestId('toast-bar').textContent()).toBe(prevToast);
+      }
+
+      // Unsupported fallback triggers browser download + non-blocking toast.
+      await setShareMode(page, 'unsupported');
+      await page.getByTestId('rail-settings').click();
+      await page.getByTestId('settings-share-stl').scrollIntoViewIfNeeded();
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByTestId('settings-share-stl').click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toMatch(/\.stl$/);
+      await expect(page.getByTestId('toast-bar')).toContainText('Share unsupported — downloaded');
+    } finally {
+      await driver.dispose();
+    }
+  });
+});

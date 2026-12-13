@@ -6,6 +6,7 @@ import {
   defaultExportScope,
   downloadFile,
   exportableSelectedEntityIds,
+  formatShareExportToast,
   getVisibleSketches,
   formatSvgFoundLines,
   formatSvgImportReportText,
@@ -15,8 +16,10 @@ import {
   resolveExportSketch,
   resolveExportTargets,
   shapesToPreviewSvg,
+  shareExportFile,
   sketchesToSvg,
   svgFileName,
+  type ShareExportResult,
   type SvgConstructionMode,
   type SvgExportCurves,
   type SvgExportLayers,
@@ -396,4 +399,30 @@ export async function saveSvgText(
   }
   downloadFile(new File([svg], name, { type: 'image/svg+xml' }));
   return 'download';
+}
+
+/** Shares an exported SVG File via Web Share API, falling back to browser download. */
+export async function shareSvgText(name: string, svg: string): Promise<ShareExportResult> {
+  return shareExportFile(new File([svg], name, { type: 'image/svg+xml' }));
+}
+
+/** Immediately exports and shares the current sketch/visible sketches as an SVG file. */
+export async function shareQuickSketchSvg(
+  runtime: AppRuntime,
+  selectedNodeId: string | null,
+  showToast: ShowToast,
+): Promise<void> {
+  const draft = exportSketchNow(runtime, selectedNodeId);
+  if (!draft) {
+    showToast('Open a sketch before exporting SVG.', 'warn');
+    return;
+  }
+  const file = commitSvgExport(runtime, draft);
+  if (!file) {
+    showToast('Open a sketch before exporting SVG.', 'warn');
+    return;
+  }
+  const result = await shareSvgText(file.name, file.svg);
+  const toast = formatShareExportToast(file.name, result);
+  if (toast) showToast(toast);
 }

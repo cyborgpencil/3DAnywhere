@@ -679,6 +679,11 @@
   gap: 2px;
 }
 
+.filesm,
+.settingsm {
+  width: 256px;
+}
+
 .filesm__project {
   font-size: 13px;
   font-weight: 700;
@@ -774,6 +779,58 @@
 .morem__item:hover:not(:disabled):not([aria-disabled='true']),
 .morem__item--on {
   background: rgba(255, 255, 255, 0.05);
+}
+
+.morem__split-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.morem__split-row .morem__item {
+  flex: 1;
+  min-width: 0;
+}
+
+.morem__share-btn {
+  flex-shrink: 0;
+  min-width: 58px;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.morem__share-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: rgba(46, 196, 198, 0.12);
+}
+
+.morem__share-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.morem__share-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dlg-btn--share {
+  border-color: rgba(46, 196, 198, 0.55);
+  background: rgba(46, 196, 198, 0.14);
+  color: var(--color-accent);
+}
+
+.dlg-btn--share:hover:not(:disabled) {
+  background: rgba(46, 196, 198, 0.24);
 }
 
 .cmdsearch {
@@ -1943,6 +2000,27 @@
 
   .opt-help-popover__close {
     min-width: 44px;
+    min-height: 44px;
+  }
+
+  .morem__share-btn {
+    min-height: 44px;
+    min-width: 66px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  .svg-dialog--export {
+    right: var(--numpad-right, 76px);
+    left: auto;
+    top: 52px;
+    transform: none;
+    width: min(290px, calc(50vw - var(--numpad-right, 76px) - 10px));
+    max-width: calc(50vw - 16px);
+    max-height: calc(100% - 120px);
+  }
+
+  .svg-dialog--export .dlg-btn {
     min-height: 44px;
   }
 }

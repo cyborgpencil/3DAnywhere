@@ -2,8 +2,7 @@ import { useEffect, useRef, type ReactElement } from 'react';
 import { CURRENT_SCHEMA_VERSION } from '@3da/core';
 import { UiIcon } from '../components/Icons';
 import { handleMenuKeyDown, useDialogAutoFocus, useOutsideClickClose } from './dialogHooks';
-import { MenuActionItem, MenuToggleItem, type FileActionsMenuProps } from './fileMenuTypes';
-import { SvgMenuItems } from './SvgMenuItems';
+import { ExportActionsSection, MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
 import './popups.css';
 
 export type FilesMenuProps = FileActionsMenuProps & {
@@ -73,25 +72,7 @@ function FilesPrimaryActions(props: FilesMenuProps): ReactElement {
         onClick={props.onDuplicateProject}
       />
       <MenuActionItem testId="files-delete" label="Delete…" onClick={props.onDeleteProject} />
-      <MenuActionItem
-        testId="files-export-3da"
-        label="Export .3da"
-        onClick={props.onExportProject}
-      />
-      <MenuActionItem testId="files-share-3da" label="Share .3da" onClick={props.onShareProject} />
-      {props.onToggleLayFlatExport ? (
-        <MenuToggleItem
-          testId="files-export-lay-flat"
-          label="Lay flat for 3D print"
-          checked={props.layFlatExport ?? true}
-          tooltip="Orient every part flat on Z = 0 for STL and 3MF print exports"
-          onToggle={props.onToggleLayFlatExport}
-        />
-      ) : null}
-      <MenuActionItem testId="files-export-stl" label="Export STL" onClick={props.onExportStl} />
-      <MenuActionItem testId="files-export-3mf" label="Export 3MF" onClick={props.onExport3mf} />
-      <MenuActionItem testId="files-export-step" label="Export STEP" onClick={props.onExportStep} />
-      <SvgMenuItems menu="files" onImport={props.onImportSvg} onExport={props.onExportSvg} />
+      <ExportActionsSection menu="files" actions={props} />
       {props.onExportMachine ? (
         <MenuActionItem
           testId="files-export-machine"

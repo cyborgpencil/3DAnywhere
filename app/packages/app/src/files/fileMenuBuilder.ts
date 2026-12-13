@@ -34,10 +34,57 @@ export type FileMenuDraft = {
   readonly onToggleLayFlatExport?: (() => void) | undefined;
 };
 
+function buildTransferCallbacks(draft: FileMenuDraft) {
+  const { runtime, showToast, run } = draft;
+  const layFlat = draft.layFlatExport ?? true;
+  const transfer = (
+    work: (mod: Awaited<ReturnType<typeof requireFileTransfer>>) => Promise<void>,
+    fallback: string,
+  ) => {
+    return () => {
+      run(async () => {
+        await work(await requireFileTransfer());
+      }, fallback);
+    };
+  };
+  return {
+    onExportProject: transfer(
+      (mod) => mod.exportProjectArchive(runtime, showToast, false),
+      'Export failed.',
+    ),
+    onShareProject: transfer(
+      (mod) => mod.exportProjectArchive(runtime, showToast, true),
+      'Share failed.',
+    ),
+    layFlatExport: layFlat,
+    onToggleLayFlatExport: draft.onToggleLayFlatExport,
+    onExportStl: transfer(
+      (mod) => mod.exportMeshFile(runtime, showToast, 'stl', { layFlat }),
+      'STL export failed.',
+    ),
+    onShareStl: transfer(
+      (mod) => mod.exportMeshFile(runtime, showToast, 'stl', { layFlat, share: true }),
+      'STL share failed.',
+    ),
+    onExport3mf: transfer(
+      (mod) => mod.exportMeshFile(runtime, showToast, '3mf', { layFlat }),
+      '3MF export failed.',
+    ),
+    onShare3mf: transfer(
+      (mod) => mod.exportMeshFile(runtime, showToast, '3mf', { layFlat, share: true }),
+      '3MF share failed.',
+    ),
+    onExportStep: transfer((mod) => mod.exportStepFile(runtime, showToast), 'STEP export failed.'),
+    onShareStep: transfer(
+      (mod) => mod.exportStepFile(runtime, showToast, { share: true }),
+      'STEP share failed.',
+    ),
+  };
+}
+
 /** Builds Settings/Files menu file-command callbacks from session state. */
 export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
   const { runtime, showToast, run } = draft;
-  const layFlat = draft.layFlatExport ?? true;
   return {
     appVersion: '0.0.0',
     recentProjects: draft.recent,
@@ -54,38 +101,7 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     onSaveProject: draft.onSaveProject,
     onSaveAsProject: draft.onSaveAsProject,
     onMenuOpen: draft.onMenuOpen,
-    onExportProject: () => {
-      run(async () => {
-        const mod = await requireFileTransfer();
-        await mod.exportProjectArchive(runtime, showToast, false);
-      }, 'Export failed.');
-    },
-    onShareProject: () => {
-      run(async () => {
-        const mod = await requireFileTransfer();
-        await mod.exportProjectArchive(runtime, showToast, true);
-      }, 'Share failed.');
-    },
-    layFlatExport: layFlat,
-    onToggleLayFlatExport: draft.onToggleLayFlatExport,
-    onExportStl: () => {
-      run(async () => {
-        const mod = await requireFileTransfer();
-        await mod.exportMeshFile(runtime, showToast, 'stl', { layFlat });
-      }, 'STL export failed.');
-    },
-    onExport3mf: () => {
-      run(async () => {
-        const mod = await requireFileTransfer();
-        await mod.exportMeshFile(runtime, showToast, '3mf', { layFlat });
-      }, '3MF export failed.');
-    },
-    onExportStep: () => {
-      run(async () => {
-        const mod = await requireFileTransfer();
-        await mod.exportStepFile(runtime, showToast);
-      }, 'STEP export failed.');
-    },
+    ...buildTransferCallbacks(draft),
     onRenameProject: draft.onRenameProject,
     onDuplicateProject: () => {
       run(async () => {

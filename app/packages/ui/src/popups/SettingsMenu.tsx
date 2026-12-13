@@ -10,8 +10,7 @@ import {
 } from '../shell/menuTransparency';
 import { NavigationPresetsPanel } from './NavigationPresetsPanel';
 import { handleMenuKeyDown, useDialogAutoFocus, useOutsideClickClose } from './dialogHooks';
-import { MenuActionItem, MenuToggleItem, type FileActionsMenuProps } from './fileMenuTypes';
-import { SvgMenuItems } from './SvgMenuItems';
+import { ExportActionsSection, MenuActionItem, type FileActionsMenuProps } from './fileMenuTypes';
 import './popups.css';
 
 export type SettingsMenuProps = FileActionsMenuProps & {
@@ -28,45 +27,6 @@ function closeThen(onClose: (() => void) | undefined, fn: (() => void) | undefin
     onClose?.();
     fn();
   };
-}
-
-function ProjectExportItems(
-  props: FileActionsMenuProps & { readonly onClose?: (() => void) | undefined },
-): ReactElement {
-  const c = props.onClose;
-  return (
-    <>
-      {props.onToggleLayFlatExport ? (
-        <MenuToggleItem
-          testId="settings-export-lay-flat"
-          label="Lay flat for 3D print"
-          checked={props.layFlatExport ?? true}
-          tooltip="Orient every part flat on Z = 0 for STL and 3MF print exports"
-          onToggle={props.onToggleLayFlatExport}
-        />
-      ) : null}
-      <MenuActionItem
-        testId="settings-export-stl"
-        label="Export STL"
-        onClick={closeThen(c, props.onExportStl)}
-      />
-      <MenuActionItem
-        testId="settings-export-3mf"
-        label="Export 3MF"
-        onClick={closeThen(c, props.onExport3mf)}
-      />
-      <MenuActionItem
-        testId="settings-export-step"
-        label="Export STEP"
-        onClick={closeThen(c, props.onExportStep)}
-      />
-      <SvgMenuItems
-        menu="settings"
-        onImport={closeThen(c, props.onImportSvg)}
-        onExport={closeThen(c, props.onExportSvg)}
-      />
-    </>
-  );
 }
 
 function ProjectMenuItems(
@@ -120,17 +80,7 @@ function ProjectMenuItems(
         label="Delete…"
         onClick={closeThen(c, props.onDeleteProject)}
       />
-      <MenuActionItem
-        testId="settings-export-3da"
-        label="Export .3da"
-        onClick={closeThen(c, props.onExportProject)}
-      />
-      <MenuActionItem
-        testId="settings-share-3da"
-        label="Share .3da"
-        onClick={closeThen(c, props.onShareProject)}
-      />
-      <ProjectExportItems {...props} />
+      <ExportActionsSection menu="settings" actions={props} onClose={c} />
     </>
   );
 }

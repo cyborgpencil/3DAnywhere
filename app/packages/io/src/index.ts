@@ -180,7 +180,15 @@ export {
   type DiagnosticsLoggerOptions,
 } from './storage/diagnosticsLog';
 
-export { downloadFile, shareOrDownloadFile, type ShareOrDownloadResult } from './project/share';
+export {
+  downloadFile,
+  formatShareExportToast,
+  isAbortError,
+  shareExportFile,
+  shareOrDownloadFile,
+  type ShareExportResult,
+  type ShareOrDownloadResult,
+} from './project/share';
 export { detectImportKind, fileNameWithExtension, type ImportFileKind } from './project/detectKind';
 export {
   imageAttachmentPath,

@@ -11,13 +11,15 @@ import { triangulate } from '@3da/mesh';
 import {
   DEFAULT_APP_VERSION,
   detectImportKind,
+  downloadFile,
   fileNameWithExtension,
+  formatShareExportToast,
   layFlatForPrint,
   meshFromTessellation,
   packProjectArchive,
   parseStl,
   parseThreeMf,
-  shareOrDownloadFile,
+  shareExportFile,
   unpackProjectArchive,
   writeBinaryStl,
   writeThreeMf,
@@ -251,15 +253,21 @@ export async function exportProjectArchive(
   shared: boolean,
 ): Promise<void> {
   const file = buildProjectArchive(runtime);
-  const mode = await shareOrDownloadFile(file);
   const docId = runtime.store.getDocument().id;
-  await runtime.storage.markExported(docId);
-  runtime.workspace.dismissSchemaMigrationNotice(docId);
-  if (shared) {
-    showToast(mode === 'share' ? 'Share sheet opened' : `Exported ${file.name}`);
+  if (!shared) {
+    downloadFile(file);
+    await runtime.storage.markExported(docId);
+    runtime.workspace.dismissSchemaMigrationNotice(docId);
+    showToast(`Exported ${file.name}`);
     return;
   }
-  showToast(`Exported ${file.name}`);
+  const result = await shareExportFile(file);
+  if (result !== 'aborted') {
+    await runtime.storage.markExported(docId);
+    runtime.workspace.dismissSchemaMigrationNotice(docId);
+  }
+  const toast = formatShareExportToast(file.name, result);
+  if (toast) showToast(toast);
 }
 
 /** Builds a binary STL or 3MF File from all visible solids and imported meshes. */
@@ -316,15 +324,16 @@ export function buildMeshExport(
       : writeThreeMf(arranged.meshes, 'Part', arranged.colorsHex);
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
-  return new File([copy], name, { type: 'application/octet-stream' });
+  const mimeType = format === 'stl' ? 'model/stl' : 'model/3mf';
+  return new File([copy], name, { type: mimeType });
 }
 
-/** Exports all visible solids and imported meshes as STL or 3MF. */
+/** Exports or shares all visible solids and imported meshes as STL or 3MF (preserving Lay flat). */
 export async function exportMeshFile(
   runtime: AppRuntime,
   showToast: ShowToast,
   format: 'stl' | '3mf',
-  options?: { readonly layFlat?: boolean | undefined },
+  options?: { readonly layFlat?: boolean | undefined; readonly share?: boolean | undefined },
 ): Promise<void> {
   const layFlat = options?.layFlat ?? true;
   const file = buildMeshExport(runtime, format, { layFlat });
@@ -332,7 +341,13 @@ export async function exportMeshFile(
     showToast('Nothing to export. Import or extrude a solid first.', 'warn');
     return;
   }
-  await shareOrDownloadFile(file);
+  if (options?.share) {
+    const result = await shareExportFile(file);
+    const toast = formatShareExportToast(file.name, result, layFlat);
+    if (toast) showToast(toast);
+    return;
+  }
+  downloadFile(file);
   showToast(layFlat ? `Exported ${file.name} (laid flat)` : `Exported ${file.name}`);
 }
 
@@ -353,12 +368,16 @@ export async function buildStepExport(runtime: AppRuntime): Promise<File | null>
   const copy = new Uint8Array(result.bytes.byteLength);
   copy.set(result.bytes);
   return new File([copy], fileNameWithExtension(runtime.store.getDocument().name, '.step'), {
-    type: 'application/octet-stream',
+    type: 'model/step',
   });
 }
 
-/** Exports all kernel solids in the active project as a STEP file. */
-export async function exportStepFile(runtime: AppRuntime, showToast: ShowToast): Promise<void> {
+/** Exports or shares all kernel solids in the active project as a STEP file. */
+export async function exportStepFile(
+  runtime: AppRuntime,
+  showToast: ShowToast,
+  options?: { readonly share?: boolean | undefined },
+): Promise<void> {
   const file = await buildStepExport(runtime);
   if (!file) {
     const hasMesh = getMeshBodies(runtime.store.getDocument()).length > 0;
@@ -370,6 +389,12 @@ export async function exportStepFile(runtime: AppRuntime, showToast: ShowToast):
     );
     return;
   }
-  await shareOrDownloadFile(file);
+  if (options?.share) {
+    const result = await shareExportFile(file);
+    const toast = formatShareExportToast(file.name, result);
+    if (toast) showToast(toast);
+    return;
+  }
+  downloadFile(file);
   showToast(`Exported ${file.name}`);
 }

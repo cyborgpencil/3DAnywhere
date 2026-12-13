@@ -1,6 +1,22 @@
-/** Downloads a file, or shares it on browsers that support the Web Share API. */
+/** Downloads a file, or shares it via the Web Share API with clean Abort/fallback handling. */
 
 export type ShareOrDownloadResult = 'share' | 'download';
+
+export type ShareExportResult = 'shared' | 'aborted' | 'fallback-download';
+
+type ShareNavigator = Navigator & {
+  readonly canShare?: ((data: ShareData) => boolean) | undefined;
+  readonly share?: ((data: ShareData) => Promise<void>) | undefined;
+};
+
+/** Returns true when an error represents user cancellation of a share sheet or file picker. */
+export function isAbortError(error: unknown): boolean {
+  if (error instanceof DOMException) return error.name === 'AbortError';
+  if (typeof error === 'object' && error !== null && 'name' in error) {
+    return (error as { readonly name?: unknown }).name === 'AbortError';
+  }
+  return false;
+}
 
 /** Triggers a browser download for the given file. */
 export function downloadFile(file: File): void {
@@ -12,17 +28,59 @@ export function downloadFile(file: File): void {
   URL.revokeObjectURL(url);
 }
 
-/** Shares a file when possible, otherwise falls back to a download. */
-export async function shareOrDownloadFile(file: File): Promise<ShareOrDownloadResult> {
-  const nav = navigator as Navigator & {
-    readonly canShare?: (data: ShareData) => boolean;
-    readonly share?: (data: ShareData) => Promise<void>;
-  };
-  const data: ShareData = { files: [file], title: file.name };
-  if (typeof nav.canShare === 'function' && nav.canShare(data) && typeof nav.share === 'function') {
-    await nav.share(data);
-    return 'share';
+/**
+ * Shares `file` using `navigator.canShare({ files: [file] })` + `navigator.share`,
+ * silently handles `AbortError` when the user cancels the OS share sheet,
+ * and falls back to browser download when file sharing is unsupported.
+ */
+export async function shareExportFile(
+  file: File,
+  options?: {
+    readonly title?: string | undefined;
+    readonly text?: string | undefined;
+  },
+): Promise<ShareExportResult> {
+  const nav = navigator as ShareNavigator;
+  const checkData: ShareData = { files: [file] };
+  if (
+    typeof nav.canShare === 'function' &&
+    nav.canShare(checkData) &&
+    typeof nav.share === 'function'
+  ) {
+    try {
+      await nav.share({
+        files: [file],
+        title: options?.title ?? file.name,
+        text: options?.text ?? 'Exported from 3DAnywhere',
+      });
+      return 'shared';
+    } catch (error) {
+      if (isAbortError(error)) {
+        return 'aborted';
+      }
+      throw error;
+    }
   }
   downloadFile(file);
-  return 'download';
+  return 'fallback-download';
+}
+
+/** Formats the non-blocking toast copy for a Share attempt (`null` on user cancel). */
+export function formatShareExportToast(
+  fileName: string,
+  result: ShareExportResult,
+  laidFlat = false,
+): string | null {
+  if (result === 'aborted') return null;
+  const suffix = laidFlat ? ' (laid flat)' : '';
+  if (result === 'shared') {
+    return `Shared ${fileName}${suffix}`;
+  }
+  return `Share unsupported — downloaded ${fileName}${suffix}`;
+}
+
+/** Shares a file when possible, otherwise falls back to a download. */
+export async function shareOrDownloadFile(file: File): Promise<ShareOrDownloadResult> {
+  const result = await shareExportFile(file);
+  return result === 'shared' || result === 'aborted' ? 'share' : 'download';
 }

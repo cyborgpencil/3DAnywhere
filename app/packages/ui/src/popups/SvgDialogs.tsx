@@ -31,6 +31,9 @@ type FrameProps = {
   readonly cancelTestId: string;
   readonly applyDisabled?: boolean | undefined;
   readonly onCancel: () => void;
+  readonly shareLabel?: string | undefined;
+  readonly shareTestId?: string | undefined;
+  readonly onShare?: (() => void) | undefined;
   readonly onApply: () => void;
   readonly children: ReactNode;
 };
@@ -95,6 +98,18 @@ function SvgDialogFrame(props: FrameProps): ReactElement {
           <UiIcon name="x" size={14} strokeWidth={2.5} />
           <span>Cancel</span>
         </button>
+        {props.onShare ? (
+          <button
+            type="button"
+            className="dlg-btn dlg-btn--share"
+            data-tooltip="Share via native share sheet"
+            data-testid={props.shareTestId ?? 'svg-export-share'}
+            disabled={props.applyDisabled}
+            onClick={props.onShare}
+          >
+            <span>{props.shareLabel ?? 'Share…'}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           className="dlg-btn dlg-btn--ok"
@@ -144,6 +159,7 @@ export type SvgImportDialogProps = {
   readonly onEllipses: (value: string) => void;
   readonly onUseCopies: (value: string) => void;
   readonly onCancel: () => void;
+  readonly onShare?: (() => void) | undefined;
   readonly onApply: () => void;
 };
 
@@ -246,6 +262,9 @@ export function SvgImportDialog(props: SvgImportDialogProps): ReactElement {
       cancelTestId="svg-import-cancel"
       applyDisabled={props.error !== undefined}
       onCancel={props.onCancel}
+      shareLabel="Share…"
+      shareTestId="svg-export-share"
+      onShare={props.onShare}
       onApply={props.onApply}
     >
       {props.previewUrl ? (
@@ -307,6 +326,7 @@ export type SvgExportDialogProps = {
   readonly onLayers: (value: string) => void;
   readonly onStrokeWidth: (value: string) => void;
   readonly onCancel: () => void;
+  readonly onShare?: (() => void) | undefined;
   readonly onApply: () => void;
 };
 
@@ -395,6 +415,9 @@ export function SvgExportDialog(props: SvgExportDialogProps): ReactElement {
       cancelTestId="svg-export-cancel"
       applyDisabled={props.error !== undefined}
       onCancel={props.onCancel}
+      shareLabel="Share…"
+      shareTestId="svg-export-share"
+      onShare={props.onShare}
       onApply={props.onApply}
     >
       <SvgExportOptionRows {...props} />

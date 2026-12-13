@@ -9,6 +9,7 @@ import { AppShell } from '../shell/AppShell';
 import { UpdatePrompt } from '../shell/UpdatePrompt';
 import { FilesMenu } from './FilesMenu';
 import { SettingsMenu } from './SettingsMenu';
+import { SvgExportDialog } from './SvgDialogs';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,6 +24,14 @@ function findByTestId(root: Element, testId: string): Element | null {
     }
   }
   return null;
+}
+
+function countByTestId(root: Element, testId: string): number {
+  let count = root.getAttribute('data-testid') === testId ? 1 : 0;
+  for (const child of Array.from(root.children)) {
+    count += countByTestId(child, testId);
+  }
+  return count;
 }
 
 function setRangeValue(input: HTMLInputElement, value: string): void {
@@ -383,5 +392,104 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
       );
     });
     expect((findByTestId(el, 'file-save-as-apply') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('renders consolidated split Export + Share rows in FilesMenu and SettingsMenu and Share button in SvgExportDialog', () => {
+    const onClose = vi.fn();
+    const shareCallbacks = {
+      onShareProject: vi.fn(),
+      onShareStl: vi.fn(),
+      onShare3mf: vi.fn(),
+      onShareStep: vi.fn(),
+      onShareSvg: vi.fn(),
+    };
+    const filesEl = renderIntoRoot(
+      <FilesMenu
+        projectName="Alpha Plate"
+        onClose={onClose}
+        onExportProject={vi.fn()}
+        onExportStl={vi.fn()}
+        onExport3mf={vi.fn()}
+        onExportStep={vi.fn()}
+        onExportSvg={vi.fn()}
+        {...shareCallbacks}
+      />,
+    );
+    for (const key of ['3da', 'stl', '3mf', 'step', 'svg'] as const) {
+      expect(findByTestId(filesEl, `files-export-${key}`)).not.toBeNull();
+      const shareBtn = findByTestId(filesEl, `files-share-${key}`) as HTMLButtonElement;
+      expect(shareBtn.textContent).toBe('Share…');
+      act(() => {
+        shareBtn.click();
+      });
+    }
+    expect(countByTestId(filesEl, 'files-share-3da')).toBe(1);
+    expect(filesEl.textContent).not.toContain('Share .3da');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(shareCallbacks.onShareProject).toHaveBeenCalledTimes(1);
+    expect(shareCallbacks.onShareStl).toHaveBeenCalledTimes(1);
+    expect(shareCallbacks.onShare3mf).toHaveBeenCalledTimes(1);
+    expect(shareCallbacks.onShareStep).toHaveBeenCalledTimes(1);
+    expect(shareCallbacks.onShareSvg).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const settingsEl = renderIntoRoot(
+      <SettingsMenu
+        onClose={onClose}
+        onCommandSearch={vi.fn()}
+        onAbout={vi.fn()}
+        onExportProject={vi.fn()}
+        onExportStl={vi.fn()}
+        onExport3mf={vi.fn()}
+        onExportStep={vi.fn()}
+        onExportSvg={vi.fn()}
+        {...shareCallbacks}
+      />,
+    );
+    for (const key of ['3da', 'stl', '3mf', 'step', 'svg'] as const) {
+      expect(findByTestId(settingsEl, `settings-export-${key}`)).not.toBeNull();
+      const shareBtn = findByTestId(settingsEl, `settings-share-${key}`) as HTMLButtonElement;
+      expect(shareBtn.textContent).toBe('Share…');
+      act(() => {
+        shareBtn.click();
+      });
+    }
+    expect(countByTestId(settingsEl, 'settings-share-3da')).toBe(1);
+    expect(settingsEl.textContent).not.toContain('Share .3da');
+    expect(onClose).toHaveBeenCalledTimes(5);
+    unmount();
+
+    const onShareDialog = vi.fn();
+    const dlgEl = renderIntoRoot(
+      <SvgExportDialog
+        summary="1 sketch · 4 entities"
+        scopes={[{ value: 'active', label: 'Active sketch', testId: 'svg-export-what-active' }]}
+        scope="active"
+        fileName="sketch.svg"
+        units={[{ value: 'mm', label: 'mm', testId: 'svg-export-mm' }]}
+        unit="mm"
+        curves="native"
+        construction="dashed"
+        layers="per-sketch"
+        strokeWidth="0.25"
+        onScope={vi.fn()}
+        onFileName={vi.fn()}
+        onUnit={vi.fn()}
+        onCurves={vi.fn()}
+        onConstruction={vi.fn()}
+        onLayers={vi.fn()}
+        onStrokeWidth={vi.fn()}
+        onCancel={vi.fn()}
+        onShare={onShareDialog}
+        onApply={vi.fn()}
+      />,
+    );
+    const dlgShareBtn = findByTestId(dlgEl, 'svg-export-share') as HTMLButtonElement;
+    expect(dlgShareBtn.textContent).toBe('Share…');
+    expect(findByTestId(dlgEl, 'svg-export-apply')).not.toBeNull();
+    act(() => {
+      dlgShareBtn.click();
+    });
+    expect(onShareDialog).toHaveBeenCalledTimes(1);
   });
 });

@@ -28,8 +28,11 @@ export type FileActionsMenuProps = {
   readonly layFlatExport?: boolean | undefined;
   readonly onToggleLayFlatExport?: (() => void) | undefined;
   readonly onExportStl?: (() => void) | undefined;
+  readonly onShareStl?: (() => void) | undefined;
   readonly onExport3mf?: (() => void) | undefined;
+  readonly onShare3mf?: (() => void) | undefined;
   readonly onExportStep?: (() => void) | undefined;
+  readonly onShareStep?: (() => void) | undefined;
   readonly onRenameProject?: (() => void) | undefined;
   readonly onDuplicateProject?: (() => void) | undefined;
   readonly onDeleteProject?: (() => void) | undefined;
@@ -43,6 +46,7 @@ export type FileActionsMenuProps = {
   readonly onImportSvg?: (() => void) | undefined;
   readonly onImportImage?: (() => void) | undefined;
   readonly onExportSvg?: (() => void) | undefined;
+  readonly onShareSvg?: (() => void) | undefined;
   readonly onExportMachine?: (() => void) | undefined;
   readonly displayUnit?: 'mm' | 'in' | undefined;
   readonly onToggleUnits?: (() => void) | undefined;
@@ -106,5 +110,122 @@ export function MenuToggleItem(props: {
         {props.checked ? 'ON' : 'OFF'}
       </span>
     </button>
+  );
+}
+
+function wrapAction(onClose: (() => void) | undefined, fn: (() => void) | undefined) {
+  if (!fn) return undefined;
+  if (!onClose) return fn;
+  return () => {
+    onClose();
+    fn();
+  };
+}
+
+function MenuExportRow(props: {
+  readonly testId: string;
+  readonly label: string;
+  readonly shareTestId: string;
+  readonly shareTooltip: string;
+  readonly tooltip?: string | undefined;
+  readonly onExport?: (() => void) | undefined;
+  readonly onShare?: (() => void) | undefined;
+}): ReactElement {
+  const shareDisabled = props.onShare === undefined;
+  return (
+    <div className="morem__split-row">
+      <MenuActionItem
+        testId={props.testId}
+        label={props.label}
+        tooltip={props.tooltip}
+        onClick={props.onExport}
+      />
+      <button
+        type="button"
+        role="menuitem"
+        className="morem__share-btn"
+        data-testid={props.shareTestId}
+        data-tooltip={!shareDisabled ? props.shareTooltip : undefined}
+        disabled={shareDisabled}
+        onClick={props.onShare}
+      >
+        Share…
+      </button>
+    </div>
+  );
+}
+
+/** Shared export + Share rows rendered in both FilesMenu and SettingsMenu. */
+export function ExportActionsSection(props: {
+  readonly menu: 'files' | 'settings';
+  readonly actions: FileActionsMenuProps;
+  readonly onClose?: (() => void) | undefined;
+}): ReactElement {
+  const { menu: p, actions: a, onClose } = props;
+  const showSvg = Boolean(a.onImportSvg || a.onExportSvg || a.onShareSvg);
+  return (
+    <>
+      <MenuExportRow
+        testId={`${p}-export-3da`}
+        label="Export .3da"
+        shareTestId={`${p}-share-3da`}
+        shareTooltip="Share .3da project archive"
+        onExport={wrapAction(onClose, a.onExportProject)}
+        onShare={wrapAction(onClose, a.onShareProject)}
+      />
+      {a.onToggleLayFlatExport ? (
+        <MenuToggleItem
+          testId={`${p}-export-lay-flat`}
+          label="Lay flat for 3D print"
+          checked={a.layFlatExport ?? true}
+          tooltip="Orient every part flat on Z = 0 for STL and 3MF print exports"
+          onToggle={a.onToggleLayFlatExport}
+        />
+      ) : null}
+      <MenuExportRow
+        testId={`${p}-export-stl`}
+        label="Export STL"
+        shareTestId={`${p}-share-stl`}
+        shareTooltip="Share STL mesh via native share sheet"
+        onExport={wrapAction(onClose, a.onExportStl)}
+        onShare={wrapAction(onClose, a.onShareStl)}
+      />
+      <MenuExportRow
+        testId={`${p}-export-3mf`}
+        label="Export 3MF"
+        shareTestId={`${p}-share-3mf`}
+        shareTooltip="Share 3MF print package via native share sheet"
+        onExport={wrapAction(onClose, a.onExport3mf)}
+        onShare={wrapAction(onClose, a.onShare3mf)}
+      />
+      <MenuExportRow
+        testId={`${p}-export-step`}
+        label="Export STEP"
+        shareTestId={`${p}-share-step`}
+        shareTooltip="Share STEP solid via native share sheet"
+        onExport={wrapAction(onClose, a.onExportStep)}
+        onShare={wrapAction(onClose, a.onShareStep)}
+      />
+      {showSvg && a.onImportSvg ? (
+        <MenuActionItem
+          testId={`${p}-import-svg`}
+          label="Import SVG…"
+          tag="Ctrl+I"
+          tooltip="Import SVG (Ctrl+I)"
+          onClick={wrapAction(onClose, a.onImportSvg)}
+        />
+      ) : null}
+      {showSvg ? (
+        <MenuExportRow
+          testId={`${p}-export-svg`}
+          label="Export sketch as SVG…"
+          shareTestId={`${p}-share-svg`}
+          shareTooltip="Share sketch SVG via native share sheet"
+          tooltip="Export sketch as SVG (Ctrl+Shift+E)"
+          onExport={wrapAction(onClose, a.onExportSvg)}
+          onShare={wrapAction(onClose, a.onShareSvg)}
+        />
+      ) : null}
+    </>
   );
 }

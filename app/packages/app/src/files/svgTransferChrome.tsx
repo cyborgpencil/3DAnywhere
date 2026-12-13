@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactElement } from 'react';
 import { getSketchNode, type NodeId, type ProjectDocument } from '@3da/core';
 import {
+  formatShareExportToast,
   formatSvgNotReadSummary,
   formatSvgSkippedSummary,
   type SvgConstructionMode,
@@ -24,6 +25,7 @@ import {
   describeImport,
   importTargetLabel,
   saveSvgText,
+  shareSvgText,
   svgUnitChoices,
   type ExportDraft,
   type ImportDraft,
@@ -122,12 +124,19 @@ function ImportDialog(props: {
   );
 }
 
+const SVG_EXPORT_UNITS = [
+  { value: 'mm', label: 'mm', testId: 'svg-export-mm' },
+  { value: 'in', label: 'in', testId: 'svg-export-in' },
+  { value: 'px', label: 'px', testId: 'svg-export-px' },
+] as const;
+
 function ExportDialog(props: {
   readonly doc: ProjectDocument;
   readonly draft: ExportDraft;
   readonly selectedEntityIds: readonly NodeId[];
   readonly setExportDraft: (draft: ExportDraft | null) => void;
   readonly onApplyExport: () => void;
+  readonly onShareExport: () => void;
 }): ReactElement {
   const draft = props.draft;
   const view = describeExport(props.doc, draft, props.selectedEntityIds);
@@ -162,11 +171,7 @@ function ExportDialog(props: {
       ]}
       scope={view.scope}
       fileName={draft.fileName}
-      units={[
-        { value: 'mm', label: 'mm', testId: 'svg-export-mm' },
-        { value: 'in', label: 'in', testId: 'svg-export-in' },
-        { value: 'px', label: 'px', testId: 'svg-export-px' },
-      ]}
+      units={[...SVG_EXPORT_UNITS]}
       unit={draft.unit}
       curves={draft.curves}
       construction={draft.construction}
@@ -197,6 +202,7 @@ function ExportDialog(props: {
       onCancel={() => {
         props.setExportDraft(null);
       }}
+      onShare={props.onShareExport}
       onApply={props.onApplyExport}
     />
   );
@@ -244,6 +250,36 @@ function ImportReportCard(props: {
   );
 }
 
+function triggerSvgExportOrShare(
+  props: SvgChromeProps,
+  entityIds: readonly NodeId[],
+  share: boolean,
+): void {
+  const file = props.exportDraft
+    ? commitSvgExport(props.runtime, props.exportDraft, entityIds)
+    : null;
+  if (!file) {
+    props.showToast('Open a sketch before exporting SVG.', 'warn');
+    return;
+  }
+  props.setExportDraft(null);
+  if (share) {
+    void shareSvgText(file.name, file.svg).then(
+      (result) => {
+        const msg = formatShareExportToast(file.name, result);
+        if (msg) props.showToast(msg);
+      },
+      () => {
+        props.showToast('SVG share failed.', 'warn');
+      },
+    );
+    return;
+  }
+  void saveSvgText(file.name, file.svg).then((result) => {
+    if (result !== 'abort') props.showToast(`Exported ${file.name}`);
+  });
+}
+
 /** Drop overlay, SVG import/export dialogs, and post-import report (lazy-loaded). */
 export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
   const doc = useSyncExternalStore(props.runtime.store.subscribe, props.runtime.store.getDocument);
@@ -264,17 +300,10 @@ export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
     }
   };
   const applyExport = (): void => {
-    const file = props.exportDraft
-      ? commitSvgExport(props.runtime, props.exportDraft, selection.entityIds)
-      : null;
-    if (!file) {
-      props.showToast('Open a sketch before exporting SVG.', 'warn');
-      return;
-    }
-    void saveSvgText(file.name, file.svg).then((result) => {
-      if (result !== 'abort') props.showToast(`Exported ${file.name}`);
-    });
-    props.setExportDraft(null);
+    triggerSvgExportOrShare(props, selection.entityIds, false);
+  };
+  const shareExport = (): void => {
+    triggerSvgExportOrShare(props, selection.entityIds, true);
   };
 
   return (
@@ -306,6 +335,7 @@ export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
           selectedEntityIds={selection.entityIds}
           setExportDraft={props.setExportDraft}
           onApplyExport={applyExport}
+          onShareExport={shareExport}
         />
       ) : null}
     </>
