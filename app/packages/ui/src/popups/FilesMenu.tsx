@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { CURRENT_SCHEMA_VERSION } from '@3da/core';
 import { UiIcon } from '../components/Icons';
 import { handleMenuKeyDown, useDialogAutoFocus, useOutsideClickClose } from './dialogHooks';
@@ -107,6 +107,11 @@ function FilesPrimaryActions(props: FilesMenuProps): ReactElement {
 /** Files menu opened from the bottom-right Files tab: shows project name and file actions. */
 export function FilesMenu(props: FilesMenuProps): ReactElement {
   const menuRef = useRef<HTMLElement>(null);
+  const onMenuOpenRef = useRef(props.onMenuOpen);
+  onMenuOpenRef.current = props.onMenuOpen;
+  useEffect(() => {
+    onMenuOpenRef.current?.();
+  }, []);
   useDialogAutoFocus(menuRef);
   useOutsideClickClose(menuRef, true, props.onClose, ['bottom-files']);
   return (

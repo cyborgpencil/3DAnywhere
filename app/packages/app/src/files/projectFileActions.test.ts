@@ -4,7 +4,17 @@ import { describe, expect, it } from 'vitest';
 import type { AppRuntime } from '../runtime';
 import { createSequentialIdGenerator } from '../sequentialIds';
 import { createWorkspaceBridge } from '../workspaceState/workspaceBridge';
-import { deleteOpenProject, deleteProjectFromScreen, startNewProject } from './projectFileActions';
+import {
+  canSaveOpenProjectDirectly,
+  deleteOpenProject,
+  deleteProjectFromScreen,
+  isUntitledProjectName,
+  listSavedProjectsForSaveAs,
+  saveOpenProject,
+  saveOpenProjectAsNew,
+  saveOpenProjectOverwrite,
+  startNewProject,
+} from './projectFileActions';
 
 function blankRuntime(): AppRuntime {
   const storage = createMemoryProjectStorage();
@@ -112,5 +122,68 @@ describe('deleteProjectFromScreen', () => {
     expect(await runtime.storage.listProjects()).toEqual([]);
     expect(runtime.store.getDocument().name).toBe('Untitled.3da');
     expectSketchStart(runtime);
+  });
+});
+
+describe('Save and Save As overwrite actions', () => {
+  it('detects untitled names and whether direct Save can skip prompting', async () => {
+    expect(isUntitledProjectName('Untitled.3da')).toBe(true);
+    expect(isUntitledProjectName('Untitled')).toBe(true);
+    expect(isUntitledProjectName('  ')).toBe(true);
+    expect(isUntitledProjectName('Alpha Plate')).toBe(false);
+
+    const runtime = blankRuntime();
+    runtime.store.replaceDocument({ ...runtime.store.getDocument(), name: 'Untitled.3da' }, 'init');
+    expect(await canSaveOpenProjectDirectly(runtime)).toBe(false);
+
+    await startNewProject(runtime, 'Alpha Plate');
+    expect(await canSaveOpenProjectDirectly(runtime)).toBe(true);
+  });
+
+  it('saves directly over the active named project and reuses id when saving an untitled project', async () => {
+    const runtime = blankRuntime();
+    runtime.store.replaceDocument({ ...runtime.store.getDocument(), name: 'Untitled.3da' }, 'init');
+    const initialId = runtime.store.getDocument().id;
+
+    const saved = await saveOpenProjectAsNew(runtime, 'Alpha Plate', {
+      reuseCurrentIdIfUntitledOrUnsaved: true,
+    });
+    expect(saved.id).toBe(initialId);
+    expect(saved.name).toBe('Alpha Plate');
+
+    const sketchId = runtime.store.getDocument().activeSketchId;
+    expect(sketchId).toBeNull();
+    await saveOpenProject(runtime);
+    const list = await listSavedProjectsForSaveAs(runtime);
+    expect(list).toEqual([{ id: initialId, name: 'Alpha Plate' }]);
+  });
+
+  it('creates a separate saved copy on Save As new name and overwrites another project on Save As overwrite', async () => {
+    const { runtime, setClock } = controlledClockRuntime();
+    await startNewProject(runtime, 'Alpha Plate');
+    const alphaId = runtime.store.getDocument().id;
+
+    setClock(200);
+    const betaDoc = await saveOpenProjectAsNew(runtime, 'Beta Bracket');
+    expect(betaDoc.id).not.toBe(alphaId);
+    expect(betaDoc.name).toBe('Beta Bracket');
+
+    runtime.store.replaceDocument(
+      {
+        ...runtime.store.getDocument(),
+        units: { ...runtime.store.getDocument().units, displayUnit: 'in' },
+      },
+      'edit beta',
+    );
+    setClock(300);
+    const overwritten = await saveOpenProjectOverwrite(runtime, alphaId, 'Alpha Plate');
+    expect(overwritten.id).toBe(alphaId);
+    expect(overwritten.name).toBe('Alpha Plate');
+    expect(overwritten.units.displayUnit).toBe('in');
+
+    const storedAlpha = await runtime.storage.loadProject(alphaId);
+    expect(storedAlpha?.document.units.displayUnit).toBe('in');
+    const storedBeta = await runtime.storage.loadProject(betaDoc.id);
+    expect(storedBeta?.document.units.displayUnit).toBe('mm');
   });
 });

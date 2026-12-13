@@ -113,7 +113,7 @@ test.describe('errors and local diagnostics (err-01..05)', () => {
     await page.keyboard.press('Escape');
     await expect(kernelModal).toHaveCount(0);
 
-    // 5. Storage full modal (err-03): Manage snapshots opens Settings & dismisses modal.
+    // 5. Storage full modal (err-03): Manage snapshots opens Files & dismisses modal.
     await harness.simulateError('storage-full');
     const storageBanner = page.getByTestId('storage-full-banner');
     await expect(storageBanner).toBeVisible();
@@ -121,7 +121,7 @@ test.describe('errors and local diagnostics (err-01..05)', () => {
     await expect(page.getByTestId('storage-full-export')).toBeFocused();
     await page.getByTestId('storage-full-snapshots').click();
     await expect(storageBanner).toHaveCount(0);
-    await expect(page.getByTestId('settings-menu')).toBeVisible();
+    await expect(page.getByTestId('files-menu')).toBeVisible();
     await page.keyboard.press('Escape');
 
     await harness.simulateError('storage-full');

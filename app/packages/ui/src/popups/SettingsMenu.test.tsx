@@ -4,8 +4,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetFeatureFlags, setFeatureFlagOverride } from '@3da/core';
 import { AboutDialog } from '../files/AboutDialog';
+import { SaveAsProjectDialog } from '../files/SaveAsProjectDialog';
 import { AppShell } from '../shell/AppShell';
 import { UpdatePrompt } from '../shell/UpdatePrompt';
+import { FilesMenu } from './FilesMenu';
 import { SettingsMenu } from './SettingsMenu';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -270,5 +272,116 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(findByTestId(elSet03, 'about-dialog')?.textContent).toContain('LGPL-2.1');
     expect(findByTestId(elSet03, 'update-prompt-accept')?.textContent).toBe('Save & update');
     expect(findByTestId(elSet03, 'update-prompt-dismiss')?.textContent).toBe('Later');
+  });
+
+  it('renders Save and Save As in SettingsMenu, omits Snapshots from Settings, and keeps Snapshots in FilesMenu', () => {
+    const onSaveProject = vi.fn();
+    const onSaveAsProject = vi.fn();
+    const onClose = vi.fn();
+    const onFilesOpen = vi.fn();
+    const el = renderIntoRoot(
+      <SettingsMenu
+        onClose={onClose}
+        onSaveProject={onSaveProject}
+        onSaveAsProject={onSaveAsProject}
+        snapshots={[{ id: 'snap-1', label: 'Snapshot 1 · Today' }]}
+        onRestoreSnapshot={vi.fn()}
+        onCommandSearch={vi.fn()}
+        onAbout={vi.fn()}
+      />,
+    );
+
+    const saveBtn = findByTestId(el, 'settings-save') as HTMLButtonElement;
+    const saveAsBtn = findByTestId(el, 'settings-save-as') as HTMLButtonElement;
+    expect(saveBtn.textContent).toBe('Save');
+    expect(saveAsBtn.textContent).toBe('Save As…');
+    expect(el.textContent).not.toContain('SNAPSHOTS');
+    expect(findByTestId(el, 'settings-snapshot-snap-1')).toBeNull();
+
+    act(() => {
+      saveBtn.click();
+      saveAsBtn.click();
+    });
+    expect(onSaveProject).toHaveBeenCalledTimes(1);
+    expect(onSaveAsProject).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    unmount();
+
+    const filesEl = renderIntoRoot(
+      <FilesMenu
+        projectName="Alpha Plate"
+        snapshots={[{ id: 'snap-1', label: 'Snapshot 1 · Today' }]}
+        onRestoreSnapshot={vi.fn()}
+        onMenuOpen={onFilesOpen}
+      />,
+    );
+    expect(onFilesOpen).toHaveBeenCalledTimes(1);
+    expect(filesEl.textContent).toContain('SNAPSHOTS');
+    expect(findByTestId(filesEl, 'files-snapshot-snap-1')?.textContent).toBe('Snapshot 1 · Today');
+  });
+
+  it('handles SaveAsProjectDialog input, existing project overwrite selection, Enter, and Escape', () => {
+    const onChange = vi.fn<(val: string) => void>();
+    const onSave = vi.fn();
+    const onSelectExisting = vi.fn();
+    const onCancel = vi.fn();
+    const el = renderIntoRoot(
+      <SaveAsProjectDialog
+        visible
+        value="Alpha Plate"
+        currentProjectId="p1"
+        existingProjects={[
+          { id: 'p1', name: 'Alpha Plate' },
+          { id: 'p2', name: 'Beta Bracket' },
+        ]}
+        onChange={onChange}
+        onSave={onSave}
+        onSelectExisting={onSelectExisting}
+        onCancel={onCancel}
+      />,
+    );
+
+    const input = findByTestId(el, 'file-save-as-input') as HTMLInputElement;
+    const applyBtn = findByTestId(el, 'file-save-as-apply') as HTMLButtonElement;
+    const p1Row = findByTestId(el, 'file-save-as-item-p1') as HTMLButtonElement;
+    const p2Row = findByTestId(el, 'file-save-as-item-p2') as HTMLButtonElement;
+    expect(input.value).toBe('Alpha Plate');
+    expect(applyBtn.disabled).toBe(false);
+    expect(p1Row.textContent).toContain('Open now');
+    expect(p2Row.textContent).toContain('Beta Bracket');
+
+    act(() => {
+      p2Row.click();
+    });
+    expect(onSelectExisting).toHaveBeenCalledWith({ id: 'p2', name: 'Beta Bracket' });
+
+    act(() => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      root?.render(
+        <SaveAsProjectDialog
+          visible
+          value="   "
+          existingProjects={[]}
+          onChange={onChange}
+          onSave={onSave}
+          onSelectExisting={onSelectExisting}
+          onCancel={onCancel}
+        />,
+      );
+    });
+    expect((findByTestId(el, 'file-save-as-apply') as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -262,8 +262,8 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   const { longPressFeedback, handlers: longPressHandlers } =
     useLongPressCanvasHandlers(sketchUiProps);
   const openSnapshotsMenu = (): void => {
-    if (sketchUiProps.openMenu !== 'settings') {
-      sketchUiProps.onToggleSettingsMenu();
+    if (sketchUiProps.openMenu !== 'files') {
+      sketchUiProps.onToggleFilesMenu();
     }
   };
   const openFeaturesPanel = (): void => {

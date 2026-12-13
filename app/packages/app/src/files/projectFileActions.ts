@@ -4,6 +4,7 @@ import {
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
+import type { FileMenuProject } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import { clearImageRegistry, getLiveImageAttachments } from '../images/imageRegistry';
 import { reloadProjectImages } from '../images/imageTransfer';
@@ -40,6 +41,150 @@ async function flushBoth(runtime: AppRuntime): Promise<void> {
   await runtime.launch.flushAutosave('manual');
   await runtime.workspace.flush();
   await saveOpenProjectThumbnail(runtime);
+}
+
+async function persistLiveAttachments(
+  runtime: AppRuntime,
+  targetDoc: ProjectDocument,
+  sourceDoc: ProjectDocument,
+): Promise<void> {
+  const attachments = getImportedBodies();
+  const imageAttachments = getLiveImageAttachments(sourceDoc);
+  const scanAttachments = getLiveScanAttachments(sourceDoc);
+  const meshAttachments = getLiveMeshAttachments(sourceDoc);
+  setImportedBodies(attachments);
+  for (const record of attachments) {
+    await runtime.storage.writeAttachment(
+      targetDoc.id,
+      `${record.bodyId}.${record.format}`,
+      record.sourceBytes,
+    );
+  }
+  for (const [path, bytes] of Object.entries(imageAttachments)) {
+    await runtime.storage.writeAttachment(targetDoc.id, path, bytes);
+  }
+  for (const [path, bytes] of Object.entries(scanAttachments)) {
+    await runtime.storage.writeAttachment(targetDoc.id, path, bytes);
+  }
+  for (const [path, bytes] of Object.entries(meshAttachments)) {
+    await runtime.storage.writeAttachment(targetDoc.id, path, bytes);
+  }
+  await reloadProjectImages(runtime.storage, targetDoc);
+  await reloadProjectScans(runtime.storage, targetDoc);
+  await reloadProjectMeshes(runtime.storage, targetDoc);
+}
+
+function normalizeProjectName(rawName: string): string {
+  const trimmed = rawName.trim().slice(0, 80);
+  if (!trimmed) {
+    throw new Error('Enter a project name.');
+  }
+  return trimmed;
+}
+
+/** True when the project still has the default blank/untitled placeholder name. */
+export function isUntitledProjectName(name: string): boolean {
+  const stem = name
+    .trim()
+    .replace(/\.3da$/i, '')
+    .trim()
+    .toLowerCase();
+  return stem === '' || stem === 'untitled';
+}
+
+/** True when `Save` can write directly without prompting for a project name. */
+export async function canSaveOpenProjectDirectly(runtime: AppRuntime): Promise<boolean> {
+  const doc = runtime.store.getDocument();
+  if (isUntitledProjectName(doc.name)) {
+    return false;
+  }
+  const projects = await runtime.storage.listProjects();
+  return projects.some((entry) => entry.id === doc.id);
+}
+
+/** Lists stored projects ordered newest first for the Save As overwrite list. */
+export async function listSavedProjectsForSaveAs(
+  runtime: AppRuntime,
+): Promise<readonly FileMenuProject[]> {
+  const projects = await runtime.storage.listProjects();
+  return [...projects]
+    .sort((a, b) => (b.updatedAt ?? b.lastOpenedAt) - (a.updatedAt ?? a.lastOpenedAt))
+    .map((entry) => ({ id: entry.id, name: entry.name }));
+}
+
+/** Saves the currently open project over its stored record in browser storage. */
+export async function saveOpenProject(runtime: AppRuntime): Promise<void> {
+  await runtime.launch.flushAutosave('manual');
+  const doc = runtime.store.getDocument();
+  await runtime.storage.saveProject(doc);
+  await runtime.workspace.flush();
+  await saveOpenProjectThumbnail(runtime);
+  await runtime.storage.markOpened(doc.id);
+}
+
+/** Saves the open project under a new name (reusing the open id if untitled/unsaved). */
+export async function saveOpenProjectAsNew(
+  runtime: AppRuntime,
+  rawName: string,
+  options?: { readonly reuseCurrentIdIfUntitledOrUnsaved?: boolean | undefined },
+): Promise<ProjectDocument> {
+  const name = normalizeProjectName(rawName);
+  const current = runtime.store.getDocument();
+  const existing = await runtime.storage.listProjects();
+  const isStored = existing.some((entry) => entry.id === current.id);
+  if (
+    options?.reuseCurrentIdIfUntitledOrUnsaved &&
+    (isUntitledProjectName(current.name) || !isStored)
+  ) {
+    if (current.name !== name) {
+      runtime.store.dispatch(renameProjectCommand(name));
+    }
+    await saveOpenProject(runtime);
+    return runtime.store.getDocument();
+  }
+  const copy: ProjectDocument = {
+    ...current,
+    id: runtime.nextId(),
+    name,
+  };
+  const workspace = runtime.workspace.capture(current.id);
+  runtime.store.replaceDocument(copy, 'Save project as');
+  await runtime.storage.saveProject(copy);
+  if (workspace) await runtime.storage.writeWorkspace(copy.id, workspace);
+  await persistLiveAttachments(runtime, copy, current);
+  await saveOpenProjectThumbnail(runtime);
+  await runtime.storage.markOpened(copy.id);
+  return copy;
+}
+
+/** Saves the open project's contents over an existing stored project record. */
+export async function saveOpenProjectOverwrite(
+  runtime: AppRuntime,
+  targetId: NodeId,
+  targetName: string,
+): Promise<ProjectDocument> {
+  const name = normalizeProjectName(targetName);
+  const current = runtime.store.getDocument();
+  if (targetId === current.id) {
+    if (current.name !== name) {
+      runtime.store.dispatch(renameProjectCommand(name));
+    }
+    await saveOpenProject(runtime);
+    return runtime.store.getDocument();
+  }
+  const overwritten: ProjectDocument = {
+    ...current,
+    id: targetId,
+    name,
+  };
+  const workspace = runtime.workspace.capture(current.id);
+  runtime.store.replaceDocument(overwritten, 'Save project as');
+  await runtime.storage.saveProject(overwritten);
+  if (workspace) await runtime.storage.writeWorkspace(targetId, workspace);
+  await persistLiveAttachments(runtime, overwritten, current);
+  await saveOpenProjectThumbnail(runtime);
+  await runtime.storage.markOpened(targetId);
+  return overwritten;
 }
 
 /**
@@ -84,32 +229,9 @@ export async function duplicateOpenProject(runtime: AppRuntime): Promise<void> {
   };
   const workspace = runtime.workspace.capture(current.id);
   runtime.store.replaceDocument(copy, 'Duplicate project');
-  const attachments = getImportedBodies();
-  const imageAttachments = getLiveImageAttachments(current);
-  const scanAttachments = getLiveScanAttachments(current);
-  const meshAttachments = getLiveMeshAttachments(current);
-  setImportedBodies(attachments);
   await runtime.storage.saveProject(copy);
   if (workspace) await runtime.storage.writeWorkspace(copy.id, workspace);
-  for (const record of attachments) {
-    await runtime.storage.writeAttachment(
-      copy.id,
-      `${record.bodyId}.${record.format}`,
-      record.sourceBytes,
-    );
-  }
-  for (const [path, bytes] of Object.entries(imageAttachments)) {
-    await runtime.storage.writeAttachment(copy.id, path, bytes);
-  }
-  for (const [path, bytes] of Object.entries(scanAttachments)) {
-    await runtime.storage.writeAttachment(copy.id, path, bytes);
-  }
-  for (const [path, bytes] of Object.entries(meshAttachments)) {
-    await runtime.storage.writeAttachment(copy.id, path, bytes);
-  }
-  await reloadProjectImages(runtime.storage, copy);
-  await reloadProjectScans(runtime.storage, copy);
-  await reloadProjectMeshes(runtime.storage, copy);
+  await persistLiveAttachments(runtime, copy, current);
 }
 
 export type DeleteProjectFromScreenResult = {

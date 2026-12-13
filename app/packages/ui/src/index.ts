@@ -321,9 +321,11 @@ export {
   AboutDialog,
   ConfirmFileDialog,
   RenameProjectDialog,
+  SaveAsProjectDialog,
   type AboutDialogProps,
   type ConfirmFileDialogProps,
   type RenameProjectDialogProps,
+  type SaveAsProjectDialogProps,
 } from './files';
 export {
   MeasureOverlay,

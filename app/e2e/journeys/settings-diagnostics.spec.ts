@@ -85,12 +85,14 @@ test.describe('settings, storage & diagnostics, about & update (set-01..03)', ()
     await expect(modal).toBeVisible();
     await expect(page.getByTestId('storage-diag-last-export')).toContainText('Today,');
 
-    // Manage snapshots… closes modal and opens Settings menu.
+    // Manage snapshots… closes modal and opens Files menu (where Snapshots live).
     await page.getByTestId('storage-diag-snapshots').click();
     await expect(modal).toHaveCount(0);
-    await expect(page.getByTestId('settings-menu')).toBeVisible();
+    await expect(page.getByTestId('files-menu')).toBeVisible();
+    await page.keyboard.press('Escape');
 
     // 5. AboutDialog + Update available prompt (set-03).
+    await page.getByTestId('rail-settings').click();
     await page.getByTestId('settings-about').click();
     const aboutDialog = page.getByTestId('about-dialog');
     await expect(aboutDialog).toBeVisible();

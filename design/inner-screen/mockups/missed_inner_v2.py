@@ -123,14 +123,15 @@ write_to(
 # 3. Settings inner screen
 set_card = (
     '<div class="card" style="left:390px;right:88px;top:64px">'
-    '<div style="display:flex;justify-content:space-between"><b>Settings</b><span style="color:var(--dim)">Units: mm</span></div>'
-    '<div class="tbtn"><span>Show grid</span><b style="color:var(--tq)">On</b></div>'
+    '<div style="display:flex;justify-content:space-between"><b>SETTINGS</b><span style="color:var(--dim)">Units: mm</span></div>'
+    '<div class="tbtn"><span>Projects…</span><b>List</b></div>'
+    '<div class="tbtn"><span>Save</span><b style="color:var(--tq)">Now</b></div>'
+    '<div class="tbtn"><span>Save As…</span><b style="color:var(--tq)">Overwrite</b></div>'
+    '<div class="tbtn"><span>Show grid</span><b style="color:var(--tq)">ON</b></div>'
     '<div class="tbtn"><span>Menu transparency</span><b>20%</b></div>'
     '<div class="tbtn"><span>Navigation…</span><b>Blender</b></div>'
     '<div class="tbtn"><span>Storage & diagnostics…</span><b>14 MB</b></div>'
-    '<div class="tbtn"><span>Diagnostics…</span><b>Local</b></div>'
-    '<div class="tbtn"><span>Keyboard shortcuts</span><b>?</b></div>'
-    '<div class="tbtn"><span>About 3DAnywhere</span><b>v1.0</b></div></div>'
+    '<div class="tbtn"><span>About 3DAnywhere</span><b>v0.1.0</b></div></div>'
 )
 write_to(
     'settings',

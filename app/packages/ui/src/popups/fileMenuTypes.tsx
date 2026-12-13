@@ -20,6 +20,9 @@ export type FileActionsMenuProps = {
   /** Opens the Project Screen (every stored project with its thumbnail and location). */
   readonly onOpenProjects?: (() => void) | undefined;
   readonly onOpenImport?: (() => void) | undefined;
+  readonly onSaveProject?: (() => void) | undefined;
+  readonly onSaveAsProject?: (() => void) | undefined;
+  readonly onMenuOpen?: (() => void) | undefined;
   readonly onExportProject?: (() => void) | undefined;
   readonly onShareProject?: (() => void) | undefined;
   readonly layFlatExport?: boolean | undefined;

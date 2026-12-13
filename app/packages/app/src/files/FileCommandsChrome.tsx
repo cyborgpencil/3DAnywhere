@@ -1,8 +1,11 @@
 import type { ChangeEvent, ReactElement, RefObject } from 'react';
+import type { NodeId } from '@3da/core';
+import type { FileMenuProject } from '@3da/ui';
 import {
   LazyAboutDialog,
   LazyConfirmFileDialog,
   LazyRenameProjectDialog,
+  LazySaveAsProjectDialog,
 } from '../panels/LazyPanels';
 
 export type FileCommandsChromeProps = {
@@ -15,6 +18,18 @@ export type FileCommandsChromeProps = {
   readonly onRenameValue: (value: string) => void;
   readonly onApplyRename: () => void;
   readonly onCancelRename: () => void;
+  readonly saveAsOpen: boolean;
+  readonly saveAsTitle: string;
+  readonly saveAsValue: string;
+  readonly saveAsProjects: readonly FileMenuProject[];
+  readonly currentProjectId: NodeId;
+  readonly onSaveAsValue: (value: string) => void;
+  readonly onApplySaveAs: () => void;
+  readonly onSelectSaveAsExisting: (project: FileMenuProject) => void;
+  readonly onCancelSaveAs: () => void;
+  readonly overwriteTarget: FileMenuProject | null;
+  readonly onConfirmOverwrite: () => void;
+  readonly onCancelOverwrite: () => void;
   readonly deleteOpen: boolean;
   readonly onConfirmDelete: () => void;
   readonly onCancelDelete: () => void;
@@ -25,6 +40,38 @@ export type FileCommandsChromeProps = {
   readonly onCloseAbout: () => void;
   readonly appVersion: string;
 };
+
+function SaveAsDialogsChrome(props: FileCommandsChromeProps): ReactElement {
+  return (
+    <>
+      {props.saveAsOpen && !props.overwriteTarget ? (
+        <LazySaveAsProjectDialog
+          visible
+          title={props.saveAsTitle}
+          value={props.saveAsValue}
+          existingProjects={props.saveAsProjects}
+          currentProjectId={props.currentProjectId}
+          onChange={props.onSaveAsValue}
+          onSave={props.onApplySaveAs}
+          onSelectExisting={props.onSelectSaveAsExisting}
+          onCancel={props.onCancelSaveAs}
+        />
+      ) : null}
+      {props.overwriteTarget ? (
+        <LazyConfirmFileDialog
+          visible
+          testId="file-save-overwrite-dialog"
+          title={`Overwrite "${props.overwriteTarget.name}"?`}
+          body={`Replace the saved project "${props.overwriteTarget.name}" in browser storage with your current work? This cannot be undone.`}
+          confirmLabel="Overwrite"
+          confirmTestId="file-save-overwrite-confirm"
+          onConfirm={props.onConfirmOverwrite}
+          onCancel={props.onCancelOverwrite}
+        />
+      ) : null}
+    </>
+  );
+}
 
 /** Hidden file input and confirm dialogs for project file commands. */
 export function FileCommandsChrome(props: FileCommandsChromeProps): ReactElement {
@@ -55,6 +102,7 @@ export function FileCommandsChrome(props: FileCommandsChromeProps): ReactElement
           onCancel={props.onCancelRename}
         />
       ) : null}
+      <SaveAsDialogsChrome {...props} />
       {props.deleteOpen ? (
         <LazyConfirmFileDialog
           visible

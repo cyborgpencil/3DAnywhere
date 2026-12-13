@@ -18,6 +18,7 @@ export {
   OutlinerPanel,
   PickChipView,
   RenameProjectDialog,
+  SaveAsProjectDialog,
   SelectOtherMenu,
   SelectionBar,
   SettingsMenu,

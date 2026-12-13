@@ -19,6 +19,9 @@ export type FileMenuDraft = {
   readonly snapshots: FileActionsMenuProps['snapshots'];
   readonly onOpenImport: () => void;
   readonly onImportImage?: (() => void) | undefined;
+  readonly onSaveProject?: (() => void) | undefined;
+  readonly onSaveAsProject?: (() => void) | undefined;
+  readonly onMenuOpen?: (() => void) | undefined;
   readonly onRenameProject: () => void;
   readonly onDeleteProject: () => void;
   readonly onRestoreSnapshot: (id: string) => void;
@@ -48,6 +51,9 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     onOpenProjects: isFeatureEnabled('projectScreen') ? openProjectScreen : undefined,
     onOpenImport: draft.onOpenImport,
     onImportImage: draft.onImportImage,
+    onSaveProject: draft.onSaveProject,
+    onSaveAsProject: draft.onSaveAsProject,
+    onMenuOpen: draft.onMenuOpen,
     onExportProject: () => {
       run(async () => {
         const mod = await requireFileTransfer();

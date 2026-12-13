@@ -145,7 +145,7 @@ function StorageDiagnosticsActions({
         type="button"
         className="set-btn"
         data-testid="storage-diag-snapshots"
-        data-tooltip="Open Settings to restore or inspect snapshots"
+        data-tooltip="Open Files to restore or inspect snapshots"
         onClick={onManageSnapshots}
       >
         Manage snapshots…

@@ -24,7 +24,12 @@ import { getLayFlatExportPref, setLayFlatExportPref } from './exportPrefs';
 import { buildFileChromeProps } from './fileChromeProps';
 import { buildFileMenu } from './fileMenuBuilder';
 import { loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
-import type { ShowToast } from './projectFileActions';
+import {
+  canSaveOpenProjectDirectly,
+  listSavedProjectsForSaveAs,
+  saveOpenProject,
+  type ShowToast,
+} from './projectFileActions';
 
 export type ProjectFilesWorkspace = {
   readonly fileMenu: FileActionsMenuProps;
@@ -43,7 +48,7 @@ function asErrorMessage(error: unknown): string {
   return 'The file operation failed.';
 }
 
-function useFileLists(runtime: AppRuntime, projectId: string, tick: boolean) {
+function useFileLists(runtime: AppRuntime, projectId: string, refreshTick: number) {
   const [recent, setRecent] = useState<readonly FileMenuProject[]>([]);
   const [snapshots, setSnapshots] = useState<readonly FileMenuSnapshot[]>([]);
   useEffect(() => {
@@ -67,7 +72,7 @@ function useFileLists(runtime: AppRuntime, projectId: string, tick: boolean) {
           })),
       );
     });
-  }, [runtime, projectId, tick]);
+  }, [runtime, projectId, refreshTick]);
   return { recent, snapshots };
 }
 
@@ -200,20 +205,111 @@ function useLayFlatExport() {
 function useProjectModalState() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
+  const [saveAsOpen, setSaveAsOpen] = useState(false);
+  const [saveAsTitle, setSaveAsTitle] = useState('Save As');
+  const [saveAsValue, setSaveAsValue] = useState('');
+  const [saveAsProjects, setSaveAsProjects] = useState<readonly FileMenuProject[]>([]);
+  const [overwriteTarget, setOverwriteTarget] = useState<FileMenuProject | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [restoreId, setRestoreId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const openSaveAs = (
+    title: string,
+    defaultName: string,
+    projects: readonly FileMenuProject[],
+  ): void => {
+    setSaveAsTitle(title);
+    setSaveAsValue(defaultName);
+    setSaveAsProjects(projects);
+    setOverwriteTarget(null);
+    setSaveAsOpen(true);
+  };
   return {
     renameOpen,
     setRenameOpen,
     renameValue,
     setRenameValue,
+    saveAsOpen,
+    setSaveAsOpen,
+    saveAsTitle,
+    saveAsValue,
+    setSaveAsValue,
+    saveAsProjects,
+    overwriteTarget,
+    setOverwriteTarget,
+    openSaveAs,
     deleteOpen,
     setDeleteOpen,
     restoreId,
     setRestoreId,
     aboutOpen,
     setAboutOpen,
+  };
+}
+
+function buildSaveProjectHandlers(args: {
+  readonly runtime: AppRuntime;
+  readonly showToast: ShowToast;
+  readonly bumpListVersion: () => void;
+  readonly openSaveAs: (
+    title: string,
+    defaultName: string,
+    projects: readonly FileMenuProject[],
+  ) => void;
+  readonly run: (work: () => Promise<void>, fallback: string) => void;
+}) {
+  return {
+    onSaveProject: () => {
+      args.run(async () => {
+        if (await canSaveOpenProjectDirectly(args.runtime)) {
+          await saveOpenProject(args.runtime);
+          args.bumpListVersion();
+          args.showToast('Saved');
+          return;
+        }
+        const projects = await listSavedProjectsForSaveAs(args.runtime);
+        args.openSaveAs('Save project', args.runtime.store.getDocument().name, projects);
+      }, 'Save failed.');
+    },
+    onSaveAsProject: () => {
+      args.run(async () => {
+        const projects = await listSavedProjectsForSaveAs(args.runtime);
+        args.openSaveAs('Save As', args.runtime.store.getDocument().name, projects);
+      }, 'Could not open Save As.');
+    },
+  };
+}
+
+function buildMenuPickerHandlers(args: {
+  readonly runtime: AppRuntime;
+  readonly inputRef: { readonly current: HTMLInputElement | null };
+  readonly imageInputRef: { readonly current: HTMLInputElement | null };
+  readonly setRenameValue: (value: string) => void;
+  readonly setRenameOpen: (value: boolean) => void;
+  readonly setDeleteOpen: (value: boolean) => void;
+  readonly setRestoreId: (id: string | null) => void;
+  readonly setAboutOpen: (value: boolean) => void;
+}) {
+  return {
+    onOpenImport: () => {
+      void loadFileTransfer().catch(() => undefined);
+      args.inputRef.current?.click();
+    },
+    onImportImage: () => {
+      void loadProjectImagesFeature().catch(() => undefined);
+      args.imageInputRef.current?.click();
+    },
+    onRenameProject: () => {
+      args.setRenameValue(args.runtime.store.getDocument().name);
+      args.setRenameOpen(true);
+    },
+    onDeleteProject: () => {
+      args.setDeleteOpen(true);
+    },
+    onRestoreSnapshot: args.setRestoreId,
+    onAbout: () => {
+      args.setAboutOpen(true);
+    },
   };
 }
 
@@ -226,10 +322,18 @@ export function useProjectFiles(
   const inputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const modal = useProjectModalState();
+  const [listVersion, setListVersion] = useState(0);
+  const bumpListVersion = (): void => {
+    setListVersion((v) => v + 1);
+  };
   const { layFlatExport, onToggleLayFlatExport } = useLayFlatExport();
   const docId = runtime.store.getDocument().id;
   const schemaWarning = useSchemaMigrationWarning(runtime, docId);
-  const lists = useFileLists(runtime, docId, modal.renameOpen || modal.deleteOpen);
+  const lists = useFileLists(
+    runtime,
+    docId,
+    listVersion + (modal.renameOpen || modal.deleteOpen || modal.saveAsOpen ? 1 : 0),
+  );
   const storageUsageTag = useStorageUsageTag(isFeatureEnabled('storageDiagnosticsPanel'));
   const run = (work: () => Promise<void>, fallback: string): void => {
     void work().catch((error: unknown) => {
@@ -245,25 +349,15 @@ export function useProjectFiles(
     run,
     recent: lists.recent,
     snapshots: lists.snapshots,
-    onOpenImport: () => {
-      void loadFileTransfer().catch(() => undefined);
-      inputRef.current?.click();
-    },
-    onImportImage: () => {
-      void loadProjectImagesFeature().catch(() => undefined);
-      imageInputRef.current?.click();
-    },
-    onRenameProject: () => {
-      modal.setRenameValue(runtime.store.getDocument().name);
-      modal.setRenameOpen(true);
-    },
-    onDeleteProject: () => {
-      modal.setDeleteOpen(true);
-    },
-    onRestoreSnapshot: modal.setRestoreId,
-    onAbout: () => {
-      modal.setAboutOpen(true);
-    },
+    ...buildMenuPickerHandlers({ runtime, inputRef, imageInputRef, ...modal }),
+    ...buildSaveProjectHandlers({
+      runtime,
+      showToast,
+      bumpListVersion,
+      openSaveAs: modal.openSaveAs,
+      run,
+    }),
+    onMenuOpen: bumpListVersion,
     onDiagnostics: openDiagnosticsModal,
     onStorageDiagnostics: openStorageDiagnosticsModal,
     storageUsageTag,
@@ -279,6 +373,7 @@ export function useProjectFiles(
         imageInputRef,
         onImageFileChange,
         ...modal,
+        onProjectsChanged: bumpListVersion,
         runtime,
         showToast,
         run,

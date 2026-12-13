@@ -94,6 +94,18 @@ function ProjectMenuItems(
         onClick={closeThen(c, props.onOpenImport)}
       />
       <MenuActionItem
+        testId="settings-save"
+        label="Save"
+        tooltip="Save changes to the open project in browser storage"
+        onClick={closeThen(c, props.onSaveProject)}
+      />
+      <MenuActionItem
+        testId="settings-save-as"
+        label="Save As…"
+        tooltip="Save as a new project or overwrite an existing saved project"
+        onClick={closeThen(c, props.onSaveAsProject)}
+      />
+      <MenuActionItem
         testId="settings-rename"
         label="Rename…"
         onClick={closeThen(c, props.onRenameProject)}
@@ -123,7 +135,7 @@ function ProjectMenuItems(
   );
 }
 
-function RecentAndSnapshotsSections(
+function RecentProjectsSection(
   props: FileActionsMenuProps & { readonly onClose?: (() => void) | undefined },
 ): ReactElement {
   const c = props.onClose;
@@ -138,18 +150,6 @@ function RecentAndSnapshotsSections(
           onClick={() => {
             c?.();
             props.onOpenRecent?.(project.id);
-          }}
-        />
-      ))}
-      {(props.snapshots ?? []).length > 0 ? <div className="morem__hd">SNAPSHOTS</div> : null}
-      {(props.snapshots ?? []).map((snapshot) => (
-        <MenuActionItem
-          key={snapshot.id}
-          testId={`settings-snapshot-${snapshot.id}`}
-          label={snapshot.label}
-          onClick={() => {
-            c?.();
-            props.onRestoreSnapshot?.(snapshot.id);
           }}
         />
       ))}
@@ -283,7 +283,7 @@ function SettingsFooterActions({
           testId="settings-storage-diagnostics"
           label="Storage & diagnostics…"
           tag={storageUsageTag}
-          tooltip="Local browser storage, snapshots & diagnostics log"
+          tooltip="Local browser storage & diagnostics log"
           onClick={closeThen(onClose, onStorageDiagnostics)}
         />
       ) : null}
@@ -363,7 +363,7 @@ export function SettingsMenu({
       >
         <SettingsMenuHeader onClose={onClose} />
         <ProjectMenuItems {...props} onClose={onClose} />
-        <RecentAndSnapshotsSections {...props} onClose={onClose} />
+        <RecentProjectsSection {...props} onClose={onClose} />
         {props.onToggleUnits ? (
           <MenuActionItem
             testId="settings-units"
