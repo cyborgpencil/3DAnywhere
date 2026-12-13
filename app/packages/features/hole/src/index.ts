@@ -8,8 +8,12 @@ export type {
   HoleValidationResult,
 } from './types';
 export {
+  applyHoleSpacingPattern,
+  computeEdgeTangent2d,
   computePointFromHoleReference,
   computeReferenceMeasureSegment,
+  computeSensibleHoleOffsetMm,
+  holeSpacingWarning,
   inferEdgeNormalSign,
 } from './holeReferenceMath';
 export {

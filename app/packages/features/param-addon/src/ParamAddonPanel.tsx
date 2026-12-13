@@ -41,6 +41,7 @@ export type ParamAddonPanelProps = {
   readonly onAnimatePlan?:
     ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
+  readonly onPreviewPlanChange?: ((plan: ApplyParametricObjectInput | null) => void) | undefined;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
   readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
   readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
@@ -317,6 +318,7 @@ function ParamAddonBody(props: {
   readonly onAnimatePlan?:
     ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
+  readonly onPreviewPlanChange?: ((plan: ApplyParametricObjectInput | null) => void) | undefined;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
   readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
   readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
@@ -382,12 +384,53 @@ function ParamAddonBody(props: {
   );
 }
 
+function useDebouncedParamPreview(
+  s: ReturnType<typeof useParamAddonState>,
+  componentId: string,
+  displayUnit: DisplayUnit,
+  onPreviewPlanChange?: (plan: ApplyParametricObjectInput | null) => void,
+): void {
+  const libraryPlan = useMemo(
+    () =>
+      s.tab === 'library'
+        ? buildParametricPlan(s.selectedDef, resolveDefinitionValues(s.selectedDef), {
+            componentId,
+            displayUnit,
+          }).input
+        : null,
+    [componentId, displayUnit, s.selectedDef, s.tab],
+  );
+  const activePreviewPlan =
+    s.tab === 'configure' ? s.planPreview.input : s.tab === 'library' ? libraryPlan : null;
+  const previewCbRef = useRef(onPreviewPlanChange);
+  previewCbRef.current = onPreviewPlanChange;
+
+  useEffect(() => {
+    const cb = previewCbRef.current;
+    if (!cb) return undefined;
+    const timer = setTimeout(() => {
+      cb(activePreviewPlan);
+    }, 60);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [activePreviewPlan]);
+
+  useEffect(
+    () => () => {
+      previewCbRef.current?.(null);
+    },
+    [],
+  );
+}
+
 /** Main Parametric Objects Addon dialog (`Library` -> `Configure` -> `In Project`). */
 export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(panelRef);
   const displayUnit = props.displayUnit ?? 'mm';
   const s = useParamAddonState(props.componentId, props.initialDefinitionId, displayUnit);
+  useDebouncedParamPreview(s, props.componentId, displayUnit, props.onPreviewPlanChange);
 
   return (
     <div

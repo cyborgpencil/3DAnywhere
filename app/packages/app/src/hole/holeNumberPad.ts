@@ -6,6 +6,8 @@ import type { CustomNumberPadBridge } from '../useSketchNumberPad';
 const HOLE_FIELD_KEYS: readonly HoleFieldKey[] = [
   'hole-diameter',
   'hole-depth',
+  'hole-count',
+  'hole-spacing',
   'hole-cb-diameter',
   'hole-cb-depth',
   'hole-cs-diameter',
@@ -41,9 +43,13 @@ function visibleHoleFieldKeys(
   if (draft.depthMode === 'distance') {
     keys.push('hole-depth');
   }
-  if (draft.reference) {
-    keys.push('hole-ref-offset');
-    if (draft.reference.kind !== 'edge') keys.push('hole-ref-offset-y');
+  keys.push('hole-count');
+  if ((draft.holeCount ?? draft.pointsMm.length) >= 2) {
+    keys.push('hole-spacing');
+  }
+  keys.push('hole-ref-offset');
+  if (draft.reference && draft.reference.kind !== 'edge' && draft.reference.kind !== 'face') {
+    keys.push('hole-ref-offset-y');
   }
   if (selectedPointIndex !== null && draft.pointsMm[selectedPointIndex]) {
     keys.push('hole-pt-x', 'hole-pt-y');
@@ -78,13 +84,29 @@ function holeSpecForKey(
   if (key === 'hole-pt-x' || key === 'hole-pt-y') {
     return pointHoleSpec(key, draft, selectedPointIndex, units);
   }
-  if (key === 'hole-ref-offset' || key === 'hole-ref-offset-y') {
-    if (!draft.reference) return null;
-    const isY = key === 'hole-ref-offset-y';
-    const mm = isY ? (draft.referenceOffsetYMm ?? 0) : (draft.referenceOffsetMm ?? 10);
+  if (key === 'hole-count') {
     return {
       key,
-      label: isY ? 'Offset Y' : draft.reference.kind === 'edge' ? 'Offset' : 'Offset X',
+      label: 'Count',
+      unit: '',
+      precision: 1,
+      allowNegative: false,
+      min: 1,
+      max: 20,
+      initialValue: draft.holeCount ?? Math.max(1, draft.pointsMm.length),
+    };
+  }
+  if (key === 'hole-ref-offset' || key === 'hole-ref-offset-y') {
+    const isY = key === 'hole-ref-offset-y';
+    if (isY && !draft.reference) return null;
+    const mm = isY ? (draft.referenceOffsetYMm ?? 0) : (draft.referenceOffsetMm ?? 12);
+    return {
+      key,
+      label: isY
+        ? 'Offset Y'
+        : draft.reference?.kind === 'edge' || draft.reference?.kind === 'face' || !draft.reference
+          ? 'Offset'
+          : 'Offset X',
       unit: units.displayUnit,
       precision: units.precision,
       allowNegative: true,
@@ -104,6 +126,8 @@ function holeSpecForKey(
   switch (key) {
     case 'hole-diameter':
       return lengthSpec('Diameter', draft.diameterMm);
+    case 'hole-spacing':
+      return lengthSpec('Hole spacing', draft.holeSpacingMm ?? 15);
     case 'hole-depth':
       return lengthSpec('Distance', draft.distanceDepthMm);
     case 'hole-cb-diameter':
@@ -136,6 +160,8 @@ export function createHoleNumberPadBridge(deps: {
   readonly getUnits: () => UnitSettings;
   readonly updateDraft: (patch: Partial<HoleDraft>) => void;
   readonly updatePointCoord: (index: number, axis: 'x' | 'y', mm: number) => void;
+  readonly updateHoleCount?: ((count: number) => void) | undefined;
+  readonly updateHoleSpacing?: ((spacingMm: number) => void) | undefined;
   readonly updateReferenceOffset?: ((offsetMm: number, offsetYMm?: number) => void) | undefined;
 }): CustomNumberPadBridge {
   return {
@@ -148,12 +174,17 @@ export function createHoleNumberPadBridge(deps: {
         : null;
     },
     applyValue: (key, value) => {
+      if (key === 'hole-count') {
+        deps.updateHoleCount?.(value);
+        return;
+      }
       if (key === 'hole-cs-angle') {
         deps.updateDraft({ countersinkAngleDeg: value });
         return;
       }
       const mm = displayToMm(value, deps.getUnits().displayUnit);
       if (key === 'hole-diameter') deps.updateDraft({ diameterMm: mm });
+      else if (key === 'hole-spacing') deps.updateHoleSpacing?.(mm);
       else if (key === 'hole-depth') deps.updateDraft({ distanceDepthMm: mm });
       else if (key === 'hole-cb-diameter') deps.updateDraft({ counterboreDiameterMm: mm });
       else if (key === 'hole-cb-depth') deps.updateDraft({ counterboreDepthMm: mm });

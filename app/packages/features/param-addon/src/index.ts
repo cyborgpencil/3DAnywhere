@@ -56,6 +56,8 @@ export { buildLBracketPlan } from './lBracketPlan';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
 export { buildTrackSlidesPlan } from './trackSlidesPlan';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
+export { resolveDefinitionTooltip, resolveParamFieldHelp } from './paramFieldHelp';
+export { buildParametricGhostMeshes, type ParametricGhostMeshData } from './parametricGhostMesh';
 export { evaluateParametricEnclosure } from './enclosure/enclosurePlan';
 export { buildRuggedBox, readRuggedDims, screwDims } from './ruggedBoxPlan';
 export { buildRuggedBoxMotionRig, isAnimatableBoxDefinition } from './ruggedBoxMotionRig';

@@ -78,7 +78,13 @@ function partToolOverlayHandlers(
   });
   const hol = bindDraftHandlers(pad, clearTransient, {
     apply: modelUi.hole.applyDraft,
-    cancel: modelUi.hole.cancelDraft,
+    cancel: () => {
+      if (modelUi.hole.draft?.referencePicking) {
+        modelUi.hole.exitReferencePicking();
+        return;
+      }
+      modelUi.hole.cancelDraft();
+    },
     tap: modelUi.onHoleTap,
   });
   const brg = bindDraftHandlers(pad, clearTransient, {

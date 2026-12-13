@@ -55,6 +55,8 @@ export function FieldKeypadButton({
 type DialogEditingFieldProps = {
   readonly fieldKey: string;
   readonly label: string;
+  readonly tooltip?: string | undefined;
+  readonly labelTrailing?: ReactNode | undefined;
   readonly unit: string;
   readonly fieldClass: string;
   readonly editingBuffer: string;
@@ -76,6 +78,8 @@ type DialogEditingFieldProps = {
 function DialogEditingField({
   fieldKey,
   label,
+  tooltip,
+  labelTrailing,
   unit,
   fieldClass,
   editingBuffer,
@@ -100,8 +104,11 @@ function DialogEditingField({
   }, [padVisible]);
 
   return (
-    <div className="dlg-row">
-      <label className="dlg-row__label">{label}</label>
+    <div className="dlg-row" data-tooltip={tooltip}>
+      <label className="dlg-row__label dlg-row__label--with-help">
+        <span>{label}</span>
+        {labelTrailing}
+      </label>
       <div className="dlg-row__ctrl">
         <div className={fieldClass} data-testid={testId}>
           <input
@@ -139,6 +146,8 @@ function DialogEditingField({
 export type DialogNumericRowProps = {
   readonly fieldKey: string;
   readonly label: string;
+  readonly tooltip?: string | undefined;
+  readonly labelTrailing?: ReactNode | undefined;
   readonly value: number | null;
   readonly unit: string;
   readonly precision: number;
@@ -197,8 +206,11 @@ export function DialogNumericRow(props: DialogNumericRowProps): ReactElement {
   }
 
   return (
-    <div className="dlg-row">
-      <span className="dlg-row__label">{props.label}</span>
+    <div className="dlg-row" data-tooltip={props.tooltip}>
+      <span className="dlg-row__label dlg-row__label--with-help">
+        <span>{props.label}</span>
+        {props.labelTrailing}
+      </span>
       <button
         ref={buttonRef}
         type="button"
@@ -231,9 +243,58 @@ export function DialogNumericRow(props: DialogNumericRowProps): ReactElement {
   );
 }
 
+function DialogSegOptionButton({
+  opt,
+  selected,
+  readOnly,
+  onSelect,
+}: {
+  readonly opt: DialogSegmentedOption;
+  readonly selected: boolean;
+  readonly readOnly: boolean;
+  readonly onSelect?: ((value: string) => void) | undefined;
+}): ReactElement {
+  if (readOnly) {
+    return (
+      <span
+        className={`dlg-seg__opt dlg-seg__opt--ro${selected ? ' dlg-seg__opt--sel' : ' dlg-seg__opt--muted'}`}
+        data-selected={selected ? 'true' : 'false'}
+        data-testid={opt.testId}
+      >
+        {opt.label}
+      </span>
+    );
+  }
+  const btn = (
+    <button
+      type="button"
+      className={`dlg-seg__opt${selected ? ' dlg-seg__opt--sel' : ''}`}
+      aria-pressed={selected}
+      disabled={opt.disabled}
+      data-tooltip={opt.tooltip}
+      onClick={() => {
+        onSelect?.(opt.value);
+      }}
+      data-testid={opt.testId}
+    >
+      {opt.label}
+    </button>
+  );
+  if (opt.disabled && opt.tooltip) {
+    return (
+      <span className="btn-tip-slot" data-tooltip={opt.tooltip}>
+        {btn}
+      </span>
+    );
+  }
+  return btn;
+}
+
 /** Shared horizontal label + segmented-control row (optional trailing control e.g. flip). */
 export function DialogSegmentedRow({
   label,
+  tooltip,
+  labelTrailing,
   options,
   selectedValue,
   readOnly = false,
@@ -243,6 +304,8 @@ export function DialogSegmentedRow({
   trailing,
 }: {
   readonly label: string;
+  readonly tooltip?: string | undefined;
+  readonly labelTrailing?: ReactNode | undefined;
   readonly options: readonly DialogSegmentedOption[];
   readonly selectedValue: string;
   readonly readOnly?: boolean | undefined;
@@ -252,8 +315,11 @@ export function DialogSegmentedRow({
   readonly trailing?: ReactNode | undefined;
 }): ReactElement {
   return (
-    <div className="dlg-row">
-      <span className="dlg-row__label">{label}</span>
+    <div className="dlg-row" data-tooltip={tooltip}>
+      <span className="dlg-row__label dlg-row__label--with-help">
+        <span>{label}</span>
+        {labelTrailing}
+      </span>
       <div className="dlg-row__ctrl">
         <div
           className="dlg-seg"
@@ -262,45 +328,15 @@ export function DialogSegmentedRow({
           data-testid={testId}
           data-result={dataResult}
         >
-          {options.map((opt) => {
-            const selected = opt.value === selectedValue;
-            if (readOnly) {
-              return (
-                <span
-                  key={opt.value}
-                  className={`dlg-seg__opt dlg-seg__opt--ro${selected ? ' dlg-seg__opt--sel' : ' dlg-seg__opt--muted'}`}
-                  data-selected={selected ? 'true' : 'false'}
-                  data-testid={opt.testId}
-                >
-                  {opt.label}
-                </span>
-              );
-            }
-            const btn = (
-              <button
-                key={opt.value}
-                type="button"
-                className={`dlg-seg__opt${selected ? ' dlg-seg__opt--sel' : ''}`}
-                aria-pressed={selected}
-                disabled={opt.disabled}
-                data-tooltip={opt.tooltip}
-                onClick={() => {
-                  onSelect?.(opt.value);
-                }}
-                data-testid={opt.testId}
-              >
-                {opt.label}
-              </button>
-            );
-            if (opt.disabled && opt.tooltip) {
-              return (
-                <span key={opt.value} className="btn-tip-slot" data-tooltip={opt.tooltip}>
-                  {btn}
-                </span>
-              );
-            }
-            return btn;
-          })}
+          {options.map((opt) => (
+            <DialogSegOptionButton
+              key={opt.value}
+              opt={opt}
+              selected={opt.value === selectedValue}
+              readOnly={readOnly}
+              onSelect={onSelect}
+            />
+          ))}
         </div>
         {trailing}
       </div>

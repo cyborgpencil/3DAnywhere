@@ -1,0 +1,160 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  :root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+  .canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 58% 50%, #262b31 0%, #1b1e21 72%); }
+  .pill { position:absolute; top:12px; left:50%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:6px 14px; border-radius:12px; white-space:nowrap; }
+  .pill b { color:var(--tq); }
+  .rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:8px 4px; gap:6px; box-shadow:0 6px 18px #0007; }
+  .rail.l { left:8px; } .rail.r { right:8px; }
+  .rbtn { width:58px; height:44px; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:10.5px; color:var(--dim); border:1px solid transparent; }
+  .rbtn.on { background:#2ec4c622; color:var(--tq); border-color:var(--tq); font-weight:700; }
+  .unit-pill { width:58px; display:flex; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:2px; gap:2px; }
+  .unit-pill span { flex:1; height:24px; display:flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:700; border-radius:6px; color:var(--dim); }
+  .unit-pill .on { background:var(--tq); color:#0d1f20; }
+  .dialog { position:absolute; left:84px; top:56px; width:364px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px 14px; box-shadow:0 12px 32px #000b; display:flex; flex-direction:column; gap:8px; }
+  .dhead { display:flex; justify-content:space-between; align-items:center; }
+  .dhead h3 { font-size:14.5px; font-weight:700; }
+  .subhead { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; gap:8px; }
+  .ghost-tag { font-size:10.5px; padding:3px 8px; border-radius:999px; background:rgba(46,196,198,0.14); border:1px solid rgba(46,196,198,0.45); color:var(--tq); font-weight:600; }
+  .back { font-size:11px; padding:4px 9px; border-radius:7px; border:1px solid var(--line); background:var(--panel2); color:var(--dim); }
+  .presets { display:flex; flex-wrap:wrap; gap:5px; }
+  .pchip { min-height:26px; padding:0 8px; border-radius:7px; border:1px solid var(--line); background:var(--bg); font-size:10.5px; display:flex; align-items:center; color:var(--txt); }
+  .pchip.sel { border-color:var(--tq); color:var(--tq); background:#2ec4c618; font-weight:700; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .sec { grid-column:1 / -1; font-size:10.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:var(--tq); padding-top:2px; }
+  .fld { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:4px 8px; display:flex; flex-direction:column; gap:2px; font-size:10.5px; position:relative; }
+  .fld.hov { border-color:var(--tq); box-shadow:0 0 0 1px rgba(46,196,198,0.3); }
+  .fld-top { display:flex; justify-content:space-between; align-items:center; gap:4px; }
+  .fld span { color:var(--dim); }
+  .fld b { font-size:12px; color:var(--txt); }
+  .qmark { width:16px; height:16px; border-radius:50%; border:1px solid var(--line); background:var(--panel2); color:var(--dim); font-size:10px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+  .qmark.on { border-color:var(--tq); color:var(--tq); }
+  .sum { background:rgba(46,196,198,0.09); border:1px solid rgba(46,196,198,0.3); border-radius:9px; padding:7px 9px; font-size:10.8px; line-height:1.4; }
+  .footer { display:flex; gap:8px; }
+  .btn { flex:1; min-height:34px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+  .btn.pri { background:var(--tq); color:#0d1f20; border-color:transparent; font-weight:700; }
+  .dtip { position:absolute; left:276px; top:274px; max-width:252px; background:#0f1113; border:1px solid var(--tq); border-radius:9px; padding:7px 10px; font-size:11.5px; line-height:1.35; box-shadow:0 8px 22px #000c; z-index:20; }
+  .dtip strong { color:var(--tq); display:block; margin-bottom:2px; font-size:11px; }
+  .viewport-callout { position:absolute; right:110px; bottom:66px; width:276px; background:#262a2ef0; border:1px solid #2ec4c655; border-radius:12px; padding:9px 11px; font-size:11px; line-height:1.45; }
+  .viewport-callout b { color:var(--tq); }
+</style>
+</head>
+<body>
+  <div class="canvas"></div>
+  <svg style="position:absolute;inset:0;width:1280px;height:720px;pointer-events:none;" viewBox="0 0 1280 720">
+    <!-- subtle perspective floor grid -->
+    <g stroke="#2c3238" stroke-width="1">
+      <line x1="480" y1="540" x2="1120" y2="540"/>
+      <line x1="510" y1="490" x2="1090" y2="490"/>
+      <line x1="540" y1="440" x2="1060" y2="440"/>
+      <line x1="570" y1="390" x2="1030" y2="390"/>
+      <line x1="560" y1="560" x2="640" y2="370"/>
+      <line x1="690" y1="560" x2="730" y2="370"/>
+      <line x1="820" y1="560" x2="820" y2="370"/>
+      <line x1="950" y1="560" x2="910" y2="370"/>
+      <line x1="1080" y1="560" x2="1000" y2="370"/>
+    </g>
+    <!-- Live 35% opacity ghost preview of Parametric Bolt (hex head + shaft + chamfer) -->
+    <g transform="translate(820, 390)">
+      <!-- Hex head -->
+      <polygon points="-58,72 -28,54 28,54 58,72 28,90 -28,90" fill="rgba(46,196,198,0.35)" stroke="#2ec4c6" stroke-width="1.8"/>
+      <polygon points="-58,72 -28,90 -28,118 -58,100" fill="rgba(46,196,198,0.28)" stroke="#2ec4c6" stroke-width="1.8"/>
+      <polygon points="-28,90 28,90 28,118 -28,118" fill="rgba(46,196,198,0.35)" stroke="#2ec4c6" stroke-width="1.8"/>
+      <polygon points="28,90 58,72 58,100 28,118" fill="rgba(46,196,198,0.25)" stroke="#2ec4c6" stroke-width="1.8"/>
+      <!-- Cylindrical shank ghost -->
+      <path d="M -26,72 L -26,-92 A 26,11 0 0 1 26,-92 L 26,72 A 26,11 0 0 1 -26,72 Z" fill="rgba(46,196,198,0.35)" stroke="#2ec4c6" stroke-width="1.8"/>
+      <ellipse cx="0" cy="-92" rx="26" ry="11" fill="rgba(46,196,198,0.42)" stroke="#2ec4c6" stroke-width="1.8"/>
+      <ellipse cx="0" cy="-104" rx="20" ry="8" fill="rgba(46,196,198,0.40)" stroke="#2ec4c6" stroke-width="1.5"/>
+      <line x1="-26" y1="-92" x2="-20" y2="-104" stroke="#2ec4c6" stroke-width="1.5"/>
+      <line x1="26" y1="-92" x2="20" y2="-104" stroke="#2ec4c6" stroke-width="1.5"/>
+      <!-- Wireframe non-selectable label -->
+      <rect x="-112" y="-142" width="224" height="24" rx="8" fill="#1b1e21dd" stroke="#2ec4c688"/>
+      <text x="0" y="-126" text-anchor="middle" fill="#2ec4c6" font-size="11" font-weight="700">Ghost Preview (35% · unpickable)</text>
+    </g>
+  </svg>
+
+  <div class="pill"><b>Interactive Parametric Ghost</b> · Live 35% Accent Preview While Editing + Hover Tooltips</div>
+
+  <div class="rail l">
+    <div class="rbtn">Part</div>
+    <div class="rbtn">Extrude</div>
+    <div class="rbtn">Hole</div>
+    <div class="rbtn on">Param</div>
+  </div>
+
+  <div class="dialog">
+    <div class="dhead"><h3>Parametric Objects</h3><span class="back">Close</span></div>
+    <div class="subhead">
+      <strong>Bolt</strong>
+      <span class="ghost-tag">Live ghost · updates on edit</span>
+      <span class="back">← Library</span>
+    </div>
+    <div class="presets">
+      <div class="pchip sel">M6×25 Hex</div>
+      <div class="pchip">M3×16 SHCS</div>
+      <div class="pchip">1/4-20 × 1"</div>
+    </div>
+    <div class="grid">
+      <div class="sec">Standard &amp; Size</div>
+      <div class="fld">
+        <div class="fld-top"><span>Standard</span><i class="qmark">?</i></div>
+        <b>Metric (ISO) ▾</b>
+      </div>
+      <div class="fld">
+        <div class="fld-top"><span>Metric size</span><i class="qmark">?</i></div>
+        <b>M6 (Ø 6 mm) ▾</b>
+      </div>
+      <div class="sec">Head &amp; Length</div>
+      <div class="fld">
+        <div class="fld-top"><span>Head style</span><i class="qmark">?</i></div>
+        <b>Hex head ▾</b>
+      </div>
+      <div class="fld hov">
+        <div class="fld-top"><span>Custom length (mm)</span><i class="qmark on">?</i></div>
+        <b>32.00</b>
+      </div>
+      <div class="sec">Threads &amp; Chamfers</div>
+      <div class="fld">
+        <div class="fld-top"><span>Modeled threads</span><i class="qmark">?</i></div>
+        <b>[ ] Off</b>
+      </div>
+      <div class="fld">
+        <div class="fld-top"><span>Chamfers</span><i class="qmark">?</i></div>
+        <b>[✓] On (45°)</b>
+      </div>
+    </div>
+    <div class="sum">
+      M6 × 1.0 × 32 mm · Hex AF 10 mm · Head H 4 mm · <b>1 body (Bolt)</b><br/>
+      Ghost updates live (~60 ms debounce) · Generate solidifies into model
+    </div>
+    <div class="footer">
+      <div class="btn">Cancel</div>
+      <div class="btn pri">Generate</div>
+    </div>
+  </div>
+
+  <div class="dtip">
+    <strong>Custom length (mm)</strong>
+    Total bolt shank length under the head in mm (excludes head height for Hex/SHCS/Button; includes head for Flat).
+  </div>
+
+  <div class="rail r">
+    <div class="rbtn">Select</div>
+    <div class="unit-pill"><span class="on">mm</span><span>in</span></div>
+    <div class="rbtn">Snap</div>
+    <div class="rbtn">Show</div>
+  </div>
+
+  <div class="viewport-callout">
+    <b>Interactive Behaviour:</b><br/>
+    • Ghost updates immediately as any option changes<br/>
+    • Never selectable, saved, or exported until Generate<br/>
+    • Tooltips show option summary + active unit (mm / in)
+  </div>
+</body>
+</html>

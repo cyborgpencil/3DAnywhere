@@ -1,5 +1,4 @@
 import {
-  isFeatureEnabled,
   updateFeatureCommand,
   type FacePlaneSource,
   type Feature,
@@ -9,26 +8,27 @@ import {
   type Vec2Mm,
   type Vec3Mm,
 } from '@3da/core';
-import type { RebuildResult } from '@3da/kernel';
-import type { ModelSelectionRef, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
-import { HOLE_DEFAULTS } from '../../../features/hole/src/manifest';
-import type { HoleDraft, HoleFacePlane } from '../../../features/hole/src/index';
+import type { ToolPreviewTone } from '@3da/render';
+import {
+  applyHoleSpacingPattern,
+  type HoleDraft,
+  type HoleFacePlane,
+} from '../../../features/hole/src/index';
 import {
   collectHistoryTaggedFaces,
-  evaluateSelectedFaceForSketch,
   formatFaceRoleLabel,
   matchPickedFace,
-  resolveFacePlane,
 } from '../../../features/sketch-on-face/src/index';
-import { extractHoleSketchPoints, resolveSelectedPartSketchId } from '../model/partSketchInput';
 import { pickFacePointAt } from '../model/pickFaceAdapter';
-import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 import type { HoleHoverState } from './HoleCanvasOverlay';
+import { estimateFaceSpan2DMm } from './holeFaceReferencePick';
 import type { getLoadedHoleFeature } from './holeFeatureLoader';
 import { pickCanvasHoleReference } from './holeReferencePick';
 import type { HoleSessionDeps } from './useHoleSession';
+
+export { createInitialHoleDraft, draftFromExistingHole } from './holeDraftInit';
 
 function roundCoordMm(value: number): number {
   return Math.round(value * 1000) / 1000;
@@ -61,6 +61,12 @@ export function holeValidationError(draft: HoleDraft | null): string | undefined
   if (draft.pointsMm.length === 0) return 'Click a point on the face to place a hole.';
   if (!Number.isFinite(draft.diameterMm) || draft.diameterMm <= 0) {
     return 'Diameter must be greater than 0.';
+  }
+  if (
+    (draft.holeCount ?? 1) >= 2 &&
+    (!Number.isFinite(draft.holeSpacingMm) || (draft.holeSpacingMm ?? 0) <= 0)
+  ) {
+    return 'Hole spacing must be greater than 0.';
   }
   if (
     draft.depthMode === 'distance' &&
@@ -179,139 +185,6 @@ export function findFeatureName(doc: ProjectDocument, featureId: NodeId): string
   return undefined;
 }
 
-function findFallbackBodyFaceForHole(
-  doc: ProjectDocument,
-  lastRebuild: RebuildResult | null,
-  meshes: readonly BodyMeshView[],
-): {
-  readonly face: FacePlaneSource;
-  readonly targetBodyId: NodeId;
-  readonly faceLabel: string;
-  readonly facePlane: HoleFacePlane;
-} | null {
-  for (const mesh of meshes) {
-    const featureId = mesh.featureId ?? mesh.handleId;
-    const tagged = collectHistoryTaggedFaces(doc, lastRebuild, featureId);
-    const featureName = findFeatureName(doc, featureId) ?? 'Body';
-    let best: {
-      readonly face: FacePlaneSource;
-      readonly targetBodyId: NodeId;
-      readonly faceLabel: string;
-      readonly facePlane: HoleFacePlane;
-      readonly zScore: number;
-    } | null = null;
-    for (const face of tagged) {
-      const plane = resolveFacePlane(doc, lastRebuild, {
-        kind: 'face',
-        featureId,
-        role: face.role,
-      });
-      if (!plane) continue;
-      const zScore = plane.normal.z > 0.5 ? plane.originMm.z + 1000 : plane.originMm.z;
-      if (!best || zScore > best.zScore) {
-        best = {
-          face: { kind: 'face', featureId, role: face.role },
-          targetBodyId: featureId,
-          faceLabel: formatFaceRoleLabel(face.role, featureName, plane),
-          facePlane: plane,
-          zScore,
-        };
-      }
-    }
-    if (best) return best;
-  }
-  return null;
-}
-
-export function createInitialHoleDraft(deps: {
-  readonly doc: ProjectDocument;
-  readonly lastRebuild: RebuildResult | null;
-  readonly meshes: readonly BodyMeshView[];
-  readonly solids: readonly WorldSolidMesh[];
-  readonly selectedSolids: readonly ModelSelectionRef[];
-  readonly pickedSketchIds?: ReadonlySet<string> | undefined;
-}): HoleDraft {
-  const evalFace = evaluateSelectedFaceForSketch({
-    doc: deps.doc,
-    built: deps.lastRebuild,
-    solids: deps.meshes,
-    selectedSolids: deps.selectedSolids,
-  });
-  const selectedSketchId = resolveSelectedPartSketchId({
-    doc: deps.doc,
-    selectedSolids: deps.selectedSolids,
-    pickedSketchIds: deps.pickedSketchIds,
-  });
-  const sel = deps.selectedSolids[0];
-  const solid = sel ? deps.solids.find((s) => s.handleId === sel.handleId) : undefined;
-  const fallbackFace =
-    !evalFace.ok && selectedSketchId && isFeatureEnabled('partSketchInputs')
-      ? findFallbackBodyFaceForHole(deps.doc, deps.lastRebuild, deps.meshes)
-      : null;
-  const face = evalFace.ok
-    ? { kind: 'face' as const, featureId: evalFace.featureId, role: evalFace.role }
-    : (fallbackFace?.face ?? null);
-  const facePlane = evalFace.ok ? evalFace.plane : (fallbackFace?.facePlane ?? null);
-  const targetBodyId = evalFace.ok
-    ? (solid?.featureId ?? evalFace.featureId)
-    : (fallbackFace?.targetBodyId ?? null);
-  const faceLabel = evalFace.ok ? evalFace.label : (fallbackFace?.faceLabel ?? '');
-  const sketchPoints =
-    selectedSketchId && facePlane && isFeatureEnabled('partSketchInputs')
-      ? extractHoleSketchPoints(deps.doc, selectedSketchId, facePlane)
-      : [];
-  return {
-    face,
-    targetBodyId,
-    faceLabel,
-    facePlane,
-    pointsMm: sketchPoints,
-    consumedSketchId: selectedSketchId,
-    holeType: HOLE_DEFAULTS.holeType,
-    diameterMm: HOLE_DEFAULTS.diameterMm,
-    depthMode: HOLE_DEFAULTS.depthMode,
-    distanceDepthMm: HOLE_DEFAULTS.distanceDepthMm,
-    counterboreDiameterMm: HOLE_DEFAULTS.counterboreDiameterMm,
-    counterboreDepthMm: HOLE_DEFAULTS.counterboreDepthMm,
-    countersinkDiameterMm: HOLE_DEFAULTS.countersinkDiameterMm,
-    countersinkAngleDeg: HOLE_DEFAULTS.countersinkAngleDeg,
-    reference: null,
-    referencePicking: false,
-    referenceOffsetMm: 10,
-    referenceOffsetYMm: 0,
-  };
-}
-
-export function draftFromExistingHole(
-  doc: ProjectDocument,
-  lastRebuild: RebuildResult | null,
-  feature: HoleFeature,
-): HoleDraft {
-  const plane = resolveFacePlane(doc, lastRebuild, feature.face);
-  const featureName = findFeatureName(doc, feature.face.featureId) ?? 'Feature';
-  const label = formatFaceRoleLabel(feature.face.role, featureName, plane ?? undefined);
-  return {
-    face: feature.face,
-    targetBodyId: feature.targetBodyId ?? feature.face.featureId,
-    faceLabel: label,
-    facePlane: plane,
-    pointsMm: feature.pointsMm.map((pt) => ({ ...pt })),
-    holeType: feature.holeType,
-    diameterMm: feature.diameterMm,
-    depthMode: feature.depth === 'through' ? 'through' : 'distance',
-    distanceDepthMm:
-      typeof feature.depth === 'number' ? feature.depth : HOLE_DEFAULTS.distanceDepthMm,
-    counterboreDiameterMm: feature.counterboreDiameterMm ?? HOLE_DEFAULTS.counterboreDiameterMm,
-    counterboreDepthMm: feature.counterboreDepthMm ?? HOLE_DEFAULTS.counterboreDepthMm,
-    countersinkDiameterMm: feature.countersinkDiameterMm ?? HOLE_DEFAULTS.countersinkDiameterMm,
-    countersinkAngleDeg: feature.countersinkAngleDeg ?? HOLE_DEFAULTS.countersinkAngleDeg,
-    reference: null,
-    referencePicking: false,
-    referenceOffsetMm: 10,
-    referenceOffsetYMm: 0,
-  };
-}
-
 function resolvePickedHoleFace(
   deps: HoleSessionDeps,
   worldView: WorldViewModule,
@@ -387,14 +260,29 @@ export function handleHoleCanvasClick(
       deps.showToast('All holes in one feature must be on the same planar face', 'warn');
       return;
     }
-    setSelectedPointIndex(current.pointsMm.length);
+    const clickedPt = worldToFace2D(picked.plane, picked.pointMm);
+    const faceSpanMm =
+      current.faceSpanMm ?? estimateFaceSpan2DMm(deps.meshes, picked.targetBodyId, picked.plane);
+    const count = current.holeCount ?? 1;
+    const nextPoints =
+      current.pointsMm.length === 0 && count >= 2
+        ? applyHoleSpacingPattern(
+            clickedPt,
+            count,
+            current.holeSpacingMm ?? 15,
+            current.spacingDirection2d ?? { x: 1, y: 0 },
+          )
+        : [...current.pointsMm, clickedPt];
+    setSelectedPointIndex(current.pointsMm.length === 0 ? 0 : current.pointsMm.length);
     commitDraftState({
       ...current,
       face: picked.face,
       targetBodyId: picked.targetBodyId,
       faceLabel: picked.faceLabel,
       facePlane: picked.plane,
-      pointsMm: [...current.pointsMm, worldToFace2D(picked.plane, picked.pointMm)],
+      faceSpanMm,
+      holeCount: nextPoints.length,
+      pointsMm: nextPoints,
     });
   };
   const mod = getLoadedWorldView();

@@ -31,7 +31,7 @@ export type ToolPreviewSpec = {
 export const TOOL_PREVIEW_STYLE: Readonly<
   Record<ToolPreviewTone, { readonly color: number; readonly opacity: number }>
 > = {
-  add: { color: 0x2ec4c6, opacity: 0.4 },
+  add: { color: 0x2ec4c6, opacity: 0.35 },
   remove: { color: 0xe5534b, opacity: 0.5 },
 };
 

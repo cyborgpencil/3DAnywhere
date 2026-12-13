@@ -60,3 +60,9 @@ export { SnapMenu, type SnapMenuProps } from './SnapMenu';
 export { SNAP_TYPE_LIST, type SnapTypeEntry } from './snapTypes';
 export { ToolPill, type ToolPillProps } from './ToolPill';
 export { ToolPopup, type PopupPosition, type ToolPopupProps } from './ToolPopup';
+export {
+  OptionHelpBadge,
+  OptionHelpPopover,
+  useLongPressHelp,
+  type OptionHelpEntry,
+} from './OptionHelp';

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyHoleSpacingPattern,
+  computeEdgeTangent2d,
   computePointFromHoleReference,
   computeReferenceMeasureSegment,
+  computeSensibleHoleOffsetMm,
+  holeSpacingWarning,
   inferEdgeNormalSign,
 } from './holeReferenceMath';
-import type { HoleReferenceSpec } from './types';
+import type { HoleDraft, HoleReferenceSpec } from './types';
 
 function edgeRef(
   start: { readonly x: number; readonly y: number },
@@ -93,5 +97,86 @@ describe('holeReferenceMath', () => {
     const nodeSeg = computeReferenceMeasureSegment(nodeRef, { x: 3, y: 4 });
     expect(nodeSeg.from2d).toEqual({ x: 0, y: 0 });
     expect(nodeSeg.distanceMm).toBe(5);
+  });
+
+  it('computes sensible hole offset (2x diameter or centered on narrow faces)', () => {
+    expect(computeSensibleHoleOffsetMm(6)).toBe(12);
+    expect(computeSensibleHoleOffsetMm(6.4, 80)).toBe(12.8);
+    expect(computeSensibleHoleOffsetMm(10, 30)).toBe(15);
+    expect(computeSensibleHoleOffsetMm(8, null)).toBe(16);
+  });
+
+  it('computes edge tangents and multi-hole spacing patterns along an edge or face line', () => {
+    const tan = computeEdgeTangent2d({ x: -20, y: 10 }, { x: 20, y: 10 });
+    expect(tan).toEqual({ x: 1, y: 0 });
+
+    const diagTan = computeEdgeTangent2d({ x: 0, y: 0 }, { x: 3, y: 4 });
+    expect(diagTan).toEqual({ x: 0.6, y: 0.8 });
+
+    const pts = applyHoleSpacingPattern({ x: -10, y: 12 }, 3, 15, tan);
+    expect(pts).toEqual([
+      { x: -10, y: 12 },
+      { x: 5, y: 12 },
+      { x: 20, y: 12 },
+    ]);
+  });
+
+  it('flags overlap warnings when hole spacing is smaller than diameter and handles face references', () => {
+    const overlapDraft: HoleDraft = {
+      face: null,
+      targetBodyId: null,
+      faceLabel: 'Top',
+      facePlane: null,
+      pointsMm: [
+        { x: 0, y: 0 },
+        { x: 6, y: 0 },
+      ],
+      holeType: 'simple',
+      diameterMm: 8,
+      depthMode: 'through',
+      distanceDepthMm: 10,
+      counterboreDiameterMm: 12,
+      counterboreDepthMm: 4,
+      countersinkDiameterMm: 12,
+      countersinkAngleDeg: 90,
+      holeCount: 2,
+      holeSpacingMm: 6,
+    };
+
+    const warnMm = holeSpacingWarning(overlapDraft, 'mm');
+    expect(warnMm).toContain('6.00 mm');
+    expect(warnMm).toContain('8.00 mm');
+
+    const warnIn = holeSpacingWarning(overlapDraft, 'in');
+    expect(warnIn).toContain('in');
+
+    const clearWarning = holeSpacingWarning(
+      {
+        ...overlapDraft,
+        holeSpacingMm: 12,
+        pointsMm: [
+          { x: 0, y: 0 },
+          { x: 12, y: 0 },
+        ],
+      },
+      'mm',
+    );
+    expect(clearWarning).toBeNull();
+
+    const faceRef: HoleReferenceSpec = {
+      kind: 'face',
+      id: 'face-side',
+      label: 'Side Face (Extrude 1)',
+      anchorWorldMm: { x: -30, y: 20, z: 10 },
+      endWorldMm: { x: 30, y: 20, z: 10 },
+      anchor2dMm: { x: -30, y: 20 },
+      end2dMm: { x: 30, y: 20 },
+      normalSign: -1,
+    };
+    const pt = computePointFromHoleReference(faceRef, 12.8, 0, { x: 0, y: 0 });
+    expect(pt).toEqual({ x: 0, y: 7.2 });
+    const seg = computeReferenceMeasureSegment(faceRef, pt);
+    expect(seg.from2d).toEqual({ x: 0, y: 20 });
+    expect(seg.distanceMm).toBe(12.8);
   });
 });

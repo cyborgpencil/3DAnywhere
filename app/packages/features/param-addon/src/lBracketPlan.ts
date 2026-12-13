@@ -235,8 +235,15 @@ export function buildLBracketPlan(values: ParametricValues, meta: PlanMeta): Par
   if (d.mountingDisc) emitMountingDisc(b, d);
 
   const totalHoles = d.legAHoles + d.legBHoles + (d.mountingDisc ? d.discHoles : 0);
-  const warnings =
-    d.legA > 256 || d.legB > 256 ? ['Bracket exceeds 256 × 256 mm build plate.'] : [];
+  const warnings: string[] = [];
+  if ((d.legAHoles >= 2 || d.legBHoles >= 2) && d.holeSpacing < d.holeDia) {
+    warnings.push(
+      `Hole spacing (${String(r3(d.holeSpacing))} mm) is smaller than hole diameter (${String(r3(d.holeDia))} mm); adjacent holes will overlap.`,
+    );
+  }
+  if (d.legA > 256 || d.legB > 256) {
+    warnings.push('Bracket exceeds 256 × 256 mm build plate.');
+  }
   return {
     valid: true,
     errors: [],

@@ -1,4 +1,4 @@
-import { useRef, type ReactElement, type RefObject } from 'react';
+import { useRef, useState, type ReactElement, type RefObject } from 'react';
 import {
   formatLength,
   mmToDisplay,
@@ -12,6 +12,8 @@ import {
   DialogActionButtons,
   DialogNumericRow,
   DialogSegmentedRow,
+  OptionHelpBadge,
+  OptionHelpPopover,
   handleDialogContainerKeyDown,
   useDialogAutoFocus,
   type DialogSegmentedOption,
@@ -19,11 +21,19 @@ import {
 } from '@3da/ui';
 import './pattern-panel.css';
 import { MAX_LINEAR_PATTERN_PREVIEW_COUNT, type PatternCustomDirection } from './manifest';
+import {
+  PatternBodyRow,
+  PatternDirectionRow,
+  type PatternBodyOption,
+} from './PatternPanelSections';
+import {
+  PATTERN_COUNT_HELP,
+  PATTERN_MODE_HELP,
+  patternDistanceHelp,
+  resolvePatternHelpEntry,
+} from './patternHelp';
 
-export type PatternBodyOption = {
-  readonly id: NodeId;
-  readonly name: string;
-};
+export type { PatternBodyOption } from './PatternPanelSections';
 
 export type PatternPanelProps = {
   readonly bodies: readonly PatternBodyOption[];
@@ -61,127 +71,109 @@ export type PatternPanelProps = {
   readonly onCancel: () => void;
 };
 
-const AXIS_OPTIONS: readonly {
-  readonly value: PatternBaseAxis;
-  readonly label: string;
-  readonly testId: string;
-}[] = [
-  { value: 'x', label: 'X', testId: 'pattern-axis-x' },
-  { value: 'y', label: 'Y', testId: 'pattern-axis-y' },
-  { value: 'z', label: 'Z', testId: 'pattern-axis-z' },
-];
+type CommonNumPadHandlers = {
+  readonly isEditing: boolean;
+  readonly editingBuffer: string;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly padVisible: boolean;
+  readonly dialogRef: RefObject<HTMLElement | null>;
+  readonly applyDisabled: boolean;
+  readonly onApply: () => void;
+  readonly onTogglePad?: (() => void) | undefined;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+};
 
-function PatternBodyRow({
-  bodies,
-  bodyId,
-  locked,
-  onSelectBody,
+function PatternDistanceField({
+  props,
+  precision,
+  common,
+  helpActiveKey,
+  onToggleHelp,
 }: {
-  readonly bodies: readonly PatternBodyOption[];
-  readonly bodyId: NodeId;
-  readonly locked: boolean;
-  readonly onSelectBody: (bodyId: NodeId) => void;
+  readonly props: PatternPanelProps;
+  readonly precision: number;
+  readonly common: CommonNumPadHandlers;
+  readonly helpActiveKey: string | null;
+  readonly onToggleHelp: (key: string) => void;
 }): ReactElement {
+  const distanceLabel = props.distanceMode === 'total' ? 'Total' : 'Spacing';
+  const distHelp = patternDistanceHelp(props.distanceMode, props.displayUnit);
   return (
-    <div>
-      <div className="pattern-blk">Objects</div>
-      <div className="pattern-body-list" role="group" aria-label="Body to pattern">
-        {bodies.map((body) => {
-          const selected = body.id === bodyId;
-          return (
-            <button
-              key={body.id}
-              type="button"
-              disabled={locked}
-              title={locked ? 'Objects: locked while editing' : undefined}
-              className={`pattern-pk${selected ? ' pattern-pk--sel' : ''}`}
-              aria-pressed={selected}
-              data-testid={`pattern-body-${body.id}`}
-              onClick={() => {
-                onSelectBody(body.id);
-              }}
-            >
-              <i className="pattern-pk__dot" aria-hidden="true" />
-              <span>{body.name}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <DialogNumericRow
+      {...common}
+      fieldKey="pattern-distance"
+      label={distanceLabel}
+      tooltip={distHelp}
+      labelTrailing={
+        <OptionHelpBadge
+          label={distanceLabel}
+          helpText={distHelp}
+          active={helpActiveKey === 'pattern-distance'}
+          testId="pattern-help-distance"
+          onToggle={() => {
+            onToggleHelp('pattern-distance');
+          }}
+        />
+      }
+      testId="pattern-distance"
+      inputTestId="pattern-distance-input"
+      value={mmToDisplay(props.distanceMm, props.displayUnit)}
+      unit={props.displayUnit}
+      precision={precision}
+      fallbackZero
+      isEditing={props.editingFieldKey === 'pattern-distance'}
+      onOpenField={(key) => {
+        if (key === 'pattern-distance') props.onOpenField(key);
+      }}
+    />
   );
 }
 
-function PatternDirectionRow({
-  axis,
-  flip,
-  customDir,
-  onAxis,
-  onClearCustomDir,
-  onFlip,
+function PatternCountField({
+  props,
+  countBtnRef,
+  common,
+  helpActiveKey,
+  onToggleHelp,
 }: {
-  readonly axis: PatternBaseAxis;
-  readonly flip: boolean;
-  readonly customDir: PatternCustomDirection | null;
-  readonly onAxis: (axis: PatternBaseAxis) => void;
-  readonly onClearCustomDir: () => void;
-  readonly onFlip: () => void;
+  readonly props: PatternPanelProps;
+  readonly countBtnRef: RefObject<HTMLButtonElement | null>;
+  readonly common: CommonNumPadHandlers;
+  readonly helpActiveKey: string | null;
+  readonly onToggleHelp: (key: string) => void;
 }): ReactElement {
   return (
-    <div className="pattern-dir-row">
-      <span className="pattern-dir-label">Direction</span>
-      <div className="pattern-dir-controls">
-        {customDir ? (
-          <span className="pattern-dir-chip" data-testid="pattern-dir-custom">
-            <span>{customDir.label}</span>
-            <button
-              type="button"
-              className="pattern-dir-clear"
-              aria-label="Clear picked direction"
-              data-testid="pattern-dir-clear"
-              onClick={onClearCustomDir}
-            >
-              ×
-            </button>
-          </span>
-        ) : (
-          <div
-            className="dlg-seg"
-            role="group"
-            aria-label="Pattern axis"
-            data-testid="pattern-axis"
-          >
-            {AXIS_OPTIONS.map((opt) => {
-              const selected = opt.value === axis;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`dlg-seg__opt${selected ? ' dlg-seg__opt--sel' : ''}`}
-                  aria-pressed={selected}
-                  data-testid={opt.testId}
-                  onClick={() => {
-                    onAxis(opt.value);
-                  }}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        <button
-          type="button"
-          className={`pattern-flip${flip ? ' pattern-flip--on' : ''}`}
-          aria-pressed={flip}
-          aria-label="Flip direction"
-          data-tooltip="Flip direction"
-          data-testid="pattern-flip"
-          onClick={onFlip}
-        >
-          ⇅
-        </button>
-      </div>
-    </div>
+    <DialogNumericRow
+      {...common}
+      fieldKey="pattern-count"
+      label="Count"
+      tooltip={PATTERN_COUNT_HELP}
+      labelTrailing={
+        <OptionHelpBadge
+          label="Count"
+          helpText={PATTERN_COUNT_HELP}
+          active={helpActiveKey === 'pattern-count'}
+          testId="pattern-help-count"
+          onToggle={() => {
+            onToggleHelp('pattern-count');
+          }}
+        />
+      }
+      testId="pattern-count"
+      inputTestId="pattern-count-input"
+      buttonRef={countBtnRef}
+      value={props.count}
+      unit=""
+      precision={1}
+      formatRaw
+      fallbackZero={false}
+      isEditing={props.editingFieldKey === 'pattern-count'}
+      onOpenField={(key) => {
+        if (key === 'pattern-count') props.onOpenField(key);
+      }}
+    />
   );
 }
 
@@ -191,23 +183,26 @@ function PatternNumericFields({
   countBtnRef,
   precision,
   applyDisabled,
+  helpActiveKey,
+  onToggleHelp,
 }: {
   readonly props: PatternPanelProps;
   readonly dialogRef: RefObject<HTMLElement | null>;
   readonly countBtnRef: RefObject<HTMLButtonElement | null>;
   readonly precision: number;
   readonly applyDisabled: boolean;
+  readonly helpActiveKey: string | null;
+  readonly onToggleHelp: (key: string) => void;
 }): ReactElement {
   const distanceModeOptions: readonly DialogSegmentedOption[] = [
     { value: 'spacing', label: 'Spacing', testId: 'pattern-distance-mode-spacing' },
     { value: 'total', label: 'Total', testId: 'pattern-distance-mode-total' },
   ];
-  const distanceLabel = props.distanceMode === 'total' ? 'Total' : 'Spacing';
-  const common = {
+  const common: CommonNumPadHandlers = {
     isEditing: false,
     editingBuffer: props.editingBuffer,
     showKeypadButton: props.showKeypadButton,
-    padVisible: props.padVisible,
+    padVisible: Boolean(props.padVisible),
     dialogRef,
     applyDisabled,
     onApply: props.onApply,
@@ -218,25 +213,27 @@ function PatternNumericFields({
   };
   return (
     <>
-      <DialogNumericRow
-        {...common}
-        fieldKey="pattern-count"
-        label="Count"
-        testId="pattern-count"
-        inputTestId="pattern-count-input"
-        buttonRef={countBtnRef}
-        value={props.count}
-        unit=""
-        precision={1}
-        formatRaw
-        fallbackZero={false}
-        isEditing={props.editingFieldKey === 'pattern-count'}
-        onOpenField={(key) => {
-          if (key === 'pattern-count') props.onOpenField(key);
-        }}
+      <PatternCountField
+        props={props}
+        countBtnRef={countBtnRef}
+        common={common}
+        helpActiveKey={helpActiveKey}
+        onToggleHelp={onToggleHelp}
       />
       <DialogSegmentedRow
         label="Distance"
+        tooltip={PATTERN_MODE_HELP}
+        labelTrailing={
+          <OptionHelpBadge
+            label="Distance mode"
+            helpText={PATTERN_MODE_HELP}
+            active={helpActiveKey === 'pattern-mode'}
+            testId="pattern-help-mode"
+            onToggle={() => {
+              onToggleHelp('pattern-mode');
+            }}
+          />
+        }
         testId="pattern-distance-mode"
         options={distanceModeOptions}
         selectedValue={props.distanceMode}
@@ -244,20 +241,12 @@ function PatternNumericFields({
           if (val === 'spacing' || val === 'total') props.onDistanceMode(val);
         }}
       />
-      <DialogNumericRow
-        {...common}
-        fieldKey="pattern-distance"
-        label={distanceLabel}
-        testId="pattern-distance"
-        inputTestId="pattern-distance-input"
-        value={mmToDisplay(props.distanceMm, props.displayUnit)}
-        unit={props.displayUnit}
+      <PatternDistanceField
+        props={props}
         precision={precision}
-        fallbackZero
-        isEditing={props.editingFieldKey === 'pattern-distance'}
-        onOpenField={(key) => {
-          if (key === 'pattern-distance') props.onOpenField(key);
-        }}
+        common={common}
+        helpActiveKey={helpActiveKey}
+        onToggleHelp={onToggleHelp}
       />
     </>
   );
@@ -308,56 +297,21 @@ function PatternResultSummary(props: {
   );
 }
 
-/** Floating Linear pattern card matching frame `solid-08-linear-pattern.html`. */
-export function PatternPanel(props: PatternPanelProps): ReactElement {
-  const dialogRef = useRef<HTMLElement>(null);
-  const countBtnRef = useRef<HTMLButtonElement>(null);
-  const isDesktopInput = Boolean(props.showKeypadButton);
-  useDialogAutoFocus(dialogRef, {
-    initialFocusRef: countBtnRef,
-    trapFocus: isDesktopInput && !props.padVisible,
-  });
-  const precision = props.displayPrecision ?? 0.01;
-  const editingLocked = Boolean(props.editing);
-  const applyDisabled = !props.canApply;
-  const spanText = formatLength(props.totalSpanMm, props.displayUnit, { precision });
-  const disabledReason = props.errorMessage
-    ? `OK: ${props.errorMessage}`
-    : 'OK: waiting for preview';
-
+function PatternFooterSection({
+  props,
+  editingLocked,
+  applyDisabled,
+  spanText,
+  disabledReason,
+}: {
+  readonly props: PatternPanelProps;
+  readonly editingLocked: boolean;
+  readonly applyDisabled: boolean;
+  readonly spanText: string;
+  readonly disabledReason: string;
+}): ReactElement {
   return (
-    <section
-      ref={dialogRef}
-      tabIndex={-1}
-      role="dialog"
-      aria-label="Linear pattern options"
-      className="dlg-card pattern-panel"
-      data-testid="pattern-panel"
-      onKeyDown={(e) => {
-        handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
-      }}
-    >
-      <PatternBodyRow
-        bodies={props.bodies}
-        bodyId={props.bodyId}
-        locked={editingLocked}
-        onSelectBody={props.onSelectBody}
-      />
-      <PatternDirectionRow
-        axis={props.axis}
-        flip={props.flip}
-        customDir={props.customDir}
-        onAxis={props.onAxis}
-        onClearCustomDir={props.onClearCustomDir}
-        onFlip={props.onFlip}
-      />
-      <PatternNumericFields
-        props={props}
-        dialogRef={dialogRef}
-        countBtnRef={countBtnRef}
-        precision={precision}
-        applyDisabled={applyDisabled}
-      />
+    <>
       <DialogSegmentedRow
         label="Result"
         testId="pattern-result"
@@ -381,6 +335,79 @@ export function PatternPanel(props: PatternPanelProps): ReactElement {
         readyGlow={props.canApply}
         onCancel={props.onCancel}
         onApply={props.onApply}
+      />
+    </>
+  );
+}
+
+/** Floating Linear pattern card matching frame `solid-08-linear-pattern.html`. */
+export function PatternPanel(props: PatternPanelProps): ReactElement {
+  const dialogRef = useRef<HTMLElement>(null);
+  const countBtnRef = useRef<HTMLButtonElement>(null);
+  useDialogAutoFocus(dialogRef, {
+    initialFocusRef: countBtnRef,
+    trapFocus: Boolean(props.showKeypadButton) && !props.padVisible,
+  });
+  const precision = props.displayPrecision ?? 0.01;
+  const editingLocked = Boolean(props.editing);
+  const applyDisabled = !props.canApply;
+  const spanText = formatLength(props.totalSpanMm, props.displayUnit, { precision });
+  const disabledReason = props.errorMessage
+    ? `OK: ${props.errorMessage}`
+    : 'OK: waiting for preview';
+  const [helpActiveKey, setHelpActiveKey] = useState<string | null>(null);
+  const onToggleHelp = (key: string): void => {
+    setHelpActiveKey((prev) => (prev === key ? null : key));
+  };
+  return (
+    <section
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-label="Linear pattern options"
+      className="dlg-card pattern-panel"
+      data-testid="pattern-panel"
+      onKeyDown={(e) => {
+        handleDialogContainerKeyDown(e, applyDisabled, props.onApply);
+      }}
+    >
+      <OptionHelpPopover
+        entry={resolvePatternHelpEntry(helpActiveKey, props.distanceMode, props.displayUnit)}
+        onDismiss={() => {
+          setHelpActiveKey(null);
+        }}
+      />
+      <PatternBodyRow
+        bodies={props.bodies}
+        bodyId={props.bodyId}
+        locked={editingLocked}
+        onSelectBody={props.onSelectBody}
+      />
+      <PatternDirectionRow
+        axis={props.axis}
+        flip={props.flip}
+        customDir={props.customDir}
+        helpActiveKey={helpActiveKey}
+        onToggleHelp={onToggleHelp}
+        onAxis={props.onAxis}
+        onClearCustomDir={props.onClearCustomDir}
+        onFlip={props.onFlip}
+      />
+      <PatternNumericFields
+        props={props}
+        dialogRef={dialogRef}
+        countBtnRef={countBtnRef}
+        precision={precision}
+        applyDisabled={applyDisabled}
+        helpActiveKey={helpActiveKey}
+        onToggleHelp={onToggleHelp}
+      />
+      <PatternFooterSection
+        props={props}
+        editingLocked={editingLocked}
+        applyDisabled={applyDisabled}
+        spanText={spanText}
+        disabledReason={disabledReason}
       />
     </section>
   );

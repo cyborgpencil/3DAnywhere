@@ -9,15 +9,17 @@ import {
 } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
-import type { HoleDraft } from '../../../features/hole/src/index';
+import {
+  applyHoleSpacingPattern,
+  computeSensibleHoleOffsetMm,
+  type HoleDraft,
+} from '../../../features/hole/src/index';
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type { HoleHoverState } from './HoleCanvasOverlay';
 import { getLoadedHoleFeature, loadHoleFeature } from './holeFeatureLoader';
-import {
-  recomputeHolePointForReferenceOffset,
-  resolveOutlinerHoleReference,
-} from './holeReferencePick';
+import { recomputeHolePointForReferenceOffset } from './holeFaceReferencePick';
+import { resolveOutlinerHoleReference } from './holeReferencePick';
 import {
   buildHoleMeta,
   buildHolePreviewFeatureList,
@@ -65,8 +67,11 @@ export type HoleSession = {
   readonly updatePointCoord: (index: number, axis: 'x' | 'y', mm: number) => void;
   readonly removePoint: (index: number) => void;
   readonly toggleReferencePicking: () => void;
+  readonly exitReferencePicking: () => void;
   readonly clearReference: () => void;
   readonly updateReferenceOffset: (offsetMm: number, offsetYMm?: number) => void;
+  readonly updateHoleCount: (count: number) => void;
+  readonly updateHoleSpacing: (spacingMm: number) => void;
   readonly pickOutlinerReference: (nodeId: NodeId) => boolean;
   readonly onCanvasClick: (pointPx: { readonly x: number; readonly y: number }) => void;
   readonly onCanvasHover: (pointPx: { readonly x: number; readonly y: number }) => void;
@@ -82,7 +87,22 @@ function useHoleDraftMutators(
 ) {
   const updateDraft = useCallback(
     (patch: Partial<HoleDraft>) => {
-      if (draftRef.current) commitDraftState({ ...draftRef.current, ...patch });
+      const current = draftRef.current;
+      if (!current) return;
+      let next: HoleDraft = { ...current, ...patch };
+      if (patch.diameterMm !== undefined && !current.referenceOffsetEdited) {
+        const nextOffset = computeSensibleHoleOffsetMm(patch.diameterMm, current.faceSpanMm);
+        next = { ...next, referenceOffsetMm: nextOffset };
+        if (next.reference) {
+          next = recomputeHolePointForReferenceOffset(
+            next,
+            null,
+            nextOffset,
+            next.referenceOffsetYMm,
+          );
+        }
+      }
+      commitDraftState(next);
     },
     [commitDraftState, draftRef],
   );
@@ -108,6 +128,7 @@ function useHoleDraftMutators(
       commitDraftState({
         ...current,
         pointsMm: nextPoints,
+        holeCount: Math.max(1, nextPoints.length),
         ...(nextPoints.length === 0
           ? { face: null, targetBodyId: null, faceLabel: '', facePlane: null }
           : {}),
@@ -199,6 +220,51 @@ function useHoleLifecycle(
   return { commitDraftState, openHole, cancelDraft };
 }
 
+function useHolePatternActions(
+  draftRef: { current: HoleDraft | null },
+  commitDraftState: (next: HoleDraft | null) => void,
+) {
+  const updateHoleCount = useCallback(
+    (count: number) => {
+      const current = draftRef.current;
+      if (!current) return;
+      const nextCount = Math.max(1, Math.min(20, Math.round(count)));
+      const anchor = current.pointsMm[0] ?? (current.facePlane ? { x: 0, y: 0 } : null);
+      const nextPoints =
+        anchor !== null && (current.pointsMm.length > 0 || current.facePlane !== null)
+          ? applyHoleSpacingPattern(
+              anchor,
+              nextCount,
+              current.holeSpacingMm ?? 15,
+              current.spacingDirection2d ?? { x: 1, y: 0 },
+            )
+          : current.pointsMm;
+      commitDraftState({ ...current, holeCount: nextCount, pointsMm: nextPoints });
+    },
+    [commitDraftState, draftRef],
+  );
+  const updateHoleSpacing = useCallback(
+    (spacingMm: number) => {
+      const current = draftRef.current;
+      if (!current) return;
+      const anchor = current.pointsMm[0] ?? (current.facePlane ? { x: 0, y: 0 } : null);
+      const count = current.holeCount ?? Math.max(1, current.pointsMm.length);
+      const nextPoints =
+        anchor !== null && count >= 2 && spacingMm > 0
+          ? applyHoleSpacingPattern(
+              anchor,
+              count,
+              spacingMm,
+              current.spacingDirection2d ?? { x: 1, y: 0 },
+            )
+          : current.pointsMm;
+      commitDraftState({ ...current, holeSpacingMm: spacingMm, pointsMm: nextPoints });
+    },
+    [commitDraftState, draftRef],
+  );
+  return { updateHoleCount, updateHoleSpacing };
+}
+
 function useHoleReferenceActions(
   deps: HoleSessionDeps,
   draftRef: { current: HoleDraft | null },
@@ -206,10 +272,16 @@ function useHoleReferenceActions(
   setSelectedPointIndex: (index: number | null) => void,
   commitDraftState: (next: HoleDraft | null) => void,
 ) {
+  const patternActions = useHolePatternActions(draftRef, commitDraftState);
   const toggleReferencePicking = useCallback(() => {
     const current = draftRef.current;
     if (!current) return;
     commitDraftState({ ...current, referencePicking: !current.referencePicking });
+  }, [commitDraftState, draftRef]);
+  const exitReferencePicking = useCallback(() => {
+    const current = draftRef.current;
+    if (!current || !current.referencePicking) return;
+    commitDraftState({ ...current, referencePicking: false });
   }, [commitDraftState, draftRef]);
   const clearReference = useCallback(() => {
     const current = draftRef.current;
@@ -258,7 +330,14 @@ function useHoleReferenceActions(
       setSelectedPointIndex,
     ],
   );
-  return { toggleReferencePicking, clearReference, updateReferenceOffset, pickOutlinerReference };
+  return {
+    ...patternActions,
+    toggleReferencePicking,
+    exitReferencePicking,
+    clearReference,
+    updateReferenceOffset,
+    pickOutlinerReference,
+  };
 }
 
 function useHoleApplyCallback(

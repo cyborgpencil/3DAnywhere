@@ -2,7 +2,10 @@ import type { CameraState, FacePlaneSource, NodeId, ProjectDocument, Vec3Mm } fr
 import type { RebuildResult } from '@3da/kernel';
 import type { WorldSolidMesh } from '@3da/render';
 import {
+  applyHoleSpacingPattern,
+  computeEdgeTangent2d,
   computePointFromHoleReference,
+  computeSensibleHoleOffsetMm,
   inferEdgeNormalSign,
   type HoleDraft,
   type HoleFacePlane,
@@ -12,6 +15,7 @@ import {
   collectHistoryTaggedFaces,
   formatFaceRoleLabel,
 } from '../../../features/sketch-on-face/src/index';
+import { pickPlanarFaceReference } from './holeFaceReferencePick';
 import { pickSolidElementAt } from '../model/pickFaceAdapter';
 import type { BodyMeshView } from '../model/rebuildController';
 import { resolvePlaneNodeFrame } from '../sketchProjection';
@@ -211,6 +215,25 @@ function ensureFallbackFace(
   };
 }
 
+function buildAppliedRefPoints(
+  draft: HoleDraft,
+  computedPt: { readonly x: number; readonly y: number },
+  targetIdx: number,
+  tangentDir?: { readonly x: number; readonly y: number },
+) {
+  const count = draft.holeCount ?? 1;
+  if (count >= 2) {
+    return applyHoleSpacingPattern(
+      computedPt,
+      count,
+      draft.holeSpacingMm ?? 15,
+      tangentDir ?? { x: 1, y: 0 },
+    );
+  }
+  if (draft.pointsMm.length === 0) return [computedPt];
+  return draft.pointsMm.map((pt, i) => (i === targetIdx ? computedPt : pt));
+}
+
 /** Projects a 3D reference onto the hole face plane and updates/adds the active hole center. */
 export function applyReferenceToHoleDraft(
   draft: HoleDraft,
@@ -233,7 +256,6 @@ export function applyReferenceToHoleDraft(
   if (!facePlane) return null;
   const anchor2dMm = worldToFace2D(facePlane, raw.anchorWorldMm);
   const end2dMm = raw.endWorldMm ? worldToFace2D(facePlane, raw.endWorldMm) : undefined;
-
   const targetIdx =
     selectedPointIndex !== null && draft.pointsMm[selectedPointIndex]
       ? selectedPointIndex
@@ -241,11 +263,9 @@ export function applyReferenceToHoleDraft(
         ? draft.pointsMm.length - 1
         : 0;
   const seedPoint2d = draft.pointsMm[targetIdx];
-  const normalSign =
-    raw.kind === 'edge' && end2dMm
-      ? inferEdgeNormalSign(anchor2dMm, end2dMm, seedPoint2d)
-      : undefined;
-
+  const isLinear = (raw.kind === 'edge' || raw.kind === 'face') && Boolean(end2dMm);
+  const tangentDir =
+    isLinear && end2dMm ? computeEdgeTangent2d(anchor2dMm, end2dMm) : draft.spacingDirection2d;
   const spec: HoleReferenceSpec = {
     kind: raw.kind,
     id: raw.id,
@@ -254,19 +274,20 @@ export function applyReferenceToHoleDraft(
     ...(raw.endWorldMm ? { endWorldMm: raw.endWorldMm } : {}),
     anchor2dMm,
     ...(end2dMm ? { end2dMm } : {}),
-    ...(normalSign !== undefined ? { normalSign } : {}),
+    ...(isLinear && end2dMm
+      ? { normalSign: inferEdgeNormalSign(anchor2dMm, end2dMm, seedPoint2d) }
+      : {}),
   };
-
-  const offsetMm = draft.referenceOffsetMm ?? 10;
+  const defaultOffsetMm = computeSensibleHoleOffsetMm(draft.diameterMm, draft.faceSpanMm);
+  const offsetMm =
+    draft.referenceOffsetEdited === true
+      ? (draft.referenceOffsetMm ?? defaultOffsetMm)
+      : defaultOffsetMm;
   const offsetYMm = draft.referenceOffsetYMm ?? 0;
   const computedPt = computePointFromHoleReference(spec, offsetMm, offsetYMm, seedPoint2d);
-  const nextPoints =
-    draft.pointsMm.length === 0
-      ? [computedPt]
-      : draft.pointsMm.map((pt, i) => (i === targetIdx ? computedPt : pt));
-
+  const count = draft.holeCount ?? 1;
   return {
-    nextSelectedPointIndex: targetIdx,
+    nextSelectedPointIndex: count >= 2 ? 0 : targetIdx,
     nextDraft: {
       ...draft,
       ...(draft.face === null && fallbackFace
@@ -277,11 +298,12 @@ export function applyReferenceToHoleDraft(
             facePlane: fallbackFace.facePlane,
           }
         : {}),
-      pointsMm: nextPoints,
+      pointsMm: buildAppliedRefPoints(draft, computedPt, targetIdx, tangentDir),
       reference: spec,
       referencePicking: false,
       referenceOffsetMm: offsetMm,
       referenceOffsetYMm: offsetYMm,
+      spacingDirection2d: tangentDir ?? draft.spacingDirection2d,
     },
   };
 }
@@ -387,6 +409,19 @@ export function pickCanvasHoleReference(
       face,
     );
   }
+  const faceRefHit = pickPlanarFaceReference(
+    deps,
+    worldView,
+    pointPx,
+    current,
+    selectedPointIndex,
+    {
+      findOwner: findFeatureName,
+      ensureFace: ensureFallbackFace,
+      applyRef: applyReferenceToHoleDraft,
+    },
+  );
+  if (faceRefHit) return faceRefHit;
   return pickBodyObjectReference(deps, worldView, pointPx, current, selectedPointIndex);
 }
 
@@ -428,36 +463,4 @@ export function resolveOutlinerHoleReference(
     selectedPointIndex,
     face,
   );
-}
-
-/** Recomputes the active hole point when the reference offset(s) change. */
-export function recomputeHolePointForReferenceOffset(
-  draft: HoleDraft,
-  selectedPointIndex: number | null,
-  offsetMm: number,
-  offsetYMm?: number,
-): HoleDraft {
-  const ref = draft.reference;
-  const nextY = offsetYMm ?? draft.referenceOffsetYMm ?? 0;
-  if (!ref) {
-    return { ...draft, referenceOffsetMm: offsetMm, referenceOffsetYMm: nextY };
-  }
-  const targetIdx =
-    selectedPointIndex !== null && draft.pointsMm[selectedPointIndex]
-      ? selectedPointIndex
-      : draft.pointsMm.length > 0
-        ? draft.pointsMm.length - 1
-        : 0;
-  const seedPoint2d = draft.pointsMm[targetIdx];
-  const nextPt = computePointFromHoleReference(ref, offsetMm, nextY, seedPoint2d);
-  const nextPoints =
-    draft.pointsMm.length === 0
-      ? [nextPt]
-      : draft.pointsMm.map((pt, i) => (i === targetIdx ? nextPt : pt));
-  return {
-    ...draft,
-    pointsMm: nextPoints,
-    referenceOffsetMm: offsetMm,
-    referenceOffsetYMm: nextY,
-  };
 }

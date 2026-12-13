@@ -1,3 +1,4 @@
+import { formatLength } from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
 import { isHoleFieldKey, isHolePadInvalid } from './holeNumberPad';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
@@ -36,9 +37,9 @@ export function buildHoleChromeAndHint(
   const holeDraft = modelUi.hole.draft;
   const holeHint = modelUi.holeOpen
     ? holeDraft?.referencePicking
-      ? 'Hole · pick edge, node, body or Outliner item as reference'
+      ? 'Hole · pick edge, face, vertex, body or Outliner item (Esc exits pick)'
       : holeDraft?.reference
-        ? `Hole · Ref ${holeDraft.reference.label} (${String(holeDraft.referenceOffsetMm ?? 10)} mm)`
+        ? `Hole · Ref ${holeDraft.reference.label} (${formatLength(holeDraft.referenceOffsetMm ?? 12, modelUi.displayUnit, { precision: modelUi.displayPrecision })})`
         : (holeDraft?.pointsMm.length ?? 0) === 0
           ? 'Hole · click points on a planar face'
           : 'Hole · click more points or press Enter'

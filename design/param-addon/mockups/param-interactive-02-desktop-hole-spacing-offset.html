@@ -1,0 +1,121 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  :root { --bg:#1b1e21; --panel:#262a2e; --panel2:#2f3439; --line:#3a4046; --txt:#d9dde1; --dim:#8b939b; --tq:#2ec4c6; --or:#ff8a3d; --err:#e5534b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:1280px; height:720px; background:var(--bg); font-family:Inter,Roboto,'Segoe UI',sans-serif; color:var(--txt); overflow:hidden; position:relative; }
+  .canvas { position:absolute; inset:0; background:radial-gradient(ellipse at 56% 50%, #262b31 0%, #1b1e21 72%); }
+  .pill { position:absolute; top:12px; left:50%; transform:translateX(-50%); font-size:12px; background:#262a2ef0; border:1px solid var(--line); padding:6px 14px; border-radius:12px; white-space:nowrap; }
+  .pill b { color:var(--tq); }
+  .dialog { position:absolute; left:84px; top:56px; width:292px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px 14px; box-shadow:0 12px 32px #000b; display:flex; flex-direction:column; gap:7px; }
+  .ctx { display:flex; justify-content:space-between; font-size:11px; color:var(--dim); }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; }
+  .lbl { color:var(--dim); display:flex; align-items:center; gap:5px; }
+  .qmark { width:16px; height:16px; border-radius:50%; border:1px solid var(--line); background:var(--panel2); color:var(--dim); font-size:10px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+  .field { min-width:110px; height:30px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:0 10px; display:flex; align-items:center; justify-content:flex-end; font-size:12.5px; font-weight:600; }
+  .field.act { border-color:var(--tq); }
+  .seg { display:flex; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:2px; gap:2px; }
+  .seg span { padding:4px 8px; font-size:11px; border-radius:6px; color:var(--dim); }
+  .seg .on { background:var(--panel2); color:var(--txt); font-weight:600; }
+  .ref-row { display:flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+  .chip { padding:3px 8px; border-radius:7px; background:var(--bg); border:1px solid var(--tq); font-size:11px; color:var(--tq); font-weight:600; }
+  .rbtn { padding:4px 9px; border-radius:7px; background:#2ec4c622; border:1px solid var(--tq); font-size:11px; color:var(--tq); font-weight:700; }
+  .res { background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:7px 9px; font-size:11px; line-height:1.4; color:var(--dim); }
+  .warn { background:rgba(255,138,61,0.12); border:1px solid rgba(255,138,61,0.55); color:#ffb37c; border-radius:9px; padding:6px 9px; font-size:11px; line-height:1.35; }
+  .dbtns { display:flex; gap:8px; margin-top:2px; }
+  .dbtns div { flex:1; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:700; }
+  .no { background:var(--panel2); color:var(--txt); } .ok { background:var(--tq); color:#0d1f20; }
+  .rail { position:absolute; top:10px; bottom:52px; width:66px; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; align-items:center; padding:8px 4px; gap:6px; }
+  .rail.l { left:8px; } .rail.r { right:8px; }
+  .unit-pill { width:58px; display:flex; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:2px; gap:2px; }
+  .unit-pill span { flex:1; height:24px; display:flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:700; border-radius:6px; color:var(--dim); }
+  .unit-pill .on { background:var(--tq); color:#0d1f20; }
+  .callout { position:absolute; right:90px; bottom:66px; width:292px; background:#262a2ef0; border:1px solid #ff8a3d77; border-radius:12px; padding:9px 11px; font-size:11px; line-height:1.45; }
+  .callout b { color:var(--or); }
+</style>
+</head>
+<body>
+  <div class="canvas"></div>
+  <svg style="position:absolute;inset:0;width:1280px;height:720px;pointer-events:none;" viewBox="0 0 1280 720">
+    <!-- Solid plate isometric preview -->
+    <polygon points="480,360 880,230 1070,340 670,470" fill="#464d56" stroke="#6c7580" stroke-width="1.5"/>
+    <polygon points="480,360 670,470 670,515 480,405" fill="#353b42" stroke="#5b636e" stroke-width="1.5"/>
+    <polygon points="670,470 1070,340 1070,385 670,515" fill="#2c3138" stroke="#5b636e" stroke-width="1.5"/>
+    <!-- Highlighted cyan picked edge -->
+    <line x1="480" y1="360" x2="880" y2="230" stroke="#2ec4c6" stroke-width="4" stroke-linecap="round"/>
+    <!-- Ghost holes (Count 3, Spacing 15 mm, Offset 12 mm = 2x Dia) -->
+    <g>
+      <ellipse cx="645" cy="368" rx="18" ry="11" fill="rgba(46,196,198,0.28)" stroke="#2ec4c6" stroke-width="2.2"/>
+      <ellipse cx="735" cy="339" rx="18" ry="11" fill="rgba(46,196,198,0.28)" stroke="#2ec4c6" stroke-width="2.2"/>
+      <ellipse cx="825" cy="310" rx="18" ry="11" fill="rgba(46,196,198,0.28)" stroke="#2ec4c6" stroke-width="2.2"/>
+    </g>
+    <!-- Orange dashed offset dimension line from picked edge to Hole 1 -->
+    <line x1="600" y1="321" x2="645" y2="368" stroke="#ff8a3d" stroke-width="2" stroke-dasharray="5 3"/>
+    <circle cx="600" cy="321" r="4" fill="#2ec4c6"/>
+    <rect x="538" y="294" width="118" height="22" rx="6" fill="#15181b" stroke="#ff8a3d"/>
+    <text x="597" y="309" text-anchor="middle" fill="#ff8a3d" font-size="11" font-weight="700">Offset 12.00 mm</text>
+    <!-- Cyan spacing dimension line between Hole 1 and Hole 2 -->
+    <line x1="645" y1="368" x2="735" y2="339" stroke="#2ec4c6" stroke-width="2" stroke-dasharray="4 3"/>
+    <rect x="668" y="376" width="118" height="22" rx="6" fill="#15181b" stroke="#2ec4c6"/>
+    <text x="727" y="391" text-anchor="middle" fill="#2ec4c6" font-size="11" font-weight="700">Spacing 15.00 mm</text>
+  </svg>
+
+  <div class="pill"><b>Hole Tool</b> · Hole Spacing Input + Sensible Offset Default (2× Ø) + Pick Edge / Face / Vertex Reference</div>
+
+  <div class="rail l"></div>
+  <div class="dialog">
+    <div class="ctx"><span>Part 1 · Extrude 1</span><span>Hole 1</span></div>
+    <div class="row">
+      <span class="lbl">Type <i class="qmark">?</i></span>
+      <div class="seg"><span class="on">Simple</span><span>C'bore</span><span>C'sink</span></div>
+    </div>
+    <div class="row">
+      <span class="lbl">Diameter <i class="qmark">?</i></span>
+      <div class="field">6.00 mm</div>
+    </div>
+    <div class="row">
+      <span class="lbl">Count <i class="qmark">?</i></span>
+      <div class="field">3</div>
+    </div>
+    <div class="row">
+      <span class="lbl">Hole spacing <i class="qmark">?</i></span>
+      <div class="field act">15.00 mm</div>
+    </div>
+    <div class="row">
+      <span class="lbl">Reference <i class="qmark">?</i></span>
+      <div class="ref-row">
+        <span class="chip">Edge 1</span>
+        <span class="rbtn">Picking…</span>
+      </div>
+    </div>
+    <div class="row">
+      <span class="lbl">Offset <i class="qmark">?</i></span>
+      <div class="field">12.00 mm</div>
+    </div>
+    <div class="warn">
+      Overlap check preview: if Spacing &lt; Ø (6.00 mm), warning shows live: "Hole spacing (4.00 mm) is smaller than hole diameter (6.00 mm)."
+    </div>
+    <div class="res">
+      Holes <b>3</b> on <b>Extrude 1 · top</b> · Ø 6.00 mm · Through all<br/>
+      Press <b>Esc</b> to exit Pick Reference without closing Hole
+    </div>
+    <div class="dbtns">
+      <div class="no">Cancel</div>
+      <div class="ok">Apply</div>
+    </div>
+  </div>
+
+  <div class="rail r">
+    <div class="unit-pill"><span class="on">mm</span><span>in</span></div>
+  </div>
+
+  <div class="callout">
+    <b>Hole Offset &amp; Spacing Guesses:</b><br/>
+    • Default Offset = <b>2× Ø</b> (12.00 mm for Ø 6 mm; centered if face &lt; 4× Ø)<br/>
+    • Pick Reference highlights edge / face / vertex + shows live orange offset line<br/>
+    • Esc exits pick mode first; second Esc closes Hole
+  </div>
+</body>
+</html>

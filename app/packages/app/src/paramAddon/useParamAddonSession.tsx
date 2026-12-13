@@ -52,6 +52,7 @@ function buildAddonFlyoutItems(
       id: PARAM_ADDON_MANIFEST.partMoreId,
       label: PARAM_ADDON_MANIFEST.label,
       icon: 'pattern',
+      tooltip: 'Open Parametric Objects library with live ghost previews',
       testId: PARAM_ADDON_MANIFEST.partMoreTestId,
       active: open && initialDefId === null,
       onChoose: openPanel,
@@ -60,6 +61,7 @@ function buildAddonFlyoutItems(
       id: BOLT_MANIFEST.partMoreId,
       label: BOLT_MANIFEST.label,
       icon: 'hole',
+      tooltip: 'Generate a Metric ISO or SAE bolt with live ghost preview',
       testId: BOLT_MANIFEST.partMoreTestId,
       active: open && initialDefId === BOLT_MANIFEST.definitionId,
       onChoose: openBolt,
@@ -68,6 +70,7 @@ function buildAddonFlyoutItems(
       id: NUT_MANIFEST.partMoreId,
       label: NUT_MANIFEST.label,
       icon: 'hole',
+      tooltip: 'Generate a Metric ISO or SAE nut with live ghost preview',
       testId: NUT_MANIFEST.partMoreTestId,
       active: open && initialDefId === NUT_MANIFEST.definitionId,
       onChoose: openNut,
@@ -150,6 +153,7 @@ function renderParamAddonChrome(args: {
   readonly onAnimatePlan:
     ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
+  readonly onPreviewPlanChange: (plan: ApplyParametricObjectInput | null) => void;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
   readonly onChangeDisplayUnit: (unit: DisplayUnit) => void;
   readonly onClose: () => void;
@@ -167,6 +171,7 @@ function renderParamAddonChrome(args: {
         onAnimateInstance={args.onAnimateInstance}
         onAnimatePlan={args.onAnimatePlan}
         onApplyPlan={args.onApplyPlan}
+        onPreviewPlanChange={args.onPreviewPlanChange}
         onRemoveInstance={args.onRemoveInstance}
         onClose={args.onClose}
       />
@@ -174,18 +179,73 @@ function renderParamAddonChrome(args: {
   );
 }
 
+function useParamAddonGhostPreview(runtime: AppRuntime, open: boolean) {
+  const ownedRef = useRef(false);
+  const seqRef = useRef(0);
+  const openRef = useRef(open);
+  openRef.current = open;
+
+  const clearGhost = useCallback(() => {
+    seqRef.current += 1;
+    if (ownedRef.current) {
+      ownedRef.current = false;
+      runtime.model.externalToolPreview.set(null);
+    }
+  }, [runtime]);
+
+  const onPreviewPlanChange = useCallback(
+    (plan: ApplyParametricObjectInput | null) => {
+      if (!openRef.current || !plan) {
+        clearGhost();
+        return;
+      }
+      const seq = (seqRef.current += 1);
+      void import('../../../features/param-addon/src/index').then((addon) => {
+        if (seq !== seqRef.current || !openRef.current) return;
+        const meshes = addon.buildParametricGhostMeshes(plan);
+        if (meshes.length === 0) {
+          clearGhost();
+          return;
+        }
+        ownedRef.current = true;
+        runtime.model.externalToolPreview.set({
+          editingFeatureId: null,
+          tone: 'add',
+          meshes: meshes.map((mesh) => ({ mesh })),
+        });
+      });
+    },
+    [clearGhost, runtime],
+  );
+
+  useEffect(() => {
+    if (!open) clearGhost();
+  }, [clearGhost, open]);
+
+  useEffect(
+    () => () => {
+      clearGhost();
+    },
+    [clearGhost],
+  );
+
+  return { clearGhost, onPreviewPlanChange };
+}
+
 function useParamAddonMutations(
   runtime: AppRuntime,
   closePanel: () => void,
+  clearGhost: () => void,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
 ) {
   const onApplyPlan = useCallback(
     (plan: ApplyParametricObjectInput, isEdit: boolean) => {
+      clearGhost();
       runtime.store.dispatch(applyParametricObjectCommand(plan));
       closePanel();
       showToast(isEdit ? `Updated ${plan.name}` : `Generated ${plan.name}`);
     },
-    [closePanel, runtime, showToast],
+    [clearGhost, closePanel, runtime, showToast],
   );
 
   const onRemoveInstance = useCallback(
@@ -248,8 +308,14 @@ export function useParamAddonSession(deps: {
   const { runtime, doc, showToast, onStartBoxPreview } = deps;
   const { open, initialDefId, openPanel, openBolt, openNut, closePanel, cancel } =
     useAddonPanelOpeners();
+  const { clearGhost, onPreviewPlanChange } = useParamAddonGhostPreview(runtime, open);
 
-  const { onApplyPlan, onRemoveInstance } = useParamAddonMutations(runtime, closePanel, showToast);
+  const { onApplyPlan, onRemoveInstance } = useParamAddonMutations(
+    runtime,
+    closePanel,
+    clearGhost,
+    showToast,
+  );
 
   const anim = useParamAddonAnimation({
     runtime,
@@ -284,6 +350,7 @@ export function useParamAddonSession(deps: {
     onAnimateInstance: onStartBoxPreview ? anim.onAnimateInstance : undefined,
     onAnimatePlan: onStartBoxPreview ? anim.onAnimatePlan : undefined,
     onApplyPlan,
+    onPreviewPlanChange,
     onRemoveInstance,
     onChangeDisplayUnit: (unit) => {
       dispatchDisplayUnit(runtime, unit);

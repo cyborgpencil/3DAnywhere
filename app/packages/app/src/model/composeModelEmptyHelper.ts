@@ -61,6 +61,8 @@ export function buildModelNumberPadBridges(
       getUnits: () => runtime.store.getDocument().units,
       updateDraft: modelUi.hole.updateDraft,
       updatePointCoord: modelUi.hole.updatePointCoord,
+      updateHoleCount: modelUi.hole.updateHoleCount,
+      updateHoleSpacing: modelUi.hole.updateHoleSpacing,
       updateReferenceOffset: modelUi.hole.updateReferenceOffset,
     }),
     createFilletNumberPadBridge({

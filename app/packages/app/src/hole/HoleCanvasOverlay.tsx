@@ -76,6 +76,22 @@ function buildRefOverlay(
   return { a, b, measure, mFrom, mTo };
 }
 
+function buildSpacingOverlay(
+  draft: HoleDraft,
+  camera: CameraState,
+  viewport: { readonly width: number; readonly height: number },
+) {
+  if (!draft.facePlane || draft.pointsMm.length < 2) return null;
+  const p0 = draft.pointsMm[0];
+  const p1 = draft.pointsMm[1];
+  if (!p0 || !p1) return null;
+  const s0 = project2dToScreen(draft.facePlane, p0, camera, viewport);
+  const s1 = project2dToScreen(draft.facePlane, p1, camera, viewport);
+  if (!s0?.visible || !s1?.visible) return null;
+  const distanceMm = Math.round(Math.hypot(p1.x - p0.x, p1.y - p0.y) * 1000) / 1000;
+  return { s0, s1, distanceMm, overlap: distanceMm < draft.diameterMm - 1e-4 };
+}
+
 function RefOverlayGraphics({
   refOverlay,
 }: {
@@ -150,6 +166,59 @@ function RefOffsetBadge({
   );
 }
 
+function SpacingBadgeAndHover({
+  spacingOverlay,
+  hover,
+  viewport,
+  displayUnit,
+  displayPrecision,
+}: {
+  readonly spacingOverlay: ReturnType<typeof buildSpacingOverlay>;
+  readonly hover: HoleHoverState | null;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly displayUnit: DisplayUnit;
+  readonly displayPrecision: number;
+}): ReactElement {
+  const chipLeft = hover
+    ? Math.min(Math.max(12, hover.screenPx.x + 14), Math.max(12, viewport.width - 170))
+    : 0;
+  const chipTop = hover
+    ? Math.min(Math.max(12, hover.screenPx.y - 34), Math.max(12, viewport.height - 44))
+    : 0;
+  return (
+    <>
+      {spacingOverlay ? (
+        <div
+          className="hole-hover-chip"
+          style={{
+            left: Math.min(
+              Math.max(12, (spacingOverlay.s0.x + spacingOverlay.s1.x) * 0.5 + 8),
+              Math.max(12, viewport.width - 150),
+            ),
+            top: Math.min(
+              Math.max(12, (spacingOverlay.s0.y + spacingOverlay.s1.y) * 0.5 + 10),
+              Math.max(12, viewport.height - 44),
+            ),
+            borderColor: spacingOverlay.overlap ? '#e5534b' : '#2ec4c6',
+          }}
+          data-testid="hole-spacing-dim-badge"
+        >
+          {formatLength(spacingOverlay.distanceMm, displayUnit, { precision: displayPrecision })}
+        </div>
+      ) : null}
+      {hover ? (
+        <div
+          className="hole-hover-chip"
+          style={{ left: chipLeft, top: chipTop }}
+          data-testid="hole-hover-readout"
+        >
+          {formatHoleHoverReadout(hover.pt2dMm, displayUnit, displayPrecision)}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** SVG overlay for placed Hole turquoise rims, reference highlight/offset line, and hovered preview. */
 export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement | null {
   const { draft, hover, camera, viewport, displayUnit, displayPrecision } = props;
@@ -172,12 +241,7 @@ export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement |
     ? circlePolygonPoints(hover.plane, hover.pt2dMm, radius, camera, viewport)
     : '';
   const refOverlay = buildRefOverlay(draft, camera, viewport);
-  const chipLeft = hover
-    ? Math.min(Math.max(12, hover.screenPx.x + 14), Math.max(12, viewport.width - 170))
-    : 0;
-  const chipTop = hover
-    ? Math.min(Math.max(12, hover.screenPx.y - 34), Math.max(12, viewport.height - 44))
-    : 0;
+  const spacingOverlay = buildSpacingOverlay(draft, camera, viewport);
 
   return (
     <div className="hole-overlay" data-testid="hole-canvas-overlay">
@@ -193,6 +257,18 @@ export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement |
           />
         ))}
         <RefOverlayGraphics refOverlay={refOverlay} />
+        {spacingOverlay ? (
+          <line
+            data-testid="hole-spacing-dim-line"
+            x1={spacingOverlay.s0.x}
+            y1={spacingOverlay.s0.y}
+            x2={spacingOverlay.s1.x}
+            y2={spacingOverlay.s1.y}
+            stroke={spacingOverlay.overlap ? '#e5534b' : '#2ec4c6'}
+            strokeWidth={1.8}
+            strokeDasharray="4 3"
+          />
+        ) : null}
         {hoverPoly !== '' ? (
           <polygon
             points={hoverPoly}
@@ -210,15 +286,13 @@ export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement |
         displayUnit={displayUnit}
         displayPrecision={displayPrecision}
       />
-      {hover ? (
-        <div
-          className="hole-hover-chip"
-          style={{ left: chipLeft, top: chipTop }}
-          data-testid="hole-hover-readout"
-        >
-          {formatHoleHoverReadout(hover.pt2dMm, displayUnit, displayPrecision)}
-        </div>
-      ) : null}
+      <SpacingBadgeAndHover
+        spacingOverlay={spacingOverlay}
+        hover={hover}
+        viewport={viewport}
+        displayUnit={displayUnit}
+        displayPrecision={displayPrecision}
+      />
     </div>
   );
 }

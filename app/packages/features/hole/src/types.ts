@@ -6,7 +6,7 @@ export type HoleFacePlane = {
   readonly xAxis: Vec3;
 };
 
-export type HoleReferenceKind = 'edge' | 'node' | 'object' | 'outliner';
+export type HoleReferenceKind = 'edge' | 'face' | 'node' | 'object' | 'outliner';
 
 export type HoleReferenceSpec = {
   readonly kind: HoleReferenceKind;
@@ -37,12 +37,19 @@ export type HoleDraft = {
   readonly referencePicking?: boolean | undefined;
   readonly referenceOffsetMm?: number | undefined;
   readonly referenceOffsetYMm?: number | undefined;
+  readonly referenceOffsetEdited?: boolean | undefined;
+  readonly holeCount?: number | undefined;
+  readonly holeSpacingMm?: number | undefined;
+  readonly spacingDirection2d?: Vec2Mm | undefined;
+  readonly faceSpanMm?: number | undefined;
   readonly consumedSketchId?: NodeId | null | undefined;
 };
 
 export type HoleFieldKey =
   | 'hole-diameter'
   | 'hole-depth'
+  | 'hole-count'
+  | 'hole-spacing'
   | 'hole-cb-diameter'
   | 'hole-cb-depth'
   | 'hole-cs-diameter'

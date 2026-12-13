@@ -17,6 +17,7 @@ export type RailFlyoutItem = {
   readonly testId: string;
   readonly active: boolean;
   readonly disabled?: boolean | undefined;
+  readonly tooltip?: string | undefined;
   readonly onChoose: () => void;
 };
 
@@ -150,6 +151,7 @@ function RailFlyoutMenu(props: {
           role="menuitem"
           disabled={item.disabled}
           className={`rail-flyout__item${item.active ? ' rail-flyout__item--on' : ''}`}
+          data-tooltip={item.tooltip}
           data-testid={item.testId}
           onClick={() => {
             props.onChoose(item);

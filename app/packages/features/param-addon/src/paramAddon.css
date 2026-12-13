@@ -151,6 +151,23 @@
   border: 1px solid rgba(46, 196, 198, 0.4);
 }
 
+.paddon-form-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.paddon-ghost-badge {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(46, 196, 198, 0.14);
+  border: 1px solid rgba(46, 196, 198, 0.45);
+  color: var(--tq, #2ec4c6);
+  font-weight: 600;
+}
+
 .paddon-form-head {
   display: flex;
   align-items: center;
@@ -197,6 +214,17 @@
   gap: 2px;
   font-size: 11px;
   color: var(--dim, #8b939b);
+}
+
+.paddon-field__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.paddon-field__top label {
+  cursor: pointer;
 }
 
 .paddon-field input {

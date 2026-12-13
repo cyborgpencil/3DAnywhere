@@ -3,6 +3,7 @@ import {
   reorderFeatureCommand,
   setRollbackCommand,
   suppressFeatureCommand,
+  type DisplayUnit,
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
@@ -68,6 +69,8 @@ import {
 export { filtersForMode } from './selectionFilters';
 
 export type ModelWorkspace = {
+  readonly displayUnit: DisplayUnit;
+  readonly displayPrecision: number;
   readonly solids: readonly WorldSolidMesh[];
   readonly toolPreview: ToolPreviewSpec | null;
   readonly selectedSolids: readonly ModelSelectionRef[];

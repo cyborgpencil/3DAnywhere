@@ -424,6 +424,8 @@ export function buildModelWorkspaceView(
   const barVisible = selectionBarShown(v);
   const editingXray = resolveEditingXray(v);
   return {
+    displayUnit: v.displayUnit,
+    displayPrecision: v.displayPrecision,
     solids: v.solids,
     toolPreview: v.toolPreview,
     selectedSolids: v.selectedSolids,

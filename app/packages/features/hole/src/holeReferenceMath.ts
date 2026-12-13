@@ -1,8 +1,86 @@
-import type { Vec2Mm } from '@3da/core';
-import type { HoleReferenceSpec } from './types';
+import { formatLength, type DisplayUnit, type Vec2Mm } from '@3da/core';
+import type { HoleDraft, HoleReferenceSpec } from './types';
 
 function roundMm(value: number): number {
   return Math.round(value * 1000) / 1000;
+}
+
+/** Sensible edge offset default: 2x hole diameter, or centered when face span < 4x diameter. */
+export function computeSensibleHoleOffsetMm(
+  diameterMm: number,
+  faceSpanMm?: number | null,
+): number {
+  const d = Number.isFinite(diameterMm) && diameterMm > 0 ? diameterMm : 6;
+  if (
+    faceSpanMm !== null &&
+    faceSpanMm !== undefined &&
+    Number.isFinite(faceSpanMm) &&
+    faceSpanMm > 0 &&
+    faceSpanMm < 4 * d
+  ) {
+    return roundMm(faceSpanMm * 0.5);
+  }
+  return roundMm(2 * d);
+}
+
+/** Returns unit tangent vector along a 2D edge or face intersection segment. */
+export function computeEdgeTangent2d(start2d: Vec2Mm, end2d: Vec2Mm): Vec2Mm {
+  const dx = end2d.x - start2d.x;
+  const dy = end2d.y - start2d.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return { x: 1, y: 0 };
+  return { x: dx / len, y: dy / len };
+}
+
+/** Generates `count` center points spaced `spacingMm` center-to-center from `anchor2d` along `dir2d`. */
+export function applyHoleSpacingPattern(
+  anchor2d: Vec2Mm,
+  count: number,
+  spacingMm: number,
+  dir2d: Vec2Mm = { x: 1, y: 0 },
+): Vec2Mm[] {
+  const n = Math.max(1, Math.min(20, Math.round(count)));
+  const len = Math.hypot(dir2d.x, dir2d.y);
+  const ux = len > 1e-6 ? dir2d.x / len : 1;
+  const uy = len > 1e-6 ? dir2d.y / len : 0;
+  const step = Number.isFinite(spacingMm) && spacingMm > 0 ? spacingMm : 0;
+  const out: Vec2Mm[] = [];
+  for (let i = 0; i < n; i += 1) {
+    out.push({
+      x: roundMm(anchor2d.x + ux * step * i),
+      y: roundMm(anchor2d.y + uy * step * i),
+    });
+  }
+  return out;
+}
+
+/** Warns when hole center-to-center spacing is smaller than hole diameter. */
+export function holeSpacingWarning(
+  draft: HoleDraft | null,
+  displayUnit: DisplayUnit,
+  precision = 0.01,
+): string | null {
+  if (!draft) return null;
+  const dia = draft.diameterMm;
+  if (!Number.isFinite(dia) || dia <= 0) return null;
+  const count = draft.holeCount ?? draft.pointsMm.length;
+  let minSpacing = Infinity;
+  if (count >= 2 && draft.holeSpacingMm !== undefined && Number.isFinite(draft.holeSpacingMm)) {
+    minSpacing = Math.min(minSpacing, draft.holeSpacingMm);
+  }
+  for (let i = 0; i < draft.pointsMm.length; i += 1) {
+    for (let j = i + 1; j < draft.pointsMm.length; j += 1) {
+      const a = draft.pointsMm[i];
+      const b = draft.pointsMm[j];
+      if (!a || !b) continue;
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      if (dist < minSpacing) minSpacing = dist;
+    }
+  }
+  if (!Number.isFinite(minSpacing) || minSpacing >= dia - 1e-4) return null;
+  const spLabel = formatLength(minSpacing, displayUnit, { precision });
+  const diaLabel = formatLength(dia, displayUnit, { precision });
+  return `Hole spacing (${spLabel}) is smaller than hole diameter (${diaLabel}); holes will overlap.`;
 }
 
 /** Chooses a stable perpendicular normal sign (+1 or -1) facing `seedPoint2d` (or face origin). */
@@ -59,7 +137,7 @@ export function computePointFromHoleReference(
   offsetYMm = 0,
   seedPoint2d?: Vec2Mm,
 ): Vec2Mm {
-  if (ref.kind === 'edge' && ref.end2dMm) {
+  if ((ref.kind === 'edge' || ref.kind === 'face') && ref.end2dMm) {
     const projected = projectOntoEdgeLine(ref.anchor2dMm, ref.end2dMm, seedPoint2d);
     if (projected) {
       const sign = ref.normalSign ?? inferEdgeNormalSign(ref.anchor2dMm, ref.end2dMm, seedPoint2d);
@@ -84,7 +162,7 @@ export function computeReferenceMeasureSegment(
   readonly to2d: Vec2Mm;
   readonly distanceMm: number;
 } {
-  if (ref.kind === 'edge' && ref.end2dMm) {
+  if ((ref.kind === 'edge' || ref.kind === 'face') && ref.end2dMm) {
     const projected = projectOntoEdgeLine(ref.anchor2dMm, ref.end2dMm, holePt2d);
     if (projected) {
       return {

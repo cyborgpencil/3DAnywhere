@@ -1,18 +1,31 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { ParametricObjectDefinition, ParametricObjectInstance } from '@3da/core';
+import {
+  OptionHelpBadge,
+  OptionHelpPopover,
+  useLongPressHelp,
+  type OptionHelpEntry,
+} from '@3da/ui';
+import { resolveDefinitionTooltip } from './paramFieldHelp';
 
 function ParamAddonDefinitionCard(props: {
   readonly definition: ParametricObjectDefinition;
   readonly active: boolean;
+  readonly helpActive: boolean;
+  readonly onToggleHelp: () => void;
+  readonly bindLongPress: ReturnType<typeof useLongPressHelp>['bindLongPress'];
   readonly onSelectDef: (defId: string) => void;
   readonly onExportDef: (def: ParametricObjectDefinition) => void;
   readonly onDeleteDef: (id: string) => void;
 }): ReactElement {
   const def = props.definition;
+  const tip = resolveDefinitionTooltip(def);
   return (
     <div
       className={`paddon-card${props.active ? ' paddon-card--selected' : ''}`}
+      data-tooltip={tip}
       data-testid={`param-addon-card-${def.id}`}
+      {...props.bindLongPress({ key: def.id, title: def.name, text: tip })}
     >
       <button
         type="button"
@@ -37,6 +50,13 @@ function ParamAddonDefinitionCard(props: {
         <p>{def.description}</p>
       </button>
       <div className="paddon-card__tools">
+        <OptionHelpBadge
+          label={def.name}
+          helpText={tip}
+          active={props.helpActive}
+          testId={`param-card-help-${def.id}`}
+          onToggle={props.onToggleHelp}
+        />
         <button
           type="button"
           className="paddon-mini-btn"
@@ -74,14 +94,33 @@ export function ParamAddonLibraryView(props: {
   readonly onDeleteDef: (id: string) => void;
   readonly onImportJson: (jsonText: string) => void;
 }): ReactElement {
+  const [activeHelp, setActiveHelp] = useState<OptionHelpEntry | null>(null);
+  const { bindLongPress } = useLongPressHelp((entry) => {
+    setActiveHelp(entry);
+  });
+
   return (
     <div className="paddon-body">
+      <OptionHelpPopover
+        entry={activeHelp}
+        onDismiss={() => {
+          setActiveHelp(null);
+        }}
+      />
       <div className="paddon-list">
         {props.definitions.map((def) => (
           <ParamAddonDefinitionCard
             key={def.id}
             definition={def}
             active={def.id === props.selectedDefId}
+            helpActive={activeHelp?.key === def.id}
+            onToggleHelp={() => {
+              const tip = resolveDefinitionTooltip(def);
+              setActiveHelp((prev) =>
+                prev?.key === def.id ? null : { key: def.id, title: def.name, text: tip },
+              );
+            }}
+            bindLongPress={bindLongPress}
             onSelectDef={props.onSelectDef}
             onExportDef={props.onExportDef}
             onDeleteDef={props.onDeleteDef}
