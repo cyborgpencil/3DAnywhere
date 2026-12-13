@@ -8,16 +8,17 @@ import type {
   KernelTaggedFace,
   RebuildRequest,
 } from '../protocol/types';
+import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { hashFeatureInput } from '../rebuild/helpers';
-import { resolveHoleFaceAndTarget } from '../rebuild/holeHelpers';
+import { recordFeatureLineage, resolveHoleFaceAndTarget } from '../rebuild/holeHelpers';
 import {
   resolvePatternInstanceTransforms,
   transformPointByPattern,
   type PatternInstanceTransform,
 } from '../rebuild/patternTransforms';
-import { carryRolesAfterMove, inspectShapeEdges } from './solidFaceTags';
+import { attachCarriedFacesAndEdges } from './solidFaceAttach';
 import { applyFilletOrChamferEdgeIds, matchEdgeIdsByMidpoints } from './solidFillet';
-import { createExtrudedSolid } from './solidGeometry';
+import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
 import { buildHoleCutterSolids } from './solidHole';
 import { buildLoftSolid, buildSweepSolid } from './solidPartOps';
 import { createRevolvedSolid } from './solidRevolve';
@@ -29,8 +30,8 @@ export type FeaturePatternReplayArgs = {
   readonly request: RebuildRequest;
   readonly activeFeatures: readonly Feature[];
   readonly built: KernelShapeSummary[];
-  readonly featureFaces: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>;
-  readonly lineage: ReadonlyMap<NodeId, ReadonlySet<NodeId>>;
+  readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
+  readonly lineage: Map<NodeId, Set<NodeId>>;
   readonly featureEdgeAnchors: ReadonlyMap<NodeId, readonly Vec3Mm[]>;
   readonly prevHash: string;
 };
@@ -87,6 +88,13 @@ function buildSeedToolSolids(
   }
   if (seed.kind === 'cut') {
     const profile = resolveProfileForSeed(profiles, seed.sketchId, seed.profileId, seed.id);
+    if (isSurfaceProfile(profile)) {
+      throw new KernelError(
+        'invalid-input',
+        'A surface cannot cut. Enter a thickness to make a solid.',
+        args.feature.id,
+      );
+    }
     return {
       mode: 'cut',
       cutters: [
@@ -313,6 +321,27 @@ function buildFeaturePatternReport(
   };
 }
 
+function recordFeaturePatternMetadata(
+  args: FeaturePatternReplayArgs,
+  target: KernelShapeSummary,
+  taggedFaces: readonly KernelTaggedFace[],
+): void {
+  if (taggedFaces.length > 0) {
+    args.featureFaces.set(args.feature.id, taggedFaces);
+    if (target.featureId) {
+      args.featureFaces.set(target.featureId, taggedFaces);
+    }
+  }
+  recordFeatureLineage(
+    args.lineage,
+    args.feature.id,
+    target.featureId ? [target.featureId] : [args.feature.bodyId],
+  );
+  if (target.featureId) {
+    recordFeatureLineage(args.lineage, target.featureId, [target.featureId, args.feature.id]);
+  }
+}
+
 function commitFeaturePatternSummary(
   args: FeaturePatternReplayArgs,
   target: KernelShapeSummary,
@@ -323,13 +352,14 @@ function commitFeaturePatternSummary(
 ): FeatureRebuildReport {
   const { session, feature, built } = args;
   const rawSummary = summarizeShape(session, current, target.featureId);
-  const carriedFaces = carryRolesAfterMove(current, target.faces, { x: 0, y: 0, z: 0 });
-  const summary: KernelShapeSummary = {
-    ...rawSummary,
-    faces: carriedFaces,
-    edges: inspectShapeEdges(current, carriedFaces, target.featureId),
-  };
-  session.summaries.set(summary.handleId, summary);
+  const { summary, taggedFaces } = attachCarriedFacesAndEdges({
+    session,
+    shape: current,
+    rawSummary,
+    prevFaces: target.faces,
+    ownerFeatureId: target.featureId ?? feature.id,
+  });
+  recordFeaturePatternMetadata(args, target, taggedFaces);
   const warningMessage =
     totalMissed > 0 ? `${String(totalMissed)} patterned instance(s) missed the body.` : undefined;
   session.rebuildCache.set(cacheKey, {
@@ -360,6 +390,7 @@ export function applySolidFeaturePattern(args: FeaturePatternReplayArgs): {
   const cacheKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}:${target.handleId}`;
   const cached = session.rebuildCache.get(cacheKey);
   if (cached && session.shapes.has(cached.handleId)) {
+    recordFeaturePatternMetadata(args, target, extractTaggedFaces(cached.summary.faces) ?? []);
     built[targetIndex] = cached.summary;
     return {
       cacheKey,

@@ -450,7 +450,7 @@ function renderInteractiveSelectSurface(
 
 export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement | null {
   const move = props.moveGizmo;
-  if (move?.open) {
+  if (move?.open && !move.noSelection && move.pivotMm !== null) {
     return renderMoveGizmoOverlay(move, props);
   }
   const handle = handleChromeFor(props);

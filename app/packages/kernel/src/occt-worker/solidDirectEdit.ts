@@ -86,6 +86,13 @@ function extrudeDirectEditFace(
   try {
     prism = basicFaceExtrusion(face, vec);
     next = signedNormalDot >= 0 ? source.fuse(prism) : source.cut(prism);
+  } catch (err) {
+    if (err instanceof KernelError) throw err;
+    throw new KernelError(
+      'rebuild-failed',
+      err instanceof Error ? err.message : 'Direct edit failed.',
+      featureId,
+    );
   } finally {
     prism?.delete();
     vec.delete();

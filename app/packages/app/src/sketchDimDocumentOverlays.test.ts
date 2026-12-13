@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { CONSTRAIN_TOOL_ID } from '../../features/3d-view/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
+import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import {
   ARC_TOOL_ID,
   CIRCLE_TOOL_ID,
@@ -602,6 +603,7 @@ describe('constraintGlyphsInteractive and plane-aware overlay projection', () =>
       CIRCLE_TOOL_ID,
       RECT_TOOL_ID,
       NODE_TOOL_ID,
+      POLYGON_TOOL_ID,
     ]) {
       expect(constraintGlyphsInteractive(id)).toBe(false);
     }

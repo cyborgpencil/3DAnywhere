@@ -223,6 +223,17 @@ function remapFeatureRefs(feature: Feature, remap: ParametricFeatureRemap): Feat
     case 'fillet':
       return { ...feature, edges: feature.edges.map((e) => remapEdgeRef(e, remap)) };
     case 'linear-pattern':
+      return {
+        ...feature,
+        bodyId: remapId(bodyMap, feature.bodyId),
+        ...(feature.featureIds
+          ? {
+              featureIds: feature.featureIds.map(
+                (fid) => remap.featureMap.get(fid) ?? bodyMap.get(fid) ?? fid,
+              ),
+            }
+          : {}),
+      };
     case 'circular-pattern':
     case 'mirror-body':
       return { ...feature, bodyId: remapId(bodyMap, feature.bodyId) };

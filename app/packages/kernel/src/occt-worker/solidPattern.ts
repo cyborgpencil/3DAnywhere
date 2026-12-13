@@ -7,6 +7,7 @@ import type {
   KernelTaggedFace,
   RebuildRequest,
 } from '../protocol/types';
+import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { hashFeatureInput } from '../rebuild/helpers';
 import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { PATTERN_COMPOUND_WARNING } from '../rebuild/patternHelpers';
@@ -152,6 +153,37 @@ function buildPatternCopies(
   return outputs;
 }
 
+function recordBodyPatternMetadata(
+  feature: LinearPatternFeature,
+  targetId: NodeId | null,
+  summaries: readonly KernelShapeSummary[],
+  featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
+  lineage?: Map<NodeId, Set<NodeId>>,
+): void {
+  if (feature.result === 'join') {
+    const joined = summaries[0];
+    if (!joined) return;
+    const tagged = extractTaggedFaces(joined.faces);
+    if (tagged && tagged.length > 0 && featureFaces) {
+      featureFaces.set(feature.id, tagged);
+      if (targetId) featureFaces.set(targetId, tagged);
+    }
+    if (lineage) {
+      recordFeatureLineage(lineage, feature.id, [feature.bodyId]);
+      if (targetId) recordFeatureLineage(lineage, targetId, [targetId, feature.id]);
+    }
+    return;
+  }
+  for (let i = 0; i < summaries.length; i += 1) {
+    const copySummary = summaries[i];
+    if (!copySummary) continue;
+    const copyId = `${feature.id}.${String(i + 1)}`;
+    const tagged = extractTaggedFaces(copySummary.faces);
+    if (tagged && tagged.length > 0 && featureFaces) featureFaces.set(copyId, tagged);
+    if (lineage) recordFeatureLineage(lineage, copyId, [feature.bodyId]);
+  }
+}
+
 function buildPatternReport(
   feature: LinearPatternFeature,
   built: KernelShapeSummary[],
@@ -190,6 +222,48 @@ export type SolidPatternContext = {
   readonly lineage?: Map<NodeId, Set<NodeId>> | undefined;
   readonly featureEdgeAnchors?: ReadonlyMap<NodeId, readonly Vec3Mm[]> | undefined;
 };
+
+function executeBodyPattern(
+  session: SolidSession,
+  feature: LinearPatternFeature,
+  target: KernelShapeSummary,
+  targetIndex: number,
+  built: KernelShapeSummary[],
+  transforms: readonly PatternInstanceTransform[],
+  cacheKey: string,
+  ctx?: SolidPatternContext,
+): FeatureRebuildReport {
+  const source = requireShape(session, target.handleId, 'to linear-pattern');
+  if (feature.result === 'join') {
+    const out = buildJoinedPattern(session, feature, source, target, transforms, cacheKey);
+    recordBodyPatternMetadata(
+      feature,
+      target.featureId,
+      [out.summary],
+      ctx?.featureFaces,
+      ctx?.lineage,
+    );
+    return buildPatternReport(
+      feature,
+      built,
+      targetIndex,
+      [out.summary],
+      false,
+      out.warningMessage,
+    );
+  }
+  const outputs = buildPatternCopies(
+    session,
+    feature,
+    source,
+    target,
+    transforms,
+    cacheKey,
+    ctx?.featureFaces,
+    ctx?.lineage,
+  );
+  return buildPatternReport(feature, built, targetIndex, outputs, false);
+}
 
 /** Replays a Linear / Grid / Circular pattern in OCCT for bodies or upstream features. */
 export function applySolidLinearPattern(
@@ -233,39 +307,24 @@ export function applySolidLinearPattern(
   const cacheKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}:${target.handleId}`;
   const cached = cachedPatternOutputs(session, feature, transforms.length + 1, cacheKey);
   if (cached !== null) {
+    recordBodyPatternMetadata(feature, target.featureId, cached, ctx?.featureFaces, ctx?.lineage);
     const warn = session.rebuildCache.get(cacheKey)?.warningMessage;
     return {
       cacheKey,
       report: buildPatternReport(feature, built, targetIndex, cached, true, warn),
     };
   }
-  const source = requireShape(session, target.handleId, 'to linear-pattern');
-  if (feature.result === 'join') {
-    const out = buildJoinedPattern(session, feature, source, target, transforms, cacheKey);
-    return {
-      cacheKey,
-      report: buildPatternReport(
-        feature,
-        built,
-        targetIndex,
-        [out.summary],
-        false,
-        out.warningMessage,
-      ),
-    };
-  }
-  const outputs = buildPatternCopies(
-    session,
-    feature,
-    source,
-    target,
-    transforms,
-    cacheKey,
-    ctx?.featureFaces,
-    ctx?.lineage,
-  );
   return {
     cacheKey,
-    report: buildPatternReport(feature, built, targetIndex, outputs, false),
+    report: executeBodyPattern(
+      session,
+      feature,
+      target,
+      targetIndex,
+      built,
+      transforms,
+      cacheKey,
+      ctx,
+    ),
   };
 }

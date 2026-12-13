@@ -406,6 +406,26 @@ describe('OCCT worker Schema 7 Part ops (C28-C30, C32)', () => {
       expect(resCutLoft.shapes[0]?.featureId).toBe('b-outer');
       expect(resCutLoft.shapes[0]?.volumeMm3 ?? 0).toBeLessThan(68_000);
       expect(resCutLoft.shapes[0]?.volumeMm3 ?? 0).toBeGreaterThan(50_000);
+
+      // Failed Loft wraps OCCT errors with loft feature.id attribution
+      const invalidLoft: LoftFeature = {
+        id: 'lf-fail',
+        name: 'Coplanar Loft',
+        suppressed: false,
+        kind: 'loft',
+        profileSketchIds: ['co-1', 'co-2'],
+        ruled: true,
+        operation: 'new-body',
+      };
+      const rBadLoft = runRebuild(session, {
+        features: [invalidLoft],
+        profiles: {
+          'co-1': boxProfile('co-1', 0, 10, 0),
+          'co-2': boxProfile('co-2', 2, 8, 0),
+        },
+      });
+      expect(rBadLoft.status).toBe('rolled-back');
+      expect(rBadLoft.error?.featureId).toBe('lf-fail');
     } finally {
       disposeSolidSession(session);
     }

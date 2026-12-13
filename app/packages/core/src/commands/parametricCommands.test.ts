@@ -362,6 +362,21 @@ describe('parametric addon commands and flag', () => {
         result: 'new-bodies',
       }),
       addFeatureCommand(compId, {
+        id: 'pat-feat-1',
+        kind: 'linear-pattern',
+        name: 'Feature Pattern 1',
+        suppressed: false,
+        bodyId: 'f-base-v1',
+        targetKind: 'features',
+        featureIds: ['f-cut-v1'],
+        arrangement: 'linear',
+        direction: { kind: 'base', axis: 'x' },
+        count: 2,
+        distanceMode: 'spacing',
+        distanceMm: 20,
+        result: 'join',
+      }),
+      addFeatureCommand(compId, {
         id: 'cpat-1',
         kind: 'circular-pattern',
         name: 'Circ 1',
@@ -474,6 +489,10 @@ describe('parametric addon commands and flag', () => {
       openFaces: [{ kind: 'face', featureId: 'f-base-v2', role: 'cap:end' }],
     });
     expect(byId.get('pat-1')).toMatchObject({ bodyId: 'f-cut-v2' });
+    expect(byId.get('pat-feat-1')).toMatchObject({
+      bodyId: 'f-cut-v2',
+      featureIds: ['f-cut-v2'],
+    });
     expect(byId.get('cpat-1')).toMatchObject({ bodyId: 'f-cut-v2' });
     expect(byId.get('mir-1')).toMatchObject({ bodyId: 'f-cut-v2' });
     expect(byId.get('pushpull-1')).toMatchObject({
@@ -497,6 +516,10 @@ describe('parametric addon commands and flag', () => {
       const revById = new Map(revertedComp.features.map((f) => [f.id, f]));
       expect(revById.get('mv-1')).toMatchObject({ targetIds: ['f-cut-v1'] });
       expect(revById.get('hole-1')).toMatchObject({ targetBodyId: 'f-rib-v1' });
+      expect(revById.get('pat-feat-1')).toMatchObject({
+        bodyId: 'f-base-v1',
+        featureIds: ['f-cut-v1'],
+      });
     }
   });
 });

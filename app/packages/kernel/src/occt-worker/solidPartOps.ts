@@ -156,7 +156,17 @@ function applyShell(
     throw new KernelError('invalid-input', 'Pick at least one face to open for Shell.', feature.id);
   }
   const signed = feature.direction === 'outside' ? feature.thicknessMm : -feature.thicknessMm;
-  const next = source.shell(signed, pointMatchFilter(openPts));
+  let next: Shape3D;
+  try {
+    next = source.shell(signed, pointMatchFilter(openPts));
+  } catch (err) {
+    if (err instanceof KernelError) throw err;
+    throw new KernelError(
+      'rebuild-failed',
+      err instanceof Error ? err.message : 'Shell failed.',
+      feature.id,
+    );
+  }
   if (measureVolume(next) <= DEFAULT_VOLUME_TOLERANCE_MM3) {
     next.delete();
     throw new KernelError('volume-check-failed', 'Shell wall exceeds solid thickness.', feature.id);
@@ -191,7 +201,17 @@ function applyDraft(
     explicitPts.length > 0
       ? pointMatchFilter(explicitPts)
       : (f) => f.not((sub) => sub.parallelTo(neutral));
-  const next = source.draft(angle, filterFn, neutral);
+  let next: Shape3D;
+  try {
+    next = source.draft(angle, filterFn, neutral);
+  } catch (err) {
+    if (err instanceof KernelError) throw err;
+    throw new KernelError(
+      'rebuild-failed',
+      err instanceof Error ? err.message : 'Draft failed.',
+      feature.id,
+    );
+  }
   if (measureVolume(next) <= DEFAULT_VOLUME_TOLERANCE_MM3) {
     next.delete();
     throw new KernelError('volume-check-failed', 'Draft angle removed solid volume.', feature.id);
@@ -233,6 +253,13 @@ export function buildSweepSolid(
     return genericSweep(profSketch.wire, spineSketch.wire, {
       forceProfileSpineOthogonality: false,
     });
+  } catch (err) {
+    if (err instanceof KernelError) throw err;
+    throw new KernelError(
+      'rebuild-failed',
+      err instanceof Error ? err.message : 'Sweep failed.',
+      feature.id,
+    );
   } finally {
     profSketch.delete();
     spineSketch.delete();
@@ -282,6 +309,13 @@ export function buildLoftSolid(
   }
   try {
     return first.loftWith(sketches.slice(1), { ruled: feature.ruled });
+  } catch (err) {
+    if (err instanceof KernelError) throw err;
+    throw new KernelError(
+      'rebuild-failed',
+      err instanceof Error ? err.message : 'Loft failed.',
+      feature.id,
+    );
   } finally {
     for (const s of sketches) s.delete();
   }

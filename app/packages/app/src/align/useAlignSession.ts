@@ -7,6 +7,7 @@ import type {
   AlignMode,
   AlignOptions,
 } from '../../../features/alignment-tools/src/types';
+import type { UniversalSnapKind } from '../../../features/ref-center-snap/src/types';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { AppRuntime } from '../runtime';
 import { scheduleRefSnapPreload } from '../snap/refSnapLoader';
@@ -129,6 +130,14 @@ function useAlignLifecycleEffects(args: {
   );
 }
 
+const ALIGN_SNAP_KINDS = new Set<UniversalSnapKind>([
+  'circle-center',
+  'circle-quadrant',
+  'edge-midpoint',
+  'face-center',
+  'part-center',
+]);
+
 function resolveAlignSnapEntity(
   mod: AlignFeatureModule,
   solids: readonly WorldSolidMesh[],
@@ -149,10 +158,11 @@ function resolveAlignSnapEntity(
     solids,
     enabled: true,
     coarse: runtime.getLastInputDevice() === 'touch',
+    includeKinds: ALIGN_SNAP_KINDS,
     displayUnit: units.displayUnit,
     precision: units.precision,
   });
-  if (!match) return null;
+  if (!match || match.target.kind === 'rect-midpoint') return null;
   if (match.target.kind === 'part-center' && (hit?.kind === 'face' || hit?.kind === 'edge')) {
     return null;
   }
@@ -267,6 +277,7 @@ function useAlignHoverHandler(
             solids,
             enabled: runtime.snapSettings.getSettings().enabled,
             coarse: runtime.getLastInputDevice() === 'touch',
+            includeKinds: ALIGN_SNAP_KINDS,
             displayUnit: units.displayUnit,
             precision: units.precision,
           });

@@ -7,6 +7,7 @@ import type {
   FilletFeature,
   HoleFeature,
   LinearPatternFeature,
+  MoveFeature,
 } from '@3da/core';
 import type { KernelProfile2D } from '../protocol/types';
 import { runRebuild } from '../occt-worker/solidRebuild';
@@ -367,6 +368,73 @@ describe('OCCT worker linear pattern', () => {
       // Single boss adds 384 minus tiny fillet; 3 bosses + 3 fillets adds roughly 3 * 384 (> 81,100) and less than unfilleted 81,152.
       expect(rBossFillet.shapes[0]?.volumeMm3).toBeGreaterThan(81_100);
       expect(rBossFillet.shapes[0]?.volumeMm3).toBeLessThan(81_152);
+
+      // 7. Hole -> Feature Pattern -> downstream Move/Rotate -> 2nd Hole + cached rebuild + Hole edit regen.
+      const moveAfterPat: MoveFeature = {
+        id: 'mv-pat',
+        name: 'Move 1',
+        suppressed: false,
+        kind: 'move',
+        targetKind: 'solid',
+        targetIds: ['ex-1'],
+        deltaMm: { x: 10, y: 0, z: 0 },
+        rotationDeg: { x: 0, y: 0, z: 0 },
+        scale: { x: 1, y: 1, z: 1 },
+      };
+      const secondHole: HoleFeature = {
+        ...baseHole,
+        id: 'ho-2',
+        name: 'Hole 2',
+        pointsMm: [{ x: 20, y: 20 }],
+      };
+      const chainFeatures = [plate, baseHole, linHole, moveAfterPat, secondHole];
+      const rChain1 = runRebuild(session, {
+        features: chainFeatures,
+        profiles,
+        rollback: { mode: 'end' },
+      });
+      expect(rChain1.status).toBe('ok');
+      expect(rChain1.shapes[0]?.volumeMm3).toBeCloseTo(plateVol - 4 * hole6Vol, 0);
+
+      // Cached rebuild preserves lineage & carried faces for downstream Move + Hole.
+      const rChainCached = runRebuild(session, {
+        features: chainFeatures,
+        profiles,
+        rollback: { mode: 'end' },
+      });
+      expect(rChainCached.status).toBe('ok');
+      expect(rChainCached.featureReports.find((r) => r.featureId === 'pat-1')?.cached).toBe(true);
+      expect(rChainCached.shapes[0]?.volumeMm3).toBeCloseTo(plateVol - 4 * hole6Vol, 0);
+
+      // Editing seed hole diameter regenerates the downstream feature pattern & Move/Hole cleanly.
+      const biggerHole: HoleFeature = { ...baseHole, diameterMm: 8 };
+      const biggerHoleVol = Math.PI * 16 * 10;
+      const rChainEdited = runRebuild(session, {
+        features: [plate, biggerHole, linHole, moveAfterPat, secondHole],
+        profiles,
+        rollback: { mode: 'end' },
+      });
+      expect(rChainEdited.status).toBe('ok');
+      expect(rChainEdited.shapes[0]?.volumeMm3).toBeCloseTo(
+        plateVol - 3 * biggerHoleVol - hole6Vol,
+        0,
+      );
+
+      // 8. Surface profile in cut seed fails cleanly without crashing.
+      const rSurfErr = runRebuild(session, {
+        features: [
+          plate,
+          { ...pocket, id: 'cu-surf', sketchId: 'sk-surf' },
+          { ...linHole, id: 'pat-surf', featureIds: ['cu-surf'] },
+        ],
+        profiles: {
+          ...profiles,
+          'sk-surf': { ...centeredRectProfile('sk-surf', -4, 4, -4, 4, 10), surface: true },
+        },
+        rollback: { mode: 'end' },
+      });
+      expect(rSurfErr.status).toBe('rolled-back');
+      expect(rSurfErr.error?.featureId).toBeTruthy();
     } finally {
       disposeSolidSession(session);
     }
