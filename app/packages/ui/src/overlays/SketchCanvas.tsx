@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { Point2D, PreviewTone, SnapResult } from '@3da/core';
+import type { Point2D, PreviewTone } from '@3da/core';
 import {
   buildArcSvgPath,
   buildRegionSvgPath,
@@ -7,6 +7,7 @@ import {
   type GridLineDescriptor,
   type ViewportRect,
 } from './canvasGeometry';
+import { renderSketchSnapOverlay, type SketchSnapRenderData } from './sketchSnapGuides';
 import {
   DimensionArrowDefs,
   DimensionLeaderGroup,
@@ -116,7 +117,7 @@ export type SketchSceneData = {
   readonly previewArcs: readonly RenderArc[];
   readonly previewPoints: readonly RenderPoint[];
   readonly dimensionLeaders?: readonly RenderDimensionLeader[] | undefined;
-  readonly snap: { readonly posPx: Point2D; readonly result: SnapResult } | null;
+  readonly snap: SketchSnapRenderData | null;
   readonly loupeTargetPx: Point2D | null;
   readonly blockedDrag?: RenderBlockedDrag | null | undefined;
   readonly images?: readonly RenderSketchImage[] | undefined;
@@ -339,16 +340,7 @@ function renderNodesAndSnap(scene: SketchSceneData, nodeScale: number): ReactEle
       {scene.appliedPoints.map((pt) => renderAppliedPoint(pt, nodeScale))}
       {renderPreviewPoints(scene.previewPoints, nodeScale)}
 
-      {scene.snap ? (
-        <circle
-          cx={scene.snap.posPx.x}
-          cy={scene.snap.posPx.y}
-          r={15}
-          fill="none"
-          stroke="#5cf07c"
-          strokeWidth={2}
-        />
-      ) : null}
+      {renderSketchSnapOverlay(scene.snap)}
     </>
   );
 }

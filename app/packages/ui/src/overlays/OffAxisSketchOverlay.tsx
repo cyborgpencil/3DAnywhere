@@ -4,6 +4,7 @@ import { buildRegionSvgPath } from './canvasGeometry';
 import type { OpenEndBadgeOverlay } from './CanvasOverlays';
 import { DimensionArrowDefs, DimensionLeaderGroup } from './DimensionLeaders';
 import type { RenderProfileRegion, SketchSceneData } from './SketchCanvas';
+import { renderSketchSnapOverlay } from './sketchSnapGuides';
 
 export type OffAxisSketchOverlayProps = {
   readonly visible: boolean;
@@ -62,17 +63,7 @@ export function OffAxisSketchOverlay(props: OffAxisSketchOverlayProps): ReactEle
           data-testid="open-end-ring"
         />
       ))}
-      {props.snap ? (
-        <circle
-          cx={props.snap.posPx.x}
-          cy={props.snap.posPx.y}
-          r={15}
-          fill="none"
-          stroke="#5cf07c"
-          strokeWidth={2}
-          data-testid="snap-ring"
-        />
-      ) : null}
+      {renderSketchSnapOverlay(props.snap)}
       <BlockedDragIndicator blockedDrag={props.blockedDrag} showNodeDot />
     </svg>
   );

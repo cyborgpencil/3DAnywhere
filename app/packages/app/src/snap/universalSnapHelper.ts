@@ -20,6 +20,7 @@ export type ProbeUniversalSnapArgs = {
   readonly coarse?: boolean | undefined;
   readonly includeKinds?: ReadonlySet<UniversalSnapKind> | undefined;
   readonly preferHandleIds?: ReadonlySet<string> | undefined;
+  readonly preferFace?: { readonly handleId: string; readonly faceId: number } | undefined;
   readonly displayUnit?: DisplayUnit | undefined;
   readonly precision?: number | undefined;
 };
@@ -38,6 +39,19 @@ export function probeUniversalSnap(args: ProbeUniversalSnapArgs): UniversalSnapM
     scheduleRefSnapPreload();
     return null;
   }
+  let preferFace = args.preferFace;
+  if (!preferFace) {
+    const faceHit = args.worldView.pickSolidElement({
+      camera: args.camera,
+      viewport: args.viewport,
+      pointerPx: args.pointerPx,
+      solids: args.solids,
+      filters: { body: false, face: true, edge: false, vertex: false },
+    });
+    if (faceHit?.kind === 'face' && faceHit.faceId !== undefined) {
+      preferFace = { handleId: faceHit.handleId, faceId: faceHit.faceId };
+    }
+  }
   const match = mod.queryUniversalSnap({
     pointerPx: args.pointerPx,
     solids: args.solids,
@@ -47,8 +61,11 @@ export function probeUniversalSnap(args: ProbeUniversalSnapArgs): UniversalSnapM
     radiusPx: args.coarse ? mod.TOUCH_SNAP_RADIUS_PX : mod.DESKTOP_SNAP_RADIUS_PX,
     includeKinds: args.includeKinds,
     preferHandleIds: args.preferHandleIds,
+    preferFace,
     displayUnit: args.displayUnit,
     precision: args.precision,
+    cameraPositionMm: args.camera.position,
+    cameraTargetMm: args.camera.target,
   });
   setRefSnapMatch(match);
   return match;

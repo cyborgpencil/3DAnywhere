@@ -203,6 +203,7 @@ export {
 } from './snapping/types';
 
 export { snapPoint, type SnapInput } from './snapping/snapEngine';
+export { collectRectCrossSectionCandidates, type RectSnapLine } from './snapping/rectSnap';
 
 export {
   idsInsideSelectBox,

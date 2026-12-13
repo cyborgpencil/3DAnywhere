@@ -1,6 +1,12 @@
 import type { Vec3Mm } from '@3da/core';
 import { fitCircularEdgeInLocalPlane } from './circleFit';
-import type { SnapSolidInput, UniversalSnapKind, UniversalSnapTarget } from './types';
+import { fitRectangularFaceInLocalPlane } from './rectFaceFit';
+import type {
+  CrossSectionGuide,
+  SnapSolidInput,
+  UniversalSnapKind,
+  UniversalSnapTarget,
+} from './types';
 
 const targetCache = new WeakMap<SnapSolidInput['mesh'], readonly UniversalSnapTarget[]>();
 
@@ -66,6 +72,7 @@ function extractFaceCenterTargets(solid: SnapSolidInput): UniversalSnapTarget[] 
   const targets: UniversalSnapTarget[] = [];
   if (!faceGroups) return targets;
   for (const fg of faceGroups) {
+    const fittedRect = fitRectangularFaceInLocalPlane(positionsMm, indices, fg.start, fg.count);
     let center: Vec3Mm | null = null;
     const fcIdx = fg.faceId * 3;
     if (faceCentersMm && fcIdx + 2 < faceCentersMm.length) {
@@ -76,17 +83,46 @@ function extractFaceCenterTargets(solid: SnapSolidInput): UniversalSnapTarget[] 
         center = { x: cx, y: cy, z: cz };
       }
     }
-    center ??= computeFaceGroupCenter(positionsMm, indices, fg.start, fg.count);
+    center ??=
+      fittedRect?.centerMm ?? computeFaceGroupCenter(positionsMm, indices, fg.start, fg.count);
     if (!center) continue;
+    const crossSection: CrossSectionGuide | undefined = fittedRect
+      ? {
+          shape: 'rect',
+          centerMm: fittedRect.centerMm,
+          axisU: fittedRect.u,
+          axisV: fittedRect.v,
+          halfU: fittedRect.halfU,
+          halfV: fittedRect.halfV,
+        }
+      : undefined;
     targets.push({
       id: `${solid.handleId}:fc:${String(fg.faceId)}`,
       kind: 'face-center',
       label: 'Face Center',
       worldMm: center,
+      normal: fittedRect?.normal,
       handleId: solid.handleId,
       featureId: solid.featureId,
       faceId: fg.faceId,
+      crossSection,
     });
+    if (fittedRect && crossSection) {
+      for (const m of fittedRect.midpoints) {
+        targets.push({
+          id: `${solid.handleId}:rm:${String(fg.faceId)}:${m.dir}`,
+          kind: 'rect-midpoint',
+          label: m.label,
+          worldMm: m.worldMm,
+          normal: fittedRect.normal,
+          handleId: solid.handleId,
+          featureId: solid.featureId,
+          faceId: fg.faceId,
+          quadrant: m.dir,
+          crossSection,
+        });
+      }
+    }
   }
   return targets;
 }
@@ -161,6 +197,14 @@ function extractEdgeTargets(solid: SnapSolidInput): UniversalSnapTarget[] {
     if (!parsed) continue;
     const fitted = fitCircularEdgeInLocalPlane(parsed.points, parsed.closed);
     if (fitted) {
+      const crossSection: CrossSectionGuide = {
+        shape: 'circle',
+        centerMm: fitted.centerMm,
+        axisU: fitted.u,
+        axisV: fitted.v,
+        halfU: fitted.radiusMm,
+        halfV: fitted.radiusMm,
+      };
       targets.push({
         id: `${solid.handleId}:cc:${String(eg.edgeId)}`,
         kind: 'circle-center',
@@ -174,6 +218,7 @@ function extractEdgeTargets(solid: SnapSolidInput): UniversalSnapTarget[] {
         circleCenterMm: fitted.centerMm,
         circleAxisU: fitted.u,
         circleAxisV: fitted.v,
+        crossSection,
       });
       for (const q of fitted.quadrants) {
         targets.push({
@@ -190,6 +235,7 @@ function extractEdgeTargets(solid: SnapSolidInput): UniversalSnapTarget[] {
           circleCenterMm: fitted.centerMm,
           circleAxisU: fitted.u,
           circleAxisV: fitted.v,
+          crossSection,
         });
       }
       if (fitted.isClosed) continue;
@@ -214,6 +260,7 @@ function dedupeTargets(raw: readonly UniversalSnapTarget[]): UniversalSnapTarget
       (prev) =>
         prev.kind === item.kind &&
         prev.quadrant === item.quadrant &&
+        (item.kind !== 'rect-midpoint' || prev.faceId === item.faceId) &&
         distMm(prev.worldMm, item.worldMm) <= 0.08,
     );
     if (!dup) kept.push(item);

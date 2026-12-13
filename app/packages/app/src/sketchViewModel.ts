@@ -251,6 +251,23 @@ function assembleViewportScene(deps: {
     deps.activeSnap && deps.activeSnap.kind !== 'none'
       ? deps.projector.projectAnchor(deps.activeSnap.positionMm)
       : null;
+  const rawCs = deps.activeSnap?.crossSection;
+  const centerPx = rawCs ? deps.projector.projectAnchor(rawCs.centerMm) : null;
+  const topPx = rawCs ? deps.projector.projectAnchor(rawCs.topMm) : null;
+  const rightPx = rawCs ? deps.projector.projectAnchor(rawCs.rightMm) : null;
+  const bottomPx = rawCs ? deps.projector.projectAnchor(rawCs.bottomMm) : null;
+  const leftPx = rawCs ? deps.projector.projectAnchor(rawCs.leftMm) : null;
+  const crossSectionPx =
+    rawCs && snapPosPx && centerPx && topPx && rightPx && bottomPx && leftPx
+      ? {
+          shape: rawCs.shape,
+          centerPx,
+          topPx,
+          rightPx,
+          bottomPx,
+          leftPx,
+        }
+      : undefined;
   const loupeTargetPx =
     deps.idleNode.dragState && deps.lastInputDevice === 'touch'
       ? deps.projector.projectAnchor(deps.idleNode.dragState.currentMm)
@@ -278,7 +295,14 @@ function assembleViewportScene(deps: {
     previewArcs: deps.preview.previewArcs,
     previewPoints: deps.preview.previewPoints,
     dimensionLeaders: deps.dimensionLeaders,
-    snap: snapPosPx && deps.activeSnap ? { posPx: snapPosPx, result: deps.activeSnap } : null,
+    snap:
+      snapPosPx && deps.activeSnap
+        ? {
+            posPx: snapPosPx,
+            result: deps.activeSnap,
+            ...(crossSectionPx ? { crossSectionPx } : {}),
+          }
+        : null,
     loupeTargetPx,
     blockedDrag: deps.blockedDrag,
     images: deps.images,

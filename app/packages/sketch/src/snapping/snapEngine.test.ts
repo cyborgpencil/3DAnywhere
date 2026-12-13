@@ -321,4 +321,95 @@ describe('snapping engine and defaults', () => {
       }),
     ).toMatchObject({ kind: 'tangent' });
   });
+
+  it('snaps to axis-aligned and rotated 2D sketch rectangle/square centers and 4 cross-section midpoints', () => {
+    const sketch: SketchNode = {
+      ...makeTestSketch(),
+      entities: {
+        a0: { id: 'a0', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        a1: { id: 'a1', kind: 'point', xMm: 40, yMm: 0, construction: false },
+        a2: { id: 'a2', kind: 'point', xMm: 40, yMm: 20, construction: false },
+        a3: { id: 'a3', kind: 'point', xMm: 0, yMm: 20, construction: false },
+        la0: { id: 'la0', kind: 'line', startPointId: 'a0', endPointId: 'a1', construction: false },
+        la1: { id: 'la1', kind: 'line', startPointId: 'a1', endPointId: 'a2', construction: false },
+        la2: { id: 'la2', kind: 'line', startPointId: 'a2', endPointId: 'a3', construction: false },
+        la3: { id: 'la3', kind: 'line', startPointId: 'a3', endPointId: 'a0', construction: false },
+      },
+    };
+    const centerHit = snapPoint({
+      pointMm: { x: 20.3, y: 9.8 },
+      sketch,
+      settings: DEFAULT_SNAP_SETTINGS,
+      viewScalePxPerMm: 4,
+    });
+    expect(centerHit).toMatchObject({
+      positionMm: { x: 20, y: 10 },
+      kind: 'face-center',
+      label: 'Snap · Face Center',
+      crossSection: { shape: 'rect', centerMm: { x: 20, y: 10 } },
+    });
+
+    const mids = [
+      { pt: { x: 20, y: 20 }, label: 'Snap · Midpoint (Top)', dir: 'top' },
+      { pt: { x: 40, y: 10 }, label: 'Snap · Midpoint (Right)', dir: 'right' },
+      { pt: { x: 20, y: 0 }, label: 'Snap · Midpoint (Bottom)', dir: 'bottom' },
+      { pt: { x: 0, y: 10 }, label: 'Snap · Midpoint (Left)', dir: 'left' },
+    ] as const;
+    for (const m of mids) {
+      expect(
+        snapPoint({
+          pointMm: { x: m.pt.x + 0.25, y: m.pt.y - 0.2 },
+          sketch,
+          settings: DEFAULT_SNAP_SETTINGS,
+          viewScalePxPerMm: 4,
+        }),
+      ).toMatchObject({
+        kind: 'midpoint',
+        label: m.label,
+        quadrant: m.dir,
+        positionMm: m.pt,
+        crossSection: { shape: 'rect' },
+      });
+    }
+
+    // 30-degree rotated 20x20 square centered at (100, 100)
+    const rad = Math.PI / 6;
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const rot = (dx: number, dy: number) => ({
+      x: 100 + dx * c - dy * s,
+      y: 100 + dx * s + dy * c,
+    });
+    const r0 = rot(-10, -10);
+    const r1 = rot(10, -10);
+    const r2 = rot(10, 10);
+    const r3 = rot(-10, 10);
+    const rotSketch: SketchNode = {
+      ...makeTestSketch(),
+      entities: {
+        r0: { id: 'r0', kind: 'point', xMm: r0.x, yMm: r0.y, construction: false },
+        r1: { id: 'r1', kind: 'point', xMm: r1.x, yMm: r1.y, construction: false },
+        r2: { id: 'r2', kind: 'point', xMm: r2.x, yMm: r2.y, construction: false },
+        r3: { id: 'r3', kind: 'point', xMm: r3.x, yMm: r3.y, construction: false },
+        lr0: { id: 'lr0', kind: 'line', startPointId: 'r0', endPointId: 'r1', construction: false },
+        lr1: { id: 'lr1', kind: 'line', startPointId: 'r1', endPointId: 'r2', construction: false },
+        lr2: { id: 'lr2', kind: 'line', startPointId: 'r2', endPointId: 'r3', construction: false },
+        lr3: { id: 'lr3', kind: 'line', startPointId: 'r3', endPointId: 'r0', construction: false },
+      },
+    };
+    const rotRightMid = rot(10, 0);
+    expect(
+      snapPoint({
+        pointMm: { x: rotRightMid.x + 0.2, y: rotRightMid.y - 0.1 },
+        sketch: rotSketch,
+        settings: DEFAULT_SNAP_SETTINGS,
+        viewScalePxPerMm: 4,
+      }),
+    ).toMatchObject({
+      kind: 'midpoint',
+      label: 'Snap · Midpoint (Right)',
+      quadrant: 'right',
+      crossSection: { shape: 'rect', centerMm: { x: 100, y: 100 } },
+    });
+  });
 });

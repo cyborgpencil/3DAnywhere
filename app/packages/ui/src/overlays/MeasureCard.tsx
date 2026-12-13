@@ -20,6 +20,11 @@ export type MeasureCardReadout = {
   readonly dz: string;
 };
 
+export type MeasureCardHoverTarget = {
+  readonly label: string;
+  readonly coords?: string | undefined;
+};
+
 export type MeasureCardProps = {
   readonly mode: MeasureCardMode;
   readonly snap: {
@@ -33,6 +38,8 @@ export type MeasureCardProps = {
   readonly readout: MeasureCardReadout | null;
   /** Shown in the readout box until a pair exists, for example `Click point A`. */
   readonly prompt: string;
+  /** Live universal snap target under the pointer, or null when nothing is hovered. */
+  readonly hoverTarget?: MeasureCardHoverTarget | null | undefined;
   readonly canSave: boolean;
   readonly rows: readonly MeasureCardRow[];
   readonly onMode: (mode: MeasureCardMode) => void;
@@ -127,6 +134,31 @@ function SnapSection(
         })}
       </div>
     </>
+  );
+}
+
+function HoverTargetRow(props: {
+  readonly hoverTarget?: MeasureCardHoverTarget | null | undefined;
+}): ReactElement {
+  const { hoverTarget } = props;
+  return (
+    <div
+      className={`mcard__hover-target${hoverTarget ? ' mcard__hover-target--active' : ''}`}
+      data-testid="measure-hover-target"
+      data-active={hoverTarget ? 'true' : 'false'}
+    >
+      <div className="mcard__hover-top">
+        <span className="mcard__hover-k">Hover Target</span>
+        <strong className="mcard__hover-v" data-testid="measure-hover-target-value">
+          {hoverTarget ? hoverTarget.label : 'None'}
+        </strong>
+      </div>
+      {hoverTarget?.coords ? (
+        <div className="mcard__hover-coords" data-testid="measure-hover-target-coords">
+          {hoverTarget.coords}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -235,6 +267,7 @@ export function MeasureCard(props: MeasureCardProps): ReactElement {
             onToggleSnap={props.onToggleSnap}
             onToggleChip={props.onToggleChip}
           />
+          <HoverTargetRow hoverTarget={props.hoverTarget} />
           <ReadoutBox readout={props.readout} prompt={props.prompt} />
           <button
             type="button"
@@ -249,6 +282,8 @@ export function MeasureCard(props: MeasureCardProps): ReactElement {
             Save
           </button>
         </>
+      ) : props.hoverTarget ? (
+        <HoverTargetRow hoverTarget={props.hoverTarget} />
       ) : null}
       <SavedList
         rows={props.rows}

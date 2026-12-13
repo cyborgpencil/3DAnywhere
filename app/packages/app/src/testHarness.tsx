@@ -22,12 +22,24 @@ export type TestUniversalSnapTargetSnapshot = {
   readonly kind: string;
   readonly label: string;
   readonly featureId: string | null;
+  readonly faceId?: number | undefined;
   readonly quadrant?: string | undefined;
+  readonly normal?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
   readonly worldMm: { readonly x: number; readonly y: number; readonly z: number };
   readonly circleAxisU?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
   readonly circleAxisV?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
   readonly circleCenterMm?:
     { readonly x: number; readonly y: number; readonly z: number } | undefined;
+  readonly crossSection?:
+    | {
+        readonly shape: 'circle' | 'rect';
+        readonly centerMm: { readonly x: number; readonly y: number; readonly z: number };
+        readonly axisU: { readonly x: number; readonly y: number; readonly z: number };
+        readonly axisV: { readonly x: number; readonly y: number; readonly z: number };
+        readonly halfU: number;
+        readonly halfV: number;
+      }
+    | undefined;
   readonly screen: { readonly x: number; readonly y: number; readonly visible: boolean };
 };
 
@@ -193,11 +205,14 @@ async function collectSnapTargetSnapshots(
     kind: target.kind,
     label: target.label,
     featureId: target.featureId,
+    faceId: target.faceId,
     quadrant: target.quadrant,
+    normal: target.normal,
     worldMm: target.worldMm,
     circleAxisU: target.circleAxisU,
     circleAxisV: target.circleAxisV,
     circleCenterMm: target.circleCenterMm,
+    crossSection: target.crossSection,
     screen: worldView.projectWorldToScreen(target.worldMm, camera, viewport),
   }));
 }

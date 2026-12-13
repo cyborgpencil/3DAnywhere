@@ -84,6 +84,86 @@ def snap_scene_svg(w, h, mode='upright', offset_x=0):
             '<circle cx="78" cy="-35" r="2.5" fill="#ffd166"/>'
             '</g></svg>'
         )
+    if mode == 'rect-upright':
+        # Upright rectangular/square prism top face: dashed cross-section axes joining Left<->Right & Top<->Bottom edge midpoints
+        return (
+            f'<svg viewBox="0 0 {w} {h}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'
+            f'<g transform="translate({cx},{cy})">'
+            '<polygon points="-105,-50 5,-90 105,-42 -5,-2" fill="#a8b3be" stroke="#e8eff5" stroke-width="2"/>'
+            '<polygon points="-105,-50 -5,-2 -5,78 -105,30" fill="#7c8793" stroke="#dce4ec" stroke-width="1.8"/>'
+            '<polygon points="-5,-2 105,-42 105,38 -5,78" fill="#64707c" stroke="#dce4ec" stroke-width="1.8"/>'
+            # Invisible cross-section guides revealed on hover: Left (-55,-26)<->Right (50,-66), Top (-50,-70)<->Bottom (55,-22)
+            '<line x1="-55" y1="-26" x2="50" y2="-66" stroke="#2ec4c6aa" stroke-width="1.5" stroke-dasharray="4 4"/>'
+            '<line x1="-50" y1="-70" x2="55" y2="-22" stroke="#2ec4c6aa" stroke-width="1.5" stroke-dasharray="4 4"/>'
+            '<circle cx="0" cy="-46" r="4" fill="none" stroke="#2ec4c6" stroke-width="2"/>'
+            '<circle cx="-55" cy="-26" r="3.5" fill="#2ec4c6aa"/>'
+            '<circle cx="50" cy="-66" r="3.5" fill="#2ec4c6aa"/>'
+            '<circle cx="55" cy="-22" r="3.5" fill="#2ec4c6aa"/>'
+            # Active cyan reticle on Midpoint (Top) (-50, -70)
+            '<circle cx="-50" cy="-70" r="9" fill="none" stroke="#2ec4c6" stroke-width="2.4"/>'
+            '<rect x="-55" y="-75" width="10" height="10" transform="rotate(45 -50 -70)" fill="none" stroke="#ffd166" stroke-width="1.8"/>'
+            '<circle cx="-50" cy="-70" r="2.5" fill="#ffd166"/>'
+            '</g></svg>'
+        )
+    if mode == 'rect-rotated':
+        # 30 deg rotated rectangular block showing local-plane Top/Right/Bottom/Left cross-section alignment
+        return (
+            f'<svg viewBox="0 0 {w} {h}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'
+            f'<g transform="translate({cx},{cy}) rotate(-28)">'
+            '<polygon points="-100,-48 10,-86 108,-38 -2,0" fill="#a8b3be" stroke="#2ec4c6" stroke-width="2"/>'
+            '<polygon points="-100,-48 -2,0 -2,72 -100,24" fill="#7c8793" stroke="#dce4ec" stroke-width="1.8"/>'
+            '<polygon points="-2,0 108,-38 108,34 -2,72" fill="#64707c" stroke="#dce4ec" stroke-width="1.8"/>'
+            '<line x1="-51" y1="-24" x2="59" y2="-62" stroke="#2ec4c6aa" stroke-width="1.5" stroke-dasharray="4 4"/>'
+            '<line x1="-45" y1="-67" x2="53" y2="-19" stroke="#2ec4c6aa" stroke-width="1.5" stroke-dasharray="4 4"/>'
+            '<circle cx="4" cy="-43" r="4" fill="none" stroke="#2ec4c6" stroke-width="2"/>'
+            '<circle cx="-51" cy="-24" r="3.5" fill="#2ec4c6aa"/>'
+            '<circle cx="-45" cy="-67" r="3.5" fill="#2ec4c6aa"/>'
+            '<circle cx="53" cy="-19" r="3.5" fill="#2ec4c6aa"/>'
+            # Active reticle on local Midpoint (Right) (59, -62)
+            '<circle cx="59" cy="-62" r="9" fill="none" stroke="#2ec4c6" stroke-width="2.4"/>'
+            '<rect x="54" y="-67" width="10" height="10" transform="rotate(45 59 -62)" fill="none" stroke="#ffd166" stroke-width="1.8"/>'
+            '<circle cx="59" cy="-62" r="2.5" fill="#ffd166"/>'
+            '</g></svg>'
+        )
+    if mode == 'rect-inner':
+        return (
+            f'<svg viewBox="0 0 {w} {h}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'
+            f'<g transform="translate({cx},{cy})">'
+            '<polygon points="-90,-44 4,-80 92,-38 -2,-2" fill="#a8b3be" stroke="#e8eff5" stroke-width="2"/>'
+            '<polygon points="-90,-44 -2,-2 -2,64 -90,22" fill="#7c8793" stroke="#dce4ec" stroke-width="1.8"/>'
+            '<polygon points="-2,-2 92,-38 92,28 -2,64" fill="#64707c" stroke="#dce4ec" stroke-width="1.8"/>'
+            '<line x1="-46" y1="-23" x2="48" y2="-59" stroke="#2ec4c6aa" stroke-width="1.5" stroke-dasharray="4 4"/>'
+            '<line x1="-43" y1="-62" x2="45" y2="-20" stroke="#2ec4c6aa" stroke-width="1.5" stroke-dasharray="4 4"/>'
+            '<circle cx="1" cy="-41" r="4" fill="none" stroke="#2ec4c6" stroke-width="2"/>'
+            '<circle cx="-43" cy="-62" r="3.5" fill="#2ec4c6aa"/>'
+            '<circle cx="48" cy="-59" r="3.5" fill="#2ec4c6aa"/>'
+            '<circle cx="45" cy="-20" r="3.5" fill="#2ec4c6aa"/>'
+            # Active reticle on Midpoint (Left) (-46, -23)
+            '<circle cx="-46" cy="-23" r="9" fill="none" stroke="#2ec4c6" stroke-width="2.4"/>'
+            '<rect x="-51" y="-28" width="10" height="10" transform="rotate(45 -46 -23)" fill="none" stroke="#ffd166" stroke-width="1.8"/>'
+            '<circle cx="-46" cy="-23" r="2.5" fill="#ffd166"/>'
+            '</g></svg>'
+        )
+    if mode == 'sketch-rect':
+        # 2D Sketch rectangle with cyan dashed cross-section axes & Face Center snap
+        return (
+            f'<svg viewBox="0 0 {w} {h}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'
+            f'<g transform="translate({cx},{cy})">'
+            '<rect x="-110" y="-65" width="220" height="130" fill="#1fd1c124" stroke="#1fd1c1" stroke-width="2.2"/>'
+            '<line x1="-110" y1="0" x2="110" y2="0" stroke="#2ec4c6cc" stroke-width="1.5" stroke-dasharray="4 4"/>'
+            '<line x1="0" y1="-65" x2="0" y2="65" stroke="#2ec4c6cc" stroke-width="1.5" stroke-dasharray="4 4"/>'
+            '<circle cx="0" cy="-65" r="3.5" fill="#2ec4c6"/>'
+            '<circle cx="110" cy="0" r="3.5" fill="#2ec4c6"/>'
+            '<circle cx="0" cy="65" r="3.5" fill="#2ec4c6"/>'
+            '<circle cx="-110" cy="0" r="3.5" fill="#2ec4c6"/>'
+            # Active center snap reticle at (0, 0)
+            '<circle cx="0" cy="0" r="14" fill="none" stroke="#5cf07c" stroke-width="2"/>'
+            '<circle cx="0" cy="0" r="8.5" fill="none" stroke="#2ec4c6" stroke-width="2"/>'
+            '<line x1="-12" y1="0" x2="12" y2="0" stroke="#2ec4c6" stroke-width="1.6"/>'
+            '<line x1="0" y1="-12" x2="0" y2="12" stroke="#2ec4c6" stroke-width="1.6"/>'
+            '<circle cx="0" cy="0" r="2.6" fill="#ffd166"/>'
+            '</g></svg>'
+        )
     # face & part center on box
     return (
         f'<svg viewBox="0 0 {w} {h}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'
@@ -100,7 +180,7 @@ def snap_scene_svg(w, h, mode='upright', offset_x=0):
     )
 
 
-def measure_card(touch=False):
+def measure_card(touch=False, hover_target='Quadrant (Top)'):
     hbtn = ' style="min-height:44px"' if touch else ''
     return (
         '<div class="sn-card">'
@@ -110,7 +190,7 @@ def measure_card(touch=False):
         '<span class="sn-chip">Midpoint</span><span class="sn-chip">Face</span><span class="sn-chip">Part</span>'
         '</div>'
         '<div class="sn-row"><span>Point A</span><strong>Center (0.00, 0.00, 20.00 mm)</strong></div>'
-        f'<div class="sn-row"{hbtn}><span>Hover Target</span><strong>Quadrant (Top)</strong></div>'
+        f'<div class="sn-row"{hbtn}><span>Hover Target</span><strong>{hover_target}</strong></div>'
         '</div>'
     )
 
@@ -140,7 +220,7 @@ doc2 = pg(
     *desk_common('Measure'),
     reticle_tag(720, 275, 'Quadrant (Right)', '10.61, 10.61, 24.14 mm'),
     pill('<b>Rotated Body Local Plane</b> · 0/90/180/270 deg quadrants stay coplanar with tilted face'),
-    measure_card(),
+    measure_card(hover_target='Quadrant (Right)'),
     note(385, 56, 1, 'Local basis (u, v, n) tracks rotated cylinder & tilted hole orientations', 280),
 )
 write(HERE, 'ref-snap-02-rotated-body-desktop', doc2)
@@ -151,7 +231,7 @@ doc3 = pg(
     reticle_tag(665, 300, 'Face Center', '0.00, 0.00, 40.00 mm'),
     reticle_tag(755, 375, 'Part Center', '0.00, 0.00, 20.00 mm'),
     pill('<b>Face & Part Centers</b> · Priority: Center > Quadrant > Midpoint > Face > Part'),
-    measure_card(),
+    measure_card(hover_target='Face Center'),
     note(385, 540, 1, 'Shared provider used by Measure, Align, Move/Rotate/Scale, Hole, and Sketch', 290),
 )
 write(HERE, 'ref-snap-03-face-part-center-desktop', doc3)
@@ -167,8 +247,55 @@ inner_body = inner_pg(''.join((
     reticle_tag(290, 390, 'Quadrant (Left)', '-15.00, 0.00, 20.00 mm'),
     '<div class="pill"><b>Reference Autosnap</b> · Touch 18 px magnetic radius</div>',
     '<div class="crease"></div><div class="crease-tag">fold 376 px</div>',
-    measure_card(touch=True),
+    measure_card(touch=True, hover_target='Quadrant (Left)'),
     '<div class="note" style="left:410px;top:92px;max-width:240px"><b>1</b>Shared reticle & 18 px magnetic touch radius, panels left of x = 376 px fold</div>',
 )))
 inner_doc = inner_body.replace('</style>', CSS_INNER_SNAP + '</style>', 1)
 write(HERE, 'ref-snap-04-inner-screen', inner_doc)
+
+doc5 = pg(
+    snap_scene_svg(1280, 720, 'rect-upright'),
+    *desk_common('Measure'),
+    reticle_tag(615, 290, 'Midpoint (Top)', '0.00, 20.00, 20.00 mm'),
+    pill('<b>Square & Rectangle Cross-Section</b> · Face Center + 4 local-plane edge midpoints on hover'),
+    measure_card(hover_target='Midpoint (Top)'),
+    note(385, 56, 1, 'Rectangular faces reveal dashed cross-section axes and live Hover Target readout on approach', 285),
+)
+write(HERE, 'ref-snap-05-square-cross-desktop', doc5)
+
+doc6 = pg(
+    snap_scene_svg(1280, 720, 'rect-rotated'),
+    *desk_common('Measure'),
+    reticle_tag(725, 275, 'Midpoint (Right)', '17.32, 10.00, 20.00 mm'),
+    pill('<b>Rotated Rectangle Local Plane</b> · Cross-section midpoints follow body & face rotation'),
+    measure_card(hover_target='Midpoint (Right)'),
+    note(385, 56, 1, 'Edge-aligned local frame (u, v, n) keeps Top/Right/Bottom/Left accurate on rotated boxes', 290),
+)
+write(HERE, 'ref-snap-06-rotated-rect-desktop', doc6)
+
+doc7 = pg(
+    snap_scene_svg(1280, 720, 'sketch-rect'),
+    left_rail_live('sketch', on='Rectangle'),
+    right_rail_live(on='Snap'),
+    cube_block(TOP, 'Top'),
+    TRIAD,
+    tabs(),
+    reticle_tag(665, 345, 'Snap · Face Center', '20.00, 15.00 mm'),
+    pill('<b>2D Sketch Square/Rect Cross-Section</b> · Invisible center & 4 edge midpoints appear on hover'),
+    note(385, 56, 1, '2D sketch rectangles & squares show dashed cyan cross-section guides on Center & Midpoints', 290),
+)
+write(HERE, 'ref-snap-07-sketch-rect-desktop', doc7)
+
+inner_sq_body = inner_pg(''.join((
+    snap_scene_svg(752, 835, 'rect-inner', offset_x=-20),
+    left_rail_live('part', on=''),
+    right_rail_live(on='Measure'),
+    tabs(),
+    reticle_tag(335, 388, 'Midpoint (Left)', '-20.00, 0.00, 20.00 mm'),
+    '<div class="pill"><b>Square Cross-Section</b> · Touch 18 px snap radius</div>',
+    '<div class="crease"></div><div class="crease-tag">fold 376 px</div>',
+    measure_card(touch=True, hover_target='Midpoint (Left)'),
+    '<div class="note" style="left:410px;top:92px;max-width:240px"><b>1</b>Shared rectangular cross-section reticle & live Hover Target readout left of x = 376 px fold</div>',
+)))
+inner_sq_doc = inner_sq_body.replace('</style>', CSS_INNER_SNAP + '</style>', 1)
+write(HERE, 'ref-snap-08-square-inner-screen', inner_sq_doc)

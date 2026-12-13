@@ -1,15 +1,18 @@
 import {
   isFaceOutlineReference,
   type NodeId,
-  type SketchEntity,
   type SketchNode,
-  type SketchPointEntity,
   type SnapQueryOptions,
   type SnapResult,
   type Vec2Mm,
 } from '@3da/core';
-import { collectQuadrantCandidates } from './quadrantSnap';
-import { computeThreePointArc, type ThreePointArcGeometry } from '../geometry/arcMath';
+import {
+  buildCircleCrossSection2D,
+  buildEllipseCrossSection2D,
+  collectQuadrantCandidates,
+} from './quadrantSnap';
+import { collectRectCrossSectionCandidates } from './rectSnap';
+import { collectSketchGeom, getSnapPointPos, type SketchSnapGeom } from './sketchSnapGeom';
 import { nearestPointOnEllipse } from '../geometry/ellipseMath';
 import { distanceMm, midpointMm, roundCoordMm } from '../geometry/primitives';
 import {
@@ -32,42 +35,6 @@ export type SnapInput = {
   readonly options?: SnapQueryOptions | undefined;
 };
 
-type ResolvedLine = {
-  readonly id: NodeId;
-  readonly start: Vec2Mm;
-  readonly end: Vec2Mm;
-};
-
-type ResolvedCircle = {
-  readonly id: NodeId;
-  readonly center: Vec2Mm;
-  readonly radius: number;
-};
-
-type ResolvedArc = {
-  readonly id: NodeId;
-  readonly start: Vec2Mm;
-  readonly end: Vec2Mm;
-  readonly mid: Vec2Mm;
-  readonly geom: ThreePointArcGeometry;
-};
-
-type ResolvedEllipse = {
-  readonly id: NodeId;
-  readonly center: Vec2Mm;
-  readonly majorRadiusMm: number;
-  readonly minorRadiusMm: number;
-  readonly angleDeg: number;
-};
-
-type SketchSnapGeom = {
-  readonly points: readonly SketchPointEntity[];
-  readonly lines: readonly ResolvedLine[];
-  readonly circles: readonly ResolvedCircle[];
-  readonly arcs: readonly ResolvedArc[];
-  readonly ellipses: readonly ResolvedEllipse[];
-};
-
 function toExcludeSet(
   exclude: ReadonlySet<NodeId> | readonly NodeId[] | undefined,
 ): ReadonlySet<NodeId> {
@@ -75,70 +42,6 @@ function toExcludeSet(
     return new Set();
   }
   return exclude instanceof Set ? exclude : new Set(exclude);
-}
-
-function getPointPos(entities: Readonly<Record<NodeId, SketchEntity>>, id: NodeId): Vec2Mm | null {
-  const ent = entities[id];
-  return ent?.kind === 'point' ? { x: ent.xMm, y: ent.yMm } : null;
-}
-
-function collectSketchGeom(
-  sketch: SketchNode | null,
-  excluded: ReadonlySet<NodeId>,
-): SketchSnapGeom {
-  if (!sketch) {
-    return { points: [], lines: [], circles: [], arcs: [], ellipses: [] };
-  }
-  const points: SketchPointEntity[] = [];
-  const lines: ResolvedLine[] = [];
-  const circles: ResolvedCircle[] = [];
-  const arcs: ResolvedArc[] = [];
-  const ellipses: ResolvedEllipse[] = [];
-
-  for (const entity of Object.values(sketch.entities)) {
-    if (excluded.has(entity.id)) {
-      continue;
-    }
-    if (entity.kind === 'point') {
-      points.push(entity);
-    } else if (entity.kind === 'line') {
-      if (excluded.has(entity.startPointId) || excluded.has(entity.endPointId)) {
-        continue;
-      }
-      const start = getPointPos(sketch.entities, entity.startPointId);
-      const end = getPointPos(sketch.entities, entity.endPointId);
-      if (start && end) {
-        lines.push({ id: entity.id, start, end });
-      }
-    } else if (entity.kind === 'circle') {
-      const center = getPointPos(sketch.entities, entity.centerPointId);
-      if (center && entity.diameterMm > 0) {
-        circles.push({ id: entity.id, center, radius: entity.diameterMm / 2 });
-      }
-    } else if (entity.kind === 'arc') {
-      const start = getPointPos(sketch.entities, entity.startPointId);
-      const end = getPointPos(sketch.entities, entity.endPointId);
-      const mid = getPointPos(sketch.entities, entity.midPointId);
-      if (start && end && mid) {
-        const geom = computeThreePointArc(start, end, mid);
-        if (!geom.isCollinear) {
-          arcs.push({ id: entity.id, start, end, mid, geom });
-        }
-      }
-    } else if (entity.kind === 'ellipse') {
-      const center = getPointPos(sketch.entities, entity.centerPointId);
-      if (center && entity.majorRadiusMm > 0 && entity.minorRadiusMm > 0) {
-        ellipses.push({
-          id: entity.id,
-          center,
-          majorRadiusMm: entity.majorRadiusMm,
-          minorRadiusMm: entity.minorRadiusMm,
-          angleDeg: entity.angleDeg,
-        });
-      }
-    }
-  }
-  return { points, lines, circles, arcs, ellipses };
 }
 
 function pickClosest(
@@ -220,6 +123,7 @@ function collectCenterCandidates(geom: SketchSnapGeom): SnapResult[] {
       kind: 'center',
       targetId: circle.id,
       label: 'Snap · center',
+      crossSection: buildCircleCrossSection2D(circle.center, circle.radius),
     });
   }
   for (const arc of geom.arcs) {
@@ -228,6 +132,7 @@ function collectCenterCandidates(geom: SketchSnapGeom): SnapResult[] {
       kind: 'center',
       targetId: arc.id,
       label: 'Snap · center',
+      crossSection: buildCircleCrossSection2D(arc.geom.centerMm, arc.geom.radiusMm),
     });
   }
   for (const ellipse of geom.ellipses) {
@@ -236,6 +141,12 @@ function collectCenterCandidates(geom: SketchSnapGeom): SnapResult[] {
       kind: 'center',
       targetId: ellipse.id,
       label: 'Snap · center',
+      crossSection: buildEllipseCrossSection2D(
+        ellipse.center,
+        ellipse.majorRadiusMm,
+        ellipse.minorRadiusMm,
+        ellipse.angleDeg,
+      ),
     });
   }
   return candidates;
@@ -263,19 +174,19 @@ function collectFaceCenterCandidates(
     if (excluded.has(e.id) || !isFaceOutlineReference(e)) continue;
     if (e.kind === 'point') expand({ x: e.xMm, y: e.yMm });
     else if (e.kind === 'circle') {
-      const c = getPointPos(sketch.entities, e.centerPointId);
+      const c = getSnapPointPos(sketch.entities, e.centerPointId);
       const r = e.diameterMm / 2;
       if (c && r > 0) {
         expand({ x: c.x - r, y: c.y - r });
         expand({ x: c.x + r, y: c.y + r });
       }
     } else if (e.kind === 'line') {
-      expand(getPointPos(sketch.entities, e.startPointId));
-      expand(getPointPos(sketch.entities, e.endPointId));
+      expand(getSnapPointPos(sketch.entities, e.startPointId));
+      expand(getSnapPointPos(sketch.entities, e.endPointId));
     } else if (e.kind === 'arc') {
-      expand(getPointPos(sketch.entities, e.startPointId));
-      expand(getPointPos(sketch.entities, e.endPointId));
-      expand(getPointPos(sketch.entities, e.midPointId));
+      expand(getSnapPointPos(sketch.entities, e.startPointId));
+      expand(getSnapPointPos(sketch.entities, e.endPointId));
+      expand(getSnapPointPos(sketch.entities, e.midPointId));
     }
   }
   return count === 0
@@ -486,6 +397,10 @@ export function snapPoint(input: SnapInput): SnapResult {
   const geom = collectSketchGeom(sketch, excluded);
   const { types } = settings;
 
+  const rectCross =
+    types.center || types.faceCenter || types.midpoint
+      ? collectRectCrossSectionCandidates(geom.lines)
+      : { centers: [], midpoints: [] };
   const perpOrTangent =
     types.perpendicular || types.tangent
       ? collectPerpTangentCandidates(
@@ -495,12 +410,21 @@ export function snapPoint(input: SnapInput): SnapResult {
           types.tangent,
         )
       : [];
+  const rectMidIds = new Set(
+    rectCross.midpoints.map((m) => m.targetId).filter((id): id is NodeId => Boolean(id)),
+  );
+  const plainMidpoints = types.midpoint
+    ? collectMidpointCandidates(geom).filter((m) => !m.targetId || !rectMidIds.has(m.targetId))
+    : [];
   const tiers: readonly (readonly SnapResult[])[] = [
     types.node ? collectNodeCandidates(geom, options) : [],
-    types.center ? collectCenterCandidates(geom) : [],
+    [
+      ...(types.center ? collectCenterCandidates(geom) : []),
+      ...(types.center || types.faceCenter ? rectCross.centers : []),
+    ],
     perpOrTangent,
     types.center ? collectQuadrantCandidates(geom) : [],
-    types.midpoint ? collectMidpointCandidates(geom) : [],
+    types.midpoint ? [...rectCross.midpoints, ...plainMidpoints] : [],
     types.faceCenter ? collectFaceCenterCandidates(sketch, excluded) : [],
     types.intersection ? collectIntersectionCandidates(geom) : [],
     types.onCurve ? collectOnCurveCandidates(pointMm, geom) : [],

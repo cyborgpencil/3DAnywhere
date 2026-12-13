@@ -2,11 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Point2D } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { ModelSelectMode } from '@3da/ui';
-import type { UniversalSnapKind } from '../../../features/ref-center-snap/src/types';
 import type { AppRuntime } from '../runtime';
 import { scheduleRefSnapPreload } from '../snap/refSnapLoader';
-import { clearUniversalSnap, probeUniversalSnap } from '../snap/universalSnapHelper';
-import { getLoadedWorldView, type WorldViewModule } from '../world/worldViewLoader';
+import { clearUniversalSnap } from '../snap/universalSnapHelper';
 import {
   hasKernelElements,
   measureRailTooltip,
@@ -14,7 +12,8 @@ import {
   type MeasureElementTarget,
   type MeasuredElementState,
 } from './measureElements';
-import { pendingHint, resolveTwoPointPickFromSources, snapPickFilters } from './measureTwoPoint';
+import { pendingHint } from './measureTwoPoint';
+import { pickTwoPointAt, syncMeasureHoverUniversalSnap } from './measureTwoPointPick';
 import type { TwoPointStore } from './measureTwoPointStore';
 
 export type PartMeasureSnapshot = {
@@ -214,82 +213,6 @@ function useMeasurePickAction(deps: {
   );
 }
 
-const ALL_MEASURE_SNAP_KINDS = new Set<UniversalSnapKind>([
-  'circle-center',
-  'circle-quadrant',
-  'edge-midpoint',
-  'face-center',
-  'part-center',
-]);
-
-const NO_MIDPOINT_SNAP_KINDS = new Set<UniversalSnapKind>([
-  'circle-center',
-  'circle-quadrant',
-  'face-center',
-  'part-center',
-]);
-
-function probeMeasureUniversalSnap(
-  runtime: AppRuntime,
-  solids: readonly WorldSolidMesh[],
-  worldView: WorldViewModule,
-  pointPx: Point2D,
-) {
-  const globalSnapEnabled = runtime.snapSettings.getSettings().enabled;
-  const twoState = runtime.measureTwoPoint.getState();
-  const enabled = globalSnapEnabled && (twoState.mode !== 'two-point' || twoState.snap.enabled);
-  if (!enabled) {
-    clearUniversalSnap();
-    return null;
-  }
-  const units = runtime.store.getDocument().units;
-  return probeUniversalSnap({
-    worldView,
-    camera: runtime.store.getCamera(),
-    viewport: runtime.getCanvasSize(),
-    pointerPx: pointPx,
-    solids,
-    enabled: true,
-    coarse: runtime.getLastInputDevice() === 'touch',
-    includeKinds:
-      twoState.mode === 'two-point' && !twoState.snap.midpoint
-        ? NO_MIDPOINT_SNAP_KINDS
-        : ALL_MEASURE_SNAP_KINDS,
-    displayUnit: units.displayUnit,
-    precision: units.precision,
-  });
-}
-
-/** Picks the world point under a 2-point Measure click (snapped per the card's chips) and adds it. */
-function pickTwoPointAt(
-  runtime: AppRuntime,
-  solids: readonly WorldSolidMesh[],
-  store: TwoPointStore,
-  pointPx: Point2D,
-): void {
-  const mod = getLoadedWorldView();
-  if (!mod) return;
-  const { snap } = store.getState();
-  const hit = mod.pickSolidElement({
-    camera: runtime.store.getCamera(),
-    viewport: runtime.getCanvasSize(),
-    pointerPx: pointPx,
-    solids,
-    filters: snapPickFilters(snap),
-  });
-  const point = resolveTwoPointPickFromSources({
-    hit,
-    snap,
-    gridSizeMm: runtime.snapSettings.getSettings().gridSizeMm,
-    solids,
-    probeUniversal: () =>
-      runtime.snapSettings.getSettings().enabled
-        ? probeMeasureUniversalSnap(runtime, solids, mod, pointPx)
-        : null,
-  });
-  if (point) store.clickPoint(point.pointMm);
-}
-
 type TwoPointSessionDeps = {
   readonly runtime: AppRuntime;
   readonly armed: boolean;
@@ -313,6 +236,9 @@ function useTwoPointSession(deps: TwoPointSessionDeps) {
   useEffect(() => {
     if (state.mode === 'two-point') clearAllOverlay();
   }, [state.mode, clearAllOverlay]);
+  useEffect(() => {
+    if (state.mode === 'two-point' && !state.snap.enabled) clearUniversalSnap();
+  }, [state.mode, state.snap.enabled]);
   const escape = useCallback((): boolean => {
     if (armedRef.current && twoPoint.getState().mode === 'two-point' && twoPoint.clearPending()) {
       return true;
@@ -386,21 +312,6 @@ function useMeasureArming(deps: {
     if (uiMode !== 'part') cancel();
   }, [uiMode, cancel]);
   return { armed, armedRef, cancel, start };
-}
-
-function syncMeasureHoverUniversalSnap(
-  runtime: AppRuntime,
-  solids: readonly WorldSolidMesh[],
-  hit: ModelSelectionRef | null,
-  pointPx?: Point2D,
-): void {
-  if (pointPx) {
-    const mod = getLoadedWorldView();
-    if (mod) probeMeasureUniversalSnap(runtime, solids, mod, pointPx);
-    else scheduleRefSnapPreload();
-  } else if (hit === null) {
-    clearUniversalSnap();
-  }
 }
 
 function useMeasureElementHover(args: {

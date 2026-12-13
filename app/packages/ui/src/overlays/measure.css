@@ -253,6 +253,67 @@
   cursor: default;
 }
 
+.mcard__hover-target {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.mcard__hover-target--active {
+  border-color: var(--color-accent);
+}
+
+.mcard__hover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mcard__hover-k {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.mcard__hover-v {
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.mcard__hover-target--active .mcard__hover-v {
+  color: var(--color-accent);
+}
+
+@media (pointer: coarse), (max-width: 999px) {
+  .mcard {
+    left: 84px;
+    right: auto;
+    top: auto;
+    bottom: 72px;
+    width: 264px;
+    max-height: calc(100% - 150px);
+  }
+
+  .mcard__hover-target {
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+.mcard__hover-coords {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  text-align: right;
+}
+
 .mcard__readout {
   margin-bottom: 8px;
   padding: 8px 12px;

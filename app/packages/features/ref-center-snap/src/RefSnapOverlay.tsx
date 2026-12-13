@@ -9,22 +9,26 @@ export type RefSnapOverlayProps = {
   readonly projectWorldToScreen?: UniversalSnapProjectFn | undefined;
 };
 
-function renderCircleCrossSectionGuides(
+function renderCrossSectionGuides(
   match: UniversalSnapMatch,
   project: UniversalSnapProjectFn | undefined,
 ): ReactElement | null {
   const { target } = match;
-  if (
-    !project ||
-    !target.circleCenterMm ||
-    !target.circleAxisU ||
-    !target.circleAxisV ||
-    !target.radiusMm
-  ) {
-    return null;
-  }
-  const c = target.circleCenterMm;
-  const r = target.radiusMm;
+  if (!project) return null;
+  const guide =
+    target.crossSection ??
+    (target.circleCenterMm && target.circleAxisU && target.circleAxisV && target.radiusMm
+      ? {
+          shape: 'circle' as const,
+          centerMm: target.circleCenterMm,
+          axisU: target.circleAxisU,
+          axisV: target.circleAxisV,
+          halfU: target.radiusMm,
+          halfV: target.radiusMm,
+        }
+      : null);
+  if (!guide) return null;
+  const c = guide.centerMm;
   const addScaled = (
     axis: { readonly x: number; readonly y: number; readonly z: number },
     s: number,
@@ -34,17 +38,17 @@ function renderCircleCrossSectionGuides(
     z: c.z + axis.z * s,
   });
   const pts = [
-    addScaled(target.circleAxisU, r),
-    addScaled(target.circleAxisU, -r),
-    addScaled(target.circleAxisV, r),
-    addScaled(target.circleAxisV, -r),
+    addScaled(guide.axisU, guide.halfU),
+    addScaled(guide.axisU, -guide.halfU),
+    addScaled(guide.axisV, guide.halfV),
+    addScaled(guide.axisV, -guide.halfV),
     c,
   ].map(project);
   if (pts.some((p) => !p.visible)) return null;
   const [right, left, top, bottom, center] = pts;
   if (!right || !left || !top || !bottom || !center) return null;
   return (
-    <g opacity={0.85}>
+    <g opacity={0.85} data-testid="ref-cross-section-guides" data-snap-shape={guide.shape}>
       <line
         x1={left.x}
         y1={left.y}
@@ -64,6 +68,10 @@ function renderCircleCrossSectionGuides(
         strokeDasharray="4 4"
       />
       <circle cx={center.x} cy={center.y} r={3.5} fill="none" stroke="#2ec4c6" strokeWidth={1.6} />
+      <circle cx={right.x} cy={right.y} r={3} fill="#2ec4c6" opacity={0.75} />
+      <circle cx={left.x} cy={left.y} r={3} fill="#2ec4c6" opacity={0.75} />
+      <circle cx={top.x} cy={top.y} r={3} fill="#2ec4c6" opacity={0.75} />
+      <circle cx={bottom.x} cy={bottom.y} r={3} fill="#2ec4c6" opacity={0.75} />
     </g>
   );
 }
@@ -73,7 +81,7 @@ function renderReticleGlyph(
   y: number,
   kind: UniversalSnapMatch['target']['kind'],
 ): ReactElement {
-  if (kind === 'circle-quadrant') {
+  if (kind === 'circle-quadrant' || kind === 'rect-midpoint') {
     return (
       <g>
         <circle cx={x} cy={y} r={8.5} fill="none" stroke="#2ec4c6" strokeWidth={2.2} />
@@ -131,9 +139,10 @@ export function RefSnapOverlay(props: RefSnapOverlayProps): ReactElement | null 
       data-snap-kind={target.kind}
       data-snap-label={target.label}
       data-snap-quadrant={target.quadrant ?? ''}
+      data-snap-shape={target.crossSection?.shape ?? ''}
     >
       <svg className="ref-snap-svg" aria-hidden="true">
-        {renderCircleCrossSectionGuides(match, projectWorldToScreen)}
+        {renderCrossSectionGuides(match, projectWorldToScreen)}
         {renderReticleGlyph(screen.x, screen.y, target.kind)}
       </svg>
       <div

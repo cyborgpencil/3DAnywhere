@@ -122,11 +122,22 @@ export type SnapKind =
   | 'tangent'
   | 'alignment';
 
+export type SnapCrossSection2D = {
+  readonly shape: 'circle' | 'rect';
+  readonly centerMm: Vec2Mm;
+  readonly topMm: Vec2Mm;
+  readonly rightMm: Vec2Mm;
+  readonly bottomMm: Vec2Mm;
+  readonly leftMm: Vec2Mm;
+};
+
 export type SnapResult = {
   readonly positionMm: Vec2Mm;
   readonly kind: SnapKind;
   readonly targetId?: NodeId | undefined;
   readonly label?: string | undefined;
+  readonly quadrant?: 'top' | 'right' | 'bottom' | 'left' | undefined;
+  readonly crossSection?: SnapCrossSection2D | undefined;
   readonly closesLoop?: boolean | undefined;
   readonly alignmentAxis?: 'horizontal' | 'vertical' | undefined;
   readonly alignmentFromRef?: boolean | undefined;

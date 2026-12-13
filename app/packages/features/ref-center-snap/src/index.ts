@@ -1,4 +1,5 @@
 export { fitCircularEdgeInLocalPlane, type FittedCircle } from './circleFit';
+export { fitRectangularFaceInLocalPlane, type FittedRectFace } from './rectFaceFit';
 export { RefSnapOverlay, type RefSnapOverlayProps } from './RefSnapOverlay';
 export { formatSnapCoords, queryUniversalSnap } from './snapQuery';
 export { collectUniversalSnapTargets, extractSolidSnapTargets } from './snapTargets';
@@ -7,6 +8,7 @@ export {
   SNAP_PRIORITY_TIE_BAND_PX,
   TOUCH_SNAP_RADIUS_PX,
   UNIVERSAL_SNAP_PRIORITY,
+  type CrossSectionGuide,
   type QuadrantDirection,
   type SnapSolidInput,
   type SnapSolidMeshData,

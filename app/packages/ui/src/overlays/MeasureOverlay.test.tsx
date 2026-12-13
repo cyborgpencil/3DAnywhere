@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MeasureCard, type MeasureCardHoverTarget } from './MeasureCard';
 import {
   MeasureOverlay,
   type MeasureElementOverlayModelUi,
@@ -148,5 +149,48 @@ describe('MeasureOverlay', () => {
     expect(anglePill).toContain('Measure · angle');
     expect(anglePill).toContain('45.0°');
     expect(anglePill).toContain('135.0°');
+  });
+
+  it('syncs MeasureCard Hover Target dynamically across active snap matches and resets to None', () => {
+    const renderCard = (hoverTarget: MeasureCardHoverTarget | null) => {
+      container = document.createElement('div');
+      document.body.appendChild(container);
+      root = createRoot(container);
+      act(() =>
+        root?.render(
+          <MeasureCard
+            mode="two-point"
+            snap={{ enabled: true, vertex: true, midpoint: true, edge: true, grid: true }}
+            readout={null}
+            prompt="Click point A"
+            hoverTarget={hoverTarget}
+            canSave={false}
+            rows={[]}
+            onMode={() => undefined}
+            onToggleSnap={() => undefined}
+            onToggleChip={() => undefined}
+            onSave={() => undefined}
+            onToggleRow={() => undefined}
+            onDeleteRow={() => undefined}
+            onClearAll={() => undefined}
+          />,
+        ),
+      );
+      return container;
+    };
+
+    const elIdle = renderCard(null);
+    expect(findByTestId(elIdle, 'measure-hover-target-value')?.textContent).toBe('None');
+    act(() => root?.unmount());
+
+    const elRect = renderCard({ label: 'Midpoint (Top)', coords: '0.00, 20.00, 20.00 mm' });
+    expect(findByTestId(elRect, 'measure-hover-target-value')?.textContent).toBe('Midpoint (Top)');
+    expect(findByTestId(elRect, 'measure-hover-target-coords')?.textContent).toBe(
+      '0.00, 20.00, 20.00 mm',
+    );
+    act(() => root?.unmount());
+
+    const elFace = renderCard({ label: 'Face Center', coords: '0.00, 0.00, 20.00 mm' });
+    expect(findByTestId(elFace, 'measure-hover-target-value')?.textContent).toBe('Face Center');
   });
 });

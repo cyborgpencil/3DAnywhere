@@ -21,9 +21,23 @@ export type SnapSolidInput = {
 };
 
 export type UniversalSnapKind =
-  'circle-center' | 'circle-quadrant' | 'edge-midpoint' | 'face-center' | 'part-center';
+  | 'circle-center'
+  | 'circle-quadrant'
+  | 'rect-midpoint'
+  | 'edge-midpoint'
+  | 'face-center'
+  | 'part-center';
 
 export type QuadrantDirection = 'top' | 'right' | 'bottom' | 'left';
+
+export type CrossSectionGuide = {
+  readonly shape: 'circle' | 'rect';
+  readonly centerMm: Vec3Mm;
+  readonly axisU: Vec3;
+  readonly axisV: Vec3;
+  readonly halfU: number;
+  readonly halfV: number;
+};
 
 export type UniversalSnapTarget = {
   readonly id: string;
@@ -40,6 +54,7 @@ export type UniversalSnapTarget = {
   readonly circleCenterMm?: Vec3Mm | undefined;
   readonly circleAxisU?: Vec3 | undefined;
   readonly circleAxisV?: Vec3 | undefined;
+  readonly crossSection?: CrossSectionGuide | undefined;
 };
 
 export type UniversalSnapScreen = {
@@ -66,14 +81,18 @@ export type UniversalSnapQueryArgs = {
   readonly radiusPx?: number | undefined;
   readonly includeKinds?: ReadonlySet<UniversalSnapKind> | undefined;
   readonly preferHandleIds?: ReadonlySet<string> | undefined;
+  readonly preferFace?: { readonly handleId: string; readonly faceId: number } | undefined;
   readonly displayUnit?: DisplayUnit | undefined;
   readonly precision?: number | undefined;
+  readonly cameraPositionMm?: Vec3Mm | undefined;
+  readonly cameraTargetMm?: Vec3Mm | undefined;
 };
 
-/** Overlap priority within the 4 px screen tie-band: Center > Quadrant > Midpoint > Face > Part. */
+/** Overlap priority within the 4 px screen tie-band: Center > Quadrant/RectMid > Midpoint > Face > Part. */
 export const UNIVERSAL_SNAP_PRIORITY: Readonly<Record<UniversalSnapKind, number>> = {
   'circle-center': 5,
   'circle-quadrant': 4,
+  'rect-midpoint': 4,
   'edge-midpoint': 3,
   'face-center': 2,
   'part-center': 1,

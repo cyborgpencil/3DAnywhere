@@ -4,6 +4,7 @@ import {
   collectUniversalSnapTargets,
   extractSolidSnapTargets,
   fitCircularEdgeInLocalPlane,
+  fitRectangularFaceInLocalPlane,
   formatSnapCoords,
   queryUniversalSnap,
   type SnapSolidInput,
@@ -281,5 +282,90 @@ describe('ref-center-snap engine', () => {
       enabled: false,
     });
     expect(disabled).toBeNull();
+  });
+
+  it('extracts face-center and 4 coplanar rect-midpoint cross-section targets on upright and rotated boxes', () => {
+    const box = buildBoxSolid('box-rect', { x: -20, y: -15, z: 0 }, { x: 20, y: 15, z: 40 });
+    const targets = extractSolidSnapTargets(box);
+    const rectMids = targets.filter((t) => t.kind === 'rect-midpoint');
+    expect(rectMids).toHaveLength(24);
+    const topFaceMids = rectMids.filter((t) => t.faceId === 1);
+    expect(topFaceMids).toHaveLength(4);
+    const topPt = topFaceMids.find((t) => t.quadrant === 'top');
+    const rightPt = topFaceMids.find((t) => t.quadrant === 'right');
+    const bottomPt = topFaceMids.find((t) => t.quadrant === 'bottom');
+    const leftPt = topFaceMids.find((t) => t.quadrant === 'left');
+    expect(topPt?.worldMm).toEqual({ x: 0, y: 15, z: 40 });
+    expect(rightPt?.worldMm).toEqual({ x: 20, y: 0, z: 40 });
+    expect(bottomPt?.worldMm).toEqual({ x: 0, y: -15, z: 40 });
+    expect(leftPt?.worldMm).toEqual({ x: -20, y: 0, z: 40 });
+    expect(topPt?.crossSection?.shape).toBe('rect');
+
+    // Rotate rectangle 35 deg about Z in world space and verify midpoints follow rotated edges cleanly.
+    const rad = (35 * Math.PI) / 180;
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const rotPts = [
+      { x: -20, y: -10, z: 10 },
+      { x: 20, y: -10, z: 10 },
+      { x: 20, y: 10, z: 10 },
+      { x: -20, y: 10, z: 10 },
+    ].map((p) => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c, z: p.z }));
+    const rotPos = new Float32Array(rotPts.flatMap((p) => [p.x, p.y, p.z]));
+    const rotIdx = new Uint32Array([0, 1, 2, 0, 2, 3]);
+    const rotFit = fitRectangularFaceInLocalPlane(rotPos, rotIdx, 0, 2);
+    expect(rotFit).not.toBeNull();
+    if (!rotFit) return;
+    expect(rotFit.centerMm.x).toBeCloseTo(0, 4);
+    expect(rotFit.centerMm.y).toBeCloseTo(0, 4);
+    expect(rotFit.centerMm.z).toBeCloseTo(10, 4);
+    expect(Math.abs(dot(rotFit.u, rotFit.v))).toBeLessThan(1e-5);
+    expect(rotFit.midpoints).toHaveLength(4);
+    for (const m of rotFit.midpoints) {
+      expect(m.worldMm.z).toBeCloseTo(10, 4);
+    }
+
+    // Camera-facing tie break chooses top (+Z) face over bottom (-Z) face when projected to the same pixel.
+    const orthoProject = (pt: Vec3Mm) => ({
+      x: 400 + pt.x * 5,
+      y: 300 - pt.y * 5,
+      visible: true,
+    });
+    const frontHit = queryUniversalSnap({
+      pointerPx: { x: 400, y: 300 - 15 * 5 },
+      solids: [box],
+      projectWorldToScreen: orthoProject,
+      enabled: true,
+      cameraPositionMm: { x: 0, y: 0, z: 200 },
+      cameraTargetMm: { x: 0, y: 0, z: 20 },
+    });
+    expect(frontHit?.target.kind).toBe('rect-midpoint');
+    expect(frontHit?.target.worldMm.z).toBeCloseTo(40, 3);
+  });
+
+  it('rejects non-rectangular polygons and recovers outer rect perimeter on a plate with an inner hole', () => {
+    // Pentagon (5 corners) -> null
+    const pentPts: number[] = [];
+    const pentIdx: number[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      const a = (i / 5) * Math.PI * 2;
+      pentPts.push(Math.cos(a) * 15, Math.sin(a) * 15, 0);
+    }
+    pentIdx.push(0, 1, 2, 0, 2, 3, 0, 3, 4);
+    expect(
+      fitRectangularFaceInLocalPlane(new Float32Array(pentPts), new Uint32Array(pentIdx), 0, 3),
+    ).toBeNull();
+
+    // Outer 40x40 square + inner 4-vertex hole -> chained separately, largest area loop = 40x40!
+    const platePts = new Float32Array([
+      -20, -20, 0, 20, -20, 0, 20, 20, 0, -20, 20, 0, -5, -5, 0, 5, -5, 0, 5, 5, 0, -5, 5, 0,
+    ]);
+    const plateIdx = new Uint32Array([
+      0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7,
+    ]);
+    const fittedPlate = fitRectangularFaceInLocalPlane(platePts, plateIdx, 0, 8);
+    expect(fittedPlate).not.toBeNull();
+    expect(fittedPlate?.halfU).toBeCloseTo(20, 3);
+    expect(fittedPlate?.halfV).toBeCloseTo(20, 3);
   });
 });

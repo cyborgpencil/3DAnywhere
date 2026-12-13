@@ -346,6 +346,7 @@ export {
   MeasureCard,
   TwoPointOverlay,
   type MeasureCardChip,
+  type MeasureCardHoverTarget,
   type MeasureCardMode,
   type MeasureCardProps,
   type MeasureCardReadout,
