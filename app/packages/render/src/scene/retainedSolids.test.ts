@@ -152,10 +152,24 @@ describe('createRetainedSolids', () => {
     expect(layer.children).toHaveLength(0);
   });
 
-  it('draws a ghost body faint, unshaded and without depth write, and rebuilds it when it flips', () => {
+  it('draws a ghost body faint, unshaded and without depth write, and restores opaque style on exit', () => {
     const { solids, base, layer } = setup();
-    const a = { ...base.solids[0], ghost: true } as WorldSolidMesh;
-    const stats = solids.update({ ...base, solids: [a] });
+    const first = base.solids[0];
+    if (!first) throw new Error('missing base solid');
+    const styledBase: RetainedSolidsInput = {
+      ...base,
+      solids: [
+        {
+          ...first,
+          style: { colorHex: '#4B8AD9', preset: 'pla-teal', roughness: 0.3, metalness: 0.2 },
+        },
+      ],
+    };
+    const styledFirst = styledBase.solids[0];
+    if (!styledFirst) throw new Error('missing styled solid');
+    solids.update(styledBase);
+    const a: WorldSolidMesh = { ...styledFirst, ghost: true };
+    const stats = solids.update({ ...styledBase, solids: [a] });
     expect(stats).toEqual({ created: 1, removed: 1, recolored: 0 });
     const mesh = (layer.children[1] as Group).children[0] as Mesh;
     const material = mesh.material as {
@@ -167,10 +181,17 @@ describe('createRetainedSolids', () => {
     expect(material.opacity).toBe(GHOST_SOLID_OPACITY);
     expect(material.depthWrite).toBe(false);
     // X-ray never changes a ghost's look.
-    solids.update({ ...base, solids: [a], xray: true });
+    solids.update({ ...styledBase, solids: [a], xray: true });
     expect(material.opacity).toBe(GHOST_SOLID_OPACITY);
-    const back = solids.update({ ...base });
+    const back = solids.update({ ...styledBase, xray: false });
     expect(back).toEqual({ created: 1, removed: 1, recolored: 0 });
+    const restoredMesh = (layer.children[1] as Group).children[0] as Mesh;
+    const restoredMat = restoredMesh.material as MeshStandardMaterial;
+    expect(restoredMat.transparent).toBe(false);
+    expect(restoredMat.opacity).toBe(1);
+    expect(restoredMat.depthWrite).toBe(true);
+    expect(restoredMat.roughness).toBe(0.3);
+    expect(uniformsOf(restoredMesh).uBaseColor.value.getHex()).toBe(new Color(0x4b8ad9).getHex());
   });
 
   it('applies per-body material style color, roughness and capped metalness in place without rebuilding geometry', () => {

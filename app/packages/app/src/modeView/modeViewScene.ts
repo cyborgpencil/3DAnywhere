@@ -17,17 +17,16 @@ export function modeViewFor(snapshot: ModeView, uiMode: ModeViewMode): ModeView 
 }
 
 /**
- * Solids the canvas draws under unified visibility (`isNodeShown` already filtered document nodes
- * in `toWorldSolids`). In Sketch mode visible bodies render as translucent ghosts so 2D sketches stay clear.
+ * Solids the canvas draws under unified visibility (`isNodeShown` already filtered explicitly
+ * hidden nodes in `toWorldSolids`). In Sketch mode every visible non-preview solid renders as a
+ * translucent ghost (including parametric & multi-body solids without a `BodyNode`) so 2D sketches stay clear.
  */
 export function applyModeViewToSolids(
   solids: readonly WorldSolidMesh[],
   view: ModeView,
 ): readonly WorldSolidMesh[] {
   if (view.mode === 'part' || view.mode === 'cam' || view.mode === 'materials') return solids;
-  return solids
-    .filter((solid) => solid.preview || solid.bodyId !== undefined)
-    .map((solid) => (solid.preview ? solid : { ...solid, ghost: true }));
+  return solids.map((solid) => (solid.preview ? solid : { ...solid, ghost: true }));
 }
 
 /**

@@ -255,14 +255,15 @@ export function buildGhostFlatOutlines(
 ): readonly GhostFlatBodyOutline[] {
   const out: GhostFlatBodyOutline[] = [];
   for (const solid of ghostSolids) {
-    if (solid.preview || !solid.ghost || solid.bodyId === undefined) continue;
+    if (solid.preview || !solid.ghost) continue;
+    const keyId = solid.bodyId ?? solid.handleId;
     const edgePositionsMm = solid.mesh.edgePositionsMm;
     if (!edgePositionsMm || edgePositionsMm.length < 6) continue;
-    const key = ghostFlatMemoKey(solid.bodyId, edgePositionsMm, plane);
+    const key = ghostFlatMemoKey(keyId, edgePositionsMm, plane);
     let entry = cache.get(key);
     if (!entry) {
       const projected = projectEdgesToFlatOutline(edgePositionsMm, plane);
-      entry = { bodyId: solid.bodyId, ...projected };
+      entry = { bodyId: keyId, ...projected };
       if (cache.size >= MAX_CACHE_ENTRIES) {
         const oldestKey = cache.keys().next().value;
         if (oldestKey !== undefined) cache.delete(oldestKey);

@@ -55,6 +55,7 @@ import type { buildWorldImageQuads } from './images/imageProjection';
 import { LazyWorldViewCanvas } from './world/LazyWorldViewCanvas';
 import type { ghostSketchLinework } from './modeView/modeViewScene';
 import { useModeScene } from './modeView/useModeView';
+import { resolveWorldUnderlayState } from './modeView/worldUnderlayState';
 import { useMovePreviewLayers, useWorldImages } from './useWorldPreviewLayers';
 
 function buildViewTools(deps: {
@@ -348,35 +349,6 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   };
 }
 
-function mergeUnderlayLayers(
-  deps: Parameters<typeof useSketchViewChrome>[0],
-  scene: {
-    readonly ghostSketches: ReturnType<typeof ghostSketchLinework>;
-    readonly movedSketches: ReturnType<typeof buildMovedSketchPreviewLinework> | null;
-    readonly previewPlanes: ReturnType<typeof buildMovedPlanePreviews> | undefined;
-  },
-) {
-  return {
-    extraLines: [
-      ...(scene.ghostSketches?.lines ?? []),
-      ...(scene.movedSketches?.lines ?? []),
-      ...(deps.constructVisuals?.lines ?? []),
-    ],
-    extraPolylines: [
-      ...(scene.ghostSketches?.polylines ?? []),
-      ...(scene.movedSketches?.polylines ?? []),
-    ],
-    extraPoints: deps.constructVisuals?.points ?? [],
-    mergedPreviewPlanes: [
-      ...(scene.previewPlanes ?? []),
-      ...(deps.newSketchPlanePreviews ?? []),
-      ...(deps.constructVisuals?.planes ?? []),
-      ...(deps.constructPreviewPlanes ?? []),
-      ...(deps.splitPreviewPlanes ?? []),
-    ],
-  };
-}
-
 function renderWorldUnderlay(
   deps: Parameters<typeof useSketchViewChrome>[0],
   scene: {
@@ -388,22 +360,11 @@ function renderWorldUnderlay(
     readonly worldImages: ReturnType<typeof buildWorldImageQuads>;
   },
 ): ReactElement {
-  const { model } = scene;
-  const { camera, viewport, gridSizeMm } = deps;
-  const { extraLines, extraPolylines, extraPoints, mergedPreviewPlanes } = mergeUnderlayLayers(
-    deps,
-    scene,
-  );
+  const u = resolveWorldUnderlayState(deps, scene);
   return (
     <>
       <LazyWorldViewCanvas
-        visible={
-          deps.uiMode !== 'sketch' ||
-          deps.viewMode === '3d-view' ||
-          Boolean(deps.changePlaneOpen) ||
-          deps.newSketchOpen ||
-          Boolean(deps.constructOpen)
-        }
+        visible={u.worldVisible}
         preloadNow={
           deps.uiMode === 'part' ||
           deps.uiMode === 'scan' ||
@@ -412,31 +373,29 @@ function renderWorldUnderlay(
           deps.newSketchOpen ||
           Boolean(deps.constructOpen)
         }
-        camera={camera}
-        viewport={viewport}
-        frame={model.renderFrame}
-        gridSizeMm={gridSizeMm}
-        lines={extraLines.length > 0 ? [...model.lines, ...extraLines] : model.lines}
-        polylines={
-          extraPolylines.length > 0 ? [...model.polylines, ...extraPolylines] : model.polylines
-        }
-        points={extraPoints.length > 0 ? [...model.points, ...extraPoints] : model.points}
-        solids={deps.changePlaneOpen || deps.newSketchOpen ? deps.solids : scene.solids}
-        images={scene.worldImages}
+        camera={deps.camera}
+        viewport={deps.viewport}
+        frame={scene.model.renderFrame}
+        gridSizeMm={deps.gridSizeMm}
+        lines={u.lines}
+        polylines={u.polylines}
+        points={u.points}
+        solids={u.activeSolids}
+        images={u.images}
         scanClouds={deps.scanClouds}
         displayScene={deps.motionDisplay?.displayScene}
         timeCursor={deps.motionDisplay?.timeCursor}
         onTimeCursorTick={deps.motionDisplay?.onTimeCursorTick}
         toolPreview={deps.toolPreview}
         camOverlay={deps.camOverlay}
-        previewPlanes={mergedPreviewPlanes.length > 0 ? mergedPreviewPlanes : undefined}
-        selectedSolids={deps.selectedSolids}
-        moveGizmo={deps.moveGizmo}
-        hoveredSolids={deps.hoveredSolids}
+        previewPlanes={u.previewPlanes}
+        selectedSolids={u.selectedSolids}
+        moveGizmo={u.moveGizmo as MoveGizmoRenderState | null | undefined}
+        hoveredSolids={u.hoveredSolids}
         selectMode={deps.changePlaneOpen ? 'face' : deps.selectMode}
         xray={deps.xray}
-        showGrid={deps.showGrid}
-        tempSnapGrid={deps.snapTempGrid ?? null}
+        showGrid={u.showGrid}
+        tempSnapGrid={u.tempSnapGrid}
       />
       <SelectShapesOverlay
         box={deps.selectBox ?? null}

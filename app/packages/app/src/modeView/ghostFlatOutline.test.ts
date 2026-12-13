@@ -225,5 +225,11 @@ describe('ghostFlatOutline', () => {
 
     const out = ghostFlatBodyOutlines(solids, { mode: 'sketch', shown: new Set() }, XY_PLANE_FRAME);
     expect(out.map((b) => b.bodyId)).toEqual(['body-shown', 'body-other']);
+    const paramSolid = {
+      ...makeSolid('param-1', boxEdgePositionsMm(10, 10, 5), { ghost: true }),
+      bodyId: undefined,
+    };
+    const paramOut = buildGhostFlatOutlines([paramSolid], XY_PLANE_FRAME);
+    expect(paramOut.map((b) => b.bodyId)).toEqual(['h-param-1']);
   });
 });

@@ -33,15 +33,20 @@ describe('modeViewScene', () => {
     expect(out[1]).toMatchObject({ handleId: 'hb', ghost: true });
   });
 
-  it('keeps tool previews and drops bodies without a node in Sketch', () => {
+  it('keeps tool previews opaque and marks parametric/un-backed bodies as ghost in Sketch', () => {
     const preview = solid('hp', undefined, true);
-    const orphan = solid('ho', undefined);
-    const out = applyModeViewToSolids([preview, orphan, a], {
+    const paramSolid = solid('param-lbracket', undefined);
+    const out = applyModeViewToSolids([preview, paramSolid, a], {
       mode: 'sketch',
       shown: new Set(['body-a']),
     });
-    expect(out.map((s) => s.handleId)).toEqual(['hp', 'ha']);
+    expect(out.map((s) => s.handleId)).toEqual(['hp', 'param-lbracket', 'ha']);
     expect(out[0]?.ghost).toBeUndefined();
+    expect(out[1]?.ghost).toBe(true);
+    expect(out[2]?.ghost).toBe(true);
+    expect(
+      applyModeViewToSolids([preview, paramSolid, a], { mode: 'part', shown: new Set() }),
+    ).toEqual([preview, paramSolid, a]);
   });
 
   it('ignores ghosts left over from the other mode', () => {
