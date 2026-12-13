@@ -18,8 +18,9 @@ function matchesAffectedId(
 ): boolean {
   if (!candidate) return false;
   if (affectedIds.has(candidate)) return true;
-  if (candidate.endsWith('.A') || candidate.endsWith('.B')) {
-    return affectedIds.has(candidate.slice(0, -2));
+  const dot = candidate.lastIndexOf('.');
+  if (dot > 0) {
+    return affectedIds.has(candidate.slice(0, dot));
   }
   return false;
 }

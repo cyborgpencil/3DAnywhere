@@ -105,6 +105,30 @@ export function validateHoleFeature(feature: HoleFeature): void {
   }
 }
 
+/** Resolves a face plane from the live target solid first, then cached `featureFaces`. */
+export function resolveTaggedFacePlane(
+  ref: { readonly featureId: NodeId; readonly role: string },
+  target: KernelShapeSummary | undefined,
+  featureFaces: ReadonlyMap<NodeId, readonly KernelTaggedFace[]> | undefined,
+): KernelFacePlane | null {
+  const liveFace = target?.faces?.find(
+    (f) =>
+      f.planar &&
+      f.plane !== undefined &&
+      f.role === ref.role &&
+      (f.sourceFeatureId === ref.featureId || target.featureId === ref.featureId),
+  );
+  if (liveFace?.plane) {
+    return orthonormalizePlane(liveFace.plane);
+  }
+  const tagged = featureFaces?.get(ref.featureId);
+  const faceMatch = tagged?.find((f) => f.role === ref.role);
+  if (faceMatch) {
+    return orthonormalizePlane(faceMatch.plane);
+  }
+  return null;
+}
+
 /** Resolves a Hole feature's face plane and target body index in `built`, or throws KernelError. */
 export function resolveHoleFaceAndTarget(
   feature: HoleFeature,
@@ -131,22 +155,9 @@ export function resolveHoleFaceAndTarget(
     throw new KernelError('not-found', 'Hole target body is no longer available.', feature.id);
   }
 
-  // Prefer the live post-transform face plane directly from the target solid (handles rotated/moved/scaled bodies).
-  const liveFace = target.faces?.find(
-    (f) =>
-      f.planar &&
-      f.plane !== undefined &&
-      f.role === feature.face.role &&
-      (f.sourceFeatureId === feature.face.featureId || target.featureId === feature.face.featureId),
-  );
-  if (liveFace?.plane) {
-    return { facePlane: orthonormalizePlane(liveFace.plane), targetIndex, target };
-  }
-
-  const tagged = featureFaces.get(feature.face.featureId);
-  const faceMatch = tagged?.find((f) => f.role === feature.face.role);
-  if (faceMatch) {
-    return { facePlane: orthonormalizePlane(faceMatch.plane), targetIndex, target };
+  const resolved = resolveTaggedFacePlane(feature.face, target, featureFaces);
+  if (resolved) {
+    return { facePlane: resolved, targetIndex, target };
   }
 
   if (feature.facePlane) {

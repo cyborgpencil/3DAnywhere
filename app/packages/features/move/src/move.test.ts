@@ -746,4 +746,67 @@ describe('applyMoveEdit reopens and updates existing Move features in place', ()
     ).toBe(true);
     expect(moveRows(store.getDocument())[0]?.pivotMm).toBeUndefined();
   });
+
+  it('plans, applies, and edits Move/Rotate/Scale on derived Split (.A) and Pattern (.1) copy ids', () => {
+    const { store, env, xyId } = seed();
+    const doc = store.getDocument();
+    const compId = doc.activeComponentId;
+    addRect(store, 'sk', xyId, 'Sketch 1');
+    addExtrude(store, 'sk', 'ex-1');
+    store.dispatchBatch('Add split and pattern', [
+      addFeatureCommand(compId, {
+        id: 'sp-1',
+        kind: 'split',
+        name: 'Split 1',
+        suppressed: false,
+        bodyId: 'ex-1',
+        tool: { kind: 'plane', plane: 'YZ', offsetMm: 10 },
+        keep: 'both',
+      }),
+      addFeatureCommand(compId, {
+        id: 'pat-1',
+        kind: 'linear-pattern',
+        name: 'Pattern 1',
+        suppressed: false,
+        bodyId: 'ex-1',
+        direction: { kind: 'base', axis: 'x' },
+        count: 2,
+        distanceMode: 'spacing',
+        distanceMm: 40,
+        result: 'new-bodies',
+      }),
+    ]);
+
+    const splitPlan = planSolidMove(
+      store.getDocument(),
+      ['sp-1.A'],
+      { x: 12, y: 0, z: 0 },
+      { x: 0, y: 0, z: 45 },
+      { x: 1.5, y: 1.5, z: 1.5 },
+      { x: 0, y: 0, z: 0 },
+    );
+    expect(splitPlan.ok).toBe(true);
+
+    const applied = applyMoveDelta(sel({ solids: ['pat-1.1'] }), { x: 0, y: 20, z: 0 }, env, {
+      rotationDeg: { x: 0, y: 0, z: 30 },
+      scale: { x: 2, y: 2, z: 2 },
+      pivotMm: { x: 40, y: 0, z: 0 },
+    });
+    expect(applied.ok).toBe(true);
+    const mv = moveRows(store.getDocument())[0];
+    expect(mv?.targetIds).toEqual(['pat-1.1']);
+    expect(
+      applyMoveEdit(mv?.id ?? '', { x: 5, y: 25, z: 0 }, env, {
+        rotationDeg: { x: 0, y: 0, z: 60 },
+        scale: { x: 1.25, y: 1.25, z: 1.25 },
+        pivotMm: { x: 40, y: 0, z: 0 },
+      }).ok,
+    ).toBe(true);
+    expect(moveRows(store.getDocument())[0]).toMatchObject({
+      deltaMm: { x: 5, y: 25, z: 0 },
+      rotationDeg: { x: 0, y: 0, z: 60 },
+      scale: { x: 1.25, y: 1.25, z: 1.25 },
+      pivotMm: { x: 40, y: 0, z: 0 },
+    });
+  });
 });

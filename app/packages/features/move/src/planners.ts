@@ -12,6 +12,7 @@ import {
   transformPlaneCommand,
   translatePlaneCommand,
   type Command,
+  type Feature,
   type IdGenerator,
   type NodeId,
   type PlaneNode,
@@ -35,6 +36,22 @@ function describeMany(names: readonly string[], noun: string): string {
   return names.length === 1 && first !== undefined ? first : `${String(names.length)} ${noun}`;
 }
 
+function findOwningSolidFeature(features: readonly Feature[], id: NodeId): Feature | undefined {
+  const exact = features.find((f) => f.id === id && f.kind !== 'move');
+  if (exact) return exact;
+  const dot = id.lastIndexOf('.');
+  if (dot <= 0) return undefined;
+  const baseId = id.slice(0, dot);
+  const base = features.find((f) => f.id === baseId && f.kind !== 'move');
+  if (
+    base &&
+    (base.kind === 'split' || base.kind === 'linear-pattern' || base.kind === 'circular-pattern')
+  ) {
+    return base;
+  }
+  return undefined;
+}
+
 /** Per-type adapter: solids are transformed by the kernel when the timeline replays the Move row. */
 export function planSolidMove(
   doc: ProjectDocument,
@@ -48,7 +65,7 @@ export function planSolidMove(
   const features = component?.kind === 'component' ? component.features : [];
   const names: string[] = [];
   for (const id of featureIds) {
-    const feature = features.find((f) => f.id === id && f.kind !== 'move');
+    const feature = findOwningSolidFeature(features, id);
     if (feature === undefined) return failure('missing', 'That solid is no longer in the model.');
     const body = Object.values(doc.nodes).find(
       (n) => n.kind === 'body' && n.sourceFeatureId === id,

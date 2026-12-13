@@ -16,6 +16,10 @@ import type {
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
 import {
+  buildParametricFeatureRemap,
+  remapDownstreamAfterParametricUpdate,
+} from './parametricRemap';
+import {
   addChamferedRectToSketch,
   addCircleToSketch,
   addContourToSketch,
@@ -339,6 +343,16 @@ export function applyParametricObjectCommand(input: ApplyParametricObjectInput):
     const existingList = draft.parametricObjects ?? [];
     const existingIdx = existingList.findIndex((item) => item.id === input.instanceId);
     const prev = existingIdx >= 0 ? existingList[existingIdx] : undefined;
+    const prevFeatSet = prev ? new Set(prev.ownedFeatureIds) : null;
+    const prevOwnedFeatures = prevFeatSet
+      ? (component.features.filter((f) => prevFeatSet.has(f.id)) as Feature[])
+      : [];
+    const prevOwnedSketches = prev
+      ? prev.ownedSketchIds
+          .map((id) => draft.nodes[id])
+          .filter((n): n is Draft<SketchNode> => n?.kind === 'sketch')
+          .map((n) => ({ id: n.id, name: n.name }))
+      : [];
     const insertIdx = prev ? removeOwnedArtifacts(draft, component, prev) : -1;
 
     for (const p of input.planes) {
@@ -349,11 +363,27 @@ export function applyParametricObjectCommand(input: ApplyParametricObjectInput):
       draft.nodes[s.id] = castDraft(createSketchNode(s, input.componentId, baseIds));
       component.childIds.push(s.id);
     }
-    const newFeatures = input.features.map((f) => castDraft(createParamFeature(f)));
-    if (insertIdx >= 0 && insertIdx <= component.features.length) {
-      component.features.splice(insertIdx, 0, ...newFeatures);
-    } else {
-      component.features.push(...newFeatures);
+    const builtFeatures = input.features.map((f) => createParamFeature(f));
+    const newFeatures = builtFeatures.map((f) => castDraft(f));
+    const insertedAt =
+      insertIdx >= 0 && insertIdx <= component.features.length
+        ? insertIdx
+        : component.features.length;
+    component.features.splice(insertedAt, 0, ...newFeatures);
+
+    if (prevOwnedFeatures.length > 0) {
+      const remap = buildParametricFeatureRemap(
+        prevOwnedFeatures,
+        builtFeatures,
+        prevOwnedSketches,
+        input.sketches.map((s) => ({ id: s.id, name: s.name })),
+      );
+      remapDownstreamAfterParametricUpdate(
+        draft,
+        component,
+        insertedAt + builtFeatures.length,
+        remap,
+      );
     }
 
     const nextInstance: ParametricObjectInstance = {

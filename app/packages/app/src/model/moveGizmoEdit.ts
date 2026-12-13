@@ -241,7 +241,7 @@ function commitGizmoMove(
     deps.showToast('Transform applied');
     return;
   }
-  const moved = mod.applyGizmoMoveDelta(
+  const res = mod.applyMoveDeltaResult(
     {
       solids: selectedSolids,
       solidMeshes: solids,
@@ -254,9 +254,13 @@ function commitGizmoMove(
     scale,
     commitPivotMm,
   );
-  if (moved && featureIds.length > 0) st.pendingReselectRef.current = featureIds;
+  if (!res.ok) {
+    deps.showToast(res.message, 'warn');
+    return;
+  }
+  if (featureIds.length > 0) st.pendingReselectRef.current = featureIds;
   st.closeSession();
-  if (moved) deps.showToast('Transform applied');
+  deps.showToast('Transform applied');
 }
 
 export function resolveCommitPivotMm(args: {
@@ -332,6 +336,21 @@ export function executeApplyMove(deps: GizmoLifecycleDeps, st: GizmoLifecycleSta
   );
 }
 
+function findFeatureLabelForSolidId(doc: ProjectDocument, fId: string): string | null {
+  const body = Object.values(doc.nodes).find((n) => n.kind === 'body' && n.sourceFeatureId === fId);
+  if (body) return body.name;
+  const comp = getComponentNode(doc, doc.activeComponentId);
+  const features = comp?.features ?? [];
+  const exact = features.find((f) => f.id === fId);
+  if (exact) return exact.name;
+  const dot = fId.lastIndexOf('.');
+  if (dot > 0) {
+    const base = features.find((f) => f.id === fId.slice(0, dot));
+    if (base) return `${base.name} (${fId.slice(dot + 1)})`;
+  }
+  return null;
+}
+
 /** Resolves a human-readable target label (e.g. "Body 1") for a MoveFeature or selected handles. */
 export function resolveTransformTargetLabel(
   doc: ProjectDocument,
@@ -344,16 +363,8 @@ export function resolveTransformTargetLabel(
     const fId = solids.find((s) => s.handleId === hId)?.featureId;
     if (!fId || seenFeatures.has(fId)) continue;
     seenFeatures.add(fId);
-    const body = Object.values(doc.nodes).find(
-      (n) => n.kind === 'body' && n.sourceFeatureId === fId,
-    );
-    if (body) {
-      names.push(body.name);
-      continue;
-    }
-    const comp = getComponentNode(doc, doc.activeComponentId);
-    const feat = comp?.features.find((f) => f.id === fId);
-    if (feat) names.push(feat.name);
+    const label = findFeatureLabelForSolidId(doc, fId);
+    if (label) names.push(label);
   }
   const [first] = names;
   if (names.length === 1 && first) return first;
@@ -363,19 +374,10 @@ export function resolveTransformTargetLabel(
 
 /** Resolves a human-readable target label (e.g. "Body 1") for a MoveFeature edit header. */
 export function moveFeatureTargetLabel(doc: ProjectDocument, feature: MoveFeature): string {
-  const comp = getComponentNode(doc, doc.activeComponentId);
-  const features = comp?.features ?? [];
   const names: string[] = [];
   for (const id of feature.targetIds) {
-    const body = Object.values(doc.nodes).find(
-      (n) => n.kind === 'body' && n.sourceFeatureId === id,
-    );
-    if (body) {
-      names.push(body.name);
-      continue;
-    }
-    const feat = features.find((f) => f.id === id);
-    if (feat) names.push(feat.name);
+    const label = findFeatureLabelForSolidId(doc, id);
+    if (label) names.push(label);
   }
   const [first] = names;
   if (names.length === 1 && first) return first;

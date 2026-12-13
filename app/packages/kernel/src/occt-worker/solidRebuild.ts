@@ -1,4 +1,3 @@
-import { measureVolume } from 'replicad';
 import type { GeometryFeature, MoveFeature, NodeId, Vec3Mm } from '@3da/core';
 import { defaultVolumeSanityCheck, KernelError } from '../api/types';
 import type {
@@ -25,6 +24,7 @@ import { carryRolesAfterMove, inspectShapeEdges, tagExtrudeOrCutFaces } from './
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
 import {
   applyExtrudeCombine,
+  applyExtrudeCut,
   rebuildHoleFeature,
   replaySolidFillet,
   replaySolidSplit,
@@ -129,47 +129,6 @@ function dropFailed(session: SolidSession, handleId: KernelHandleId): void {
   shape?.delete();
 }
 
-function applyExtrudeCut(
-  session: SolidSession,
-  feature: Extract<GeometryFeature, { kind: 'cut' }>,
-  profile: KernelProfile2D,
-  extruded: ReturnType<typeof createExtrudedSolid>,
-  built: readonly KernelShapeSummary[],
-): KernelShapeSummary {
-  const target = resolveTargetBody(
-    feature.targetBodyIds,
-    feature.id,
-    'Cut',
-    built,
-    session.summaries,
-  );
-  const targetShape = requireShape(session, target.handleId, 'as the cut target');
-  const volumeBefore = measureVolume(targetShape);
-  const cutShape = targetShape.cut(extruded);
-  extruded.delete();
-  const rawSummary = summarizeShape(session, cutShape, feature.id);
-  const check = defaultVolumeSanityCheck({
-    op: 'boolean',
-    booleanOp: 'cut',
-    featureId: feature.id,
-    volumeBeforeMm3: volumeBefore,
-    volumeAfterMm3: rawSummary.volumeMm3,
-  });
-  if (!check.ok) {
-    dropFailed(session, rawSummary.handleId);
-    throw new KernelError('volume-check-failed', check.reason, feature.id);
-  }
-  const cutFaces = tagExtrudeOrCutFaces(cutShape, feature, profile, target.faces);
-  const cutEdges = inspectShapeEdges(cutShape, cutFaces, feature.id);
-  const summary: KernelShapeSummary = {
-    ...rawSummary,
-    faces: cutFaces,
-    edges: cutEdges,
-  };
-  session.summaries.set(summary.handleId, summary);
-  return summary;
-}
-
 function buildFeatureSolid(
   session: SolidSession,
   feature: GeometryFeature,
@@ -238,7 +197,15 @@ function buildFeatureSolid(
     session.summaries.set(summary.handleId, summary);
     return summary;
   }
-  return applyExtrudeCut(session, feature, profile, extruded, built);
+  return applyExtrudeCut({
+    session,
+    feature,
+    profile,
+    extruded,
+    built,
+    resolveTargetBody,
+    dropFailed,
+  });
 }
 
 export type RebuildProgress = (fraction: number) => void;
@@ -325,6 +292,15 @@ function applySolidMove(
     session.rebuildCache.set(key, { handleId: summary.handleId, summary });
     built[index] = summary;
   }
+  for (const index of indexes) {
+    const updated = built[index];
+    if (updated?.featureId && updated.faces) {
+      const updatedTagged = extractTaggedFaces(updated.faces);
+      if (updatedTagged && updatedTagged.length > 0) {
+        featureFaces.set(updated.featureId, updatedTagged);
+      }
+    }
+  }
   return indexes.length;
 }
 
@@ -348,8 +324,17 @@ function rebuildGeometryFeature(
   const taggedFaces = extractTaggedFaces(shape.faces);
   if (taggedFaces) {
     featureFaces.set(feature.id, taggedFaces);
+    if (shape.featureId && shape.featureId !== feature.id) {
+      featureFaces.set(shape.featureId, taggedFaces);
+    }
   }
-  recordFeatureLineage(lineage, feature.id, usesExistingBodyTarget(feature) ?? []);
+  const parentIds = usesExistingBodyTarget(feature) ?? [];
+  recordFeatureLineage(lineage, feature.id, parentIds);
+  if (shape.featureId && shape.featureId !== feature.id) {
+    const existingSet = lineage.get(shape.featureId) ?? new Set<NodeId>([shape.featureId]);
+    existingSet.add(feature.id);
+    lineage.set(shape.featureId, existingSet);
+  }
   return {
     cacheKey,
     report: {
@@ -375,11 +360,19 @@ function executeFeatureStep(
 ): { readonly nextHash: string; readonly report: FeatureRebuildReport } {
   const { profiles } = request;
   if (feature.kind === 'boolean') {
-    const outcome = applySolidBoolean(session, feature, built, prevHash);
+    const outcome = applySolidBoolean(session, feature, built, prevHash, featureFaces, lineage);
     return { nextHash: outcome.nextHash, report: outcome.report };
   }
   if (feature.kind === 'split') {
-    const step = replaySolidSplit(session, feature, built, prevHash, featureFaces, profiles);
+    const step = replaySolidSplit(
+      session,
+      feature,
+      built,
+      prevHash,
+      featureFaces,
+      profiles,
+      lineage,
+    );
     return { nextHash: step.cacheKey, report: step.report };
   }
   if (feature.kind === 'hole') {
@@ -391,7 +384,7 @@ function executeFeatureStep(
     return { nextHash: step.cacheKey, report: step.report };
   }
   if (feature.kind === 'linear-pattern') {
-    const step = applySolidLinearPattern(session, feature, built, prevHash);
+    const step = applySolidLinearPattern(session, feature, built, prevHash, featureFaces, lineage);
     return { nextHash: step.cacheKey, report: step.report };
   }
   if (feature.kind !== 'extrude' && feature.kind !== 'cut' && feature.kind !== 'revolve') {

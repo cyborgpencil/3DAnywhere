@@ -81,3 +81,31 @@ export function transformPointTransform(
     z: pivotMm.z + rotated.z + deltaMm.z,
   };
 }
+
+/** Exact inverse of `transformPointTransform` when `pivotMm` is known and scale factors are non-zero. */
+export function inverseTransformPointTransform(
+  transformed: Vec3Mm,
+  pivotMm: Vec3Mm,
+  deltaMm: Vec3Mm,
+  rotDeg?: Vec3,
+  scale?: Vec3,
+): Vec3Mm {
+  let rel: Vec3 = {
+    x: transformed.x - deltaMm.x - pivotMm.x,
+    y: transformed.y - deltaMm.y - pivotMm.y,
+    z: transformed.z - deltaMm.z - pivotMm.z,
+  };
+  if (rotDeg && !isZeroVec3Deg(rotDeg)) {
+    rel = rotateAroundAxis(rel, 'z', -rotDeg.z);
+    rel = rotateAroundAxis(rel, 'y', -rotDeg.y);
+    rel = rotateAroundAxis(rel, 'x', -rotDeg.x);
+  }
+  const sx = scale?.x ?? 1;
+  const sy = scale?.y ?? 1;
+  const sz = scale?.z ?? 1;
+  return {
+    x: pivotMm.x + (Math.abs(sx) > 1e-9 ? rel.x / sx : rel.x),
+    y: pivotMm.y + (Math.abs(sy) > 1e-9 ? rel.y / sy : rel.y),
+    z: pivotMm.z + (Math.abs(sz) > 1e-9 ? rel.z / sz : rel.z),
+  };
+}

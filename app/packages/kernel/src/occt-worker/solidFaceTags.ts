@@ -139,7 +139,7 @@ export function tagExtrudeOrCutFaces(
     feature.direction,
     feature.kind === 'cut',
   );
-  if (feature.kind === 'cut' && targetFaces !== undefined) {
+  if (targetFaces !== undefined) {
     return assignCutFaces(faces, candidates, feature.id, targetFaces);
   }
   return assignRolesToFaces(faces, candidates, feature.id);
@@ -156,7 +156,16 @@ export function tagRevolveFaces(
   return assignRolesToFaces(faces, candidates, feature.id);
 }
 
-/** Re-maps role tags onto a moved/rotated/scaled OCCT shape (since transforms allocate new `hashCode`s). */
+function projectXAxisOntoNormal(xAxis: Vec3, normal: Vec3): Vec3 {
+  const d = xAxis.x * normal.x + xAxis.y * normal.y + xAxis.z * normal.z;
+  const px = xAxis.x - normal.x * d;
+  const py = xAxis.y - normal.y * d;
+  const pz = xAxis.z - normal.z * d;
+  const len = Math.hypot(px, py, pz);
+  return len > 1e-6 ? { x: px / len, y: py / len, z: pz / len } : computeFaceXAxis(normal);
+}
+
+/** Re-maps role tags onto a moved/rotated/scaled OCCT shape (preserving rotated local xAxis). */
 export function carryRolesAfterMove(
   movedShape: Shape3D,
   prevFaces: readonly KernelFaceInfo[] | undefined,
@@ -170,28 +179,49 @@ export function carryRolesAfterMove(
   const nextFaces = inspectShapeFaces(movedShape);
   const shifted =
     transformFaceInfos(prevFaces, deltaMm, rotation?.pivotMm, rotation?.deg, rotation?.scale) ?? [];
+  return matchCarriedFaces(nextFaces, shifted);
+}
+
+/** Matches live inspected faces against transformed candidate faces, preserving role & local xAxis. */
+export function matchCarriedFaces(
+  nextFaces: readonly KernelFaceInfo[],
+  candidatesSource: readonly KernelFaceInfo[],
+): KernelFaceInfo[] {
   const candidates: TaggedFaceCandidate[] = [];
+  const candidateByKey = new Map<string, TaggedFaceCandidate>();
+  for (const s of candidatesSource) {
+    if (s.planar && s.role !== undefined && s.plane !== undefined) {
+      const key = `${s.sourceFeatureId ?? ''}|${s.role}`;
+      if (candidateByKey.has(key)) continue;
+      const cand: TaggedFaceCandidate = {
+        role: key,
+        plane: s.plane,
+        sourceFeatureId: s.sourceFeatureId,
+      };
+      candidateByKey.set(key, cand);
+      candidates.push(cand);
+    }
+  }
+  if (candidates.length === 0) return [...nextFaces];
   const used = new Set<string>();
   return nextFaces.map((f) => {
     if (!f.planar || !f.plane) return f;
-    if (candidates.length === 0) {
-      for (const s of shifted) {
-        if (s.planar && s.role !== undefined && s.plane !== undefined) {
-          candidates.push({
-            role: `${s.sourceFeatureId ?? ''}|${s.role}`,
-            plane: s.plane,
-            sourceFeatureId: s.sourceFeatureId,
-          });
-        }
-      }
-    }
     const key = matchFaceToRole(f.plane, candidates, used);
     if (key === undefined) return f;
     used.add(key);
+    const matched = candidateByKey.get(key);
     const sep = key.indexOf('|');
     const sourceFeatureId = sep > 0 ? key.slice(0, sep) : undefined;
     const role = sep >= 0 ? key.slice(sep + 1) : key;
-    return { ...f, role, ...(sourceFeatureId ? { sourceFeatureId } : {}) };
+    const xAxis = matched
+      ? projectXAxisOntoNormal(matched.plane.xAxis, f.plane.normal)
+      : f.plane.xAxis;
+    return {
+      ...f,
+      plane: { ...f.plane, xAxis },
+      role,
+      ...(sourceFeatureId ? { sourceFeatureId } : {}),
+    };
   });
 }
 
@@ -300,14 +330,21 @@ export function inspectShapeEdges(
     const tags = edgeTags.get(edgeId) ?? [];
     const chainIds = chains.get(edgeId);
     const base: KernelEdgeInfo = chainIds ? { edgeId, tangentChainIds: chainIds } : { edgeId };
-    if (
-      tags.length === 2 &&
-      tags[0] !== undefined &&
-      tags[1] !== undefined &&
-      tags[0].featureId === tags[1].featureId &&
-      tags[0].role !== tags[1].role
-    ) {
-      return { ...base, ...canonicalEdgeRef(tags[0].featureId, tags[0].role, tags[1].role) };
+    if (tags.length === 2 && tags[0] !== undefined && tags[1] !== undefined) {
+      if (tags[0].featureId === tags[1].featureId && tags[0].role !== tags[1].role) {
+        return { ...base, ...canonicalEdgeRef(tags[0].featureId, tags[0].role, tags[1].role) };
+      }
+      if (tags[0].featureId !== tags[1].featureId) {
+        const ownerId = fallbackFeatureId ?? tags[0].featureId;
+        return {
+          ...base,
+          ...canonicalEdgeRef(
+            ownerId,
+            `${tags[0].featureId}:${tags[0].role}`,
+            `${tags[1].featureId}:${tags[1].role}`,
+          ),
+        };
+      }
     }
     return base;
   });

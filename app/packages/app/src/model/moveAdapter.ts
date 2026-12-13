@@ -41,24 +41,27 @@ function resolveSolidTargetIds(
   return [...ids];
 }
 
-/** Commits the gizmo delta, optional Euler rotation, optional scale, and optional custom pivot; false when nothing changed. */
-export function applyMoveDelta(
+export type MoveCommitResult =
+  { readonly ok: true } | { readonly ok: false; readonly message: string };
+
+/** Commits the gizmo delta, optional Euler rotation, optional scale, and optional custom pivot with status. */
+export function applyMoveDeltaResult(
   selection: MoveSelection,
   delta: Vec3Mm,
   rotationDeg?: Vec3,
   scale?: Vec3,
   pivotMm?: Vec3Mm | null,
-): boolean {
+): MoveCommitResult {
   if (
     Math.hypot(delta.x, delta.y, delta.z) < 1e-6 &&
     isZeroVec3Deg(rotationDeg) &&
     isIdentityScale(scale)
   ) {
-    return false;
+    return { ok: false, message: 'Enter a transform value first.' };
   }
   const solids = resolveSolidTargetIds(selection.solids, selection.solidMeshes);
   if (solids.length === 0) {
-    return false;
+    return { ok: false, message: 'Select a solid to move.' };
   }
   const hasRot = !isZeroVec3Deg(rotationDeg);
   const hasScale = scale !== undefined && !isIdentityScale(scale);
@@ -75,5 +78,16 @@ export function applyMoveDelta(
         }
       : undefined,
   );
-  return result.ok;
+  return result.ok ? { ok: true } : { ok: false, message: result.message };
+}
+
+/** Commits the gizmo delta, optional Euler rotation, optional scale, and optional custom pivot; false when nothing changed. */
+export function applyMoveDelta(
+  selection: MoveSelection,
+  delta: Vec3Mm,
+  rotationDeg?: Vec3,
+  scale?: Vec3,
+  pivotMm?: Vec3Mm | null,
+): boolean {
+  return applyMoveDeltaResult(selection, delta, rotationDeg, scale, pivotMm).ok;
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import {
   IDENTITY_SCALE,
   getComponentNode,
+  inverseTransformPointTransform,
   isIdentityScale,
   isZeroVec3Deg,
   type Feature,
@@ -51,17 +52,27 @@ export function computeMoveEditBasePivot(
   feature: MoveFeature,
 ): { readonly handles: string[]; readonly basePivotMm: Vec3Mm } {
   const handles = solids
-    .filter((s) => s.featureId !== null && feature.targetIds.includes(s.featureId))
+    .filter(
+      (s) =>
+        s.featureId !== null &&
+        feature.targetIds.includes(s.handleId === s.featureId ? s.handleId : s.featureId),
+    )
     .map((s) => s.handleId);
   const afterPivot = computeSolidsAabbCenter(solids, handles) ?? { x: 0, y: 0, z: 0 };
-  return {
-    handles,
-    basePivotMm: {
-      x: afterPivot.x - feature.deltaMm.x,
-      y: afterPivot.y - feature.deltaMm.y,
-      z: afterPivot.z - feature.deltaMm.z,
-    },
-  };
+  const basePivotMm = feature.pivotMm
+    ? inverseTransformPointTransform(
+        afterPivot,
+        feature.pivotMm,
+        feature.deltaMm,
+        feature.rotationDeg,
+        feature.scale,
+      )
+    : {
+        x: afterPivot.x - feature.deltaMm.x,
+        y: afterPivot.y - feature.deltaMm.y,
+        z: afterPivot.z - feature.deltaMm.z,
+      };
+  return { handles, basePivotMm };
 }
 
 /** True when the edited delta, rotation, scale, or pivot differs from the stored MoveFeature values. */

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addFeatureCommand,
+  addPlaneCommand,
   applyParametricObjectCommand,
   createDocument,
   createDocumentStore,
@@ -232,5 +234,269 @@ describe('parametric addon commands and flag', () => {
     store.redo();
     doc = store.getDocument();
     expect(doc.parametricObjects).toHaveLength(1);
+  });
+
+  it('remaps downstream Move/Rotate/Scale, Hole, Fillet, Boolean, Split, Shell, Pattern, Mirror, DirectEdit, and Sketch-on-face across parametric updates with 1-step Undo/Redo', () => {
+    const base = createDocument({ name: 'Param Chain' });
+    const compId = base.activeComponentId;
+    const store = createDocumentStore(base);
+
+    const planV1 = {
+      ...makePlan('inst-chain', 25, 'v1'),
+      componentId: compId,
+      features: [
+        {
+          id: 'f-base-v1',
+          name: 'Bin Base',
+          op: 'new' as const,
+          sketchId: 'sk-outer-v1',
+          distanceMm: 25,
+        },
+        {
+          id: 'f-cut-v1',
+          name: 'Bin Cut',
+          op: 'cut' as const,
+          sketchId: 'sk-pocket-v1',
+          distanceMm: 20,
+          negative: true,
+        },
+        {
+          id: 'f-rib-v1',
+          name: 'Bin Rib',
+          op: 'add' as const,
+          sketchId: 'sk-outer-v1',
+          distanceMm: 4,
+          targetFeatureId: 'f-cut-v1',
+        },
+      ],
+    } satisfies ApplyParametricObjectInput;
+    store.dispatch(applyParametricObjectCommand(planV1));
+
+    const toolDoc = createSketchCommand({ id: 'sk-tool' }).apply(store.getDocument()).nextDoc;
+    store.replaceDocument(toolDoc, 'Add tool sketch');
+
+    store.dispatchBatch('Add downstream features', [
+      addFeatureCommand(compId, {
+        id: 'mv-1',
+        kind: 'move',
+        name: 'Transform 1',
+        suppressed: false,
+        targetKind: 'solid',
+        targetIds: ['f-cut-v1'],
+        deltaMm: { x: 20, y: 10, z: 0 },
+        rotationDeg: { x: 0, y: 0, z: 30 },
+        scale: { x: 1.5, y: 1.5, z: 1.5 },
+        pivotMm: { x: 5, y: 5, z: 0 },
+      }),
+      addFeatureCommand(compId, {
+        id: 'hole-1',
+        kind: 'hole',
+        name: 'Hole 1',
+        suppressed: false,
+        face: { kind: 'face', featureId: 'f-base-v1', role: 'cap:end' },
+        targetBodyId: 'f-rib-v1',
+        pointsMm: [{ x: 0, y: 0 }],
+        holeType: 'simple',
+        diameterMm: 6,
+        depth: 'through',
+      }),
+      addFeatureCommand(compId, {
+        id: 'fillet-1',
+        kind: 'fillet',
+        name: 'Fillet 1',
+        suppressed: false,
+        mode: 'fillet',
+        edges: [
+          {
+            featureId: 'f-cut-v1',
+            roleA: 'f-base-v1:cap:end',
+            roleB: 'f-cut-v1:side:sk-pocket-v1-r0-l0',
+          },
+        ],
+        radiusMm: 1,
+        tangentChain: false,
+      }),
+      addFeatureCommand(compId, {
+        id: 'bool-1',
+        kind: 'boolean',
+        name: 'Boolean 1',
+        suppressed: false,
+        operation: 'union',
+        targetBodyId: 'f-cut-v1',
+        toolBodyIds: ['other-body'],
+        keepTools: false,
+      }),
+      addFeatureCommand(compId, {
+        id: 'split-1',
+        kind: 'split',
+        name: 'Split 1',
+        suppressed: false,
+        bodyId: 'f-cut-v1',
+        tool: {
+          kind: 'face',
+          face: { kind: 'face', featureId: 'f-rib-v1', role: 'cap:end' },
+          offsetMm: 0,
+        },
+        keep: 'both',
+      }),
+      addFeatureCommand(compId, {
+        id: 'shell-1',
+        kind: 'shell',
+        name: 'Shell 1',
+        suppressed: false,
+        bodyId: 'f-cut-v1',
+        thicknessMm: 2,
+        direction: 'inside',
+        openFaces: [{ kind: 'face', featureId: 'f-base-v1', role: 'cap:end' }],
+      }),
+      addFeatureCommand(compId, {
+        id: 'pat-1',
+        kind: 'linear-pattern',
+        name: 'Pattern 1',
+        suppressed: false,
+        bodyId: 'f-cut-v1',
+        direction: { kind: 'base', axis: 'x' },
+        count: 2,
+        distanceMode: 'spacing',
+        distanceMm: 50,
+        result: 'new-bodies',
+      }),
+      addFeatureCommand(compId, {
+        id: 'cpat-1',
+        kind: 'circular-pattern',
+        name: 'Circ 1',
+        suppressed: false,
+        bodyId: 'f-cut-v1',
+        axis: { kind: 'base', axis: 'z' },
+        count: 3,
+        totalAngleDeg: 360,
+        result: 'new-bodies',
+      }),
+      addFeatureCommand(compId, {
+        id: 'mir-1',
+        kind: 'mirror-body',
+        name: 'Mirror 1',
+        suppressed: false,
+        bodyId: 'f-cut-v1',
+        plane: { kind: 'base', plane: 'YZ' },
+        result: 'new-body',
+      }),
+      addFeatureCommand(compId, {
+        id: 'de-1',
+        kind: 'direct-edit',
+        name: 'Push/Pull 1',
+        suppressed: false,
+        bodyId: 'f-cut-v1',
+        mode: 'push-pull',
+        face: { kind: 'face', featureId: 'f-base-v1', role: 'cap:end' },
+        distanceMm: 3,
+      }),
+      addPlaneCommand({
+        id: 'pl-face-host',
+        kind: 'plane',
+        name: 'Hosted Face Plane',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        originMm: { x: 0, y: 0, z: 25 },
+        normal: { x: 0, y: 0, z: 1 },
+        xAxis: { x: 1, y: 0, z: 0 },
+        source: { kind: 'face', featureId: 'f-base-v1', role: 'cap:end' },
+      }),
+    ]);
+
+    const planV2 = {
+      ...makePlan('inst-chain', 40, 'v2'),
+      componentId: compId,
+      features: [
+        {
+          id: 'f-base-v2',
+          name: 'Bin Base',
+          op: 'new' as const,
+          sketchId: 'sk-outer-v2',
+          distanceMm: 40,
+        },
+        {
+          id: 'f-cut-v2',
+          name: 'Bin Cut',
+          op: 'cut' as const,
+          sketchId: 'sk-pocket-v2',
+          distanceMm: 34,
+          negative: true,
+        },
+        {
+          id: 'f-rib-v2',
+          name: 'Bin Rib',
+          op: 'add' as const,
+          sketchId: 'sk-outer-v2',
+          distanceMm: 6,
+          targetFeatureId: 'f-cut-v2',
+        },
+      ],
+    } satisfies ApplyParametricObjectInput;
+    store.dispatch(applyParametricObjectCommand(planV2));
+
+    const updatedDoc = store.getDocument();
+    const updatedComp = updatedDoc.nodes[compId];
+    expect(updatedComp?.kind).toBe('component');
+    if (updatedComp?.kind !== 'component') return;
+    const byId = new Map(updatedComp.features.map((f) => [f.id, f]));
+    expect(byId.get('mv-1')).toMatchObject({
+      targetIds: ['f-cut-v2'],
+      deltaMm: { x: 20, y: 10, z: 0 },
+      rotationDeg: { x: 0, y: 0, z: 30 },
+      scale: { x: 1.5, y: 1.5, z: 1.5 },
+      pivotMm: { x: 5, y: 5, z: 0 },
+    });
+    expect(byId.get('hole-1')).toMatchObject({
+      face: { kind: 'face', featureId: 'f-base-v2', role: 'cap:end' },
+      targetBodyId: 'f-cut-v2',
+    });
+    expect(byId.get('fillet-1')).toMatchObject({
+      edges: [
+        {
+          featureId: 'f-cut-v2',
+          roleA: 'f-base-v2:cap:end',
+          roleB: 'f-cut-v2:side:sk-pocket-v2-r0-l0',
+        },
+      ],
+    });
+    expect(byId.get('bool-1')).toMatchObject({
+      targetBodyId: 'f-cut-v2',
+      toolBodyIds: ['other-body'],
+    });
+    expect(byId.get('split-1')).toMatchObject({
+      bodyId: 'f-cut-v2',
+      tool: { kind: 'face', face: { kind: 'face', featureId: 'f-rib-v2', role: 'cap:end' } },
+    });
+    expect(byId.get('shell-1')).toMatchObject({
+      bodyId: 'f-cut-v2',
+      openFaces: [{ kind: 'face', featureId: 'f-base-v2', role: 'cap:end' }],
+    });
+    expect(byId.get('pat-1')).toMatchObject({ bodyId: 'f-cut-v2' });
+    expect(byId.get('cpat-1')).toMatchObject({ bodyId: 'f-cut-v2' });
+    expect(byId.get('mir-1')).toMatchObject({ bodyId: 'f-cut-v2' });
+    expect(byId.get('de-1')).toMatchObject({
+      bodyId: 'f-cut-v2',
+      face: { kind: 'face', featureId: 'f-base-v2', role: 'cap:end' },
+    });
+    const hostedPlane = updatedDoc.nodes['pl-face-host'];
+    expect(hostedPlane?.kind).toBe('plane');
+    if (hostedPlane?.kind === 'plane') {
+      expect(hostedPlane.source).toEqual({
+        kind: 'face',
+        featureId: 'f-base-v2',
+        role: 'cap:end',
+      });
+    }
+
+    store.undo();
+    const reverted = store.getDocument();
+    const revertedComp = reverted.nodes[compId];
+    if (revertedComp?.kind === 'component') {
+      const revById = new Map(revertedComp.features.map((f) => [f.id, f]));
+      expect(revById.get('mv-1')).toMatchObject({ targetIds: ['f-cut-v1'] });
+      expect(revById.get('hole-1')).toMatchObject({ targetBodyId: 'f-rib-v1' });
+    }
   });
 });

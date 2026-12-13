@@ -1,12 +1,16 @@
-import type {
-  ComponentNode,
-  Feature,
-  NodeId,
-  ProjectDocument,
-  RollbackTarget,
-  Vec3Mm,
+import {
+  isIdentityScale,
+  isZeroVec3Deg,
+  rotateVec3EulerDeg,
+  transformPointTransform,
+  type ComponentNode,
+  type Feature,
+  type MoveFeature,
+  type NodeId,
+  type ProjectDocument,
+  type RollbackTarget,
 } from '@3da/core';
-import { planesMatch, translateFacePlane } from './planeMath';
+import { computeFaceXAxis, planesMatch } from './planeMath';
 import type {
   BuiltFaceResults,
   FaceMatchResult,
@@ -47,23 +51,61 @@ function findFeatureInDocument(doc: ProjectDocument, featureId: NodeId): Feature
   return null;
 }
 
-function solidMoveDeltaForFeature(activeFeatures: readonly Feature[], featureId: NodeId): Vec3Mm {
-  let x = 0;
-  let y = 0;
-  let z = 0;
+function applySolidMoveTransformToPlane(plane: FacePlane, move: MoveFeature): FacePlane {
+  const hasRot = !isZeroVec3Deg(move.rotationDeg);
+  const hasScale = !isIdentityScale(move.scale);
+  if ((hasRot || hasScale) && move.pivotMm) {
+    const nextOrigin = transformPointTransform(
+      plane.originMm,
+      move.pivotMm,
+      move.deltaMm,
+      move.rotationDeg,
+      move.scale,
+    );
+    const nextNormal =
+      hasRot && move.rotationDeg
+        ? rotateVec3EulerDeg(plane.normal, move.rotationDeg)
+        : plane.normal;
+    const nextXAxis =
+      hasRot && move.rotationDeg ? rotateVec3EulerDeg(plane.xAxis, move.rotationDeg) : plane.xAxis;
+    return {
+      originMm: nextOrigin,
+      normal: nextNormal,
+      xAxis: nextXAxis,
+    };
+  }
+  const rotatedNormal =
+    hasRot && move.rotationDeg ? rotateVec3EulerDeg(plane.normal, move.rotationDeg) : plane.normal;
+  const rotatedXAxis =
+    hasRot && move.rotationDeg ? rotateVec3EulerDeg(plane.xAxis, move.rotationDeg) : plane.xAxis;
+  return {
+    originMm: {
+      x: plane.originMm.x + move.deltaMm.x,
+      y: plane.originMm.y + move.deltaMm.y,
+      z: plane.originMm.z + move.deltaMm.z,
+    },
+    normal: rotatedNormal,
+    xAxis: hasRot ? rotatedXAxis : computeFaceXAxis(rotatedNormal),
+  };
+}
+
+function applySolidMovesForFeature(
+  activeFeatures: readonly Feature[],
+  featureId: NodeId,
+  basePlane: FacePlane,
+): FacePlane {
   const seen = activeFeatures.findIndex((f) => f.id === featureId);
   const start = seen >= 0 ? seen + 1 : 0;
+  let current = basePlane;
   for (let i = start; i < activeFeatures.length; i += 1) {
     const f = activeFeatures[i];
     if (f && !f.suppressed && f.kind === 'move' && f.targetKind === 'solid') {
       if (f.targetIds.includes(featureId)) {
-        x += f.deltaMm.x;
-        y += f.deltaMm.y;
-        z += f.deltaMm.z;
+        current = applySolidMoveTransformToPlane(current, f);
       }
     }
   }
-  return { x, y, z };
+  return current;
 }
 
 function collectLineageFeatureIds(
@@ -82,19 +124,38 @@ function collectLineageFeatureIds(
     const id = stack.pop();
     if (id === undefined || lineage.has(id)) continue;
     lineage.add(id);
+    const dot = id.lastIndexOf('.');
+    if (dot > 0) stack.push(id.slice(0, dot));
     const f = byId.get(id);
-    if (f?.kind === 'cut') {
-      for (const tid of f.targetBodyIds) {
-        stack.push(tid);
-      }
-    } else if (f?.kind === 'fillet') {
-      for (const edge of f.edges) {
-        stack.push(edge.featureId);
-      }
-    } else if (f?.kind === 'revolve' && f.operation !== 'new-body' && f.targetBodyIds) {
-      for (const tid of f.targetBodyIds) {
-        stack.push(tid);
-      }
+    if (!f) continue;
+    if (
+      f.kind === 'cut' ||
+      f.kind === 'extrude' ||
+      f.kind === 'revolve' ||
+      f.kind === 'sweep' ||
+      f.kind === 'loft' ||
+      f.kind === 'bridge'
+    ) {
+      for (const tid of f.targetBodyIds ?? []) stack.push(tid);
+    } else if (f.kind === 'fillet') {
+      for (const edge of f.edges) stack.push(edge.featureId);
+    } else if (f.kind === 'boolean') {
+      stack.push(f.targetBodyId);
+      for (const tid of f.toolBodyIds) stack.push(tid);
+    } else if (
+      f.kind === 'split' ||
+      f.kind === 'linear-pattern' ||
+      f.kind === 'circular-pattern' ||
+      f.kind === 'mirror-body' ||
+      f.kind === 'shell' ||
+      f.kind === 'draft'
+    ) {
+      stack.push(f.bodyId);
+    } else if (f.kind === 'direct-edit') {
+      stack.push(f.bodyId, f.face.featureId);
+    } else if (f.kind === 'hole') {
+      stack.push(f.face.featureId);
+      if (f.targetBodyId) stack.push(f.targetBodyId);
     }
   }
   return lineage;
@@ -143,7 +204,6 @@ export function collectHistoryTaggedFaces(
     if (lineage && !lineage.has(f.id)) continue;
     const report = reportByFeature.get(f.id);
     if (!report || report.skipped || !report.taggedFaces) continue;
-    const delta = solidMoveDeltaForFeature(active, f.id);
     for (const face of report.taggedFaces) {
       const key = `${f.id}|${face.role}`;
       if (seenKeys.has(key)) continue;
@@ -151,7 +211,7 @@ export function collectHistoryTaggedFaces(
       out.push({
         featureId: f.id,
         role: face.role,
-        plane: translateFacePlane(face.plane, delta),
+        plane: applySolidMovesForFeature(active, f.id, face.plane),
       });
     }
   }
@@ -213,6 +273,25 @@ export function resolveFacePlaneStatus(
       message: `Sketch plane pending · ${loc.feature.name} has not rebuilt yet`,
     };
   }
+  const liveShape = built.shapes?.find((shape) =>
+    shape.faces?.some(
+      (f) =>
+        f.planar &&
+        f.plane !== undefined &&
+        f.role === source.role &&
+        (f.sourceFeatureId === source.featureId || shape.featureId === source.featureId),
+    ),
+  );
+  const liveFace = liveShape?.faces?.find(
+    (f) =>
+      f.planar &&
+      f.plane !== undefined &&
+      f.role === source.role &&
+      (f.sourceFeatureId === source.featureId || liveShape.featureId === source.featureId),
+  );
+  if (liveFace?.plane) {
+    return { ok: true, plane: liveFace.plane };
+  }
   const report = built.featureReports.find((r) => r.featureId === source.featureId);
   if (!report || report.skipped || !report.taggedFaces) {
     return {
@@ -229,20 +308,10 @@ export function resolveFacePlaneStatus(
       message: `Sketch plane missing · face role no longer exists on ${loc.feature.name}`,
     };
   }
-  const liveFace = built.shapes
-    ?.flatMap((s) => s.faces ?? [])
-    .find(
-      (f) =>
-        f.planar &&
-        f.plane !== undefined &&
-        f.role === source.role &&
-        f.sourceFeatureId === source.featureId,
-    );
-  if (liveFace?.plane) {
-    return { ok: true, plane: liveFace.plane };
-  }
-  const delta = solidMoveDeltaForFeature(loc.activeFeatures, source.featureId);
-  return { ok: true, plane: translateFacePlane(match.plane, delta) };
+  return {
+    ok: true,
+    plane: applySolidMovesForFeature(loc.activeFeatures, source.featureId, match.plane),
+  };
 }
 
 /** Pure resolver returning the `FacePlane` from the source feature's own built output, or `null`. */

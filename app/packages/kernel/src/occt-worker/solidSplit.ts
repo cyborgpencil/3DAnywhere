@@ -11,10 +11,13 @@ import {
 import { KernelError } from '../api/types';
 import type {
   BoundingBoxMm,
+  KernelFaceInfo,
   KernelProfile2D,
   KernelShapeSummary,
   KernelTaggedFace,
 } from '../protocol/types';
+import { recordFeatureLineage, resolveTaggedFacePlane } from '../rebuild/holeHelpers';
+import { attachCarriedFacesAndEdges } from './solidFaceAttach';
 import { createExtrudedSolid } from './solidGeometry';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
@@ -43,15 +46,15 @@ function createBaseSplitPlane(
 function createTaggedFacePlane(
   feature: SplitFeature,
   tool: Extract<SplitFeature['tool'], { readonly kind: 'face' }>,
+  target: KernelShapeSummary,
   featureFaces: ReadonlyMap<NodeId, readonly KernelTaggedFace[]> | undefined,
 ): Plane {
-  const tagged = featureFaces?.get(tool.face.featureId);
-  const match = tagged?.find((f) => f.role === tool.face.role);
-  if (!match) {
+  const matchPlane = resolveTaggedFacePlane(tool.face, target, featureFaces);
+  if (!matchPlane) {
     throw new KernelError('not-found', SPLIT_FACE_MISSING_MESSAGE, feature.id);
   }
   const frame = computeSplitPlaneFrame(
-    faceSplitPlaneBasis(match.plane),
+    faceSplitPlaneBasis(matchPlane),
     tool.offsetMm,
     tool.tiltUDeg ?? 0,
     tool.tiltVDeg ?? 0,
@@ -195,9 +198,22 @@ function storeSplitPiece(
   piece: Shape3D,
   bodyId: string,
   cacheKey: string,
+  sourceFaces: readonly KernelFaceInfo[] | undefined,
+  parentBodyId: NodeId,
+  featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
+  lineage?: Map<NodeId, Set<NodeId>>,
 ): KernelShapeSummary {
-  const summary = summarizeShape(session, piece, bodyId);
+  const rawSummary = summarizeShape(session, piece, bodyId);
+  const { summary, taggedFaces } = attachCarriedFacesAndEdges({
+    session,
+    shape: piece,
+    rawSummary,
+    prevFaces: sourceFaces,
+    ownerFeatureId: bodyId,
+  });
   session.rebuildCache.set(cacheKey, { handleId: summary.handleId, summary });
+  if (taggedFaces.length > 0 && featureFaces) featureFaces.set(bodyId, taggedFaces);
+  if (lineage) recordFeatureLineage(lineage, bodyId, [parentBodyId]);
   return summary;
 }
 
@@ -207,19 +223,62 @@ function commitSplitPieces(
   splitKey: string,
   pos: Shape3D,
   neg: Shape3D,
+  sourceFaces: readonly KernelFaceInfo[] | undefined,
+  featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
+  lineage?: Map<NodeId, Set<NodeId>>,
 ): KernelShapeSummary[] {
   if (feature.keep === 'both') {
     return [
-      storeSplitPiece(session, pos, `${feature.id}.A`, `${splitKey}:A`),
-      storeSplitPiece(session, neg, `${feature.id}.B`, `${splitKey}:B`),
+      storeSplitPiece(
+        session,
+        pos,
+        `${feature.id}.A`,
+        `${splitKey}:A`,
+        sourceFaces,
+        feature.bodyId,
+        featureFaces,
+        lineage,
+      ),
+      storeSplitPiece(
+        session,
+        neg,
+        `${feature.id}.B`,
+        `${splitKey}:B`,
+        sourceFaces,
+        feature.bodyId,
+        featureFaces,
+        lineage,
+      ),
     ];
   }
   if (feature.keep === 'a') {
     neg.delete();
-    return [storeSplitPiece(session, pos, `${feature.id}.A`, `${splitKey}:A`)];
+    return [
+      storeSplitPiece(
+        session,
+        pos,
+        `${feature.id}.A`,
+        `${splitKey}:A`,
+        sourceFaces,
+        feature.bodyId,
+        featureFaces,
+        lineage,
+      ),
+    ];
   }
   pos.delete();
-  return [storeSplitPiece(session, neg, `${feature.id}.B`, `${splitKey}:B`)];
+  return [
+    storeSplitPiece(
+      session,
+      neg,
+      `${feature.id}.B`,
+      `${splitKey}:B`,
+      sourceFaces,
+      feature.bodyId,
+      featureFaces,
+      lineage,
+    ),
+  ];
 }
 
 /**
@@ -232,8 +291,9 @@ export function applySolidSplit(
   feature: SplitFeature,
   built: KernelShapeSummary[],
   splitKey: string,
-  featureFaces?: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
+  featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
   profiles?: Readonly<Record<NodeId, KernelProfile2D>>,
+  lineage?: Map<NodeId, Set<NodeId>>,
 ): { readonly outputs: readonly KernelShapeSummary[]; readonly cached: boolean } {
   if (
     feature.tool.kind !== 'body' &&
@@ -280,12 +340,21 @@ export function applySolidSplit(
         : feature.tool.kind === 'face'
           ? splitByPlaneOrFace(
               shape,
-              createTaggedFacePlane(feature, feature.tool, featureFaces),
+              createTaggedFacePlane(feature, feature.tool, source, featureFaces),
               0,
               feature.id,
             )
           : splitByPlaneOrFace(shape, createBaseSplitPlane(feature.tool), 0, feature.id);
-  const outputs = commitSplitPieces(session, feature, splitKey, pieces.pos, pieces.neg);
+  const outputs = commitSplitPieces(
+    session,
+    feature,
+    splitKey,
+    pieces.pos,
+    pieces.neg,
+    source.faces,
+    featureFaces,
+    lineage,
+  );
   built.splice(targetIndex, 1, ...outputs);
   return { outputs, cached: false };
 }

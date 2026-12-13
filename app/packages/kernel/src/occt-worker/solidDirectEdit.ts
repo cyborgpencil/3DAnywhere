@@ -7,10 +7,9 @@ import type {
   KernelShapeSummary,
   KernelTaggedFace,
 } from '../protocol/types';
-import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { hashFeatureInput } from '../rebuild/helpers';
-import { recordFeatureLineage } from '../rebuild/holeHelpers';
-import { inspectShapeFaces } from './solidFaceTags';
+import { recordFeatureLineage, resolveTaggedFacePlane } from '../rebuild/holeHelpers';
+import { attachCarriedFacesAndEdges } from './solidFaceAttach';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 function distSq(a: Vec3Mm, b: Vec3Mm): number {
@@ -123,19 +122,17 @@ export function applySolidDirectEdit(args: {
     );
   }
   const target = targetIndex >= 0 ? built[targetIndex] : undefined;
-  const tagged = featureFaces
-    .get(feature.face.featureId)
-    ?.find((f) => f.role === feature.face.role);
-  if (!target || !tagged) {
+  const resolvedPlane = resolveTaggedFacePlane(feature.face, target, featureFaces);
+  if (!target || !resolvedPlane) {
     return warningReport(nextHash, feature.id, target?.handleId ?? null, target?.volumeMm3 ?? null);
   }
   const delta: Vec3Mm =
     feature.mode === 'move-face' && feature.deltaMm
       ? feature.deltaMm
       : {
-          x: tagged.plane.normal.x * feature.distanceMm,
-          y: tagged.plane.normal.y * feature.distanceMm,
-          z: tagged.plane.normal.z * feature.distanceMm,
+          x: resolvedPlane.normal.x * feature.distanceMm,
+          y: resolvedPlane.normal.y * feature.distanceMm,
+          z: resolvedPlane.normal.z * feature.distanceMm,
         };
   if (Math.hypot(delta.x, delta.y, delta.z) <= 1e-6) {
     return {
@@ -151,13 +148,22 @@ export function applySolidDirectEdit(args: {
     };
   }
   const source = requireShape(session, target.handleId, 'for direct edit');
-  const face = findMatchingPlanarFace(source, tagged.plane);
+  const face = findMatchingPlanarFace(source, resolvedPlane);
   if (!face) return warningReport(nextHash, feature.id, target.handleId, target.volumeMm3);
-  const next = extrudeDirectEditFace(source, face, delta, tagged.plane.normal, feature.id);
-  const summary = summarizeShape(session, next, target.featureId);
+  const next = extrudeDirectEditFace(source, face, delta, resolvedPlane.normal, feature.id);
+  const rawSummary = summarizeShape(session, next, target.featureId);
+  const { summary, taggedFaces } = attachCarriedFacesAndEdges({
+    session,
+    shape: next,
+    rawSummary,
+    prevFaces: target.faces,
+    ownerFeatureId: target.featureId ?? feature.id,
+  });
   built[targetIndex] = summary;
-  const updatedFaces = extractTaggedFaces(inspectShapeFaces(next));
-  if (updatedFaces && updatedFaces.length > 0) featureFaces.set(feature.id, updatedFaces);
+  if (taggedFaces.length > 0) {
+    featureFaces.set(feature.id, taggedFaces);
+    if (summary.featureId) featureFaces.set(summary.featureId, taggedFaces);
+  }
   recordFeatureLineage(lineage, feature.id, [feature.bodyId, feature.face.featureId]);
   return {
     nextHash,
@@ -168,7 +174,7 @@ export function applySolidDirectEdit(args: {
       cached: false,
       handleId: summary.handleId,
       volumeMm3: summary.volumeMm3,
-      ...(updatedFaces && updatedFaces.length > 0 ? { taggedFaces: updatedFaces } : {}),
+      ...(taggedFaces.length > 0 ? { taggedFaces } : {}),
     },
   };
 }

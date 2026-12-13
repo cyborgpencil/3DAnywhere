@@ -1,9 +1,11 @@
 import { Compound, measureVolume, type Shape3D } from 'replicad';
-import type { LinearPatternFeature, Vec3Mm } from '@3da/core';
+import type { LinearPatternFeature, NodeId, Vec3Mm } from '@3da/core';
 import { DEFAULT_VOLUME_TOLERANCE_MM3, KernelError } from '../api/types';
-import type { FeatureRebuildReport, KernelShapeSummary } from '../protocol/types';
+import type { FeatureRebuildReport, KernelShapeSummary, KernelTaggedFace } from '../protocol/types';
 import { hashFeatureInput } from '../rebuild/helpers';
+import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { PATTERN_COMPOUND_WARNING, resolvePatternStepVector } from '../rebuild/patternHelpers';
+import { attachCarriedFacesAndEdges } from './solidFaceAttach';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 function detectCompoundPatternWarning(shape: Shape3D): string | undefined {
@@ -67,7 +69,14 @@ function buildJoinedPattern(
     throw new KernelError('volume-check-failed', 'Pattern produced empty volume.', feature.id);
   }
   const warningMessage = detectCompoundPatternWarning(current);
-  const summary = summarizeShape(session, current, target.featureId);
+  const rawSummary = summarizeShape(session, current, target.featureId);
+  const { summary } = attachCarriedFacesAndEdges({
+    session,
+    shape: current,
+    rawSummary,
+    prevFaces: target.faces,
+    ownerFeatureId: target.featureId ?? feature.id,
+  });
   session.rebuildCache.set(cacheKey, {
     handleId: summary.handleId,
     summary,
@@ -80,20 +89,65 @@ function buildPatternCopies(
   session: SolidSession,
   feature: LinearPatternFeature,
   source: Shape3D,
+  target: KernelShapeSummary,
   step: Vec3Mm,
   cacheKey: string,
+  featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
+  lineage?: Map<NodeId, Set<NodeId>>,
 ): KernelShapeSummary[] {
   const outputs: KernelShapeSummary[] = [];
   for (let i = 1; i < feature.count; i += 1) {
     const copy = source.clone().translate(step.x * i, step.y * i, step.z * i);
-    const summary = summarizeShape(session, copy, `${feature.id}.${String(i)}`);
+    const copyId = `${feature.id}.${String(i)}`;
+    const rawSummary = summarizeShape(session, copy, copyId);
+    const { summary, taggedFaces } = attachCarriedFacesAndEdges({
+      session,
+      shape: copy,
+      rawSummary,
+      prevFaces: target.faces,
+      ownerFeatureId: copyId,
+      deltaMm: { x: step.x * i, y: step.y * i, z: step.z * i },
+    });
     session.rebuildCache.set(`${cacheKey}:copy:${String(i)}`, {
       handleId: summary.handleId,
       summary,
     });
+    if (taggedFaces.length > 0 && featureFaces) featureFaces.set(copyId, taggedFaces);
+    if (lineage) recordFeatureLineage(lineage, copyId, [feature.bodyId]);
     outputs.push(summary);
   }
   return outputs;
+}
+
+function buildPatternReport(
+  feature: LinearPatternFeature,
+  built: KernelShapeSummary[],
+  targetIndex: number,
+  outputs: readonly KernelShapeSummary[],
+  cached: boolean,
+  warningMessage?: string,
+): FeatureRebuildReport {
+  if (feature.result === 'join' && outputs[0]) {
+    built[targetIndex] = outputs[0];
+    return {
+      featureId: feature.id,
+      status: warningMessage ? 'warning' : 'ok',
+      skipped: false,
+      cached,
+      handleId: outputs[0].handleId,
+      volumeMm3: outputs[0].volumeMm3,
+      ...(warningMessage ? { message: warningMessage } : {}),
+    };
+  }
+  built.push(...outputs);
+  return {
+    featureId: feature.id,
+    status: 'ok',
+    skipped: false,
+    cached,
+    handleId: outputs[0]?.handleId ?? null,
+    volumeMm3: outputs.reduce((sum, s) => sum + s.volumeMm3, 0),
+  };
 }
 
 /** Replays a LinearPatternFeature in OCCT, joining copies into `bodyId` or appending `.1..n`. */
@@ -102,6 +156,8 @@ export function applySolidLinearPattern(
   feature: LinearPatternFeature,
   built: KernelShapeSummary[],
   prevHash: string,
+  featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
+  lineage?: Map<NodeId, Set<NodeId>>,
 ): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
   const step = resolvePatternStepVector(feature);
   const targetIndex = built.findIndex(
@@ -114,63 +170,39 @@ export function applySolidLinearPattern(
   const cacheKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}:${target.handleId}`;
   const cached = cachedPatternOutputs(session, feature, cacheKey);
   if (cached !== null) {
-    if (feature.result === 'join' && cached[0]) {
-      built[targetIndex] = cached[0];
-      const warn = session.rebuildCache.get(cacheKey)?.warningMessage;
-      return {
-        cacheKey,
-        report: {
-          featureId: feature.id,
-          status: warn ? 'warning' : 'ok',
-          skipped: false,
-          cached: true,
-          handleId: cached[0].handleId,
-          volumeMm3: cached[0].volumeMm3,
-          ...(warn ? { message: warn } : {}),
-        },
-      };
-    }
-    built.push(...cached);
+    const warn = session.rebuildCache.get(cacheKey)?.warningMessage;
     return {
       cacheKey,
-      report: {
-        featureId: feature.id,
-        status: 'ok',
-        skipped: false,
-        cached: true,
-        handleId: cached[0]?.handleId ?? null,
-        volumeMm3: cached.reduce((sum, s) => sum + s.volumeMm3, 0),
-      },
+      report: buildPatternReport(feature, built, targetIndex, cached, true, warn),
     };
   }
   const source = requireShape(session, target.handleId, 'to linear-pattern');
   if (feature.result === 'join') {
     const out = buildJoinedPattern(session, feature, source, target, step, cacheKey);
-    built[targetIndex] = out.summary;
     return {
       cacheKey,
-      report: {
-        featureId: feature.id,
-        status: out.warningMessage ? 'warning' : 'ok',
-        skipped: false,
-        cached: false,
-        handleId: out.summary.handleId,
-        volumeMm3: out.summary.volumeMm3,
-        ...(out.warningMessage ? { message: out.warningMessage } : {}),
-      },
+      report: buildPatternReport(
+        feature,
+        built,
+        targetIndex,
+        [out.summary],
+        false,
+        out.warningMessage,
+      ),
     };
   }
-  const outputs = buildPatternCopies(session, feature, source, step, cacheKey);
-  built.push(...outputs);
+  const outputs = buildPatternCopies(
+    session,
+    feature,
+    source,
+    target,
+    step,
+    cacheKey,
+    featureFaces,
+    lineage,
+  );
   return {
     cacheKey,
-    report: {
-      featureId: feature.id,
-      status: 'ok',
-      skipped: false,
-      cached: false,
-      handleId: outputs[0]?.handleId ?? null,
-      volumeMm3: outputs.reduce((sum, s) => sum + s.volumeMm3, 0),
-    },
+    report: buildPatternReport(feature, built, targetIndex, outputs, false),
   };
 }

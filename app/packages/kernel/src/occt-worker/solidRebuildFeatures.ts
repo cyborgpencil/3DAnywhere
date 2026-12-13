@@ -1,6 +1,7 @@
 import {
   isIdentityScale,
   isUniformScale,
+  type CutFeature,
   type ExtrudeFeature,
   type FilletFeature,
   type HoleFeature,
@@ -18,6 +19,7 @@ import type {
   KernelTaggedFace,
   RebuildRequest,
 } from '../protocol/types';
+import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { hashFeatureInput } from '../rebuild/helpers';
 import { resolveHoleFaceAndTarget } from '../rebuild/holeHelpers';
 import { inspectShapeEdges, tagExtrudeOrCutFaces } from './solidFaceTags';
@@ -31,8 +33,9 @@ export function replaySolidSplit(
   feature: Extract<RebuildRequest['features'][number], { readonly kind: 'split' }>,
   built: KernelShapeSummary[],
   prevHash: string,
-  featureFaces?: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
+  featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
   profiles?: RebuildRequest['profiles'],
+  lineage?: Map<NodeId, Set<NodeId>>,
 ): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
   const splitProfile =
     feature.tool.kind === 'sketch' ? profiles?.[feature.tool.sketchId] : undefined;
@@ -44,7 +47,9 @@ export function replaySolidSplit(
     splitKey,
     featureFaces,
     profiles,
+    lineage,
   );
+  const firstTagged = outputs[0]?.faces ? extractTaggedFaces(outputs[0].faces) : undefined;
   return {
     cacheKey: splitKey,
     report: {
@@ -54,6 +59,7 @@ export function replaySolidSplit(
       cached,
       handleId: outputs[0]?.handleId ?? null,
       volumeMm3: outputs.reduce((sum, s) => sum + s.volumeMm3, 0),
+      ...(firstTagged && firstTagged.length > 0 ? { taggedFaces: firstTagged } : {}),
     },
   };
 }
@@ -121,6 +127,57 @@ export function rebuildHoleFeature(
       volumeMm3: applied.shape.volumeMm3,
     },
   };
+}
+
+/** Cuts an Extrude Cut tool solid out of its resolved target body and preserves carried face roles. */
+export function applyExtrudeCut(args: {
+  readonly session: SolidSession;
+  readonly feature: CutFeature;
+  readonly profile: KernelProfile2D;
+  readonly extruded: Shape3D;
+  readonly built: readonly KernelShapeSummary[];
+  readonly resolveTargetBody: (
+    targetBodyIds: readonly string[],
+    featureId: string,
+    opLabel: string,
+    built: readonly KernelShapeSummary[],
+    summaries: ReadonlyMap<KernelHandleId, KernelShapeSummary>,
+  ) => KernelShapeSummary;
+  readonly dropFailed: (session: SolidSession, handleId: KernelHandleId) => void;
+}): KernelShapeSummary {
+  const { session, feature, profile, extruded, built, resolveTargetBody, dropFailed } = args;
+  const target = resolveTargetBody(
+    feature.targetBodyIds,
+    feature.id,
+    'Cut',
+    built,
+    session.summaries,
+  );
+  const targetShape = requireShape(session, target.handleId, 'as the cut target');
+  const volumeBefore = measureVolume(targetShape);
+  const cutShape = targetShape.cut(extruded);
+  extruded.delete();
+  const rawSummary = summarizeShape(session, cutShape, feature.id);
+  const check = defaultVolumeSanityCheck({
+    op: 'boolean',
+    booleanOp: 'cut',
+    featureId: feature.id,
+    volumeBeforeMm3: volumeBefore,
+    volumeAfterMm3: rawSummary.volumeMm3,
+  });
+  if (!check.ok) {
+    dropFailed(session, rawSummary.handleId);
+    throw new KernelError('volume-check-failed', check.reason, feature.id);
+  }
+  const cutFaces = tagExtrudeOrCutFaces(cutShape, feature, profile, target.faces);
+  const cutEdges = inspectShapeEdges(cutShape, cutFaces, feature.id);
+  const summary: KernelShapeSummary = {
+    ...rawSummary,
+    faces: cutFaces,
+    edges: cutEdges,
+  };
+  session.summaries.set(summary.handleId, summary);
+  return summary;
 }
 
 /** Joins or intersects an Extrude solid into its resolved target body (Schema 5). */

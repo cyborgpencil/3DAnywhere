@@ -52,11 +52,14 @@ function findReferenceFaceId(
   ref: EdgeRef,
 ): number | undefined {
   if (!faces) return undefined;
+  const colon = ref.roleA.indexOf(':');
+  const srcFeature = colon > 0 ? ref.roleA.slice(0, colon) : ref.featureId;
+  const targetRole = colon > 0 ? ref.roleA.slice(colon + 1) : ref.roleA;
   const exact = faces.find(
-    (f) => f.role === ref.roleA && (f.sourceFeatureId ?? ref.featureId) === ref.featureId,
+    (f) => f.role === targetRole && (f.sourceFeatureId ?? srcFeature) === srcFeature,
   );
   if (exact) return exact.faceId;
-  return faces.find((f) => f.role === ref.roleA)?.faceId;
+  return faces.find((f) => f.role === targetRole)?.faceId;
 }
 
 function addChainIds(

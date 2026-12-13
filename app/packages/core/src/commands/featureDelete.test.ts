@@ -264,4 +264,34 @@ describe('buildDeleteFeatureCommands', () => {
     // Unused import smoke check for removeParametricObjectCommand stays linked
     expect(typeof removeParametricObjectCommand).toBe('function');
   });
+
+  it('finds downstream Move/Hole dependents on dotted LinearPattern copy ids', () => {
+    const { componentId, store } = setupBaseDoc();
+    store.dispatchBatch('Pattern + downstream move on copy', [
+      addFeatureCommand(componentId, makeExtrude('ex-1', 'Extrude 1')),
+      addFeatureCommand(componentId, {
+        id: 'pat-1',
+        kind: 'linear-pattern',
+        name: 'Pattern 1',
+        suppressed: false,
+        bodyId: 'ex-1',
+        direction: { kind: 'base', axis: 'x' },
+        count: 3,
+        distanceMode: 'spacing',
+        distanceMm: 40,
+        result: 'new-bodies',
+      }),
+      addFeatureCommand(componentId, {
+        id: 'mv-copy',
+        kind: 'move',
+        name: 'Move Copy',
+        suppressed: false,
+        targetKind: 'solid',
+        targetIds: ['pat-1.1'],
+        deltaMm: { x: 0, y: 10, z: 0 },
+      }),
+    ]);
+    const deps = findDependentFeatures(store.getDocument(), componentId, ['pat-1']);
+    expect(deps.map((d) => d.id)).toEqual(['mv-copy']);
+  });
 });

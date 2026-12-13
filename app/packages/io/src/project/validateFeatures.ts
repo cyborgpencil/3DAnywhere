@@ -393,8 +393,14 @@ function validateMoveFeature(feature: Record<string, unknown>): void {
   if (feature.rotationDeg !== undefined && !isFiniteVec3Record(feature.rotationDeg)) {
     throw new ImportSafetyError('corrupt', 'Move feature has invalid rotationDeg.');
   }
-  if (feature.scale !== undefined && !isFiniteVec3Record(feature.scale)) {
-    throw new ImportSafetyError('corrupt', 'Move feature has invalid scale.');
+  if (feature.scale !== undefined) {
+    if (!isFiniteVec3Record(feature.scale)) {
+      throw new ImportSafetyError('corrupt', 'Move feature has invalid scale.');
+    }
+    const sc = feature.scale as { x: number; y: number; z: number };
+    if (sc.x <= 0 || sc.y <= 0 || sc.z <= 0) {
+      throw new ImportSafetyError('corrupt', 'Move feature has invalid scale.');
+    }
   }
   if (feature.pivotMm !== undefined && !isFiniteVec3Record(feature.pivotMm)) {
     throw new ImportSafetyError('corrupt', 'Move feature has invalid pivotMm.');

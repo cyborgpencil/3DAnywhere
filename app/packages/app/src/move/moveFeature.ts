@@ -6,11 +6,11 @@ import {
   previewMove,
   sketchPlane,
 } from '../../../features/move/src/index';
-import { applyMoveDelta as applyGizmoMoveDelta } from '../model/moveAdapter';
+import { applyMoveDelta as applyGizmoMoveDelta, applyMoveDeltaResult } from '../model/moveAdapter';
 import type { AppRuntime } from '../runtime';
 import type { MoveDraft } from './useMoveDraft';
 
-export { applyMoveDelta, applyMoveEdit, applyGizmoMoveDelta, previewMove };
+export { applyMoveDelta, applyMoveDeltaResult, applyMoveEdit, applyGizmoMoveDelta, previewMove };
 
 /**
  * Pure document version of `draftToWorldDelta`. Inside an active sketch with locked plane,

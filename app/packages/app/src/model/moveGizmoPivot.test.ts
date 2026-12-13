@@ -4,8 +4,11 @@ import {
   createDocument,
   createDocumentStore,
   createSketchCommand,
+  transformPointTransform,
+  type MoveFeature,
 } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
+import { computeMoveEditBasePivot } from './moveGizmoEditPreview';
 import {
   computeSelectionCenterMm,
   computeSketchMovePivot,
@@ -130,5 +133,49 @@ describe('moveGizmoPivot (B4)', () => {
         [{ kind: 'vertex', handleId: 'hA', vertexId: 1, pointMm: { x: 20, y: 10, z: 0 } }],
       ),
     ).toEqual({ x: 20, y: 10, z: 0 });
+  });
+
+  it('inverts custom-pivot rotation, scale, and delta accurately when reopening a MoveFeature edit', () => {
+    const pivotMm = { x: 0, y: 0, z: 0 };
+    const deltaMm = { x: 15, y: -5, z: 10 };
+    const rotationDeg = { x: 0, y: 0, z: 90 };
+    const scale = { x: 2, y: 2, z: 2 };
+    const origCorners = [
+      { x: 0, y: 0, z: 0 },
+      { x: 20, y: 10, z: 30 },
+    ] as const;
+    const xCorners = origCorners.map((pt) =>
+      transformPointTransform(pt, pivotMm, deltaMm, rotationDeg, scale),
+    );
+    const [c0, c1] = xCorners;
+    if (!c0 || !c1) throw new Error('missing transformed corners');
+    const transformedSolid: WorldSolidMesh = {
+      handleId: 'h1',
+      featureId: 'feat-1',
+      bodyId: 'body-1',
+      mesh: {
+        positionsMm: new Float32Array([c0.x, c0.y, c0.z, c1.x, c1.y, c1.z]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1]),
+        indices: new Uint32Array([0, 1, 0]),
+        triangleCount: 1,
+      },
+    };
+    const feature: MoveFeature = {
+      id: 'mv-edit',
+      kind: 'move',
+      name: 'Transform 1',
+      suppressed: false,
+      targetKind: 'solid',
+      targetIds: ['feat-1'],
+      deltaMm,
+      rotationDeg,
+      scale,
+      pivotMm,
+    };
+    const { handles, basePivotMm } = computeMoveEditBasePivot([transformedSolid], feature);
+    expect(handles).toEqual(['h1']);
+    expect(basePivotMm.x).toBeCloseTo(10, 5);
+    expect(basePivotMm.y).toBeCloseTo(5, 5);
+    expect(basePivotMm.z).toBeCloseTo(15, 5);
   });
 });

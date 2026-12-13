@@ -1,13 +1,16 @@
 import { Compound, measureVolume, type Shape3D } from 'replicad';
-import type { BooleanFeature, BooleanOperation } from '@3da/core';
+import type { BooleanFeature, BooleanOperation, NodeId } from '@3da/core';
 import { DEFAULT_VOLUME_TOLERANCE_MM3, defaultVolumeSanityCheck, KernelError } from '../api/types';
-import type { FeatureRebuildReport, KernelShapeSummary } from '../protocol/types';
+import type { FeatureRebuildReport, KernelShapeSummary, KernelTaggedFace } from '../protocol/types';
 import {
   applyBooleanBuiltMutation,
   hashFeatureInput,
   mapBooleanOp,
   resolveBooleanShapeIndexes,
 } from '../rebuild/helpers';
+import { extractTaggedFaces } from '../rebuild/faceTagging';
+import { recordFeatureLineage } from '../rebuild/holeHelpers';
+import { attachCarriedFacesAndEdges } from './solidFaceAttach';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 function runStepBoolean(
@@ -68,9 +71,9 @@ function executeBooleanShapes(
     throw error;
   }
 
-  let summary: KernelShapeSummary;
+  let rawSummary: KernelShapeSummary;
   try {
-    summary = summarizeShape(session, current, target.featureId);
+    rawSummary = summarizeShape(session, current, target.featureId);
   } catch (error) {
     // Bodies with nothing in common give an empty shape that cannot be measured.
     if (ownsCurrent) current.delete();
@@ -89,20 +92,28 @@ function executeBooleanShapes(
     booleanOp: mapBooleanOp(feature.operation),
     featureId: feature.id,
     volumeBeforeMm3: volumeBefore,
-    volumeAfterMm3: summary.volumeMm3,
+    volumeAfterMm3: rawSummary.volumeMm3,
   });
   if (!check.ok) {
-    dropFailedBooleanShape(session, summary.handleId);
+    dropFailedBooleanShape(session, rawSummary.handleId);
     throw new KernelError('volume-check-failed', check.reason, feature.id);
   }
-  if (feature.operation === 'subtract' && summary.volumeMm3 <= DEFAULT_VOLUME_TOLERANCE_MM3) {
-    dropFailedBooleanShape(session, summary.handleId);
+  if (feature.operation === 'subtract' && rawSummary.volumeMm3 <= DEFAULT_VOLUME_TOLERANCE_MM3) {
+    dropFailedBooleanShape(session, rawSummary.handleId);
     throw new KernelError(
       'volume-check-failed',
       'Subtract removed the entire target body.',
       feature.id,
     );
   }
+  const candidateFaces = [...(target.faces ?? []), ...tools.flatMap((tool) => tool.faces ?? [])];
+  const { summary } = attachCarriedFacesAndEdges({
+    session,
+    shape: current,
+    rawSummary,
+    candidateFaces,
+    ownerFeatureId: target.featureId ?? feature.id,
+  });
   const warningMessage = detectCompoundWarning(feature.operation, current);
   return { summary, warningMessage };
 }
@@ -113,6 +124,8 @@ export function applySolidBoolean(
   feature: BooleanFeature,
   built: KernelShapeSummary[],
   prevHash: string,
+  featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
+  lineage?: Map<NodeId, Set<NodeId>>,
 ): { readonly report: FeatureRebuildReport; readonly nextHash: string } {
   const { targetIndex, toolIndexes } = resolveBooleanShapeIndexes(feature, built);
   const target = built[targetIndex];
@@ -142,6 +155,24 @@ export function applySolidBoolean(
     });
   }
   applyBooleanBuiltMutation(built, targetIndex, toolIndexes, builtOut.summary, feature.keepTools);
+  const taggedFaces = extractTaggedFaces(builtOut.summary.faces);
+  if (taggedFaces && taggedFaces.length > 0 && featureFaces) {
+    featureFaces.set(feature.id, taggedFaces);
+    if (builtOut.summary.featureId) {
+      featureFaces.set(builtOut.summary.featureId, taggedFaces);
+    }
+  }
+  if (lineage) {
+    const parents = [feature.targetBodyId, ...feature.toolBodyIds];
+    recordFeatureLineage(lineage, feature.id, parents);
+    if (builtOut.summary.featureId) {
+      const targetSet =
+        lineage.get(builtOut.summary.featureId) ?? new Set<NodeId>([builtOut.summary.featureId]);
+      targetSet.add(feature.id);
+      for (const p of parents) targetSet.add(p);
+      lineage.set(builtOut.summary.featureId, targetSet);
+    }
+  }
   return {
     nextHash: cacheKey,
     report: {
@@ -151,6 +182,7 @@ export function applySolidBoolean(
       cached: cached !== undefined,
       handleId: builtOut.summary.handleId,
       volumeMm3: builtOut.summary.volumeMm3,
+      ...(taggedFaces && taggedFaces.length > 0 ? { taggedFaces } : {}),
       ...(builtOut.warningMessage ? { message: builtOut.warningMessage } : {}),
     },
   };

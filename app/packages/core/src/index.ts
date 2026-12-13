@@ -395,6 +395,7 @@ export {
   isIdentityScale,
   isUniformScale,
   isZeroVec3Deg,
+  inverseTransformPointTransform,
   rotateVec3EulerDeg,
   transformPointEulerDeg,
   transformPointTransform,
