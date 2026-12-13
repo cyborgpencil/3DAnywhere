@@ -136,4 +136,62 @@ describe('MovePanel separated Transform modes, help & live units', () => {
     expect(byTestId(el, 'transform-empty-note')).not.toBeNull();
     expect(byTestId(el, 'transform-target-pill')?.textContent).toBe('No selection');
   });
+
+  it('renders Origin row with Selection center default, Pick Origin toggle, Reset, unit sync & help', () => {
+    const onTogglePickOrigin = vi.fn();
+    const onResetOrigin = vi.fn();
+    const { host: el, rerender } = renderPanel({
+      mode: 'rotate',
+      onTogglePickOrigin,
+      onResetOrigin,
+      customOrigin: null,
+      pickOriginActive: false,
+    });
+
+    expect(byTestId(el, 'transform-origin-value')?.textContent).toBe('Selection center');
+    const resetBtn = byTestId(el, 'transform-origin-reset') as HTMLButtonElement | null;
+    expect(resetBtn?.disabled).toBe(true);
+    expect(byTestId(el, 'transform-origin-hint')).toBeNull();
+
+    const pickBtn = byTestId(el, 'transform-origin-pick');
+    act(() => {
+      pickBtn?.click();
+    });
+    expect(onTogglePickOrigin).toHaveBeenCalledTimes(1);
+
+    rerender({ pickOriginActive: true });
+    expect(byTestId(el, 'transform-origin-pick')?.getAttribute('aria-pressed')).toBe('true');
+    expect(byTestId(el, 'transform-origin-hint')).not.toBeNull();
+
+    rerender({
+      pickOriginActive: false,
+      customOrigin: { pointMm: { x: 25.4, y: 0, z: 0 }, label: 'Corner' },
+      displayUnit: 'mm',
+    });
+    expect(byTestId(el, 'transform-origin-value')?.textContent).toContain(
+      'Corner · 25.40, 0.00, 0.00 mm',
+    );
+    expect((byTestId(el, 'transform-origin-reset') as HTMLButtonElement | null)?.disabled).toBe(
+      false,
+    );
+
+    rerender({
+      pickOriginActive: false,
+      customOrigin: { pointMm: { x: 25.4, y: 0, z: 0 }, label: 'Corner' },
+      displayUnit: 'in',
+    });
+    expect(byTestId(el, 'transform-origin-value')?.textContent).toContain(
+      'Corner · 1.000, 0.000, 0.000 in',
+    );
+
+    act(() => {
+      byTestId(el, 'transform-origin-reset')?.click();
+    });
+    expect(onResetOrigin).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      byTestId(el, 'transform-help-origin')?.click();
+    });
+    expect(byTestId(el, 'opt-help-popover')).not.toBeNull();
+  });
 });

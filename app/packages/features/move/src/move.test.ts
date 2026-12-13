@@ -712,4 +712,38 @@ describe('applyMoveEdit reopens and updates existing Move features in place', ()
     expect(store.undo()).toBe('document');
     expect(store.getDocument()).toEqual(before);
   });
+
+  it('persists, updates, clears, and signature-tracks custom pivotMm on MoveFeature', () => {
+    const { store, env, xyId } = seed();
+    addRect(store, 'sk', xyId, 'Sketch 1');
+    addExtrude(store, 'sk', 'ex-1');
+
+    const cornerPivot = { x: 0, y: 0, z: 0 };
+    const applied = applyMoveDelta(sel({ solids: ['ex-1'] }), { x: 0, y: 0, z: 0 }, env, {
+      rotationDeg: { x: 0, y: 0, z: 90 },
+      pivotMm: cornerPivot,
+    });
+    expect(applied.ok).toBe(true);
+    const mv = moveRows(store.getDocument())[0];
+    expect(mv?.pivotMm).toEqual(cornerPivot);
+
+    const sig1 = rebuildSignature(store.getDocument());
+    expect(
+      applyMoveEdit(mv?.id ?? '', { x: 0, y: 0, z: 0 }, env, {
+        rotationDeg: { x: 0, y: 0, z: 90 },
+        pivotMm: { x: 15, y: 10, z: 0 },
+      }).ok,
+    ).toBe(true);
+    expect(moveRows(store.getDocument())[0]?.pivotMm).toEqual({ x: 15, y: 10, z: 0 });
+    const sig2 = rebuildSignature(store.getDocument());
+    expect(sig2).not.toBe(sig1);
+
+    expect(
+      applyMoveEdit(mv?.id ?? '', { x: 0, y: 0, z: 0 }, env, {
+        rotationDeg: { x: 0, y: 0, z: 90 },
+        pivotMm: null,
+      }).ok,
+    ).toBe(true);
+    expect(moveRows(store.getDocument())[0]?.pivotMm).toBeUndefined();
+  });
 });

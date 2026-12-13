@@ -9,12 +9,20 @@ import type {
 } from '@3da/render';
 import { NO_MODS, ZERO_DELTA, ZERO_ROT, type DragOrigin } from './moveGizmoHooks';
 
+export type CustomOriginPoint = {
+  readonly pointMm: Vec3Mm;
+  readonly label: string;
+};
+
 export function useMoveTransientRefs() {
   const deltaRef = useRef<Vec3Mm>(ZERO_DELTA);
   const rotationRef = useRef<Vec3>(ZERO_ROT);
   const scaleRef = useRef<Vec3>(IDENTITY_SCALE);
   const uniformScaleRef = useRef(true);
   const modeRef = useRef<GizmoMode>('move');
+  const customOriginRef = useRef<CustomOriginPoint | null>(null);
+  const pickOriginActiveRef = useRef(false);
+  const defaultPivotRef = useRef<Vec3Mm | null>(null);
   const typedBufferRef = useRef<string | null>(null);
   const dragRef = useRef<DragOrigin | null>(null);
   const applyingRef = useRef(false);
@@ -26,6 +34,9 @@ export function useMoveTransientRefs() {
     scaleRef,
     uniformScaleRef,
     modeRef,
+    customOriginRef,
+    pickOriginActiveRef,
+    defaultPivotRef,
     typedBufferRef,
     dragRef,
     applyingRef,
@@ -119,6 +130,48 @@ function useMoveTransformStates(refs: ReturnType<typeof useMoveTransientRefs>) {
   };
 }
 
+function useMoveOriginState(refs: ReturnType<typeof useMoveTransientRefs>) {
+  const [defaultPivotMm, setDefaultPivotMmState] = useState<Vec3Mm | null>(null);
+  const [customOrigin, setCustomOriginState] = useState<CustomOriginPoint | null>(null);
+  const [pickOriginActive, setPickOriginActiveState] = useState(false);
+  const setDefaultPivotSync = useCallback(
+    (next: Vec3Mm | null) => {
+      refs.defaultPivotRef.current = next;
+      setDefaultPivotMmState(next);
+    },
+    [refs.defaultPivotRef],
+  );
+  const setCustomOriginSync = useCallback(
+    (next: CustomOriginPoint | null) => {
+      refs.customOriginRef.current = next;
+      setCustomOriginState(next);
+    },
+    [refs.customOriginRef],
+  );
+  const setPickOriginActiveSync = useCallback(
+    (next: boolean) => {
+      refs.pickOriginActiveRef.current = next;
+      setPickOriginActiveState(next);
+    },
+    [refs.pickOriginActiveRef],
+  );
+  const resetOriginOnClose = useCallback(() => {
+    refs.customOriginRef.current = null;
+    refs.defaultPivotRef.current = null;
+    setCustomOriginState(null);
+    setDefaultPivotMmState(null);
+  }, [refs.customOriginRef, refs.defaultPivotRef]);
+  return {
+    defaultPivotMm,
+    setDefaultPivotSync,
+    customOrigin,
+    setCustomOriginSync,
+    pickOriginActive,
+    setPickOriginActiveSync,
+    resetOriginOnClose,
+  };
+}
+
 /** Manages transient state, refs, and resets for a 3D Transform gizmo session. */
 export function useMoveSessionState() {
   const [open, setOpen] = useState(false);
@@ -131,11 +184,13 @@ export function useMoveSessionState() {
   const { resetUi, ...handleUi } = useMoveHandleUiState();
   const refs = useMoveTransientRefs();
   const tx = useMoveTransformStates(refs);
+  const orig = useMoveOriginState(refs);
   const setMode = useCallback(
     (next: GizmoMode) => {
       refs.modeRef.current = next;
       refs.dragRef.current = null;
       refs.typedBufferRef.current = null;
+      orig.setPickOriginActiveSync(false);
       handleUi.setHoveredHandle(null);
       handleUi.setActiveHandle(null);
       handleUi.setLastActiveHandle(null);
@@ -143,12 +198,13 @@ export function useMoveSessionState() {
       handleUi.setModifiers(NO_MODS);
       setModeState(next);
     },
-    [handleUi, refs.dragRef, refs.modeRef, refs.typedBufferRef],
+    [handleUi, orig, refs.dragRef, refs.modeRef, refs.typedBufferRef],
   );
   const resetTransient = useCallback(() => {
     refs.dragRef.current = null;
     refs.applyingRef.current = false;
     refs.typedBufferRef.current = null;
+    orig.setPickOriginActiveSync(false);
     refs.deltaRef.current = ZERO_DELTA;
     refs.rotationRef.current = ZERO_ROT;
     refs.scaleRef.current = IDENTITY_SCALE;
@@ -156,17 +212,18 @@ export function useMoveSessionState() {
     tx.setRotationDeg(ZERO_ROT);
     tx.setScale(IDENTITY_SCALE);
     resetUi();
-  }, [refs, resetUi, tx]);
+  }, [orig, refs, resetUi, tx]);
   const closeSession = useCallback(() => {
     resetTransient();
     editingFeatureRef.current = null;
     refs.targetFeatureIdsRef.current = [];
+    orig.resetOriginOnClose();
     setEditingFeature(null);
     setPriorMeshes([]);
     setOpen(false);
     setPivotMm(null);
     setTargetHandleIds([]);
-  }, [refs.targetFeatureIdsRef, resetTransient]);
+  }, [orig, refs.targetFeatureIdsRef, resetTransient]);
   return {
     open,
     setOpen,
@@ -179,6 +236,12 @@ export function useMoveSessionState() {
     setPriorMeshes,
     pivotMm,
     setPivotMm,
+    defaultPivotMm: orig.defaultPivotMm,
+    setDefaultPivotSync: orig.setDefaultPivotSync,
+    customOrigin: orig.customOrigin,
+    setCustomOriginSync: orig.setCustomOriginSync,
+    pickOriginActive: orig.pickOriginActive,
+    setPickOriginActiveSync: orig.setPickOriginActiveSync,
     targetHandleIds,
     setTargetHandleIds,
     ...tx,

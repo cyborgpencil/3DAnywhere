@@ -7,7 +7,7 @@ import {
   type Vec3Mm,
 } from '@3da/core';
 import { WORLD_VIEW_FOV_DEG } from '../camera/constants';
-import type { ModelSelectionRef, WorldSolidMesh } from '../scene/worldSolids';
+export { computeSelectionPivot } from './moveGizmoPivotMath';
 
 export type GizmoMode = 'move' | 'rotate' | 'scale';
 export type GizmoAxis = 'x' | 'y' | 'z';
@@ -66,6 +66,7 @@ export type GizmoScreenLayout = {
 export type MoveGizmoRenderState = {
   readonly mode?: GizmoMode | undefined;
   readonly pivotMm: Vec3Mm;
+  readonly customOrigin?: boolean | undefined;
   readonly deltaMm: Vec3Mm;
   readonly rotationDeg?: Vec3 | undefined;
   readonly scale?: Vec3 | undefined;
@@ -81,6 +82,7 @@ export const GIZMO_COLORS = {
   y: 0x57ab5a,
   z: 0x539bf5,
   highlight: 0xffd166,
+  customOrigin: 0xffb703,
   center: 0xe9ecef,
   centerStroke: 0x1b1e21,
   ghost: 0x2ec4c6,
@@ -157,39 +159,6 @@ export function computeGizmoWorldLength(
   const halfFovRad = (WORLD_VIEW_FOV_DEG * Math.PI) / 360;
   const worldHeight = (2 * depth * Math.tan(halfFovRad)) / zoom;
   return (worldHeight / Math.max(viewport.height, 1)) * screenLengthPx;
-}
-
-/** World AABB center of the selected solids, or null if no selected solid has vertices. */
-export function computeSelectionPivot(
-  solids: readonly WorldSolidMesh[],
-  selected: readonly ModelSelectionRef[],
-): Vec3Mm | null {
-  const handleIds = new Set(selected.map((s) => s.handleId));
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  let count = 0;
-  for (const solid of solids) {
-    if (!handleIds.has(solid.handleId)) continue;
-    const pos = solid.mesh.positionsMm;
-    for (let i = 0; i + 2 < pos.length; i += 3) {
-      const x = pos[i] ?? 0;
-      const y = pos[i + 1] ?? 0;
-      const z = pos[i + 2] ?? 0;
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (z < minZ) minZ = z;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
-      if (z > maxZ) maxZ = z;
-      count += 1;
-    }
-  }
-  if (count === 0) return null;
-  return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, z: (minZ + maxZ) / 2 };
 }
 
 /** Closest parameter t along `axisOrigin + t * axisDir` to `ray`, or null if nearly parallel. */

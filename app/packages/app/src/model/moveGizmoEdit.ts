@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import {
   IDENTITY_SCALE,
   getComponentNode,
@@ -6,9 +5,7 @@ import {
   isUniformScale,
   isZeroVec3Deg,
   setActiveSketchCommand,
-  type Feature,
   type MoveFeature,
-  type NodeId,
   type ProjectDocument,
   type Vec3,
   type Vec3Mm,
@@ -28,7 +25,15 @@ import {
 } from '../move/moveFeatureLoader';
 import type { AppRuntime } from '../runtime';
 import { loadWorldView } from '../world/worldViewLoader';
-import { computeSolidsAabbCenter } from './moveGizmoPivot';
+import { computeSelectionCenterMm, computeSolidsAabbCenter } from './moveGizmoPivot';
+import type { CustomOriginPoint } from './useMoveSessionState';
+export {
+  buildMovePreviewFeatureList,
+  computeMoveEditBasePivot,
+  moveValuesDiffer,
+  useMoveEditPreview,
+} from './moveGizmoEditPreview';
+import { computeMoveEditBasePivot } from './moveGizmoEditPreview';
 import {
   MOVE_RX_KEY,
   MOVE_RY_KEY,
@@ -78,6 +83,8 @@ export type GizmoLifecycleState = {
   readonly deltaRef: { current: Vec3Mm };
   readonly rotationRef: { current: Vec3 };
   readonly scaleRef: { current: Vec3 };
+  readonly customOriginRef: { current: CustomOriginPoint | null };
+  readonly defaultPivotRef: { current: Vec3Mm | null };
   readonly applyingRef: { current: boolean };
   readonly editingFeatureRef: { current: MoveFeature | null };
   readonly pendingReselectRef: { current: readonly string[] | null };
@@ -86,6 +93,9 @@ export type GizmoLifecycleState = {
   readonly setEditingFeature: (f: MoveFeature | null) => void;
   readonly setPriorMeshes: (m: readonly WorldSolidMesh[]) => void;
   readonly setPivotMm: (p: Vec3Mm | null) => void;
+  readonly setDefaultPivotSync: (p: Vec3Mm | null) => void;
+  readonly setCustomOriginSync: (o: CustomOriginPoint | null) => void;
+  readonly setPickOriginActiveSync: (v: boolean) => void;
   readonly setTargetHandleIds: (h: readonly string[]) => void;
   readonly setDeltaSync: (d: Vec3Mm) => void;
   readonly setRotationSync: (r: Vec3) => void;
@@ -112,7 +122,10 @@ export function executeOpenMove(
             .filter((id) => deps.solids.some((s) => s.handleId === id)),
         ),
       );
-  const resolvedPivot = pivot ?? computeSolidsAabbCenter(deps.solids, handles);
+  const resolvedPivot =
+    pivot ??
+    computeSelectionCenterMm(deps.solids, deps.selectedSolids) ??
+    computeSolidsAabbCenter(deps.solids, handles);
   if (deps.doc.activeSketchId !== null || resolvedPivot === null || handles.length === 0) {
     deps.showToast('Select a solid to move', 'warn');
     return;
@@ -124,6 +137,9 @@ export function executeOpenMove(
   st.editingFeatureRef.current = null;
   st.setEditingFeature(null);
   st.setPriorMeshes([]);
+  st.setCustomOriginSync(null);
+  st.setPickOriginActiveSync(false);
+  st.setDefaultPivotSync(resolvedPivot);
   st.setPivotMm(resolvedPivot);
   st.setTargetHandleIds(handles);
   st.targetFeatureIdsRef.current = handles
@@ -165,7 +181,16 @@ export function executeOpenEditMove(
   st.editingFeatureRef.current = feature;
   st.setEditingFeature(feature);
   st.setPriorMeshes(prior);
-  st.setPivotMm(basePivotMm);
+  st.setDefaultPivotSync(basePivotMm);
+  if (feature.pivotMm) {
+    const customPivot = { ...feature.pivotMm };
+    st.setCustomOriginSync({ pointMm: customPivot, label: 'Custom origin' });
+    st.setPivotMm(customPivot);
+  } else {
+    st.setCustomOriginSync(null);
+    st.setPivotMm(basePivotMm);
+  }
+  st.setPickOriginActiveSync(false);
   st.setTargetHandleIds(handles);
   st.targetFeatureIdsRef.current = [...feature.targetIds];
   st.setDeltaSync({ ...feature.deltaMm });
@@ -191,18 +216,21 @@ function commitGizmoMove(
   delta: Vec3Mm,
   rotation: Vec3,
   scale: Vec3,
+  commitPivotMm: Vec3Mm | null,
 ): void {
   const editing = st.editingFeatureRef.current;
   if (editing !== null) {
+    const customPivot = st.customOriginRef.current?.pointMm ?? null;
     const opts = {
       ...(isZeroVec3Deg(rotation) ? {} : { rotationDeg: rotation }),
       ...(isIdentityScale(scale) ? {} : { scale }),
+      pivotMm: customPivot,
     };
     const res = mod.applyMoveEdit(
       editing.id,
       delta,
       { store: deps.runtime.store, solver: deps.runtime.solver, nextId: deps.runtime.nextId },
-      Object.keys(opts).length > 0 ? opts : undefined,
+      opts,
     );
     if (!res.ok) {
       deps.showToast(res.message, 'warn');
@@ -224,10 +252,23 @@ function commitGizmoMove(
     delta,
     rotation,
     scale,
+    commitPivotMm,
   );
   if (moved && featureIds.length > 0) st.pendingReselectRef.current = featureIds;
   st.closeSession();
   if (moved) deps.showToast('Transform applied');
+}
+
+export function resolveCommitPivotMm(args: {
+  readonly customPivotMm: Vec3Mm | null;
+  readonly defaultPivotMm: Vec3Mm | null;
+  readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly targetHandleIds: readonly string[];
+}): Vec3Mm | null {
+  if (args.customPivotMm) return args.customPivotMm;
+  const multiOrSubElement =
+    args.targetHandleIds.length > 1 || args.selectedSolids.some((s) => s.kind !== 'body');
+  return multiOrSubElement ? args.defaultPivotMm : null;
 }
 
 export function executeApplyMove(deps: GizmoLifecycleDeps, st: GizmoLifecycleState): void {
@@ -244,9 +285,26 @@ export function executeApplyMove(deps: GizmoLifecycleDeps, st: GizmoLifecycleSta
   const delta = st.deltaRef.current;
   const rotation = st.rotationRef.current;
   const scale = st.scaleRef.current;
+  const commitPivotMm = resolveCommitPivotMm({
+    customPivotMm: st.customOriginRef.current?.pointMm ?? null,
+    defaultPivotMm: st.defaultPivotRef.current,
+    selectedSolids: deps.selectedSolids,
+    targetHandleIds: handles,
+  });
   const loaded = getLoadedMoveFeature();
   if (loaded) {
-    commitGizmoMove(loaded, deps, st, featureIds, targetRefs, solids, delta, rotation, scale);
+    commitGizmoMove(
+      loaded,
+      deps,
+      st,
+      featureIds,
+      targetRefs,
+      solids,
+      delta,
+      rotation,
+      scale,
+      commitPivotMm,
+    );
     return;
   }
   if (st.applyingRef.current) return;
@@ -254,81 +312,23 @@ export function executeApplyMove(deps: GizmoLifecycleDeps, st: GizmoLifecycleSta
   void loadMoveFeature().then(
     (mod) => {
       st.applyingRef.current = false;
-      commitGizmoMove(mod, deps, st, featureIds, targetRefs, solids, delta, rotation, scale);
+      commitGizmoMove(
+        mod,
+        deps,
+        st,
+        featureIds,
+        targetRefs,
+        solids,
+        delta,
+        rotation,
+        scale,
+        commitPivotMm,
+      );
     },
     () => {
       st.applyingRef.current = false;
       deps.showToast('Transform tool could not be loaded', 'warn');
     },
-  );
-}
-
-/** Replaces the edited MoveFeature's delta/rotation/scale in the feature list for live preview rebuild. */
-export function buildMovePreviewFeatureList(
-  features: readonly Feature[],
-  editId: NodeId,
-  deltaMm: Vec3Mm,
-  rotationDeg: Vec3,
-  scale: Vec3 = IDENTITY_SCALE,
-): Feature[] {
-  const hasRot = !isZeroVec3Deg(rotationDeg);
-  const hasScale = !isIdentityScale(scale);
-  return features.map((f) => {
-    if (f.id !== editId || f.kind !== 'move') return f;
-    const { id, kind, name, suppressed, targetKind, targetIds, sketchId } = f;
-    return {
-      id,
-      kind,
-      name,
-      suppressed,
-      targetKind,
-      targetIds,
-      ...(sketchId ? { sketchId } : {}),
-      deltaMm: { ...deltaMm },
-      ...(hasRot ? { rotationDeg: { ...rotationDeg } } : {}),
-      ...(hasScale ? { scale: { ...scale } } : {}),
-    };
-  });
-}
-
-/** Computes the target solid handles and pre-move pivot for reopening an existing solid MoveFeature. */
-export function computeMoveEditBasePivot(
-  solids: readonly WorldSolidMesh[],
-  feature: MoveFeature,
-): { readonly handles: string[]; readonly basePivotMm: Vec3Mm } {
-  const handles = solids
-    .filter((s) => s.featureId !== null && feature.targetIds.includes(s.featureId))
-    .map((s) => s.handleId);
-  const afterPivot = computeSolidsAabbCenter(solids, handles) ?? { x: 0, y: 0, z: 0 };
-  return {
-    handles,
-    basePivotMm: {
-      x: afterPivot.x - feature.deltaMm.x,
-      y: afterPivot.y - feature.deltaMm.y,
-      z: afterPivot.z - feature.deltaMm.z,
-    },
-  };
-}
-
-/** True when the edited delta, rotation, or scale differs from the stored MoveFeature values. */
-export function moveValuesDiffer(
-  deltaMm: Vec3Mm,
-  rotationDeg: Vec3,
-  origDelta: Vec3Mm,
-  origRot: Vec3,
-  scale: Vec3 = IDENTITY_SCALE,
-  origScale: Vec3 = IDENTITY_SCALE,
-): boolean {
-  return (
-    Math.abs(deltaMm.x - origDelta.x) > 1e-6 ||
-    Math.abs(deltaMm.y - origDelta.y) > 1e-6 ||
-    Math.abs(deltaMm.z - origDelta.z) > 1e-6 ||
-    Math.abs(rotationDeg.x - origRot.x) > 1e-6 ||
-    Math.abs(rotationDeg.y - origRot.y) > 1e-6 ||
-    Math.abs(rotationDeg.z - origRot.z) > 1e-6 ||
-    Math.abs(scale.x - origScale.x) > 1e-6 ||
-    Math.abs(scale.y - origScale.y) > 1e-6 ||
-    Math.abs(scale.z - origScale.z) > 1e-6
   );
 }
 
@@ -381,86 +381,4 @@ export function moveFeatureTargetLabel(doc: ProjectDocument, feature: MoveFeatur
   if (names.length === 1 && first) return first;
   if (names.length > 1) return `${String(names.length)} solids`;
   return '';
-}
-
-function clearEditPreview(
-  runtime: AppRuntime,
-  activeRef: { current: boolean },
-  clearStore: boolean,
-): void {
-  if (activeRef.current) {
-    activeRef.current = false;
-    runtime.model.rebuild.clearPreview();
-  }
-  if (clearStore) runtime.model.externalToolPreview.set(null);
-}
-
-/** Drives live kernel rebuild preview + prior-pose ghost while editing a committed solid MoveFeature. */
-export function useMoveEditPreview(args: {
-  readonly runtime: AppRuntime;
-  readonly doc: ProjectDocument;
-  readonly open: boolean;
-  readonly editingFeatureId: NodeId | null;
-  readonly origDeltaMm: Vec3Mm;
-  readonly origRotationDeg: Vec3;
-  readonly origScale?: Vec3 | undefined;
-  readonly deltaMm: Vec3Mm;
-  readonly rotationDeg: Vec3;
-  readonly scale?: Vec3 | undefined;
-  readonly priorMeshes: readonly WorldSolidMesh[];
-}): void {
-  const {
-    runtime,
-    doc,
-    open,
-    editingFeatureId,
-    origDeltaMm,
-    origRotationDeg,
-    origScale,
-    deltaMm,
-    rotationDeg,
-    scale,
-    priorMeshes,
-  } = args;
-  const activeRef = useRef(false);
-  const changed =
-    open &&
-    editingFeatureId !== null &&
-    moveValuesDiffer(
-      deltaMm,
-      rotationDeg,
-      origDeltaMm,
-      origRotationDeg,
-      scale ?? IDENTITY_SCALE,
-      origScale ?? IDENTITY_SCALE,
-    );
-
-  useEffect(() => {
-    const store = runtime.model.externalToolPreview;
-    if (!open || editingFeatureId === null || !changed) {
-      clearEditPreview(runtime, activeRef, true);
-      return;
-    }
-    const comp = getComponentNode(doc, doc.activeComponentId);
-    const features = comp?.features ?? [];
-    activeRef.current = true;
-    store.set({
-      editingFeatureId,
-      tone: 'add',
-      meshes: priorMeshes,
-    });
-    void runtime.model.rebuild
-      .preview(
-        buildMovePreviewFeatureList(features, editingFeatureId, deltaMm, rotationDeg, scale),
-        'preview',
-      )
-      .catch(() => undefined);
-  }, [changed, deltaMm, doc, editingFeatureId, open, priorMeshes, rotationDeg, runtime, scale]);
-
-  useEffect(
-    () => () => {
-      clearEditPreview(runtime, activeRef, true);
-    },
-    [runtime],
-  );
 }

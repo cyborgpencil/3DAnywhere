@@ -92,9 +92,10 @@ export function usePartMeasureForController(deps: {
     Boolean(patternOpen) ||
     modelUi.holeOpen ||
     modelUi.fillet.draft !== null;
+  const cancelPartMeasure = partMeasure.cancel;
   useEffect(() => {
-    if (anyDialogOpen) partMeasure.cancel();
-  }, [anyDialogOpen, partMeasure]);
+    if (anyDialogOpen) cancelPartMeasure();
+  }, [anyDialogOpen, cancelPartMeasure]);
   return partMeasure;
 }
 

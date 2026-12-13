@@ -17,6 +17,7 @@ export {
   pickGizmoHandle,
   pickGhostLines,
   pickSolidElement,
+  pickTransformOriginPoint,
   pickWorldSolid,
   pickWorldSolidStack,
   projectRayOntoAxis,

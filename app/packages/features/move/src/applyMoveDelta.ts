@@ -56,7 +56,16 @@ function plansFor(
 ) {
   const plans: MovePlan[] = [];
   if (selection.solids.length > 0) {
-    plans.push(planSolidMove(doc, selection.solids, delta, options?.rotationDeg, options?.scale));
+    plans.push(
+      planSolidMove(
+        doc,
+        selection.solids,
+        delta,
+        options?.rotationDeg,
+        options?.scale,
+        options?.pivotMm,
+      ),
+    );
   }
   if (selection.sketches.length > 0) {
     plans.push(planSketchMove(doc, selection.sketches, delta, env.nextId, options));
@@ -98,6 +107,7 @@ function featureFor(step: MoveStep, number: number, id: NodeId): MoveFeature {
     deltaMm: step.deltaMm,
     ...(step.rotationDeg ? { rotationDeg: step.rotationDeg } : {}),
     ...(step.scale ? { scale: step.scale } : {}),
+    ...(step.pivotMm ? { pivotMm: step.pivotMm } : {}),
   };
 }
 

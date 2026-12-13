@@ -43,6 +43,10 @@ export type MoveGizmoOverlayProps = {
   readonly mode?: 'move' | 'rotate' | 'scale' | undefined;
   readonly hoveredHandle: string | null;
   readonly activeHandle: string | null;
+  readonly customOrigin?: boolean | undefined;
+  readonly pickOriginActive?: boolean | undefined;
+  readonly pivotMm?:
+    { readonly x: number; readonly y: number; readonly z: number } | null | undefined;
   readonly labels: readonly MoveAxisLabelOverlay[];
   readonly readout: MoveReadoutOverlay | null;
   readonly anchors?: MoveGizmoHandleAnchors | null | undefined;
@@ -153,6 +157,7 @@ export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | n
   useMoveGizmoNativePointer({
     layerRef,
     active: props.active,
+    pickOriginActive: props.pickOriginActive,
     activeHandle: props.activeHandle,
     onHoverPointer: props.onHoverPointer,
     onHoverEnd: props.onHoverEnd,
@@ -164,8 +169,9 @@ export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | n
   });
 
   if (!props.active) return null;
-  const cursorClass =
-    props.activeHandle !== null
+  const cursorClass = props.pickOriginActive
+    ? ' move-gizmo-layer--pick-origin'
+    : props.activeHandle !== null
       ? ' move-gizmo-layer--grabbing'
       : props.hoveredHandle !== null
         ? ' move-gizmo-layer--grab'
@@ -179,6 +185,11 @@ export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | n
       data-gizmo-mode={mode}
       data-gizmo-hovered={props.hoveredHandle ?? ''}
       data-gizmo-dragging={props.activeHandle ?? ''}
+      data-origin-custom={props.customOrigin ? 'true' : 'false'}
+      data-origin-pick-active={props.pickOriginActive ? 'true' : 'false'}
+      data-pivot-x={props.pivotMm ? String(props.pivotMm.x) : ''}
+      data-pivot-y={props.pivotMm ? String(props.pivotMm.y) : ''}
+      data-pivot-z={props.pivotMm ? String(props.pivotMm.z) : ''}
       {...buildAnchorDataAttrs(mode, props.anchors, props.deltaMm, props.rotationDeg, props.scale)}
     >
       {props.labels.map((label) =>

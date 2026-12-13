@@ -197,7 +197,7 @@ export function applyExtrudeCombine(args: {
   return summary;
 }
 
-/** Clones `shape`, applies optional uniform scale + XYZ Euler rotation around `box` center, then translates. */
+/** Clones `shape`, applies optional uniform scale + XYZ Euler rotation around `customPivotMm` or `box` center, then translates. */
 export function transformMovedShape(
   shape: Shape3D,
   box: { readonly min: Vec3Mm; readonly max: Vec3Mm },
@@ -205,12 +205,15 @@ export function transformMovedShape(
   rotationDeg?: Vec3,
   scaleFactor?: Vec3,
   featureId?: NodeId,
+  customPivotMm?: Vec3Mm,
 ): { readonly moved: Shape3D; readonly pivotMm: Vec3Mm } {
-  const pivotMm: Vec3Mm = {
-    x: (box.min.x + box.max.x) / 2,
-    y: (box.min.y + box.max.y) / 2,
-    z: (box.min.z + box.max.z) / 2,
-  };
+  const pivotMm: Vec3Mm = customPivotMm
+    ? { ...customPivotMm }
+    : {
+        x: (box.min.x + box.max.x) / 2,
+        y: (box.min.y + box.max.y) / 2,
+        z: (box.min.z + box.max.z) / 2,
+      };
   let moved = shape.clone();
   const c: [number, number, number] = [pivotMm.x, pivotMm.y, pivotMm.z];
   if (scaleFactor && !isIdentityScale(scaleFactor)) {

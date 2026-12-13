@@ -200,14 +200,15 @@ export function probePartHoverSnap(
   mod: WorldViewModule,
   props: AlignMeasureChromePickProps,
   point: { readonly x: number; readonly y: number },
-): void {
-  probeUniversalSnap({
+  forceEnabled = false,
+) {
+  return probeUniversalSnap({
     worldView: mod,
     camera: props.camera,
     viewport: props.viewport,
     pointerPx: point,
     solids: props.solids,
-    enabled: props.snapEnabled !== false,
+    enabled: forceEnabled || props.snapEnabled !== false,
     coarse: props.isTouch?.(),
     displayUnit: props.displayUnit,
     precision: props.displayPrecision,
@@ -218,6 +219,7 @@ export function probePartHoverSnap(
 export function handleMoveGizmoHover(
   move: {
     readonly activeHandle: unknown;
+    readonly pickOriginActive?: boolean | undefined;
     readonly onHoverPointer: (pt: { readonly x: number; readonly y: number }) => void;
   },
   getWorldView: () => WorldViewModule | null,
@@ -226,8 +228,51 @@ export function handleMoveGizmoHover(
 ): void {
   move.onHoverPointer(point);
   const mod = getWorldView();
-  if (mod && !move.activeHandle) probePartHoverSnap(mod, props, point);
-  else clearUniversalSnap();
+  if (mod && (move.pickOriginActive || !move.activeHandle)) {
+    probePartHoverSnap(mod, props, point, Boolean(move.pickOriginActive));
+  } else {
+    clearUniversalSnap();
+  }
+}
+
+/** Resolves a custom Transform origin pick when Pick Origin is active, otherwise passes through body tap pick. */
+export function handleMoveGizmoOriginTap(
+  move: {
+    readonly pickOriginActive?: boolean | undefined;
+    readonly pivotMm?:
+      { readonly x: number; readonly y: number; readonly z: number } | null | undefined;
+    readonly setCustomOrigin: (
+      pointMm: { readonly x: number; readonly y: number; readonly z: number },
+      label: string,
+    ) => void;
+  },
+  getWorldView: () => WorldViewModule | null,
+  props: AlignMeasureChromePickProps,
+  point: { readonly x: number; readonly y: number },
+): boolean {
+  if (!move.pickOriginActive) return false;
+  const mod = getWorldView();
+  if (!mod) return true;
+  const match = probePartHoverSnap(mod, props, point, true);
+  if (match) {
+    move.setCustomOrigin(match.target.worldMm, match.target.label);
+    clearUniversalSnap();
+    return true;
+  }
+  const picked = mod.pickTransformOriginPoint({
+    pointerPx: point,
+    camera: props.camera,
+    viewport: props.viewport,
+    solids: props.solids,
+    xray: props.filters.xray,
+    coarse: props.isTouch?.(),
+    fallbackPlaneZMm: move.pivotMm?.z ?? 0,
+  });
+  if (picked) {
+    move.setCustomOrigin(picked.pointMm, picked.label);
+  }
+  clearUniversalSnap();
+  return true;
 }
 
 export function buildSelectLayerEvents(args: {

@@ -189,6 +189,8 @@ function featureSignature(feature: Feature) {
       sketchId: feature.sketchId ?? null,
       deltaMm: feature.deltaMm,
       rotationDeg: feature.rotationDeg ?? null,
+      scale: feature.scale ?? null,
+      pivotMm: feature.pivotMm ?? null,
     };
   }
   if (

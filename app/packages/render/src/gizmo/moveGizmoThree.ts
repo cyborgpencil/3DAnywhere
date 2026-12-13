@@ -395,6 +395,46 @@ function addScaleHandlesToGroup(group: Group, gizmo: MoveGizmoRenderState): void
   );
 }
 
+function addCustomOriginMarker(group: Group): void {
+  const stroke = new Mesh(
+    new BoxGeometry(0.145, 0.145, 0.145),
+    new MeshBasicMaterial({
+      color: GIZMO_COLORS.centerStroke,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  stroke.rotation.set(Math.PI / 4, 0, Math.PI / 4);
+  stroke.renderOrder = 121;
+  group.add(stroke);
+
+  const diamond = new Mesh(
+    new BoxGeometry(0.105, 0.105, 0.105),
+    new MeshBasicMaterial({
+      color: GIZMO_COLORS.customOrigin,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  diamond.rotation.set(Math.PI / 4, 0, Math.PI / 4);
+  diamond.renderOrder = 122;
+  group.add(diamond);
+
+  const ring = new Mesh(
+    new TorusGeometry(0.165, 0.012, 8, 32),
+    new MeshBasicMaterial({
+      color: GIZMO_COLORS.customOrigin,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  ring.renderOrder = 123;
+  group.add(ring);
+}
+
 /** Draws the constant-screen-size 3D gizmo isolated to the active mode (`move`, `rotate`, or `scale`). */
 export function addMoveGizmoToScene(
   scene: Object3D,
@@ -418,6 +458,7 @@ export function addMoveGizmoToScene(
   if (mode === 'rotate') addRotateHandlesToGroup(group, gizmo);
   else if (mode === 'scale') addScaleHandlesToGroup(group, gizmo);
   else addMoveHandlesToGroup(group, gizmo);
+  if (gizmo.customOrigin) addCustomOriginMarker(group);
 
   scene.add(group);
 }

@@ -4,6 +4,7 @@ import { acquireGizmoCameraLock } from '@3da/core';
 export type MoveGizmoNativePointerArgs = {
   readonly layerRef: RefObject<HTMLDivElement | null>;
   readonly active: boolean;
+  readonly pickOriginActive?: boolean | undefined;
   readonly activeHandle: string | null;
   readonly onHoverPointer: (point: { x: number; y: number }) => void;
   readonly onHoverEnd: () => void;
@@ -109,6 +110,11 @@ function makePointerDownHandler(
             mode: mods.ctrl ? 'toggle' : mods.shift ? 'add' : 'replace',
           }
         : null;
+      if (callbacksRef.current.pickOriginActive) {
+        event.preventDefault();
+        event.stopPropagation();
+        trySetCapture(el, event.pointerId);
+      }
       return;
     }
     state.tapCandidate = null;
@@ -136,6 +142,33 @@ function makeMoveEndCallback(
         : null,
     );
   };
+}
+
+function consumeMatchingTap(
+  el: HTMLDivElement,
+  state: DragState,
+  event: Event,
+  callbacksRef: { current: MoveGizmoNativePointerArgs },
+  releaseCapture: boolean,
+): boolean {
+  const tap = state.tapCandidate;
+  if (
+    state.pointerId !== null ||
+    !tap ||
+    event.type !== 'pointerup' ||
+    !('pointerId' in event) ||
+    (event as PointerEvent).pointerId !== tap.pointerId
+  ) {
+    return false;
+  }
+  const pe = event as PointerEvent;
+  const pt = layerLocalPoint(el, pe);
+  state.tapCandidate = null;
+  if (releaseCapture) tryReleaseCapture(el, pe.pointerId);
+  if (Math.hypot(pt.x - tap.startX, pt.y - tap.startY) <= 6) {
+    callbacksRef.current.onCanvasTap?.(pt, tap.mode);
+  }
+  return true;
 }
 
 function createGizmoPointerHandlers(
@@ -168,21 +201,7 @@ function createGizmoPointerHandlers(
     callbacksRef.current.onHoverPointer(pt);
   };
   const onPointerFinish = (event: Event) => {
-    const tap = state.tapCandidate;
-    if (
-      state.pointerId === null &&
-      tap &&
-      event.type === 'pointerup' &&
-      'pointerId' in event &&
-      (event as PointerEvent).pointerId === tap.pointerId
-    ) {
-      const pt = layerLocalPoint(el, event as PointerEvent);
-      state.tapCandidate = null;
-      if (Math.hypot(pt.x - tap.startX, pt.y - tap.startY) <= 6) {
-        callbacksRef.current.onCanvasTap?.(pt, tap.mode);
-      }
-      return;
-    }
+    if (consumeMatchingTap(el, state, event, callbacksRef, false)) return;
     if (event.type === 'pointercancel' || event.type === 'blur') state.tapCandidate = null;
     if (state.pointerId === null || !isMatchingPointerEnd(event, state.pointerId)) return;
     event.preventDefault();
@@ -199,6 +218,7 @@ function createGizmoPointerHandlers(
     callbacksRef.current.onRightClickCancel();
   };
   const onWindowFinish = (event: Event) => {
+    if (consumeMatchingTap(el, state, event, callbacksRef, true)) return;
     if (event.type === 'blur' || event.type === 'pointercancel') state.tapCandidate = null;
     if (state.pointerId === null) return;
     if (event.type !== 'blur' && 'pointerId' in event && event.pointerId !== state.pointerId)

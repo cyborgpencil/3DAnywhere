@@ -184,7 +184,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       expect(extrudeId).toBeDefined();
       await page
         .getByTestId(`timeline-item-${extrudeId ?? ''}`)
-        .getByRole('button', { name: 'Extrude 1' })
+        .getByRole('button', { name: 'Extrude 1', exact: true })
         .click();
       await startMove(page, driver, false);
       await expect(page.getByTestId('status-pill')).toContainText('Extrude 1 · Move');

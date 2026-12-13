@@ -281,11 +281,13 @@ export function applyFakeMove(
     if (source === undefined) continue;
     const key = `${cacheKey}>${source.handleId}`;
     const { min, max } = source.boundingBoxMm;
-    const pivotMm: Vec3Mm = {
-      x: (min.x + max.x) / 2,
-      y: (min.y + max.y) / 2,
-      z: (min.z + max.z) / 2,
-    };
+    const pivotMm: Vec3Mm = feature.pivotMm
+      ? { ...feature.pivotMm }
+      : {
+          x: (min.x + max.x) / 2,
+          y: (min.y + max.y) / 2,
+          z: (min.z + max.z) / 2,
+        };
     const movedFaces = transformFaceInfos(
       source.faces,
       feature.deltaMm,
@@ -304,6 +306,7 @@ export function applyFakeMove(
         feature.deltaMm,
         feature.rotationDeg,
         feature.scale,
+        feature.pivotMm,
       ),
       ...(movedFaces ? { faces: movedFaces } : {}),
     };

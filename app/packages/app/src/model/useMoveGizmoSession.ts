@@ -35,7 +35,7 @@ import {
   loadWorldView,
   subscribeWorldViewLoaded,
 } from '../world/worldViewLoader';
-import { computeSolidsAabbCenter } from './moveGizmoPivot';
+import { computeSelectionCenterMm, computeSolidsAabbCenter } from './moveGizmoPivot';
 import {
   executeApplyMove,
   executeOpenEditMove,
@@ -55,7 +55,7 @@ import {
   ZERO_DELTA,
   ZERO_ROT,
 } from './moveGizmoHooks';
-import { useMoveSessionState, type MoveState } from './useMoveSessionState';
+import { useMoveSessionState, type CustomOriginPoint, type MoveState } from './useMoveSessionState';
 import { usePersistentTargetSync } from './usePersistentTargetSync';
 
 export type MoveGizmoSessionDeps = {
@@ -87,6 +87,10 @@ export type MoveGizmoSession = {
   readonly scale: Vec3;
   readonly uniformScale: boolean;
   readonly nonUniformCommitBlocked: boolean;
+  readonly pivotMm: Vec3Mm | null;
+  readonly customOrigin: CustomOriginPoint | null;
+  readonly isCustomOrigin: boolean;
+  readonly pickOriginActive: boolean;
   readonly snapMode: GizmoSnapMode;
   readonly activeAxis: GizmoAxis | null;
   readonly moveHint: string;
@@ -102,6 +106,10 @@ export type MoveGizmoSession = {
   readonly getScale: () => Vec3;
   readonly setMode: (mode: GizmoMode) => void;
   readonly toggleUniformScale: () => void;
+  readonly togglePickOrigin: () => void;
+  readonly cancelPickOrigin: () => void;
+  readonly setCustomOrigin: (pointMm: Vec3Mm, label: string) => void;
+  readonly resetOrigin: () => void;
   readonly openMove: (initialMode?: GizmoMode) => void;
   readonly openEditMove: (feature: MoveFeature) => void;
   readonly openMoveWithHandles: (handles: readonly string[], initialMode?: GizmoMode) => void;
@@ -138,7 +146,27 @@ function executeCancelGizmoDrag(st: MoveState): void {
   if (atOrigin) st.setLastActiveHandle(null);
 }
 
+function useMoveOriginCallbacks(st: MoveState) {
+  const togglePickOrigin = useCallback(() => {
+    st.setPickOriginActiveSync(!st.pickOriginActiveRef.current);
+  }, [st]);
+  const cancelPickOrigin = useCallback(() => {
+    st.setPickOriginActiveSync(false);
+  }, [st]);
+  const setCustomOrigin = useCallback(
+    (pointMm: Vec3Mm, label: string) => {
+      const clean = { x: pointMm.x, y: pointMm.y, z: pointMm.z };
+      st.setCustomOriginSync({ pointMm: clean, label });
+      st.setPickOriginActiveSync(false);
+      st.setPivotMm(clean);
+    },
+    [st],
+  );
+  return { togglePickOrigin, cancelPickOrigin, setCustomOrigin };
+}
+
 function useMoveTransformCallbacks(st: MoveState, deps: MoveGizmoSessionDeps) {
+  const origin = useMoveOriginCallbacks(st);
   const updateDeltaMm = useCallback(
     (patch: Partial<Vec3Mm>) => {
       st.setDeltaSync({
@@ -200,6 +228,7 @@ function useMoveTransformCallbacks(st: MoveState, deps: MoveGizmoSessionDeps) {
     updateRotationDeg,
     updateScale,
     toggleUniformScale,
+    ...origin,
     cancelDrag,
     switchToNumericPanel,
   };
@@ -237,14 +266,35 @@ function useMoveActions(deps: MoveGizmoSessionDeps, st: MoveState, selectedPivot
   const applyMove = useCallback(() => {
     executeApplyMove(deps, st);
   }, [deps, st]);
+  const resetOrigin = useCallback(() => {
+    const fallback =
+      st.defaultPivotRef.current ??
+      selectedPivot ??
+      computeSelectionCenterMm(deps.solids, deps.selectedSolids);
+    st.setCustomOriginSync(null);
+    st.setPickOriginActiveSync(false);
+    if (fallback !== null) {
+      st.setDefaultPivotSync(fallback);
+      st.setPivotMm(fallback);
+    }
+  }, [deps.selectedSolids, deps.solids, selectedPivot, st]);
   const transform = useMoveTransformCallbacks(st, deps);
-  return { openMove, openEditMove, openMoveWithHandles, toggleMove, applyMove, ...transform };
+  return {
+    openMove,
+    openEditMove,
+    openMoveWithHandles,
+    toggleMove,
+    applyMove,
+    resetOrigin,
+    ...transform,
+  };
 }
 
 function useSyncGizmoSetup(
   deps: MoveGizmoSessionDeps,
   st: MoveState,
   worldView: ReturnType<typeof getLoadedWorldView>,
+  selectedPivot: Vec3Mm | null,
 ) {
   useEffect(() => {
     if (deps.doc.activeSketchId === null && deps.selectedSolids.length > 0 && worldView === null) {
@@ -262,11 +312,16 @@ function useSyncGizmoSetup(
     deltaRef: st.deltaRef,
     rotationRef: st.rotationRef,
     scaleRef: st.scaleRef,
+    customOriginRef: st.customOriginRef,
+    defaultPivotRef: st.defaultPivotRef,
     pendingReselectRef: st.pendingReselectRef,
     editingFeatureId: st.editingFeature?.id ?? null,
+    selectedPivot,
     setSelectedSolids: deps.setSelectedSolids,
     setTargetHandleIds: st.setTargetHandleIds,
     setPivotMm: st.setPivotMm,
+    setDefaultPivotSync: st.setDefaultPivotSync,
+    setCustomOriginSync: st.setCustomOriginSync,
     resetTransient: st.resetTransient,
     closeSession: st.closeSession,
     showToast: deps.showToast,
@@ -283,9 +338,11 @@ function useGizmoEditMeta(deps: MoveGizmoSessionDeps, st: MoveState) {
     origDeltaMm: st.editingFeature?.deltaMm ?? ZERO_DELTA,
     origRotationDeg: st.editingFeature?.rotationDeg ?? ZERO_ROT,
     origScale: st.editingFeature?.scale ?? IDENTITY_SCALE,
+    origPivotMm: st.editingFeature?.pivotMm ?? null,
     deltaMm: st.deltaMm,
     rotationDeg: st.rotationDeg,
     scale: st.scale,
+    pivotMm: st.customOrigin?.pointMm ?? null,
     priorMeshes: st.priorMeshes,
   });
   const editingTargetName = st.editingFeature
@@ -300,18 +357,27 @@ function useGizmoEditMeta(deps: MoveGizmoSessionDeps, st: MoveState) {
   return { editingFeatureId, editingTargetName, targetName, nonUniformCommitBlocked };
 }
 
+function useSelectedGizmoPivot(
+  deps: MoveGizmoSessionDeps,
+  worldView: ReturnType<typeof getLoadedWorldView>,
+): Vec3Mm | null {
+  return useMemo(() => {
+    if (deps.doc.activeSketchId !== null || deps.selectedSolids.length === 0) return null;
+    if (worldView !== null)
+      return worldView.computeSelectionPivot(deps.solids, deps.selectedSolids);
+    const fallback = computeSelectionCenterMm(deps.solids, deps.selectedSolids);
+    if (fallback !== null) return fallback;
+    const handles = Array.from(new Set(deps.selectedSolids.map((item) => item.handleId)));
+    return computeSolidsAabbCenter(deps.solids, handles);
+  }, [deps.doc.activeSketchId, deps.selectedSolids, deps.solids, worldView]);
+}
+
 /** Coordinates separated 3D Move/Rotate/Scale gizmos and persistent Transform panel across body switches. */
 export function useMoveGizmoSession(deps: MoveGizmoSessionDeps): MoveGizmoSession {
   const st = useMoveSessionState();
   const worldView = useSyncExternalStore(subscribeWorldViewLoaded, getLoadedWorldView);
-  useSyncGizmoSetup(deps, st, worldView);
-  const selectedPivot = useMemo(() => {
-    if (deps.doc.activeSketchId !== null || deps.selectedSolids.length === 0) return null;
-    if (worldView !== null)
-      return worldView.computeSelectionPivot(deps.solids, deps.selectedSolids);
-    const handles = Array.from(new Set(deps.selectedSolids.map((item) => item.handleId)));
-    return computeSolidsAabbCenter(deps.solids, handles);
-  }, [deps.doc.activeSketchId, deps.selectedSolids, deps.solids, worldView]);
+  const selectedPivot = useSelectedGizmoPivot(deps, worldView);
+  useSyncGizmoSetup(deps, st, worldView, selectedPivot);
   const actions = useMoveActions(deps, st, selectedPivot);
   useDragKeyboardCapture(buildGizmoDragKeyboardArgs(deps, st, actions));
   const currentPivotMm = useMemo(
@@ -326,12 +392,18 @@ export function useMoveGizmoSession(deps: MoveGizmoSessionDeps): MoveGizmoSessio
     [st.deltaMm, st.pivotMm],
   );
   const pointer = useMovePointerHandlers(
-    buildGizmoPointerHandlerArgs(deps, st, currentPivotMm, actions.cancelDrag),
+    buildGizmoPointerHandlerArgs(
+      deps,
+      st,
+      currentPivotMm,
+      actions.cancelDrag,
+      actions.cancelPickOrigin,
+    ),
   );
   const meta = useGizmoEditMeta(deps, st);
   const derived = useMoveDerivedView(
     deps,
-    { ...st, editingFeatureId: meta.editingFeatureId },
+    { ...st, customOrigin: st.customOrigin !== null, editingFeatureId: meta.editingFeatureId },
     currentPivotMm,
     worldView,
   );
@@ -360,6 +432,10 @@ export function useMoveGizmoSession(deps: MoveGizmoSessionDeps): MoveGizmoSessio
     scale: st.scale,
     uniformScale: st.uniformScale,
     nonUniformCommitBlocked: meta.nonUniformCommitBlocked,
+    pivotMm: currentPivotMm,
+    customOrigin: st.customOrigin,
+    isCustomOrigin: st.customOrigin !== null,
+    pickOriginActive: st.pickOriginActive,
     snapMode: st.snapMode,
     hoveredHandle: st.hoveredHandle,
     activeHandle: st.activeHandle,

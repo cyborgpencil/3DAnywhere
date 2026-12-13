@@ -293,6 +293,7 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       id,
       targetIds: feature.targetIds.map((targetId) => remap(targetId, idMap)),
       sketchId: feature.sketchId === undefined ? undefined : remap(feature.sketchId, idMap),
+      ...(feature.pivotMm !== undefined ? { pivotMm: { ...feature.pivotMm } } : {}),
     };
   }
   if (feature.kind === 'boolean') {

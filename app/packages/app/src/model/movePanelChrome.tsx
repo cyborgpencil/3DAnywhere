@@ -34,6 +34,10 @@ export function MovePanelChrome(props: {
       uniformScale={move.uniformScale}
       onToggleUniformScale={move.toggleUniformScale}
       nonUniformCommitBlocked={move.nonUniformCommitBlocked}
+      customOrigin={move.customOrigin}
+      pickOriginActive={move.pickOriginActive}
+      onTogglePickOrigin={move.togglePickOrigin}
+      onResetOrigin={move.resetOrigin}
       noSelection={move.noSelection}
       editingName={move.editingFeatureName ?? undefined}
       targetName={move.editingTargetName ?? (move.targetName || undefined)}

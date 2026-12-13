@@ -381,7 +381,7 @@ function useMeasureArming(deps: {
     reqSeqRef.current += 1;
     setArmed(false);
     setImportedHoverHint(null);
-    clearUniversalSnap();
+    if (hadState) clearUniversalSnap();
     twoPointStore.clearPending();
     setSnapshot({ hovered: null, measured: null });
     return hadState;

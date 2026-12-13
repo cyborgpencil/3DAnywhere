@@ -245,7 +245,7 @@ export function updateBooleanFeatureCommand(
   });
 }
 
-/** Updates delta, rotation, and/or scale of an existing Move feature, keeping its id, kind, and targets. */
+/** Updates delta, rotation, scale, and/or custom pivot of an existing Move feature, keeping its id, kind, and targets. */
 export function updateMoveFeatureCommand(
   componentId: NodeId,
   featureId: NodeId,
@@ -253,6 +253,7 @@ export function updateMoveFeatureCommand(
     readonly deltaMm?: Vec3Mm | undefined;
     readonly rotationDeg?: Vec3 | undefined;
     readonly scale?: Vec3 | undefined;
+    readonly pivotMm?: Vec3Mm | null | undefined;
   },
 ): Command {
   return createCommand('feature.updateMove', 'Update Move', (draft) => {
@@ -289,6 +290,12 @@ export function updateMoveFeatureCommand(
     ) {
       nextScale = { ...current.scale };
     }
+    let nextPivot: Vec3Mm | undefined;
+    if ('pivotMm' in patch) {
+      nextPivot = patch.pivotMm ? { ...patch.pivotMm } : undefined;
+    } else if (current.pivotMm) {
+      nextPivot = { ...current.pivotMm };
+    }
     const { id, name, suppressed, targetKind, targetIds, sketchId } = current;
     component.features[index] = {
       id,
@@ -301,6 +308,7 @@ export function updateMoveFeatureCommand(
       deltaMm: nextDelta,
       ...(nextRot ? { rotationDeg: nextRot } : {}),
       ...(nextScale ? { scale: nextScale } : {}),
+      ...(nextPivot ? { pivotMm: nextPivot } : {}),
     };
   });
 }

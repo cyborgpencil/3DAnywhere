@@ -19,6 +19,7 @@ import {
   screenRayAt,
   snapScalarMm,
 } from './moveGizmoMath';
+import { pickTransformOriginPoint } from './originPick';
 
 const VIEWPORT = { width: 1280, height: 720 };
 
@@ -393,5 +394,71 @@ describe('move gizmo math', () => {
       expect(perAxis.y).toBe(1);
       expect(perAxis.z).toBe(1);
     }
+
+    // 7. Sub-element selection pivot (face, edge, vertex) + pickTransformOriginPoint
+    const faceSolid: WorldSolidMesh = {
+      handleId: 'h-sub',
+      featureId: 'f-sub',
+      mesh: {
+        positionsMm: new Float32Array([
+          0, 0, 0, 20, 0, 0, 20, 20, 0, 0, 20, 0, 0, 0, 10, 20, 0, 10, 20, 20, 10, 0, 20, 10,
+        ]),
+        normals: new Float32Array(24),
+        indices: new Uint32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]),
+        triangleCount: 4,
+        faceGroups: [
+          { start: 0, count: 2, faceId: 1 },
+          { start: 2, count: 2, faceId: 2 },
+        ],
+        edgePositionsMm: new Float32Array([0, 0, 10, 20, 0, 10]),
+        edgeGroups: [{ start: 0, count: 2, edgeId: 5 }],
+      },
+    };
+    expect(
+      computeSelectionPivot([faceSolid], [{ kind: 'face', handleId: 'h-sub', faceId: 2 }]),
+    ).toEqual({
+      x: 10,
+      y: 10,
+      z: 10,
+    });
+    expect(
+      computeSelectionPivot([faceSolid], [{ kind: 'edge', handleId: 'h-sub', edgeId: 5 }]),
+    ).toEqual({
+      x: 10,
+      y: 0,
+      z: 10,
+    });
+    expect(
+      computeSelectionPivot(
+        [faceSolid],
+        [{ kind: 'vertex', handleId: 'h-sub', vertexId: 7, pointMm: { x: 0, y: 20, z: 10 } }],
+      ),
+    ).toEqual({ x: 0, y: 20, z: 10 });
+
+    const topCam: CameraState = {
+      position: { x: 0, y: 0, z: 200 },
+      target: { x: 0, y: 0, z: 0 },
+      up: { x: 0, y: 1, z: 0 },
+      projection: 'perspective',
+      zoom: 1,
+    };
+    const originScreen = projectWorldToScreen({ x: 0, y: 0, z: 0 }, topCam, VIEWPORT);
+    const pickedOrigin = pickTransformOriginPoint({
+      pointerPx: { x: originScreen.x, y: originScreen.y },
+      camera: topCam,
+      viewport: VIEWPORT,
+      solids: [],
+    });
+    expect(pickedOrigin).toEqual({ pointMm: { x: 0, y: 0, z: 0 }, label: 'World origin' });
+
+    const pickedPlane = pickTransformOriginPoint({
+      pointerPx: { x: originScreen.x + 80, y: originScreen.y - 40 },
+      camera: topCam,
+      viewport: VIEWPORT,
+      solids: [],
+      fallbackPlaneZMm: 12,
+    });
+    expect(pickedPlane?.label).toBe('Custom point');
+    expect(pickedPlane?.pointMm.z).toBeCloseTo(12, 4);
   });
 });

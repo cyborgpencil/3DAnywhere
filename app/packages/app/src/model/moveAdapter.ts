@@ -41,12 +41,13 @@ function resolveSolidTargetIds(
   return [...ids];
 }
 
-/** Commits the gizmo delta, optional Euler rotation, and optional scale; false when nothing changed. */
+/** Commits the gizmo delta, optional Euler rotation, optional scale, and optional custom pivot; false when nothing changed. */
 export function applyMoveDelta(
   selection: MoveSelection,
   delta: Vec3Mm,
   rotationDeg?: Vec3,
   scale?: Vec3,
+  pivotMm?: Vec3Mm | null,
 ): boolean {
   if (
     Math.hypot(delta.x, delta.y, delta.z) < 1e-6 &&
@@ -61,12 +62,17 @@ export function applyMoveDelta(
   }
   const hasRot = !isZeroVec3Deg(rotationDeg);
   const hasScale = scale !== undefined && !isIdentityScale(scale);
+  const hasPivot = pivotMm !== undefined && pivotMm !== null;
   const result = applySharedMoveDelta(
     { solids, sketches: [], planes: [], entities: null },
     { x: delta.x, y: delta.y, z: delta.z },
     { store: selection.store, solver: selection.solver, nextId: selection.nextId },
-    hasRot || hasScale
-      ? { ...(hasRot ? { rotationDeg } : {}), ...(hasScale ? { scale } : {}) }
+    hasRot || hasScale || hasPivot
+      ? {
+          ...(hasRot ? { rotationDeg } : {}),
+          ...(hasScale ? { scale } : {}),
+          ...(hasPivot ? { pivotMm } : {}),
+        }
       : undefined,
   );
   return result.ok;

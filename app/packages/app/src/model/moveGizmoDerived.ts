@@ -18,6 +18,7 @@ export type MoveDerivedInput = {
   readonly mode: GizmoMode;
   readonly editingFeatureId?: string | null | undefined;
   readonly pivotMm: Vec3Mm | null;
+  readonly customOrigin?: boolean | undefined;
   readonly targetHandleIds: readonly string[];
   readonly deltaMm: Vec3Mm;
   readonly rotationDeg: Vec3;
@@ -68,6 +69,7 @@ export function useMoveDerivedView(
       ? {
           mode: st.mode,
           pivotMm: st.pivotMm,
+          customOrigin: st.customOrigin,
           deltaMm: st.deltaMm,
           rotationDeg: st.rotationDeg,
           scale: st.scale,

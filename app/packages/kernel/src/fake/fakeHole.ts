@@ -170,11 +170,13 @@ export function rebuildFakeMoveFeature(args: {
     for (const idx of movedShapeIndexes(feature, builtShapes)) {
       const src = builtShapes[idx];
       if (src?.featureId) {
-        const pivotMm = {
-          x: (src.boundingBoxMm.min.x + src.boundingBoxMm.max.x) / 2,
-          y: (src.boundingBoxMm.min.y + src.boundingBoxMm.max.y) / 2,
-          z: (src.boundingBoxMm.min.z + src.boundingBoxMm.max.z) / 2,
-        };
+        const pivotMm = feature.pivotMm
+          ? { ...feature.pivotMm }
+          : {
+              x: (src.boundingBoxMm.min.x + src.boundingBoxMm.max.x) / 2,
+              y: (src.boundingBoxMm.min.y + src.boundingBoxMm.max.y) / 2,
+              z: (src.boundingBoxMm.min.z + src.boundingBoxMm.max.z) / 2,
+            };
         shiftFeatureFacesForMove(
           featureFaces,
           lineage,

@@ -270,11 +270,13 @@ function applySolidMove(
   for (const index of indexes) {
     const source = built[index];
     if (source === undefined) continue;
-    const movePivotMm: Vec3Mm = {
-      x: (source.boundingBoxMm.min.x + source.boundingBoxMm.max.x) / 2,
-      y: (source.boundingBoxMm.min.y + source.boundingBoxMm.max.y) / 2,
-      z: (source.boundingBoxMm.min.z + source.boundingBoxMm.max.z) / 2,
-    };
+    const movePivotMm: Vec3Mm = feature.pivotMm
+      ? { ...feature.pivotMm }
+      : {
+          x: (source.boundingBoxMm.min.x + source.boundingBoxMm.max.x) / 2,
+          y: (source.boundingBoxMm.min.y + source.boundingBoxMm.max.y) / 2,
+          z: (source.boundingBoxMm.min.z + source.boundingBoxMm.max.z) / 2,
+        };
     if (source.featureId !== null) {
       shiftFeatureFacesForMove(
         featureFaces,
@@ -300,6 +302,7 @@ function applySolidMove(
       feature.rotationDeg,
       feature.scale,
       feature.id,
+      feature.pivotMm,
     );
     const rawSummary = summarizeShape(session, moved, source.featureId);
     const movedFaces = carryRolesAfterMove(

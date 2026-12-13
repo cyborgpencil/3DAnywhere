@@ -34,6 +34,7 @@ export {
   type MovePanelProps,
   type MoveSnapModeUi,
   type TransformMode,
+  type TransformOriginInfo,
 } from './MovePanel';
 export {
   ModelSelectLayer,

@@ -47,6 +47,7 @@ import {
   handleAlignOrMeasureHover,
   handleAlignOrMeasureTap,
   handleMoveGizmoHover,
+  handleMoveGizmoOriginTap,
   probePartHoverSnap,
 } from './modelSelectLayerHelpers';
 import { pickBodyFeatureIdAt, pickSolidElementAt } from './pickFaceAdapter';
@@ -351,6 +352,9 @@ function renderMoveGizmoOverlay(
       mode={move.mode}
       hoveredHandle={move.hoveredHandle}
       activeHandle={move.activeHandle}
+      customOrigin={move.isCustomOrigin}
+      pickOriginActive={move.pickOriginActive}
+      pivotMm={move.pivotMm}
       labels={move.labels}
       readout={move.readout}
       anchors={move.anchors}
@@ -370,6 +374,7 @@ function renderMoveGizmoOverlay(
       onDragEnd={move.onDragEnd}
       onRightClickCancel={move.onRightClickCancel}
       onCanvasTap={(point, tapMode) => {
+        if (handleMoveGizmoOriginTap(move, getLoadedWorldView, props, point)) return;
         handleTapPick({ ...props, filters: BODY_ONLY_FILTERS }, point, tapMode);
       }}
     />

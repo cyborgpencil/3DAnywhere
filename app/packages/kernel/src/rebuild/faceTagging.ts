@@ -271,12 +271,13 @@ export function transformFaceInfos(
   });
 }
 
-/** Computes bounding box center and applies optional scale + XYZ Euler rotation around center + translation. */
+/** Computes custom pivot or bounding box center and applies optional scale + XYZ Euler rotation + translation. */
 export function transformBoundingBoxEulerDeg(
   box: { readonly min: Vec3Mm; readonly max: Vec3Mm },
   deltaMm: Vec3Mm,
   rotDeg?: Vec3,
   scaleFactor?: Vec3,
+  customPivotMm?: Vec3Mm,
 ): { readonly min: Vec3Mm; readonly max: Vec3Mm } {
   const hasRot = rotDeg !== undefined && !isZeroVec3Deg(rotDeg);
   const hasScale = scaleFactor !== undefined && !isIdentityScale(scaleFactor);
@@ -286,11 +287,13 @@ export function transformBoundingBoxEulerDeg(
       max: { x: box.max.x + deltaMm.x, y: box.max.y + deltaMm.y, z: box.max.z + deltaMm.z },
     };
   }
-  const pivot: Vec3Mm = {
-    x: (box.min.x + box.max.x) / 2,
-    y: (box.min.y + box.max.y) / 2,
-    z: (box.min.z + box.max.z) / 2,
-  };
+  const pivot: Vec3Mm = customPivotMm
+    ? { ...customPivotMm }
+    : {
+        x: (box.min.x + box.max.x) / 2,
+        y: (box.min.y + box.max.y) / 2,
+        z: (box.min.z + box.max.z) / 2,
+      };
   let minX = Infinity;
   let minY = Infinity;
   let minZ = Infinity;

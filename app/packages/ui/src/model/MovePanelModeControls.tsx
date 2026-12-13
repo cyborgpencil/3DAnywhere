@@ -3,6 +3,7 @@ import { mmToDisplay, type DisplayUnit, type Vec3, type Vec3Mm } from '@3da/core
 import type { NumberPadKey } from '../numberpad';
 import { DialogNumericRow, DialogSegmentedRow } from '../popups/DialogControls';
 import { OptionHelpBadge, type OptionHelpEntry } from '../popups/OptionHelp';
+export { TransformOriginRow, type TransformOriginInfo } from './TransformOriginRow';
 
 export type TransformMode = 'move' | 'rotate' | 'scale';
 export type MoveSnapModeUi = 'off' | '1mm' | 'grid';
@@ -93,6 +94,10 @@ export function resolveTransformHelpEntry(key: string, displayUnit: DisplayUnit)
     snap: {
       title: 'Transform snap',
       text: 'Snaps Move drags to grid or 1 mm (0.039 in), Rotate drags to 5°, and Scale drags to 0.05×. Hold Ctrl to bypass.',
+    },
+    origin: {
+      title: 'Manipulation origin',
+      text: 'Sets the pivot point for Move, Rotate, and Scale. Defaults to Selection center; use Pick Origin to click any snap target, vertex, or world origin.',
     },
   };
   const fallback = {

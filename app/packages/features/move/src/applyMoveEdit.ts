@@ -38,6 +38,12 @@ function scaleEqual(a: Vec3 | undefined, b: Vec3 | undefined): boolean {
   return Math.abs(ax - bx) < 1e-6 && Math.abs(ay - by) < 1e-6 && Math.abs(az - bz) < 1e-6;
 }
 
+function pivotEqual(a: Vec3Mm | undefined, b: Vec3Mm | undefined): boolean {
+  if (a === undefined && b === undefined) return true;
+  if (a === undefined || b === undefined) return false;
+  return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6 && Math.abs(a.z - b.z) < 1e-6;
+}
+
 function subVec3(a: Vec3Mm, b: Vec3Mm): Vec3Mm {
   return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
 }
@@ -156,13 +162,20 @@ export function applyMoveEdit(
   const rawScale = options?.scale;
   const normalizedScale =
     feature.targetKind === 'solid' && rawScale && !isIdentityScale(rawScale) ? rawScale : undefined;
+  const normalizedPivot =
+    feature.targetKind === 'solid'
+      ? options && 'pivotMm' in options
+        ? (options.pivotMm ?? undefined)
+        : feature.pivotMm
+      : undefined;
   if (isZeroDelta(normalizedDelta) && !normalizedRot && !normalizedScale) {
     return failure('rejected', 'Enter a transform value first.');
   }
   if (
     vec3Equal(normalizedDelta, feature.deltaMm) &&
     rotEqual(normalizedRot, feature.rotationDeg) &&
-    scaleEqual(normalizedScale, feature.scale)
+    scaleEqual(normalizedScale, feature.scale) &&
+    pivotEqual(normalizedPivot, feature.pivotMm)
   ) {
     return { ok: true, featureIds: [featureId], label: feature.name };
   }
@@ -173,6 +186,7 @@ export function applyMoveEdit(
       normalizedDelta,
       normalizedRot,
       normalizedScale,
+      normalizedPivot,
     );
     if (!plan.ok) return plan;
     const ok = env.store.dispatch(
@@ -180,6 +194,7 @@ export function applyMoveEdit(
         deltaMm: normalizedDelta,
         rotationDeg: normalizedRot,
         scale: normalizedScale,
+        pivotMm: normalizedPivot ?? null,
       }),
     );
     return ok

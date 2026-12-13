@@ -7,6 +7,7 @@ import {
 } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import {
+  computeSelectionCenterMm,
   computeSketchMovePivot,
   computeSolidsAabbCenter,
   resolveMoveSolidRefs,
@@ -66,5 +67,68 @@ describe('moveGizmoPivot (B4)', () => {
     );
     const skPivot = computeSketchMovePivot(store.getDocument(), ['l1']);
     expect(skPivot?.planePivotMm).toEqual({ x: 20, y: 30 });
+  });
+
+  it('computes default selection center for single body, multi-body, face, edge, and vertex selections', () => {
+    const solidA: WorldSolidMesh = {
+      handleId: 'hA',
+      featureId: 'feat-a',
+      bodyId: 'body-a',
+      mesh: {
+        positionsMm: new Float32Array([
+          0, 0, 0, 20, 0, 0, 20, 10, 0, 0, 10, 0, 0, 0, 30, 20, 0, 30, 20, 10, 30, 0, 10, 30,
+        ]),
+        normals: new Float32Array(24),
+        indices: new Uint32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]),
+        triangleCount: 4,
+        faceGroups: [
+          { start: 0, count: 2, faceId: 10 },
+          { start: 2, count: 2, faceId: 20 },
+        ],
+        edgePositionsMm: new Float32Array([0, 0, 0, 20, 0, 0, 20, 0, 30, 20, 10, 30]),
+        edgeGroups: [
+          { start: 0, count: 2, edgeId: 101 },
+          { start: 2, count: 2, edgeId: 102 },
+        ],
+      },
+    };
+    const solidB: WorldSolidMesh = {
+      handleId: 'hB',
+      featureId: 'feat-b',
+      bodyId: 'body-b',
+      mesh: {
+        positionsMm: new Float32Array([40, 0, 0, 60, 20, 30]),
+        normals: new Float32Array(6),
+        indices: new Uint32Array([]),
+        triangleCount: 0,
+      },
+    };
+
+    expect(computeSelectionCenterMm([solidA, solidB], [{ kind: 'body', handleId: 'hA' }])).toEqual({
+      x: 10,
+      y: 5,
+      z: 15,
+    });
+    expect(
+      computeSelectionCenterMm(
+        [solidA, solidB],
+        [
+          { kind: 'body', handleId: 'hA' },
+          { kind: 'body', handleId: 'hB' },
+        ],
+      ),
+    ).toEqual({ x: 30, y: 10, z: 15 });
+    expect(
+      computeSelectionCenterMm([solidA], [{ kind: 'face', handleId: 'hA', faceId: 20 }]),
+    ).toEqual({ x: 10, y: 5, z: 30 });
+    expect(
+      computeSelectionCenterMm([solidA], [{ kind: 'edge', handleId: 'hA', edgeId: 102 }]),
+    ).toEqual({ x: 20, y: 5, z: 30 });
+    expect(
+      computeSelectionCenterMm(
+        [solidA],
+        [{ kind: 'vertex', handleId: 'hA', vertexId: 1, pointMm: { x: 20, y: 10, z: 0 } }],
+      ),
+    ).toEqual({ x: 20, y: 10, z: 0 });
   });
 });

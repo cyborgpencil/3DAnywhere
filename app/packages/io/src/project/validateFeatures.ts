@@ -390,18 +390,14 @@ function validateSplitFeature(feature: Record<string, unknown>): void {
 }
 
 function validateMoveFeature(feature: Record<string, unknown>): void {
-  if (feature.rotationDeg === undefined) return;
-  const r = feature.rotationDeg;
-  const valid =
-    isRecord(r) &&
-    typeof r.x === 'number' &&
-    Number.isFinite(r.x) &&
-    typeof r.y === 'number' &&
-    Number.isFinite(r.y) &&
-    typeof r.z === 'number' &&
-    Number.isFinite(r.z);
-  if (!valid) {
+  if (feature.rotationDeg !== undefined && !isFiniteVec3Record(feature.rotationDeg)) {
     throw new ImportSafetyError('corrupt', 'Move feature has invalid rotationDeg.');
+  }
+  if (feature.scale !== undefined && !isFiniteVec3Record(feature.scale)) {
+    throw new ImportSafetyError('corrupt', 'Move feature has invalid scale.');
+  }
+  if (feature.pivotMm !== undefined && !isFiniteVec3Record(feature.pivotMm)) {
+    throw new ImportSafetyError('corrupt', 'Move feature has invalid pivotMm.');
   }
 }
 

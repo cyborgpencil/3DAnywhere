@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   isFeatureEnabled,
   isIdentityScale,
@@ -15,10 +15,27 @@ import {
   type MoveFeatureModule,
 } from '../move/moveFeatureLoader';
 import type { AppRuntime } from '../runtime';
-import { computeSolidsAabbCenter } from './moveGizmoPivot';
+import { resolveCommitPivotMm } from './moveGizmoEdit';
+import { computeSelectionCenterMm } from './moveGizmoPivot';
+import type { CustomOriginPoint } from './useMoveSessionState';
 
 function sortedKey(ids: readonly string[]): string {
   return [...ids].sort().join('\n');
+}
+
+function selectionSignature(
+  selected: readonly ModelSelectionRef[],
+  solids: readonly WorldSolidMesh[],
+): string {
+  const valid = new Set(solids.map((s) => s.handleId));
+  return selected
+    .filter((item) => valid.has(item.handleId))
+    .map(
+      (item) =>
+        `${item.kind}:${item.handleId}:${String(item.faceId ?? '')}:${String(item.edgeId ?? '')}:${String(item.vertexId ?? '')}`,
+    )
+    .sort()
+    .join('\n');
 }
 
 function validSelectedHandles(
@@ -52,6 +69,7 @@ function commitAutoApply(
     readonly delta: Vec3Mm;
     readonly rotation: Vec3;
     readonly scale: Vec3;
+    readonly pivotMm: Vec3Mm | null;
     readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   },
 ): void {
@@ -70,6 +88,7 @@ function commitAutoApply(
     args.delta,
     args.rotation,
     args.scale,
+    args.pivotMm,
   );
   if (ok) args.showToast('Transform applied');
 }
@@ -81,6 +100,7 @@ function autoApplyPrevious(args: {
   readonly delta: Vec3Mm;
   readonly rotation: Vec3;
   readonly scale: Vec3;
+  readonly pivotMm: Vec3Mm | null;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 }): void {
   if (args.prevHandles.length === 0) return;
@@ -116,11 +136,16 @@ type PersistentSyncArgs = {
   readonly deltaRef: { current: Vec3Mm };
   readonly rotationRef: { current: Vec3 };
   readonly scaleRef: { current: Vec3 };
+  readonly customOriginRef: { current: CustomOriginPoint | null };
+  readonly defaultPivotRef: { current: Vec3Mm | null };
   readonly pendingReselectRef: { current: readonly string[] | null };
   readonly editingFeatureId: string | null;
+  readonly selectedPivot: Vec3Mm | null;
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
   readonly setTargetHandleIds: (h: readonly string[]) => void;
   readonly setPivotMm: (p: Vec3Mm | null) => void;
+  readonly setDefaultPivotSync: (p: Vec3Mm | null) => void;
+  readonly setCustomOriginSync: (o: CustomOriginPoint | null) => void;
   readonly resetTransient: () => void;
   readonly closeSession: () => void;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
@@ -135,6 +160,8 @@ function usePendingReselectEffect(args: PersistentSyncArgs): void {
     setSelectedSolids,
     setTargetHandleIds,
     setPivotMm,
+    setDefaultPivotSync,
+    setCustomOriginSync,
     targetFeatureIdsRef,
   } = args;
   useEffect(() => {
@@ -150,12 +177,17 @@ function usePendingReselectEffect(args: PersistentSyncArgs): void {
     if (open && editingFeatureId === null) {
       targetFeatureIdsRef.current = featureIdsForHandles(nextHandles, solids);
       setTargetHandleIds(nextHandles);
-      setPivotMm(computeSolidsAabbCenter(solids, nextHandles));
+      const center = computeSelectionCenterMm(solids, matched);
+      setCustomOriginSync(null);
+      setDefaultPivotSync(center);
+      setPivotMm(center);
     }
   }, [
     editingFeatureId,
     open,
     pendingReselectRef,
+    setCustomOriginSync,
+    setDefaultPivotSync,
     setPivotMm,
     setSelectedSolids,
     setTargetHandleIds,
@@ -164,9 +196,24 @@ function usePendingReselectEffect(args: PersistentSyncArgs): void {
   ]);
 }
 
-function handleTargetSelectionSwitch(args: PersistentSyncArgs): void {
+function handleTargetSelectionSwitch(
+  args: PersistentSyncArgs,
+  lastSigRef: { current: string | null },
+  lastSelectedRef: { current: readonly ModelSelectionRef[] },
+): void {
   const nextHandles = validSelectedHandles(args.selectedSolids, args.solids);
-  if (sortedKey(nextHandles) === sortedKey(args.targetHandleIds)) return;
+  const nextSig = selectionSignature(args.selectedSolids, args.solids);
+  const handlesSame = sortedKey(nextHandles) === sortedKey(args.targetHandleIds);
+  if (lastSigRef.current === null) {
+    lastSigRef.current = nextSig;
+    lastSelectedRef.current = args.selectedSolids;
+    if (handlesSame) return;
+  } else if (handlesSame && nextSig === lastSigRef.current) {
+    return;
+  }
+  const prevSelected = lastSelectedRef.current;
+  lastSigRef.current = nextSig;
+  lastSelectedRef.current = args.selectedSolids;
   const prevHandles = args.targetHandleIds.filter((id) =>
     args.solids.some((s) => s.handleId === id),
   );
@@ -179,6 +226,12 @@ function handleTargetSelectionSwitch(args: PersistentSyncArgs): void {
     !isIdentityScale(scale);
   const nextFeatureIds = featureIdsForHandles(nextHandles, args.solids);
   if (hasPendingTransform && prevHandles.length > 0) {
+    const commitPivotMm = resolveCommitPivotMm({
+      customPivotMm: args.customOriginRef.current?.pointMm ?? null,
+      defaultPivotMm: args.defaultPivotRef.current,
+      selectedSolids: prevSelected,
+      targetHandleIds: prevHandles,
+    });
     args.pendingReselectRef.current = nextFeatureIds.length > 0 ? nextFeatureIds : null;
     autoApplyPrevious({
       runtime: args.runtime,
@@ -187,15 +240,20 @@ function handleTargetSelectionSwitch(args: PersistentSyncArgs): void {
       delta,
       rotation,
       scale,
+      pivotMm: commitPivotMm,
       showToast: args.showToast,
     });
   }
   args.resetTransient();
+  args.setCustomOriginSync(null);
   args.targetFeatureIdsRef.current = nextFeatureIds;
   args.setTargetHandleIds(nextHandles);
-  args.setPivotMm(
-    nextHandles.length > 0 ? computeSolidsAabbCenter(args.solids, nextHandles) : null,
-  );
+  const nextCenter =
+    nextHandles.length > 0
+      ? (args.selectedPivot ?? computeSelectionCenterMm(args.solids, args.selectedSolids))
+      : null;
+  args.setDefaultPivotSync(nextCenter);
+  args.setPivotMm(nextCenter);
 }
 
 /**
@@ -203,9 +261,15 @@ function handleTargetSelectionSwitch(args: PersistentSyncArgs): void {
  * kernel rebuilds and auto-applies pending edits on the previous body before retargeting.
  */
 export function usePersistentTargetSync(args: PersistentSyncArgs): void {
+  const lastSigRef = useRef<string | null>(null);
+  const lastSelectedRef = useRef<readonly ModelSelectionRef[]>(args.selectedSolids);
   usePendingReselectEffect(args);
   useEffect(() => {
-    if (!args.open) return;
+    if (!args.open) {
+      lastSigRef.current = null;
+      lastSelectedRef.current = args.selectedSolids;
+      return;
+    }
     if (args.doc.activeSketchId !== null) {
       args.closeSession();
       return;
@@ -218,6 +282,6 @@ export function usePersistentTargetSync(args: PersistentSyncArgs): void {
       return;
     }
     if (args.pendingReselectRef.current && args.pendingReselectRef.current.length > 0) return;
-    handleTargetSelectionSwitch(args);
+    handleTargetSelectionSwitch(args, lastSigRef, lastSelectedRef);
   }, [args]);
 }

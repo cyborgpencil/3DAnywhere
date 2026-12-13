@@ -116,6 +116,7 @@ function handleDragKeyDown(
 
 type DragKeyboardCaptureArgs = {
   readonly activeHandle: GizmoHandleId | null;
+  readonly pickOriginActive?: boolean | undefined;
   readonly dragRef: { current: DragOrigin | null };
   readonly snapMode: GizmoSnapMode;
   readonly uniformScale: boolean;
@@ -130,6 +131,7 @@ type DragKeyboardCaptureArgs = {
   readonly setRotationSync: (next: Vec3) => void;
   readonly setScaleSync: (next: Vec3) => void;
   readonly cancelDrag: () => void;
+  readonly cancelPickOrigin: () => void;
   readonly applyMove: () => void;
   readonly switchToNumericPanel: (
     axis: GizmoAxis | null,
@@ -195,16 +197,24 @@ function recomputeDragSnapForModifiers(
 
 export function useDragKeyboardCapture(args: DragKeyboardCaptureArgs): void {
   useEffect(() => {
-    if (!args.activeHandle) return undefined;
+    if (!args.activeHandle && !args.pickOriginActive) return undefined;
     const axis = axisForHandle(args.activeHandle);
     const recomputeSnap = (modifiers: GizmoModifiers): void => {
       recomputeDragSnapForModifiers(args, modifiers);
     };
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (args.pickOriginActive && !args.activeHandle) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          args.cancelPickOrigin();
+        }
+        return;
+      }
       handleDragKeyDown(event, axis, { ...args, recomputeSnap });
     };
     const onKeyUp = (event: KeyboardEvent): void => {
-      if (event.key === 'Control' || event.key === 'Shift') {
+      if (args.activeHandle && (event.key === 'Control' || event.key === 'Shift')) {
         recomputeSnap({ ctrl: event.ctrlKey, shift: event.shiftKey });
       }
     };
@@ -220,6 +230,7 @@ export function useDragKeyboardCapture(args: DragKeyboardCaptureArgs): void {
 export type MovePointerDeps = {
   readonly open: boolean;
   readonly mode: GizmoMode;
+  readonly pickOriginActive?: boolean | undefined;
   readonly uniformScale: boolean;
   readonly zLocked?: boolean | undefined;
   readonly currentPivotMm: Vec3Mm | null;
@@ -242,6 +253,7 @@ export type MovePointerDeps = {
   readonly setRotationSync: (next: Vec3) => void;
   readonly setScaleSync: (next: Vec3) => void;
   readonly cancelDrag: () => void;
+  readonly cancelPickOrigin: () => void;
   readonly closeSession: () => void;
 };
 
@@ -250,7 +262,7 @@ function startGizmoDrag(
   point: { x: number; y: number },
   mods: GizmoModifiers,
 ): boolean {
-  if (!args.open || !args.currentPivotMm) return false;
+  if (!args.open || !args.currentPivotMm || args.pickOriginActive) return false;
   const mod = getLoadedWorldView();
   if (!mod) {
     void loadWorldView().catch(() => undefined);
@@ -358,6 +370,10 @@ export function useMovePointerHandlers(args: MovePointerDeps) {
   const onHoverPointer = useCallback(
     (point: { x: number; y: number }) => {
       if (!args.open || !args.currentPivotMm || args.dragRef.current) return;
+      if (args.pickOriginActive) {
+        args.setHoveredHandle(null);
+        return;
+      }
       const mod = getLoadedWorldView();
       if (!mod) {
         void loadWorldView().catch(() => undefined);
@@ -397,115 +413,11 @@ export function useMovePointerHandlers(args: MovePointerDeps) {
     args.setModifiers(NO_MODS);
   }, [args]);
   const onRightClickCancel = useCallback(() => {
-    if (args.dragRef.current) args.cancelDrag();
+    if (args.pickOriginActive) args.cancelPickOrigin();
+    else if (args.dragRef.current) args.cancelDrag();
     else args.closeSession();
   }, [args]);
   return { onHoverPointer, onHoverEnd, onDragStart, onDragMove, onDragEnd, onRightClickCancel };
 }
 
-export function buildGizmoDragKeyboardArgs(
-  deps: {
-    readonly gridSizeMm: number;
-    readonly camera: CameraState;
-    readonly viewport: { readonly width: number; readonly height: number };
-    readonly doc: ProjectDocument;
-  },
-  st: {
-    readonly activeHandle: GizmoHandleId | null;
-    readonly dragRef: { current: DragOrigin | null };
-    readonly snapMode: GizmoSnapMode;
-    readonly uniformScale: boolean;
-    readonly typedBufferRef: { current: string | null };
-    readonly setTypedBuffer: (v: string | null) => void;
-    readonly setModifiers: (m: GizmoModifiers) => void;
-    readonly setDeltaSync: (next: Vec3Mm) => void;
-    readonly setRotationSync: (next: Vec3) => void;
-    readonly setScaleSync: (next: Vec3) => void;
-  },
-  actions: {
-    readonly cancelDrag: () => void;
-    readonly applyMove: () => void;
-    readonly switchToNumericPanel: (
-      axis: GizmoAxis | null,
-      kind?: 'move' | 'rotate' | 'scale',
-    ) => void;
-  },
-) {
-  return {
-    activeHandle: st.activeHandle,
-    dragRef: st.dragRef,
-    snapMode: st.snapMode,
-    uniformScale: st.uniformScale,
-    gridSizeMm: deps.gridSizeMm,
-    camera: deps.camera,
-    viewport: deps.viewport,
-    units: deps.doc.units,
-    typedBufferRef: st.typedBufferRef,
-    setTypedBuffer: st.setTypedBuffer,
-    setModifiers: st.setModifiers,
-    setDeltaSync: st.setDeltaSync,
-    setRotationSync: st.setRotationSync,
-    setScaleSync: st.setScaleSync,
-    cancelDrag: actions.cancelDrag,
-    applyMove: actions.applyMove,
-    switchToNumericPanel: actions.switchToNumericPanel,
-  };
-}
-
-export function buildGizmoPointerHandlerArgs(
-  deps: {
-    readonly camera: CameraState;
-    readonly viewport: { readonly width: number; readonly height: number };
-    readonly gridSizeMm: number;
-  },
-  st: {
-    readonly open: boolean;
-    readonly mode: GizmoMode;
-    readonly uniformScale: boolean;
-    readonly dragRef: { current: DragOrigin | null };
-    readonly deltaRef: { current: Vec3Mm };
-    readonly rotationRef: { current: Vec3 };
-    readonly scaleRef: { current: Vec3 };
-    readonly typedBufferRef: { current: string | null };
-    readonly snapMode: GizmoSnapMode;
-    readonly setHoveredHandle: (h: GizmoHandleId | null) => void;
-    readonly setActiveHandle: (h: GizmoHandleId | null) => void;
-    readonly setLastActiveHandle: (h: GizmoHandleId | null) => void;
-    readonly setModifiers: (m: GizmoModifiers) => void;
-    readonly setTypedBuffer: (b: string | null) => void;
-    readonly setPointerPx: (p: { readonly x: number; readonly y: number } | null) => void;
-    readonly setDeltaSync: (next: Vec3Mm) => void;
-    readonly setRotationSync: (next: Vec3) => void;
-    readonly setScaleSync: (next: Vec3) => void;
-    readonly closeSession: () => void;
-  },
-  currentPivotMm: Vec3Mm | null,
-  cancelDrag: () => void,
-): MovePointerDeps {
-  return {
-    open: st.open,
-    mode: st.mode,
-    uniformScale: st.uniformScale,
-    currentPivotMm,
-    camera: deps.camera,
-    viewport: deps.viewport,
-    snapMode: st.snapMode,
-    gridSizeMm: deps.gridSizeMm,
-    dragRef: st.dragRef,
-    deltaRef: st.deltaRef,
-    rotationRef: st.rotationRef,
-    scaleRef: st.scaleRef,
-    typedBufferRef: st.typedBufferRef,
-    setHoveredHandle: st.setHoveredHandle,
-    setActiveHandle: st.setActiveHandle,
-    setLastActiveHandle: st.setLastActiveHandle,
-    setModifiers: st.setModifiers,
-    setTypedBuffer: st.setTypedBuffer,
-    setPointerPx: st.setPointerPx,
-    setDeltaSync: st.setDeltaSync,
-    setRotationSync: st.setRotationSync,
-    setScaleSync: st.setScaleSync,
-    cancelDrag,
-    closeSession: st.closeSession,
-  };
-}
+export { buildGizmoDragKeyboardArgs, buildGizmoPointerHandlerArgs } from './moveGizmoHookArgs';

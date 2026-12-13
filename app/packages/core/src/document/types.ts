@@ -142,8 +142,10 @@ export type MoveFeature = FeatureBase & {
   readonly deltaMm: Vec3Mm;
   /** Schema 5+: optional XYZ Euler rotation (degrees) around target bounding-box/plane pivot. */
   readonly rotationDeg?: Vec3 | undefined;
-  /** Additive: optional scale factor around target bounding-box pivot (1,1,1 = identity). */
+  /** Additive: optional scale factor around target bounding-box/custom pivot (1,1,1 = identity). */
   readonly scale?: Vec3 | undefined;
+  /** Additive: optional world-space custom origin/pivot point (mm) for Move/Rotate/Scale. */
+  readonly pivotMm?: Vec3Mm | undefined;
 };
 
 export type BooleanOperation = 'union' | 'subtract' | 'intersect';

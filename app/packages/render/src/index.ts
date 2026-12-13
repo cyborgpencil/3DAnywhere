@@ -138,3 +138,4 @@ export {
   projectWorldToScreen,
   screenRayAt,
 } from './gizmo/moveGizmoMath';
+export { pickTransformOriginPoint, type TransformOriginPickResult } from './gizmo/originPick';

@@ -7,8 +7,18 @@ export function computeSolidsAabbCenter(
   solids: readonly WorldSolidMesh[],
   selectedHandles: readonly string[],
 ): Vec3Mm | null {
-  if (selectedHandles.length === 0) return null;
-  const wanted = new Set(selectedHandles);
+  return computeSelectionCenterMm(
+    solids,
+    selectedHandles.map((handleId) => ({ kind: 'body', handleId })),
+  );
+}
+
+/** Synchronous AABB center over whatever is selected (bodies, faces, edges, or vertices). */
+export function computeSelectionCenterMm(
+  solids: readonly WorldSolidMesh[],
+  selected: readonly ModelSelectionRef[],
+): Vec3Mm | null {
+  if (selected.length === 0) return null;
   let minX = Infinity;
   let minY = Infinity;
   let minZ = Infinity;
@@ -16,20 +26,54 @@ export function computeSolidsAabbCenter(
   let maxY = -Infinity;
   let maxZ = -Infinity;
   let count = 0;
-  for (const solid of solids) {
-    if (!wanted.has(solid.handleId)) continue;
+  const expand = (x: number, y: number, z: number): void => {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+    count += 1;
+  };
+  for (const item of selected) {
+    const solid = solids.find((s) => s.handleId === item.handleId);
+    if (item.kind === 'vertex' && item.pointMm) {
+      expand(item.pointMm.x, item.pointMm.y, item.pointMm.z);
+      continue;
+    }
+    if (!solid) continue;
     const pos = solid.mesh.positionsMm;
+    if (item.kind === 'face' && item.faceId !== undefined && solid.mesh.faceGroups) {
+      const fg = solid.mesh.faceGroups.find((g) => g.faceId === item.faceId);
+      const idx = solid.mesh.indices;
+      if (fg && idx.length > 0) {
+        const end = Math.min(idx.length, (fg.start + fg.count) * 3);
+        for (let k = Math.max(0, fg.start * 3); k < end; k += 1) {
+          const vi = (idx[k] ?? 0) * 3;
+          if (vi + 2 < pos.length) expand(pos[vi] ?? 0, pos[vi + 1] ?? 0, pos[vi + 2] ?? 0);
+        }
+        continue;
+      }
+    }
+    if (
+      item.kind === 'edge' &&
+      item.edgeId !== undefined &&
+      solid.mesh.edgeGroups &&
+      solid.mesh.edgePositionsMm
+    ) {
+      const eg = solid.mesh.edgeGroups.find((g) => g.edgeId === item.edgeId);
+      const ep = solid.mesh.edgePositionsMm;
+      if (eg && ep.length >= 3) {
+        const end = Math.min(Math.floor(ep.length / 3), eg.start + eg.count);
+        for (let v = Math.max(0, eg.start); v < end; v += 1) {
+          const vi = v * 3;
+          expand(ep[vi] ?? 0, ep[vi + 1] ?? 0, ep[vi + 2] ?? 0);
+        }
+        continue;
+      }
+    }
     for (let i = 0; i + 2 < pos.length; i += 3) {
-      const x = pos[i] ?? 0;
-      const y = pos[i + 1] ?? 0;
-      const z = pos[i + 2] ?? 0;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-      if (z < minZ) minZ = z;
-      if (z > maxZ) maxZ = z;
-      count += 1;
+      expand(pos[i] ?? 0, pos[i + 1] ?? 0, pos[i + 2] ?? 0);
     }
   }
   if (count === 0) return null;

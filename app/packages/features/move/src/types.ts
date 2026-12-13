@@ -54,10 +54,11 @@ export type MoveSuccess = {
 
 export type MoveResult = MoveSuccess | MoveFailure;
 
-/** Optional 3D move parameters (rotation + scale + whole-sketch Z/3D plane unlock). */
+/** Optional 3D move parameters (rotation + scale + custom world pivot + whole-sketch Z/3D plane unlock). */
 export type MoveOptions = {
   readonly rotationDeg?: Vec3 | undefined;
   readonly scale?: Vec3 | undefined;
+  readonly pivotMm?: Vec3Mm | null | undefined;
   readonly unlockPlane?: boolean | undefined;
 };
 
@@ -69,6 +70,7 @@ export type MoveStep = {
   readonly deltaMm: Vec3Mm;
   readonly rotationDeg?: Vec3 | undefined;
   readonly scale?: Vec3 | undefined;
+  readonly pivotMm?: Vec3Mm | undefined;
   readonly commands: readonly Command[];
   readonly solvedPositions?: Readonly<Record<NodeId, Vec2Mm>> | undefined;
   /** Name of what moved ("Sketch 2", "4 entities") for the timeline row and the pill. */

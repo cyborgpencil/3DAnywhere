@@ -12,12 +12,14 @@ import {
   MoveUnlockRow,
   TransformHeader,
   TransformModeTabs,
+  TransformOriginRow,
   isMoveKeyValid,
   resolveTransformHelpEntry,
   type MoveFieldKey,
   type MoveSnapModeUi,
   type TransformFieldSharedProps,
   type TransformMode,
+  type TransformOriginInfo,
 } from './MovePanelModeControls';
 import '../popups/popups.css';
 import './model-chrome.css';
@@ -27,6 +29,7 @@ export type {
   MoveFieldKey,
   MoveSnapModeUi,
   TransformMode,
+  TransformOriginInfo,
 } from './MovePanelModeControls';
 
 /**
@@ -49,6 +52,10 @@ export type MovePanelProps = {
   readonly uniformScale?: boolean | undefined;
   readonly onToggleUniformScale?: (() => void) | undefined;
   readonly nonUniformCommitBlocked?: boolean | undefined;
+  readonly customOrigin?: TransformOriginInfo | null | undefined;
+  readonly pickOriginActive?: boolean | undefined;
+  readonly onTogglePickOrigin?: (() => void) | undefined;
+  readonly onResetOrigin?: (() => void) | undefined;
   readonly noSelection?: boolean | undefined;
   /** Move card: distances already in the display unit (used when `deltaMm` is absent). */
   readonly x?: number | undefined;
@@ -206,6 +213,19 @@ function MovePanelTop(props: {
           onChangeMode={p.onChangeMode}
           activeHelpKey={helpKey}
           onToggleHelp={toggleHelp}
+        />
+      ) : null}
+
+      {isTransform && !p.noSelection && p.onTogglePickOrigin ? (
+        <TransformOriginRow
+          customOrigin={p.customOrigin}
+          pickOriginActive={p.pickOriginActive}
+          displayUnit={p.displayUnit}
+          displayPrecision={p.displayPrecision ?? 0.01}
+          activeHelpKey={helpKey}
+          onToggleHelp={toggleHelp}
+          onTogglePickOrigin={p.onTogglePickOrigin}
+          onResetOrigin={p.onResetOrigin}
         />
       ) : null}
 

@@ -42,6 +42,7 @@ export function planSolidMove(
   delta: Vec3Mm,
   rotationDeg?: Vec3,
   scaleFactor?: Vec3,
+  pivotMm?: Vec3Mm | null,
 ): MovePlan {
   const component = doc.nodes[doc.activeComponentId];
   const features = component?.kind === 'component' ? component.features : [];
@@ -70,6 +71,12 @@ export function planSolidMove(
       return failure('rejected', 'Enable Uniform scale to apply scaling to CAD solids.');
     }
   }
+  const hasPivot =
+    pivotMm !== undefined &&
+    pivotMm !== null &&
+    Number.isFinite(pivotMm.x) &&
+    Number.isFinite(pivotMm.y) &&
+    Number.isFinite(pivotMm.z);
   return {
     ok: true,
     step: {
@@ -78,6 +85,7 @@ export function planSolidMove(
       deltaMm: delta,
       ...(hasRot ? { rotationDeg } : {}),
       ...(hasScale ? { scale: scaleFactor } : {}),
+      ...(hasPivot ? { pivotMm: { ...pivotMm } } : {}),
       commands: [],
       description: describeMany(names, 'solids'),
     },
