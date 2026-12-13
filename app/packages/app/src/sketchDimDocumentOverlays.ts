@@ -40,8 +40,13 @@ const GLYPH_PASS_THROUGH_TOOL_IDS: ReadonlySet<string> = new Set<string>([
  * visible but let taps through, so a mid-edge pick or a line started on an existing line reaches
  * the geometry (Chrome's touch adjustment otherwise retargets a nearby touch to the glyph).
  */
-export function constraintGlyphsInteractive(activeToolId: string | null): boolean {
-  return activeToolId === null || !GLYPH_PASS_THROUGH_TOOL_IDS.has(activeToolId);
+export function constraintGlyphsInteractive(
+  activeToolId: string | null,
+  auxPickActive = false,
+): boolean {
+  return (
+    !auxPickActive && (activeToolId === null || !GLYPH_PASS_THROUGH_TOOL_IDS.has(activeToolId))
+  );
 }
 
 function planeFrameForSketch(doc: ProjectDocument, sketch: SketchNode): PlaneFrame {
@@ -118,6 +123,7 @@ export function buildViewportOverlaysAndLeaders(deps: {
   readonly selectedConstraintId: NodeId | null;
   readonly editContext: DimensionOverlayEditContext;
   readonly showSketchDimensions: boolean;
+  readonly auxPickActive?: boolean | undefined;
   readonly blockedIds?: ReadonlySet<NodeId> | undefined;
 }) {
   const activePlaneFrame = deps.activeSketch
@@ -150,7 +156,7 @@ export function buildViewportOverlaysAndLeaders(deps: {
     camera: deps.camera,
     viewport: deps.viewport,
     planeFrame: activePlaneFrame,
-    interactive: constraintGlyphsInteractive(deps.toolSnapshot.activeToolId),
+    interactive: constraintGlyphsInteractive(deps.toolSnapshot.activeToolId, deps.auxPickActive),
     blockedIds: deps.blockedIds,
   });
   return { overlays, dimRender, constraintIcons };

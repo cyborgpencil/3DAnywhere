@@ -320,6 +320,7 @@ export type SketchViewportModelDeps = {
   readonly referenceBroken?: boolean | undefined;
   readonly tintByLayer?: boolean | undefined;
   readonly suppressIdleHover?: boolean | undefined;
+  readonly auxPickActive?: boolean | undefined;
   readonly images?: readonly RenderSketchImage[] | undefined;
 };
 

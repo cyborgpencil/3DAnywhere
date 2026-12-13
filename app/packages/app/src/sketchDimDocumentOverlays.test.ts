@@ -592,6 +592,8 @@ function verifyHiddenWhenClosedOrOffCanvas(): void {
 describe('constraintGlyphsInteractive and plane-aware overlay projection', () => {
   it('routes glyph interactivity and all 3D sketch overlays through createOverlayProjector', () => {
     expect(constraintGlyphsInteractive(null)).toBe(true);
+    expect(constraintGlyphsInteractive(null, true)).toBe(false);
+    expect(constraintGlyphsInteractive(CONSTRAIN_TOOL_ID, true)).toBe(false);
     expect(constraintGlyphsInteractive(CONSTRAIN_TOOL_ID)).toBe(true);
     for (const id of [
       DIMENSION_TOOL_ID,

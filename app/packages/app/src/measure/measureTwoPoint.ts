@@ -302,3 +302,33 @@ export function pendingHint(pending: PendingPair): string {
 export function pendingPrompt(pending: PendingPair): string {
   return pending.a === null || pending.b !== null ? 'Click point A' : 'Click point B';
 }
+
+/** Resolves the 2-point Measure click position, preferring explicit vertex picks over universal proximity snaps. */
+export function resolveTwoPointPickFromSources(args: {
+  readonly hit:
+    | (MeasurePickHit & {
+        readonly handleId?: string | undefined;
+        readonly edgeId?: number | undefined;
+      })
+    | null;
+  readonly snap: MeasureSnapState;
+  readonly gridSizeMm: number;
+  readonly solids: readonly WorldSolidMesh[];
+  readonly probeUniversal: () => { readonly target: { readonly worldMm: Vec3 } } | null;
+}): MeasurePoint | null {
+  const { hit, snap, gridSizeMm, solids, probeUniversal } = args;
+  if (snap.enabled && snap.vertex && hit?.kind === 'vertex') {
+    const exactVertex = resolveMeasurePoint({ hit, snap, gridSizeMm });
+    if (exactVertex) return exactVertex;
+  }
+  const universalMatch = snap.enabled ? probeUniversal() : null;
+  if (universalMatch) {
+    return { kind: 'vertex', pointMm: universalMatch.target.worldMm };
+  }
+  const solid = hit?.handleId ? solids.find((s) => s.handleId === hit.handleId) : undefined;
+  const edge =
+    hit?.kind === 'edge' && hit.edgeId !== undefined && solid
+      ? solidEdgeSegments(solid, hit.edgeId)
+      : undefined;
+  return resolveMeasurePoint({ hit, snap, gridSizeMm, edge });
+}

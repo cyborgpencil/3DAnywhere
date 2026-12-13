@@ -59,7 +59,7 @@ test.describe('Sketch on selected face journey', () => {
 
     // Keep the default oblique view (a locked Top view hides the 3D canvas); the top face sits just above center.
     // Turn on Face selection filter and click center of top face.
-    const faceFilter = page.getByTestId('select-filter-face');
+    const faceFilter = page.getByTestId('select-mode-face');
     if (await faceFilter.isVisible()) await faceFilter.click();
     const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
     if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');

@@ -14,12 +14,7 @@ import {
   type MeasureElementTarget,
   type MeasuredElementState,
 } from './measureElements';
-import {
-  pendingHint,
-  resolveMeasurePoint,
-  snapPickFilters,
-  solidEdgeSegments,
-} from './measureTwoPoint';
+import { pendingHint, resolveTwoPointPickFromSources, snapPickFilters } from './measureTwoPoint';
 import type { TwoPointStore } from './measureTwoPointStore';
 
 export type PartMeasureSnapshot = {
@@ -275,14 +270,6 @@ function pickTwoPointAt(
   const mod = getLoadedWorldView();
   if (!mod) return;
   const { snap } = store.getState();
-  const universalMatch =
-    snap.enabled && runtime.snapSettings.getSettings().enabled
-      ? probeMeasureUniversalSnap(runtime, solids, mod, pointPx)
-      : null;
-  if (universalMatch) {
-    store.clickPoint(universalMatch.target.worldMm);
-    return;
-  }
   const hit = mod.pickSolidElement({
     camera: runtime.store.getCamera(),
     viewport: runtime.getCanvasSize(),
@@ -290,16 +277,15 @@ function pickTwoPointAt(
     solids,
     filters: snapPickFilters(snap),
   });
-  const solid = hit ? solids.find((s) => s.handleId === hit.handleId) : undefined;
-  const edge =
-    hit?.kind === 'edge' && hit.edgeId !== undefined && solid
-      ? solidEdgeSegments(solid, hit.edgeId)
-      : undefined;
-  const point = resolveMeasurePoint({
+  const point = resolveTwoPointPickFromSources({
     hit,
     snap,
     gridSizeMm: runtime.snapSettings.getSettings().gridSizeMm,
-    edge,
+    solids,
+    probeUniversal: () =>
+      runtime.snapSettings.getSettings().enabled
+        ? probeMeasureUniversalSnap(runtime, solids, mod, pointPx)
+        : null,
   });
   if (point) store.clickPoint(point.pointMm);
 }

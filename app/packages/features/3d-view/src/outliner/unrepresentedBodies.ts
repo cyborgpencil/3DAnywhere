@@ -140,11 +140,41 @@ function isBodyProducingFeature(feature: Feature): boolean {
   return false;
 }
 
-function collectCoveredBodySets(doc: ProjectDocument): {
+function collectConsumedFeatureIds(
+  doc: ProjectDocument,
+  activeFeatures: readonly Feature[],
+): Set<NodeId> {
+  const consumed = new Set<NodeId>();
+  const markConsumed = (id: NodeId | null | undefined): void => {
+    if (!id) return;
+    consumed.add(id);
+    const node = doc.nodes[id];
+    if (node?.kind === 'body' && node.sourceFeatureId) {
+      consumed.add(node.sourceFeatureId);
+    }
+  };
+  for (const feat of activeFeatures) {
+    if (feat.suppressed) continue;
+    if (feat.kind === 'split') {
+      markConsumed(feat.bodyId);
+    } else if (feat.kind === 'boolean' && !feat.keepTools) {
+      for (const toolId of feat.toolBodyIds) {
+        markConsumed(toolId);
+      }
+    }
+  }
+  return consumed;
+}
+
+function collectCoveredBodySets(
+  doc: ProjectDocument,
+  activeFeatures: readonly Feature[] = [],
+): {
   readonly paramOwnedFeatures: Set<NodeId>;
   readonly representedBodyIds: Set<NodeId>;
   readonly representedFeatureIds: Set<NodeId>;
   readonly linkedInContainerIds: Set<NodeId>;
+  readonly consumedFeatureIds: Set<NodeId>;
 } {
   const paramOwnedFeatures = new Set<NodeId>();
   for (const inst of doc.parametricObjects ?? []) {
@@ -163,7 +193,60 @@ function collectCoveredBodySets(doc: ProjectDocument): {
       for (const cid of node.childIds) linkedInContainerIds.add(cid);
     }
   }
-  return { paramOwnedFeatures, representedBodyIds, representedFeatureIds, linkedInContainerIds };
+  const consumedFeatureIds = collectConsumedFeatureIds(doc, activeFeatures);
+  return {
+    paramOwnedFeatures,
+    representedBodyIds,
+    representedFeatureIds,
+    linkedInContainerIds,
+    consumedFeatureIds,
+  };
+}
+
+function appendFallbackSolidRows(args: {
+  readonly doc: ProjectDocument;
+  readonly componentId: NodeId;
+  readonly solids: readonly UnrepresentedSolidRef[] | undefined;
+  readonly covered: ReturnType<typeof collectCoveredBodySets>;
+  readonly emittedFeatures: ReadonlySet<NodeId>;
+  readonly out: UnrepresentedBodySpec[];
+}): void {
+  const { doc, componentId, solids, covered, emittedFeatures, out } = args;
+  const comp = doc.nodes[componentId];
+  if (comp?.kind !== 'component' || componentId !== doc.activeComponentId || !solids) return;
+  let fallbackIndex = 1;
+  for (const solid of solids) {
+    if (solid.bodyId && covered.representedBodyIds.has(solid.bodyId)) continue;
+    if (solid.featureId) {
+      if (
+        covered.paramOwnedFeatures.has(solid.featureId) ||
+        covered.representedFeatureIds.has(solid.featureId) ||
+        covered.consumedFeatureIds.has(solid.featureId) ||
+        emittedFeatures.has(solid.featureId) ||
+        findBodyIdByFeatureLineage(doc, solid.featureId) !== null
+      ) {
+        continue;
+      }
+      const feat = comp.features.find((f) => f.id === solid.featureId);
+      out.push({
+        rowId: featureBodyRowId(solid.featureId),
+        componentId,
+        name: feat?.name ?? `Body ${String(fallbackIndex)}`,
+        featureId: solid.featureId,
+        handleId: solid.handleId,
+      });
+      fallbackIndex += 1;
+      continue;
+    }
+    out.push({
+      rowId: solidBodyRowId(solid.handleId),
+      componentId,
+      name: `Body ${String(fallbackIndex)}`,
+      featureId: null,
+      handleId: solid.handleId,
+    });
+    fallbackIndex += 1;
+  }
 }
 
 /**
@@ -178,15 +261,15 @@ export function resolveUnrepresentedComponentBodies(
 ): readonly UnrepresentedBodySpec[] {
   const comp = doc.nodes[componentId];
   if (comp?.kind !== 'component') return [];
-  const { paramOwnedFeatures, representedBodyIds, representedFeatureIds, linkedInContainerIds } =
-    collectCoveredBodySets(doc);
+  const active = activeFeaturesForComponent(comp.features, comp.rollback);
+  const covered = collectCoveredBodySets(doc, active);
   const out: UnrepresentedBodySpec[] = [];
   const emittedFeatures = new Set<NodeId>();
 
   for (const node of Object.values(doc.nodes)) {
     if (node.kind !== 'body' || node.parentId !== componentId) continue;
-    if (linkedInContainerIds.has(node.id)) continue;
-    if (node.sourceFeatureId && paramOwnedFeatures.has(node.sourceFeatureId)) continue;
+    if (covered.linkedInContainerIds.has(node.id)) continue;
+    if (node.sourceFeatureId && covered.paramOwnedFeatures.has(node.sourceFeatureId)) continue;
     out.push({
       rowId: node.id,
       componentId,
@@ -198,10 +281,15 @@ export function resolveUnrepresentedComponentBodies(
     if (node.sourceFeatureId) emittedFeatures.add(node.sourceFeatureId);
   }
 
-  const active = activeFeaturesForComponent(comp.features, comp.rollback);
   for (const feat of active) {
     if (!isBodyProducingFeature(feat)) continue;
-    if (paramOwnedFeatures.has(feat.id) || representedFeatureIds.has(feat.id)) continue;
+    if (
+      covered.paramOwnedFeatures.has(feat.id) ||
+      covered.representedFeatureIds.has(feat.id) ||
+      covered.consumedFeatureIds.has(feat.id)
+    ) {
+      continue;
+    }
     if (findBodyIdByFeatureLineage(doc, feat.id) !== null) continue;
     emittedFeatures.add(feat.id);
     out.push({
@@ -213,40 +301,6 @@ export function resolveUnrepresentedComponentBodies(
     });
   }
 
-  if (componentId === doc.activeComponentId && solids) {
-    let fallbackIndex = 1;
-    for (const solid of solids) {
-      if (solid.bodyId && representedBodyIds.has(solid.bodyId)) continue;
-      if (solid.featureId) {
-        if (
-          paramOwnedFeatures.has(solid.featureId) ||
-          representedFeatureIds.has(solid.featureId) ||
-          emittedFeatures.has(solid.featureId) ||
-          findBodyIdByFeatureLineage(doc, solid.featureId) !== null
-        ) {
-          continue;
-        }
-        emittedFeatures.add(solid.featureId);
-        const feat = comp.features.find((f) => f.id === solid.featureId);
-        out.push({
-          rowId: featureBodyRowId(solid.featureId),
-          componentId,
-          name: feat?.name ?? `Body ${String(fallbackIndex)}`,
-          featureId: solid.featureId,
-          handleId: solid.handleId,
-        });
-        fallbackIndex += 1;
-        continue;
-      }
-      out.push({
-        rowId: solidBodyRowId(solid.handleId),
-        componentId,
-        name: `Body ${String(fallbackIndex)}`,
-        featureId: null,
-        handleId: solid.handleId,
-      });
-      fallbackIndex += 1;
-    }
-  }
+  appendFallbackSolidRows({ doc, componentId, solids, covered, emittedFeatures, out });
   return out;
 }

@@ -19,6 +19,7 @@ import {
   probePolyline,
   resolveMeasurePoint,
   restoreMeasurements,
+  resolveTwoPointPickFromSources,
   roundToGrid,
   snapPickFilters,
   toggleMeasurementVisible,
@@ -394,5 +395,26 @@ describe('two-point store', () => {
     store.reset();
     expect(store.getState().mode).toBe('auto');
     expect(store.getSavedItems()).toEqual([]);
+  });
+});
+
+describe('resolveTwoPointPickFromSources', () => {
+  it('prefers an explicit vertex pick over a competing nearby universal snap', () => {
+    const picked = resolveTwoPointPickFromSources({
+      hit: {
+        kind: 'vertex',
+        handleId: 'h-box',
+        pointMm: { x: 30, y: 20, z: 10 },
+      },
+      snap: DEFAULT_MEASURE_SNAP,
+      gridSizeMm: 5,
+      solids: [],
+      probeUniversal: () => ({
+        target: {
+          worldMm: { x: 30, y: 19.5, z: 10 },
+        },
+      }),
+    });
+    expect(picked).toEqual({ kind: 'vertex', pointMm: { x: 30, y: 20, z: 10 } });
   });
 });

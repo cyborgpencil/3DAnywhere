@@ -398,7 +398,8 @@ export function classifyContextTarget(
   const alreadyBodySelected = ctx.selectedSolids.some(
     (item) => item.kind === 'body' && item.handleId === solidHit.handleId,
   );
-  if (alreadyBodySelected) return 'selection';
+  const explicitSubMode = !filters.body && !(filters.face && filters.edge && filters.vertex);
+  if (alreadyBodySelected && !explicitSubMode) return 'selection';
   const already = ctx.selectedSolids.some(
     (item) =>
       item.handleId === solidHit.handleId &&

@@ -109,4 +109,30 @@ describe('classifyContextTarget selection filter preservation', () => {
     expect(target).toBe('selection');
     expect(setSelectedSolids).not.toHaveBeenCalled();
   });
+
+  it('allows explicit Face mode right-click to select the clicked face even when the parent body is selected', () => {
+    vi.spyOn(pickFaceAdapter, 'pickSolidElementAt').mockReturnValue({
+      kind: 'face',
+      handleId: 'body-disc',
+      faceId: 3,
+    });
+    const setSelectedSolids = vi.fn();
+    const target = classifyContextTarget(
+      ctx({
+        runtime: {
+          store: { getCamera: () => ({}) as never },
+          getCanvasSize: () => ({ width: 800, height: 600 }),
+        } as unknown as DesktopEditContext['runtime'],
+        solids: [solid],
+        selectedSolids: [{ kind: 'body', handleId: 'body-disc' }],
+        selectionFilters: { body: false, face: true, edge: false, vertex: false },
+        setSelectedSolids,
+      }),
+      { x: 200, y: 200 },
+    );
+    expect(target).toBe('selection');
+    expect(setSelectedSolids).toHaveBeenCalledWith([
+      { kind: 'face', handleId: 'body-disc', faceId: 3, edgeId: undefined, vertexId: undefined },
+    ]);
+  });
 });

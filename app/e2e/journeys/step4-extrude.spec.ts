@@ -86,9 +86,7 @@ async function verifyDesktopMoveGizmo(page: Page, harness: HarnessClient): Promi
   await expect(page.getByTestId('move-panel')).toBeVisible();
   await expect(page.getByTestId('move-gizmo-layer')).toBeVisible();
   await expect(page.getByTestId('status-pill')).toContainText('Move');
-  await expect(page.getByTestId('status-pill')).toContainText(
-    'drag an arrow or ring, or type a value',
-  );
+  await expect(page.getByTestId('status-pill')).toContainText('drag arrows or planes');
 
   // Drag the X arrow along its screen direction, verify live readout chip, then Esc cancels.
   const layer = page.getByTestId('move-gizmo-layer');

@@ -59,7 +59,7 @@ test.describe('Offset Approach A: face outline as locked reference', () => {
     await expect(page.getByTestId('world-view-canvas')).toBeVisible();
 
     // Pick the top planar face and press S to create Sketch 2 on the face.
-    const faceFilter = page.getByTestId('select-filter-face');
+    const faceFilter = page.getByTestId('select-mode-face');
     if (await faceFilter.isVisible()) await faceFilter.click();
     const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
     if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');

@@ -101,7 +101,7 @@ export async function setupOffsetSketchWithDim(
   await expectShapeBounds(harness, (s) => s.boundingBoxMm.max.z >= 9.5);
 
   // Pick top planar face and press S for Sketch 2 on face.
-  const faceFilter = page.getByTestId('select-filter-face');
+  const faceFilter = page.getByTestId('select-mode-face');
   if (await faceFilter.isVisible()) await faceFilter.click();
   const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
   if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');

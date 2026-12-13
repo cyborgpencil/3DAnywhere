@@ -354,4 +354,82 @@ describe('parametricTree & combo outliner hierarchy', () => {
     expect(parentMap.get(featureBodyRowId('ext-disc'))).toBe(compId);
     expect(parentMap.get(solidBodyRowId('h-orphan'))).toBe(compId);
   });
+
+  it('does not resurrect split or non-kept boolean tool source features as phantom body rows', () => {
+    const store = createDocumentStore(createDocument());
+    const compId = store.getDocument().activeComponentId;
+    store.dispatchBatch('Extrude and Split + Boolean consume', [
+      addFeatureCommand(compId, {
+        id: 'ext-base',
+        name: 'Extrude 1',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-1',
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+        operation: 'new-body',
+      }),
+      addFeatureCommand(compId, {
+        id: 'split-1',
+        name: 'Split 1',
+        suppressed: false,
+        kind: 'split',
+        bodyId: 'ext-base',
+        tool: { kind: 'plane', plane: 'YZ', offsetMm: 5 },
+        keep: 'both',
+      }),
+      addNodeCommand({
+        id: 'body-split-a',
+        kind: 'body',
+        name: 'Extrude 1',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: 'split-1.A',
+      }),
+      addNodeCommand({
+        id: 'body-split-b',
+        kind: 'body',
+        name: 'Extrude 1 (2)',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: 'split-1.B',
+      }),
+      addFeatureCommand(compId, {
+        id: 'ext-tool',
+        name: 'Extrude Tool',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-2',
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+        operation: 'new-body',
+      }),
+      addFeatureCommand(compId, {
+        id: 'bool-1',
+        name: 'Boolean 1',
+        suppressed: false,
+        kind: 'boolean',
+        operation: 'union',
+        targetBodyId: 'split-1.A',
+        toolBodyIds: ['ext-tool'],
+        keepTools: false,
+      }),
+    ]);
+
+    const doc = store.getDocument();
+    const solids = [
+      { handleId: 'h-a', featureId: 'split-1.A', bodyId: 'body-split-a' },
+      { handleId: 'h-b', featureId: 'split-1.B', bodyId: 'body-split-b' },
+    ];
+    expect(resolveUnrepresentedComponentBodies(doc, compId, solids)).toEqual([]);
+    const bodyRows = buildOutlinerRows(doc, '', undefined, 'bodies', undefined, solids);
+    expect(bodyRows.filter((r) => r.kind === 'body').map((r) => r.id)).toEqual([
+      'body-split-a',
+      'body-split-b',
+    ]);
+  });
 });

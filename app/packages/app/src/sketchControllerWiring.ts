@@ -81,7 +81,11 @@ export function viewportModelFor(
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   step2: ReturnType<typeof useStep2Controller>,
   ui: {
-    readonly aux: { readonly hint: string | null };
+    readonly aux: {
+      readonly hint: string | null;
+      readonly constructArmed?: boolean | undefined;
+      readonly measureArmed?: boolean | undefined;
+    };
     readonly partMeasure?: { readonly hint: string | null } | undefined;
   },
   moveIds: readonly string[],
@@ -109,6 +113,7 @@ export function viewportModelFor(
     editContext: step2.editContext,
     showSketchDimensions: step2.showSketchDimensions,
     measureHint: ui.partMeasure?.hint ?? ui.aux.hint,
+    auxPickActive: Boolean(ui.aux.constructArmed) || Boolean(ui.aux.measureArmed),
     moveHighlightIds: moveIds,
     moveEntityPreview,
     referenceBroken,
@@ -139,7 +144,11 @@ export function useViewportModelFor(
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   step2: ReturnType<typeof useStep2Controller>,
   ui: {
-    readonly aux: { readonly hint: string | null };
+    readonly aux: {
+      readonly hint: string | null;
+      readonly constructArmed?: boolean | undefined;
+      readonly measureArmed?: boolean | undefined;
+    };
     readonly partMeasure?: { readonly hint: string | null } | undefined;
   },
   uiMode: 'sketch' | 'part',
