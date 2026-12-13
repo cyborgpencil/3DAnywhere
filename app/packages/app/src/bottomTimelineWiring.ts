@@ -26,6 +26,9 @@ export type BottomTimelineWiringDeps = {
   readonly onSelectModePart: () => void;
   readonly openParamPanel: (definitionId?: string) => void;
   readonly onAnimateInstance?: ((inst: ParametricObjectInstance) => void) | undefined;
+  readonly onOpenFeatureMenu?: BottomTimelineData['onOpenFeatureMenu'];
+  readonly onOpenParametricMenu?: BottomTimelineData['onOpenParametricMenu'];
+  readonly onDeleteFeature?: BottomTimelineData['onDeleteFeature'];
 };
 
 function findTargetSketch(
@@ -257,6 +260,9 @@ export function buildBottomTimelineProps(deps: BottomTimelineWiringDeps): Bottom
       deps.openParamPanel(inst?.definitionId);
     },
     onSetRollback: deps.timeline.onSetRollback ?? noopRollback,
+    onOpenFeatureMenu: deps.onOpenFeatureMenu,
+    onOpenParametricMenu: deps.onOpenParametricMenu,
+    onDeleteFeature: deps.onDeleteFeature,
   };
 }
 
@@ -277,6 +283,9 @@ export function buildControllerBottomTimeline(args: {
   readonly onSelectModePart: () => void;
   readonly openParamPanel: (definitionId?: string) => void;
   readonly onAnimateInstance?: ((inst: ParametricObjectInstance) => void) | undefined;
+  readonly onOpenFeatureMenu?: BottomTimelineData['onOpenFeatureMenu'];
+  readonly onOpenParametricMenu?: BottomTimelineData['onOpenParametricMenu'];
+  readonly onDeleteFeature?: BottomTimelineData['onDeleteFeature'];
   readonly screen: {
     readonly timeline?: TimelineStripProps | undefined;
     readonly canExtrude: boolean;
@@ -313,5 +322,8 @@ export function buildControllerBottomTimeline(args: {
     onSelectModePart: args.onSelectModePart,
     openParamPanel: args.openParamPanel,
     onAnimateInstance: args.onAnimateInstance,
+    onOpenFeatureMenu: args.onOpenFeatureMenu,
+    onOpenParametricMenu: args.onOpenParametricMenu,
+    onDeleteFeature: args.onDeleteFeature,
   });
 }

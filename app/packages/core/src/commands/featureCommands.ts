@@ -424,6 +424,34 @@ export function reorderFeatureCommand(
   });
 }
 
+/** Renames a feature in the component timeline and updates any matching owned BodyNode name. */
+export function renameFeatureCommand(
+  componentId: NodeId,
+  featureId: NodeId,
+  name: string,
+): Command {
+  const trimmed = name.trim();
+  return createCommand('feature.rename', `Rename to ${trimmed}`, (draft) => {
+    if (trimmed.length === 0) {
+      throw new Error('Feature name cannot be empty.');
+    }
+    const component = requireComponent(draft, componentId);
+    const index = featureIndex(component, featureId);
+    const current = component.features[index];
+    if (!current) {
+      throw new Error(`Feature "${featureId}" is missing.`);
+    }
+    const prevName = current.name;
+    if (prevName === trimmed) return;
+    component.features[index] = { ...current, name: trimmed };
+    for (const node of Object.values(draft.nodes)) {
+      if (node.kind === 'body' && node.sourceFeatureId === featureId && node.name === prevName) {
+        node.name = trimmed;
+      }
+    }
+  });
+}
+
 /** Sets the component rollback marker used by rebuild. */
 export function setRollbackCommand(componentId: NodeId, rollback: RollbackTarget): Command {
   return createCommand('feature.rollback', 'Set rollback', (draft) => {

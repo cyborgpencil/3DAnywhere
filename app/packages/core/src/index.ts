@@ -336,6 +336,7 @@ export { createDummyPointTool, DUMMY_POINT_TOOL_ID } from './tools/dummyPointToo
 export {
   addFeatureCommand,
   removeFeatureCommand,
+  renameFeatureCommand,
   reorderFeatureCommand,
   replaceFeatureCommand,
   setRollbackCommand,
@@ -349,6 +350,11 @@ export {
   type GeometryFeaturePatch,
   type SolidPartExtraFeature,
 } from './commands/featureCommands';
+export {
+  buildDeleteFeatureCommands,
+  findDependentFeatures,
+  type DependentFeatureRef,
+} from './commands/featureDelete';
 export {
   DEFAULT_IMAGE_DPI,
   DEFAULT_IMAGE_OPACITY,
@@ -492,6 +498,7 @@ export {
 export {
   applyParametricObjectCommand,
   removeParametricObjectCommand,
+  renameParametricObjectCommand,
   type ApplyParametricObjectInput,
   type ParametricBasePlane,
   type ParametricChamferedRectBuildSpec,

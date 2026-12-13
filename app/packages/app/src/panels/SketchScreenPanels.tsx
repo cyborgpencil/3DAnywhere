@@ -1,9 +1,11 @@
 import type { ReactElement } from 'react';
 import type { ActiveToolPanelProps, SketchScreenProps } from '@3da/ui';
+import { LazyFeatureActionPopup } from '../model/featurePopup/featurePopupLoader';
 import {
   LazyBlockedMovePrompt,
   LazyCanvasContextMenu,
   LazyCommandSearch,
+  LazyConfirmFileDialog,
   LazyFeaturesPanel,
   LazyFilesMenu,
   LazyLeaveAppDialog,
@@ -228,6 +230,10 @@ export function SketchScreenPanels(props: SketchScreenPanelsProps): ReactElement
       ) : null}
       {props.leaveToolPrompt.visible ? <LazyLeaveToolDialog {...props.leaveToolPrompt} /> : null}
       {props.leaveAppPrompt.visible ? <LazyLeaveAppDialog {...props.leaveAppPrompt} /> : null}
+      {props.featurePopup ? <LazyFeatureActionPopup {...props.featurePopup} /> : null}
+      {props.deleteFeaturePrompt?.visible ? (
+        <LazyConfirmFileDialog {...props.deleteFeaturePrompt} />
+      ) : null}
     </>
   );
 }

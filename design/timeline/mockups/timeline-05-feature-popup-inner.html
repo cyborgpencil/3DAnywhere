@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:752px;height:835px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%, #2a3036 0%, #17191c 100%);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);user-select:none}
+.crease{position:absolute;left:376px;top:0;bottom:0;border-left:1px dashed #3a404688;pointer-events:none}
+.rail{position:absolute;top:10px;bottom:56px;width:68px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.rail.l{left:10px}.rail.r{right:10px}
+.btn{width:56px;min-height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9.5px;color:var(--txt);text-align:center}
+.btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{border:1.5px solid var(--tq);background:#2ec4c622;color:var(--tq)}
+.btn.newsk{border:1.5px solid var(--tq);background:#2ec4c622;color:var(--tq)}
+.btn.off{opacity:.45}
+.mdd{width:58px;min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;gap:4px}
+.pill{position:absolute;left:50%;transform:translateX(-50%);top:12px;background:#262a2ef0;border:1px solid var(--line);border-radius:12px;padding:7px 14px;font-size:12px;white-space:nowrap}
+.pill b{color:var(--tq)}
+.slider{position:absolute;top:300px;height:210px;width:26px;border-radius:13px;background:#262a2ed9;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;font-size:9px;font-weight:700}
+.slider.l{left:84px;color:var(--tq)}.slider.r{right:84px;color:var(--or)}
+.tabs{position:absolute;left:10px;right:10px;bottom:8px;height:46px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;gap:6px;padding:0 8px}
+.tab{min-height:44px;padding:0 12px;border-radius:9px;display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.tab.sel{background:var(--panel2);border-bottom:2px solid var(--tq)}
+.card{position:absolute;background:#262a2ef2;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 8px 24px #000a;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.tbtn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--txt)}
+.tbtn.pri{border-color:var(--tq);background:#2ec4c622;color:var(--tq);font-weight:700}
+.tbtn.warn{border-color:var(--or);background:#ff8a3d22;color:#ffd166;font-weight:700}
+.mi{min-height:44px;padding:0 12px;border-radius:10px;display:flex;align-items:center;gap:8px;font-size:13px}
+.mi.hov{background:var(--panel2);color:var(--tq)}
+.note{position:absolute;font-size:10.5px;color:#0d1f20;background:#ffd166;border-radius:10px;padding:5px 8px;box-shadow:0 3px 10px #0008;max-width:210px;line-height:1.3}
+.note b{display:inline-flex;width:16px;height:16px;border-radius:8px;background:#0d1f20;color:#ffd166;align-items:center;justify-content:center;font-size:9.5px;margin-right:4px}
+</style></head><body><style>
+.fpop-in{position:absolute;z-index:25;left:80px;bottom:64px;width:248px;background:#23272bf7;border:1px solid #485058;border-radius:14px;padding:8px;box-shadow:0 12px 32px #000c;display:flex;flex-direction:column;gap:4px}
+.fpop-in-hd{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 6px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.fpop-in-item{min-height:44px;padding:0 12px;border-radius:10px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--txt);background:#1b1e21aa;border:1px solid #3a404688}
+.fpop-in-item.danger{color:#ff8080;border-color:#e5534b88;background:#e5534b22;font-weight:700}
+.hold-ring{position:absolute;left:118px;bottom:14px;width:36px;height:36px;border-radius:18px;border:2.5px solid var(--tq);box-shadow:0 0 0 4px #2ec4c633;pointer-events:none}
+.cdlg-in{position:absolute;z-index:30;left:80px;top:138px;width:284px;background:#23272bf7;border:1px solid #485058;border-radius:14px;padding:12px 14px;box-shadow:0 14px 36px #000c;display:flex;flex-direction:column;gap:8px}
+.cdlg-in h2{font-size:13.5px;font-weight:700}
+.cdlg-in p{font-size:12px;color:var(--dim);line-height:1.4}
+.cdlg-in b{color:var(--txt)}
+.cdlg-in-acts{display:flex;gap:8px}
+.cdlg-in-btn{flex:1;min-height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
+.cdlg-in-btn.danger{background:#c93b3b;border-color:#e5534b;color:#fff}
+</style><svg style="position:absolute;inset:0;width:752px;height:835px;pointer-events:none"><polygon points="440,390 595,335 675,382 520,442" fill="#525b63" stroke="#8ea0ae" stroke-width="1.5"/><polygon points="440,390 520,442 520,486 440,432" fill="#3a4148" stroke="#8ea0ae" stroke-width="1.5"/><polygon points="520,442 675,382 675,425 520,486" fill="#464f57" stroke="#8ea0ae" stroke-width="1.5"/><ellipse cx="556" cy="388" rx="18" ry="10" fill="#1b1e21" stroke="#2ec4c6" stroke-width="2"/></svg><div class="pill">Part 1 · <b>Hold feature</b> popup</div><div class="rail l" style="top:10px;bottom:62px;width:62px"><div class="mdd" style="width:52px">Part</div><div class="btn">Ex</div><div class="btn">Hole</div><div class="btn">Fillet</div><div style="flex:1"></div><div class="btn">Feat</div></div><div class="rail r" style="top:10px;bottom:62px;width:62px"><div class="btn on">Select</div><div class="btn">Move</div><div class="btn">Align</div><div style="flex:1"></div><div class="btn">Gear</div></div><div class="tabs"><span class="tab" style="background:var(--bg);border:1px solid var(--line)">◀</span><span class="tab">Ex1</span><span class="tab sel" style="border-color:var(--tq);color:var(--tq)">Ho1</span><span class="tab">Fi1</span><span class="tab" style="margin-left:auto;background:var(--bg);border:1px solid var(--line)">Files</span></div><div class="fpop-in"><div class="fpop-in-hd"><span style="font-weight:700;font-size:13px">Hole 1</span><span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#1b1e21;border:1px solid var(--line);color:var(--tq)">Hole</span></div><div class="fpop-in-item">Edit</div><div class="fpop-in-item">Rename</div><div class="fpop-in-item">Suppress</div><div class="fpop-in-item">Roll back to here</div><div class="fpop-in-item danger">Delete</div></div><div class="hold-ring"></div><div class="cdlg-in"><h2>Delete "Extrude 1"?</h2><p>Affected downstream features: <b>Hole 1</b>. Deleting removes it and rebuilds geometry.</p><div class="cdlg-in-acts"><div class="cdlg-in-btn danger">Delete</div><div class="cdlg-in-btn">Cancel</div></div></div><div class="note" style="left:402px;top:68px"><b>4</b>450 ms touch/stylus long-press on timeline or Features opens popup with ≥44 px buttons clear of x=376 fold crease (no shortcut badges). Confirm dialog also docks wholly left of x=376.</div><div class="crease"></div></body></html>

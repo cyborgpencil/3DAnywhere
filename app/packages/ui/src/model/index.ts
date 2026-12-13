@@ -9,6 +9,12 @@ export {
 } from './ExtrudeSelectionSection';
 export { ExtrudeDepthHandle, type ExtrudeDepthHandleProps } from './ExtrudeDepthHandle';
 export { FeaturesPanel, type FeaturesPanelProps } from './FeaturesPanel';
+export type {
+  FeatureActionPopupProps,
+  FeatureActionPopupTarget,
+  FeaturePopupRect,
+  FeaturePopupSide,
+} from './featurePopupTypes';
 export {
   SketchLayersSection,
   type SketchLayersSectionProps,

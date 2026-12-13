@@ -454,6 +454,9 @@ export function buildModelWorkspaceView(
     renderFilletPanel: createFilletPanelRenderer(v),
     renderSelectLayer: createSelectLayerRenderer(v),
     timeline: buildTimelineStripProps(v),
+    onClearSelectedFeature: () => {
+      v.onSelectFeature(null);
+    },
     draft: v.draft,
     openSketch: v.openSketch,
     canApplyExtrude: v.canApply,

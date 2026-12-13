@@ -1062,3 +1062,36 @@
     min-height: 44px;
   }
 }
+
+.timeline-item__more {
+  min-width: 24px;
+  min-height: 24px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+
+.timeline-item:hover .timeline-item__more,
+.timeline-item--selected .timeline-item__more,
+.timeline-item__more:focus-visible {
+  opacity: 1;
+  color: var(--color-text);
+  border-color: var(--color-line);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@media (pointer: coarse), (max-width: 999px) {
+  .timeline-item__more {
+    min-width: 44px;
+    min-height: 44px;
+    opacity: 1;
+  }
+}

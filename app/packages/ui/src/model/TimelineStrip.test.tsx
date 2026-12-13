@@ -189,4 +189,75 @@ describe('TimelineStrip row name', () => {
     expect(onPre).toHaveBeenCalledTimes(1);
     expect(byTestId(container, 'feature-repick-banner')?.textContent).toContain('Fillet 1');
   });
+
+  it('opens feature menu via right-click, ... button, and 450 ms touch/pen hold, and triggers Delete/Backspace', () => {
+    vi.useFakeTimers();
+    try {
+      container = document.createElement('div');
+      document.body.appendChild(container);
+      root = createRoot(container);
+      const onSelect = vi.fn();
+      const onOpenFeatureMenu = vi.fn();
+      const onDelete = vi.fn();
+      act(() => {
+        root?.render(
+          <TimelineStrip
+            features={[feature]}
+            rollback={{ mode: 'end' }}
+            selectedFeatureId="f1"
+            onSelect={onSelect}
+            onEdit={vi.fn()}
+            onSuppress={vi.fn()}
+            onRollbackAfter={vi.fn()}
+            onMove={vi.fn()}
+            onOpenFeatureMenu={onOpenFeatureMenu}
+            onDelete={onDelete}
+          />,
+        );
+      });
+      const row = byTestId(container, 'timeline-item-f1') as HTMLElement;
+      const more = byTestId(container, 'timeline-more-f1') as HTMLButtonElement;
+      expect(more).toBeTruthy();
+
+      act(() => {
+        row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      });
+      expect(onSelect).toHaveBeenCalledWith('f1');
+      const firstCall = onOpenFeatureMenu.mock.calls[0];
+      expect(firstCall?.[0]).toBe('f1');
+      expect(typeof (firstCall?.[1] as { left?: number } | undefined)?.left).toBe('number');
+      expect(firstCall?.[2]).toBe('right');
+      expect(firstCall?.[3]).toBe(false);
+
+      act(() => {
+        more.click();
+      });
+      expect(onOpenFeatureMenu).toHaveBeenCalledTimes(2);
+
+      act(() => {
+        row.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            pointerId: 5,
+            pointerType: 'touch',
+            clientX: 20,
+            clientY: 20,
+          }),
+        );
+      });
+      act(() => {
+        vi.advanceTimersByTime(460);
+      });
+      expect(onOpenFeatureMenu).toHaveBeenLastCalledWith('f1', expect.any(Object), 'right', true);
+
+      act(() => {
+        row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+        row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+      });
+      expect(onDelete).toHaveBeenCalledTimes(2);
+      expect(onDelete).toHaveBeenCalledWith('f1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

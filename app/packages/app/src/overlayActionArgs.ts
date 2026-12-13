@@ -334,6 +334,7 @@ type OverlayActionInput = {
   readonly onBoltTap?: (() => void) | undefined;
   readonly onNutTap?: (() => void) | undefined;
   readonly onBoltToolTap?: (() => void) | undefined;
+  readonly onDeleteSelectedFeature?: (() => boolean) | undefined;
 };
 
 function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext {
@@ -360,6 +361,7 @@ function buildDesktopEditContext(input: OverlayActionInput): DesktopEditContext 
     showToast: input.showToast,
     setOpenMenu: uiState.setOpenMenu,
     onConstruct: aux.startConstruct,
+    onDeleteSelectedFeature: input.onDeleteSelectedFeature,
     onSelectMode: (mode) => {
       if (!modelUi.selectionBarVisible) return false;
       if (mode === 'toggle') modelUi.onToggleBodyMode();

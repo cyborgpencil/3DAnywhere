@@ -16,6 +16,7 @@ export {
   handleDialogClosedFieldKeyDown,
   handleDialogContainerKeyDown,
   handleDialogFieldKeyDown,
+  handleMenuKeyDown,
   useDialogAutoFocus,
   useOutsideClickClose,
   type DialogFieldKeyOptions,

@@ -1,6 +1,8 @@
+import { useRef, type ReactElement } from 'react';
 import type { Feature, FeatureStatus, RollbackTarget } from '@3da/core';
-import type { ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
+import { useTouchLongPress } from '../shell/useTouchLongPress';
+import type { FeaturePopupRect, FeaturePopupSide } from './featurePopupTypes';
 import { nameTooltip } from './timelineName';
 import './model-chrome.css';
 
@@ -21,6 +23,15 @@ export type TimelineStripProps = {
   readonly onRollbackAfter: (featureId: string | null) => void;
   readonly onSetRollback?: ((rollback: RollbackTarget) => void) | undefined;
   readonly onMove: (featureId: string, direction: -1 | 1) => void;
+  readonly onOpenFeatureMenu?:
+    | ((
+        featureId: string,
+        anchorRect: FeaturePopupRect,
+        preferredSide: FeaturePopupSide,
+        coarse: boolean,
+      ) => void)
+    | undefined;
+  readonly onDelete?: ((featureId: string) => void) | undefined;
 };
 
 function isRolled(
@@ -143,69 +154,178 @@ function TimelineActions(props: {
   );
 }
 
-function renderTimelineRow(feature: Feature, props: TimelineStripProps): ReactElement {
-  const featStatus = props.featureStatuses?.[feature.id];
+function isTimelineIgnoredLongPressTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest('.timeline-item__actions, .timeline-item__more'));
+}
+
+function handleTimelineRowKeyDown(
+  e: React.KeyboardEvent<HTMLDivElement>,
+  featureId: string,
+  strip: TimelineStripProps,
+  openMenuAt: (coarse: boolean) => void,
+): void {
+  if ((e.key === 'Delete' || e.key === 'Backspace') && strip.onDelete) {
+    e.preventDefault();
+    e.stopPropagation();
+    strip.onDelete(featureId);
+  } else if (e.key === 'F2' && strip.onOpenFeatureMenu) {
+    e.preventDefault();
+    e.stopPropagation();
+    strip.onSelect(featureId);
+    openMenuAt(false);
+  }
+}
+
+function useTimelineRowMenu(
+  featureId: string,
+  strip: TimelineStripProps,
+  rowRef: React.RefObject<HTMLDivElement | null>,
+) {
+  const openMenuAt = (coarse: boolean): void => {
+    const el = rowRef.current;
+    if (!el || !strip.onOpenFeatureMenu) return;
+    const rect = el.getBoundingClientRect();
+    strip.onOpenFeatureMenu(
+      featureId,
+      { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
+      'right',
+      coarse,
+    );
+  };
+  const touch = useTouchLongPress(() => {
+    strip.onSelect(featureId);
+    openMenuAt(true);
+  }, isTimelineIgnoredLongPressTarget);
+  return {
+    openMenuAt,
+    touch,
+    onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!strip.onOpenFeatureMenu) return;
+      e.preventDefault();
+      e.stopPropagation();
+      strip.onSelect(featureId);
+      openMenuAt(false);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+      handleTimelineRowKeyDown(e, featureId, strip, openMenuAt);
+    },
+  };
+}
+
+function TimelineRow(props: {
+  readonly feature: Feature;
+  readonly strip: TimelineStripProps;
+}): ReactElement {
+  const { feature, strip } = props;
+  const rowRef = useRef<HTMLDivElement>(null);
+  const featStatus = strip.featureStatuses?.[feature.id];
   const failed = featStatus?.status === 'failed';
   const statusTone =
     featStatus && (featStatus.status === 'warning' || featStatus.status === 'failed')
       ? featStatus
       : null;
-  const editing = props.editingFeatureId === feature.id;
+  const rowMenu = useTimelineRowMenu(feature.id, strip, rowRef);
+
   return (
     <div
-      key={feature.id}
+      ref={rowRef}
       className={itemClass(
         feature,
-        props.selectedFeatureId === feature.id,
-        editing,
-        isRolled(feature.id, props.features, props.rollback),
+        strip.selectedFeatureId === feature.id,
+        strip.editingFeatureId === feature.id,
+        isRolled(feature.id, strip.features, strip.rollback),
         failed,
       )}
       data-status={featStatus?.status ?? 'ok'}
       data-tooltip={failed ? featStatus.message : undefined}
       data-testid={`timeline-item-${feature.id}`}
       onDoubleClick={() => {
-        props.onEdit(feature.id);
+        strip.onEdit(feature.id);
       }}
+      onPointerDown={rowMenu.touch.onPointerDown}
+      onPointerMove={rowMenu.touch.onPointerMove}
+      onPointerUp={rowMenu.touch.onPointerEnd}
+      onPointerCancel={rowMenu.touch.onPointerEnd}
+      onClickCapture={(e) => {
+        if (rowMenu.touch.consumeFiredClick()) e.stopPropagation();
+      }}
+      onContextMenu={rowMenu.onContextMenu}
+      onKeyDown={rowMenu.onKeyDown}
     >
-      <button
-        type="button"
-        className="timeline-item__name"
-        data-tooltip={nameTooltip(feature.name, failed ? featStatus.message : undefined)}
-        data-testid={`timeline-name-${feature.id}`}
-        onClick={() => {
-          props.onSelect(feature.id);
-        }}
-      >
-        {feature.kind === 'boolean' ? <UiIcon name="boolean" size={13} /> : null}
-        <span className="timeline-item__label">{feature.name}</span>
-        {editing ? (
-          <span
-            className="timeline-item__editing-badge"
-            data-testid={`timeline-editing-${feature.id}`}
-          >
-            Editing
-          </span>
-        ) : null}
-        {statusTone ? (
-          <span
-            className="timeline-item__status"
-            data-tooltip={statusTone.message ?? statusTone.status}
-            aria-label={statusTone.message ?? statusTone.status}
-          >
-            <UiIcon name="warning" size={12} color="#ff8a3d" />
-          </span>
-        ) : null}
-      </button>
+      <TimelineRowNameButton
+        feature={feature}
+        editing={strip.editingFeatureId === feature.id}
+        failed={failed}
+        statusTone={statusTone}
+        onSelect={strip.onSelect}
+      />
+      {strip.onOpenFeatureMenu ? (
+        <button
+          type="button"
+          className="timeline-item__more"
+          aria-label={`Actions for ${feature.name}`}
+          data-tooltip="Feature actions"
+          data-testid={`timeline-more-${feature.id}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            strip.onSelect(feature.id);
+            rowMenu.openMenuAt(false);
+          }}
+        >
+          <UiIcon name="menu" size={13} />
+        </button>
+      ) : null}
       <TimelineActions
         feature={feature}
         needsRepick={featStatus?.status === 'warning' || featStatus?.status === 'failed'}
-        onEdit={props.onEdit}
-        onSuppress={props.onSuppress}
-        onRollbackAfter={props.onRollbackAfter}
-        onMove={props.onMove}
+        onEdit={strip.onEdit}
+        onSuppress={strip.onSuppress}
+        onRollbackAfter={strip.onRollbackAfter}
+        onMove={strip.onMove}
       />
     </div>
+  );
+}
+
+function TimelineRowNameButton(props: {
+  readonly feature: Feature;
+  readonly editing: boolean;
+  readonly failed: boolean;
+  readonly statusTone: NonNullable<TimelineStripProps['featureStatuses']>[string] | null;
+  readonly onSelect: (id: string) => void;
+}): ReactElement {
+  const { feature, editing, failed, statusTone, onSelect } = props;
+  return (
+    <button
+      type="button"
+      className="timeline-item__name"
+      data-tooltip={nameTooltip(feature.name, failed ? statusTone?.message : undefined)}
+      data-testid={`timeline-name-${feature.id}`}
+      onClick={() => {
+        onSelect(feature.id);
+      }}
+    >
+      {feature.kind === 'boolean' ? <UiIcon name="boolean" size={13} /> : null}
+      <span className="timeline-item__label">{feature.name}</span>
+      {editing ? (
+        <span
+          className="timeline-item__editing-badge"
+          data-testid={`timeline-editing-${feature.id}`}
+        >
+          Editing
+        </span>
+      ) : null}
+      {statusTone ? (
+        <span
+          className="timeline-item__status"
+          data-tooltip={statusTone.message ?? statusTone.status}
+          aria-label={statusTone.message ?? statusTone.status}
+        >
+          <UiIcon name="warning" size={12} color="#ff8a3d" />
+        </span>
+      ) : null}
+    </button>
   );
 }
 
@@ -217,7 +337,9 @@ export function TimelineStrip(props: TimelineStripProps): ReactElement | null {
   return (
     <div className="timeline-strip" data-testid="timeline-strip">
       <div className="timeline-strip__title">Timeline</div>
-      {props.features.map((feature) => renderTimelineRow(feature, props))}
+      {props.features.map((feature) => (
+        <TimelineRow key={feature.id} feature={feature} strip={props} />
+      ))}
       <button
         type="button"
         className="timeline-item__btn"

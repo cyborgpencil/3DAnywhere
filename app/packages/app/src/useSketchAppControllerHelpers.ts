@@ -1,3 +1,4 @@
+import type { TimelineStripProps } from '@3da/ui';
 import type { Tool, ToolEvent } from '@3da/core';
 import type { AppRuntime } from './runtime';
 import type { useStep2Controller } from './useStep2Controller';
@@ -16,6 +17,15 @@ import { overlayActionArgs } from './overlayActionArgs';
 import { usePartAlignForController } from './align/alignChrome';
 import { usePartMeasureForController } from './measure/measureChrome';
 import { useSketchAuxTools } from './sketchAux';
+import type { SelectOtherWiring } from './selectOther/useSelectOther';
+import type { useDeviceUiSettings } from './deviceUiSettings';
+import type { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
+import type { useSketchOnFaceFor } from './sketchSubToolWorkspaces';
+import type { SolidToolsSession } from './solid-tools/useSolidToolsSession';
+import type { useFeaturePopupAndDelete } from './model/useFeaturePopupAndDelete';
+import { buildControllerBottomTimeline } from './bottomTimelineWiring';
+import { resolveRightSliderForController } from './rightSliderMapping';
+import { applyControllerModeOverlays } from './meshMode/meshScreenAdapter';
 import type { useRuntimeSubscriptions } from './sketchControllerHelpers';
 import { useUiBridgesAndBackNav } from './sketchControllerWiring';
 import {
@@ -53,7 +63,32 @@ export type UiOverlayWiringDeps = {
   readonly onChangePlaneTap: (event: ToolEvent) => boolean;
   readonly onOpenSvgExtrude?: (() => void) | undefined;
   readonly onEnterSvgModeWith?: ((fn: () => void) => void) | undefined;
+  readonly onDeleteSelectedFeature?: (() => boolean) | undefined;
 };
+
+function paramAddonMenuCallbacks(
+  uiState: ReturnType<typeof useUiOverlayState>,
+  paramAddon: UiOverlayWiringDeps['paramAddon'],
+) {
+  return {
+    onParamAddonTap: () => {
+      uiState.setOpenMenu('none');
+      paramAddon.openPanel();
+    },
+    onBoltTap: () => {
+      uiState.setOpenMenu('none');
+      paramAddon.openBolt();
+    },
+    onNutTap: () => {
+      uiState.setOpenMenu('none');
+      paramAddon.openNut();
+    },
+    onBoltToolTap: () => {
+      uiState.setOpenMenu('none');
+      paramAddon.openBolt();
+    },
+  };
+}
 
 export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
   const uiState = useUiOverlayState();
@@ -115,23 +150,85 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
       ...constructActionCallbacks(uiState, deps.construct),
       paramAddonOpen: deps.paramAddon.open,
       cancelParamAddon: deps.paramAddon.cancel,
-      onParamAddonTap: () => {
-        uiState.setOpenMenu('none');
-        deps.paramAddon.openPanel();
-      },
-      onBoltTap: () => {
-        uiState.setOpenMenu('none');
-        deps.paramAddon.openBolt();
-      },
-      onNutTap: () => {
-        uiState.setOpenMenu('none');
-        deps.paramAddon.openNut();
-      },
-      onBoltToolTap: () => {
-        uiState.setOpenMenu('none');
-        deps.paramAddon.openBolt();
-      },
+      ...paramAddonMenuCallbacks(uiState, deps.paramAddon),
+      onDeleteSelectedFeature: deps.onDeleteSelectedFeature,
     }),
   );
   return { ...uiState, pad, handlers, backNav, aux, partMeasure, partAlign };
+}
+
+export function finalizeControllerScreen<
+  TScreen extends Parameters<typeof applyControllerModeOverlays>[0] &
+    Parameters<typeof buildControllerBottomTimeline>[0]['screen'],
+>(
+  deps: Parameters<typeof applyControllerModeOverlays>[1] & {
+    readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+    readonly ui: ReturnType<typeof useUiOverlayWiring>;
+    readonly ws: {
+      readonly uiMode: Parameters<typeof buildControllerBottomTimeline>[0]['uiMode'];
+      readonly modelUi: ModelWorkspace;
+      readonly split: SplitSession;
+      readonly paramAddon: ParamAddonSession;
+      readonly outliner: OutlinerWorkspace;
+      readonly solidTools: SolidToolsSession;
+    };
+    readonly sketchOnFace: ReturnType<typeof useSketchOnFaceFor>;
+    readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
+    readonly modeHandlers: ReturnType<typeof useCamAndMaterialsController>['modeHandlers'];
+    readonly activeTool: Tool | null;
+  },
+  screenWithTimelinePopup: TScreen,
+  timelineWithPopup: TimelineStripProps,
+  featurePopupCtrl: ReturnType<typeof useFeaturePopupAndDelete>,
+  selectOther: SelectOtherWiring,
+) {
+  const { rt, ui, ws, sketchOnFace } = deps;
+  const finalScreen = applyControllerModeOverlays(
+    {
+      ...screenWithTimelinePopup,
+      bottomTimeline: buildControllerBottomTimeline({
+        doc: rt.doc,
+        uiMode: ws.uiMode,
+        modelTimeline: timelineWithPopup,
+        selectedSolids: ws.modelUi.selectedSolids,
+        solids: ws.modelUi.solids,
+        canHole: ws.modelUi.canHole,
+        canFillet: ws.modelUi.canFillet,
+        canSplit: ws.split.canSplit,
+        newSketchOpen: ui.openMenu === 'new-sketch',
+        outlinerSelectedSketchId: ws.outliner.selectedSketchId,
+        onCreateSketchOnFace: sketchOnFace.onCreateSketchOnFace,
+        openSketchById: deps.modeHandlers.openSketchById,
+        onSelectModePart: deps.modeHandlers.onSelectModePart,
+        openParamPanel: ws.paramAddon.openPanel,
+        onAnimateInstance: ws.paramAddon.onAnimateInstance,
+        onOpenFeatureMenu: featurePopupCtrl.openFeatureMenu,
+        onOpenParametricMenu: featurePopupCtrl.openParametricMenu,
+        onDeleteFeature: featurePopupCtrl.requestDeleteFeature,
+        screen: screenWithTimelinePopup,
+      }),
+      rightSlider: resolveRightSliderForController({
+        displayUnit: rt.doc.units.displayUnit,
+        deviceUi: deps.deviceUi,
+        ui,
+        activeTool: deps.activeTool,
+        modelUi: ws.modelUi,
+        split: ws.split,
+      }),
+    },
+    deps,
+    {
+      modelUi: ws.modelUi,
+      selectOther,
+      camera: rt.camera,
+      viewport: rt.viewport,
+      displayUnit: rt.doc.units.displayUnit,
+      displayPrecision: rt.doc.units.precision,
+    },
+  );
+  return {
+    ...finalScreen,
+    featurePopup: featurePopupCtrl.featurePopup,
+    deleteFeaturePrompt: featurePopupCtrl.deleteFeaturePrompt,
+  };
 }

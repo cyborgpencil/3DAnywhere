@@ -1,5 +1,7 @@
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
 import { UiIcon } from '../components/Icons';
+import type { FeaturePopupRect, FeaturePopupSide } from '../model/featurePopupTypes';
+import { useTouchLongPress } from '../shell/useTouchLongPress';
 import {
   computeRollbackForSlot,
   computeStepRollback,
@@ -146,23 +148,62 @@ function chipClasses(entry: BottomTimelineEntry): string {
     .join(' ');
 }
 
+function rectFromElement(el: HTMLElement | null): FeaturePopupRect | null {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+}
+
 function GroupEntryChip(props: {
   readonly entry: Extract<BottomTimelineEntry, { readonly kind: 'group' }>;
-  readonly setRef: (el: HTMLButtonElement | null) => void;
+  readonly setRef: (el: HTMLElement | null) => void;
   readonly onToggleGroup: (instanceId: string) => void;
   readonly onEditParametricObject?: ((instanceId: string) => void) | undefined;
+  readonly onOpenParametricMenu?:
+    | ((
+        instanceId: string,
+        anchorRect: FeaturePopupRect,
+        preferredSide: FeaturePopupSide,
+        coarse: boolean,
+      ) => void)
+    | undefined;
   readonly onHint?: ((hint: string | null) => void) | undefined;
 }): ReactElement {
   const { entry } = props;
+  const chipRef = useRef<HTMLButtonElement | null>(null);
   const tip = `${entry.label} · click to ${entry.expanded ? 'collapse' : 'expand'}`;
+  const openMenuAt = (coarse: boolean): void => {
+    const rect = rectFromElement(chipRef.current);
+    if (!rect || !props.onOpenParametricMenu) return;
+    props.onOpenParametricMenu(entry.instanceId, rect, 'above', coarse);
+  };
+  const touch = useTouchLongPress(() => {
+    openMenuAt(true);
+  });
   return (
     <button
-      ref={props.setRef}
+      ref={(el) => {
+        chipRef.current = el;
+        props.setRef(el);
+      }}
       type="button"
       className={chipClasses(entry)}
       data-testid={`bottom-timeline-group-${entry.instanceId}`}
       aria-expanded={entry.expanded}
       data-tooltip={tip}
+      onPointerDown={touch.onPointerDown}
+      onPointerMove={touch.onPointerMove}
+      onPointerUp={touch.onPointerEnd}
+      onPointerCancel={touch.onPointerEnd}
+      onClickCapture={(e) => {
+        if (touch.consumeFiredClick()) e.stopPropagation();
+      }}
+      onContextMenu={(e) => {
+        if (!props.onOpenParametricMenu) return;
+        e.preventDefault();
+        e.stopPropagation();
+        openMenuAt(false);
+      }}
       onClick={() => {
         props.onHint?.(null);
         props.onToggleGroup(entry.instanceId);
@@ -189,40 +230,75 @@ function GroupEntryChip(props: {
   );
 }
 
-function TimelineEntryChip(props: {
-  readonly entry: BottomTimelineEntry;
-  readonly index: number;
-  readonly slotRefs: React.RefObject<Map<number, HTMLElement>>;
-  readonly onToggleGroup: (instanceId: string) => void;
+function handleChipKeyDown(
+  e: React.KeyboardEvent<HTMLButtonElement>,
+  entryId: string,
+  onSelectFeature: (featureId: string) => void,
+  openMenuAt: (coarse: boolean) => void,
+  onDeleteFeature?: BottomTimelineData['onDeleteFeature'],
+  hasMenu?: boolean,
+): void {
+  if ((e.key === 'Delete' || e.key === 'Backspace') && onDeleteFeature) {
+    e.preventDefault();
+    e.stopPropagation();
+    onDeleteFeature(entryId);
+  } else if (e.key === 'F2' && hasMenu) {
+    e.preventDefault();
+    e.stopPropagation();
+    onSelectFeature(entryId);
+    openMenuAt(false);
+  }
+}
+
+type FeatureTimelineEntry = Extract<BottomTimelineEntry, { readonly kind: 'feature' }>;
+
+function FeatureEntryButton(props: {
+  readonly entry: FeatureTimelineEntry;
+  readonly setBtnRef: (el: HTMLButtonElement | null) => void;
   readonly onSelectFeature: (featureId: string) => void;
   readonly onEditFeature: (featureId: string) => void;
-  readonly onEditParametricObject?: ((instanceId: string) => void) | undefined;
+  readonly onOpenFeatureMenu?: BottomTimelineData['onOpenFeatureMenu'];
+  readonly onDeleteFeature?: BottomTimelineData['onDeleteFeature'];
   readonly onHint?: ((hint: string | null) => void) | undefined;
+  readonly openMenuAt: (coarse: boolean) => void;
 }): ReactElement {
-  const { entry, index } = props;
-  const setRef = (el: HTMLButtonElement | null) => {
-    if (el) props.slotRefs.current.set(index, el);
-    else props.slotRefs.current.delete(index);
-  };
-  if (entry.kind === 'group') {
-    return (
-      <GroupEntryChip
-        entry={entry}
-        setRef={setRef}
-        onToggleGroup={props.onToggleGroup}
-        onEditParametricObject={props.onEditParametricObject}
-        onHint={props.onHint}
-      />
-    );
-  }
+  const { entry } = props;
+  const touch = useTouchLongPress(() => {
+    props.onSelectFeature(entry.id);
+    props.openMenuAt(true);
+  });
   return (
     <button
-      ref={setRef}
+      ref={props.setBtnRef}
       type="button"
       className={chipClasses(entry)}
       data-testid={`bottom-timeline-chip-${entry.id}`}
       data-tooltip={entry.tooltip}
       aria-pressed={entry.selected}
+      onPointerDown={touch.onPointerDown}
+      onPointerMove={touch.onPointerMove}
+      onPointerUp={touch.onPointerEnd}
+      onPointerCancel={touch.onPointerEnd}
+      onClickCapture={(e) => {
+        if (touch.consumeFiredClick()) e.stopPropagation();
+      }}
+      onContextMenu={(e) => {
+        if (!props.onOpenFeatureMenu) return;
+        e.preventDefault();
+        e.stopPropagation();
+        props.onSelectFeature(entry.id);
+        props.openMenuAt(false);
+      }}
+      onKeyDown={(e) => {
+        handleChipKeyDown(
+          e,
+          entry.id,
+          props.onSelectFeature,
+          props.openMenuAt,
+          props.onDeleteFeature,
+          Boolean(props.onOpenFeatureMenu),
+        );
+      }}
       onClick={() => {
         props.onHint?.(null);
         props.onSelectFeature(entry.id);
@@ -244,6 +320,87 @@ function TimelineEntryChip(props: {
       <span className="bottom-timeline__label-full">{entry.label}</span>
       <span className="bottom-timeline__label-short">{entry.shortLabel}</span>
     </button>
+  );
+}
+
+function TimelineEntryChip(props: {
+  readonly entry: BottomTimelineEntry;
+  readonly index: number;
+  readonly slotRefs: React.RefObject<Map<number, HTMLElement>>;
+  readonly onToggleGroup: (instanceId: string) => void;
+  readonly onSelectFeature: (featureId: string) => void;
+  readonly onEditFeature: (featureId: string) => void;
+  readonly onEditParametricObject?: ((instanceId: string) => void) | undefined;
+  readonly onOpenFeatureMenu?: BottomTimelineData['onOpenFeatureMenu'];
+  readonly onOpenParametricMenu?: BottomTimelineData['onOpenParametricMenu'];
+  readonly onDeleteFeature?: BottomTimelineData['onDeleteFeature'];
+  readonly onHint?: ((hint: string | null) => void) | undefined;
+}): ReactElement {
+  const { entry, index } = props;
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const setRef = (el: HTMLElement | null) => {
+    if (el) props.slotRefs.current.set(index, el);
+    else props.slotRefs.current.delete(index);
+  };
+  if (entry.kind === 'group') {
+    return (
+      <GroupEntryChip
+        entry={entry}
+        setRef={setRef}
+        onToggleGroup={props.onToggleGroup}
+        onEditParametricObject={props.onEditParametricObject}
+        onOpenParametricMenu={props.onOpenParametricMenu}
+        onHint={props.onHint}
+      />
+    );
+  }
+  const openMenuAt = (coarse: boolean): void => {
+    if (!props.onOpenFeatureMenu) return;
+    const rect = rectFromElement(wrapRef.current ?? btnRef.current);
+    if (!rect) return;
+    props.onOpenFeatureMenu(entry.id, rect, 'above', coarse);
+  };
+  const chip = (
+    <FeatureEntryButton
+      entry={entry}
+      setBtnRef={(el) => {
+        btnRef.current = el;
+        if (!props.onOpenFeatureMenu) setRef(el);
+      }}
+      onSelectFeature={props.onSelectFeature}
+      onEditFeature={props.onEditFeature}
+      onOpenFeatureMenu={props.onOpenFeatureMenu}
+      onDeleteFeature={props.onDeleteFeature}
+      onHint={props.onHint}
+      openMenuAt={openMenuAt}
+    />
+  );
+  if (!props.onOpenFeatureMenu) return chip;
+  return (
+    <div
+      ref={(el) => {
+        wrapRef.current = el;
+        setRef(el);
+      }}
+      className={`bottom-timeline__chip-wrap${entry.selected ? ' bottom-timeline__chip-wrap--sel' : ''}`}
+    >
+      {chip}
+      <button
+        type="button"
+        className="bottom-timeline__more"
+        aria-label={`Actions for ${entry.feature.name}`}
+        data-tooltip="Feature actions"
+        data-testid={`bottom-timeline-more-${entry.id}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          props.onSelectFeature(entry.id);
+          openMenuAt(false);
+        }}
+      >
+        <UiIcon name="menu" size={12} />
+      </button>
+    </div>
   );
 }
 
@@ -292,6 +449,9 @@ export function BottomTimelineTrack(props: {
         onSelectFeature={timeline.onSelectFeature}
         onEditFeature={timeline.onEditFeature}
         onEditParametricObject={timeline.onEditParametricObject}
+        onOpenFeatureMenu={timeline.onOpenFeatureMenu}
+        onOpenParametricMenu={timeline.onOpenParametricMenu}
+        onDeleteFeature={timeline.onDeleteFeature}
         onHint={props.onHint}
       />,
     );

@@ -8,10 +8,7 @@ import { wrapMachineExportWithSvgMode, type SvgModeSession } from './svgMode/use
 import type { MotionModeSession } from './motion/useMotionModeSession';
 import { type ScanModeSession } from './scanMode/useScanModeSession';
 import { type MeshModeSession } from './meshMode/useMeshModeSession';
-import {
-  applyControllerModeOverlays,
-  buildControllerRailChromeInputs,
-} from './meshMode/meshScreenAdapter';
+import { buildControllerRailChromeInputs } from './meshMode/meshScreenAdapter';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { composeModelScreenProps } from './model/composeModelScreen';
 import { useSelectOtherFor, type SelectOtherWiring } from './selectOther/useSelectOther';
@@ -29,10 +26,10 @@ import { arrayDepsFor, outlinerWorkspaceCallbacks } from './useRailChromeFor';
 import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
 import { useSplitAndPatternFor } from './pattern/patternControllerHelpers';
 import { useModelWorkspace } from './model/useModelWorkspace';
+import { useFeaturePopupAndDelete } from './model/useFeaturePopupAndDelete';
 import { useWithEditContextScreenProps } from './model/useEditContextState';
 import { railCallbacksFor, withAlignLayer, withAlignModelUi } from './align/alignChrome';
 import { withMeasureLayer, withPartMeasureModelUi } from './measure/measureChrome';
-import { resolveRightSliderForController } from './rightSliderMapping';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
 import { withImageModelUi, withProjectImagesScreenProps } from './images/useProjectImageSessions';
 import { withArtworkScreenProps } from './machine/artworkSessions';
@@ -54,11 +51,10 @@ import {
   useSubToolWorkspaces,
 } from './sketchSubToolWorkspaces';
 import { assembleSketchScreenProps } from './sketchScreenAssembler';
-import { buildControllerBottomTimeline } from './bottomTimelineWiring';
 import { useArraySession, withArrayScreenProps } from './array/useArraySession';
 import { buildRailToolGroups } from './sketchViewModel';
 import { useStep2Controller } from './useStep2Controller';
-import { useUiOverlayWiring } from './useSketchAppControllerHelpers';
+import { finalizeControllerScreen, useUiOverlayWiring } from './useSketchAppControllerHelpers';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
 
 type WsWithSolids = ReturnType<typeof useControllerWorkspaces> & {
@@ -77,6 +73,7 @@ type BaseScreenPropsDeps = {
   readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
   readonly modeHandlers: ReturnType<typeof useCamAndMaterialsController>['modeHandlers'];
   readonly sketchOnFace: ReturnType<typeof useSketchOnFaceFor>;
+  readonly deleteSelectedFeatureRef?: { current: () => boolean } | undefined;
   readonly selectOther: SelectOtherWiring;
   readonly cam: CamSession;
   readonly materials: MaterialsSession;
@@ -225,19 +222,20 @@ function composeScreenModelProps(
 function useControllerScreenProps(
   deps: Omit<Parameters<typeof useBaseScreenProps>[0], 'selectOther'>,
 ) {
-  const { rt, ui, ws, sketchOnFace } = deps;
+  const { rt, ui, ws } = deps;
   const selectOther = useSelectOtherFor(deps.runtime, rt, ws, deps.showToast);
-  const assembled = useBaseScreenProps({ ...deps, selectOther });
-  const modelProps = composeScreenModelProps(deps, assembled, selectOther);
-  const arraySession = useArraySession(arrayDepsFor(deps));
   const baseScreen = withArrayScreenProps(
     withProjectImagesScreenProps(
-      withArtworkScreenProps(modelProps, ws.artwork, ui.pad),
+      withArtworkScreenProps(
+        composeScreenModelProps(deps, useBaseScreenProps({ ...deps, selectOther }), selectOther),
+        ws.artwork,
+        ui.pad,
+      ),
       ws.projectImages,
       ui.pad,
       rt.lastInputDevice === 'mouse',
     ),
-    arraySession,
+    useArraySession(arrayDepsFor(deps)),
     ws.uiMode,
   );
   const screenWithContext = useWithEditContextScreenProps(
@@ -246,45 +244,33 @@ function useControllerScreenProps(
     ws.modelUi.timeline.rollback,
     baseScreen,
   );
-  return applyControllerModeOverlays(
-    {
-      ...screenWithContext,
-      bottomTimeline: buildControllerBottomTimeline({
-        doc: rt.doc,
-        uiMode: ws.uiMode,
-        modelTimeline: ws.modelUi.timeline,
-        selectedSolids: ws.modelUi.selectedSolids,
-        solids: ws.modelUi.solids,
-        canHole: ws.modelUi.canHole,
-        canFillet: ws.modelUi.canFillet,
-        canSplit: ws.split.canSplit,
-        newSketchOpen: ui.openMenu === 'new-sketch',
-        outlinerSelectedSketchId: ws.outliner.selectedSketchId,
-        onCreateSketchOnFace: sketchOnFace.onCreateSketchOnFace,
-        openSketchById: deps.modeHandlers.openSketchById,
-        onSelectModePart: deps.modeHandlers.onSelectModePart,
-        openParamPanel: ws.paramAddon.openPanel,
-        onAnimateInstance: ws.paramAddon.onAnimateInstance,
-        screen: screenWithContext,
-      }),
-      rightSlider: resolveRightSliderForController({
-        displayUnit: rt.doc.units.displayUnit,
-        deviceUi: deps.deviceUi,
-        ui,
-        activeTool: deps.activeTool,
-        modelUi: ws.modelUi,
-        split: ws.split,
-      }),
-    },
+  const activeTimeline = screenWithContext.timeline ?? ws.modelUi.timeline;
+  const featurePopupCtrl = useFeaturePopupAndDelete({
+    runtime: deps.runtime,
+    doc: rt.doc,
+    timeline: activeTimeline,
+    solids: ws.modelUi.solids,
+    setSelectedSolids: ws.modelUi.setSelectedSolids,
+    showToast: deps.showToast,
+    openParamPanel: ws.paramAddon.openPanel,
+    onClearSelectedFeature: ws.modelUi.onClearSelectedFeature,
+    cancelTargets: ws,
+  });
+  if (deps.deleteSelectedFeatureRef) {
+    deps.deleteSelectedFeatureRef.current = featurePopupCtrl.deleteSelectedFeature;
+  }
+  const timelineWithPopup = {
+    ...activeTimeline,
+    onOpenFeatureMenu: featurePopupCtrl.openFeatureMenu,
+    onDelete: featurePopupCtrl.requestDeleteFeature,
+  };
+  const screenWithTimelinePopup = { ...screenWithContext, timeline: timelineWithPopup };
+  return finalizeControllerScreen(
     deps,
-    {
-      modelUi: ws.modelUi,
-      selectOther,
-      camera: rt.camera,
-      viewport: rt.viewport,
-      displayUnit: rt.doc.units.displayUnit,
-      displayPrecision: rt.doc.units.precision,
-    },
+    screenWithTimelinePopup,
+    timelineWithPopup,
+    featurePopupCtrl,
+    selectOther,
   );
 }
 
@@ -459,6 +445,7 @@ export function useSketchAppController(
     onOpenSvgExtrude: () => {
       refs.svgExtrudeRef.current();
     },
+    onDeleteSelectedFeature: () => refs.deleteSelectedFeatureRef.current(),
   });
   const { sketchOnFace, cam, materials, meshMode, svgMode, scanMode, motionMode, modeHandlers } =
     useWiredControllerModes(runtime, rt, ws, ui, refs, showToast);
@@ -476,6 +463,7 @@ export function useSketchAppController(
     deviceUi,
     modeHandlers,
     sketchOnFace,
+    deleteSelectedFeatureRef: refs.deleteSelectedFeatureRef,
     cam,
     materials,
     meshMode,

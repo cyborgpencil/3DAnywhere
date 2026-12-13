@@ -3,9 +3,9 @@ import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react
 const HOLD_MS = 450;
 const HOLD_SLOP_PX = 8;
 
-/** Detects a 450 ms touch long-press with <= 8 px travel, ignoring clicks on excluded targets. */
+/** Detects a 450 ms touch or stylus long-press with <= 8 px travel, ignoring clicks on excluded targets. */
 export function useTouchLongPress(
-  onLongPress: () => void,
+  onLongPress: (coords: { readonly x: number; readonly y: number }) => void,
   isIgnoredTarget?: (target: EventTarget | null) => boolean,
 ) {
   const timerRef = useRef<number | null>(null);
@@ -25,19 +25,22 @@ export function useTouchLongPress(
   useEffect(() => clearTimer, []);
 
   return {
-    onPointerDown: (e: ReactPointerEvent<HTMLDivElement>): void => {
-      if (e.pointerType !== 'touch' || isIgnoredTarget?.(e.target)) return;
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>): void => {
+      if ((e.pointerType !== 'touch' && e.pointerType !== 'pen') || isIgnoredTarget?.(e.target)) {
+        return;
+      }
       clearTimer();
       firedRef.current = false;
-      startRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      const coords = { x: e.clientX, y: e.clientY };
+      startRef.current = { ...coords, id: e.pointerId };
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null;
         startRef.current = null;
         firedRef.current = true;
-        onLongPress();
+        onLongPress(coords);
       }, HOLD_MS);
     },
-    onPointerMove: (e: ReactPointerEvent<HTMLDivElement>): void => {
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>): void => {
       const start = startRef.current;
       if (!start || e.pointerId !== start.id) return;
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > HOLD_SLOP_PX) {

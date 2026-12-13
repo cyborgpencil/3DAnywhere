@@ -375,6 +375,24 @@ export function applyParametricObjectCommand(input: ApplyParametricObjectInput):
   });
 }
 
+/** Renames a parametric addon instance record. */
+export function renameParametricObjectCommand(instanceId: NodeId, name: string): Command {
+  const trimmed = name.trim();
+  return createCommand('parametric.rename', `Rename to ${trimmed}`, (draft) => {
+    if (trimmed.length === 0) {
+      throw new Error('Parametric object name cannot be empty.');
+    }
+    const list = draft.parametricObjects ?? [];
+    const idx = list.findIndex((item) => item.id === instanceId);
+    if (idx < 0) return;
+    const current = list[idx];
+    if (!current || current.name === trimmed) return;
+    const nextList = [...list];
+    nextList[idx] = castDraft({ ...current, name: trimmed });
+    draft.parametricObjects = castDraft(nextList);
+  });
+}
+
 /** Removes a parametric addon instance record (and optionally its generated geometry). */
 export function removeParametricObjectCommand(
   instanceId: NodeId,

@@ -59,6 +59,8 @@ export type DesktopEditContext = {
   readonly selectionFilters?: SelectionFilterState | undefined;
   /** Sets the Part-mode selection-bar mode; false when the bar is not showing. */
   readonly onSelectMode?: ((mode: 'vertex' | 'edge' | 'face' | 'toggle') => boolean) | undefined;
+  /** Deletes the currently selected timeline feature when no sketch entities/bodies are selected. */
+  readonly onDeleteSelectedFeature?: (() => boolean) | undefined;
 };
 
 /** Keys 1/2/3 pick a mode; Tab toggles Body and the last sub-element mode. */
@@ -265,11 +267,12 @@ function deleteBodies(ctx: DesktopEditContext): boolean {
   return ok;
 }
 
-/** Deletes the sketch selection, otherwise the selected bodies. */
+/** Deletes the sketch selection, otherwise selected bodies, otherwise selected timeline feature. */
 export function deleteDesktopSelection(ctx: DesktopEditContext): boolean {
   if (ctx.toolBusy) return false;
   if (ctx.sketchOpen && sketchIds(ctx.runtime).length > 0) return deleteSketchSelection(ctx);
-  return deleteBodies(ctx);
+  if (deleteBodies(ctx)) return true;
+  return ctx.onDeleteSelectedFeature?.() ?? false;
 }
 
 /** Hides the sketch, or toggles each selected body. Sketch entities have no per-entity visibility. */

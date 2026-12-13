@@ -162,6 +162,10 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
     const cleared = await rmCtrl.rebuild();
     expect(cleared.shapes).toHaveLength(0);
     expect(rmCtrl.getMeshes()).toHaveLength(0);
+    rm.store.undo();
+    const restoredAfterDelete = await rmCtrl.rebuild();
+    expect(restoredAfterDelete.shapes).toHaveLength(1);
+    expect(rmCtrl.getMeshes()).toHaveLength(1);
     rmCtrl.dispose();
 
     // clearPreview cancels an in-flight preview

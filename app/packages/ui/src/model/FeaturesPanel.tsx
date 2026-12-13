@@ -24,7 +24,12 @@ export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
   useDialogAutoFocus(panelRef, {
     onEscape: props.escapeCloses === false ? undefined : props.onClose,
   });
-  useOutsideClickClose(panelRef, true, props.onClose, ['rail-features', 'rail-pull-left']);
+  useOutsideClickClose(panelRef, true, props.onClose, [
+    'rail-features',
+    'rail-pull-left',
+    'feature-action-popup',
+    'delete-feature-confirm-dialog',
+  ]);
   return (
     <section
       ref={panelRef}
@@ -84,6 +89,8 @@ export function FeaturesPanel(props: FeaturesPanelProps): ReactElement {
             onSuppress={props.onSuppress}
             onRollbackAfter={props.onRollbackAfter}
             onMove={props.onMove}
+            onOpenFeatureMenu={props.onOpenFeatureMenu}
+            onDelete={props.onDelete}
           />
         )}
       </div>

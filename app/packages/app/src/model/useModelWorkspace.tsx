@@ -83,6 +83,7 @@ export type ModelWorkspace = {
   readonly renderFilletPanel: (pad: FilletPadBindings) => ReactElement;
   readonly renderSelectLayer: (options?: SelectLayerOptions) => ReactElement;
   readonly timeline: TimelineStripProps;
+  readonly onClearSelectedFeature?: (() => void) | undefined;
   readonly draft: ExtrudeDraft | null;
   readonly openSketch: boolean;
   readonly canApplyExtrude: boolean;

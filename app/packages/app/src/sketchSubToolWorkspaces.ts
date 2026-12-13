@@ -301,6 +301,7 @@ export function useControllerActionRefs() {
   const animateBoxRef = useRef<(motion: MotionProjectData, title: string) => Promise<void> | void>(
     () => undefined,
   );
+  const deleteSelectedFeatureRef = useRef<() => boolean>(() => false);
   return {
     editSketchRef,
     extrudeShortcutRef,
@@ -309,6 +310,7 @@ export function useControllerActionRefs() {
     svgEnterWithRef,
     svgExtrudeRef,
     animateBoxRef,
+    deleteSelectedFeatureRef,
   };
 }
 

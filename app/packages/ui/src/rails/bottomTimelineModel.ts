@@ -1,4 +1,5 @@
 import type { Feature, FeatureStatus, ParametricObjectInstance, RollbackTarget } from '@3da/core';
+import type { FeaturePopupRect, FeaturePopupSide } from '../model/featurePopupTypes';
 
 export type BottomTimelineStatus = {
   readonly status: FeatureStatus;
@@ -66,6 +67,23 @@ export type BottomTimelineData = {
   readonly onEditFeature: (featureId: string) => void;
   readonly onEditParametricObject?: ((instanceId: string) => void) | undefined;
   readonly onSetRollback: (rollback: RollbackTarget) => void;
+  readonly onOpenFeatureMenu?:
+    | ((
+        featureId: string,
+        anchorRect: FeaturePopupRect,
+        preferredSide: FeaturePopupSide,
+        coarse: boolean,
+      ) => void)
+    | undefined;
+  readonly onOpenParametricMenu?:
+    | ((
+        instanceId: string,
+        anchorRect: FeaturePopupRect,
+        preferredSide: FeaturePopupSide,
+        coarse: boolean,
+      ) => void)
+    | undefined;
+  readonly onDeleteFeature?: ((featureId: string) => void) | undefined;
 };
 
 const KIND_PREFIXES: Readonly<Record<Feature['kind'], string>> = {
