@@ -315,6 +315,7 @@ describe('Sketch & Part batch B3', () => {
         pivotMm: pivot,
         camera,
         viewport,
+        mode: 'rotate',
       }),
     ).toBe('rot-z');
 
