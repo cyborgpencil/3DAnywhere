@@ -62,7 +62,7 @@ function SaveAsDialogsChrome(props: FileCommandsChromeProps): ReactElement {
           visible
           testId="file-save-overwrite-dialog"
           title={`Overwrite "${props.overwriteTarget.name}"?`}
-          body={`Replace the saved project "${props.overwriteTarget.name}" in browser storage with your current work? This cannot be undone.`}
+          body={`Replace the saved project "${props.overwriteTarget.name}" and wipe its previous snapshots in browser storage with your current work? This cannot be undone.`}
           confirmLabel="Overwrite"
           confirmTestId="file-save-overwrite-confirm"
           onConfirm={props.onConfirmOverwrite}

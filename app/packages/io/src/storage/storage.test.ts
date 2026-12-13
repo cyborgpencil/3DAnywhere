@@ -317,5 +317,58 @@ describe('packages/io storage & recovery', () => {
     qLaunch.dismissStorageFull();
     expect(qLaunch.getSnapshot().storageFull).toBeNull();
     qLaunch.dispose();
+
+    // 9. overwriteProject wipes prior snapshots, resets sequence, and cancels pending autosave
+    const owFiles = createMemoryFileBackend();
+    const owStorage = createMemoryProjectStorage({ files: owFiles });
+    const baseDoc = createDocument({ name: 'Bracket Mount' });
+    await owStorage.saveProject(baseDoc);
+    await owStorage.writeWorkspace(baseDoc.id, { mode: 'part', camera: undefined } as never);
+    await owStorage.writeThumbnail(baseDoc.id, new Uint8Array([1, 2, 3]));
+    await owStorage.writeSnapshot({ ...baseDoc, name: 'Bracket Mount v2' }, 'autosave', baseDoc);
+    await owStorage.writeSnapshot({ ...baseDoc, name: 'Bracket Mount v3' }, 'autosave', baseDoc);
+    expect(await owStorage.listSnapshots(baseDoc.id)).toHaveLength(2);
+
+    const owDoc = {
+      ...baseDoc,
+      name: 'Bracket Mount',
+      units: { ...baseDoc.units, displayUnit: 'in' as const },
+    };
+    const owSaved = await owStorage.overwriteProject(owDoc, { clearAttachments: true });
+    expect(owSaved.acknowledgedSequence).toBe(0);
+    expect(await owStorage.listSnapshots(baseDoc.id)).toHaveLength(0);
+    expect(await owStorage.readThumbnail(baseDoc.id)).toBeNull();
+    expect(await owStorage.readWorkspace(baseDoc.id)).toBeNull();
+    expect((await owStorage.loadProject(baseDoc.id))?.document.units.displayUnit).toBe('in');
+
+    const relaunch = createLaunchController({
+      store: createDocumentStore(),
+      storage: owStorage,
+      visibilityTarget: createFakeVisibilityTarget(),
+    });
+    await relaunch.start();
+    expect(relaunch.getSnapshot().status).toBe('ready');
+    expect(relaunch.getSnapshot().recovery).toBeNull();
+    expect(relaunch.getSnapshot().activeProjectId).toBe(baseDoc.id);
+    relaunch.dispose();
+
+    const freshSnap = await owStorage.writeSnapshot(owDoc, 'autosave', owDoc);
+    expect(freshSnap.sequence).toBe(1);
+
+    const storeReset = createDocumentStore(owDoc);
+    const launchReset = createLaunchController({
+      store: storeReset,
+      storage: owStorage,
+      debounceMs: 10,
+      visibilityTarget: createFakeVisibilityTarget(),
+    });
+    launchReset.connect();
+    await launchReset.start();
+    storeReset.dispatch(renameProjectCommand('Stale Before Reset'));
+    storeReset.replaceDocument({ ...owDoc, name: 'After Overwrite' }, 'reset');
+    await launchReset.cancelPendingAutosave?.();
+    await new Promise((r) => setTimeout(r, 25));
+    expect((await owStorage.listSnapshots(baseDoc.id)).length).toBe(1);
+    launchReset.dispose();
   });
 });

@@ -184,6 +184,19 @@ export function createLaunchController(options: LaunchControllerOptions): Launch
       }
     },
     flushAutosave: (reason?: SnapshotReason) => autosave.flushNow(reason),
+    cancelPendingAutosave: () => autosave.cancelPending(),
+    clearRecoveryForProject: (projectId) => {
+      if (rt.state.recovery?.projectId === projectId) {
+        publishState(rt, {
+          ...rt.state,
+          status: 'ready',
+          activeProjectId: projectId,
+          recovery: null,
+          isResolvingRecovery: false,
+          recoveryError: null,
+        });
+      }
+    },
     saveBeforeReload: () => autosave.saveBeforeReload(),
     dispose: () => {
       autosave.stop();

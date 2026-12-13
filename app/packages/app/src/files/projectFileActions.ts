@@ -142,22 +142,28 @@ export async function saveOpenProjectAsNew(
     await saveOpenProject(runtime);
     return runtime.store.getDocument();
   }
+  const workspace = runtime.workspace.capture(current.id);
+  await runtime.launch.cancelPendingAutosave?.();
+  runtime.workspace.autosave.cancel();
+  runtime.workspace.clearPending();
   const copy: ProjectDocument = {
     ...current,
     id: runtime.nextId(),
     name,
   };
-  const workspace = runtime.workspace.capture(current.id);
-  runtime.store.replaceDocument(copy, 'Save project as');
   await runtime.storage.saveProject(copy);
   if (workspace) await runtime.storage.writeWorkspace(copy.id, workspace);
   await persistLiveAttachments(runtime, copy, current);
+  runtime.store.replaceDocument(copy, 'Save project as');
   await saveOpenProjectThumbnail(runtime);
   await runtime.storage.markOpened(copy.id);
   return copy;
 }
 
-/** Saves the open project's contents over an existing stored project record. */
+/**
+ * Overwrites a stored project cleanly with the current in-memory document, wiping all prior
+ * snapshots, stale recovery/workspace state, and foreign attachments of the target project.
+ */
 export async function saveOpenProjectOverwrite(
   runtime: AppRuntime,
   targetId: NodeId,
@@ -165,23 +171,24 @@ export async function saveOpenProjectOverwrite(
 ): Promise<ProjectDocument> {
   const name = normalizeProjectName(targetName);
   const current = runtime.store.getDocument();
-  if (targetId === current.id) {
-    if (current.name !== name) {
-      runtime.store.dispatch(renameProjectCommand(name));
-    }
-    await saveOpenProject(runtime);
-    return runtime.store.getDocument();
-  }
+  const workspace = runtime.workspace.capture(current.id);
+  await runtime.launch.cancelPendingAutosave?.();
+  runtime.workspace.autosave.cancel();
+  runtime.workspace.clearPending();
   const overwritten: ProjectDocument = {
     ...current,
     id: targetId,
     name,
   };
-  const workspace = runtime.workspace.capture(current.id);
-  runtime.store.replaceDocument(overwritten, 'Save project as');
-  await runtime.storage.saveProject(overwritten);
+  await runtime.storage.overwriteProject(overwritten, {
+    clearAttachments: targetId !== current.id,
+  });
   if (workspace) await runtime.storage.writeWorkspace(targetId, workspace);
   await persistLiveAttachments(runtime, overwritten, current);
+  if (targetId !== current.id || current.name !== name) {
+    runtime.store.replaceDocument(overwritten, 'Save project as');
+  }
+  runtime.launch.clearRecoveryForProject?.(targetId);
   await saveOpenProjectThumbnail(runtime);
   await runtime.storage.markOpened(targetId);
   return overwritten;
@@ -245,17 +252,23 @@ async function loadStoredProjectIntoRuntime(runtime: AppRuntime, projectId: Node
   if (!stored) {
     throw new Error('That project is no longer in storage.');
   }
-  const workspace = await runtime.storage.readWorkspace(projectId);
+  const snapshots = await runtime.storage.listSnapshots(projectId);
+  const latestMeta = snapshots[snapshots.length - 1];
+  const latestSnap =
+    latestMeta && latestMeta.sequence > stored.acknowledgedSequence
+      ? await runtime.storage.loadSnapshot(projectId, latestMeta.id)
+      : null;
+  const doc = latestSnap?.document ?? stored.document;
+  const workspace = latestSnap?.workspace ?? (await runtime.storage.readWorkspace(projectId));
   runtime.workspace.requestRestore(
-    stored.document.id,
-    workspace ??
-      createDefaultWorkspace(stored.document.activeSketchId !== null ? 'sketch' : 'part'),
+    doc.id,
+    workspace ?? createDefaultWorkspace(doc.activeSketchId !== null ? 'sketch' : 'part'),
   );
-  runtime.store.replaceDocument(stored.document, 'Open project');
-  await reloadAttachments(runtime, stored.document);
-  await reloadProjectImages(runtime.storage, stored.document);
-  await reloadProjectScans(runtime.storage, stored.document);
-  await reloadProjectMeshes(runtime.storage, stored.document);
+  runtime.store.replaceDocument(doc, 'Open project');
+  await reloadAttachments(runtime, doc);
+  await reloadProjectImages(runtime.storage, doc);
+  await reloadProjectScans(runtime.storage, doc);
+  await reloadProjectMeshes(runtime.storage, doc);
   await runtime.storage.markOpened(projectId);
 }
 

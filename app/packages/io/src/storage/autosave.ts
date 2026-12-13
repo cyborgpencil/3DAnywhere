@@ -94,6 +94,10 @@ export function createAutosaveController(options: AutosaveControllerOptions): Au
       state.started = true;
       state.unsubStore = options.store.on('change', (event) => {
         if (event.source === 'reset') {
+          clearAutosaveTimer(state);
+          state.dirty = false;
+          state.pendingDoc = null;
+          state.baselineDoc = null;
           return;
         }
         if (!state.baselineDoc || state.baselineDoc.id !== event.document.id) {
@@ -119,6 +123,13 @@ export function createAutosaveController(options: AutosaveControllerOptions): Au
       visibilityTarget?.removeEventListener('visibilitychange', onVisibilityChange);
     },
     flushNow: (reason = 'autosave') => enqueueSnapshotWrite(state, options, reason),
+    cancelPending: async () => {
+      clearAutosaveTimer(state);
+      state.dirty = false;
+      state.pendingDoc = null;
+      state.baselineDoc = null;
+      await state.inFlight;
+    },
     saveBeforeReload: async () => {
       clearAutosaveTimer(state);
       await state.inFlight;

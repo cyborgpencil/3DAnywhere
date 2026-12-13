@@ -29,6 +29,7 @@ import {
   listProjectAttachments,
   markProjectExported,
   markProjectOpened,
+  overwriteStoredProject,
   readProjectThumbnail,
   writeProjectThumbnail,
   readProjectAttachment,
@@ -436,6 +437,7 @@ export function createProjectStorage(options: ProjectStorageOptions): ProjectSto
     listSnapshots: async (projectId) => (await readManifest(options.files, projectId)).snapshots,
     loadSnapshot: (projectId, snapshotId) => loadSnapshotFile(options.files, projectId, snapshotId),
     saveProject: (doc) => saveProjectImpl(ctx, doc),
+    overwriteProject: (doc, opts) => overwriteStoredProject(ctx, doc, opts),
     writeSnapshot: (doc, reason, baselineDocument, label) =>
       writeSnapshotImpl(ctx, doc, reason, baselineDocument, label),
     launch: () =>

@@ -209,6 +209,10 @@ export type ProjectStorage = {
     doc: ProjectDocument,
     reason?: SnapshotReason,
   ) => Promise<StoredProjectFile>;
+  readonly overwriteProject: (
+    doc: ProjectDocument,
+    options?: { readonly clearAttachments?: boolean | undefined },
+  ) => Promise<StoredProjectFile>;
   readonly writeSnapshot: (
     doc: ProjectDocument,
     reason: SnapshotReason,
@@ -256,6 +260,7 @@ export type AutosaveController = {
   readonly start: () => void;
   readonly stop: () => void;
   readonly flushNow: (reason?: SnapshotReason) => Promise<void>;
+  readonly cancelPending: () => Promise<void>;
   readonly saveBeforeReload: () => Promise<void>;
   readonly isDirty: () => boolean;
 };
@@ -291,6 +296,8 @@ export type LaunchController = {
   readonly discardRecovery: () => Promise<void>;
   readonly dismissStorageFull: () => void;
   readonly flushAutosave: (reason?: SnapshotReason) => Promise<void>;
+  readonly cancelPendingAutosave?: (() => Promise<void>) | undefined;
+  readonly clearRecoveryForProject?: ((projectId: NodeId) => void) | undefined;
   readonly saveBeforeReload: () => Promise<void>;
   readonly dispose: () => void;
 };

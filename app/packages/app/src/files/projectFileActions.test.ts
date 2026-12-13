@@ -1,6 +1,11 @@
-import { createDocument, createDocumentStore, getSketchNode } from '@3da/core';
-import { createMemoryProjectStorage } from '@3da/io';
-import { describe, expect, it } from 'vitest';
+import {
+  createDocument,
+  createDocumentStore,
+  getSketchNode,
+  setDisplayUnitCommand,
+} from '@3da/core';
+import { createLaunchController, createMemoryProjectStorage } from '@3da/io';
+import { describe, expect, it, vi } from 'vitest';
 import type { AppRuntime } from '../runtime';
 import { createSequentialIdGenerator } from '../sequentialIds';
 import { createWorkspaceBridge } from '../workspaceState/workspaceBridge';
@@ -10,6 +15,7 @@ import {
   deleteProjectFromScreen,
   isUntitledProjectName,
   listSavedProjectsForSaveAs,
+  openStoredProject,
   saveOpenProject,
   saveOpenProjectAsNew,
   saveOpenProjectOverwrite,
@@ -185,5 +191,101 @@ describe('Save and Save As overwrite actions', () => {
     expect(storedAlpha?.document.units.displayUnit).toBe('in');
     const storedBeta = await runtime.storage.loadProject(betaDoc.id);
     expect(storedBeta?.document.units.displayUnit).toBe('mm');
+  });
+
+  it('wipes all old snapshots on same-project & cross-project overwrite, restarts at sequence 1, and preserves latest edits on reload', async () => {
+    let clock = 100;
+    const storage = createMemoryProjectStorage({ now: () => ++clock });
+    const nextId = createSequentialIdGenerator();
+    const store = createDocumentStore(createDocument({ idGenerator: nextId }));
+    const workspace = createWorkspaceBridge(storage, () => store.getDocument().id, 20);
+    const launch = createLaunchController({
+      store,
+      storage,
+      debounceMs: 20,
+      visibilityTarget: null,
+    });
+    const runtime = { storage, store, workspace, nextId, launch } as unknown as AppRuntime;
+
+    await startNewProject(runtime, 'Bracket Mount');
+    const bracketId = runtime.store.getDocument().id;
+    await storage.writeSnapshot(runtime.store.getDocument(), 'autosave');
+    await saveOpenProject(runtime);
+    await storage.writeSnapshot(runtime.store.getDocument(), 'autosave');
+    expect((await storage.listSnapshots(bracketId)).length).toBeGreaterThanOrEqual(2);
+
+    // Mutate current project and overwrite SAME project ("Bracket Mount")
+    store.dispatch(setDisplayUnitCommand('in'));
+    await saveOpenProjectOverwrite(runtime, bracketId, 'Bracket Mount');
+    expect(await storage.listSnapshots(bracketId)).toEqual([]);
+    expect((await storage.loadProject(bracketId))?.document.units.displayUnit).toBe('in');
+    const relaunchSame = await storage.launch();
+    expect(relaunchSame.kind).toBe('opened');
+    if (relaunchSame.kind === 'opened') {
+      expect(relaunchSame.project.document.units.displayUnit).toBe('in');
+    }
+
+    // Save As copy, edit it back to mm, then cross-project overwrite "Bracket Mount"
+    const copyDoc = await saveOpenProjectAsNew(runtime, 'Temp Copy');
+    expect(copyDoc.id).not.toBe(bracketId);
+    store.dispatch(setDisplayUnitCommand('mm'));
+    await saveOpenProject(runtime);
+    // Add extra snapshot on Bracket Mount to prove cross-project overwrite wipes target history too
+    await storage.writeSnapshot({ ...copyDoc, id: bracketId, name: 'Bracket Mount' }, 'autosave');
+    await saveOpenProjectOverwrite(runtime, bracketId, 'Bracket Mount');
+    expect(await storage.listSnapshots(bracketId)).toEqual([]);
+    expect((await storage.loadProject(bracketId))?.document.units.displayUnit).toBe('mm');
+
+    // Switch away and back via openStoredProject, and verify launch & next snapshot sequence = 1
+    await openStoredProject(runtime, copyDoc.id);
+    expect(runtime.store.getDocument().id).toBe(copyDoc.id);
+    await openStoredProject(runtime, bracketId);
+    expect(runtime.store.getDocument().id).toBe(bracketId);
+    expect(runtime.store.getDocument().units.displayUnit).toBe('mm');
+    const nextSnap = await storage.writeSnapshot(runtime.store.getDocument(), 'autosave');
+    expect(nextSnap.sequence).toBe(1);
+    launch.dispose();
+  });
+
+  it('cancels debounced autosave on overwrite and restores latest snapshot when switching projects', async () => {
+    vi.useFakeTimers();
+    try {
+      const storage = createMemoryProjectStorage();
+      const nextId = createSequentialIdGenerator();
+      const store = createDocumentStore(createDocument({ idGenerator: nextId }));
+      const workspace = createWorkspaceBridge(storage, () => store.getDocument().id, 200);
+      const launch = createLaunchController({
+        store,
+        storage,
+        debounceMs: 200,
+        visibilityTarget: null,
+      });
+      const runtime = { storage, store, workspace, nextId, launch } as unknown as AppRuntime;
+
+      await startNewProject(runtime, 'Target Project');
+      const targetId = runtime.store.getDocument().id;
+      launch.connect();
+      await launch.start();
+
+      await startNewProject(runtime, 'Working Copy');
+      const workId = runtime.store.getDocument().id;
+      store.dispatch(setDisplayUnitCommand('in'));
+      // Debounce timer is now armed for workId; immediately overwrite targetId
+      await saveOpenProjectOverwrite(runtime, targetId, 'Target Project');
+      await vi.advanceTimersByTimeAsync(300);
+      expect(await storage.listSnapshots(targetId)).toEqual([]);
+      expect((await storage.loadProject(targetId))?.document.units.displayUnit).toBe('in');
+
+      // Now edit Target Project without manual Save, wait for autosave, switch away & back
+      store.dispatch(setDisplayUnitCommand('mm'));
+      await vi.advanceTimersByTimeAsync(300);
+      expect((await storage.listSnapshots(targetId)).length).toBeGreaterThanOrEqual(1);
+      await openStoredProject(runtime, workId);
+      await openStoredProject(runtime, targetId);
+      expect(runtime.store.getDocument().units.displayUnit).toBe('mm');
+      launch.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,8 +1,9 @@
-import { CURRENT_SCHEMA_VERSION, type NodeId } from '@3da/core';
+import { CURRENT_SCHEMA_VERSION, type NodeId, type ProjectDocument } from '@3da/core';
 import {
   THUMBNAIL_MAX_BYTES,
   base64TextToBytes,
   bytesToBase64Text,
+  nextIndexEntry,
   projectMetaPath,
   projectThumbnailPath,
   writeProjectMetaFile,
@@ -12,6 +13,7 @@ import type {
   RawFileBackend,
   SnapshotManifest,
   StorageWriteOperation,
+  StoredProjectFile,
 } from './types';
 
 export type ProjectAdminDeps = {
@@ -48,6 +50,89 @@ async function removeDirFiles(files: RawFileBackend, dirPath: string): Promise<v
   for (const name of names) {
     await files.remove(`${dirPath}/${name}`);
   }
+}
+
+async function purgeSnapshotsDir(files: RawFileBackend, projectId: NodeId): Promise<void> {
+  const snapshotsDir = `projects/${projectId}/snapshots`;
+  const manifestPath = `${snapshotsDir}/manifest.json`;
+  const manifestRaw = await files.readText(manifestPath);
+  if (manifestRaw) {
+    const manifest = JSON.parse(manifestRaw) as SnapshotManifest;
+    for (const snapshot of manifest.snapshots) {
+      await files.remove(`${snapshotsDir}/${snapshot.id}.json`).catch(() => undefined);
+    }
+    await files.remove(manifestPath).catch(() => undefined);
+  }
+  await removeDirFiles(files, snapshotsDir);
+}
+
+async function writeTextAtomicAdmin(
+  files: RawFileBackend,
+  targetPath: string,
+  content: string,
+  nonce: string,
+): Promise<void> {
+  const tempPath = `${targetPath}.tmp-${nonce}`;
+  try {
+    await files.writeText(tempPath, content);
+    await files.replace(tempPath, targetPath);
+  } catch (error) {
+    await files.remove(tempPath).catch(() => undefined);
+    throw error;
+  }
+}
+
+/**
+ * Overwrites a stored project cleanly: purges all prior snapshots (resetting sequence to 1),
+ * clears stale workspace/thumbnail (and foreign attachments when requested), and writes `doc`
+ * with `acknowledgedSequence: 0` so prior history can never resurrect on reload.
+ */
+export async function overwriteStoredProject(
+  deps: ProjectAdminDeps,
+  doc: ProjectDocument,
+  options?: { readonly clearAttachments?: boolean | undefined },
+): Promise<StoredProjectFile> {
+  return deps.runWrite(doc.id, 'save-project', async () => {
+    await purgeSnapshotsDir(deps.files, doc.id);
+    if (options?.clearAttachments === true) {
+      await removeDirFiles(deps.files, importsDir(doc.id));
+      await removeDirFiles(deps.files, imagesDir(doc.id));
+    }
+    await deps.files.remove(`projects/${doc.id}/workspace.json`).catch(() => undefined);
+    await deps.files.remove(projectThumbnailPath(doc.id)).catch(() => undefined);
+
+    const emptyManifest: SnapshotManifest = { nextSequence: 1, snapshots: [] };
+    await writeTextAtomicAdmin(
+      deps.files,
+      `projects/${doc.id}/snapshots/manifest.json`,
+      JSON.stringify(emptyManifest),
+      deps.nextNonce(),
+    );
+
+    const savedAt = deps.now();
+    const record: StoredProjectFile = {
+      projectId: doc.id,
+      savedAt,
+      acknowledgedSequence: 0,
+      document: doc,
+    };
+    await writeTextAtomicAdmin(
+      deps.files,
+      `projects/${doc.id}/project.json`,
+      JSON.stringify(record),
+      deps.nextNonce(),
+    );
+
+    const existing = await deps.index.getProject(doc.id);
+    const entry = { ...nextIndexEntry(existing, doc, savedAt, 'edit'), thumbnailAt: null };
+    await deps.index.putProject(entry);
+    const meta = await deps.index.getMeta();
+    if (meta.lastOpenedProjectId !== doc.id) {
+      await deps.index.setMeta({ ...meta, lastOpenedProjectId: doc.id });
+    }
+    await writeProjectMetaFile(deps, entry, CURRENT_SCHEMA_VERSION);
+    return record;
+  });
 }
 
 /** Deletes a stored project, its snapshots, attachments, and index entry. */

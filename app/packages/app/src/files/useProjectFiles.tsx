@@ -52,10 +52,12 @@ function useFileLists(runtime: AppRuntime, projectId: string, refreshTick: numbe
   const [recent, setRecent] = useState<readonly FileMenuProject[]>([]);
   const [snapshots, setSnapshots] = useState<readonly FileMenuSnapshot[]>([]);
   useEffect(() => {
+    let cancelled = false;
     void Promise.all([
       runtime.storage.listProjects(),
       runtime.storage.listSnapshots(projectId),
     ]).then(([projects, snap]) => {
+      if (cancelled) return;
       setRecent(
         [...projects]
           .sort((a: ProjectIndexEntry, b: ProjectIndexEntry) => b.lastOpenedAt - a.lastOpenedAt)
@@ -72,6 +74,9 @@ function useFileLists(runtime: AppRuntime, projectId: string, refreshTick: numbe
           })),
       );
     });
+    return () => {
+      cancelled = true;
+    };
   }, [runtime, projectId, refreshTick]);
   return { recent, snapshots };
 }
