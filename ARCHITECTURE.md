@@ -642,6 +642,7 @@ What is left in the entry graph is what must run synchronously or at first paint
 - The kernel, solver and every CAM module are precached at install (§16). Precache is all-or-nothing and versioned by hashed file names.
 - `SharedArrayBuffer` needs cross-origin isolation (Chrome Android since 88, desktop since 92). The headers are set in `vercel.json` and in the Vite dev and preview servers, and CSP is `self`-only, so `require-corp` has nothing cross-origin to break.
 - **Tested (step 1, 2026-12-02):** the offline journey asserts `crossOriginIsolated === true` after an offline reload with the service worker in control (headless desktop Chromium; it passes). The installed phone PWA is not verified.
+- **Headers (2026-12-13):** `app/e2e/journeys/isolation-headers.spec.ts` asserts `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on the online document, on the precached shell and a precached script, and on the service-worker responses after an offline reload. Headless desktop Chromium. The installed phone PWA is still not verified. Numbers are in `docs/reference/wasm-phase0/README.md`.
 
 ### 19.6 Persistence and history
 
