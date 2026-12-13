@@ -233,7 +233,7 @@ test.describe('feature array / pattern journey', () => {
     expect(errors).toEqual([]);
   });
 
-  test('docks crease-safe with >= 44 px targets and applies Circular Hole Pattern on Zfold8U inner screen', async ({
+  test('docks crease-safe with >= 44 px targets and applies Circular Hole Pattern on inner screen', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch journey.');

@@ -23,7 +23,7 @@ Supports patterning both whole **Bodies** (`join` / `new-bodies`) and individual
 - `feature-array-01-linear-holes-desktop.html` (`1280×720`, Built): `Features | Linear` patterning `Hole 1` (`4 × 18 mm`, `+X`).
 - `feature-array-02-grid-holes-desktop.html` (`1280×720`, Built): `Features | Grid` patterning `Hole 1` (`3 × 2`, `18 mm × 16 mm`, `+X / +Y`).
 - `feature-array-03-circular-holes-desktop.html` (`1280×720`, Built): `Features | Circular` patterning `Hole 1` (`6 × 360°`, `Axis Z`, `Body center`).
-- `feature-array-04-inner-screen.html` (`752×835` at 3x, Built): Zfold8U inner screen with Pattern card left of `376 px` fold and `>= 44 px` touch controls.
+- `feature-array-04-inner-screen.html` (`752×835` at 3x, Built): inner-screen foldable layout with Pattern card left of `376 px` fold and `>= 44 px` touch controls.
 
 ## Stated Design Guesses (`FA1`–`FA6`)
 
