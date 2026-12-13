@@ -208,13 +208,11 @@ function applyDraft(
   return attached;
 }
 
-function applySweep(
-  session: SolidSession,
+/** Builds the raw OCCT Shape3D for a SweepFeature without combining onto `built`. */
+export function buildSweepSolid(
   feature: SweepFeature,
   profiles: Readonly<Record<NodeId, KernelProfile2D>>,
-  built: KernelShapeSummary[],
-  lineage: Map<NodeId, Set<NodeId>>,
-): { readonly summary: KernelShapeSummary; readonly taggedFaces: readonly KernelTaggedFace[] } {
+): Shape3D {
   const prof = profiles[feature.profileSketchId];
   const pathProf = profiles[feature.pathSketchId];
   if (!prof || !pathProf) {
@@ -231,27 +229,34 @@ function applySweep(
       : drawingFromClosedContour(pathContour)
   ).sketchOnPlane(resolvePlane(pathProf)) as Sketch;
   const profSketch = drawingFromClosedContour(profLoop).sketchOnPlane(resolvePlane(prof)) as Sketch;
-  let swept: Shape3D;
   try {
-    swept = genericSweep(profSketch.wire, spineSketch.wire, {
+    return genericSweep(profSketch.wire, spineSketch.wire, {
       forceProfileSpineOthogonality: false,
     });
   } finally {
     profSketch.delete();
     spineSketch.delete();
   }
+}
+
+function applySweep(
+  session: SolidSession,
+  feature: SweepFeature,
+  profiles: Readonly<Record<NodeId, KernelProfile2D>>,
+  built: KernelShapeSummary[],
+  lineage: Map<NodeId, Set<NodeId>>,
+): { readonly summary: KernelShapeSummary; readonly taggedFaces: readonly KernelTaggedFace[] } {
+  const swept = buildSweepSolid(feature, profiles);
   const res = combineOp(session, built, lineage, feature, swept);
   if (feature.operation === 'new-body') built.push(res.summary);
   return res;
 }
 
-function applyLoft(
-  session: SolidSession,
+/** Builds the raw OCCT Shape3D for a LoftFeature without combining onto `built`. */
+export function buildLoftSolid(
   feature: LoftFeature,
   profiles: Readonly<Record<NodeId, KernelProfile2D>>,
-  built: KernelShapeSummary[],
-  lineage: Map<NodeId, Set<NodeId>>,
-): { readonly summary: KernelShapeSummary; readonly taggedFaces: readonly KernelTaggedFace[] } {
+): Shape3D {
   const sketches: Sketch[] = [];
   for (const sid of feature.profileSketchIds) {
     const prof = profiles[sid];
@@ -275,7 +280,21 @@ function applyLoft(
       feature.id,
     );
   }
-  const lofted = first.loftWith(sketches.slice(1), { ruled: feature.ruled });
+  try {
+    return first.loftWith(sketches.slice(1), { ruled: feature.ruled });
+  } finally {
+    for (const s of sketches) s.delete();
+  }
+}
+
+function applyLoft(
+  session: SolidSession,
+  feature: LoftFeature,
+  profiles: Readonly<Record<NodeId, KernelProfile2D>>,
+  built: KernelShapeSummary[],
+  lineage: Map<NodeId, Set<NodeId>>,
+): { readonly summary: KernelShapeSummary; readonly taggedFaces: readonly KernelTaggedFace[] } {
+  const lofted = buildLoftSolid(feature, profiles);
   const res = combineOp(session, built, lineage, feature, lofted);
   if (feature.operation === 'new-body') built.push(res.summary);
   return res;

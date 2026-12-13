@@ -111,6 +111,8 @@ function executeRebuildFeatures(
     const step = replayFakeActiveFeature({
       state,
       feature,
+      activeFeatures: active,
+      axes: request.axes,
       profiles: request.profiles,
       points: request.points,
       builtShapes,

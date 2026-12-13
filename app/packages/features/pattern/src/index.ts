@@ -5,6 +5,7 @@ export {
   PATTERN_DISABLED_REASON,
   PATTERN_FEATURE_MANIFEST,
   PATTERN_TOOL_ID,
+  type PatternCircularPointNormal,
   type PatternCustomDirection,
   type PatternDraft,
 } from './manifest';
@@ -12,11 +13,21 @@ export {
   applyPatternDraft,
   applyPatternEdit,
   buildLinearPatternFeature,
+  defaultFeaturePatternDraft,
   defaultPatternDraft,
+  patternDirection2FromDraft,
   patternDirectionFromDraft,
+  patternInstanceCount,
   patternStepMm,
+  patternTotalSpan2Mm,
   patternTotalSpanMm,
   validatePatternDraft,
   type AppliedPattern,
 } from './applyPattern';
-export { PatternPanel, type PatternBodyOption, type PatternPanelProps } from './PatternPanel';
+export {
+  PatternPanel,
+  type PatternAxisNodeOption,
+  type PatternBodyOption,
+  type PatternFeatureOption,
+  type PatternPanelProps,
+} from './PatternPanel';

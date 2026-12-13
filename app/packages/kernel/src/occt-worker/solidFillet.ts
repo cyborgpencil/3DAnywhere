@@ -1,5 +1,5 @@
 import { measureVolume, type ChamferRadius, type FaceFinder, type Shape3D } from 'replicad';
-import type { EdgeRef, FilletFeature } from '@3da/core';
+import type { EdgeRef, FilletFeature, NodeId, Vec3Mm } from '@3da/core';
 import { KernelError } from '../api/types';
 import type { KernelEdgeInfo, KernelFaceInfo, KernelShapeSummary } from '../protocol/types';
 import { findEdgeInfoByRef } from '../rebuild/edgeTagging';
@@ -163,20 +163,104 @@ function runOcctFilletOrChamfer(
   }
 }
 
+/** Extracts midpoint coordinates for selected `edgeIds` on an OCCT `Shape3D`. */
+export function collectEdgeMidpoints(sourceShape: Shape3D, edgeIds: ReadonlySet<number>): Vec3Mm[] {
+  const edges = sourceShape.edges;
+  const pts: Vec3Mm[] = [];
+  try {
+    for (const edge of edges) {
+      if (!edgeIds.has(edge.hashCode)) continue;
+      let ptVec: ReturnType<typeof edge.pointAt> | undefined;
+      try {
+        ptVec = edge.pointAt(0.5);
+        const [x, y, z] = ptVec.toTuple();
+        pts.push({ x, y, z });
+      } catch {
+        // Skip degenerate edges without midpoint evaluation.
+      } finally {
+        ptVec?.delete();
+      }
+    }
+  } finally {
+    for (const edge of edges) edge.delete();
+  }
+  return pts;
+}
+
+/** Matches closest unmatched edges on `shape` to target world midpoints within `tolMm`. */
+export function matchEdgeIdsByMidpoints(
+  shape: Shape3D,
+  anchors: readonly Vec3Mm[],
+  tolMm = 2.0,
+): Set<number> {
+  const matched = new Set<number>();
+  if (anchors.length === 0) return matched;
+  const edges = shape.edges;
+  const samples: { readonly id: number; readonly pt: Vec3Mm }[] = [];
+  try {
+    for (const edge of edges) {
+      let ptVec: ReturnType<typeof edge.pointAt> | undefined;
+      try {
+        ptVec = edge.pointAt(0.5);
+        const [x, y, z] = ptVec.toTuple();
+        samples.push({ id: edge.hashCode, pt: { x, y, z } });
+      } catch {
+        // Ignore un-evaluatable edges.
+      } finally {
+        ptVec?.delete();
+      }
+    }
+  } finally {
+    for (const edge of edges) edge.delete();
+  }
+  for (const anchor of anchors) {
+    let bestId: number | null = null;
+    let bestDist = tolMm;
+    for (const s of samples) {
+      if (matched.has(s.id)) continue;
+      const d = Math.hypot(s.pt.x - anchor.x, s.pt.y - anchor.y, s.pt.z - anchor.z);
+      if (d <= bestDist) {
+        bestDist = d;
+        bestId = s.id;
+      }
+    }
+    if (bestId !== null) matched.add(bestId);
+  }
+  return matched;
+}
+
+/** Runs Fillet or Chamfer directly on a resolved edgeId set on an OCCT `Shape3D`. */
+export function applyFilletOrChamferEdgeIds(
+  sourceShape: Shape3D,
+  feature: FilletFeature,
+  edgeIds: ReadonlySet<number>,
+): Shape3D {
+  return runOcctFilletOrChamfer(sourceShape, feature, {
+    edgeIds: new Set(edgeIds),
+    refFaceIdByEdgeId: new Map(),
+  });
+}
+
 /** Applies a Fillet or Chamfer feature across resolved role-tagged edges of built shapes. */
 export function applyFilletFeature(
   session: SolidSession,
   feature: FilletFeature,
   built: KernelShapeSummary[],
   cacheKey: string,
+  featureEdgeAnchors?: Map<NodeId, readonly Vec3Mm[]>,
 ): KernelShapeSummary {
   validateFilletFeature(feature);
   const byShape = resolveEdgesAcrossBuilt(feature, built);
   const label = feature.mode === 'chamfer' ? 'Chamfer' : 'Fillet';
   let lastModified: KernelShapeSummary | undefined;
+  const collectedAnchors: Vec3Mm[] = [];
   for (const [index, group] of byShape) {
     const source = built[index];
     if (!source) continue;
+    const sourceShape = requireShape(session, source.handleId, `to ${label.toLowerCase()}`);
+    if (featureEdgeAnchors) {
+      collectedAnchors.push(...collectEdgeMidpoints(sourceShape, group.edgeIds));
+    }
     const key = `${cacheKey}>${source.handleId}`;
     const cached = session.rebuildCache.get(key);
     if (cached) {
@@ -184,7 +268,6 @@ export function applyFilletFeature(
       lastModified = cached.summary;
       continue;
     }
-    const sourceShape = requireShape(session, source.handleId, `to ${label.toLowerCase()}`);
     const volumeBefore = measureVolume(sourceShape);
     const nextShape = runOcctFilletOrChamfer(sourceShape, feature, group);
     const volumeAfter = measureVolume(nextShape);
@@ -208,6 +291,9 @@ export function applyFilletFeature(
     session.rebuildCache.set(key, { handleId: summary.handleId, summary });
     built[index] = summary;
     lastModified = summary;
+  }
+  if (featureEdgeAnchors && collectedAnchors.length > 0) {
+    featureEdgeAnchors.set(feature.id, collectedAnchors);
   }
   if (!lastModified) {
     throw new KernelError('not-found', `${label} target solid not found.`, feature.id);

@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { createDocument, type Feature, type LinearPatternFeature } from '@3da/core';
+import {
+  addFeatureCommand,
+  addNodeCommand,
+  createDocument,
+  createDocumentStore,
+  type Feature,
+  type HoleFeature,
+  type LinearPatternFeature,
+} from '@3da/core';
 import { defaultPatternDraft } from '../../../features/pattern/src/index';
 import {
   buildPatternPreviewFeatureList,
   canCommitPattern,
   formatPatternHint,
+  listPatternableFeatures,
   patternDraftFromFeature,
   patternDraftMatchesFeature,
   readPatternPreviewResult,
+  resolveDefaultFeatureSeed,
   resolvePatternEdgePick,
+  resolvePatternFacePick,
 } from './patternSessionHelpers';
 
 const STORED: LinearPatternFeature = {
@@ -113,5 +124,86 @@ describe('pattern session helpers', () => {
     expect(
       canCommitPattern({ ...defaultPatternDraft('ex-1'), count: 1 }, 'ready', null, true),
     ).toBe(false);
+  });
+
+  it('lists patternable upstream features, resolves face-normal circular pick, and caps grid preview', () => {
+    const store = createDocumentStore(createDocument());
+    const compId = store.getDocument().activeComponentId;
+    const hole: HoleFeature = {
+      id: 'ho-1',
+      name: 'Hole 1',
+      suppressed: false,
+      kind: 'hole',
+      face: { kind: 'face', featureId: 'ex-1', role: 'top' },
+      targetBodyId: 'ex-1',
+      pointsMm: [{ x: 10, y: 10 }],
+      holeType: 'simple',
+      diameterMm: 6,
+      depth: 'through',
+    };
+    store.dispatchBatch('Seed', [
+      addFeatureCommand(compId, EXTRUDE),
+      addNodeCommand({
+        id: 'b-1',
+        kind: 'body',
+        name: 'Body 1',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: 'ex-1',
+      }),
+      addFeatureCommand(compId, hole),
+    ]);
+    const doc = store.getDocument();
+    const meshes = [{ handleId: 'h-1', featureId: 'ex-1', mesh: {} }] as never;
+    const shapes = [
+      {
+        handleId: 'h-1',
+        featureId: 'ex-1',
+        faces: [
+          {
+            faceId: 7,
+            planar: true,
+            role: 'top',
+            plane: {
+              originMm: { x: 20, y: 20, z: 10 },
+              normal: { x: 0, y: 0, z: 1 },
+              xAxis: { x: 1, y: 0, z: 0 },
+            },
+          },
+        ],
+      },
+    ] as never;
+
+    const patternable = listPatternableFeatures(doc, meshes);
+    expect(patternable).toEqual([
+      { id: 'ho-1', name: 'Hole 1', badge: 'Hole', hostBodyId: 'ex-1' },
+    ]);
+    expect(resolveDefaultFeatureSeed(patternable, 'ho-1')?.id).toBe('ho-1');
+    expect(
+      resolvePatternFacePick(doc, meshes, shapes, { kind: 'face', handleId: 'h-1', faceId: 7 }),
+    ).toEqual({
+      status: 'ok',
+      originMm: { x: 20, y: 20, z: 10 },
+      normal: { x: 0, y: 0, z: 1 },
+      uDir: { x: 1, y: 0, z: 0 },
+      vDir: { x: 0, y: 1, z: 0 },
+      label: 'Body 1 · top',
+    });
+
+    const circFeat: LinearPatternFeature = {
+      ...STORED,
+      direction: { kind: 'base', axis: 'z', flip: false },
+      targetKind: 'features',
+      featureIds: ['ho-1'],
+      arrangement: 'circular',
+      circularAxis: { kind: 'base', axis: 'z' },
+      totalAngleDeg: 360,
+      angleMode: 'total',
+      centerMode: 'body-center',
+    };
+    const circDraft = patternDraftFromFeature(circFeat);
+    expect(patternDraftMatchesFeature(circDraft, circFeat)).toBe(true);
+    expect(formatPatternHint(circDraft, doc)).toContain('Circular pattern · Hole 1 × 4 (360°)');
   });
 });

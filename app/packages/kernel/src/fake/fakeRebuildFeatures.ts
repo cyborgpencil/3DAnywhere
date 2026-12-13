@@ -142,13 +142,25 @@ function rebuildFakeGeometryFeature(args: {
 function replayNonGeomFakeFeature(args: {
   readonly state: FakeRebuildFeatureState;
   readonly feature: RebuildRequest['features'][number];
+  readonly activeFeatures?: readonly RebuildRequest['features'][number][] | undefined;
+  readonly axes?: RebuildRequest['axes'];
   readonly profiles: RebuildRequest['profiles'];
   readonly builtShapes: KernelShapeSummary[];
   readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
   readonly lineage: Map<NodeId, Set<NodeId>>;
   readonly prevHash: string;
 }): { readonly cacheKey: string; readonly report: FeatureRebuildReport } | null {
-  const { state, feature, profiles, builtShapes, featureFaces, lineage, prevHash } = args;
+  const {
+    state,
+    feature,
+    activeFeatures,
+    axes,
+    profiles,
+    builtShapes,
+    featureFaces,
+    lineage,
+    prevHash,
+  } = args;
   if (feature.kind === 'fillet') {
     const filletKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
     const modified = applyFakeFillet(feature, builtShapes, state.rebuildCache, filletKey);
@@ -165,7 +177,14 @@ function replayNonGeomFakeFeature(args: {
     };
   }
   if (feature.kind === 'linear-pattern') {
-    return replayFakeLinearPattern(feature, builtShapes, state.rebuildCache, prevHash);
+    return replayFakeLinearPattern(
+      feature,
+      builtShapes,
+      state.rebuildCache,
+      prevHash,
+      activeFeatures ?? [],
+      axes,
+    );
   }
   if (
     feature.kind === 'shell' ||
@@ -184,6 +203,8 @@ function replayNonGeomFakeFeature(args: {
 export function replayFakeActiveFeature(args: {
   readonly state: FakeRebuildFeatureState;
   readonly feature: RebuildRequest['features'][number];
+  readonly activeFeatures?: readonly RebuildRequest['features'][number][] | undefined;
+  readonly axes?: RebuildRequest['axes'];
   readonly profiles: RebuildRequest['profiles'];
   readonly points?: RebuildRequest['points'];
   readonly builtShapes: KernelShapeSummary[];

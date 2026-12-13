@@ -55,8 +55,13 @@ export type SelectLayerOptions = {
         readonly onPickHit: (hit: ModelSelectionRef | null) => void;
       }
     | undefined;
-  /** Active Linear pattern edge direction pick mode while PatternPanel is open. */
-  readonly edgePick?: { readonly onPickHit: (hit: ModelSelectionRef | null) => void } | undefined;
+  /** Active Linear / Feature pattern direction or face-axis pick mode while PatternPanel is open. */
+  readonly edgePick?:
+    | {
+        readonly onPickHit: (hit: ModelSelectionRef | null) => void;
+        readonly allowFace?: boolean | undefined;
+      }
+    | undefined;
   /** Long-press hold on Part canvas in click-select mode (opens context menu). */
   readonly onLongPress?:
     ((point: { readonly x: number; readonly y: number }, coarse: boolean) => void) | undefined;
@@ -114,7 +119,8 @@ export function selectLayerFilters(
   defaultFilters: SelectionFilterState,
 ): SelectionFilterState {
   if (splitPick) return splitPick.mode === 'face' ? FACE_ONLY_FILTERS : BODY_ONLY_FILTERS;
-  if (edgePick) return EDGE_ONLY_FILTERS;
+  if (edgePick)
+    return edgePick.allowFace ? { ...EDGE_ONLY_FILTERS, face: true } : EDGE_ONLY_FILTERS;
   if (extrudeFilter === 'bodies') return BODY_ONLY_FILTERS;
   if (extrudeFilter === 'faces') return FACE_ONLY_FILTERS;
   return pickingForBoolean ? BODY_ONLY_FILTERS : defaultFilters;

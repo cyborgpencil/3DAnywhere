@@ -361,13 +361,18 @@ export function updateLinearPatternFeatureCommand(
     if (current?.kind !== 'linear-pattern') {
       throw new Error(`Feature "${featureId}" is not a Linear pattern feature.`);
     }
-    component.features[index] = {
+    const updated: LinearPatternFeature = {
       ...current,
       ...patch,
       id: current.id,
       kind: 'linear-pattern',
       direction: patch.direction ? { ...patch.direction } : { ...current.direction },
+      ...(patch.featureIds !== undefined ? { featureIds: [...patch.featureIds] } : {}),
+      ...(patch.direction2 !== undefined ? { direction2: { ...patch.direction2 } } : {}),
+      ...(patch.circularAxis !== undefined ? { circularAxis: { ...patch.circularAxis } } : {}),
+      ...(patch.centerMm !== undefined ? { centerMm: { ...patch.centerMm } } : {}),
     };
+    component.features[index] = castDraft(updated);
   });
 }
 

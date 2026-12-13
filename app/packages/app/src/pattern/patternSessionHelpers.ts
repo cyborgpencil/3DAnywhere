@@ -1,18 +1,27 @@
 import {
   formatLength,
+  getComponentNode,
   type Feature,
   type LinearPatternFeature,
   type NodeId,
+  type PatternDirection,
   type ProjectDocument,
 } from '@3da/core';
+import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, ToolPreviewTone } from '@3da/render';
 import {
   buildLinearPatternFeature,
+  defaultFeaturePatternDraft,
   defaultPatternDraft,
+  patternInstanceCount,
+  patternTotalSpan2Mm,
   patternTotalSpanMm,
   validatePatternDraft,
+  type PatternAxisNodeOption,
   type PatternBodyOption,
+  type PatternCustomDirection,
   type PatternDraft,
+  type PatternFeatureOption,
 } from '../../../features/pattern/src/index';
 import { MAX_LINEAR_PATTERN_PREVIEW_COUNT } from '../../../features/pattern/src/manifest';
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
@@ -28,7 +37,7 @@ function findBodyName(doc: ProjectDocument, sourceFeatureId: NodeId): string {
   return sourceFeatureId;
 }
 
-/** Lists committed bodies that can seed a Linear pattern. */
+/** Lists committed bodies that can seed a Pattern. */
 export function listPatternableBodies(
   doc: ProjectDocument,
   meshes: readonly BodyMeshView[],
@@ -42,6 +51,109 @@ export function listPatternableBodies(
     });
   }
   return result;
+}
+
+function featureKindBadge(feature: Feature): string {
+  if (feature.kind === 'fillet') return feature.mode === 'chamfer' ? 'Cham' : 'Fillet';
+  if (feature.kind === 'extrude') return feature.operation === 'intersect' ? 'Int' : 'Boss';
+  const labels: Partial<Record<Feature['kind'], string>> = {
+    hole: 'Hole',
+    cut: 'Cut',
+    revolve: 'Rev',
+    sweep: 'Sweep',
+    loft: 'Loft',
+  };
+  return labels[feature.kind] ?? feature.kind;
+}
+
+function directHostRef(feat: Feature): NodeId | null {
+  if (feat.kind === 'hole') return feat.targetBodyId ?? feat.face.featureId;
+  if (feat.kind === 'cut') return feat.targetBodyIds[0] ?? null;
+  if (
+    feat.kind === 'extrude' ||
+    feat.kind === 'revolve' ||
+    feat.kind === 'sweep' ||
+    feat.kind === 'loft'
+  ) {
+    return feat.targetBodyIds?.[0] ?? null;
+  }
+  if (feat.kind === 'fillet') return feat.edges[0]?.featureId ?? null;
+  return null;
+}
+
+function resolveHostBodyFeatureId(
+  doc: ProjectDocument,
+  features: readonly Feature[],
+  seed: Feature,
+  meshFeatureIds: ReadonlySet<NodeId>,
+): NodeId | null {
+  const byId = new Map(features.map((f) => [f.id, f]));
+  const visited = new Set<NodeId>();
+  let cur: NodeId | null = directHostRef(seed);
+  while (cur && !visited.has(cur)) {
+    visited.add(cur);
+    if (meshFeatureIds.has(cur)) return cur;
+    const node = doc.nodes[cur];
+    if (node?.kind === 'body' && node.sourceFeatureId) {
+      if (meshFeatureIds.has(node.sourceFeatureId)) return node.sourceFeatureId;
+      cur = node.sourceFeatureId;
+      continue;
+    }
+    const upstream = byId.get(cur);
+    if (!upstream) break;
+    cur = directHostRef(upstream);
+  }
+  const firstMesh = meshFeatureIds.values().next();
+  return firstMesh.done ? null : firstMesh.value;
+}
+
+/** Lists upstream non-suppressed solid-modifying features eligible for feature patterning. */
+export function listPatternableFeatures(
+  doc: ProjectDocument,
+  meshes: readonly BodyMeshView[],
+  editingFeatureId: NodeId | null = null,
+): PatternFeatureOption[] {
+  const features = getComponentNode(doc, doc.activeComponentId)?.features ?? [];
+  const limit = editingFeatureId
+    ? features.findIndex((f) => f.id === editingFeatureId)
+    : features.length;
+  const pool = limit >= 0 ? features.slice(0, limit) : features;
+  const meshIds = new Set(meshes.map((m) => m.featureId).filter((id): id is NodeId => id !== null));
+  const result: PatternFeatureOption[] = [];
+  for (const feat of pool) {
+    if (feat.suppressed) continue;
+    const extOp =
+      feat.kind === 'extrude' ||
+      feat.kind === 'revolve' ||
+      feat.kind === 'sweep' ||
+      feat.kind === 'loft'
+        ? (feat.operation ?? 'new-body')
+        : null;
+    const isPatternable =
+      feat.kind === 'hole' ||
+      feat.kind === 'cut' ||
+      feat.kind === 'fillet' ||
+      (extOp !== null && extOp !== 'new-body');
+    if (!isPatternable) continue;
+    const hostBodyId = resolveHostBodyFeatureId(doc, pool, feat, meshIds);
+    if (!hostBodyId) continue;
+    result.push({
+      id: feat.id,
+      name: feat.name,
+      badge: featureKindBadge(feat),
+      hostBodyId,
+    });
+  }
+  return result;
+}
+
+/** Lists construction axis nodes in the active document for circular patterns. */
+export function listPatternAxisOptions(doc: ProjectDocument): PatternAxisNodeOption[] {
+  const out: PatternAxisNodeOption[] = [];
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'axis') out.push({ id: node.id, label: node.name });
+  }
+  return out;
 }
 
 /** Resolves default seed body from canvas selection, Outliner, timeline, or last body. */
@@ -71,33 +183,87 @@ export function resolveDefaultPatternBodyId(
   return bodies[bodies.length - 1]?.id ?? null;
 }
 
+/** Resolves default Feature Pattern seed when user clicks Pattern/Array while a feature is selected. */
+export function resolveDefaultFeatureSeed(
+  patternableFeatures: readonly PatternFeatureOption[],
+  timelineFeatureId: NodeId | null,
+): PatternFeatureOption | null {
+  if (!timelineFeatureId) return null;
+  return patternableFeatures.find((f) => f.id === timelineFeatureId) ?? null;
+}
+
+function splitDirection(dir: PatternDirection | undefined): {
+  readonly axis: 'x' | 'y' | 'z';
+  readonly flip: boolean;
+  readonly customDir: PatternCustomDirection | null;
+} {
+  if (!dir) return { axis: 'x', flip: false, customDir: null };
+  if (dir.kind === 'base') {
+    return { axis: dir.axis, flip: Boolean(dir.flip), customDir: null };
+  }
+  return {
+    axis: 'x',
+    flip: false,
+    customDir: { dir: { ...dir.dir }, label: dir.label ?? 'Picked edge' },
+  };
+}
+
 /** Rebuilds the editable draft from an existing LinearPatternFeature row. */
 export function patternDraftFromFeature(feature: LinearPatternFeature): PatternDraft {
   const base = defaultPatternDraft(feature.bodyId);
-  if (feature.direction.kind === 'base') {
-    return {
-      ...base,
-      axis: feature.direction.axis,
-      flip: Boolean(feature.direction.flip),
-      customDir: null,
-      count: feature.count,
-      distanceMode: feature.distanceMode,
-      distanceMm: feature.distanceMm,
-      result: feature.result,
-    };
-  }
+  const d1 = splitDirection(feature.direction);
+  const d2 = splitDirection(feature.direction2);
+  const circ = feature.circularAxis;
+  const circKind = circ ? circ.kind : 'base';
   return {
     ...base,
-    flip: false,
-    customDir: {
-      dir: { ...feature.direction.dir },
-      label: feature.direction.label ?? 'Picked edge',
-    },
+    targetKind: feature.targetKind ?? 'bodies',
+    featureIds: feature.featureIds ? [...feature.featureIds] : [],
+    arrangement: feature.arrangement ?? 'linear',
+    axis: d1.axis,
+    flip: d1.flip,
+    customDir: d1.customDir,
     count: feature.count,
     distanceMode: feature.distanceMode,
     distanceMm: feature.distanceMm,
+    axis2: feature.direction2 ? d2.axis : 'y',
+    flip2: d2.flip,
+    customDir2: d2.customDir,
+    count2: feature.count2 ?? 2,
+    distanceMode2: feature.distanceMode2 ?? 'spacing',
+    distance2Mm: feature.distance2Mm ?? 15,
+    circularAxisKind: circKind,
+    circularBaseAxis: circ?.kind === 'base' ? circ.axis : 'z',
+    circularAxisId: circ?.kind === 'axis-node' ? circ.axisId : '',
+    circularPointNormal:
+      circ?.kind === 'point-normal'
+        ? {
+            originMm: { ...circ.originMm },
+            dir: { ...circ.dir },
+            label: circ.label ?? 'Picked face',
+          }
+        : null,
+    circularCenterMode: feature.centerMode ?? 'body-center',
+    circularFlip: feature.direction.kind === 'base' && Boolean(feature.direction.flip),
+    angleMode: feature.angleMode ?? 'total',
+    totalAngleDeg: feature.totalAngleDeg ?? 360,
     result: feature.result,
   };
+}
+
+function sameDirection(a: PatternDirection, b: PatternDirection): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'base' && b.kind === 'base') {
+    return a.axis === b.axis && Boolean(a.flip) === Boolean(b.flip);
+  }
+  if (a.kind === 'vector' && b.kind === 'vector') {
+    return (
+      Math.abs(a.dir.x - b.dir.x) < 1e-9 &&
+      Math.abs(a.dir.y - b.dir.y) < 1e-9 &&
+      Math.abs(a.dir.z - b.dir.z) < 1e-9
+    );
+  }
+  return false;
 }
 
 /** True when editing would produce zero change (OK adds no undo step). */
@@ -105,43 +271,75 @@ export function patternDraftMatchesFeature(
   draft: PatternDraft,
   feature: LinearPatternFeature,
 ): boolean {
+  const built = buildLinearPatternFeature(feature.id, feature.name, draft);
   if (
-    draft.bodyId !== feature.bodyId ||
-    draft.count !== feature.count ||
-    draft.distanceMode !== feature.distanceMode ||
-    Math.abs(draft.distanceMm - feature.distanceMm) >= 1e-9 ||
-    draft.result !== feature.result
+    built.bodyId !== feature.bodyId ||
+    (built.targetKind ?? 'bodies') !== (feature.targetKind ?? 'bodies') ||
+    (built.arrangement ?? 'linear') !== (feature.arrangement ?? 'linear') ||
+    built.count !== feature.count ||
+    built.distanceMode !== feature.distanceMode ||
+    Math.abs(built.distanceMm - feature.distanceMm) >= 1e-9 ||
+    built.result !== feature.result ||
+    !sameDirection(built.direction, feature.direction)
   ) {
     return false;
   }
-  if (draft.customDir !== null) {
-    if (feature.direction.kind !== 'vector') return false;
-    const sign = draft.flip ? -1 : 1;
-    return (
-      Math.abs(draft.customDir.dir.x * sign - feature.direction.dir.x) < 1e-9 &&
-      Math.abs(draft.customDir.dir.y * sign - feature.direction.dir.y) < 1e-9 &&
-      Math.abs(draft.customDir.dir.z * sign - feature.direction.dir.z) < 1e-9
-    );
+  const fA = built.featureIds ?? [];
+  const fB = feature.featureIds ?? [];
+  if (fA.length !== fB.length || fA.some((id, i) => id !== fB[i])) return false;
+  if (built.arrangement === 'grid') {
+    if (
+      built.count2 !== feature.count2 ||
+      (built.distanceMode2 ?? 'spacing') !== (feature.distanceMode2 ?? 'spacing') ||
+      Math.abs((built.distance2Mm ?? 0) - (feature.distance2Mm ?? 0)) >= 1e-9 ||
+      !built.direction2 ||
+      !feature.direction2 ||
+      !sameDirection(built.direction2, feature.direction2)
+    ) {
+      return false;
+    }
   }
-  if (feature.direction.kind !== 'base') return false;
-  return draft.axis === feature.direction.axis && draft.flip === Boolean(feature.direction.flip);
+  if (built.arrangement === 'circular') {
+    if (
+      Math.abs((built.totalAngleDeg ?? 360) - (feature.totalAngleDeg ?? 360)) >= 1e-9 ||
+      (built.angleMode ?? 'total') !== (feature.angleMode ?? 'total') ||
+      (built.centerMode ?? 'body-center') !== (feature.centerMode ?? 'body-center') ||
+      JSON.stringify(built.circularAxis) !== JSON.stringify(feature.circularAxis)
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
-/** Builds the preview feature list with count capped at `MAX_LINEAR_PATTERN_PREVIEW_COUNT` (20). */
+/** Builds the preview feature list with instance count capped at `MAX_LINEAR_PATTERN_PREVIEW_COUNT` (20). */
 export function buildPatternPreviewFeatureList(
   features: readonly Feature[],
   editId: NodeId | null,
   draft: PatternDraft,
 ): Feature[] {
-  const previewCount = Math.min(draft.count, MAX_LINEAR_PATTERN_PREVIEW_COUNT);
-  const previewDraft: PatternDraft =
-    draft.distanceMode === 'total' && draft.count > MAX_LINEAR_PATTERN_PREVIEW_COUNT
-      ? {
-          ...draft,
-          count: previewCount,
-          distanceMm: (draft.distanceMm / (draft.count - 1)) * (previewCount - 1),
-        }
-      : { ...draft, count: previewCount };
+  let previewDraft: PatternDraft = draft;
+  if (draft.arrangement === 'grid') {
+    const c1 = Math.min(draft.count, MAX_LINEAR_PATTERN_PREVIEW_COUNT);
+    const maxC2 = Math.max(2, Math.floor(MAX_LINEAR_PATTERN_PREVIEW_COUNT / c1));
+    const c2 = Math.min(draft.count2, maxC2);
+    const d1 =
+      draft.distanceMode === 'total' && c1 !== draft.count
+        ? (draft.distanceMm / (draft.count - 1)) * (c1 - 1)
+        : draft.distanceMm;
+    const d2 =
+      draft.distanceMode2 === 'total' && c2 !== draft.count2
+        ? (draft.distance2Mm / (draft.count2 - 1)) * (c2 - 1)
+        : draft.distance2Mm;
+    previewDraft = { ...draft, count: c1, distanceMm: d1, count2: c2, distance2Mm: d2 };
+  } else if (draft.count > MAX_LINEAR_PATTERN_PREVIEW_COUNT) {
+    const previewCount = MAX_LINEAR_PATTERN_PREVIEW_COUNT;
+    const dist =
+      draft.arrangement === 'linear' && draft.distanceMode === 'total'
+        ? (draft.distanceMm / (draft.count - 1)) * (previewCount - 1)
+        : draft.distanceMm;
+    previewDraft = { ...draft, count: previewCount, distanceMm: dist };
+  }
   const preview = buildLinearPatternFeature(editId ?? PATTERN_PREVIEW_ID, 'Preview', previewDraft);
   if (editId === null) return [...features, preview];
   return features.map((f) => (f.id === editId ? { ...preview, name: f.name } : f));
@@ -162,7 +360,7 @@ export function readPatternPreviewResult(
     return {
       ok: false,
       warning: null,
-      error: res.error?.message ?? 'Linear pattern failed.',
+      error: res.error?.message ?? 'Pattern failed.',
     };
   }
   const rep = res.featureReports.find((r) => r.featureId === resultFeatureId);
@@ -173,20 +371,38 @@ export function readPatternPreviewResult(
   };
 }
 
-/** Status pill hint while Linear pattern is open (`solid-08-linear-pattern`). */
+/** Status pill hint while Pattern is open (`solid-08-linear-pattern` & `feature-array`). */
 export function formatPatternHint(draft: PatternDraft, doc: ProjectDocument): string {
   const bodyName = findBodyName(doc, draft.bodyId);
+  const compFeatures = getComponentNode(doc, doc.activeComponentId)?.features ?? [];
+  const targetLabel =
+    draft.targetKind === 'features' && draft.featureIds.length > 0
+      ? draft.featureIds.map((id) => compFeatures.find((f) => f.id === id)?.name ?? id).join(' + ')
+      : bodyName;
+  const total = patternInstanceCount(draft);
+  const capNote =
+    total > MAX_LINEAR_PATTERN_PREVIEW_COUNT
+      ? ` · previewing ${String(MAX_LINEAR_PATTERN_PREVIEW_COUNT)}`
+      : '';
+  if (draft.arrangement === 'circular') {
+    return `Circular pattern · ${targetLabel} × ${String(draft.count)} (${String(draft.totalAngleDeg)}°)${capNote}`;
+  }
+  if (draft.arrangement === 'grid') {
+    const s1 = formatLength(patternTotalSpanMm(draft), doc.units.displayUnit, {
+      precision: doc.units.precision,
+    });
+    const s2 = formatLength(patternTotalSpan2Mm(draft), doc.units.displayUnit, {
+      precision: doc.units.precision,
+    });
+    return `Grid pattern · ${targetLabel} × ${String(draft.count)}×${String(draft.count2)} (${s1} × ${s2})${capNote}`;
+  }
   const dirLabel = draft.customDir
     ? draft.customDir.label
     : `${draft.flip ? '−' : ''}${draft.axis.toUpperCase()}`;
   const span = formatLength(patternTotalSpanMm(draft), doc.units.displayUnit, {
     precision: doc.units.precision,
   });
-  const capNote =
-    draft.count > MAX_LINEAR_PATTERN_PREVIEW_COUNT
-      ? ` · previewing ${String(MAX_LINEAR_PATTERN_PREVIEW_COUNT)}`
-      : '';
-  return `Linear pattern · ${bodyName} × ${String(draft.count)} along ${dirLabel} · ${span}${capNote}`;
+  return `Linear pattern · ${targetLabel} × ${String(draft.count)} along ${dirLabel} · ${span}${capNote}`;
 }
 
 export function canCommitPattern(
@@ -242,3 +458,45 @@ export function resolvePatternEdgePick(
   const bodyLabel = mesh.featureId ? findBodyName(doc, mesh.featureId) : 'Body';
   return { status: 'ok', dir: { x: ux, y: uy, z: uz }, label: `${bodyLabel} · Edge` };
 }
+
+export type PatternFacePickResult =
+  | {
+      readonly status: 'ok';
+      readonly originMm: { x: number; y: number; z: number };
+      readonly normal: { x: number; y: number; z: number };
+      readonly uDir: { x: number; y: number; z: number };
+      readonly vDir: { x: number; y: number; z: number };
+      readonly label: string;
+    }
+  | { readonly status: 'none' };
+
+/** Extracts planar face center, normal, and orthonormal U/V axes from a clicked face. */
+export function resolvePatternFacePick(
+  doc: ProjectDocument,
+  meshes: readonly BodyMeshView[],
+  shapes: RebuildResult['shapes'],
+  hit: ModelSelectionRef | null,
+): PatternFacePickResult {
+  if (!hit || hit.faceId === undefined) return { status: 'none' };
+  const mesh = meshes.find((m) => m.handleId === hit.handleId);
+  const shape = shapes.find((s) => s.handleId === hit.handleId);
+  const face = shape?.faces?.find((f) => f.faceId === hit.faceId);
+  if (!mesh || !face?.planar || !face.plane) return { status: 'none' };
+  const { originMm, normal, xAxis } = face.plane;
+  const vDir = {
+    x: normal.y * xAxis.z - normal.z * xAxis.y,
+    y: normal.z * xAxis.x - normal.x * xAxis.z,
+    z: normal.x * xAxis.y - normal.y * xAxis.x,
+  };
+  const bodyLabel = mesh.featureId ? findBodyName(doc, mesh.featureId) : 'Body';
+  return {
+    status: 'ok',
+    originMm: { ...originMm },
+    normal: { ...normal },
+    uDir: { ...xAxis },
+    vDir,
+    label: face.role ? `${bodyLabel} · ${face.role}` : `${bodyLabel} · Face`,
+  };
+}
+
+export { defaultFeaturePatternDraft };

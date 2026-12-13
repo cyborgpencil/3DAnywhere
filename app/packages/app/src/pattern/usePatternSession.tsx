@@ -8,6 +8,7 @@ import {
 } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
 import {
+  defaultFeaturePatternDraft,
   defaultPatternDraft,
   validatePatternDraft,
   type PatternDraft,
@@ -28,14 +29,17 @@ import {
   buildPatternPreviewFeatureList,
   canCommitPattern,
   formatPatternHint,
+  listPatternAxisOptions,
   listPatternableBodies,
+  listPatternableFeatures,
   patternDraftFromFeature,
   patternDraftMatchesFeature,
   patternToolPreviewTone,
   readPatternPreviewResult,
+  resolveDefaultFeatureSeed,
   resolveDefaultPatternBodyId,
-  resolvePatternEdgePick,
 } from './patternSessionHelpers';
+import { resolvePatternViewportPatch } from './patternViewportPick';
 
 export type PatternSessionDeps = {
   readonly runtime: AppRuntime;
@@ -70,6 +74,17 @@ export type PatternSession = {
   ) => ReactElement | null;
 };
 
+function patternAppliedToast(draft: PatternDraft): string {
+  if (draft.targetKind === 'features') {
+    if (draft.arrangement === 'circular') return 'Circular feature pattern applied';
+    if (draft.arrangement === 'grid') return 'Grid feature pattern applied';
+    return 'Feature pattern applied';
+  }
+  if (draft.arrangement === 'circular') return 'Circular pattern applied';
+  if (draft.arrangement === 'grid') return 'Grid pattern applied';
+  return 'Linear pattern applied';
+}
+
 function commitPatternEdit(
   mod: PatternFeatureModule,
   deps: PatternSessionDeps,
@@ -84,13 +99,13 @@ function commitPatternEdit(
   }
   if (!patternDraftMatchesFeature(current, stored)) {
     if (!mod.applyPatternEdit(deps.runtime.store, editId, current, deps.runtime.nextId)) {
-      deps.showToast('Linear pattern could not be applied', 'warn');
+      deps.showToast('Pattern could not be applied', 'warn');
       return;
     }
   }
   deps.onSelectFeature(editId);
   clear();
-  deps.showToast('Linear pattern applied');
+  deps.showToast(patternAppliedToast(current));
 }
 
 function commitPatternWithModule(
@@ -106,12 +121,12 @@ function commitPatternWithModule(
   }
   const applied = mod.applyPatternDraft(deps.runtime.store, current, deps.runtime.nextId);
   if (applied === null) {
-    deps.showToast('Linear pattern could not be applied', 'warn');
+    deps.showToast('Pattern could not be applied', 'warn');
     return;
   }
   deps.onSelectFeature(applied.featureId);
   clear();
-  deps.showToast('Linear pattern applied');
+  deps.showToast(patternAppliedToast(current));
 }
 
 function dispatchPatternPreview(args: {
@@ -228,6 +243,7 @@ function usePatternPreviewState(deps: PatternSessionDeps) {
 function openExistingOrNewPattern(
   feature: LinearPatternFeature | undefined,
   bodies: ReturnType<typeof listPatternableBodies>,
+  patternableFeatures: ReturnType<typeof listPatternableFeatures>,
   deps: PatternSessionDeps,
   state: ReturnType<typeof usePatternPreviewState>,
 ): void {
@@ -250,14 +266,17 @@ function openExistingOrNewPattern(
     state.runPreview(next);
     return;
   }
-  const bodyId = resolveDefaultPatternBodyId(
-    bodies,
-    deps.selectedSolids,
-    deps.meshes,
-    deps.outlinerNodeId,
-    deps.timelineFeatureId,
-    deps.doc,
-  );
+  const featureSeed = resolveDefaultFeatureSeed(patternableFeatures, deps.timelineFeatureId);
+  const bodyId =
+    featureSeed?.hostBodyId ??
+    resolveDefaultPatternBodyId(
+      bodies,
+      deps.selectedSolids,
+      deps.meshes,
+      deps.outlinerNodeId,
+      deps.timelineFeatureId,
+      deps.doc,
+    );
   if (bodyId === null) {
     deps.showToast(PATTERN_DISABLED_REASON, 'warn');
     return;
@@ -265,7 +284,9 @@ function openExistingOrNewPattern(
   prepare();
   state.editingIdRef.current = null;
   state.setEditingFeatureId(null);
-  const next = defaultPatternDraft(bodyId);
+  const next = featureSeed
+    ? defaultFeaturePatternDraft(featureSeed.hostBodyId, [featureSeed.id])
+    : defaultPatternDraft(bodyId);
   state.draftRef.current = next;
   state.setDraft(next);
   state.runPreview(next);
@@ -311,7 +332,7 @@ function applyLoadedOrLazyPattern(
     },
     () => {
       applyingRef.current = false;
-      deps.showToast('Linear pattern tool could not be loaded', 'warn');
+      deps.showToast('Pattern tool could not be loaded', 'warn');
     },
   );
 }
@@ -319,6 +340,7 @@ function applyLoadedOrLazyPattern(
 function usePatternActions(
   deps: PatternSessionDeps,
   bodies: ReturnType<typeof listPatternableBodies>,
+  patternableFeatures: ReturnType<typeof listPatternableFeatures>,
   state: ReturnType<typeof usePatternPreviewState>,
 ) {
   const applyingRef = useRef(false);
@@ -337,9 +359,9 @@ function usePatternActions(
 
   const openPattern = useCallback(
     (feature?: LinearPatternFeature) => {
-      openExistingOrNewPattern(feature, bodies, deps, state);
+      openExistingOrNewPattern(feature, bodies, patternableFeatures, deps, state);
     },
-    [bodies, deps, state],
+    [bodies, deps, patternableFeatures, state],
   );
 
   const runApply = useCallback(() => {
@@ -364,14 +386,38 @@ function usePatternActions(
   return { updateDraft, openPattern, applyPattern, cancelPattern };
 }
 
-/** Linear pattern session: eager descriptor + state, lazy PatternPanel and command module. */
+function usePatternExternalPreview(
+  externalPreview: AppRuntime['model']['externalToolPreview'],
+  draftOpen: boolean,
+  editingFeatureId: NodeId | null,
+  previewError: string | null,
+): void {
+  const tone = patternToolPreviewTone(previewError);
+  useEffect(() => {
+    externalPreview.set(draftOpen ? { editingFeatureId, tone } : null);
+  }, [draftOpen, editingFeatureId, externalPreview, tone]);
+  useEffect(
+    () => () => {
+      externalPreview.set(null);
+    },
+    [externalPreview],
+  );
+}
+
+/** Pattern session: eager descriptor + state, lazy PatternPanel and command module. */
 export function usePatternSession(deps: PatternSessionDeps): PatternSession {
   const bodies = useMemo(
     () => listPatternableBodies(deps.doc, deps.meshes),
     [deps.doc, deps.meshes],
   );
   const state = usePatternPreviewState(deps);
-  const actions = usePatternActions(deps, bodies, state);
+  const editingFeatureId = state.editingFeatureId;
+  const patternableFeatures = useMemo(
+    () => listPatternableFeatures(deps.doc, deps.meshes, editingFeatureId),
+    [deps.doc, deps.meshes, editingFeatureId],
+  );
+  const axisOptions = useMemo(() => listPatternAxisOptions(deps.doc), [deps.doc]);
+  const actions = usePatternActions(deps, bodies, patternableFeatures, state);
   const bridge = useMemo<CustomNumberPadBridge>(
     () =>
       createPatternNumberPadBridge({
@@ -382,35 +428,26 @@ export function usePatternSession(deps: PatternSessionDeps): PatternSession {
       }),
     [actions.updateDraft, deps.runtime, state.draftRef],
   );
-  const editingFeatureId = state.editingFeatureId;
   const canApply = canCommitPattern(
     state.draft,
     deps.kernelStatus,
     state.previewError,
     state.previewOk,
   );
-  const tone = patternToolPreviewTone(state.previewError);
-  const externalPreview = deps.runtime.model.externalToolPreview;
   const draftOpen = state.draft !== null;
-  useEffect(() => {
-    externalPreview.set(draftOpen ? { editingFeatureId, tone } : null);
-  }, [draftOpen, editingFeatureId, externalPreview, tone]);
-  useEffect(
-    () => () => {
-      externalPreview.set(null);
-    },
-    [externalPreview],
+  usePatternExternalPreview(
+    deps.runtime.model.externalToolPreview,
+    draftOpen,
+    editingFeatureId,
+    state.previewError,
   );
 
   const onPickEdgeHit = useCallback(
     (hit: ModelSelectionRef | null) => {
-      if (state.draftRef.current === null) return;
-      const picked = resolvePatternEdgePick(deps.doc, deps.meshes, hit);
-      if (picked.status === 'ok') {
-        actions.updateDraft({ customDir: { dir: picked.dir, label: picked.label }, flip: false });
-      } else if (picked.status === 'curved') {
-        deps.showToast('Pick a straight edge for direction', 'warn');
-      }
+      const current = state.draftRef.current;
+      if (current === null) return;
+      const patch = resolvePatternViewportPatch(deps, current, hit);
+      if (patch) actions.updateDraft(patch);
     },
     [actions, deps, state.draftRef],
   );
@@ -421,6 +458,8 @@ export function usePatternSession(deps: PatternSessionDeps): PatternSession {
       : buildPatternPanelElement({
           draft: state.draft,
           panelBodies: bodies,
+          panelFeatures: patternableFeatures,
+          axisOptions,
           editingFeatureId,
           previewWarning: state.previewWarning,
           previewError: state.previewError,

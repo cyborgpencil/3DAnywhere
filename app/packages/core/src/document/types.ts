@@ -8,6 +8,7 @@ import type { BodyStyle } from './materialTypes';
 import type { MotionProjectData } from './motionTypes';
 import type { ParametricObjectInstance } from './parametricTypes';
 import type { ScanNode } from './scanTypes';
+import type { ImageNode } from './solidExtraTypes';
 
 /**
  * Schema 3 adds `ImageNode`; Schema 4 adds `LinearPatternFeature`; Schema 5 adds `camera`/`free`
@@ -31,6 +32,7 @@ export * from './materialTypes';
 export * from './meshTypes';
 export * from './parametricTypes';
 export * from './scanTypes';
+export type { ImageMime, ImageNode, ImagePlacement } from './solidExtraTypes';
 
 export type Vec2Mm = {
   readonly x: number;
@@ -274,6 +276,17 @@ export type RevolveFeature = FeatureBase & {
 
 export type PatternBaseAxis = 'x' | 'y' | 'z';
 
+import type {
+  CircularPatternFeature,
+  DirectEditFeature,
+  DraftFeature,
+  LinearPatternExtraFields,
+  LoftFeature,
+  MirrorBodyFeature,
+  ShellFeature,
+  SweepFeature,
+} from './solidExtraTypes';
+
 export type PatternDirection =
   | {
       readonly kind: 'base';
@@ -290,16 +303,17 @@ export type PatternDistanceMode = 'spacing' | 'total';
 
 export type PatternResultMode = 'join' | 'new-bodies';
 
-/** Linear pattern of a body along a base axis or picked vector direction (`solid-08-linear-pattern`). */
-export type LinearPatternFeature = FeatureBase & {
-  readonly kind: 'linear-pattern';
-  readonly bodyId: NodeId;
-  readonly direction: PatternDirection;
-  readonly count: number;
-  readonly distanceMode: PatternDistanceMode;
-  readonly distanceMm: number;
-  readonly result: PatternResultMode;
-};
+/** Linear, Grid, or Circular pattern of a body or upstream Part features (`solid-08-linear-pattern`, `feature-array`). */
+export type LinearPatternFeature = FeatureBase &
+  LinearPatternExtraFields & {
+    readonly kind: 'linear-pattern';
+    readonly bodyId: NodeId;
+    readonly direction: PatternDirection;
+    readonly count: number;
+    readonly distanceMode: PatternDistanceMode;
+    readonly distanceMm: number;
+    readonly result: PatternResultMode;
+  };
 
 export type {
   CircularPatternAxis,
@@ -311,21 +325,17 @@ export type {
   MirrorBodyFeature,
   MirrorBodyPlane,
   MirrorBodyResultMode,
+  PatternAngleMode,
+  PatternArrangement,
+  PatternCircularAxis,
+  PatternCircularCenterMode,
+  PatternTargetKind,
   ShellDirection,
   ShellFeature,
   SolidOpCombineMode,
   SweepFeature,
 } from './solidExtraTypes';
 import type { BridgeFeature } from './bridgeTypes';
-import type {
-  CircularPatternFeature,
-  DirectEditFeature,
-  DraftFeature,
-  LoftFeature,
-  MirrorBodyFeature,
-  ShellFeature,
-  SweepFeature,
-} from './solidExtraTypes';
 
 /** Features that build geometry from a sketch (the kernel extrudes, cuts, or revolves them). */
 export type GeometryFeature = ExtrudeFeature | CutFeature | RevolveFeature;
@@ -551,30 +561,6 @@ export type SketchNode = BaseNode & {
   readonly entities: Readonly<Record<NodeId, SketchEntity>>;
   readonly dimensions: Readonly<Record<NodeId, SketchDimension>>;
   readonly constraints: Readonly<Record<NodeId, SketchConstraint>>;
-};
-
-export type ImageMime = 'image/png' | 'image/jpeg' | 'image/webp';
-
-export type ImagePlacement = {
-  readonly planeSource: PlaneSource;
-  readonly originMm: Vec3Mm;
-  readonly rotationDeg: number;
-  readonly offsetMm: number;
-  readonly normal: Vec3;
-  readonly xAxis: Vec3;
-  readonly fixedPlacement?: boolean | undefined;
-};
-
-export type ImageNode = BaseNode & {
-  readonly kind: 'image';
-  readonly fileName: string;
-  readonly mime: ImageMime;
-  readonly byteLength: number;
-  readonly pixelWidth: number;
-  readonly pixelHeight: number;
-  readonly mmPerPixel: number | null;
-  readonly placement: ImagePlacement;
-  readonly opacity: number;
 };
 
 export type DocumentNode =

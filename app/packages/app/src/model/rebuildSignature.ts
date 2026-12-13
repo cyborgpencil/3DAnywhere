@@ -106,6 +106,34 @@ function extraSolidSignature(feature: ModifierFeature) {
   return null;
 }
 
+function linearPatternSignature(
+  feature: Extract<ModifierFeature, { readonly kind: 'linear-pattern' }>,
+) {
+  return {
+    id: feature.id,
+    kind: feature.kind,
+    suppressed: feature.suppressed,
+    bodyId: feature.bodyId,
+    direction: feature.direction,
+    count: feature.count,
+    distanceMode: feature.distanceMode,
+    distanceMm: feature.distanceMm,
+    result: feature.result,
+    targetKind: feature.targetKind ?? 'bodies',
+    featureIds: feature.featureIds ?? [],
+    arrangement: feature.arrangement ?? 'linear',
+    direction2: feature.direction2 ?? null,
+    count2: feature.count2 ?? null,
+    distanceMode2: feature.distanceMode2 ?? null,
+    distance2Mm: feature.distance2Mm ?? null,
+    circularAxis: feature.circularAxis ?? null,
+    totalAngleDeg: feature.totalAngleDeg ?? null,
+    angleMode: feature.angleMode ?? null,
+    centerMm: feature.centerMm ?? null,
+    centerMode: feature.centerMode ?? null,
+  };
+}
+
 function modifierFeatureSignature(feature: ModifierFeature) {
   if (feature.kind === 'fillet') {
     return {
@@ -163,17 +191,7 @@ function modifierFeatureSignature(feature: ModifierFeature) {
     };
   }
   if (feature.kind === 'linear-pattern') {
-    return {
-      id: feature.id,
-      kind: feature.kind,
-      suppressed: feature.suppressed,
-      bodyId: feature.bodyId,
-      direction: feature.direction,
-      count: feature.count,
-      distanceMode: feature.distanceMode,
-      distanceMm: feature.distanceMm,
-      result: feature.result,
-    };
+    return linearPatternSignature(feature);
   }
   return null;
 }

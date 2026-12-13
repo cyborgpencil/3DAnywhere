@@ -1,4 +1,4 @@
-import type { GeometryFeature, MoveFeature, NodeId, Vec3Mm } from '@3da/core';
+import type { Feature, GeometryFeature, MoveFeature, NodeId, Vec3Mm } from '@3da/core';
 import { defaultVolumeSanityCheck, KernelError } from '../api/types';
 import type {
   FeatureRebuildReport,
@@ -353,9 +353,11 @@ function executeFeatureStep(
   session: SolidSession,
   feature: Exclude<RebuildRequest['features'][number], { readonly kind: 'move' }>,
   request: RebuildRequest,
+  activeFeatures: readonly Feature[],
   built: KernelShapeSummary[],
   featureFaces: Map<NodeId, readonly KernelTaggedFace[]>,
   lineage: Map<NodeId, Set<NodeId>>,
+  featureEdgeAnchors: Map<NodeId, readonly Vec3Mm[]>,
   prevHash: string,
 ): { readonly nextHash: string; readonly report: FeatureRebuildReport } {
   const { profiles } = request;
@@ -380,11 +382,17 @@ function executeFeatureStep(
     return { nextHash: step.cacheKey, report: step.report };
   }
   if (feature.kind === 'fillet') {
-    const step = replaySolidFillet(session, feature, built, prevHash);
+    const step = replaySolidFillet(session, feature, built, prevHash, featureEdgeAnchors);
     return { nextHash: step.cacheKey, report: step.report };
   }
   if (feature.kind === 'linear-pattern') {
-    const step = applySolidLinearPattern(session, feature, built, prevHash, featureFaces, lineage);
+    const step = applySolidLinearPattern(session, feature, built, prevHash, {
+      request,
+      activeFeatures,
+      featureFaces,
+      lineage,
+      featureEdgeAnchors,
+    });
     return { nextHash: step.cacheKey, report: step.report };
   }
   if (feature.kind !== 'extrude' && feature.kind !== 'cut' && feature.kind !== 'revolve') {
@@ -422,6 +430,7 @@ function executeRebuild(
   const reports: FeatureRebuildReport[] = [];
   const featureFaces = new Map<NodeId, readonly KernelTaggedFace[]>();
   const lineage = new Map<NodeId, Set<NodeId>>();
+  const featureEdgeAnchors = new Map<NodeId, readonly Vec3Mm[]>();
   let prevHash = 'root';
   for (let i = 0; i < active.length; i += 1) {
     const feature = active[i];
@@ -447,9 +456,11 @@ function executeRebuild(
       session,
       feature,
       request,
+      active,
       built,
       featureFaces,
       lineage,
+      featureEdgeAnchors,
       prevHash,
     );
     prevHash = outcome.nextHash;

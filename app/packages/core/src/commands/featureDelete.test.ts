@@ -171,6 +171,44 @@ describe('findDependentFeatures', () => {
     const depsFromEx1 = findDependentFeatures(doc, componentId, ['ex-1']);
     expect(depsFromEx1.map((d) => d.id)).toEqual(['ho-1', 'fi-1', 'ex-2', 'mv-1']);
 
+    const patHoleDoc: ProjectDocument = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [componentId]: {
+          ...(doc.nodes[componentId] as Extract<
+            ProjectDocument['nodes'][string],
+            { kind: 'component' }
+          >),
+          features: [
+            ...(
+              doc.nodes[componentId] as Extract<
+                ProjectDocument['nodes'][string],
+                { kind: 'component' }
+              >
+            ).features,
+            {
+              id: 'pat-feat-1',
+              name: 'Pattern 1',
+              suppressed: false,
+              kind: 'linear-pattern',
+              targetKind: 'features',
+              featureIds: ['ho-1'],
+              bodyId: 'ex-1',
+              direction: { kind: 'base', axis: 'x' },
+              count: 3,
+              distanceMode: 'spacing',
+              distanceMm: 10,
+              result: 'join',
+            },
+          ],
+        },
+      },
+    };
+    expect(findDependentFeatures(patHoleDoc, componentId, ['ho-1']).map((d) => d.id)).toContain(
+      'pat-feat-1',
+    );
+
     const depsFromIndep = findDependentFeatures(doc, componentId, ['ex-indep']);
     expect(depsFromIndep).toEqual([]);
   });

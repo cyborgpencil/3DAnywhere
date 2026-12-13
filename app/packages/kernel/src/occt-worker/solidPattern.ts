@@ -1,12 +1,34 @@
 import { Compound, measureVolume, type Shape3D } from 'replicad';
-import type { LinearPatternFeature, NodeId, Vec3Mm } from '@3da/core';
+import type { Feature, LinearPatternFeature, NodeId, Vec3Mm } from '@3da/core';
 import { DEFAULT_VOLUME_TOLERANCE_MM3, KernelError } from '../api/types';
-import type { FeatureRebuildReport, KernelShapeSummary, KernelTaggedFace } from '../protocol/types';
+import type {
+  FeatureRebuildReport,
+  KernelShapeSummary,
+  KernelTaggedFace,
+  RebuildRequest,
+} from '../protocol/types';
 import { hashFeatureInput } from '../rebuild/helpers';
 import { recordFeatureLineage } from '../rebuild/holeHelpers';
-import { PATTERN_COMPOUND_WARNING, resolvePatternStepVector } from '../rebuild/patternHelpers';
-import { attachCarriedFacesAndEdges } from './solidFaceAttach';
+import { PATTERN_COMPOUND_WARNING } from '../rebuild/patternHelpers';
+import {
+  resolvePatternInstanceTransforms,
+  type PatternInstanceTransform,
+} from '../rebuild/patternTransforms';
+import { attachCarriedFacesAndEdges, rotateFaceInfosAroundAxis } from './solidFaceAttach';
+import { applySolidFeaturePattern } from './solidFeaturePattern';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
+
+function transformCopy(source: Shape3D, t: PatternInstanceTransform): Shape3D {
+  const clone = source.clone();
+  if (t.kind === 'translate') {
+    return clone.translate(t.deltaMm.x, t.deltaMm.y, t.deltaMm.z);
+  }
+  return clone.rotate(
+    t.angleDeg,
+    [t.originMm.x, t.originMm.y, t.originMm.z],
+    [t.axisDir.x, t.axisDir.y, t.axisDir.z],
+  );
+}
 
 function detectCompoundPatternWarning(shape: Shape3D): string | undefined {
   if (!(shape instanceof Compound)) return undefined;
@@ -19,6 +41,7 @@ function detectCompoundPatternWarning(shape: Shape3D): string | undefined {
 function cachedPatternOutputs(
   session: SolidSession,
   feature: LinearPatternFeature,
+  instanceCount: number,
   cacheKey: string,
 ): KernelShapeSummary[] | null {
   if (feature.result === 'join') {
@@ -27,7 +50,7 @@ function cachedPatternOutputs(
     return [entry.summary];
   }
   const outputs: KernelShapeSummary[] = [];
-  for (let i = 1; i < feature.count; i += 1) {
+  for (let i = 1; i < instanceCount; i += 1) {
     const entry = session.rebuildCache.get(`${cacheKey}:copy:${String(i)}`);
     if (!entry || !session.shapes.has(entry.handleId)) return null;
     outputs.push(entry.summary);
@@ -40,13 +63,13 @@ function buildJoinedPattern(
   feature: LinearPatternFeature,
   source: Shape3D,
   target: KernelShapeSummary,
-  step: Vec3Mm,
+  transforms: readonly PatternInstanceTransform[],
   cacheKey: string,
 ): { readonly summary: KernelShapeSummary; readonly warningMessage?: string | undefined } {
   let current = source.clone();
   try {
-    for (let i = 1; i < feature.count; i += 1) {
-      const copy = source.clone().translate(step.x * i, step.y * i, step.z * i);
+    for (const t of transforms) {
+      const copy = transformCopy(source, t);
       let next: Shape3D;
       try {
         next = current.fuse(copy);
@@ -90,25 +113,35 @@ function buildPatternCopies(
   feature: LinearPatternFeature,
   source: Shape3D,
   target: KernelShapeSummary,
-  step: Vec3Mm,
+  transforms: readonly PatternInstanceTransform[],
   cacheKey: string,
   featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
   lineage?: Map<NodeId, Set<NodeId>>,
 ): KernelShapeSummary[] {
   const outputs: KernelShapeSummary[] = [];
-  for (let i = 1; i < feature.count; i += 1) {
-    const copy = source.clone().translate(step.x * i, step.y * i, step.z * i);
-    const copyId = `${feature.id}.${String(i)}`;
+  for (let i = 0; i < transforms.length; i += 1) {
+    const t = transforms[i];
+    if (!t) continue;
+    const copy = transformCopy(source, t);
+    const copyId = `${feature.id}.${String(i + 1)}`;
     const rawSummary = summarizeShape(session, copy, copyId);
     const { summary, taggedFaces } = attachCarriedFacesAndEdges({
       session,
       shape: copy,
       rawSummary,
-      prevFaces: target.faces,
       ownerFeatureId: copyId,
-      deltaMm: { x: step.x * i, y: step.y * i, z: step.z * i },
+      ...(t.kind === 'translate'
+        ? { prevFaces: target.faces, deltaMm: t.deltaMm }
+        : {
+            candidateFaces: rotateFaceInfosAroundAxis(
+              target.faces,
+              t.originMm,
+              t.axisDir,
+              t.angleDeg,
+            ),
+          }),
     });
-    session.rebuildCache.set(`${cacheKey}:copy:${String(i)}`, {
+    session.rebuildCache.set(`${cacheKey}:copy:${String(i + 1)}`, {
       handleId: summary.handleId,
       summary,
     });
@@ -150,16 +183,41 @@ function buildPatternReport(
   };
 }
 
-/** Replays a LinearPatternFeature in OCCT, joining copies into `bodyId` or appending `.1..n`. */
+export type SolidPatternContext = {
+  readonly request?: RebuildRequest | undefined;
+  readonly activeFeatures?: readonly Feature[] | undefined;
+  readonly featureFaces?: Map<NodeId, readonly KernelTaggedFace[]> | undefined;
+  readonly lineage?: Map<NodeId, Set<NodeId>> | undefined;
+  readonly featureEdgeAnchors?: ReadonlyMap<NodeId, readonly Vec3Mm[]> | undefined;
+};
+
+/** Replays a Linear / Grid / Circular pattern in OCCT for bodies or upstream features. */
 export function applySolidLinearPattern(
   session: SolidSession,
   feature: LinearPatternFeature,
   built: KernelShapeSummary[],
   prevHash: string,
-  featureFaces?: Map<NodeId, readonly KernelTaggedFace[]>,
-  lineage?: Map<NodeId, Set<NodeId>>,
+  ctx?: SolidPatternContext,
 ): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
-  const step = resolvePatternStepVector(feature);
+  if (
+    feature.targetKind === 'features' &&
+    ctx?.request &&
+    ctx.activeFeatures &&
+    ctx.featureFaces &&
+    ctx.lineage
+  ) {
+    return applySolidFeaturePattern({
+      session,
+      feature,
+      request: ctx.request,
+      activeFeatures: ctx.activeFeatures,
+      built,
+      featureFaces: ctx.featureFaces,
+      lineage: ctx.lineage,
+      featureEdgeAnchors: ctx.featureEdgeAnchors ?? new Map(),
+      prevHash,
+    });
+  }
   const targetIndex = built.findIndex(
     (s) => s.featureId === feature.bodyId || s.handleId === feature.bodyId,
   );
@@ -167,8 +225,13 @@ export function applySolidLinearPattern(
   if (targetIndex < 0 || !target) {
     throw new KernelError('not-found', `Pattern body "${feature.bodyId}" not found.`, feature.id);
   }
+  const transforms = resolvePatternInstanceTransforms(
+    feature,
+    ctx?.request?.axes,
+    target.boundingBoxMm,
+  );
   const cacheKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}:${target.handleId}`;
-  const cached = cachedPatternOutputs(session, feature, cacheKey);
+  const cached = cachedPatternOutputs(session, feature, transforms.length + 1, cacheKey);
   if (cached !== null) {
     const warn = session.rebuildCache.get(cacheKey)?.warningMessage;
     return {
@@ -178,7 +241,7 @@ export function applySolidLinearPattern(
   }
   const source = requireShape(session, target.handleId, 'to linear-pattern');
   if (feature.result === 'join') {
-    const out = buildJoinedPattern(session, feature, source, target, step, cacheKey);
+    const out = buildJoinedPattern(session, feature, source, target, transforms, cacheKey);
     return {
       cacheKey,
       report: buildPatternReport(
@@ -196,10 +259,10 @@ export function applySolidLinearPattern(
     feature,
     source,
     target,
-    step,
+    transforms,
     cacheKey,
-    featureFaces,
-    lineage,
+    ctx?.featureFaces,
+    ctx?.lineage,
   );
   return {
     cacheKey,

@@ -194,6 +194,84 @@ function isValidPatternDirection(direction: unknown): boolean {
   return false;
 }
 
+function isValidFiniteVec3(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    typeof v.x === 'number' &&
+    Number.isFinite(v.x) &&
+    typeof v.y === 'number' &&
+    Number.isFinite(v.y) &&
+    typeof v.z === 'number' &&
+    Number.isFinite(v.z)
+  );
+}
+
+function isValidCircularAxis(axis: unknown): boolean {
+  if (!isRecord(axis)) return false;
+  if (axis.kind === 'base') {
+    return axis.axis === 'x' || axis.axis === 'y' || axis.axis === 'z';
+  }
+  if (axis.kind === 'axis-node') return isNonEmptyString(axis.axisId);
+  if (axis.kind === 'point-normal') {
+    const dir = axis.dir;
+    return (
+      isValidFiniteVec3(axis.originMm) &&
+      isRecord(dir) &&
+      isValidFiniteVec3(dir) &&
+      Math.hypot(Number(dir.x), Number(dir.y), Number(dir.z)) > 1e-9 &&
+      (axis.label === undefined || typeof axis.label === 'string')
+    );
+  }
+  return false;
+}
+
+function validateLinearPatternExtras(raw: Record<string, unknown>): boolean {
+  const tk = raw.targetKind;
+  if (tk !== undefined && tk !== 'bodies' && tk !== 'features') return false;
+  if (tk === 'features') {
+    if (!Array.isArray(raw.featureIds) || raw.featureIds.length === 0) return false;
+    if (!raw.featureIds.every(isNonEmptyString)) return false;
+  } else if (
+    raw.featureIds !== undefined &&
+    (!Array.isArray(raw.featureIds) || !raw.featureIds.every(isNonEmptyString))
+  ) {
+    return false;
+  }
+  const arr = raw.arrangement;
+  if (arr !== undefined && arr !== 'linear' && arr !== 'grid' && arr !== 'circular') return false;
+  if (arr === 'grid') {
+    const c2 = raw.count2;
+    const countOk =
+      typeof c2 === 'number' &&
+      Number.isInteger(c2) &&
+      c2 >= 2 &&
+      c2 <= 200 &&
+      Number(raw.count) * c2 <= 200;
+    const m2 = raw.distanceMode2;
+    const mode2Ok = m2 === undefined || m2 === 'spacing' || m2 === 'total';
+    if (
+      !isValidPatternDirection(raw.direction2) ||
+      !countOk ||
+      !mode2Ok ||
+      !isPositiveFinite(raw.distance2Mm)
+    ) {
+      return false;
+    }
+  }
+  if (arr === 'circular') {
+    const ang = raw.totalAngleDeg;
+    const am = raw.angleMode;
+    const cm = raw.centerMode;
+    if (!isValidCircularAxis(raw.circularAxis)) return false;
+    if (!isPositiveFinite(ang) || ang > 360) return false;
+    if (am !== undefined && am !== 'total' && am !== 'spacing') return false;
+    if (raw.centerMm !== undefined && !isValidFiniteVec3(raw.centerMm)) return false;
+    if (cm !== undefined && cm !== 'body-center' && cm !== 'world-origin' && cm !== 'custom')
+      return false;
+  }
+  return true;
+}
+
 function validateLinearPatternFeature(raw: Record<string, unknown>): void {
   const validBody = isNonEmptyString(raw.bodyId);
   const validDir = isValidPatternDirection(raw.direction);
@@ -205,7 +283,15 @@ function validateLinearPatternFeature(raw: Record<string, unknown>): void {
   const validMode = raw.distanceMode === 'spacing' || raw.distanceMode === 'total';
   const validDist = isPositiveFinite(raw.distanceMm);
   const validResult = raw.result === 'join' || raw.result === 'new-bodies';
-  if (!validBody || !validDir || !validCount || !validMode || !validDist || !validResult) {
+  if (
+    !validBody ||
+    !validDir ||
+    !validCount ||
+    !validMode ||
+    !validDist ||
+    !validResult ||
+    !validateLinearPatternExtras(raw)
+  ) {
     throw new ImportSafetyError(
       'corrupt',
       'The project document contains an invalid linear pattern feature.',

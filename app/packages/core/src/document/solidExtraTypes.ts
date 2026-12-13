@@ -1,9 +1,14 @@
 import type { NodeId } from './ids';
 import type {
+  BaseNode,
   FacePlaneSource,
   FeatureBase,
   PatternBaseAxis,
+  PatternDirection,
+  PatternDistanceMode,
   PatternResultMode,
+  PlaneSource,
+  Vec3,
   Vec3Mm,
 } from './types';
 
@@ -48,6 +53,38 @@ export type LoftFeature = FeatureBase & {
   readonly targetBodyIds?: readonly NodeId[] | undefined;
 };
 
+export type PatternTargetKind = 'bodies' | 'features';
+
+export type PatternArrangement = 'linear' | 'grid' | 'circular';
+
+export type PatternAngleMode = 'total' | 'spacing';
+
+export type PatternCircularCenterMode = 'body-center' | 'world-origin' | 'custom';
+
+export type PatternCircularAxis =
+  | CircularPatternAxis
+  | {
+      readonly kind: 'point-normal';
+      readonly originMm: Vec3Mm;
+      readonly dir: Vec3;
+      readonly label?: string | undefined;
+    };
+
+export type LinearPatternExtraFields = {
+  readonly targetKind?: PatternTargetKind | undefined;
+  readonly featureIds?: readonly NodeId[] | undefined;
+  readonly arrangement?: PatternArrangement | undefined;
+  readonly direction2?: PatternDirection | undefined;
+  readonly count2?: number | undefined;
+  readonly distanceMode2?: PatternDistanceMode | undefined;
+  readonly distance2Mm?: number | undefined;
+  readonly circularAxis?: PatternCircularAxis | undefined;
+  readonly totalAngleDeg?: number | undefined;
+  readonly angleMode?: PatternAngleMode | undefined;
+  readonly centerMm?: Vec3Mm | undefined;
+  readonly centerMode?: PatternCircularCenterMode | undefined;
+};
+
 export type CircularPatternAxis =
   | { readonly kind: 'base'; readonly axis: PatternBaseAxis }
   | { readonly kind: 'axis-node'; readonly axisId: NodeId };
@@ -86,4 +123,28 @@ export type DirectEditFeature = FeatureBase & {
   readonly face: FacePlaneSource;
   readonly distanceMm: number;
   readonly deltaMm?: Vec3Mm | undefined;
+};
+
+export type ImageMime = 'image/png' | 'image/jpeg' | 'image/webp';
+
+export type ImagePlacement = {
+  readonly planeSource: PlaneSource;
+  readonly originMm: Vec3Mm;
+  readonly rotationDeg: number;
+  readonly offsetMm: number;
+  readonly normal: Vec3;
+  readonly xAxis: Vec3;
+  readonly fixedPlacement?: boolean | undefined;
+};
+
+export type ImageNode = BaseNode & {
+  readonly kind: 'image';
+  readonly fileName: string;
+  readonly mime: ImageMime;
+  readonly byteLength: number;
+  readonly pixelWidth: number;
+  readonly pixelHeight: number;
+  readonly mmPerPixel: number | null;
+  readonly placement: ImagePlacement;
+  readonly opacity: number;
 };

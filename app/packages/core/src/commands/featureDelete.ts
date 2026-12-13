@@ -111,6 +111,10 @@ function featureDependsOnFrontiers(
       }
       return feature.tool.kind === 'sketch' && affectedSketchIds.has(feature.tool.sketchId);
     case 'linear-pattern':
+      return (
+        matchesAffectedId(feature.bodyId, affectedFeatureOrBodyIds) ||
+        anyMatches(feature.featureIds, affectedFeatureOrBodyIds)
+      );
     case 'circular-pattern':
     case 'mirror-body':
       return matchesAffectedId(feature.bodyId, affectedFeatureOrBodyIds);

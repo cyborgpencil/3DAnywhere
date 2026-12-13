@@ -339,6 +339,12 @@ function cloneFeature(feature: Feature, idMap: ReadonlyMap<NodeId, NodeId>): Fea
       id,
       bodyId: remapBodyRef(feature.bodyId, idMap),
       direction: { ...feature.direction },
+      ...(feature.featureIds
+        ? { featureIds: feature.featureIds.map((fid) => remap(fid, idMap)) }
+        : {}),
+      ...(feature.direction2 ? { direction2: { ...feature.direction2 } } : {}),
+      ...(feature.circularAxis ? { circularAxis: { ...feature.circularAxis } } : {}),
+      ...(feature.centerMm ? { centerMm: { ...feature.centerMm } } : {}),
     };
   }
   if (feature.kind === 'bridge') {

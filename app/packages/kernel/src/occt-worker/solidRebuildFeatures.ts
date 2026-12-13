@@ -69,9 +69,10 @@ export function replaySolidFillet(
   feature: FilletFeature,
   built: KernelShapeSummary[],
   prevHash: string,
+  featureEdgeAnchors?: Map<NodeId, readonly Vec3Mm[]>,
 ): { readonly cacheKey: string; readonly report: FeatureRebuildReport } {
   const filletKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
-  const modified = applyFilletFeature(session, feature, built, filletKey);
+  const modified = applyFilletFeature(session, feature, built, filletKey, featureEdgeAnchors);
   return {
     cacheKey: filletKey,
     report: {

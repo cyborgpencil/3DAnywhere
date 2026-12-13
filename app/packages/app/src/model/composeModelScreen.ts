@@ -277,7 +277,9 @@ function buildInteractionLayer(
     split.open && (split.toolKind === 'face' || split.toolKind === 'body')
       ? { mode: split.toolKind, onPickHit: split.onPickHit }
       : undefined;
-  const edgePick = pattern?.open ? { onPickHit: pattern.onPickEdgeHit } : undefined;
+  const edgePick = pattern?.open
+    ? { onPickHit: pattern.onPickEdgeHit, allowFace: true }
+    : undefined;
   const idleSelectHold =
     !hasModelDialogOpen(modelUi, split, pattern, extra?.solidToolsOpen) &&
     !move.open &&

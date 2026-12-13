@@ -127,6 +127,31 @@ function cutAllPoints(
   return current;
 }
 
+/** Builds all OCCT cutter solids for a HoleFeature against `target` without applying the boolean cut. */
+export function buildHoleCutterSolids(
+  feature: HoleFeature,
+  target: KernelShapeSummary,
+  facePlane: Parameters<typeof holePointWorld>[0],
+): Shape3D[] {
+  const effectiveDepthMm = computeEffectiveHoleDepthMm(feature, target.boundingBoxMm);
+  const cutters: Shape3D[] = [];
+  for (const pt of feature.pointsMm) {
+    const frame = holePointWorld(facePlane, pt);
+    cutters.push(
+      ...buildPointCutters(
+        feature,
+        frame.entryMm,
+        frame.normal,
+        frame.inward,
+        frame.xAxis,
+        frame.yAxis,
+        effectiveDepthMm,
+      ),
+    );
+  }
+  return cutters;
+}
+
 /**
  * Replays a Hole feature in OCCT: builds cylinder (+ counterbore cylinder or countersink cone)
  * cutters along the resolved face normal at every 2D point and cuts them all in one feature.
@@ -147,23 +172,7 @@ export function applySolidHole(
   );
   const targetShape = requireShape(session, target.handleId, 'as the hole target');
   const volumeBefore = measureVolume(targetShape);
-  const effectiveDepthMm = computeEffectiveHoleDepthMm(feature, target.boundingBoxMm);
-
-  const cutters: Shape3D[] = [];
-  for (const pt of feature.pointsMm) {
-    const frame = holePointWorld(facePlane, pt);
-    cutters.push(
-      ...buildPointCutters(
-        feature,
-        frame.entryMm,
-        frame.normal,
-        frame.inward,
-        frame.xAxis,
-        frame.yAxis,
-        effectiveDepthMm,
-      ),
-    );
-  }
+  const cutters = buildHoleCutterSolids(feature, target, facePlane);
 
   const holedShape = cutAllPoints(targetShape, feature, cutters);
   const rawSummary = summarizeShape(session, holedShape, target.featureId);

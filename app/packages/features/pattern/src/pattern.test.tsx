@@ -17,9 +17,13 @@ import {
   PatternPanel,
   applyPatternDraft,
   applyPatternEdit,
+  buildLinearPatternFeature,
+  defaultFeaturePatternDraft,
   defaultPatternDraft,
   patternDirectionFromDraft,
+  patternInstanceCount,
   patternStepMm,
+  patternTotalSpan2Mm,
   patternTotalSpanMm,
   validatePatternDraft,
 } from './index';
@@ -206,5 +210,65 @@ describe('Linear pattern feature module', () => {
       panel?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });
     expect(onApply).toHaveBeenCalledTimes(1);
+  });
+
+  it('validates and commits feature-targeted Grid & Circular patterns without creating copy BodyNodes', () => {
+    const { store, compId, nextId } = seedBodyDoc();
+    store.dispatch(
+      addFeatureCommand(compId, {
+        id: 'ho-1',
+        name: 'Hole 1',
+        suppressed: false,
+        kind: 'hole',
+        face: { kind: 'face', featureId: 'ex-1', role: 'top' },
+        targetBodyId: 'ex-1',
+        pointsMm: [{ x: 10, y: 10 }],
+        holeType: 'simple',
+        diameterMm: 6,
+        depth: 'through',
+      }),
+    );
+
+    const gridDraft = {
+      ...defaultFeaturePatternDraft('ex-1', ['ho-1']),
+      arrangement: 'grid' as const,
+      count: 3,
+      count2: 2,
+      distance2Mm: 12,
+    };
+    expect(patternInstanceCount(gridDraft)).toBe(6);
+    expect(patternTotalSpan2Mm(gridDraft)).toBe(12);
+    expect(validatePatternDraft(gridDraft)).toBeNull();
+    expect(validatePatternDraft({ ...gridDraft, featureIds: [] })).not.toBeNull();
+    expect(validatePatternDraft({ ...gridDraft, count: 25, count2: 10 })).not.toBeNull();
+
+    const applied = applyPatternDraft(store, gridDraft, nextId);
+    expect(applied?.copyBodyNodeIds).toEqual([]);
+    expect(bodiesIn(store)).toHaveLength(1);
+    const stored = getComponentNode(store.getDocument(), compId)?.features.at(-1);
+    expect(stored).toMatchObject({
+      kind: 'linear-pattern',
+      targetKind: 'features',
+      featureIds: ['ho-1'],
+      arrangement: 'grid',
+      count: 3,
+      count2: 2,
+      result: 'join',
+    });
+
+    const circDraft = {
+      ...defaultFeaturePatternDraft('ex-1', ['ho-1']),
+      arrangement: 'circular' as const,
+      count: 6,
+      totalAngleDeg: 360,
+    };
+    expect(validatePatternDraft({ ...circDraft, totalAngleDeg: 0 })).not.toBeNull();
+    expect(buildLinearPatternFeature('p-circ', 'Pattern 2', circDraft)).toMatchObject({
+      targetKind: 'features',
+      arrangement: 'circular',
+      count: 6,
+      totalAngleDeg: 360,
+      centerMode: 'body-center',
+    });
   });
 });
