@@ -97,13 +97,13 @@ function selectNode(
   }
   if (node?.kind === 'component') {
     onClearViewportSelection?.();
-    runtime.store.dispatch(setActiveComponentCommand(nodeId));
+    runtime.store.applyTransient(setActiveComponentCommand(nodeId));
     return;
   }
   if (node?.kind === 'sketch') {
     if (onSketchPick?.(nodeId)) return;
     onClearViewportSelection?.();
-    runtime.store.dispatch(setActiveSketchCommand(nodeId));
+    runtime.store.applyTransient(setActiveSketchCommand(nodeId));
     runtime.setLockedFace(null);
     return;
   }

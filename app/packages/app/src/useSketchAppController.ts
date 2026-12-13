@@ -53,6 +53,7 @@ import {
 import { assembleSketchScreenProps } from './sketchScreenAssembler';
 import { useArraySession, withArrayScreenProps } from './array/useArraySession';
 import { buildRailToolGroups } from './sketchViewModel';
+import { useGlobalUndoCoordinator } from './globalUndoCoordinator';
 import { useStep2Controller } from './useStep2Controller';
 import { finalizeControllerScreen, useUiOverlayWiring } from './useSketchAppControllerHelpers';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
@@ -396,7 +397,32 @@ function useWiredControllerModes(
   refs.svgExtrudeRef.current = modes.svgMode.openSvgExtrude;
   refs.editSketchRef.current = modes.modeHandlers.openSketchById;
   refs.animateBoxRef.current = modes.motionMode.startBoxPreview;
+  const globalUndo = useGlobalUndoCoordinator({
+    runtime,
+    ui,
+    ws,
+    cam: modes.cam,
+    materials: modes.materials,
+    meshMode: modes.meshMode,
+    svgMode: modes.svgMode,
+    scanMode: modes.scanMode,
+    motionMode: modes.motionMode,
+    showToast,
+  });
+  refs.globalUndoRef.current = globalUndo.performGlobalUndo;
+  refs.globalRedoRef.current = globalUndo.performGlobalRedo;
   return { sketchOnFace, ...modes };
+}
+
+function undoOverrideArgs(refs: ReturnType<typeof useControllerActionRefs>) {
+  return {
+    onUndoOverride: () => {
+      refs.globalUndoRef.current();
+    },
+    onRedoOverride: () => {
+      refs.globalRedoRef.current();
+    },
+  };
 }
 
 export function useSketchAppController(
@@ -426,6 +452,8 @@ export function useSketchAppController(
     ),
     showToast,
   );
+  refs.globalUndoRef.current = runtime.toolManager.stepBack;
+  refs.globalRedoRef.current = runtime.toolManager.stepForward;
   const ui = useUiOverlayWiring({
     runtime,
     rt,
@@ -446,6 +474,7 @@ export function useSketchAppController(
       refs.svgExtrudeRef.current();
     },
     onDeleteSelectedFeature: () => refs.deleteSelectedFeatureRef.current(),
+    ...undoOverrideArgs(refs),
   });
   const { sketchOnFace, cam, materials, meshMode, svgMode, scanMode, motionMode, modeHandlers } =
     useWiredControllerModes(runtime, rt, ws, ui, refs, showToast);

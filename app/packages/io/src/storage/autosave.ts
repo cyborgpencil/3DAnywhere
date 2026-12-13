@@ -93,6 +93,9 @@ export function createAutosaveController(options: AutosaveControllerOptions): Au
       }
       state.started = true;
       state.unsubStore = options.store.on('change', (event) => {
+        if (event.source === 'transient') {
+          return;
+        }
         if (event.source === 'reset') {
           clearAutosaveTimer(state);
           state.dirty = false;

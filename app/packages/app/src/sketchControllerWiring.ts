@@ -406,6 +406,19 @@ function useEditDimBridge(step2: ReturnType<typeof useStep2Controller>): CustomN
 
 import { collectPadBridges } from './sketchSubToolWorkspaces';
 
+function useClearToastOnPopupOpen(
+  padState: unknown,
+  openMenu: OpenMenuKind,
+  editingDim: unknown,
+  clearToast: (() => void) | undefined,
+): void {
+  useEffect(() => {
+    if (padState !== null || openMenu !== 'none' || editingDim !== null) {
+      clearToast?.();
+    }
+  }, [clearToast, editingDim, openMenu, padState]);
+}
+
 export function useUiBridgesAndBackNav(deps: {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
@@ -421,6 +434,8 @@ export function useUiBridgesAndBackNav(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly clearToast?: (() => void) | undefined;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
+  readonly onUndoOverride?: (() => void) | undefined;
+  readonly onRedoOverride?: (() => void) | undefined;
 }) {
   const dimBridge = useEditDimBridge(deps.step2);
   const modelBridges = useMemo(
@@ -456,14 +471,12 @@ export function useUiBridgesAndBackNav(deps: {
     deps.uiState.setOpenMenu,
     pad.clearPad,
   );
-  const { clearToast } = deps;
-  const openMenu = deps.uiState.openMenu;
-  const editingDim = deps.step2.effectiveEditingDim;
-  useEffect(() => {
-    if (pad.padState !== null || openMenu !== 'none' || editingDim !== null) {
-      clearToast?.();
-    }
-  }, [clearToast, editingDim, openMenu, pad.padState]);
+  useClearToastOnPopupOpen(
+    pad.padState,
+    deps.uiState.openMenu,
+    deps.step2.effectiveEditingDim,
+    deps.clearToast,
+  );
   useReferenceDimensionAutoOpen(deps.rt, pad);
   const handlers = useSketchToolHandlers({
     runtime: deps.runtime,
@@ -473,6 +486,8 @@ export function useUiBridgesAndBackNav(deps: {
     cancelHatch: deps.artwork.cancelAll,
     showToast: deps.showToast,
     clearToast: deps.clearToast,
+    onUndoOverride: deps.onUndoOverride,
+    onRedoOverride: deps.onRedoOverride,
     ...deps.uiState,
   });
   const { backNav, blockedPromptOpen } = useBackNavFor({

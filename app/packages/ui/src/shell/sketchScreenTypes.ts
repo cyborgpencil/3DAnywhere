@@ -152,6 +152,8 @@ export type SketchScreenProps = Omit<
   readonly bottomTimeline?: BottomTimelineData | undefined;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  readonly nextUndoLabel?: string | null | undefined;
+  readonly nextRedoLabel?: string | null | undefined;
   readonly canExtrude: boolean;
   readonly canRevolve?: boolean | undefined;
   readonly canSplit?: boolean | undefined;

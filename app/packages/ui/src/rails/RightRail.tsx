@@ -19,6 +19,8 @@ export type RightRailProps = {
   readonly settingsMenuOpen: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  readonly nextUndoLabel?: string | null | undefined;
+  readonly nextRedoLabel?: string | null | undefined;
   readonly onSelectIdle: () => void;
   readonly onSelectTool: (toolId: string) => void;
   readonly onToggleSnapMenu: () => void;
@@ -382,6 +384,16 @@ function RightRailUnitsToggle({
   );
 }
 
+function buildUndoTooltip(props: RightRailProps): string {
+  if (!props.canUndo) return 'Undo (Ctrl+Z): nothing to undo';
+  return props.nextUndoLabel ? `Undo · ${props.nextUndoLabel} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
+}
+
+function buildRedoTooltip(props: RightRailProps): string {
+  if (!props.canRedo) return 'Redo (Ctrl+Y): nothing to redo';
+  return props.nextRedoLabel ? `Redo · ${props.nextRedoLabel} (Ctrl+Y)` : 'Redo (Ctrl+Y)';
+}
+
 function RightRailBottomGroup(
   props: RightRailProps & { readonly snapButtonRef: RefObject<HTMLButtonElement | null> },
 ): ReactElement {
@@ -423,7 +435,7 @@ function RightRailBottomGroup(
         testId="rail-undo"
         icon="undo"
         label="Undo"
-        tooltip={props.canUndo ? 'Undo (Ctrl+Z)' : 'Undo (Ctrl+Z): nothing to undo'}
+        tooltip={buildUndoTooltip(props)}
         disabled={!props.canUndo}
         onClick={props.onUndo}
         onButtonHint={props.onButtonHint}
@@ -432,7 +444,7 @@ function RightRailBottomGroup(
         testId="rail-redo"
         icon="redo"
         label="Redo"
-        tooltip={props.canRedo ? 'Redo (Ctrl+Y)' : 'Redo (Ctrl+Y): nothing to redo'}
+        tooltip={buildRedoTooltip(props)}
         disabled={!props.canRedo}
         onClick={props.onRedo}
         onButtonHint={props.onButtonHint}

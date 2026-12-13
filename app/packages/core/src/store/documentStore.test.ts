@@ -287,4 +287,37 @@ describe('DocumentStore, transactions, undo/redo, and session undo', () => {
     expect(subStore.getDocument().name).toBe('Replaced');
     expect(subStore.canUndo()).toBe(false);
   });
+
+  it('supports applyTransient without touching undo/redo stacks and preserves HistoryEntryMeta', () => {
+    const initial = createDocument({ name: 'Meta Part', idGenerator: createSeqIdGenerator() });
+    const store = createDocumentStore(initial);
+    const events: DocumentChangeEvent[] = [];
+    store.on('change', (ev) => events.push(ev));
+
+    let activeMode: 'part' | 'sketch' | 'materials' = 'part';
+    store.setHistoryMetaProvider(({ nextDocument }) => ({
+      modeId: activeMode,
+      beforeModeId: activeMode,
+      activeSketchId: nextDocument.activeSketchId,
+      activeComponentId: nextDocument.activeComponentId,
+    }));
+
+    expect(store.dispatch(renameProjectCommand('Step 1'))).toBe(true);
+    activeMode = 'materials';
+    expect(store.dispatchBatch('Step 2', [renameProjectCommand('Step 2')])).toBe(true);
+    expect(store.undo()).toBe('document');
+    expect(events[events.length - 1]?.meta?.modeId).toBe('materials');
+    expect(store.canRedo()).toBe(true);
+
+    // Transient updates never push to undoStack and never wipe redoStack.
+    const depthBefore = store.getHistorySnapshot().undoDepth;
+    expect(store.applyTransient(renameProjectCommand('Transient Name'))).toBe(true);
+    expect(store.getDocument().name).toBe('Transient Name');
+    expect(store.getHistorySnapshot().undoDepth).toBe(depthBefore);
+    expect(store.canRedo()).toBe(true);
+    expect(events[events.length - 1]?.source).toBe('transient');
+
+    expect(store.redo()).toBe('document');
+    expect(events[events.length - 1]?.meta?.modeId).toBe('materials');
+  });
 });

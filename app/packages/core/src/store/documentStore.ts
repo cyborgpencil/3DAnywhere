@@ -1,5 +1,5 @@
 import { applyStatePatches, type Patch } from '../commands/immer';
-import type { Command, HistoryEntry } from '../commands/types';
+import type { Command, HistoryEntry, HistoryEntryMeta } from '../commands/types';
 import { createDefaultCamera, createDocument } from '../document/factory';
 import type { NodeId } from '../document/ids';
 import type { CameraState, ProjectDocument } from '../document/types';
@@ -7,7 +7,14 @@ import { createEventEmitter, type EventListener, type Unsubscribe } from '../eve
 import { extractChangedNodeIds } from './changedNodes';
 import type { SessionUndoHandler } from './sessionUndo';
 
-export type ChangeSource = 'command' | 'transaction' | 'undo' | 'redo' | 'reset';
+export type ChangeSource = 'command' | 'transaction' | 'undo' | 'redo' | 'reset' | 'transient';
+
+export type HistoryMetaProvider = (context: {
+  readonly previousDocument: ProjectDocument;
+  readonly nextDocument: ProjectDocument;
+  readonly entryId: string;
+  readonly label: string;
+}) => HistoryEntryMeta | undefined;
 
 export type DocumentChangeEvent = {
   readonly document: ProjectDocument;
@@ -17,6 +24,7 @@ export type DocumentChangeEvent = {
   readonly source: ChangeSource;
   readonly label: string;
   readonly changedNodeIds: ReadonlySet<NodeId>;
+  readonly meta?: HistoryEntryMeta | undefined;
 };
 
 export type HistorySnapshot = {
@@ -69,6 +77,7 @@ export type DocumentStore = {
   ) => Unsubscribe;
   readonly dispatch: (command: Command) => boolean;
   readonly dispatchBatch: (label: string, commands: readonly Command[]) => boolean;
+  readonly applyTransient: (command: Command) => boolean;
   readonly beginTransaction: (label: string) => Transaction;
   readonly runTransaction: <T>(label: string, work: (tx: Transaction) => T) => T;
   readonly isTransactionOpen: () => boolean;
@@ -77,6 +86,7 @@ export type DocumentStore = {
   readonly canUndo: () => boolean;
   readonly canRedo: () => boolean;
   readonly getHistorySnapshot: () => HistorySnapshot;
+  readonly setHistoryMetaProvider: (provider: HistoryMetaProvider | null) => void;
   readonly attachSessionUndo: (handler: SessionUndoHandler) => Unsubscribe;
   readonly getCamera: () => CameraState;
   readonly setCamera: (nextCamera: CameraState) => void;
@@ -91,6 +101,7 @@ type StoreRuntime = {
   readonly undoStack: HistoryEntry[];
   readonly redoStack: HistoryEntry[];
   activeTxOpen: boolean;
+  historyMetaProvider: HistoryMetaProvider | null;
   sessionUndo: SessionUndoHandler | null;
   sessionUnsubscribe: Unsubscribe | null;
   readonly emitter: ReturnType<typeof createEventEmitter<DocumentStoreEvents>>;
@@ -134,6 +145,7 @@ function publishDocumentChange(
   source: ChangeSource,
   label: string,
   changedNodeIds: ReadonlySet<NodeId>,
+  meta?: HistoryEntryMeta,
 ): void {
   const event: DocumentChangeEvent = {
     document: rt.doc,
@@ -143,6 +155,7 @@ function publishDocumentChange(
     source,
     label,
     changedNodeIds,
+    ...(meta ? { meta } : {}),
   };
   for (const listener of [...rt.docListeners]) {
     listener();
@@ -175,8 +188,14 @@ function commitAppliedChange(
     return false;
   }
   const previousDocument = rt.doc;
+  const meta = rt.historyMetaProvider?.({
+    previousDocument,
+    nextDocument: nextDoc,
+    entryId,
+    label,
+  });
   rt.doc = nextDoc;
-  pushUndoEntry(rt, { id: entryId, label, patches, inversePatches });
+  pushUndoEntry(rt, { id: entryId, label, patches, inversePatches, ...(meta ? { meta } : {}) });
   const changedNodeIds = extractChangedNodeIds(patches, previousDocument, nextDoc);
   publishDocumentChange(
     rt,
@@ -185,6 +204,30 @@ function commitAppliedChange(
     inversePatches,
     source,
     label,
+    changedNodeIds,
+    meta,
+  );
+  return true;
+}
+
+function applyTransientCommand(rt: StoreRuntime, command: Command): boolean {
+  if (rt.activeTxOpen) {
+    throw new Error('Cannot apply transient command while a transaction is open.');
+  }
+  const previousDocument = rt.doc;
+  const { nextDoc, patches, inversePatches } = command.apply(previousDocument);
+  if (patches.length === 0) {
+    return false;
+  }
+  rt.doc = nextDoc;
+  const changedNodeIds = extractChangedNodeIds(patches, previousDocument, nextDoc);
+  publishDocumentChange(
+    rt,
+    previousDocument,
+    patches,
+    inversePatches,
+    'transient',
+    command.label,
     changedNodeIds,
   );
   return true;
@@ -299,6 +342,7 @@ function performUndo(rt: StoreRuntime): UndoResult {
     'undo',
     entry.label,
     changedNodeIds,
+    entry.meta,
   );
   return 'document';
 }
@@ -328,6 +372,7 @@ function performRedo(rt: StoreRuntime): RedoResult {
     'redo',
     entry.label,
     changedNodeIds,
+    entry.meta,
   );
   return 'document';
 }
@@ -436,6 +481,7 @@ export function createDocumentStore(
     undoStack: [],
     redoStack: [],
     activeTxOpen: false,
+    historyMetaProvider: null,
     sessionUndo: null,
     sessionUnsubscribe: null,
     emitter: createEventEmitter<DocumentStoreEvents>(),
@@ -458,6 +504,7 @@ export function createDocumentStore(
         }
         return tx.commit();
       }),
+    applyTransient: (command) => applyTransientCommand(rt, command),
     beginTransaction: (label) => createTransactionHandle(rt, label),
     runTransaction: (label, work) => runInTransaction(rt, label, work),
     isTransactionOpen: () => rt.activeTxOpen,
@@ -466,6 +513,9 @@ export function createDocumentStore(
     canUndo: () => (rt.sessionUndo?.canUndo() ?? false) || rt.undoStack.length > 0,
     canRedo: () => (rt.sessionUndo?.canRedo() ?? false) || rt.redoStack.length > 0,
     getHistorySnapshot: () => getHistorySnapshot(rt),
+    setHistoryMetaProvider: (provider) => {
+      rt.historyMetaProvider = provider;
+    },
     attachSessionUndo: (handler) => attachSessionUndoHandler(rt, handler),
     getCamera: () => rt.camera,
     setCamera: (nextCamera) => {

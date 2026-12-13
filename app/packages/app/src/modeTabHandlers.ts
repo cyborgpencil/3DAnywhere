@@ -158,7 +158,7 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
         return;
       }
       if (tab.id !== runtime.store.getDocument().activeComponentId) {
-        runtime.store.dispatch(setActiveComponentCommand(tab.id));
+        runtime.store.applyTransient(setActiveComponentCommand(tab.id));
       }
       onSelectModePart();
     },

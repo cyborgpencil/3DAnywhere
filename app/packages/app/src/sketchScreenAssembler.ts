@@ -334,6 +334,8 @@ export function assembleSketchScreenProps(
     },
     canUndo: rt.history.sessionCanUndo || rt.history.canUndo,
     canRedo: rt.history.sessionCanRedo || rt.history.canRedo,
+    nextUndoLabel: rt.history.sessionCanUndo ? null : rt.history.nextUndoLabel,
+    nextRedoLabel: rt.history.sessionCanRedo ? null : rt.history.nextRedoLabel,
     canExtrude: vm.hasExtrudableGeometry,
     snapSettings: rt.snapSettings,
     scene: vm.scene,

@@ -329,7 +329,7 @@ export function buildOutlinerActions(state: OutlinerActionState): OutlinerAction
     },
     onOpenNewComponent: state.onOpenNewComponent,
     onActivateComponent: (componentId) => {
-      runtime.store.dispatch(setActiveComponentCommand(componentId));
+      runtime.store.applyTransient(setActiveComponentCommand(componentId));
     },
     onReparent: (nodeId, newParentId) => {
       try {

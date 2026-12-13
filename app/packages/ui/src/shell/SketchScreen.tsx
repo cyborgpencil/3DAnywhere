@@ -194,6 +194,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         settingsMenuOpen={props.openMenu === 'settings'}
         canUndo={props.canUndo}
         canRedo={props.canRedo}
+        nextUndoLabel={props.nextUndoLabel}
+        nextRedoLabel={props.nextRedoLabel}
         onSelectIdle={props.onSelectIdle}
         onSelectTool={props.onSelectTool}
         onToggleSnapMenu={props.onToggleSnapMenu}

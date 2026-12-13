@@ -64,6 +64,8 @@ export type UiOverlayWiringDeps = {
   readonly onOpenSvgExtrude?: (() => void) | undefined;
   readonly onEnterSvgModeWith?: ((fn: () => void) => void) | undefined;
   readonly onDeleteSelectedFeature?: (() => boolean) | undefined;
+  readonly onUndoOverride?: (() => void) | undefined;
+  readonly onRedoOverride?: (() => void) | undefined;
 };
 
 function paramAddonMenuCallbacks(
@@ -109,6 +111,8 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
     showToast: deps.showToast,
     clearToast: deps.clearToast,
     uiState,
+    onUndoOverride: deps.onUndoOverride,
+    onRedoOverride: deps.onRedoOverride,
   });
   const aux = useSketchAuxTools(deps.runtime);
   const partMeasure = usePartMeasureForController({

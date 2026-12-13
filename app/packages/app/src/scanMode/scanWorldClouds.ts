@@ -1,16 +1,21 @@
 import { useSyncExternalStore } from 'react';
 import { getScanNodes, type ProjectDocument } from '@3da/core';
 import type { WorldScanCloud } from '@3da/render';
-import { getScanPreviewOverlay, getScanRecordsSnapshot, subscribeScans } from './scanRegistry';
+import {
+  getScanPreviewOverlay,
+  getScanRecordForNode,
+  getScanRecordsSnapshot,
+  subscribeScans,
+} from './scanRegistry';
 
 /** Subscribes to ScanRegistry records + preview overlays and returns retained WorldScanClouds. */
 export function useScanWorldClouds(doc: ProjectDocument): readonly WorldScanCloud[] {
-  const records = useSyncExternalStore(subscribeScans, getScanRecordsSnapshot);
+  useSyncExternalStore(subscribeScans, getScanRecordsSnapshot);
   const overlay = useSyncExternalStore(subscribeScans, getScanPreviewOverlay);
   const nodes = getScanNodes(doc);
   const clouds: WorldScanCloud[] = [];
   for (const node of nodes) {
-    const rec = records[node.id];
+    const rec = getScanRecordForNode(node);
     if (!rec) continue;
     const isOverlaid = overlay !== null && overlay.scanId === node.id;
     clouds.push({

@@ -52,7 +52,7 @@ function ensureActiveSketchForSketchTool(runtime: AppRuntime, targetId: string |
       ? [...comp.childIds].reverse().find((id) => doc.nodes[id]?.kind === 'sketch')
       : undefined;
   if (existingId) {
-    runtime.store.dispatch(setActiveSketchCommand(existingId));
+    runtime.store.applyTransient(setActiveSketchCommand(existingId));
     return;
   }
   const planeId = findBasePlaneId(doc, 'XY');
@@ -72,6 +72,8 @@ type SketchToolHandlersDeps = {
   readonly setOpenMenu: (m: OpenMenuKind) => void;
   readonly setPopupCollapsed: (v: boolean) => void;
   readonly setPendingLeave: (p: PendingLeave) => void;
+  readonly onUndoOverride?: (() => void) | undefined;
+  readonly onRedoOverride?: (() => void) | undefined;
 };
 
 export function useSketchToolHandlers(deps: SketchToolHandlersDeps): SketchToolHandlers {
@@ -86,6 +88,8 @@ export function useSketchToolHandlers(deps: SketchToolHandlersDeps): SketchToolH
     setOpenMenu,
     setPopupCollapsed,
     setPendingLeave,
+    onUndoOverride,
+    onRedoOverride,
   } = deps;
 
   const requestLeaveOrSwitch = useCallback(
@@ -141,12 +145,14 @@ export function useSketchToolHandlers(deps: SketchToolHandlersDeps): SketchToolH
   }, [pad, runtime, setPopupCollapsed]);
   const handleUndo = useCallback(() => {
     pad.clearPad();
-    runtime.toolManager.stepBack();
-  }, [pad, runtime]);
+    if (onUndoOverride) onUndoOverride();
+    else runtime.toolManager.stepBack();
+  }, [onUndoOverride, pad, runtime]);
   const handleRedo = useCallback(() => {
     pad.clearPad();
-    runtime.toolManager.stepForward();
-  }, [pad, runtime]);
+    if (onRedoOverride) onRedoOverride();
+    else runtime.toolManager.stepForward();
+  }, [onRedoOverride, pad, runtime]);
 
   return { requestLeaveOrSwitch, handleApply, handleCancel, handleUndo, handleRedo };
 }

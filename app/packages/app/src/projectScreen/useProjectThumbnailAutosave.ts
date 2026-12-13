@@ -31,7 +31,7 @@ export function useProjectThumbnailAutosave(
       timer = null;
     };
     const unsubscribe = runtime.store.on('change', (event) => {
-      if (event.source === 'reset') return;
+      if (event.source === 'reset' || event.source === 'transient') return;
       clear();
       timer = setTimeout(() => {
         timer = null;

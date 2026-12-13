@@ -189,7 +189,7 @@ export {
   type Patch,
 } from './commands/immer';
 
-export type { Command, CommandPatchResult, HistoryEntry } from './commands/types';
+export type { Command, CommandPatchResult, HistoryEntry, HistoryEntryMeta } from './commands/types';
 
 export { createCommand } from './commands/createCommand';
 
@@ -284,6 +284,7 @@ export {
   type DocumentStore,
   type DocumentStoreEvents,
   type DocumentStoreOptions,
+  type HistoryMetaProvider,
   type HistorySnapshot,
   type RedoResult,
   type Transaction,

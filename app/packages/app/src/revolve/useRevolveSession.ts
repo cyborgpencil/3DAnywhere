@@ -367,7 +367,7 @@ function resolveOpenDraft(
   deps.startKernel();
   deps.runtime.toolManager.deactivate({ force: 'discard' });
   if (deps.runtime.store.getDocument().activeSketchId !== null) {
-    deps.runtime.store.dispatch(setActiveSketchCommand(null));
+    deps.runtime.store.applyTransient(setActiveSketchCommand(null));
   }
   deps.runtime.store.setCamera(defaultIsoCamera(deps.runtime.store.getCamera()));
   deps.setAppMode('model');

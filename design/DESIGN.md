@@ -377,9 +377,10 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 
 ### Undo and redo
 
-- The Undo and Redo buttons sit low on the **right rail** (v2, 2026-11-29) on both the inner screen and the desktop (§4).
+- The Undo and Redo buttons sit low on the **right rail** (v2, 2026-11-29) on both the inner screen and the desktop (§4), with hover tooltips showing the next Undo/Redo action label when available.
+- **Global cross-mode history (2026-12-13):** Undo and Redo share **one global history stack** across every mode (`Sketch`, `Part`, `Mesh`, `Materials`, `SVG`, `Scan`, `CAM`, `Motion`) and every tool (including parametric generators and edits). Switching modes, active sketches, or active components, or opening/cancelling a tool panel, adds no undo step and never clears Redo. Triggering Undo (`Ctrl+Z`, right-rail Undo, or canvas context menu Undo) always reverses the most recent committed action wherever it happened, closing any uncommitted panel/pad and switching the workspace back to the originating mode (and sketch/component) if needed; Redo (`Ctrl+Y` / `Ctrl+Shift+Z` / right-rail Redo) mirrors it.
 - Undo and Redo apply to **drawing and document changes only, not to camera or view changes** (orbit, zoom, pan) (2026-11-28).
-- While a tool session is open, Undo **steps back inside the session** (for example the last node); when nothing is left to step back, it matches ✗ Cancel. Redo steps forward inside the session (2026-11-28).
+- While a tool session is open with unapplied session steps, Undo **steps back inside the session** (for example the last node); when no session step remains, Undo/Redo operates on the global document stack across modes (2026-11-28, updated 2026-12-13).
 - There are **no two-finger or three-finger tap gestures** for undo or redo for now (2026-11-28). Use the right-rail buttons, the canvas right-click menu, or Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) on a keyboard.
 
 ### Keyboard and command search

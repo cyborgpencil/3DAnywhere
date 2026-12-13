@@ -17,7 +17,7 @@ import type {
   ScanToolId,
 } from './scanModeFeature';
 import { getLoadedScanModeFeature, type ScanModeFeatureModule } from './scanModeLoader';
-import { getScanRecordsSnapshot, setScanPreviewOverlay } from './scanRegistry';
+import { getScanRecordForNode, setScanPreviewOverlay } from './scanRegistry';
 
 export type ScanModeSessionDeps = {
   readonly runtime: AppRuntime;
@@ -94,7 +94,7 @@ export function useScanOverlayAndSlice(
   const { runtime, showToast, onExitToSketch } = deps;
   const sliceResult: ScanSliceResult | null = useMemo(() => {
     if (!s.active || s.activeTool !== 'slice' || !s.activeScan || !s.feature) return null;
-    const rec = getScanRecordsSnapshot()[s.activeScan.id];
+    const rec = getScanRecordForNode(s.activeScan);
     if (!rec) return null;
     return s.feature.computeSectionSlice(rec.cloud, s.sliceOpts);
   }, [s.active, s.activeScan, s.activeTool, s.feature, s.sliceOpts]);

@@ -1,4 +1,10 @@
-import { getScanNodes, type NodeId, type ProjectDocument, type ScanCropBoxMm } from '@3da/core';
+import {
+  getScanNodes,
+  type NodeId,
+  type ProjectDocument,
+  type ScanCropBoxMm,
+  type ScanNode,
+} from '@3da/core';
 import type { ProjectStorage } from '@3da/io';
 import type { WorldScanSectionSlice } from '@3da/render';
 import type { ScanPointCloudData } from './scanModeFeature';
@@ -19,10 +25,39 @@ export type ScanPreviewOverlay = {
   readonly sectionSlice?: WorldScanSectionSlice | null | undefined;
 };
 
+const MAX_VERSION_RECORDS = 24;
 let records: Readonly<Record<NodeId, ScanRegistryRecord>> = {};
+const versionRecords = new Map<string, ScanRegistryRecord>();
 let previewOverlay: ScanPreviewOverlay | null = null;
 let previewRevision = 0;
 const listeners = new Set<() => void>();
+
+function scanVersionKey(spec: {
+  readonly id: NodeId;
+  readonly byteLength: number;
+  readonly pointCount: number;
+  readonly triangleCount: number;
+  readonly reconstructed: boolean;
+}): string {
+  return `${spec.id}:${String(spec.byteLength)}:${String(spec.pointCount)}:${String(spec.triangleCount)}:${spec.reconstructed ? '1' : '0'}`;
+}
+
+function storeVersionRecord(rec: ScanRegistryRecord): void {
+  const key = scanVersionKey({
+    id: rec.id,
+    byteLength: rec.binaryBytes.byteLength,
+    pointCount: rec.cloud.pointCount,
+    triangleCount: rec.cloud.mesh ? rec.cloud.mesh.indices.length / 3 : 0,
+    reconstructed: Boolean(rec.cloud.mesh),
+  });
+  if (versionRecords.has(key)) versionRecords.delete(key);
+  versionRecords.set(key, rec);
+  while (versionRecords.size > MAX_VERSION_RECORDS) {
+    const oldest = versionRecords.keys().next().value;
+    if (oldest === undefined) break;
+    versionRecords.delete(oldest);
+  }
+}
 
 function notify(): void {
   for (const listener of [...listeners]) {
@@ -39,6 +74,12 @@ export function subscribeScans(listener: () => void): () => void {
 
 export function getScanRecordsSnapshot(): Readonly<Record<NodeId, ScanRegistryRecord>> {
   return records;
+}
+
+export function getScanRecordForNode(
+  node: Pick<ScanNode, 'id' | 'byteLength' | 'pointCount' | 'triangleCount' | 'reconstructed'>,
+): ScanRegistryRecord | undefined {
+  return versionRecords.get(scanVersionKey(node)) ?? records[node.id];
 }
 
 export function getScanPreviewOverlay(): ScanPreviewOverlay | null {
@@ -68,13 +109,17 @@ export function upsertScanRecord(
     revision: (prev?.revision ?? 0) + 1,
   };
   records = { ...records, [id]: next };
+  storeVersionRecord(next);
   notify();
   return next;
 }
 
 export function clearScanRegistry(): void {
-  if (Object.keys(records).length === 0 && previewOverlay === null) return;
+  if (Object.keys(records).length === 0 && versionRecords.size === 0 && previewOverlay === null) {
+    return;
+  }
   records = {};
+  versionRecords.clear();
   previewOverlay = null;
   notify();
 }
@@ -82,7 +127,7 @@ export function clearScanRegistry(): void {
 export function getLiveScanAttachments(doc: ProjectDocument): Readonly<Record<string, Uint8Array>> {
   const out: Record<string, Uint8Array> = {};
   for (const node of getScanNodes(doc)) {
-    const rec = records[node.id];
+    const rec = getScanRecordForNode(node);
     if (rec) out[scanAttachmentPath(node.id)] = rec.binaryBytes;
   }
   return out;
@@ -99,6 +144,7 @@ export async function reloadProjectScans(
   }
   const mod = await loadScanModeFeature();
   const next: Record<NodeId, ScanRegistryRecord> = {};
+  versionRecords.clear();
   for (const node of nodes) {
     const bytes = await storage.readAttachment(doc.id, scanAttachmentPath(node.id));
     if (!bytes) continue;
@@ -110,12 +156,14 @@ export async function reloadProjectScans(
         decoded.colors,
         decoded.mesh,
       );
-      next[node.id] = {
+      const rec: ScanRegistryRecord = {
         id: node.id,
         cloud,
         binaryBytes: bytes,
         revision: (records[node.id]?.revision ?? 0) + 1,
       };
+      next[node.id] = rec;
+      storeVersionRecord(rec);
     } catch {
       // Skip corrupt scan payload safely.
     }

@@ -302,6 +302,8 @@ export function useControllerActionRefs() {
     () => undefined,
   );
   const deleteSelectedFeatureRef = useRef<() => boolean>(() => false);
+  const globalUndoRef = useRef<() => void>(() => undefined);
+  const globalRedoRef = useRef<() => void>(() => undefined);
   return {
     editSketchRef,
     extrudeShortcutRef,
@@ -311,6 +313,8 @@ export function useControllerActionRefs() {
     svgExtrudeRef,
     animateBoxRef,
     deleteSelectedFeatureRef,
+    globalUndoRef,
+    globalRedoRef,
   };
 }
 

@@ -393,6 +393,18 @@ function handleToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boo
 
 function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {
   if (action === 'tool.leave') return handleEscapeAction(deps);
+  if (action === 'edit.undo') {
+    if (!deps.canUndo) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.handleUndo();
+    return true;
+  }
+  if (action === 'edit.redo') {
+    if (!deps.canRedo) return false;
+    deps.dismissBlockedMoveFix?.();
+    deps.handleRedo();
+    return true;
+  }
   if (deps.padOpen) return false;
   if (action === 'command.search') {
     deps.onOpenCommandSearch();
@@ -419,18 +431,6 @@ function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   }
   if (action === 'session.apply' || action === 'session.cancel') {
     return handleSessionKeyboardAction(deps, action);
-  }
-  if (action === 'edit.undo') {
-    if (!deps.canUndo) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.handleUndo();
-    return true;
-  }
-  if (action === 'edit.redo') {
-    if (!deps.canRedo) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.handleRedo();
-    return true;
   }
   if (action === 'edit.delete') {
     if (deps.onDesktopAction(action)) return true;

@@ -105,7 +105,7 @@ export function lookAtActiveSketch(runtime: AppRuntime): void {
 export function finishActiveSketch(runtime: AppRuntime): void {
   runtime.clearSnapTempGrid();
   runtime.toolManager.deactivate({ force: 'discard' });
-  runtime.store.dispatch(setActiveSketchCommand(null));
+  runtime.store.applyTransient(setActiveSketchCommand(null));
   setCam(runtime, defaultIsoCamera(runtime.store.getCamera()));
 }
 

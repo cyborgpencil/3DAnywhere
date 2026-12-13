@@ -6,7 +6,7 @@ import { LazyScanChrome } from './LazyScanChrome';
 import { exportScanAsMeshFile } from './scanExport';
 import type { ScanToolId } from './scanModeFeature';
 import { loadScanModeFeature, type ScanModeFeatureModule } from './scanModeLoader';
-import { getScanRecordsSnapshot, setScanPreviewOverlay } from './scanRegistry';
+import { getScanRecordForNode, setScanPreviewOverlay } from './scanRegistry';
 import {
   applyScanCloudUpdate,
   commitImportedScanNode,
@@ -32,7 +32,7 @@ function useScanCropCleanActions(
   const { runtime, showToast } = deps;
   const applyCrop = useCallback(async () => {
     if (!s.activeScan || !s.cropBox) return;
-    const rec = getScanRecordsSnapshot()[s.activeScan.id];
+    const rec = getScanRecordForNode(s.activeScan);
     if (!rec) return;
     const mod = await ensureLoaded();
     const res = await runWorkerJob(`crop:${s.activeScan.id}`, {
@@ -57,7 +57,7 @@ function useScanCropCleanActions(
 
   const applyClean = useCallback(async () => {
     if (!s.activeScan) return;
-    const rec = getScanRecordsSnapshot()[s.activeScan.id];
+    const rec = getScanRecordForNode(s.activeScan);
     if (!rec) return;
     const mod = await ensureLoaded();
     const res = await runWorkerJob(`clean:${s.activeScan.id}`, {
@@ -130,7 +130,7 @@ function useScanReconAndExportHandlers(
   const { runtime, showToast } = deps;
   const applyReconstruct = useCallback(async () => {
     if (!s.activeScan) return;
-    const rec = getScanRecordsSnapshot()[s.activeScan.id];
+    const rec = getScanRecordForNode(s.activeScan);
     if (!rec) return;
     const mod = await ensureLoaded();
     const res = await runWorkerJob(`reconstruct:${s.activeScan.id}`, {
@@ -156,7 +156,7 @@ function useScanReconAndExportHandlers(
 
   const convertToMesh = useCallback(async () => {
     if (!s.activeScan) return;
-    const rec = getScanRecordsSnapshot()[s.activeScan.id];
+    const rec = getScanRecordForNode(s.activeScan);
     if (!rec) return;
     try {
       const mod = await ensureLoaded();
@@ -198,7 +198,7 @@ function useScanMeshHandlers(
   const { runtime, showToast } = deps;
   const applyDecimateOrRemesh = useCallback(async () => {
     if (!s.activeScan) return;
-    const rec = getScanRecordsSnapshot()[s.activeScan.id];
+    const rec = getScanRecordForNode(s.activeScan);
     if (!rec) return;
     const mod = await ensureLoaded();
     if (s.activeTool === 'remesh' && rec.cloud.mesh) {
@@ -330,7 +330,7 @@ function useScanSessionChrome(
 ) {
   const railActions = useMemo<readonly LeftRailPartAction[]>(() => {
     if (!s.feature) return [];
-    const rec = s.activeScan ? getScanRecordsSnapshot()[s.activeScan.id] : undefined;
+    const rec = s.activeScan ? getScanRecordForNode(s.activeScan) : undefined;
     return s.feature.buildScanModeRailActions({
       activeTool: s.activeTool,
       hasScan: Boolean(s.activeScan),

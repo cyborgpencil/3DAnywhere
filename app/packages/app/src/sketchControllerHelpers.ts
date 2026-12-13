@@ -352,14 +352,14 @@ export function activatePartMode(runtime: AppRuntime): void {
   runtime.sketchSelection.clear();
   runtime.idleNodeController.clearSelection();
   if (runtime.store.getDocument().activeSketchId !== null) {
-    runtime.store.dispatch(setActiveSketchCommand(null));
+    runtime.store.applyTransient(setActiveSketchCommand(null));
   }
   jumpCameraTo(runtime, defaultIsoCamera(runtime.store.getCamera()));
 }
 
 export function activateSketchView(runtime: AppRuntime, sketchId: NodeId): void {
   if (runtime.store.getDocument().activeSketchId !== sketchId) {
-    runtime.store.dispatch(setActiveSketchCommand(sketchId));
+    runtime.store.applyTransient(setActiveSketchCommand(sketchId));
   }
   runtime.setLockedFace(null);
 }
