@@ -1,5 +1,5 @@
 import { measureVolume } from 'replicad';
-import type { GeometryFeature, MoveFeature, NodeId } from '@3da/core';
+import type { GeometryFeature, MoveFeature, NodeId, Vec3Mm } from '@3da/core';
 import { defaultVolumeSanityCheck, KernelError } from '../api/types';
 import type {
   FeatureRebuildReport,
@@ -31,7 +31,12 @@ import {
   transformMovedShape,
 } from './solidRebuildFeatures';
 import { buildRevolveFeatureSolid } from './solidRevolve';
-import { requireShape, summarizeShape, type SolidSession } from './solidSession';
+import {
+  requireShape,
+  rollbackRebuildResult,
+  summarizeShape,
+  type SolidSession,
+} from './solidSession';
 
 function getRequiredProfile(
   profiles: RebuildRequest['profiles'],
@@ -265,8 +270,21 @@ function applySolidMove(
   for (const index of indexes) {
     const source = built[index];
     if (source === undefined) continue;
+    const movePivotMm: Vec3Mm = {
+      x: (source.boundingBoxMm.min.x + source.boundingBoxMm.max.x) / 2,
+      y: (source.boundingBoxMm.min.y + source.boundingBoxMm.max.y) / 2,
+      z: (source.boundingBoxMm.min.z + source.boundingBoxMm.max.z) / 2,
+    };
     if (source.featureId !== null) {
-      shiftFeatureFacesForMove(featureFaces, lineage, source.featureId, feature.deltaMm);
+      shiftFeatureFacesForMove(
+        featureFaces,
+        lineage,
+        source.featureId,
+        feature.deltaMm,
+        movePivotMm,
+        feature.rotationDeg,
+        feature.scale,
+      );
     }
     const key = `${moveKey}>${source.handleId}`;
     const cached = session.rebuildCache.get(key);
@@ -448,44 +466,6 @@ function executeRebuild(
   return { built, reports };
 }
 
-function rollbackResult(session: SolidSession, error: KernelError): RebuildResult {
-  const lastGood = session.lastGoodRebuild.get();
-  const failedReport: FeatureRebuildReport | null =
-    error.featureId !== undefined
-      ? {
-          featureId: error.featureId,
-          status: 'failed',
-          skipped: false,
-          cached: false,
-          handleId: null,
-          volumeMm3: null,
-          message: error.message,
-        }
-      : null;
-  if (lastGood === null) {
-    return {
-      status: 'rolled-back',
-      shapes: [],
-      featureReports: failedReport ? [failedReport] : [],
-      rolledBackToLastGood: false,
-      error: error.toPayload(),
-    };
-  }
-  const featureReports = failedReport
-    ? [
-        ...lastGood.featureReports.filter((r) => r.featureId !== failedReport.featureId),
-        failedReport,
-      ]
-    : lastGood.featureReports;
-  return {
-    ...lastGood,
-    status: 'rolled-back',
-    featureReports,
-    rolledBackToLastGood: true,
-    error: error.toPayload(),
-  };
-}
-
 export type RunRebuildOptions = {
   readonly recordLastGood?: boolean | undefined;
 };
@@ -512,9 +492,9 @@ export function runRebuild(
     return result;
   } catch (error) {
     if (error instanceof KernelError) {
-      return rollbackResult(session, error);
+      return rollbackRebuildResult(session, error);
     }
     const message = error instanceof Error ? error.message : String(error);
-    return rollbackResult(session, new KernelError('kernel-error', message));
+    return rollbackRebuildResult(session, new KernelError('kernel-error', message));
   }
 }

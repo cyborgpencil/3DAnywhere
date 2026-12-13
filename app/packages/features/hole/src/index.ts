@@ -13,15 +13,27 @@ export {
   computePointFromHoleReference,
   computeReferenceMeasureSegment,
   computeSensibleHoleOffsetMm,
+  flipHoleReferenceSide,
+  formatFriendlyEdgeName,
+  formatFriendlyFaceName,
+  formatFriendlyVertexName,
   holeSpacingWarning,
   inferEdgeNormalSign,
+  solveTwoHoleReferences2D,
 } from './holeReferenceMath';
 export {
   face2DToWorldPoint,
   formatHoleSummary,
+  orthonormalizeHolePlane,
   sampleFaceCircleWorld,
   worldPointToFace2D,
 } from './holePlaneMath';
+export { buildHoleGhostMeshes, type HoleGhostHoverInput } from './holeGhostMesh';
+export {
+  layoutHoleCallouts,
+  type HoleCalloutInput,
+  type HoleCalloutPos,
+} from './holeCalloutLayout';
 export {
   applyHoleDraft,
   buildHoleFeature,

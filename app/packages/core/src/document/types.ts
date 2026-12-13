@@ -196,6 +196,9 @@ export type HoleFeature = FeatureBase & {
   readonly face: FacePlaneSource;
   /** Optional target body feature id (falls back to `face.featureId` / lineage). */
   readonly targetBodyId?: NodeId | undefined;
+  /** Direct face plane fallback when placing holes on curved or untagged faces. */
+  readonly facePlane?:
+    { readonly originMm: Vec3Mm; readonly normal: Vec3; readonly xAxis: Vec3 } | undefined;
   readonly pointsMm: readonly Vec2Mm[];
   readonly holeType: HoleType;
   readonly diameterMm: number;

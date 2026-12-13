@@ -67,6 +67,7 @@ export function buildModelNumberPadBridges(
       updateHoleCount: modelUi.hole.updateHoleCount,
       updateHoleSpacing: modelUi.hole.updateHoleSpacing,
       updateReferenceOffset: modelUi.hole.updateReferenceOffset,
+      updateReference2Offset: modelUi.hole.updateReference2Offset,
     }),
     createFilletNumberPadBridge({
       isOpen: () => modelUi.fillet.draft !== null,

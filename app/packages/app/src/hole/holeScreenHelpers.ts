@@ -37,12 +37,12 @@ export function buildHoleChromeAndHint(
   const holeDraft = modelUi.hole.draft;
   const holeHint = modelUi.holeOpen
     ? holeDraft?.referencePicking
-      ? 'Hole · pick edge, face, vertex, body or Outliner item (Esc exits pick)'
+      ? `Hole · pick edge, hole center, vertex, face or body for ${holeDraft.referencePickSlot === 2 ? '2nd ' : ''}Ref (Esc exits pick)`
       : holeDraft?.reference
         ? `Hole · Ref ${holeDraft.reference.label} (${formatLength(holeDraft.referenceOffsetMm ?? 12, modelUi.displayUnit, { precision: modelUi.displayPrecision })})`
         : (holeDraft?.pointsMm.length ?? 0) === 0
-          ? 'Hole · click points on a planar face'
-          : 'Hole · click more points or press Enter'
+          ? 'Hole · hover & click any face to place'
+          : 'Hole · drag to move, click more points, or press Enter'
     : null;
   return { editingHolePad, holeChrome, holeHint };
 }

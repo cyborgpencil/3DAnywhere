@@ -21,8 +21,21 @@ export type FeatureTaggedFaces = {
     readonly { readonly role: string; readonly plane: FacePlane }[] | undefined;
 };
 
+export type BuiltFaceShape = {
+  readonly featureId: NodeId | null;
+  readonly faces?:
+    | readonly {
+        readonly role?: string | undefined;
+        readonly sourceFeatureId?: NodeId | undefined;
+        readonly planar?: boolean | undefined;
+        readonly plane?: FacePlane | undefined;
+      }[]
+    | undefined;
+};
+
 export type BuiltFaceResults = {
   readonly featureReports: readonly FeatureTaggedFaces[];
+  readonly shapes?: readonly BuiltFaceShape[] | undefined;
 };
 
 export type FaceMatchResult = {

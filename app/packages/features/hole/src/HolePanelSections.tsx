@@ -67,16 +67,20 @@ export function resolveHoleHelpEntry(
       text: `Center-to-center distance between holes in ${unit}. Warns if smaller than hole diameter.`,
     },
     'hole-ref': {
-      title: 'Pick reference',
-      text: 'Click an edge, planar face, vertex, body, or Outliner item to measure hole offset from it (Esc exits pick mode).',
+      title: 'Select Reference',
+      text: 'Click an edge, planar face, vertex, hole center, body, or Outliner item to measure center-to-reference offset from it (Esc exits pick mode).',
     },
     'hole-ref-offset': {
       title: `Offset (${unit})`,
-      text: `Distance from picked reference (default 2× Ø) in ${unit}.`,
+      text: `Center-to-reference distance away from the picked reference (default 2× Ø) in ${unit}.`,
     },
     'hole-ref-offset-y': {
       title: `Offset Y (${unit})`,
-      text: `Vertical offset from the picked point or object in ${unit}.`,
+      text: `Vertical center-to-reference offset from the picked point or object in ${unit}.`,
+    },
+    'hole-ref2-offset': {
+      title: `2nd Offset (${unit})`,
+      text: `Center-to-reference distance from the 2nd reference for full 2D positioning in ${unit}.`,
     },
   };
   const hit = map[key];
@@ -192,111 +196,6 @@ export function HoleSubtypeRows({
     );
   }
   return null;
-}
-
-function HoleReferenceChip({
-  label,
-  onClearReference,
-}: {
-  readonly label: string;
-  readonly onClearReference?: (() => void) | undefined;
-}): ReactElement {
-  return (
-    <span className="hole-pk hole-pk--sel hole-ref-chip" data-testid="hole-ref-chip">
-      <i className="hole-pk__dot" aria-hidden="true" />
-      <span className="hole-ref-chip__label">{label}</span>
-      {onClearReference ? (
-        <button
-          type="button"
-          className="hole-pk__rm"
-          aria-label="Clear reference"
-          data-testid="hole-ref-clear"
-          onPointerDown={(e) => {
-            e.preventDefault();
-          }}
-          onClick={onClearReference}
-        >
-          ✕
-        </button>
-      ) : null}
-    </span>
-  );
-}
-
-export function HoleReferenceRows({
-  draft,
-  shared,
-  onTogglePickReference,
-  onClearReference,
-}: {
-  readonly draft: HoleDraft;
-  readonly shared: SharedFieldHandlers;
-  readonly onTogglePickReference?: (() => void) | undefined;
-  readonly onClearReference?: (() => void) | undefined;
-}): ReactElement {
-  const picking = Boolean(draft.referencePicking);
-  const ref = draft.reference ?? null;
-  const offsetMm = draft.referenceOffsetMm ?? 12;
-  const offsetYMm = draft.referenceOffsetYMm ?? 0;
-  const refHelp =
-    'Click an edge, planar face, vertex, body, or Outliner item to measure hole offset from it (Esc exits pick mode).';
-  const offsetHelp = `Distance from picked reference (default 2× Ø) in ${shared.displayUnit}.`;
-  return (
-    <>
-      <div className="dlg-row" data-tooltip={refHelp}>
-        <span className="dlg-row__label dlg-row__label--with-help">
-          <span>Reference</span>
-          <OptionHelpBadge
-            label="Reference"
-            helpText={refHelp}
-            active={shared.helpActiveKey === 'hole-ref'}
-            testId="hole-help-ref"
-            onToggle={() => {
-              shared.onToggleHelp('hole-ref');
-            }}
-          />
-        </span>
-        <div className="hole-ref-ctl">
-          {ref ? <HoleReferenceChip label={ref.label} onClearReference={onClearReference} /> : null}
-          {onTogglePickReference ? (
-            <button
-              type="button"
-              className={`hole-ref-btn${picking ? ' hole-ref-btn--on' : ''}`}
-              aria-pressed={picking}
-              data-tooltip={refHelp}
-              data-testid="hole-pick-ref"
-              onPointerDown={(e) => {
-                e.preventDefault();
-              }}
-              onClick={onTogglePickReference}
-            >
-              {picking ? 'Pick edge / face / node…' : ref ? 'Re-pick' : 'Pick reference'}
-            </button>
-          ) : null}
-        </div>
-      </div>
-      {holeNumericRow(shared, {
-        fieldKey: 'hole-ref-offset',
-        label: !ref || ref.kind === 'edge' || ref.kind === 'face' ? 'Offset' : 'Offset X',
-        helpText: offsetHelp,
-        testId: 'hole-ref-offset',
-        inputTestId: 'hole-ref-offset-input',
-        value: mmToDisplay(offsetMm, shared.displayUnit),
-        unit: shared.displayUnit,
-      })}
-      {ref && ref.kind !== 'edge' && ref.kind !== 'face'
-        ? holeNumericRow(shared, {
-            fieldKey: 'hole-ref-offset-y',
-            label: 'Offset Y',
-            helpText: `Vertical offset from the picked point or object in ${shared.displayUnit}.`,
-            testId: 'hole-ref-offset-y',
-            inputTestId: 'hole-ref-offset-y-input',
-            value: mmToDisplay(offsetYMm, shared.displayUnit),
-            unit: shared.displayUnit,
-          })
-        : null}
-    </>
-  );
 }
 
 function HolePatternRows({

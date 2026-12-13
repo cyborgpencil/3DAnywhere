@@ -66,12 +66,7 @@ export function canUseHoleFeature(
   solids: readonly WorldSolidMesh[],
   features: ReturnType<typeof useModelSubscriptions>['features'],
 ): boolean {
-  return (
-    solids.some((solid) => solid.featureId !== null) ||
-    features.some(
-      (f) => !f.suppressed && (f.kind === 'extrude' || f.kind === 'cut' || f.kind === 'revolve'),
-    )
-  );
+  return solids.length > 0 || features.some((f) => !f.suppressed && f.kind !== 'move');
 }
 
 export function collectVisibleExtrudableSketches(

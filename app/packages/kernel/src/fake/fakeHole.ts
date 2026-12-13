@@ -168,8 +168,23 @@ export function rebuildFakeMoveFeature(args: {
   const cacheKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
   if (isSolidMove(feature)) {
     for (const idx of movedShapeIndexes(feature, builtShapes)) {
-      const fid = builtShapes[idx]?.featureId;
-      if (fid) shiftFeatureFacesForMove(featureFaces, lineage, fid, feature.deltaMm);
+      const src = builtShapes[idx];
+      if (src?.featureId) {
+        const pivotMm = {
+          x: (src.boundingBoxMm.min.x + src.boundingBoxMm.max.x) / 2,
+          y: (src.boundingBoxMm.min.y + src.boundingBoxMm.max.y) / 2,
+          z: (src.boundingBoxMm.min.z + src.boundingBoxMm.max.z) / 2,
+        };
+        shiftFeatureFacesForMove(
+          featureFaces,
+          lineage,
+          src.featureId,
+          feature.deltaMm,
+          pivotMm,
+          feature.rotationDeg,
+          feature.scale,
+        );
+      }
     }
   }
   const moved = isSolidMove(feature)

@@ -11,6 +11,9 @@ import type { WorldSolidMesh } from '@3da/render';
 import {
   applyHoleSpacingPattern,
   computePointFromHoleReference,
+  flipHoleReferenceSide,
+  formatFriendlyFaceName,
+  solveTwoHoleReferences2D,
   type HoleDraft,
   type HoleFacePlane,
   type HoleReferenceSpec,
@@ -126,7 +129,7 @@ function isCoplanarHolePlane(a: HoleFacePlane, b: HoleFacePlane): boolean {
   return Math.abs(dist) < 0.05;
 }
 
-type FaceRefHelpers = {
+type FaceRefApplyHelpers = {
   readonly findOwner: (doc: ProjectDocument, fid: NodeId) => string | undefined;
   readonly ensureFace: (
     doc: ProjectDocument,
@@ -156,6 +159,7 @@ type FaceRefHelpers = {
       readonly faceLabel: string;
       readonly facePlane: HoleFacePlane;
     } | null,
+    slot?: 1 | 2,
   ) => { readonly nextDraft: HoleDraft; readonly nextSelectedPointIndex: number } | null;
 };
 
@@ -173,7 +177,7 @@ export function pickPlanarFaceReference(
   pointPx: { readonly x: number; readonly y: number },
   current: HoleDraft,
   selectedPointIndex: number | null,
-  helpers: FaceRefHelpers,
+  helpers: FaceRefApplyHelpers,
 ) {
   const faceHit = pickSolidElementAt(worldView, {
     camera: deps.camera,
@@ -191,17 +195,20 @@ export function pickPlanarFaceReference(
   const holePlane = current.facePlane ?? face?.facePlane ?? null;
   const line = holePlane ? intersectTwoPlanesLine(holePlane, group.plane) : null;
   const owner = mesh.featureId ? (helpers.findOwner(deps.doc, mesh.featureId) ?? 'Body') : 'Body';
+  const rawLabel = formatFriendlyFaceName(group.plane.normal, owner);
+  const label = rawLabel.includes('face') ? rawLabel : `${owner} · side face`;
   return helpers.applyRef(
     current,
     {
       kind: 'face',
       id: `${faceHit.handleId}:f${String(faceHit.faceId)}`,
-      label: `Face ${String(faceHit.faceId)} (${owner})`,
+      label,
       anchorWorldMm: line ? line.a : group.plane.originMm,
       ...(line ? { endWorldMm: line.b } : {}),
     },
     selectedPointIndex,
     face,
+    current.referencePickSlot ?? 1,
   );
 }
 
@@ -223,42 +230,143 @@ function buildOffsetPoints(
   return draft.pointsMm.map((pt, i) => (i === targetIdx ? anchorPt : pt));
 }
 
-/** Recomputes the active hole point(s) when the reference offset(s) change. */
-export function recomputeHolePointForReferenceOffset(
+/** Recomputes the active hole point(s) when Ref 1 / Ref 2 offsets or side flips change. */
+export function recomputeDraftForReferences(
   draft: HoleDraft,
   selectedPointIndex: number | null,
-  offsetMm: number,
-  offsetYMm?: number,
+  override?: {
+    readonly offset1Mm?: number | undefined;
+    readonly offsetYMm?: number | undefined;
+    readonly offset2Mm?: number | undefined;
+  },
 ): HoleDraft {
-  const ref = draft.reference;
-  const nextY = offsetYMm ?? draft.referenceOffsetYMm ?? 0;
-  if (!ref) {
-    const anchor = draft.pointsMm[0]
-      ? { x: offsetMm, y: draft.pointsMm[0].y }
-      : draft.facePlane
-        ? { x: offsetMm, y: 0 }
-        : null;
-    const nextPoints = anchor === null ? draft.pointsMm : buildOffsetPoints(draft, anchor, 0);
-    return {
-      ...draft,
-      pointsMm: nextPoints,
-      referenceOffsetMm: offsetMm,
-      referenceOffsetYMm: nextY,
-      referenceOffsetEdited: true,
-    };
-  }
+  const ref1 = draft.reference ?? null;
+  const ref2 = draft.reference2 ?? null;
+  const off1 = override?.offset1Mm ?? draft.referenceOffsetMm ?? 12;
+  const offY = override?.offsetYMm ?? draft.referenceOffsetYMm ?? 0;
+  const off2 = override?.offset2Mm ?? draft.reference2OffsetMm ?? 12;
   const targetIdx =
     selectedPointIndex !== null && draft.pointsMm[selectedPointIndex]
       ? selectedPointIndex
       : draft.pointsMm.length > 0
         ? draft.pointsMm.length - 1
         : 0;
-  const nextPt = computePointFromHoleReference(ref, offsetMm, nextY, draft.pointsMm[targetIdx]);
+  const seedPt = draft.pointsMm[targetIdx];
+
+  if (!ref1) {
+    const anchor = draft.pointsMm[0]
+      ? { x: off1, y: draft.pointsMm[0].y }
+      : draft.facePlane
+        ? { x: off1, y: 0 }
+        : null;
+    const nextPoints = anchor === null ? draft.pointsMm : buildOffsetPoints(draft, anchor, 0);
+    return {
+      ...draft,
+      pointsMm: nextPoints,
+      referenceOffsetMm: off1,
+      referenceOffsetYMm: offY,
+      referenceOffsetEdited: true,
+    };
+  }
+
+  if (ref2) {
+    const solved = solveTwoHoleReferences2D(ref1, off1, ref2, off2, seedPt);
+    if (!solved.ok) {
+      return {
+        ...draft,
+        referenceOffsetMm: off1,
+        referenceOffsetYMm: offY,
+        reference2OffsetMm: off2,
+        reference2Error: solved.reason,
+      };
+    }
+    return {
+      ...draft,
+      pointsMm: buildOffsetPoints(draft, solved.point, targetIdx),
+      referenceOffsetMm: off1,
+      referenceOffsetYMm: offY,
+      reference2OffsetMm: off2,
+      reference2Error: null,
+    };
+  }
+
+  const nextPt = computePointFromHoleReference(ref1, off1, offY, seedPt);
   return {
     ...draft,
     pointsMm: buildOffsetPoints(draft, nextPt, targetIdx),
-    referenceOffsetMm: offsetMm,
-    referenceOffsetYMm: nextY,
-    referenceOffsetEdited: true,
+    referenceOffsetMm: off1,
+    referenceOffsetYMm: offY,
+    reference2Error: null,
+  };
+}
+
+/** Recomputes the active hole point(s) when the 1st reference offset(s) change. */
+export function recomputeHolePointForReferenceOffset(
+  draft: HoleDraft,
+  selectedPointIndex: number | null,
+  offsetMm: number,
+  offsetYMm?: number,
+): HoleDraft {
+  return recomputeDraftForReferences(
+    { ...draft, referenceOffsetEdited: true },
+    selectedPointIndex,
+    { offset1Mm: offsetMm, offsetYMm: offsetYMm ?? draft.referenceOffsetYMm ?? 0 },
+  );
+}
+
+/** Recomputes the active hole point(s) when the 2nd reference offset changes. */
+export function recomputeHolePointForReference2Offset(
+  draft: HoleDraft,
+  selectedPointIndex: number | null,
+  offset2Mm: number,
+): HoleDraft {
+  return recomputeDraftForReferences(
+    { ...draft, reference2OffsetEdited: true },
+    selectedPointIndex,
+    { offset2Mm },
+  );
+}
+
+/** Flips the perpendicular/radial side of Reference `slot` (1 or 2) and recomputes points. */
+export function flipHoleReferenceInDraft(
+  draft: HoleDraft,
+  slot: 1 | 2,
+  selectedPointIndex: number | null,
+): HoleDraft {
+  if (slot === 2 && draft.reference2) {
+    return recomputeDraftForReferences(
+      { ...draft, reference2: flipHoleReferenceSide(draft.reference2) },
+      selectedPointIndex,
+    );
+  }
+  if (slot === 1 && draft.reference) {
+    return recomputeDraftForReferences(
+      { ...draft, reference: flipHoleReferenceSide(draft.reference) },
+      selectedPointIndex,
+    );
+  }
+  return draft;
+}
+
+/** Updates a placed hole point (or pattern anchor) during handle drag, syncing single-ref offset if active. */
+export function dragHolePointInDraft(
+  draft: HoleDraft,
+  pointIndex: number,
+  nextPt2d: Vec2Mm,
+): HoleDraft {
+  const count = draft.holeCount ?? Math.max(1, draft.pointsMm.length);
+  const nextPoints =
+    count >= 2 && pointIndex === 0
+      ? applyHoleSpacingPattern(
+          nextPt2d,
+          count,
+          draft.holeSpacingMm ?? 15,
+          draft.spacingDirection2d ?? { x: 1, y: 0 },
+        )
+      : draft.pointsMm.map((pt, i) => (i === pointIndex ? nextPt2d : pt));
+  return {
+    ...draft,
+    pointsMm: nextPoints,
+    reference2Error: null,
   };
 }

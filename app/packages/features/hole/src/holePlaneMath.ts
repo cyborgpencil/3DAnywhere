@@ -16,13 +16,32 @@ function cross(a: Vec3, b: Vec3): Vec3 {
 
 function faceBasis(plane: HoleFacePlane): {
   readonly origin: Vec3Mm;
+  readonly normal: Vec3;
   readonly xAxis: Vec3;
   readonly yAxis: Vec3;
 } {
   const normal = normalize(plane.normal);
-  const xAxis = normalize(plane.xAxis);
+  const dotNX = plane.xAxis.x * normal.x + plane.xAxis.y * normal.y + plane.xAxis.z * normal.z;
+  const rx = {
+    x: plane.xAxis.x - normal.x * dotNX,
+    y: plane.xAxis.y - normal.y * dotNX,
+    z: plane.xAxis.z - normal.z * dotNX,
+  };
+  let xAxis: Vec3;
+  if (Math.hypot(rx.x, rx.y, rx.z) > 1e-6) {
+    xAxis = normalize(rx);
+  } else {
+    const up = Math.abs(normal.z) < 0.9 ? { x: 0, y: 0, z: 1 } : { x: 1, y: 0, z: 0 };
+    xAxis = normalize(cross(up, normal));
+  }
   const yAxis = normalize(cross(normal, xAxis));
-  return { origin: plane.originMm, xAxis, yAxis };
+  return { origin: plane.originMm, normal, xAxis, yAxis };
+}
+
+/** Returns a strictly orthonormal right-handed face plane matching `plane.normal`. */
+export function orthonormalizeHolePlane(plane: HoleFacePlane): HoleFacePlane {
+  const basis = faceBasis(plane);
+  return { originMm: basis.origin, normal: basis.normal, xAxis: basis.xAxis };
 }
 
 /** Projects a 3D point on the face into the face plane's local 2D coordinates (mm). */

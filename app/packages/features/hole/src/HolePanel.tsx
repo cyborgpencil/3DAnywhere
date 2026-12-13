@@ -9,11 +9,11 @@ import {
 } from '@3da/ui';
 import {
   HolePrimaryRows,
-  HoleReferenceRows,
   holeNumericRow,
   resolveHoleHelpEntry,
   type SharedFieldHandlers,
 } from './HolePanelSections';
+import { HoleReferenceRows } from './HoleReferenceSections';
 import { formatHoleSummary } from './holePlaneMath';
 import { holeSpacingWarning } from './holeReferenceMath';
 import type { HoleDraft, HoleFieldKey } from './types';
@@ -43,6 +43,10 @@ export type HolePanelProps = {
   readonly onRemovePoint: (index: number) => void;
   readonly onTogglePickReference?: (() => void) | undefined;
   readonly onClearReference?: (() => void) | undefined;
+  readonly onFlipReference?: (() => void) | undefined;
+  readonly onTogglePickReference2?: (() => void) | undefined;
+  readonly onClearReference2?: (() => void) | undefined;
+  readonly onFlipReference2?: (() => void) | undefined;
   readonly onApply: () => void;
   readonly onCancel: () => void;
 };
@@ -119,14 +123,14 @@ function HoleResultBox({
   return (
     <div className={`hole-res${isWarn ? ' hole-res--warn' : ''}`} data-testid="hole-result">
       {count === 0 ? (
-        <>Click a planar face to place holes · {spec}</>
+        <>Hover and click any face to place holes · {spec}</>
       ) : (
         <>
           Holes <b>{String(count)}</b> on <b>{faceText}</b> · {spec}
           <br />
           {isWarn
             ? disabledReason
-            : 'Click more points on the same face; click a point chip to edit X / Y.'}
+            : 'Drag hole or click to move; choose Select Reference for offset.'}
         </>
       )}
     </div>
@@ -254,7 +258,7 @@ function HolePanelFooterChrome({
         cancelTestId="hole-cancel"
         applyTestId="hole-apply"
         applyDisabled={!canApply}
-        disabledReason={disabledReason ?? 'Click a planar face to place a hole'}
+        disabledReason={disabledReason ?? 'Hover and click a face to place a hole'}
         readyGlow={canApply}
         onCancel={onCancel}
         onApply={onApply}
@@ -325,6 +329,10 @@ export function HolePanel(props: HolePanelProps): ReactElement {
         shared={shared}
         onTogglePickReference={props.onTogglePickReference}
         onClearReference={props.onClearReference}
+        onFlipReference={props.onFlipReference}
+        onTogglePickReference2={props.onTogglePickReference2}
+        onClearReference2={props.onClearReference2}
+        onFlipReference2={props.onFlipReference2}
       />
       <HolePointCoordRows selectedPoint={selectedPoint} shared={shared} />
       <HolePanelFooterChrome

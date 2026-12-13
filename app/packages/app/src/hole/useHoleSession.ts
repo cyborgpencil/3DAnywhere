@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   setActiveSketchCommand,
   type CameraState,
@@ -9,28 +9,30 @@ import {
 } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
-import {
-  applyHoleSpacingPattern,
-  computeSensibleHoleOffsetMm,
-  type HoleDraft,
-} from '../../../features/hole/src/index';
+import { computeSensibleHoleOffsetMm, type HoleDraft } from '../../../features/hole/src/index';
 import type { BodyMeshView, RebuildController } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
+import { getLoadedWorldView } from '../world/worldViewLoader';
 import type { HoleHoverState } from './HoleCanvasOverlay';
+import {
+  dragHolePointInDraft,
+  recomputeHolePointForReferenceOffset,
+} from './holeFaceReferencePick';
 import { getLoadedHoleFeature, loadHoleFeature } from './holeFeatureLoader';
-import { recomputeHolePointForReferenceOffset } from './holeFaceReferencePick';
-import { resolveOutlinerHoleReference } from './holeReferencePick';
 import {
   buildHoleMeta,
   buildHolePreviewFeatureList,
   commitHoleWithModule,
   createInitialHoleDraft,
   draftFromExistingHole,
+  findSolidBboxForBody,
   handleHoleCanvasClick,
   handleHoleCanvasHover,
   holeToolPreviewTone,
   holeValidationError,
+  projectPointerOntoHolePlane,
 } from './holeSessionHelpers';
+import { useHoleReferenceActions } from './useHoleReferenceActions';
 
 export type HoleSessionDeps = {
   readonly runtime: AppRuntime;
@@ -55,6 +57,7 @@ export type HoleSession = {
   readonly draft: HoleDraft | null;
   readonly editingFeatureId: NodeId | null;
   readonly toolPreviewTone: ToolPreviewTone | null;
+  readonly meshes?: readonly { readonly mesh: WorldSolidMesh['mesh'] }[] | undefined;
   readonly selectedPointIndex: number | null;
   readonly setSelectedPointIndex: (index: number | null) => void;
   readonly hoverState: HoleHoverState | null;
@@ -69,13 +72,23 @@ export type HoleSession = {
   readonly toggleReferencePicking: () => void;
   readonly exitReferencePicking: () => void;
   readonly clearReference: () => void;
+  readonly flipReference: () => void;
+  readonly toggleReference2Picking: () => void;
+  readonly clearReference2: () => void;
+  readonly flipReference2: () => void;
   readonly updateReferenceOffset: (offsetMm: number, offsetYMm?: number) => void;
+  readonly updateReference2Offset: (offsetMm: number) => void;
   readonly updateHoleCount: (count: number) => void;
   readonly updateHoleSpacing: (spacingMm: number) => void;
   readonly pickOutlinerReference: (nodeId: NodeId) => boolean;
   readonly onCanvasClick: (pointPx: { readonly x: number; readonly y: number }) => void;
   readonly onCanvasHover: (pointPx: { readonly x: number; readonly y: number }) => void;
   readonly onCanvasHoverEnd: () => void;
+  readonly onDragPoint: (
+    index: number,
+    pointPx: { readonly x: number; readonly y: number },
+    bypassSnap: boolean,
+  ) => void;
   readonly applyDraft: () => void;
   readonly cancelDraft: () => void;
 };
@@ -139,6 +152,31 @@ function useHoleDraftMutators(
   return { updateDraft, updatePointCoord, removePoint };
 }
 
+function prepareHoleOpen(
+  deps: HoleSessionDeps,
+  feature: HoleFeature | undefined,
+  setHoleModReady: (ready: boolean) => void,
+): HoleDraft {
+  deps.startKernel();
+  void loadHoleFeature().then(
+    () => {
+      setHoleModReady(true);
+    },
+    () => undefined,
+  );
+  deps.runtime.toolManager.deactivate({ force: 'discard' });
+  if (deps.runtime.store.getDocument().activeSketchId !== null) {
+    deps.runtime.store.dispatch(setActiveSketchCommand(null));
+  }
+  deps.setAppMode('model');
+  return feature
+    ? draftFromExistingHole(deps.doc, deps.lastRebuild, feature)
+    : createInitialHoleDraft({
+        ...deps,
+        pickedSketchIds: deps.runtime.pickState.getSnapshot().pickedSketchIds,
+      });
+}
+
 function useHoleLifecycle(
   deps: HoleSessionDeps,
   refs: {
@@ -150,10 +188,12 @@ function useHoleLifecycle(
     readonly setEditingFeatureId: (id: NodeId | null) => void;
     readonly setSelectedPointIndex: (index: number | null) => void;
     readonly setHoverState: (next: HoleHoverState | null) => void;
+    readonly setHoleModReady: (ready: boolean) => void;
   },
 ) {
   const { draftRef, editingIdRef } = refs;
-  const { setDraft, setEditingFeatureId, setSelectedPointIndex, setHoverState } = setters;
+  const { setDraft, setEditingFeatureId, setSelectedPointIndex, setHoverState, setHoleModReady } =
+    setters;
   const commitDraftState = useCallback(
     (next: HoleDraft | null) => {
       draftRef.current = next;
@@ -170,31 +210,18 @@ function useHoleLifecycle(
   );
   const openHole = useCallback(
     (feature?: HoleFeature) => {
-      deps.startKernel();
-      void loadHoleFeature().catch(() => undefined);
-      deps.runtime.toolManager.deactivate({ force: 'discard' });
-      if (deps.runtime.store.getDocument().activeSketchId !== null) {
-        deps.runtime.store.dispatch(setActiveSketchCommand(null));
-      }
-      deps.setAppMode('model');
       setHoverState(null);
       setSelectedPointIndex(null);
       editingIdRef.current = feature?.id ?? null;
       setEditingFeatureId(feature?.id ?? null);
-      commitDraftState(
-        feature
-          ? draftFromExistingHole(deps.doc, deps.lastRebuild, feature)
-          : createInitialHoleDraft({
-              ...deps,
-              pickedSketchIds: deps.runtime.pickState.getSnapshot().pickedSketchIds,
-            }),
-      );
+      commitDraftState(prepareHoleOpen(deps, feature, setHoleModReady));
     },
     [
       commitDraftState,
       deps,
       editingIdRef,
       setEditingFeatureId,
+      setHoleModReady,
       setHoverState,
       setSelectedPointIndex,
     ],
@@ -218,126 +245,6 @@ function useHoleLifecycle(
     setSelectedPointIndex,
   ]);
   return { commitDraftState, openHole, cancelDraft };
-}
-
-function useHolePatternActions(
-  draftRef: { current: HoleDraft | null },
-  commitDraftState: (next: HoleDraft | null) => void,
-) {
-  const updateHoleCount = useCallback(
-    (count: number) => {
-      const current = draftRef.current;
-      if (!current) return;
-      const nextCount = Math.max(1, Math.min(20, Math.round(count)));
-      const anchor = current.pointsMm[0] ?? (current.facePlane ? { x: 0, y: 0 } : null);
-      const nextPoints =
-        anchor !== null && (current.pointsMm.length > 0 || current.facePlane !== null)
-          ? applyHoleSpacingPattern(
-              anchor,
-              nextCount,
-              current.holeSpacingMm ?? 15,
-              current.spacingDirection2d ?? { x: 1, y: 0 },
-            )
-          : current.pointsMm;
-      commitDraftState({ ...current, holeCount: nextCount, pointsMm: nextPoints });
-    },
-    [commitDraftState, draftRef],
-  );
-  const updateHoleSpacing = useCallback(
-    (spacingMm: number) => {
-      const current = draftRef.current;
-      if (!current) return;
-      const anchor = current.pointsMm[0] ?? (current.facePlane ? { x: 0, y: 0 } : null);
-      const count = current.holeCount ?? Math.max(1, current.pointsMm.length);
-      const nextPoints =
-        anchor !== null && count >= 2 && spacingMm > 0
-          ? applyHoleSpacingPattern(
-              anchor,
-              count,
-              spacingMm,
-              current.spacingDirection2d ?? { x: 1, y: 0 },
-            )
-          : current.pointsMm;
-      commitDraftState({ ...current, holeSpacingMm: spacingMm, pointsMm: nextPoints });
-    },
-    [commitDraftState, draftRef],
-  );
-  return { updateHoleCount, updateHoleSpacing };
-}
-
-function useHoleReferenceActions(
-  deps: HoleSessionDeps,
-  draftRef: { current: HoleDraft | null },
-  selectedPointRef: { current: number | null },
-  setSelectedPointIndex: (index: number | null) => void,
-  commitDraftState: (next: HoleDraft | null) => void,
-) {
-  const patternActions = useHolePatternActions(draftRef, commitDraftState);
-  const toggleReferencePicking = useCallback(() => {
-    const current = draftRef.current;
-    if (!current) return;
-    commitDraftState({ ...current, referencePicking: !current.referencePicking });
-  }, [commitDraftState, draftRef]);
-  const exitReferencePicking = useCallback(() => {
-    const current = draftRef.current;
-    if (!current || !current.referencePicking) return;
-    commitDraftState({ ...current, referencePicking: false });
-  }, [commitDraftState, draftRef]);
-  const clearReference = useCallback(() => {
-    const current = draftRef.current;
-    if (!current) return;
-    commitDraftState({ ...current, reference: null, referencePicking: false });
-  }, [commitDraftState, draftRef]);
-  const updateReferenceOffset = useCallback(
-    (offsetMm: number, offsetYMm?: number) => {
-      const current = draftRef.current;
-      if (!current) return;
-      commitDraftState(
-        recomputeHolePointForReferenceOffset(
-          current,
-          selectedPointRef.current,
-          offsetMm,
-          offsetYMm,
-        ),
-      );
-    },
-    [commitDraftState, draftRef, selectedPointRef],
-  );
-  const pickOutlinerReference = useCallback(
-    (nodeId: NodeId): boolean => {
-      const current = draftRef.current;
-      if (!current || !current.referencePicking) return false;
-      const resolved = resolveOutlinerHoleReference(
-        deps.doc,
-        deps.lastRebuild,
-        deps.meshes,
-        nodeId,
-        current,
-        selectedPointRef.current,
-      );
-      if (!resolved) return false;
-      setSelectedPointIndex(resolved.nextSelectedPointIndex);
-      commitDraftState(resolved.nextDraft);
-      return true;
-    },
-    [
-      commitDraftState,
-      deps.doc,
-      deps.lastRebuild,
-      deps.meshes,
-      draftRef,
-      selectedPointRef,
-      setSelectedPointIndex,
-    ],
-  );
-  return {
-    ...patternActions,
-    toggleReferencePicking,
-    exitReferencePicking,
-    clearReference,
-    updateReferenceOffset,
-    pickOutlinerReference,
-  };
 }
 
 function useHoleApplyCallback(
@@ -370,30 +277,22 @@ function useHoleApplyCallback(
   }, [cancelDraft, deps, draftRef, editingIdRef]);
 }
 
-/** Manages the Hole tool draft, face point clicking, hover X / Y, live OCCT preview, and single-undo apply. */
-export function useHoleSession(deps: HoleSessionDeps): HoleSession {
-  const [draft, setDraft] = useState<HoleDraft | null>(null);
-  const draftRef = useRef<HoleDraft | null>(null);
-  const [editingFeatureId, setEditingFeatureId] = useState<NodeId | null>(null);
-  const editingIdRef = useRef<NodeId | null>(null);
-  const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
-  const selectedPointRef = useRef<number | null>(null);
-  selectedPointRef.current = selectedPointIndex;
-  const [hoverState, setHoverState] = useState<HoleHoverState | null>(null);
-
-  const { commitDraftState, openHole, cancelDraft } = useHoleLifecycle(
-    deps,
-    { draftRef, editingIdRef },
-    { setDraft, setEditingFeatureId, setSelectedPointIndex, setHoverState },
-  );
-  const mutators = useHoleDraftMutators(draftRef, setSelectedPointIndex, commitDraftState);
-  const refActions = useHoleReferenceActions(
+function useHoleCanvasCallbacks(args: {
+  readonly deps: HoleSessionDeps;
+  readonly draftRef: { current: HoleDraft | null };
+  readonly selectedPointRef: { current: number | null };
+  readonly setSelectedPointIndex: (index: number | null) => void;
+  readonly setHoverState: (next: HoleHoverState | null) => void;
+  readonly commitDraftState: (next: HoleDraft | null) => void;
+}) {
+  const {
     deps,
     draftRef,
     selectedPointRef,
     setSelectedPointIndex,
+    setHoverState,
     commitDraftState,
-  );
+  } = args;
   const onCanvasClick = useCallback(
     (pointPx: { readonly x: number; readonly y: number }) => {
       handleHoleCanvasClick(
@@ -405,26 +304,95 @@ export function useHoleSession(deps: HoleSessionDeps): HoleSession {
         commitDraftState,
       );
     },
-    [commitDraftState, deps],
+    [commitDraftState, deps, draftRef, selectedPointRef, setSelectedPointIndex],
   );
   const onCanvasHover = useCallback(
     (pointPx: { readonly x: number; readonly y: number }) => {
       handleHoleCanvasHover(deps, draftRef, pointPx, setHoverState);
     },
-    [deps],
+    [deps, draftRef, setHoverState],
   );
   const onCanvasHoverEnd = useCallback(() => {
     setHoverState(null);
-  }, []);
+  }, [setHoverState]);
+  const onDragPoint = useCallback(
+    (index: number, pointPx: { readonly x: number; readonly y: number }, bypassSnap: boolean) => {
+      const current = draftRef.current;
+      const worldView = getLoadedWorldView();
+      if (!current?.facePlane || !worldView) return;
+      const nextPt = projectPointerOntoHolePlane(
+        worldView,
+        deps.camera,
+        deps.viewport,
+        current.facePlane,
+        pointPx,
+        bypassSnap,
+      );
+      if (!nextPt) return;
+      setSelectedPointIndex(index);
+      commitDraftState(dragHolePointInDraft(current, index, nextPt));
+    },
+    [commitDraftState, deps.camera, deps.viewport, draftRef, setSelectedPointIndex],
+  );
+  return { onCanvasClick, onCanvasHover, onCanvasHoverEnd, onDragPoint };
+}
+
+/** Manages the Hole tool draft, face point clicking, hover X / Y, live cyan 3D ghost, and single-undo apply. */
+export function useHoleSession(deps: HoleSessionDeps): HoleSession {
+  const [draft, setDraft] = useState<HoleDraft | null>(null);
+  const draftRef = useRef<HoleDraft | null>(null);
+  const [editingFeatureId, setEditingFeatureId] = useState<NodeId | null>(null);
+  const editingIdRef = useRef<NodeId | null>(null);
+  const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
+  const selectedPointRef = useRef<number | null>(null);
+  selectedPointRef.current = selectedPointIndex;
+  const [hoverState, setHoverState] = useState<HoleHoverState | null>(null);
+  const [holeModReady, setHoleModReady] = useState(() => getLoadedHoleFeature() !== null);
+
+  const { commitDraftState, openHole, cancelDraft } = useHoleLifecycle(
+    deps,
+    { draftRef, editingIdRef },
+    { setDraft, setEditingFeatureId, setSelectedPointIndex, setHoverState, setHoleModReady },
+  );
+  const mutators = useHoleDraftMutators(draftRef, setSelectedPointIndex, commitDraftState);
+  const refActions = useHoleReferenceActions(
+    deps,
+    draftRef,
+    selectedPointRef,
+    setSelectedPointIndex,
+    commitDraftState,
+  );
+  const canvasCallbacks = useHoleCanvasCallbacks({
+    deps,
+    draftRef,
+    selectedPointRef,
+    setSelectedPointIndex,
+    setHoverState,
+    commitDraftState,
+  });
   const applyDraft = useHoleApplyCallback(deps, draftRef, editingIdRef, cancelDraft);
+  const ghostMeshes = useMemo(() => {
+    if (!draft || editingFeatureId !== null || !holeModReady) return undefined;
+    const mod = getLoadedHoleFeature();
+    if (!mod) return undefined;
+    const raw = mod.buildHoleGhostMeshes(
+      draft,
+      findSolidBboxForBody(deps.meshes, draft.targetBodyId),
+      hoverState,
+    );
+    return raw.length > 0 ? raw.map((mesh) => ({ mesh })) : undefined;
+  }, [deps.meshes, draft, editingFeatureId, holeModReady, hoverState]);
 
   const disabledReason = holeValidationError(draft);
   const { contextLabel, featureLabel } = buildHoleMeta(deps, draft, editingFeatureId);
+  const toolPreviewTone =
+    ghostMeshes && ghostMeshes.length > 0 ? ('add' as const) : holeToolPreviewTone(draft);
   return {
     open: draft !== null,
     draft,
     editingFeatureId,
-    toolPreviewTone: holeToolPreviewTone(draft),
+    toolPreviewTone,
+    ...(ghostMeshes ? { meshes: ghostMeshes } : {}),
     selectedPointIndex,
     setSelectedPointIndex,
     hoverState,
@@ -435,9 +403,7 @@ export function useHoleSession(deps: HoleSessionDeps): HoleSession {
     openHole,
     ...mutators,
     ...refActions,
-    onCanvasClick,
-    onCanvasHover,
-    onCanvasHoverEnd,
+    ...canvasCallbacks,
     applyDraft,
     cancelDraft,
   };

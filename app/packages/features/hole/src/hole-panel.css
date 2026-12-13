@@ -203,8 +203,29 @@
 }
 
 @media (max-width: 999px), (pointer: coarse) {
+  .hole-panel {
+    max-width: calc(372px - var(--popup-left));
+  }
   .hole-panel .dlg-seg__opt {
     padding: 0 5px;
     font-size: 10.5px;
   }
+  .hole-ref-btn,
+  .hole-pk__rm,
+  .hole-pk__pick {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+.hole-ref-chip--r2 {
+  border-color: #6ee7b7;
+}
+.hole-ref-chip--r2 .hole-pk__dot {
+  background: #6ee7b7;
+}
+.hole-drag-handle {
+  pointer-events: auto;
+  cursor: move;
 }

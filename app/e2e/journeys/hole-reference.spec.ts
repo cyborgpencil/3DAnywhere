@@ -61,7 +61,8 @@ test.describe('Part mode Hole tool reference option', () => {
         .catch(() => false);
       if (chipVisible) {
         const text = (await page.getByTestId('hole-ref-chip').textContent()) ?? '';
-        if (text.includes('Edge')) {
+        if (/edge/i.test(text)) {
+          expect(text).not.toMatch(/\d{5,}/);
           pickedEdge = true;
           break;
         }

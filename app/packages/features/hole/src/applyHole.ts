@@ -35,6 +35,7 @@ export function defaultHoleDraft(initialFace?: {
     targetBodyId: initialFace?.targetBodyId ?? null,
     faceLabel: initialFace?.faceLabel ?? '',
     facePlane: initialFace?.facePlane ?? null,
+    directFacePlane: null,
     pointsMm: [],
     holeType: HOLE_DEFAULTS.holeType,
     diameterMm: HOLE_DEFAULTS.diameterMm,
@@ -46,8 +47,13 @@ export function defaultHoleDraft(initialFace?: {
     countersinkAngleDeg: HOLE_DEFAULTS.countersinkAngleDeg,
     reference: null,
     referencePicking: false,
+    referencePickSlot: null,
     referenceOffsetMm: 10,
     referenceOffsetYMm: 0,
+    reference2: null,
+    reference2OffsetMm: 10,
+    reference2OffsetEdited: false,
+    reference2Error: null,
   };
 }
 
@@ -62,6 +68,7 @@ export function draftFromHoleFeature(
     targetBodyId: feature.targetBodyId ?? feature.face.featureId,
     faceLabel,
     facePlane,
+    directFacePlane: feature.facePlane ?? null,
     pointsMm: feature.pointsMm.map((pt) => ({ ...pt })),
     holeType: feature.holeType,
     diameterMm: feature.diameterMm,
@@ -74,18 +81,26 @@ export function draftFromHoleFeature(
     countersinkAngleDeg: feature.countersinkAngleDeg ?? HOLE_DEFAULTS.countersinkAngleDeg,
     reference: null,
     referencePicking: false,
+    referencePickSlot: null,
     referenceOffsetMm: 10,
     referenceOffsetYMm: 0,
+    reference2: null,
+    reference2OffsetMm: 10,
+    reference2OffsetEdited: false,
+    reference2Error: null,
   };
 }
 
 /** Validates a Hole draft before preview or commit. */
 export function validateHoleDraft(draft: HoleDraft): HoleValidationResult {
   if (!draft.face) {
-    return { ok: false, reason: 'Click a planar face to place a hole.' };
+    return { ok: false, reason: 'Hover and click any face to place a hole.' };
   }
   if (draft.pointsMm.length === 0) {
     return { ok: false, reason: 'Click a point on the face to place a hole.' };
+  }
+  if (draft.reference2Error) {
+    return { ok: false, reason: draft.reference2Error };
   }
   if (!Number.isFinite(draft.diameterMm) || draft.diameterMm <= 0) {
     return { ok: false, reason: 'Diameter must be greater than 0.' };
@@ -141,6 +156,7 @@ export function buildHoleFeature(draft: HoleDraft, id: NodeId, name: string): Ho
     kind: 'hole' as const,
     face: { ...draft.face },
     ...(draft.targetBodyId ? { targetBodyId: draft.targetBodyId } : {}),
+    ...(draft.directFacePlane ? { facePlane: draft.directFacePlane } : {}),
     pointsMm: copyPoints(draft.pointsMm),
     holeType: draft.holeType,
     diameterMm: draft.diameterMm,
@@ -170,6 +186,7 @@ export function buildHoleUpdatePatch(draft: HoleDraft): Partial<Omit<HoleFeature
   return {
     ...(draft.face ? { face: { ...draft.face } } : {}),
     ...(draft.targetBodyId ? { targetBodyId: draft.targetBodyId } : {}),
+    ...(draft.directFacePlane ? { facePlane: draft.directFacePlane } : { facePlane: undefined }),
     pointsMm: copyPoints(draft.pointsMm),
     holeType: draft.holeType,
     diameterMm: draft.diameterMm,

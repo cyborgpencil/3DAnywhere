@@ -1,4 +1,14 @@
-import type { HoleFeature, NodeId, Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
+import {
+  isIdentityScale,
+  isZeroVec3Deg,
+  rotateVec3EulerDeg,
+  transformPointTransform,
+  type HoleFeature,
+  type NodeId,
+  type Vec2Mm,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import { KernelError } from '../api/types';
 import type {
   BoundingBoxMm,
@@ -6,6 +16,7 @@ import type {
   KernelShapeSummary,
   KernelTaggedFace,
 } from '../protocol/types';
+import { computeFaceXAxis } from './faceTagging';
 
 function normalizeVec(v: Vec3): Vec3 {
   const len = Math.hypot(v.x, v.y, v.z);
@@ -27,6 +38,27 @@ export type HoleWorldFrame = {
   readonly xAxis: Vec3;
   readonly yAxis: Vec3;
 };
+
+/** Returns an orthonormal right-handed face plane matching the face normal. */
+export function orthonormalizePlane(plane: KernelFacePlane): KernelFacePlane {
+  const normal = normalizeVec(plane.normal);
+  const dotNX = plane.xAxis.x * normal.x + plane.xAxis.y * normal.y + plane.xAxis.z * normal.z;
+  const projX = {
+    x: plane.xAxis.x - normal.x * dotNX,
+    y: plane.xAxis.y - normal.y * dotNX,
+    z: plane.xAxis.z - normal.z * dotNX,
+  };
+  const xLen = Math.hypot(projX.x, projX.y, projX.z);
+  const xAxis =
+    xLen > 1e-6
+      ? { x: projX.x / xLen, y: projX.y / xLen, z: projX.z / xLen }
+      : computeFaceXAxis(normal);
+  return {
+    originMm: plane.originMm,
+    normal,
+    xAxis,
+  };
+}
 
 /** Validates all numeric/geometric parameters of a HoleFeature before kernel replay. */
 export function validateHoleFeature(feature: HoleFeature): void {
@@ -84,15 +116,6 @@ export function resolveHoleFaceAndTarget(
   readonly targetIndex: number;
   readonly target: KernelShapeSummary;
 } {
-  const tagged = featureFaces.get(feature.face.featureId);
-  const faceMatch = tagged?.find((f) => f.role === feature.face.role);
-  if (!faceMatch) {
-    throw new KernelError(
-      'not-found',
-      `Hole face reference no longer resolves (${feature.face.role}).`,
-      feature.id,
-    );
-  }
   const preferredId = feature.targetBodyId ?? feature.face.featureId;
   let targetIndex = built.findIndex(
     (s) => s.featureId === preferredId || s.handleId === preferredId,
@@ -107,20 +130,47 @@ export function resolveHoleFaceAndTarget(
   if (!target) {
     throw new KernelError('not-found', 'Hole target body is no longer available.', feature.id);
   }
-  return { facePlane: faceMatch.plane, targetIndex, target };
+
+  // Prefer the live post-transform face plane directly from the target solid (handles rotated/moved/scaled bodies).
+  const liveFace = target.faces?.find(
+    (f) =>
+      f.planar &&
+      f.plane !== undefined &&
+      f.role === feature.face.role &&
+      (f.sourceFeatureId === feature.face.featureId || target.featureId === feature.face.featureId),
+  );
+  if (liveFace?.plane) {
+    return { facePlane: orthonormalizePlane(liveFace.plane), targetIndex, target };
+  }
+
+  const tagged = featureFaces.get(feature.face.featureId);
+  const faceMatch = tagged?.find((f) => f.role === feature.face.role);
+  if (faceMatch) {
+    return { facePlane: orthonormalizePlane(faceMatch.plane), targetIndex, target };
+  }
+
+  if (feature.facePlane) {
+    return { facePlane: orthonormalizePlane(feature.facePlane), targetIndex, target };
+  }
+
+  throw new KernelError(
+    'not-found',
+    `Hole face reference no longer resolves (${feature.face.role}).`,
+    feature.id,
+  );
 }
 
 /** Maps a 2D face-plane point (mm) to world entry point and oriented basis vectors. */
 export function holePointWorld(plane: KernelFacePlane, pt: Vec2Mm): HoleWorldFrame {
-  const normal = normalizeVec(plane.normal);
-  const xAxis = normalizeVec(plane.xAxis);
+  const ortho = orthonormalizePlane(plane);
+  const { normal, xAxis } = ortho;
   const yAxis = normalizeVec(crossVec(normal, xAxis));
   const inward = { x: -normal.x, y: -normal.y, z: -normal.z };
   return {
     entryMm: {
-      x: plane.originMm.x + xAxis.x * pt.x + yAxis.x * pt.y,
-      y: plane.originMm.y + xAxis.y * pt.x + yAxis.y * pt.y,
-      z: plane.originMm.z + xAxis.z * pt.x + yAxis.z * pt.y,
+      x: ortho.originMm.x + xAxis.x * pt.x + yAxis.x * pt.y,
+      y: ortho.originMm.y + xAxis.y * pt.x + yAxis.y * pt.y,
+      z: ortho.originMm.z + xAxis.z * pt.x + yAxis.z * pt.y,
     },
     normal,
     inward,
@@ -157,13 +207,19 @@ export function recordFeatureLineage(
   lineage.set(featureId, set);
 }
 
-/** Shifts cached tagged face origins after a solid Move so downstream Holes stay aligned. */
+/** Shifts/rotates/scales cached tagged face planes after a solid Move so downstream Holes stay aligned. */
 export function shiftFeatureFacesForMove(
   featureFaces: Map<NodeId, readonly KernelTaggedFace[]>,
   lineage: ReadonlyMap<NodeId, ReadonlySet<NodeId>>,
   movedFeatureId: NodeId,
   deltaMm: Vec3Mm,
+  pivotMm?: Vec3Mm,
+  rotDeg?: Vec3,
+  scaleFactor?: Vec3,
 ): void {
+  const hasRot = rotDeg !== undefined && !isZeroVec3Deg(rotDeg);
+  const hasScale = scaleFactor !== undefined && !isIdentityScale(scaleFactor);
+  const canTransformPivot = pivotMm !== undefined && (hasRot || hasScale);
   const affected = lineage.get(movedFeatureId);
   const ids = new Set<NodeId>([movedFeatureId, ...(affected ? [...affected] : [])]);
   for (const id of ids) {
@@ -171,17 +227,25 @@ export function shiftFeatureFacesForMove(
     if (!faces) continue;
     featureFaces.set(
       id,
-      faces.map((f) => ({
-        ...f,
-        plane: {
-          ...f.plane,
-          originMm: {
-            x: f.plane.originMm.x + deltaMm.x,
-            y: f.plane.originMm.y + deltaMm.y,
-            z: f.plane.originMm.z + deltaMm.z,
-          },
-        },
-      })),
+      faces.map((f) => {
+        const nextOrigin = canTransformPivot
+          ? transformPointTransform(f.plane.originMm, pivotMm, deltaMm, rotDeg, scaleFactor)
+          : {
+              x: f.plane.originMm.x + deltaMm.x,
+              y: f.plane.originMm.y + deltaMm.y,
+              z: f.plane.originMm.z + deltaMm.z,
+            };
+        const nextNormal = hasRot ? rotateVec3EulerDeg(f.plane.normal, rotDeg) : f.plane.normal;
+        const nextXAxis = hasRot ? rotateVec3EulerDeg(f.plane.xAxis, rotDeg) : f.plane.xAxis;
+        return {
+          ...f,
+          plane: orthonormalizePlane({
+            originMm: nextOrigin,
+            normal: nextNormal,
+            xAxis: nextXAxis,
+          }),
+        };
+      }),
     );
   }
 }

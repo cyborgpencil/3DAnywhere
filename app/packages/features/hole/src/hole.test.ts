@@ -27,7 +27,7 @@ describe('Hole feature module', () => {
     const empty = defaultHoleDraft();
     expect(validateHoleDraft(empty)).toEqual({
       ok: false,
-      reason: 'Click a planar face to place a hole.',
+      reason: 'Hover and click any face to place a hole.',
     });
 
     const onTop = defaultHoleDraft({

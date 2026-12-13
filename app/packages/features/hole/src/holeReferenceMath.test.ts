@@ -5,10 +5,17 @@ import {
   computePointFromHoleReference,
   computeReferenceMeasureSegment,
   computeSensibleHoleOffsetMm,
+  flipHoleReferenceSide,
+  formatFriendlyEdgeName,
+  formatFriendlyFaceName,
+  formatFriendlyVertexName,
   holeSpacingWarning,
   inferEdgeNormalSign,
+  solveTwoHoleReferences2D,
 } from './holeReferenceMath';
-import type { HoleDraft, HoleReferenceSpec } from './types';
+import { buildHoleGhostMeshes } from './holeGhostMesh';
+import { layoutHoleCallouts } from './holeCalloutLayout';
+import type { HoleDraft, HoleFacePlane, HoleReferenceSpec } from './types';
 
 function edgeRef(
   start: { readonly x: number; readonly y: number },
@@ -178,5 +185,125 @@ describe('holeReferenceMath', () => {
     const seg = computeReferenceMeasureSegment(faceRef, pt);
     expect(seg.from2d).toEqual({ x: 0, y: 20 });
     expect(seg.distanceMm).toBe(12.8);
+  });
+
+  it('flips reference side and solves 2-reference intersections without parallel collapse', () => {
+    const frontEdge = edgeRef({ x: -20, y: -15 }, { x: 20, y: -15 }, 1);
+    const flipped = flipHoleReferenceSide(frontEdge);
+    expect(flipped.normalSign).toBe(-1);
+    expect(computePointFromHoleReference(flipped, 10, 0, { x: 0, y: 0 })).toEqual({
+      x: 0,
+      y: -25,
+    });
+
+    const leftEdge = edgeRef({ x: -20, y: -15 }, { x: -20, y: 15 }, -1);
+    const solved = solveTwoHoleReferences2D(frontEdge, 10, leftEdge, 12, { x: 0, y: 0 });
+    expect(solved).toEqual({ ok: true, point: { x: -8, y: -5 } });
+
+    const backParallel = edgeRef({ x: -20, y: 15 }, { x: 20, y: 15 }, -1);
+    const parErr = solveTwoHoleReferences2D(frontEdge, 10, backParallel, 10, { x: 0, y: 0 });
+    expect(parErr.ok).toBe(false);
+
+    const holeCenter: HoleReferenceSpec = {
+      kind: 'hole-center',
+      id: 'hc-1',
+      label: 'Hole 1 center',
+      anchorWorldMm: { x: 0, y: 0, z: 10 },
+      anchor2dMm: { x: 0, y: 0 },
+    };
+    const radialPt = computePointFromHoleReference(holeCenter, 10, 0, { x: 6, y: 8 });
+    expect(radialPt).toEqual({ x: 6, y: 8 });
+
+    const mixedSolved = solveTwoHoleReferences2D(frontEdge, 5, holeCenter, 10, { x: 5, y: -10 });
+    expect(mixedSolved.ok).toBe(true);
+    if (mixedSolved.ok) {
+      expect(mixedSolved.point.y).toBeCloseTo(-10, 3);
+      expect(mixedSolved.point.x).toBeCloseTo(0, 3);
+    }
+  });
+
+  it('produces friendly edge, face, and vertex labels with zero raw numeric hash IDs', () => {
+    const topPlane: HoleFacePlane = {
+      originMm: { x: 0, y: 0, z: 10 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+    };
+    const front = formatFriendlyEdgeName(
+      { x: -20, y: -15, z: 10 },
+      { x: 20, y: -15, z: 10 },
+      topPlane,
+    );
+    const left = formatFriendlyEdgeName(
+      { x: -20, y: -15, z: 10 },
+      { x: -20, y: 15, z: 10 },
+      topPlane,
+    );
+    const angledFace = formatFriendlyFaceName({ x: 0.447, y: 0, z: 0.894 });
+    const corner = formatFriendlyVertexName({ x: -20, y: -15, z: 10 }, topPlane);
+
+    expect(front).toBe('Front edge');
+    expect(left).toBe('Left edge');
+    expect(angledFace).toBe('Angled face');
+    expect(corner).toBe('Front-left vertex');
+    expect(front).not.toMatch(/\d{4,}/);
+  });
+
+  it('builds oriented procedural 3D cyan ghost cylinders on hover & angled planes and separates overlapping badges', () => {
+    const angle = Math.PI / 4;
+    const plane: HoleFacePlane = {
+      originMm: { x: 10, y: 20, z: 15 },
+      normal: { x: 0, y: Math.sin(angle), z: Math.cos(angle) },
+      xAxis: { x: 1, y: 0, z: 0 },
+    };
+    const baseDraft: HoleDraft = {
+      face: null,
+      targetBodyId: null,
+      faceLabel: 'Angled face',
+      facePlane: null,
+      pointsMm: [],
+      holeType: 'counterbore',
+      diameterMm: 6,
+      depthMode: 'distance',
+      distanceDepthMm: 10,
+      counterboreDiameterMm: 10,
+      counterboreDepthMm: 3,
+      countersinkDiameterMm: 10,
+      countersinkAngleDeg: 90,
+      holeCount: 2,
+      holeSpacingMm: 12,
+    };
+    const hoverMeshes = buildHoleGhostMeshes(baseDraft, undefined, {
+      pt2dMm: { x: 0, y: 0 },
+      plane,
+    });
+    // 2 holes * (bore + counterbore) = 4 cylinder meshes
+    expect(hoverMeshes).toHaveLength(4);
+    expect(hoverMeshes[0]?.triangleCount).toBeGreaterThan(20);
+
+    const layout = layoutHoleCallouts(
+      [
+        { id: 'ref1', x: 500, y: 200, width: 96, height: 26 },
+        { id: 'ref2', x: 505, y: 202, width: 96, height: 26 },
+        { id: 'spacing', x: 502, y: 204, width: 96, height: 26 },
+      ],
+      { width: 1280, height: 720 },
+    );
+    const r1 = layout['ref1'];
+    const r2 = layout['ref2'];
+    const sp = layout['spacing'];
+    if (!r1 || !r2 || !sp) throw new Error('Expected callout layout entries');
+    const pairs = [
+      [r1, r2],
+      [r1, sp],
+      [r2, sp],
+    ];
+    for (const pair of pairs) {
+      const a = pair[0];
+      const b = pair[1];
+      if (!a || !b) continue;
+      const overlapX = Math.min(a.left + 96, b.left + 96) - Math.max(a.left, b.left);
+      const overlapY = Math.min(a.top + 26, b.top + 26) - Math.max(a.top, b.top);
+      expect(overlapX <= 0 || overlapY <= 0).toBe(true);
+    }
   });
 });

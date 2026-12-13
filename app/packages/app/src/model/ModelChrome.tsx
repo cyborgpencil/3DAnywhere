@@ -437,10 +437,13 @@ export function ModelSelectChrome(props: ModelSelectChromeProps): ReactElement |
           viewport={props.viewport}
           displayUnit={props.displayUnit ?? 'mm'}
           displayPrecision={props.displayPrecision ?? 0.01}
+          ghostCount={hole.meshes?.length}
+          onDragPoint={hole.onDragPoint}
         />
         <LazyModelSelectLayer
           enabled
           multi={false}
+          isTouch={props.isTouch}
           onHover={hole.onCanvasHover}
           onHoverEnd={hole.onCanvasHoverEnd}
           onTap={(point) => {

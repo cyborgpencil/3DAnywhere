@@ -6,7 +6,7 @@ export type HoleFacePlane = {
   readonly xAxis: Vec3;
 };
 
-export type HoleReferenceKind = 'edge' | 'face' | 'node' | 'object' | 'outliner';
+export type HoleReferenceKind = 'edge' | 'face' | 'node' | 'hole-center' | 'object' | 'outliner';
 
 export type HoleReferenceSpec = {
   readonly kind: HoleReferenceKind;
@@ -24,6 +24,8 @@ export type HoleDraft = {
   readonly targetBodyId: NodeId | null;
   readonly faceLabel: string;
   readonly facePlane: HoleFacePlane | null;
+  /** Saved on HoleFeature when placing on curved or untagged faces. */
+  readonly directFacePlane?: HoleFacePlane | null | undefined;
   readonly pointsMm: readonly Vec2Mm[];
   readonly holeType: HoleType;
   readonly diameterMm: number;
@@ -35,9 +37,14 @@ export type HoleDraft = {
   readonly countersinkAngleDeg: number;
   readonly reference?: HoleReferenceSpec | null | undefined;
   readonly referencePicking?: boolean | undefined;
+  readonly referencePickSlot?: 1 | 2 | null | undefined;
   readonly referenceOffsetMm?: number | undefined;
   readonly referenceOffsetYMm?: number | undefined;
   readonly referenceOffsetEdited?: boolean | undefined;
+  readonly reference2?: HoleReferenceSpec | null | undefined;
+  readonly reference2OffsetMm?: number | undefined;
+  readonly reference2OffsetEdited?: boolean | undefined;
+  readonly reference2Error?: string | null | undefined;
   readonly holeCount?: number | undefined;
   readonly holeSpacingMm?: number | undefined;
   readonly spacingDirection2d?: Vec2Mm | undefined;
@@ -57,7 +64,8 @@ export type HoleFieldKey =
   | 'hole-pt-x'
   | 'hole-pt-y'
   | 'hole-ref-offset'
-  | 'hole-ref-offset-y';
+  | 'hole-ref-offset-y'
+  | 'hole-ref2-offset';
 
 export type HoleValidationResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: string };

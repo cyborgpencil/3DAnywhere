@@ -7,6 +7,7 @@ import type {
   BoundingBoxMm,
   ExtrudeRequest,
   ExtrudeResult,
+  FeatureRebuildReport,
   KernelHandleId,
   KernelShapeSummary,
   RebuildResult,
@@ -152,4 +153,42 @@ export function runBoolean(session: SolidSession, request: BooleanRequest): Bool
     throw new KernelError('volume-check-failed', check.reason, request.featureId);
   }
   return { shape: summary, volumeBeforeMm3, volumeAfterMm3: summary.volumeMm3 };
+}
+
+export function rollbackRebuildResult(session: SolidSession, error: KernelError): RebuildResult {
+  const lastGood = session.lastGoodRebuild.get();
+  const failedReport: FeatureRebuildReport | null =
+    error.featureId !== undefined
+      ? {
+          featureId: error.featureId,
+          status: 'failed',
+          skipped: false,
+          cached: false,
+          handleId: null,
+          volumeMm3: null,
+          message: error.message,
+        }
+      : null;
+  if (lastGood === null) {
+    return {
+      status: 'rolled-back',
+      shapes: [],
+      featureReports: failedReport ? [failedReport] : [],
+      rolledBackToLastGood: false,
+      error: error.toPayload(),
+    };
+  }
+  const featureReports = failedReport
+    ? [
+        ...lastGood.featureReports.filter((r) => r.featureId !== failedReport.featureId),
+        failedReport,
+      ]
+    : lastGood.featureReports;
+  return {
+    ...lastGood,
+    status: 'rolled-back',
+    featureReports,
+    rolledBackToLastGood: true,
+    error: error.toPayload(),
+  };
 }

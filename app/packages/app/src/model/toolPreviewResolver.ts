@@ -36,6 +36,7 @@ export type PartToolSessionsPreviewInput = {
     readonly draft: object | null;
     readonly editingFeatureId: NodeId | null;
     readonly toolPreviewTone: ToolPreviewTone | null;
+    readonly meshes?: readonly ToolPreviewMeshSource[] | undefined;
   };
   readonly split: {
     readonly open: boolean;
@@ -134,6 +135,7 @@ export function activeToolPreviewFromPartSessions(
       open: sessions.hole.draft !== null,
       editingFeatureId: sessions.hole.editingFeatureId,
       tone: sessions.hole.toolPreviewTone,
+      meshes: sessions.hole.meshes,
     },
     {
       open: sessions.split.open,

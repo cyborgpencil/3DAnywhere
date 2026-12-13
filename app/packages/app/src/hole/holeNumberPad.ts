@@ -16,6 +16,7 @@ const HOLE_FIELD_KEYS: readonly HoleFieldKey[] = [
   'hole-pt-y',
   'hole-ref-offset',
   'hole-ref-offset-y',
+  'hole-ref2-offset',
 ];
 
 export function isHoleFieldKey(key: string): key is HoleFieldKey {
@@ -48,8 +49,17 @@ function visibleHoleFieldKeys(
     keys.push('hole-spacing');
   }
   keys.push('hole-ref-offset');
-  if (draft.reference && draft.reference.kind !== 'edge' && draft.reference.kind !== 'face') {
+  if (
+    draft.reference &&
+    !draft.reference2 &&
+    draft.reference.kind !== 'edge' &&
+    draft.reference.kind !== 'face' &&
+    draft.reference.kind !== 'hole-center'
+  ) {
     keys.push('hole-ref-offset-y');
+  }
+  if (draft.reference && draft.reference2) {
+    keys.push('hole-ref2-offset');
   }
   if (selectedPointIndex !== null && draft.pointsMm[selectedPointIndex]) {
     keys.push('hole-pt-x', 'hole-pt-y');
@@ -75,6 +85,39 @@ function pointHoleSpec(
   };
 }
 
+function holeOffsetSpec(
+  key: 'hole-ref-offset' | 'hole-ref-offset-y' | 'hole-ref2-offset',
+  draft: HoleDraft,
+  units: UnitSettings,
+): NumberPadFieldSpec | null {
+  const isY = key === 'hole-ref-offset-y';
+  const isRef2 = key === 'hole-ref2-offset';
+  if (isY && !draft.reference) return null;
+  if (isRef2 && !draft.reference2) return null;
+  const mm = isRef2
+    ? (draft.reference2OffsetMm ?? 12)
+    : isY
+      ? (draft.referenceOffsetYMm ?? 0)
+      : (draft.referenceOffsetMm ?? 12);
+  return {
+    key,
+    label: isRef2
+      ? '2nd Offset'
+      : isY
+        ? 'Offset Y'
+        : draft.reference?.kind === 'edge' ||
+            draft.reference?.kind === 'face' ||
+            !draft.reference ||
+            !draft.reference2
+          ? 'Offset'
+          : 'Offset X',
+    unit: units.displayUnit,
+    precision: units.precision,
+    allowNegative: true,
+    initialValue: mmToDisplay(mm, units.displayUnit),
+  };
+}
+
 function holeSpecForKey(
   key: string,
   draft: HoleDraft,
@@ -83,6 +126,9 @@ function holeSpecForKey(
 ): NumberPadFieldSpec | null {
   if (key === 'hole-pt-x' || key === 'hole-pt-y') {
     return pointHoleSpec(key, draft, selectedPointIndex, units);
+  }
+  if (key === 'hole-ref-offset' || key === 'hole-ref-offset-y' || key === 'hole-ref2-offset') {
+    return holeOffsetSpec(key, draft, units);
   }
   if (key === 'hole-count') {
     return {
@@ -94,23 +140,6 @@ function holeSpecForKey(
       min: 1,
       max: 20,
       initialValue: draft.holeCount ?? Math.max(1, draft.pointsMm.length),
-    };
-  }
-  if (key === 'hole-ref-offset' || key === 'hole-ref-offset-y') {
-    const isY = key === 'hole-ref-offset-y';
-    if (isY && !draft.reference) return null;
-    const mm = isY ? (draft.referenceOffsetYMm ?? 0) : (draft.referenceOffsetMm ?? 12);
-    return {
-      key,
-      label: isY
-        ? 'Offset Y'
-        : draft.reference?.kind === 'edge' || draft.reference?.kind === 'face' || !draft.reference
-          ? 'Offset'
-          : 'Offset X',
-      unit: units.displayUnit,
-      precision: units.precision,
-      allowNegative: true,
-      initialValue: mmToDisplay(mm, units.displayUnit),
     };
   }
   const minPos = mmToDisplay(0.01, units.displayUnit);
@@ -163,6 +192,7 @@ export function createHoleNumberPadBridge(deps: {
   readonly updateHoleCount?: ((count: number) => void) | undefined;
   readonly updateHoleSpacing?: ((spacingMm: number) => void) | undefined;
   readonly updateReferenceOffset?: ((offsetMm: number, offsetYMm?: number) => void) | undefined;
+  readonly updateReference2Offset?: ((offsetMm: number) => void) | undefined;
 }): CustomNumberPadBridge {
   return {
     isActive: deps.isOpen,
@@ -197,6 +227,8 @@ export function createHoleNumberPadBridge(deps: {
       } else if (key === 'hole-ref-offset-y') {
         const currentOffset = deps.getDraft()?.referenceOffsetMm ?? 10;
         deps.updateReferenceOffset?.(currentOffset, mm);
+      } else if (key === 'hole-ref2-offset') {
+        deps.updateReference2Offset?.(mm);
       }
     },
   };

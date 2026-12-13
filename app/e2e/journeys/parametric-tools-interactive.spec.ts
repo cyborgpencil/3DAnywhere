@@ -53,7 +53,7 @@ async function pickEdgeOnTopFace(
       .catch(() => false);
     if (chipVisible) {
       const text = (await page.getByTestId('hole-ref-chip').textContent()) ?? '';
-      if (text.includes('Edge')) {
+      if (/edge/i.test(text)) {
         pickedEdge = true;
         break;
       }
@@ -241,7 +241,7 @@ test.describe('Parametric tools interactive ghost preview, tooltips, and Hole sp
 
     // Pick an edge reference on canvas -> chip + highlight + offset callout badge
     await pickEdgeOnTopFace(page, topDesktopPx);
-    await expect(page.getByTestId('hole-ref-chip')).toContainText('Edge');
+    await expect(page.getByTestId('hole-ref-chip')).toContainText(/edge/i);
     await expect(page.getByTestId('hole-ref-highlight')).toBeVisible();
     await expect(page.getByTestId('hole-ref-offset-badge')).toBeVisible();
     await saveShot(page, 'app-02-desktop-hole-spacing-ref.png');

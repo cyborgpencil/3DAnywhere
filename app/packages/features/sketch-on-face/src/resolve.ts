@@ -123,6 +123,20 @@ export function collectHistoryTaggedFaces(
       : null;
 
   const out: TaggedFaceRecord[] = [];
+  const seenKeys = new Set<string>();
+  const liveShape =
+    targetFeatureId != null
+      ? built.shapes?.find((s) => s.featureId === targetFeatureId)
+      : undefined;
+  for (const face of liveShape?.faces ?? []) {
+    if (!face.planar || !face.plane || !face.role) continue;
+    const fid = face.sourceFeatureId ?? targetFeatureId;
+    if (!fid) continue;
+    const key = `${fid}|${face.role}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    out.push({ featureId: fid, role: face.role, plane: face.plane });
+  }
   for (let i = 0; i <= limit; i += 1) {
     const f = active[i];
     if (!f || f.suppressed || f.kind === 'move' || f.kind === 'fillet') continue;
@@ -131,6 +145,9 @@ export function collectHistoryTaggedFaces(
     if (!report || report.skipped || !report.taggedFaces) continue;
     const delta = solidMoveDeltaForFeature(active, f.id);
     for (const face of report.taggedFaces) {
+      const key = `${f.id}|${face.role}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
       out.push({
         featureId: f.id,
         role: face.role,
@@ -211,6 +228,18 @@ export function resolveFacePlaneStatus(
       reason: 'missing-role',
       message: `Sketch plane missing · face role no longer exists on ${loc.feature.name}`,
     };
+  }
+  const liveFace = built.shapes
+    ?.flatMap((s) => s.faces ?? [])
+    .find(
+      (f) =>
+        f.planar &&
+        f.plane !== undefined &&
+        f.role === source.role &&
+        f.sourceFeatureId === source.featureId,
+    );
+  if (liveFace?.plane) {
+    return { ok: true, plane: liveFace.plane };
   }
   const delta = solidMoveDeltaForFeature(loc.activeFeatures, source.featureId);
   return { ok: true, plane: translateFacePlane(match.plane, delta) };

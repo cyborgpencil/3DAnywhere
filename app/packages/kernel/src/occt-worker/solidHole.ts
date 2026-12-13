@@ -16,7 +16,7 @@ import {
   resolveHoleFaceAndTarget,
   validateHoleFeature,
 } from '../rebuild/holeHelpers';
-import { carryRolesAfterMove } from './solidFaceTags';
+import { carryRolesAfterMove, inspectShapeEdges } from './solidFaceTags';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 const OVER_CUT_MM = 0.25;
@@ -185,9 +185,11 @@ export function applySolidHole(
     );
   }
 
+  const carriedFaces = carryRolesAfterMove(holedShape, target.faces, { x: 0, y: 0, z: 0 });
   const summary: KernelShapeSummary = {
     ...rawSummary,
-    faces: carryRolesAfterMove(holedShape, target.faces, { x: 0, y: 0, z: 0 }),
+    faces: carriedFaces,
+    edges: inspectShapeEdges(holedShape, carriedFaces, target.featureId),
   };
   session.summaries.set(summary.handleId, summary);
   return { shape: summary, targetIndex };

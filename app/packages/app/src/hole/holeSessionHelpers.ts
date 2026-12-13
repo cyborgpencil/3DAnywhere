@@ -4,61 +4,31 @@ import {
   type Feature,
   type HoleFeature,
   type NodeId,
-  type ProjectDocument,
-  type Vec2Mm,
-  type Vec3Mm,
 } from '@3da/core';
 import type { ToolPreviewTone } from '@3da/render';
-import {
-  applyHoleSpacingPattern,
-  type HoleDraft,
-  type HoleFacePlane,
-} from '../../../features/hole/src/index';
-import {
-  collectHistoryTaggedFaces,
-  formatFaceRoleLabel,
-  matchPickedFace,
-} from '../../../features/sketch-on-face/src/index';
-import { pickFacePointAt } from '../model/pickFaceAdapter';
+import { applyHoleSpacingPattern, type HoleDraft } from '../../../features/hole/src/index';
 import type { AppRuntime } from '../runtime';
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 import type { HoleHoverState } from './HoleCanvasOverlay';
 import { estimateFaceSpan2DMm } from './holeFaceReferencePick';
+import { findFeatureName, resolvePickedHoleFace, worldToFace2D } from './holeFaceResolve';
 import type { getLoadedHoleFeature } from './holeFeatureLoader';
 import { pickCanvasHoleReference } from './holeReferencePick';
 import type { HoleSessionDeps } from './useHoleSession';
 
 export { createInitialHoleDraft, draftFromExistingHole } from './holeDraftInit';
-
-function roundCoordMm(value: number): number {
-  return Math.round(value * 1000) / 1000;
-}
-
-export function worldToFace2D(plane: HoleFacePlane, worldMm: Vec3Mm): Vec2Mm {
-  const nLen = Math.hypot(plane.normal.x, plane.normal.y, plane.normal.z) || 1;
-  const nx = plane.normal.x / nLen;
-  const ny = plane.normal.y / nLen;
-  const nz = plane.normal.z / nLen;
-  const xLen = Math.hypot(plane.xAxis.x, plane.xAxis.y, plane.xAxis.z) || 1;
-  const xx = plane.xAxis.x / xLen;
-  const xy = plane.xAxis.y / xLen;
-  const xz = plane.xAxis.z / xLen;
-  const yx = ny * xz - nz * xy;
-  const yy = nz * xx - nx * xz;
-  const yz = nx * xy - ny * xx;
-  const dx = worldMm.x - plane.originMm.x;
-  const dy = worldMm.y - plane.originMm.y;
-  const dz = worldMm.z - plane.originMm.z;
-  return {
-    x: roundCoordMm(dx * xx + dy * xy + dz * xz),
-    y: roundCoordMm(dx * yx + dy * yy + dz * yz),
-  };
-}
+export {
+  findFeatureName,
+  findSolidBboxForBody,
+  projectPointerOntoHolePlane,
+  worldToFace2D,
+} from './holeFaceResolve';
 
 export function holeValidationError(draft: HoleDraft | null): string | undefined {
   if (!draft) return 'Hole is not open.';
-  if (!draft.face) return 'Click a planar face to place a hole.';
+  if (!draft.face) return 'Hover and click any face to place a hole.';
   if (draft.pointsMm.length === 0) return 'Click a point on the face to place a hole.';
+  if (draft.reference2Error) return draft.reference2Error;
   if (!Number.isFinite(draft.diameterMm) || draft.diameterMm <= 0) {
     return 'Diameter must be greater than 0.';
   }
@@ -111,6 +81,7 @@ export function buildPreviewHoleFeature(draft: HoleDraft): HoleFeature {
     kind: 'hole',
     face: draft.face as FacePlaneSource,
     ...(draft.targetBodyId ? { targetBodyId: draft.targetBodyId } : {}),
+    ...(draft.directFacePlane ? { facePlane: draft.directFacePlane } : {}),
     pointsMm: draft.pointsMm.map((pt) => ({ ...pt })),
     holeType: draft.holeType,
     diameterMm: draft.diameterMm,
@@ -176,46 +147,6 @@ export function holeDraftMatchesFeature(draft: HoleDraft, feature: Feature | und
   return holeSignature(stored) === holeSignature(next);
 }
 
-export function findFeatureName(doc: ProjectDocument, featureId: NodeId): string | undefined {
-  for (const node of Object.values(doc.nodes)) {
-    if (node.kind !== 'component') continue;
-    const found = node.features.find((f) => f.id === featureId);
-    if (found) return found.name;
-  }
-  return undefined;
-}
-
-function resolvePickedHoleFace(
-  deps: HoleSessionDeps,
-  worldView: WorldViewModule,
-  pointPx: { readonly x: number; readonly y: number },
-) {
-  const hit = pickFacePointAt(worldView, {
-    camera: deps.camera,
-    viewport: deps.viewport,
-    point: pointPx,
-    solids: deps.solids,
-  });
-  if (!hit || hit.ref.faceId === undefined) return null;
-  const solid = deps.meshes.find((s) => s.handleId === hit.ref.handleId);
-  const group = solid?.mesh.faceGroups?.find((g) => g.faceId === hit.ref.faceId);
-  if (!solid || !group || group.planar !== true || !group.plane) {
-    return { status: 'untagged' as const };
-  }
-  const history = collectHistoryTaggedFaces(deps.doc, deps.lastRebuild, solid.featureId);
-  const match = matchPickedFace(group.plane, history);
-  if (!match) return { status: 'untagged' as const };
-  const featureName = findFeatureName(deps.doc, match.featureId) ?? 'Feature';
-  return {
-    status: 'ok' as const,
-    face: { kind: 'face' as const, featureId: match.featureId, role: match.role },
-    targetBodyId: solid.featureId ?? match.featureId,
-    faceLabel: formatFaceRoleLabel(match.role, featureName, match.plane),
-    plane: match.plane,
-    pointMm: hit.pointMm,
-  };
-}
-
 function isSameHoleFace(a: FacePlaneSource, b: FacePlaneSource): boolean {
   return a.featureId === b.featureId && a.role === b.role;
 }
@@ -238,9 +169,10 @@ export function handleHoleCanvasClick(
         pointPx,
         current,
         selectedPointIndex,
+        current.referencePickSlot ?? 1,
       );
       if (!pickedRef) {
-        deps.showToast('Click an edge, node, body, or Outliner item as reference', 'warn');
+        deps.showToast('Click an edge, hole center, vertex, face, or body as reference', 'warn');
         return;
       }
       setSelectedPointIndex(pickedRef.nextSelectedPointIndex);
@@ -249,37 +181,44 @@ export function handleHoleCanvasClick(
     }
     const picked = resolvePickedHoleFace(deps, worldView, pointPx);
     if (!picked) {
-      deps.showToast('Click a planar face to place a hole', 'warn');
+      deps.showToast('Click any face on a body to place a hole', 'warn');
       return;
     }
-    if (picked.status === 'untagged') {
-      deps.showToast('Face has no stable reference yet', 'warn');
-      return;
-    }
-    if (current.pointsMm.length > 0 && current.face && !isSameHoleFace(current.face, picked.face)) {
-      deps.showToast('All holes in one feature must be on the same planar face', 'warn');
+    const sameFace = current.face !== null && isSameHoleFace(current.face, picked.face);
+    const allowFaceSwitch =
+      current.pointsMm.length <= 1 && !current.reference && !current.reference2;
+    if (current.pointsMm.length > 0 && current.face && !sameFace && !allowFaceSwitch) {
+      deps.showToast('All holes in one feature must be on the same face', 'warn');
       return;
     }
     const clickedPt = worldToFace2D(picked.plane, picked.pointMm);
     const faceSpanMm =
-      current.faceSpanMm ?? estimateFaceSpan2DMm(deps.meshes, picked.targetBodyId, picked.plane);
+      (sameFace ? current.faceSpanMm : undefined) ??
+      estimateFaceSpan2DMm(deps.meshes, picked.targetBodyId, picked.plane);
     const count = current.holeCount ?? 1;
+    const replacingSingleHoleOnNewFace =
+      current.pointsMm.length > 0 && !sameFace && allowFaceSwitch;
     const nextPoints =
-      current.pointsMm.length === 0 && count >= 2
+      (current.pointsMm.length === 0 || replacingSingleHoleOnNewFace) && count >= 2
         ? applyHoleSpacingPattern(
             clickedPt,
             count,
             current.holeSpacingMm ?? 15,
             current.spacingDirection2d ?? { x: 1, y: 0 },
           )
-        : [...current.pointsMm, clickedPt];
-    setSelectedPointIndex(current.pointsMm.length === 0 ? 0 : current.pointsMm.length);
+        : replacingSingleHoleOnNewFace || current.pointsMm.length === 0
+          ? [clickedPt]
+          : [...current.pointsMm, clickedPt];
+    setSelectedPointIndex(
+      replacingSingleHoleOnNewFace || current.pointsMm.length === 0 ? 0 : current.pointsMm.length,
+    );
     commitDraftState({
       ...current,
       face: picked.face,
       targetBodyId: picked.targetBodyId,
       faceLabel: picked.faceLabel,
       facePlane: picked.plane,
+      directFacePlane: picked.directFacePlane,
       faceSpanMm,
       holeCount: nextPoints.length,
       pointsMm: nextPoints,
@@ -307,12 +246,17 @@ export function handleHoleCanvasHover(
     return;
   }
   const picked = resolvePickedHoleFace(deps, worldView, pointPx);
+  if (!picked) {
+    setHoverState(null);
+    return;
+  }
+  const allowFaceSwitch = current.pointsMm.length <= 1 && !current.reference && !current.reference2;
   const lockedMismatch =
-    picked?.status === 'ok' &&
+    !allowFaceSwitch &&
     current.pointsMm.length > 0 &&
     current.face !== null &&
     !isSameHoleFace(current.face, picked.face);
-  if (!picked || picked.status !== 'ok' || lockedMismatch) {
+  if (lockedMismatch) {
     setHoverState(null);
     return;
   }
@@ -320,6 +264,8 @@ export function handleHoleCanvasHover(
     screenPx: pointPx,
     pt2dMm: worldToFace2D(picked.plane, picked.pointMm),
     plane: picked.plane,
+    targetBboxMm: picked.targetBboxMm,
+    faceLabel: picked.faceLabel,
   });
 }
 
