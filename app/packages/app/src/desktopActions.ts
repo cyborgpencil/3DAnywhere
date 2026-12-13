@@ -15,7 +15,7 @@ import {
 } from '@3da/core';
 import { setGridShown, setSnapEnabled } from '@3da/sketch';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
-import type { CanvasContextActions, OpenMenuKind } from '@3da/ui';
+import type { CanvasContextActions, OpenMenuKind, SelectionFilterState } from '@3da/ui';
 import { pickSolidElementAt } from './model/pickFaceAdapter';
 import type { AppRuntime } from './runtime';
 import { getLoadedWorldView, loadWorldView } from './world/worldViewLoader';
@@ -55,6 +55,8 @@ export type DesktopEditContext = {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly setOpenMenu: (menu: OpenMenuKind) => void;
   readonly onConstruct: () => void;
+  /** Active Part-mode selection filters so click-hold / right-click respects Body mode. */
+  readonly selectionFilters?: SelectionFilterState | undefined;
   /** Sets the Part-mode selection-bar mode; false when the bar is not showing. */
   readonly onSelectMode?: ((mode: 'vertex' | 'edge' | 'face' | 'toggle') => boolean) | undefined;
 };
@@ -380,29 +382,39 @@ export function classifyContextTarget(
     void loadWorldView().catch(() => undefined);
     return 'canvas';
   }
+  const filters = ctx.selectionFilters ?? { body: true, face: true, edge: true };
+  const bodyOnly = filters.body && !filters.face && !filters.edge && !filters.vertex;
   const solidHit = pickSolidElementAt(worldView, {
     camera: ctx.runtime.store.getCamera(),
     viewport: ctx.runtime.getCanvasSize(),
     point: position,
     solids: ctx.solids,
-    filters: { body: true, face: true, edge: true },
+    filters,
   });
   if (!solidHit) return 'canvas';
+  const alreadyBodySelected = ctx.selectedSolids.some(
+    (item) => item.kind === 'body' && item.handleId === solidHit.handleId,
+  );
+  if (alreadyBodySelected) return 'selection';
   const already = ctx.selectedSolids.some(
     (item) =>
       item.handleId === solidHit.handleId &&
       item.kind === solidHit.kind &&
       item.faceId === solidHit.faceId &&
-      item.edgeId === solidHit.edgeId,
+      item.edgeId === solidHit.edgeId &&
+      item.vertexId === solidHit.vertexId,
   );
   if (!already) {
     ctx.setSelectedSolids([
-      {
-        kind: solidHit.kind,
-        handleId: solidHit.handleId,
-        faceId: solidHit.faceId,
-        edgeId: solidHit.edgeId,
-      },
+      bodyOnly || solidHit.kind === 'body'
+        ? { kind: 'body', handleId: solidHit.handleId }
+        : {
+            kind: solidHit.kind,
+            handleId: solidHit.handleId,
+            faceId: solidHit.faceId,
+            edgeId: solidHit.edgeId,
+            vertexId: solidHit.vertexId,
+          },
     ]);
   }
   return 'selection';

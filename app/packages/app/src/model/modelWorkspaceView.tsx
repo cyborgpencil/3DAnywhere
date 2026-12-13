@@ -270,6 +270,7 @@ function createSelectLayerRenderer(v: ModelViewBindings) {
         alignActive={options?.alignActive}
         onAlignHover={options?.onAlignHover}
         onAlignPick={options?.onAlignPick}
+        onLongPress={options?.onLongPress}
         newSketchPick={options?.newSketchPick}
         moveGizmo={v.moveGizmo}
         extrudeHandle={v.extrudeHandle}

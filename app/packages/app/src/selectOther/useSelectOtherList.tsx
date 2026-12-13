@@ -65,7 +65,7 @@ function sketchEntityAt(
 
 function stackAt(mod: WorldViewModule, l: SelectOtherLive, position: Point): SelectOtherEntry[] {
   const pool = l.uiMode === 'part' ? l.modelUi.solids : l.ghostSolids;
-  const solidHits = mod
+  const rawHits = mod
     .pickWorldSolidStack({
       camera: l.camera,
       viewport: l.viewport,
@@ -74,6 +74,10 @@ function stackAt(mod: WorldViewModule, l: SelectOtherLive, position: Point): Sel
       xray: l.modelUi.xray,
     })
     .map(hitToRef);
+  const solidHits =
+    l.uiMode === 'part' && l.modelUi.selectMode === 'body'
+      ? [...rawHits.filter((h) => h.kind === 'body'), ...rawHits.filter((h) => h.kind !== 'body')]
+      : rawHits;
   const ghostSketchIds =
     l.uiMode === 'part' && l.linework
       ? mod

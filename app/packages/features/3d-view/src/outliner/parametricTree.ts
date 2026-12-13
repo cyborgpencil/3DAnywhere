@@ -6,8 +6,14 @@ import {
   type NodeId,
   type ParametricObjectInstance,
   type ProjectDocument,
-  type RollbackTarget,
 } from '@3da/core';
+import {
+  activeFeaturesForComponent,
+  findBodyIdByFeatureLineage,
+  indexBodiesBySourceFeature,
+  resolveUnrepresentedComponentBodies,
+} from './unrepresentedBodies';
+export { activeFeaturesForComponent, findBodyIdByFeatureLineage };
 
 export const PARAM_GROUP_PREFIX = 'param:';
 export const PARAM_BODY_PREFIX = 'param-body:';
@@ -67,27 +73,6 @@ export function boolGroupRowId(featureId: NodeId): NodeId {
 
 export function parseBoolGroupRowId(rowId: NodeId): NodeId | null {
   return rowId.startsWith(BOOL_GROUP_PREFIX) ? rowId.slice(BOOL_GROUP_PREFIX.length) : null;
-}
-
-/** Slices a component's feature list up to its active rollback target. */
-export function activeFeaturesForComponent(
-  features: readonly Feature[],
-  rollback?: RollbackTarget,
-): readonly Feature[] {
-  if (!rollback || rollback.mode === 'end') return features;
-  if (rollback.mode === 'start') return [];
-  const idx = features.findIndex((f) => f.id === rollback.featureId);
-  return idx >= 0 ? features.slice(0, idx + 1) : features;
-}
-
-function indexBodiesBySourceFeature(doc: ProjectDocument): Map<NodeId, BodyNode> {
-  const bySource = new Map<NodeId, BodyNode>();
-  for (const node of Object.values(doc.nodes)) {
-    if (node.kind === 'body' && node.sourceFeatureId) {
-      bySource.set(node.sourceFeatureId, node);
-    }
-  }
-  return bySource;
 }
 
 type MutableSlot = {
@@ -389,6 +374,9 @@ export function collectOutlinerParentMap(
         map.set(childId, combo.rowId);
       }
     }
+    for (const extra of resolveUnrepresentedComponentBodies(doc, node.id, solids)) {
+      map.set(extra.rowId, node.id);
+    }
   }
   return map;
 }
@@ -451,71 +439,16 @@ export function collectContainerSolidTargets(
           for (const fid of inst.ownedFeatureIds) featureIds.add(fid);
         }
       }
+      for (const extra of resolveUnrepresentedComponentBodies(doc, node.id, solids)) {
+        if (extra.existingBodyId) bodyNodeIds.add(extra.existingBodyId);
+        if (extra.featureId) featureIds.add(extra.featureId);
+      }
     }
     if (isContainerNode(node)) {
       for (const childId of node.childIds) stack.push(childId);
     }
   }
   return { bodyNodeIds, featureIds };
-}
-
-function nextTargetFeatureOrBodyId(feat: Feature): NodeId | null {
-  if (feat.kind === 'boolean') return feat.targetBodyId;
-  if (feat.kind === 'cut') return feat.targetBodyIds[0] ?? null;
-  if (
-    feat.kind === 'extrude' ||
-    feat.kind === 'revolve' ||
-    feat.kind === 'sweep' ||
-    feat.kind === 'loft'
-  ) {
-    return feat.targetBodyIds?.[0] ?? null;
-  }
-  if (feat.kind === 'hole') return feat.targetBodyId ?? feat.face.featureId;
-  if (feat.kind === 'fillet') return feat.edges[0]?.featureId ?? null;
-  if (feat.kind === 'move') return feat.targetIds[0] ?? null;
-  if (
-    feat.kind === 'split' ||
-    feat.kind === 'linear-pattern' ||
-    feat.kind === 'shell' ||
-    feat.kind === 'draft' ||
-    feat.kind === 'direct-edit' ||
-    feat.kind === 'circular-pattern' ||
-    feat.kind === 'mirror-body'
-  ) {
-    return feat.bodyId;
-  }
-  return null;
-}
-
-/** Finds the modifying feature's root target `BodyNode` ID via component feature lineage. */
-export function findBodyIdByFeatureLineage(doc: ProjectDocument, featureId: NodeId): NodeId | null {
-  const directNode = doc.nodes[featureId];
-  if (directNode?.kind === 'body') return directNode.id;
-
-  const bySource = indexBodiesBySourceFeature(doc);
-  const direct = bySource.get(featureId);
-  if (direct) return direct.id;
-
-  const visited = new Set<NodeId>();
-  let cur: NodeId | null = featureId;
-  while (cur && !visited.has(cur)) {
-    visited.add(cur);
-    const nodeById = doc.nodes[cur];
-    if (nodeById?.kind === 'body') return nodeById.id;
-    const body = bySource.get(cur);
-    if (body) return body.id;
-
-    let nextTarget: NodeId | null = null;
-    for (const node of Object.values(doc.nodes)) {
-      if (node.kind !== 'component') continue;
-      const feat = node.features.find((f) => f.id === cur);
-      if (!feat) continue;
-      nextTarget = nextTargetFeatureOrBodyId(feat);
-      break;
-    }
-    cur = nextTarget;
-  }
-  return null;
 }
 
 /** Finds the `ParametricBodySlot` owning `featureId` in `doc`, or `null` if non-parametric. */

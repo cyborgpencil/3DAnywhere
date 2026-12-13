@@ -11,6 +11,7 @@ import type {
   BottomTabItem,
   CanvasContextActions,
   RailToolItem,
+  SelectionFilterState,
   SketchLayersSectionProps,
   SketchScreenProps,
 } from '@3da/ui';
@@ -94,6 +95,7 @@ export type AssembleSketchScreenDeps = {
   readonly solids: readonly WorldSolidMesh[];
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
+  readonly selectionFilters?: SelectionFilterState | undefined;
   readonly extrudeOpen: boolean;
   readonly sketchOnFaceContext?: CanvasContextActions['sketchOnFace'] | undefined;
   readonly selectOtherContext?: CanvasContextActions['selectOther'] | undefined;
@@ -194,6 +196,7 @@ function desktopContext(deps: AssembleSketchScreenDeps): DesktopEditContext {
     setSelectedSolids: (next) => {
       deps.setSelectedSolids(() => next);
     },
+    selectionFilters: deps.selectionFilters,
     showToast: deps.showToast,
     setOpenMenu: deps.ui.setOpenMenu,
     onConstruct: deps.railCallbacks.onConstruct ?? (() => undefined),

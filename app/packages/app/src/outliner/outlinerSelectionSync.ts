@@ -3,12 +3,16 @@ import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import {
   collectContainerSolidTargets,
   collectOutlinerParentMap,
+  featureBodyRowId,
   findBodyIdByFeatureLineage,
   parseBoolGroupRowId,
+  parseFeatureBodyRowId,
   parseParamBodyRowId,
   parseParamGroupRowId,
+  parseSolidBodyRowId,
   resolveBooleanCombos,
   resolveParametricBodySlots,
+  solidBodyRowId,
 } from '../../../features/3d-view/src/outliner';
 
 export type ResolveViewportSelectionInput = {
@@ -70,11 +74,14 @@ function resolveBodyIdFromRef(
   if (ref.kind === 'body' && doc.nodes[ref.handleId]?.kind === 'body') {
     return ref.handleId;
   }
-  return (
+  const byFeature =
     findBodyBySourceFeatureId(doc, ref.handleId)?.id ??
-    findBodyIdByFeatureLineage(doc, ref.handleId) ??
-    null
-  );
+    findBodyIdByFeatureLineage(doc, ref.handleId);
+  if (byFeature) return byFeature;
+  if (solid) {
+    return solid.featureId ? featureBodyRowId(solid.featureId) : solidBodyRowId(solid.handleId);
+  }
+  return null;
 }
 
 /**
@@ -146,12 +153,11 @@ export function findSolidForOutlinerBody(
   );
 }
 
-/** Finds all renderable `WorldSolidMesh` items belonging to any Outliner row (body, parametric, boolean, or container). */
-export function findSolidsForOutlinerRow(
+function findSpecialOutlinerRowSolids(
   doc: ProjectDocument,
   solids: readonly WorldSolidMesh[],
   rowId: NodeId,
-): WorldSolidMesh[] {
+): WorldSolidMesh[] | null {
   const paramGroupId = parseParamGroupRowId(rowId);
   if (paramGroupId !== null) {
     const inst = (doc.parametricObjects ?? []).find((item) => item.id === paramGroupId);
@@ -159,7 +165,6 @@ export function findSolidsForOutlinerRow(
     const owned = new Set(inst.ownedFeatureIds);
     return solids.filter((s) => s.featureId !== null && owned.has(s.featureId));
   }
-
   const paramSlot = parseParamBodyRowId(rowId);
   if (paramSlot !== null) {
     const inst = (doc.parametricObjects ?? []).find((item) => item.id === paramSlot.instanceId);
@@ -174,7 +179,6 @@ export function findSolidsForOutlinerRow(
         s.featureId !== null && (s.featureId === slot.currentFeatureId || fids.has(s.featureId)),
     );
   }
-
   const boolFeatId = parseBoolGroupRowId(rowId);
   if (boolFeatId !== null) {
     for (const node of Object.values(doc.nodes)) {
@@ -196,6 +200,26 @@ export function findSolidsForOutlinerRow(
     }
     return [];
   }
+  const featBodyId = parseFeatureBodyRowId(rowId);
+  if (featBodyId !== null) {
+    return solids.filter(
+      (s) =>
+        s.featureId === featBodyId ||
+        (s.featureId !== null && findBodyIdByFeatureLineage(doc, s.featureId) === featBodyId),
+    );
+  }
+  const solidBodyId = parseSolidBodyRowId(rowId);
+  return solidBodyId !== null ? solids.filter((s) => s.handleId === solidBodyId) : null;
+}
+
+/** Finds all renderable `WorldSolidMesh` items belonging to any Outliner row (body, parametric, boolean, or container). */
+export function findSolidsForOutlinerRow(
+  doc: ProjectDocument,
+  solids: readonly WorldSolidMesh[],
+  rowId: NodeId,
+): WorldSolidMesh[] {
+  const special = findSpecialOutlinerRowSolids(doc, solids, rowId);
+  if (special !== null) return special;
 
   const node = doc.nodes[rowId];
   if (!node) return [];

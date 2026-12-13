@@ -6,9 +6,10 @@ import { ModelSelectLayer, type ModelSelectLayerProps } from './ModelSelectLayer
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-function fire(el: Element, type: string, x: number, y: number): void {
+function fire(el: Element, type: string, x: number, y: number, pointerType = 'touch'): void {
   const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
   Object.defineProperty(event, 'pointerId', { value: 1 });
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
   act(() => {
     el.dispatchEvent(event);
   });
@@ -80,8 +81,59 @@ describe('ModelSelectLayer hover', () => {
   it('does not hover under a pressed mouse button', () => {
     const onHover = vi.fn();
     const layer = mount({ onHover, isTouch: () => false });
-    fire(layer, 'pointerdown', 10, 10);
-    fire(layer, 'pointermove', 12, 12);
+    fire(layer, 'pointerdown', 10, 10, 'mouse');
+    fire(layer, 'pointermove', 12, 12, 'mouse');
     expect(onHover).not.toHaveBeenCalled();
+  });
+
+  it('triggers onLongPress after 450 ms hold for touch and mouse and suppresses release tap', () => {
+    vi.useFakeTimers();
+    try {
+      const onLongPress = vi.fn();
+      const onTap = vi.fn();
+      const onBox = vi.fn();
+      const touchLayer = mount({ onLongPress, onTap, onBox, isTouch: () => true });
+      fire(touchLayer, 'pointerdown', 100, 120);
+      act(() => {
+        vi.advanceTimersByTime(460);
+      });
+      expect(onLongPress).toHaveBeenCalledWith({ x: 100, y: 120 }, true);
+      fire(touchLayer, 'pointerup', 100, 120);
+      expect(onTap).not.toHaveBeenCalled();
+      expect(onBox).not.toHaveBeenCalled();
+
+      act(() => {
+        root?.unmount();
+      });
+      host?.remove();
+
+      onLongPress.mockClear();
+      const mouseLayer = mount({ onLongPress, onTap, onBox, isTouch: () => false });
+      fire(mouseLayer, 'pointerdown', 140, 160);
+      act(() => {
+        vi.advanceTimersByTime(460);
+      });
+      expect(onLongPress).toHaveBeenCalledWith({ x: 140, y: 160 }, false);
+      fire(mouseLayer, 'pointerup', 140, 160);
+      expect(onTap).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels onLongPress when pointer drags beyond hold tolerance', () => {
+    vi.useFakeTimers();
+    try {
+      const onLongPress = vi.fn();
+      const layer = mount({ onLongPress });
+      fire(layer, 'pointerdown', 20, 20, 'mouse');
+      fire(layer, 'pointermove', 45, 45, 'mouse');
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(onLongPress).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -128,6 +128,8 @@ type ModelSelectChromeProps = {
   readonly alignActive?: boolean | undefined;
   readonly onAlignHover?: ((hit: ModelSelectionRef | null) => void) | undefined;
   readonly onAlignPick?: ((hit: ModelSelectionRef | null) => void) | undefined;
+  readonly onLongPress?:
+    ((point: { readonly x: number; readonly y: number }, coarse: boolean) => void) | undefined;
   readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
 };
 
@@ -400,6 +402,15 @@ function renderInteractiveSelectSurface(
             ? (point) => {
                 handleDoubleClickPick(props, point);
               }
+            : undefined
+        }
+        onLongPress={
+          !props.filletActive &&
+          !props.measureActive &&
+          !props.alignActive &&
+          !props.newSketchPick &&
+          !props.extrudeRegionPick?.active
+            ? props.onLongPress
             : undefined
         }
       />

@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
-import { runDesktopAction, type DesktopEditContext } from './desktopActions';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WorldSolidMesh } from '@3da/render';
+import * as pickFaceAdapter from './model/pickFaceAdapter';
+import * as worldViewLoader from './world/worldViewLoader';
+import { classifyContextTarget, runDesktopAction, type DesktopEditContext } from './desktopActions';
 
 function ctx(overrides: Partial<DesktopEditContext> = {}): DesktopEditContext {
   return {
@@ -38,5 +41,72 @@ describe('select.* desktop actions (keys 1/2/3)', () => {
     const onSelectMode = vi.fn((mode: string) => mode.length > 0);
     expect(runDesktopAction(ctx({ toolBusy: true, onSelectMode }), 'select.face')).toBe(false);
     expect(onSelectMode).not.toHaveBeenCalled();
+  });
+});
+
+describe('classifyContextTarget selection filter preservation', () => {
+  const solid: WorldSolidMesh = {
+    handleId: 'body-disc',
+    featureId: 'ext-disc',
+    mesh: {
+      positionsMm: new Float32Array(0),
+      normals: new Float32Array(0),
+      indices: new Uint32Array(0),
+      triangleCount: 0,
+    },
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(worldViewLoader, 'getLoadedWorldView').mockReturnValue(
+      {} as NonNullable<ReturnType<typeof worldViewLoader.getLoadedWorldView>>,
+    );
+  });
+
+  it('passes active Body selectionFilters and selects whole body on click-hold/contextmenu', () => {
+    const pickSpy = vi.spyOn(pickFaceAdapter, 'pickSolidElementAt').mockImplementation((_m, a) => {
+      expect(a.filters).toEqual({ body: true, face: false, edge: false, vertex: false });
+      return { kind: 'body', handleId: 'body-disc' };
+    });
+    const setSelectedSolids = vi.fn();
+    const target = classifyContextTarget(
+      ctx({
+        runtime: {
+          store: { getCamera: () => ({}) as never },
+          getCanvasSize: () => ({ width: 800, height: 600 }),
+        } as unknown as DesktopEditContext['runtime'],
+        solids: [solid],
+        selectionFilters: { body: true, face: false, edge: false, vertex: false },
+        setSelectedSolids,
+      }),
+      { x: 200, y: 200 },
+    );
+    expect(target).toBe('selection');
+    expect(pickSpy).toHaveBeenCalledOnce();
+    expect(setSelectedSolids).toHaveBeenCalledWith([{ kind: 'body', handleId: 'body-disc' }]);
+  });
+
+  it('keeps an already-selected whole body instead of downgrading to face or edge', () => {
+    vi.spyOn(pickFaceAdapter, 'pickSolidElementAt').mockReturnValue({
+      kind: 'face',
+      handleId: 'body-disc',
+      faceId: 2,
+    });
+    const setSelectedSolids = vi.fn();
+    const target = classifyContextTarget(
+      ctx({
+        runtime: {
+          store: { getCamera: () => ({}) as never },
+          getCanvasSize: () => ({ width: 800, height: 600 }),
+        } as unknown as DesktopEditContext['runtime'],
+        solids: [solid],
+        selectedSolids: [{ kind: 'body', handleId: 'body-disc' }],
+        selectionFilters: { body: false, face: true, edge: true, vertex: true },
+        setSelectedSolids,
+      }),
+      { x: 200, y: 200 },
+    );
+    expect(target).toBe('selection');
+    expect(setSelectedSolids).not.toHaveBeenCalled();
   });
 });

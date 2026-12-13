@@ -278,6 +278,14 @@ function buildInteractionLayer(
       ? { mode: split.toolKind, onPickHit: split.onPickHit }
       : undefined;
   const edgePick = pattern?.open ? { onPickHit: pattern.onPickEdgeHit } : undefined;
+  const idleSelectHold =
+    !hasModelDialogOpen(modelUi, split, pattern, extra?.solidToolsOpen) &&
+    !move.open &&
+    !splitPick &&
+    !edgePick &&
+    !extra?.newSketchPick
+      ? assembled?.onCanvasContextMenu
+      : undefined;
   return createElement(
     Fragment,
     null,
@@ -293,6 +301,7 @@ function buildInteractionLayer(
       isTouch: selectOther?.isTouch,
       splitPick,
       edgePick,
+      onLongPress: idleSelectHold,
       newSketchPick: extra?.newSketchPick,
     }),
     renderSketchMoveGizmo(move, assembled),

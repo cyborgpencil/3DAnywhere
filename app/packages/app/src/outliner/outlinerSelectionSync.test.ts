@@ -16,8 +16,10 @@ import type { WorldSolidMesh } from '@3da/render';
 import {
   boolGroupRowId,
   collectOutlinerParentMap,
+  featureBodyRowId,
   paramBodyRowId,
   paramGroupRowId,
+  solidBodyRowId,
 } from '../../../features/3d-view/src/outliner';
 import {
   collectAncestorContainerIds,
@@ -393,5 +395,47 @@ describe('outlinerSelectionSync', () => {
     expect(findSolidsForOutlinerRow(doc, solids, 'pl-off')).toEqual([]);
     expect(findSolidsForOutlinerRow(doc, solids, 'ax-1')).toEqual([]);
     expect(findSolidsForOutlinerRow(doc, solids, 'pt-1')).toEqual([]);
+  });
+
+  it('syncs selection between viewport solids and reconciled feat-body / solid-body Outliner rows', () => {
+    const store = createDocumentStore(createDocument());
+    const compId = store.getDocument().activeComponentId;
+    store.dispatch(
+      addFeatureCommand(compId, {
+        id: 'ext-disc-only',
+        name: 'Disc 1',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-disc',
+        profileId: null,
+        distanceMm: 5,
+        direction: 'positive',
+        operation: 'new-body',
+      }),
+    );
+    const doc = store.getDocument();
+    const solids: WorldSolidMesh[] = [
+      makeSolid('h-disc-only', 'ext-disc-only'),
+      makeSolid('h-solid-only', null),
+    ];
+    expect(
+      resolveViewportSelectedOutlinerIds({
+        doc,
+        solids,
+        selectedSolids: [
+          { kind: 'body', handleId: 'h-disc-only' },
+          { kind: 'face', handleId: 'h-solid-only', faceId: 1 },
+        ],
+      }),
+    ).toEqual([featureBodyRowId('ext-disc-only'), solidBodyRowId('h-solid-only')]);
+
+    expect(
+      findSolidsForOutlinerRow(doc, solids, featureBodyRowId('ext-disc-only')).map(
+        (s) => s.handleId,
+      ),
+    ).toEqual(['h-disc-only']);
+    expect(
+      findSolidsForOutlinerRow(doc, solids, solidBodyRowId('h-solid-only')).map((s) => s.handleId),
+    ).toEqual(['h-solid-only']);
   });
 });

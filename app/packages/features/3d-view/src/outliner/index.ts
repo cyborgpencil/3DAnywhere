@@ -31,6 +31,16 @@ export {
   type OutlinerSolidRef,
   type ParametricBodySlot,
 } from './parametricTree';
+export {
+  FEATURE_BODY_PREFIX,
+  SOLID_BODY_PREFIX,
+  featureBodyRowId,
+  parseFeatureBodyRowId,
+  parseSolidBodyRowId,
+  resolveUnrepresentedComponentBodies,
+  solidBodyRowId,
+  type UnrepresentedBodySpec,
+} from './unrepresentedBodies';
 export { hasHiddenNodes, isNodeShown, isParentHidden, isSketchConsumed } from './visibility';
 export {
   ghostNodeIds,

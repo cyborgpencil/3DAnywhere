@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addFeatureCommand,
+  addNodeCommand,
   isFeatureEnabled,
   setNodeVisibilityCommand,
   updateFeatureCommand,
+  type BodyNode,
   type FacePlaneSource,
   type NodeId,
   type ProjectDocument,
@@ -175,12 +177,30 @@ function commitSolidToolsDraft(
         if (id && !consumedIds.includes(id) && doc.nodes[id]?.visible) consumedIds.push(id);
       }
     }
-    if (consumedIds.length > 0) {
+    const createsNewBody =
+      ((feat.kind === 'sweep' || feat.kind === 'loft') && feat.operation === 'new-body') ||
+      (feat.kind === 'circular-pattern' && feat.result === 'new-bodies') ||
+      (feat.kind === 'mirror-body' && feat.result === 'new-body');
+    const newBodyCmds = createsNewBody
+      ? [
+          addNodeCommand({
+            id: runtime.nextId(),
+            kind: 'body',
+            name: feat.name,
+            parentId: doc.activeComponentId,
+            visible: true,
+            locked: false,
+            sourceFeatureId: feat.id,
+          } satisfies BodyNode),
+        ]
+      : [];
+    if (consumedIds.length > 0 || newBodyCmds.length > 0) {
       runtime.store.dispatchBatch(`Add ${feat.name}`, [
         addFeatureCommand(doc.activeComponentId, feat),
+        ...newBodyCmds,
         ...consumedIds.map((id) => setNodeVisibilityCommand(id, false)),
       ]);
-      runtime.pickState.clearPicked();
+      if (consumedIds.length > 0) runtime.pickState.clearPicked();
     } else {
       runtime.store.dispatch(addFeatureCommand(doc.activeComponentId, feat));
     }

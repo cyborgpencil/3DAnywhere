@@ -185,6 +185,7 @@ export function desktopAssembleFields(
     solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
     setSelectedSolids: modelUi.setSelectedSolids,
+    selectionFilters: modelUi.filters,
     extrudeOpen:
       modelUi.extrudeOpen ||
       modelUi.revolveOpen ||

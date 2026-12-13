@@ -49,6 +49,9 @@ export type SelectLayerOptions = {
     | undefined;
   /** Active Linear pattern edge direction pick mode while PatternPanel is open. */
   readonly edgePick?: { readonly onPickHit: (hit: ModelSelectionRef | null) => void } | undefined;
+  /** Long-press hold on Part canvas in click-select mode (opens context menu). */
+  readonly onLongPress?:
+    ((point: { readonly x: number; readonly y: number }, coarse: boolean) => void) | undefined;
   /** Active 3D base plane quad / solid face pick mode while New sketch panel is open. */
   readonly newSketchPick?:
     | {

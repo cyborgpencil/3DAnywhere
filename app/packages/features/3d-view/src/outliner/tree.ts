@@ -8,6 +8,13 @@ import {
 } from '@3da/core';
 import { modeViewTag, type ModeView, type ModeViewTag } from './modeView';
 import {
+  canReparentKind,
+  listMoveTargetContainers,
+  planeStatusTag,
+  scanStatusTag,
+} from './treeHelpers';
+export { canReparentKind, listMoveTargetContainers };
+import {
   collectParametricOwnedNodeIds,
   paramGroupRowId,
   resolveBooleanCombos,
@@ -16,6 +23,7 @@ import {
   type OutlinerSolidRef,
   type ParametricBodySlot,
 } from './parametricTree';
+import { resolveUnrepresentedComponentBodies } from './unrepresentedBodies';
 import { isNodeShown, isParentHidden, isSketchConsumed } from './visibility';
 
 export type OutlinerConstraintRow = {
@@ -109,66 +117,6 @@ function matchesSearch(row: OutlinerRow, query: string): boolean {
     return true;
   }
   return row.constraints.some((constraint) => constraint.label.toLowerCase().includes(query));
-}
-
-function planeStatusTag(doc: ProjectDocument, node: DocumentNode): OutlinerRow['statusTag'] {
-  if (node.kind !== 'plane' || node.source.kind === 'base') return undefined;
-  if (node.fixedPlacement) return { text: '⚠ Fixed placement', tone: 'warn' };
-  const src = node.source;
-  if (src.kind === 'offset') {
-    const baseName = src.face
-      ? 'selected face'
-      : (doc.nodes[src.referencePlaneId ?? '']?.name.replace(/ Plane$/, '') ?? 'plane');
-    const sign = src.offsetMm >= 0 ? '+' : '';
-    return {
-      text: `offset ${sign}${String(Math.round(src.offsetMm * 100) / 100)} mm · ${baseName}`,
-      tone: 'muted',
-    };
-  }
-  if (src.kind === 'angle') {
-    return { text: `${String(Math.round(src.angleDeg * 10) / 10)}° angle`, tone: 'muted' };
-  }
-  if (src.kind === 'camera') return { text: 'view plane', tone: 'muted' };
-  return undefined;
-}
-
-function scanStatusTag(node: DocumentNode): OutlinerRow['statusTag'] {
-  if (node.kind !== 'scan') return undefined;
-  if (node.reconstructed && node.triangleCount > 0) {
-    return { text: `${node.triangleCount.toLocaleString('en-US')} tris`, tone: 'muted' };
-  }
-  return { text: `${node.pointCount.toLocaleString('en-US')} pts`, tone: 'muted' };
-}
-
-function isDescendantContainer(
-  doc: ProjectDocument,
-  candidateId: NodeId,
-  ancestorId: NodeId,
-): boolean {
-  let cur: NodeId | null = candidateId;
-  while (cur !== null) {
-    if (cur === ancestorId) return true;
-    cur = doc.nodes[cur]?.parentId ?? null;
-  }
-  return false;
-}
-
-/** Valid container destinations for reparenting `node` without creating cycles. */
-export function listMoveTargetContainers(
-  doc: ProjectDocument,
-  node: DocumentNode,
-): readonly { readonly id: NodeId; readonly name: string }[] {
-  if (node.locked || node.parentId === null) return [];
-  const targets: { readonly id: NodeId; readonly name: string }[] = [];
-  for (const candidate of Object.values(doc.nodes)) {
-    if (!isContainerNode(candidate)) continue;
-    if (candidate.kind === 'folder' && candidate.role === 'images') continue;
-    if (candidate.id === node.id || candidate.id === node.parentId) continue;
-    if (!canReparentKind(node.kind, candidate.kind)) continue;
-    if (isDescendantContainer(doc, candidate.id, node.id)) continue;
-    targets.push({ id: candidate.id, name: candidate.name });
-  }
-  return targets;
 }
 
 type WalkContext = {
@@ -417,6 +365,31 @@ function walkRows(ctx: WalkContext, parentId: NodeId, depth: number, rows: Outli
     for (const combo of boolCombos) {
       appendBooleanComboRows(ctx, combo, depth, rows);
     }
+    const compShown = isNodeShown(doc, parent.id);
+    for (const extra of resolveUnrepresentedComponentBodies(doc, parent.id, ctx.solids)) {
+      if (boolOwnedIds.has(extra.rowId)) continue;
+      rows.push({
+        id: extra.rowId,
+        name: extra.name,
+        kind: 'body',
+        depth,
+        visible: compShown,
+        ownVisible: true,
+        hiddenByParent: !compShown,
+        locked: false,
+        parentId: parent.id,
+        hasChildren: false,
+        collapsed: false,
+        ...(extra.featureId ? { sourceFeatureId: extra.featureId } : {}),
+        canMoveUp: false,
+        canMoveDown: false,
+        canDuplicate: false,
+        canDelete: false,
+        canReparent: false,
+        constraints: [],
+        modeTag: null,
+      });
+    }
   }
 }
 
@@ -482,27 +455,6 @@ export function buildOutlinerRows(
     }
   }
   return rows.filter((row) => kept.has(row.id));
-}
-
-export function canReparentKind(
-  kind: DocumentNode['kind'],
-  parentKind: DocumentNode['kind'],
-): boolean {
-  if (kind === 'folder') {
-    return parentKind === 'assembly' || parentKind === 'component' || parentKind === 'folder';
-  }
-  if (kind === 'component') {
-    return parentKind === 'assembly' || parentKind === 'component';
-  }
-  return (
-    (kind === 'body' ||
-      kind === 'sketch' ||
-      kind === 'plane' ||
-      kind === 'axis' ||
-      kind === 'point' ||
-      kind === 'scan') &&
-    (parentKind === 'component' || parentKind === 'folder')
-  );
 }
 
 export function addTargetId(doc: ProjectDocument, selectedId: NodeId | null): NodeId {

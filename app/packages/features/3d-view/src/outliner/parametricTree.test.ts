@@ -14,10 +14,13 @@ import {
   buildOutlinerRows,
   collectDefaultCollapsedComboIds,
   collectOutlinerParentMap,
+  featureBodyRowId,
   paramBodyRowId,
   paramGroupRowId,
   resolveBooleanCombos,
   resolveParametricBodySlots,
+  resolveUnrepresentedComponentBodies,
+  solidBodyRowId,
 } from './index';
 
 function makeEnclosurePlan(compId: string): ApplyParametricObjectInput {
@@ -270,5 +273,85 @@ describe('parametricTree & combo outliner hierarchy', () => {
     const parentMap = collectOutlinerParentMap(doc);
     expect(parentMap.get(paramBodyRowId('inst-enc', 'f-bot'))).toBe(paramGroupRowId('inst-enc'));
     expect(parentMap.get('b-2')).toBe(boolGroupRowId('bool-1'));
+  });
+
+  it('reconciles body features and live viewport solids missing BodyNodes under All and Bodies', () => {
+    const store = createDocumentStore(createDocument());
+    const compId = store.getDocument().activeComponentId;
+    store.dispatchBatch('Add L-bracket + unrepresented disc body', [
+      applyParametricObjectCommand(makeEnclosurePlan(compId)),
+      addFeatureCommand(compId, {
+        id: 'ext-disc',
+        name: 'Disc Extrude',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-disc',
+        profileId: null,
+        distanceMm: 6,
+        direction: 'positive',
+        operation: 'new-body',
+      }),
+      addFeatureCommand(compId, {
+        id: 'mv-disc',
+        name: 'Move 2',
+        suppressed: false,
+        kind: 'move',
+        targetKind: 'solid',
+        targetIds: ['ext-disc'],
+        deltaMm: { x: 40, y: 0, z: 0 },
+      }),
+      addFeatureCommand(compId, {
+        id: 'sweep-1',
+        name: 'Sweep 1',
+        suppressed: false,
+        kind: 'sweep',
+        profileSketchId: 'sk-p',
+        pathSketchId: 'sk-path',
+        operation: 'new-body',
+      }),
+    ]);
+
+    const doc = store.getDocument();
+    const solids = [
+      { handleId: 'h-enc-bot', featureId: 'f-bot-cut' },
+      { handleId: 'h-disc', featureId: 'ext-disc' },
+      { handleId: 'h-orphan', featureId: null },
+    ];
+    const extra = resolveUnrepresentedComponentBodies(doc, compId, solids);
+    expect(extra.map((e) => e.rowId)).toEqual([
+      featureBodyRowId('ext-disc'),
+      featureBodyRowId('sweep-1'),
+      solidBodyRowId('h-orphan'),
+    ]);
+
+    const allRows = buildOutlinerRows(
+      doc,
+      '',
+      undefined,
+      'all',
+      new Set([paramGroupRowId('inst-enc')]),
+      solids,
+    );
+    expect(
+      allRows.some(
+        (r) =>
+          r.id === featureBodyRowId('ext-disc') && r.kind === 'body' && r.name === 'Disc Extrude',
+      ),
+    ).toBe(true);
+    expect(allRows.some((r) => r.id === featureBodyRowId('sweep-1') && r.kind === 'body')).toBe(
+      true,
+    );
+    expect(allRows.some((r) => r.id === solidBodyRowId('h-orphan') && r.kind === 'body')).toBe(
+      true,
+    );
+    expect(allRows.some((r) => r.id === 'h-enc-bot' || r.name === 'Bottom Panel')).toBe(false);
+
+    const bodyRows = buildOutlinerRows(doc, '', undefined, 'bodies', undefined, solids);
+    expect(bodyRows.some((r) => r.id === featureBodyRowId('ext-disc'))).toBe(true);
+    expect(bodyRows.some((r) => r.id === paramGroupRowId('inst-enc'))).toBe(true);
+
+    const parentMap = collectOutlinerParentMap(doc, solids);
+    expect(parentMap.get(featureBodyRowId('ext-disc'))).toBe(compId);
+    expect(parentMap.get(solidBodyRowId('h-orphan'))).toBe(compId);
   });
 });

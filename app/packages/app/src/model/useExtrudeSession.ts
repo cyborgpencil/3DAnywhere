@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
 import {
+  addNodeCommand,
   isFeatureEnabled,
   replaceFeatureCommand,
   setActiveSketchCommand,
   updateFeatureCommand,
+  type BodyNode,
   type CutFeature,
   type ExtrudeDirection,
   type ExtrudeFeature,
@@ -81,6 +83,24 @@ export type ExtrudeSession = {
   readonly cancelDraft: () => void;
 };
 
+function ensureNewBodyNodeCmd(deps: ExtrudeSessionDeps, featureId: NodeId, name: string) {
+  const doc = deps.runtime.store.getDocument();
+  const exists = Object.values(doc.nodes).some(
+    (n) => n.kind === 'body' && n.sourceFeatureId === featureId,
+  );
+  if (exists) return [];
+  const body: BodyNode = {
+    id: deps.runtime.nextId(),
+    kind: 'body',
+    name,
+    parentId: deps.componentId,
+    visible: true,
+    locked: false,
+    sourceFeatureId: featureId,
+  };
+  return [addNodeCommand(body)];
+}
+
 function updateExistingExtrude(
   deps: ExtrudeSessionDeps,
   draft: ExtrudeDraft,
@@ -88,15 +108,21 @@ function updateExistingExtrude(
 ): NodeId {
   const stored = deps.features.find((feature) => feature.id === editingFeatureId);
   if (draftMatchesFeature(draft, stored)) return editingFeatureId;
+  const newBodyCmd =
+    draft.operation === 'new'
+      ? ensureNewBodyNodeCmd(deps, editingFeatureId, stored?.name ?? 'Extrude')
+      : [];
   if (
     stored &&
     (stored.kind === 'extrude' || stored.kind === 'cut') &&
     (draft.operation === 'cut') !== (stored.kind === 'cut')
   ) {
     const nextFeature = buildReplacedExtrudeFeature(stored, draft, deps.features);
-    deps.runtime.store.dispatch(
+    const cmds = [
       replaceFeatureCommand(deps.componentId, editingFeatureId, nextFeature),
-    );
+      ...newBodyCmd,
+    ];
+    deps.runtime.store.dispatchBatch(`Update ${stored.name}`, cmds);
     return editingFeatureId;
   }
   const patch: {
@@ -125,7 +151,15 @@ function updateExistingExtrude(
   if (draft.operation === 'cut' || draft.operation === 'intersect' || draft.operation === 'add') {
     patch.targetBodyIds = draft.targetBodyIds;
   }
-  deps.runtime.store.dispatch(updateFeatureCommand(deps.componentId, editingFeatureId, patch));
+  const updateCmd = updateFeatureCommand(deps.componentId, editingFeatureId, patch);
+  if (newBodyCmd.length > 0) {
+    deps.runtime.store.dispatchBatch(`Update ${stored?.name ?? 'Extrude'}`, [
+      updateCmd,
+      ...newBodyCmd,
+    ]);
+  } else {
+    deps.runtime.store.dispatch(updateCmd);
+  }
   return editingFeatureId;
 }
 

@@ -34,7 +34,7 @@ export function resolveTopmost(
   pick: GhostPickBinding | undefined,
 ): ResolvedPick {
   const linework = pick?.linework;
-  if (!linework || solid?.kind === 'vertex' || solid?.kind === 'edge') {
+  if (!linework || solid?.kind === 'vertex' || solid?.kind === 'edge' || solid?.kind === 'body') {
     return { solid, ghostSketchId: null };
   }
   const hit = mod.pickGhostLines({

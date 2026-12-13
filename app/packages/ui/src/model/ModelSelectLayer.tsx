@@ -43,6 +43,8 @@ export type ModelSelectLayerProps = {
     ((point: { x: number; y: number }, source?: 'pointer' | 'touch') => void) | undefined;
   readonly isTouch?: (() => boolean) | undefined;
   readonly onHoverEnd?: (() => void) | undefined;
+  readonly onLongPress?:
+    ((point: { readonly x: number; readonly y: number }, coarse: boolean) => void) | undefined;
 };
 
 function useEscapeClearsDrag(armed: boolean, clearDrag: () => void): void {
@@ -97,6 +99,62 @@ function useHoldHover(props: ModelSelectLayerProps) {
 }
 
 const HOLD_SLOP_PX = 8;
+const LONG_PRESS_MS = 450;
+const CONTEXTMENU_SUPPRESS_MS = 800;
+
+function useSelectLayerLongPress(args: {
+  readonly enabled: boolean;
+  readonly suppressed: boolean | undefined;
+  readonly onLongPress: ModelSelectLayerProps['onLongPress'];
+  readonly onFireCleanup: (pointerId: number) => void;
+}) {
+  const { enabled, suppressed, onLongPress, onFireCleanup } = args;
+  const timerRef = useRef<number | null>(null);
+  const consumedPointerRef = useRef<number | null>(null);
+  const lastFiredAtRef = useRef<number>(0);
+  const cleanupRef = useRef(onFireCleanup);
+  cleanupRef.current = onFireCleanup;
+  const callbackRef = useRef(onLongPress);
+  callbackRef.current = onLongPress;
+
+  const cancel = (): void => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!enabled || suppressed) cancel();
+  }, [enabled, suppressed]);
+
+  useEffect(() => cancel, []);
+
+  return {
+    arm: (point: OverlayPointPx, pointerId: number, coarse: boolean): void => {
+      cancel();
+      consumedPointerRef.current = null;
+      if (!callbackRef.current) return;
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        consumedPointerRef.current = pointerId;
+        lastFiredAtRef.current = Date.now();
+        cleanupRef.current(pointerId);
+        callbackRef.current?.(point, coarse);
+      }, LONG_PRESS_MS);
+    },
+    cancel,
+    isConsumed: (pointerId: number): boolean => consumedPointerRef.current === pointerId,
+    consumeUp: (pointerId: number): boolean => {
+      cancel();
+      if (consumedPointerRef.current !== pointerId) return false;
+      consumedPointerRef.current = null;
+      return true;
+    },
+    shouldSuppressContextMenu: (): boolean =>
+      Date.now() - lastFiredAtRef.current <= CONTEXTMENU_SUPPRESS_MS,
+  };
+}
 
 function handleDoubleClick(
   props: ModelSelectLayerProps,
@@ -145,6 +203,7 @@ type LayerDragState = {
   readonly paintRadius: number;
   readonly activePointerIdRef: { current: number | null };
   readonly hold: ReturnType<typeof useHoldHover>;
+  readonly longPress: ReturnType<typeof useSelectLayerLongPress>;
   readonly start: OverlayPointPx | null;
   readonly box: ModelSelectBox | null;
   readonly circle: OverlayCirclePx | null;
@@ -170,8 +229,9 @@ type LayerDragState = {
 };
 
 function buildMoveHandler(s: LayerDragState) {
-  const { props, toolKind, paintRadius, activePointerIdRef, hold, start } = s;
+  const { props, toolKind, paintRadius, activePointerIdRef, hold, longPress, start } = s;
   return (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (longPress.isConsumed(event.pointerId)) return;
     const now = localPoint(event);
     if (toolKind === 'paint' && start === null) {
       s.setHoverBrush({ centerX: now.x, centerY: now.y, radiusPx: paintRadius });
@@ -181,6 +241,7 @@ function buildMoveHandler(s: LayerDragState) {
       return;
     }
     if (toolKind === 'paint') {
+      longPress.cancel();
       hold.end();
       s.setHoverBrush({ centerX: now.x, centerY: now.y, radiusPx: paintRadius });
       s.setPaintStroke((prev) => [...(prev ?? [start]), now]);
@@ -194,6 +255,7 @@ function buildMoveHandler(s: LayerDragState) {
       hold.hold(now);
       return;
     }
+    longPress.cancel();
     hold.end();
     event.stopPropagation();
     event.preventDefault();
@@ -212,11 +274,12 @@ function buildMoveHandler(s: LayerDragState) {
 }
 
 function buildLayerHandlers(s: LayerDragState) {
-  const { props, toolKind, paintRadius, activePointerIdRef, hold, start, clearDrag } = s;
+  const { props, toolKind, paintRadius, activePointerIdRef, hold, longPress, start, clearDrag } = s;
   return {
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>): void => {
       if (event.button !== 0 || props.suppressed) return;
       if (activePointerIdRef.current !== null && activePointerIdRef.current !== event.pointerId) {
+        longPress.cancel();
         clearDrag();
         return;
       }
@@ -233,11 +296,21 @@ function buildLayerHandlers(s: LayerDragState) {
         s.setPaintStroke(null);
       }
       hold.begin(point);
+      if (toolKind === 'click' && props.onLongPress) {
+        longPress.arm(point, event.pointerId, props.isTouch?.() === true);
+      } else {
+        longPress.cancel();
+      }
       event.currentTarget.setPointerCapture(event.pointerId);
       event.stopPropagation();
     },
     onPointerMove: buildMoveHandler(s),
     onPointerUp: (event: ReactPointerEvent<HTMLDivElement>): void => {
+      if (longPress.consumeUp(event.pointerId)) {
+        hold.end();
+        clearDrag();
+        return;
+      }
       if (start === null || activePointerIdRef.current !== event.pointerId) return;
       const now = localPoint(event);
       const mode = selectMode(event, props.multi, props.selectModifierOp);
@@ -269,14 +342,14 @@ function useResetDragWhenDisabled(
   }, [enabled, suppressed]);
 }
 
-/** Full-canvas pointer layer for model tap, box, circle, lasso, and paint select. */
-export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | null {
+function useSelectLayerDragState(props: ModelSelectLayerProps) {
   const [start, setStart] = useState<OverlayPointPx | null>(null);
   const [box, setBox] = useState<ModelSelectBox | null>(null);
   const [circle, setCircle] = useState<OverlayCirclePx | null>(null);
   const [lasso, setLasso] = useState<readonly OverlayPointPx[] | null>(null);
   const [paintStroke, setPaintStroke] = useState<readonly OverlayPointPx[] | null>(null);
   const [hoverBrush, setHoverBrush] = useState<OverlayCirclePx | null>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
   const activePointerIdRef = useRef<number | null>(null);
   const hold = useHoldHover(props);
   const toolKind = props.selectToolKind ?? 'click';
@@ -291,12 +364,32 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
     setPaintStroke(null);
   };
 
-  useEscapeClearsDrag(start !== null, clearDrag);
+  const longPress = useSelectLayerLongPress({
+    enabled: props.enabled,
+    suppressed: props.suppressed,
+    onLongPress: props.onLongPress,
+    onFireCleanup: (pointerId) => {
+      hold.end();
+      clearDrag();
+      try {
+        if (layerRef.current?.hasPointerCapture(pointerId)) {
+          layerRef.current.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // Ignore release errors when synthetic pointers lack capture.
+      }
+    },
+  });
+
+  useEscapeClearsDrag(start !== null, () => {
+    longPress.cancel();
+    clearDrag();
+  });
   useResetDragWhenDisabled(props.enabled, props.suppressed, () => {
+    longPress.cancel();
     clearDrag();
     setHoverBrush(null);
   });
-  if (!props.enabled) return null;
 
   const handlers = buildLayerHandlers({
     props,
@@ -304,6 +397,7 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
     paintRadius,
     activePointerIdRef,
     hold,
+    longPress,
     start,
     box,
     circle,
@@ -318,22 +412,51 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
     clearDrag,
   });
 
+  return {
+    layerRef,
+    toolKind,
+    box,
+    circle,
+    lasso,
+    hoverBrush,
+    setHoverBrush,
+    activePointerIdRef,
+    hold,
+    longPress,
+    clearDrag,
+    handlers,
+  };
+}
+
+/** Full-canvas pointer layer for model tap, box, circle, lasso, and paint select. */
+export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | null {
+  const s = useSelectLayerDragState(props);
+  if (!props.enabled) return null;
+
   return (
     <div
+      ref={s.layerRef}
       className="model-select-layer"
       data-testid="model-select-layer"
-      data-select-tool={toolKind}
-      onPointerDown={handlers.onPointerDown}
-      onPointerMove={handlers.onPointerMove}
-      onPointerUp={handlers.onPointerUp}
+      data-select-tool={s.toolKind}
+      onPointerDown={s.handlers.onPointerDown}
+      onPointerMove={s.handlers.onPointerMove}
+      onPointerUp={s.handlers.onPointerUp}
       onPointerLeave={() => {
-        setHoverBrush(null);
+        s.setHoverBrush(null);
         props.onHoverEnd?.();
       }}
       onPointerCancel={(event) => {
-        if (activePointerIdRef.current === event.pointerId) {
-          hold.end();
-          clearDrag();
+        if (s.activePointerIdRef.current === event.pointerId) {
+          s.longPress.cancel();
+          s.hold.end();
+          s.clearDrag();
+        }
+      }}
+      onContextMenu={(event) => {
+        if (s.longPress.shouldSuppressContextMenu()) {
+          event.preventDefault();
+          event.stopPropagation();
         }
       }}
       onDoubleClick={(event) => {
@@ -341,10 +464,10 @@ export function ModelSelectLayer(props: ModelSelectLayerProps): ReactElement | n
       }}
     >
       <SelectShapesOverlay
-        box={box}
-        circle={circle}
-        lasso={lasso}
-        paintBrush={toolKind === 'paint' ? hoverBrush : null}
+        box={s.box}
+        circle={s.circle}
+        lasso={s.lasso}
+        paintBrush={s.toolKind === 'paint' ? s.hoverBrush : null}
       />
     </div>
   );
