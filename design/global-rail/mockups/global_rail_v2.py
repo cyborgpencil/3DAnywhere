@@ -58,30 +58,31 @@ SCENES = {
             'Move': 'Move (G): select a solid first',
             'Rotate': 'Rotate: select a solid first',
             'Scale': 'Scale: select a solid first',
-            'Align': 'Pick a body to align',
+            'Align': 'Align: create at least 2 bodies first',
             'Redo': 'Redo (Ctrl+Y): nothing to redo',
         },
-        'tips': ('Spline', 'Align'),
+        'tips': {
+            'Spline': 'Spline: Sketch mode only',
+            'Align': 'Align: create at least 2 bodies first',
+        },
     },
     'sketch': {
         'pill': 'Bracket · Sketch 1 · Select',
         'left': 'sketch',
         'off': {
             'Scale': 'Scale: select a solid first',
-            'Align': 'Pick a body to align',
             'Redo': 'Redo (Ctrl+Y): nothing to redo',
         },
-        'tips': ('Align',),
+        'tips': {'Align': 'Align sketch geometry to an edge'},
     },
     'sketch3d': {
         'pill': 'Bracket · 3D Sketch 1 · Select',
         'left': 'sketch',
         'off': {
             'Scale': 'Scale: select a solid first',
-            'Align': 'Pick a body to align',
             'Redo': 'Redo (Ctrl+Y): nothing to redo',
         },
-        'tips': ('Align',),
+        'tips': {'Align': 'Align sketch geometry to an edge'},
     },
 }
 
@@ -127,7 +128,7 @@ def _btn(key, label, off, tips):
     button = f'<div class="btn {cls}">{icon}{label}</div>'
     if label not in tips:
         return button
-    return f'<div class="slot">{button}<div class="tip">{off[label]}</div></div>'
+    return f'<div class="slot">{button}<div class="tip">{tips[label]}</div></div>'
 
 
 def units():

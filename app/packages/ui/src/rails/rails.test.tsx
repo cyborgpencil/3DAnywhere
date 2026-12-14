@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MODE_IDS, type ModeId } from '@3da/core';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -249,6 +250,94 @@ describe('RightRail Select-pressed contract (R3) and Spline hook (R6)', () => {
       enabledBtn?.click();
     });
     expect(onAlign).toHaveBeenCalledTimes(1);
+  });
+});
+
+const GLOBAL_RIGHT_RAIL_IDS = [
+  'rail-select',
+  'rail-spline',
+  'rail-move',
+  'rail-rotate',
+  'rail-scale',
+  'rail-array',
+  'rail-align',
+  'rail-measure',
+  'rail-snap',
+  'rail-show',
+  'rail-undo',
+  'rail-redo',
+  'rail-settings',
+] as const;
+
+function railButtonIds(el: Element): string[] {
+  return collectTestIds(el, 'rail-').filter((id) => id !== 'rail-units-toggle');
+}
+
+function tooltipOf(el: Element, testId: string): string | null {
+  const button = queryByTestId(el, testId);
+  return (
+    button?.parentElement?.getAttribute('data-tooltip') ??
+    button?.getAttribute('data-tooltip') ??
+    null
+  );
+}
+
+describe('RightRail stays mounted in every mode', () => {
+  it('keeps the same button order in every mode, with inapplicable tools disabled', () => {
+    const orderByMode = new Map<ModeId, string[]>();
+    for (const uiMode of MODE_IDS) {
+      const el = mount(
+        <RightRail
+          {...baseRightProps}
+          uiMode={uiMode}
+          onSpline={noop}
+          onArray={noop}
+          onAlign={noop}
+          canAlign
+        />,
+      );
+      orderByMode.set(uiMode, railButtonIds(el));
+      act(() => {
+        root?.unmount();
+      });
+      host?.remove();
+    }
+
+    for (const uiMode of MODE_IDS) {
+      expect(orderByMode.get(uiMode), uiMode).toEqual([...GLOBAL_RIGHT_RAIL_IDS]);
+    }
+
+    const sketch = mount(
+      <RightRail {...baseRightProps} uiMode="sketch" onSpline={noop} onArray={noop} />,
+    );
+    expect((queryByTestId(sketch, 'rail-spline') as HTMLButtonElement).disabled).toBe(false);
+    expect((queryByTestId(sketch, 'rail-array') as HTMLButtonElement).disabled).toBe(false);
+    expect((queryByTestId(sketch, 'rail-align') as HTMLButtonElement).disabled).toBe(true);
+    expect(tooltipOf(sketch, 'rail-align')).toBe('Pick a body to align');
+
+    const part = mount(
+      <RightRail
+        {...baseRightProps}
+        uiMode="part"
+        onArray={noop}
+        onAlign={noop}
+        canAlign={false}
+      />,
+    );
+    expect((queryByTestId(part, 'rail-spline') as HTMLButtonElement).disabled).toBe(true);
+    expect(tooltipOf(part, 'rail-spline')).toBe('Spline: Sketch mode only');
+    expect((queryByTestId(part, 'rail-align') as HTMLButtonElement).disabled).toBe(true);
+    expect(tooltipOf(part, 'rail-align')).toBe('Align: create at least 2 bodies first');
+
+    const mesh = mount(
+      <RightRail {...baseRightProps} uiMode="mesh" onSpline={noop} onArray={noop} />,
+    );
+    expect((queryByTestId(mesh, 'rail-spline') as HTMLButtonElement).disabled).toBe(true);
+    expect(tooltipOf(mesh, 'rail-spline')).toBe('Spline: Sketch mode only');
+    expect((queryByTestId(mesh, 'rail-array') as HTMLButtonElement).disabled).toBe(true);
+    expect(tooltipOf(mesh, 'rail-array')).toBe('Array: Sketch or Part only');
+    expect((queryByTestId(mesh, 'rail-align') as HTMLButtonElement).disabled).toBe(true);
+    expect(tooltipOf(mesh, 'rail-align')).toBe('Pick a body to align');
   });
 });
 

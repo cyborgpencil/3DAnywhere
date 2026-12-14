@@ -6,12 +6,12 @@ The right rail is one component, visible in every mode and workspace (Part, Sket
 
 | Frame | Size | What it shows |
 | --- | --- | --- |
-| `global-rail-01-part-desktop` | 1280 × 720 | Part. Spline and Align stay on the rail, disabled. Tooltips: `Spline: Sketch mode only`, `Pick a body to align`. |
-| `global-rail-02-sketch-desktop` | 1280 × 720 | Sketch. Spline is live. Align stays put, disabled, tooltip `Pick a body to align`. |
-| `global-rail-03-3d-sketch-desktop` | 1280 × 720 | 3D Sketch (still Sketch). Same rail as Sketch. Align disabled with `Pick a body to align`. |
-| `global-rail-04-part-inner` | 752 × 835 at 3x | Part on the inner screen. Rail wholly right of the fold (`x >= 384`), buttons at least 44 px, same disabled tooltips. |
-| `global-rail-05-sketch-inner` | 752 × 835 at 3x | Sketch, same inner-screen rail. |
-| `global-rail-06-3d-sketch-inner` | 752 × 835 at 3x | 3D Sketch, same inner-screen rail. |
+| `global-rail-01-part-desktop` | 1280 × 720 | Part. Spline and Align stay on the rail, disabled. Tooltips: `Spline: Sketch mode only`, `Align: create at least 2 bodies first`. |
+| `global-rail-02-sketch-desktop` | 1280 × 720 | Sketch. Spline is live. Align stays put and is live: `Align sketch geometry to an edge`. |
+| `global-rail-03-3d-sketch-desktop` | 1280 × 720 | 3D Sketch (still Sketch). Same rail as Sketch. Align live: `Align sketch geometry to an edge`. |
+| `global-rail-04-part-inner` | 752 × 835 at 3x | Part on the inner screen. Rail wholly right of the fold (`x >= 384`), buttons at least 44 px, same Part disabled tooltips. |
+| `global-rail-05-sketch-inner` | 752 × 835 at 3x | Sketch, same inner-screen rail, Align live. |
+| `global-rail-06-3d-sketch-inner` | 752 × 835 at 3x | 3D Sketch, same inner-screen rail, Align live. |
 
 Rebuild:
 

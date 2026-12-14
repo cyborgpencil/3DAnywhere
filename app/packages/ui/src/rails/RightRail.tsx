@@ -56,22 +56,39 @@ export type RightRailProps = {
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
-function RightRailAlignButton(props: RightRailProps): ReactElement | null {
-  if (!props.onAlign) return null;
+const SPLINE_SKETCH_ONLY = 'Spline: Sketch mode only';
+const ARRAY_SKETCH_OR_PART = 'Array: Sketch or Part only';
+const ALIGN_NEEDS_BODY = 'Pick a body to align';
+
+function splineApplies(uiMode: ModeId): boolean {
+  return uiMode === 'sketch';
+}
+
+function arrayApplies(uiMode: ModeId): boolean {
+  return uiMode === 'sketch' || uiMode === 'part';
+}
+
+/** Reason shown when Align is mounted but the Align tool is not wired for this mode. */
+function alignDisabledTooltip(props: RightRailProps): string {
+  if (!props.onAlign) return ALIGN_NEEDS_BODY;
+  return props.alignTooltip ?? 'Align: create at least 2 bodies first';
+}
+
+function RightRailAlignButton(props: RightRailProps): ReactElement {
+  const live = Boolean(props.onAlign) && Boolean(props.canAlign);
   return (
     <RailButton
       testId="rail-align"
       icon="align"
       label="Align"
       tooltip={
-        props.alignTooltip ??
-        (props.canAlign
-          ? 'Align bodies, faces, edges, or vertices'
-          : 'Align: create at least 2 bodies first')
+        live
+          ? (props.alignTooltip ?? 'Align bodies, faces, edges, or vertices')
+          : alignDisabledTooltip(props)
       }
       active={props.alignActive}
       ariaPressed={props.alignActive}
-      disabled={!props.canAlign}
+      disabled={!live}
       onClick={props.onAlign}
       onButtonHint={props.onButtonHint}
     />
@@ -144,22 +161,23 @@ function RightRailTransformButtons(props: RightRailProps): ReactElement {
         disabledTip: 'Scale: select a solid first',
         onButtonHint: props.onButtonHint,
       })}
-      {props.onArray ? (
-        <RailButton
-          testId="rail-array"
-          icon="pattern"
-          label="Array"
-          tooltip={
-            props.uiMode === 'part'
+      <RailButton
+        testId="rail-array"
+        icon="pattern"
+        label="Array"
+        tooltip={
+          arrayApplies(props.uiMode) && props.onArray
+            ? props.uiMode === 'part'
               ? 'Array (select a body): Linear pattern'
               : 'Array (select sketch geometry first)'
-          }
-          active={props.arrayActive}
-          ariaPressed={props.arrayActive}
-          onClick={props.onArray}
-          onButtonHint={props.onButtonHint}
-        />
-      ) : null}
+            : ARRAY_SKETCH_OR_PART
+        }
+        active={props.arrayActive}
+        ariaPressed={props.arrayActive}
+        disabled={!arrayApplies(props.uiMode) || !props.onArray}
+        onClick={props.onArray}
+        onButtonHint={props.onButtonHint}
+      />
       <RightRailAlignButton {...props} />
       <RailButton
         testId="rail-measure"
@@ -311,26 +329,30 @@ function RightRailTopGroup(props: RightRailProps): ReactElement {
     Boolean(props.moveActive) ||
     Boolean(props.measureActive) ||
     Boolean(props.splineActive) ||
-    Boolean(props.arrayActive);
+    Boolean(props.arrayActive) ||
+    Boolean(props.alignActive);
   const selectActive = !otherRightActive && !props.toolPanelOpen && props.activeToolId === null;
+  const splineLive = splineApplies(props.uiMode) && Boolean(props.onSpline);
   return (
     <>
       <SelectRailControl props={props} selectActive={selectActive} />
-      {props.uiMode === 'sketch' ? (
-        <>
-          <RailButton
-            testId="rail-spline"
-            icon="spline"
-            label="Spline"
-            tooltip={props.onSpline ? 'Spline (S)' : 'Spline: coming later'}
-            active={props.splineActive}
-            ariaPressed={props.splineActive}
-            disabled={!props.onSpline}
-            onClick={props.onSpline}
-            onButtonHint={props.onButtonHint}
-          />
-        </>
-      ) : null}
+      <RailButton
+        testId="rail-spline"
+        icon="spline"
+        label="Spline"
+        tooltip={
+          splineLive
+            ? 'Spline (S)'
+            : splineApplies(props.uiMode)
+              ? 'Spline: coming later'
+              : SPLINE_SKETCH_ONLY
+        }
+        active={props.splineActive}
+        ariaPressed={props.splineActive}
+        disabled={!splineLive}
+        onClick={props.onSpline}
+        onButtonHint={props.onButtonHint}
+      />
       <RightRailTransformButtons {...props} />
     </>
   );
@@ -464,7 +486,7 @@ function RightRailBottomGroup(
   );
 }
 
-/** Main UI v2 right rail: Select/Node/Spline/transforms, Snap/Show, Undo/Redo, Settings. */
+/** Global right rail. Every tool stays mounted; a tool that does not apply is disabled in place. */
 export function RightRail(props: RightRailProps): ReactElement {
   const snapButtonRef = useSnapButtonAnchor(props.snapMenuOpen);
   return (
