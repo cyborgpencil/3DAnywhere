@@ -111,18 +111,33 @@ export function resolveTaggedFacePlane(
   target: KernelShapeSummary | undefined,
   featureFaces: ReadonlyMap<NodeId, readonly KernelTaggedFace[]> | undefined,
 ): KernelFacePlane | null {
-  const liveFace = target?.faces?.find(
+  const exactLive = target?.faces?.find(
     (f) =>
       f.planar &&
       f.plane !== undefined &&
       f.role === ref.role &&
-      (f.sourceFeatureId === ref.featureId || target.featureId === ref.featureId),
+      f.sourceFeatureId === ref.featureId,
   );
-  if (liveFace?.plane) {
-    return orthonormalizePlane(liveFace.plane);
+  if (exactLive?.plane) {
+    return orthonormalizePlane(exactLive.plane);
+  }
+  const legacyLive =
+    target?.featureId === ref.featureId
+      ? target.faces?.find(
+          (f) =>
+            f.planar &&
+            f.plane !== undefined &&
+            f.role === ref.role &&
+            f.sourceFeatureId === undefined,
+        )
+      : undefined;
+  if (legacyLive?.plane) {
+    return orthonormalizePlane(legacyLive.plane);
   }
   const tagged = featureFaces?.get(ref.featureId);
-  const faceMatch = tagged?.find((f) => f.role === ref.role);
+  const faceMatch =
+    tagged?.find((f) => f.role === ref.role && f.sourceFeatureId === ref.featureId) ??
+    tagged?.find((f) => f.role === ref.role && f.sourceFeatureId === undefined);
   if (faceMatch) {
     return orthonormalizePlane(faceMatch.plane);
   }

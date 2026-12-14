@@ -16,6 +16,7 @@ import type {
   FaceMatchResult,
   FacePlane,
   FacePlaneSource,
+  FeatureTaggedFaces,
   ResolvedFacePlane,
   TaggedFaceRecord,
 } from './types';
@@ -161,6 +162,112 @@ function collectLineageFeatureIds(
   return lineage;
 }
 
+function findReportTaggedFace(
+  report: FeatureTaggedFaces | undefined,
+  source: FacePlaneSource,
+): NonNullable<FeatureTaggedFaces['taggedFaces']>[number] | undefined {
+  if (!report || report.skipped || !report.taggedFaces) return undefined;
+  return (
+    report.taggedFaces.find(
+      (f) => f.role === source.role && f.sourceFeatureId === source.featureId,
+    ) ?? report.taggedFaces.find((f) => f.role === source.role && f.sourceFeatureId === undefined)
+  );
+}
+
+function findStrictLiveFace(built: BuiltFaceResults, source: FacePlaneSource): FacePlane | null {
+  for (const shape of built.shapes ?? []) {
+    const exact = shape.faces?.find(
+      (f) =>
+        f.planar &&
+        f.plane !== undefined &&
+        f.role === source.role &&
+        f.sourceFeatureId === source.featureId,
+    );
+    if (exact?.plane) return exact.plane;
+  }
+  for (const shape of built.shapes ?? []) {
+    if (shape.featureId !== source.featureId) continue;
+    const legacy = shape.faces?.find(
+      (f) =>
+        f.planar &&
+        f.plane !== undefined &&
+        f.role === source.role &&
+        f.sourceFeatureId === undefined,
+    );
+    if (legacy?.plane) return legacy.plane;
+  }
+  return null;
+}
+
+function needsLiveFaceResolution(
+  activeFeatures: readonly Feature[],
+  source: FacePlaneSource,
+): boolean {
+  const seen = activeFeatures.findIndex((f) => f.id === source.featureId);
+  const start = seen >= 0 ? seen + 1 : 0;
+  for (let i = start; i < activeFeatures.length; i += 1) {
+    const f = activeFeatures[i];
+    if (!f || f.suppressed) continue;
+    if (
+      f.kind === 'direct-edit' &&
+      f.face.featureId === source.featureId &&
+      f.face.role === source.role
+    ) {
+      return true;
+    }
+    if (f.kind === 'move' && f.targetKind === 'solid') {
+      const hasUnpivotedTransform =
+        (!isZeroVec3Deg(f.rotationDeg) || !isIdentityScale(f.scale)) && !f.pivotMm;
+      if (f.targetIds.includes(source.featureId) && hasUnpivotedTransform) return true;
+      for (const tid of f.targetIds) {
+        if (
+          tid !== source.featureId &&
+          collectLineageFeatureIds(activeFeatures, tid).has(source.featureId)
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function appendReportTaggedFaces(args: {
+  readonly active: readonly Feature[];
+  readonly limit: number;
+  readonly lineage: ReadonlySet<NodeId> | null;
+  readonly reportByFeature: ReadonlyMap<NodeId, FeatureTaggedFaces>;
+  readonly skipLiveFaces: boolean;
+  readonly seenKeys: Set<string>;
+  readonly out: TaggedFaceRecord[];
+}): void {
+  const { active, limit, lineage, reportByFeature, skipLiveFaces, seenKeys, out } = args;
+  for (let i = 0; i <= limit; i += 1) {
+    const f = active[i];
+    if (!f || f.suppressed || f.kind === 'move' || f.kind === 'fillet') continue;
+    if (lineage && !lineage.has(f.id)) continue;
+    const report = reportByFeature.get(f.id);
+    if (!report || report.skipped || !report.taggedFaces) continue;
+    for (const face of report.taggedFaces) {
+      if (face.sourceFeatureId !== undefined && face.sourceFeatureId !== f.id) continue;
+      if (
+        skipLiveFaces &&
+        needsLiveFaceResolution(active, { kind: 'face', featureId: f.id, role: face.role })
+      ) {
+        continue;
+      }
+      const key = `${f.id}|${face.role}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      out.push({
+        featureId: f.id,
+        role: face.role,
+        plane: applySolidMovesForFeature(active, f.id, face.plane),
+      });
+    }
+  }
+}
+
 /**
  * Collects role-tagged faces from active earlier features in a body's history, ordered earliest
  * to latest, with any active solid Move deltas applied.
@@ -187,6 +294,15 @@ export function collectHistoryTaggedFaces(
 
   const out: TaggedFaceRecord[] = [];
   const seenKeys = new Set<string>();
+  appendReportTaggedFaces({
+    active,
+    limit,
+    lineage,
+    reportByFeature,
+    skipLiveFaces: true,
+    seenKeys,
+    out,
+  });
   const liveShape =
     targetFeatureId != null
       ? built.shapes?.find((s) => s.featureId === targetFeatureId)
@@ -200,23 +316,15 @@ export function collectHistoryTaggedFaces(
     seenKeys.add(key);
     out.push({ featureId: fid, role: face.role, plane: face.plane });
   }
-  for (let i = 0; i <= limit; i += 1) {
-    const f = active[i];
-    if (!f || f.suppressed || f.kind === 'move' || f.kind === 'fillet') continue;
-    if (lineage && !lineage.has(f.id)) continue;
-    const report = reportByFeature.get(f.id);
-    if (!report || report.skipped || !report.taggedFaces) continue;
-    for (const face of report.taggedFaces) {
-      const key = `${f.id}|${face.role}`;
-      if (seenKeys.has(key)) continue;
-      seenKeys.add(key);
-      out.push({
-        featureId: f.id,
-        role: face.role,
-        plane: applySolidMovesForFeature(active, f.id, face.plane),
-      });
-    }
-  }
+  appendReportTaggedFaces({
+    active,
+    limit,
+    lineage,
+    reportByFeature,
+    skipLiveFaces: false,
+    seenKeys,
+    out,
+  });
   return out;
 }
 
@@ -275,44 +383,31 @@ export function resolveFacePlaneStatus(
       message: `Sketch plane pending · ${loc.feature.name} has not rebuilt yet`,
     };
   }
-  const liveShape = built.shapes?.find((shape) =>
-    shape.faces?.some(
-      (f) =>
-        f.planar &&
-        f.plane !== undefined &&
-        f.role === source.role &&
-        (f.sourceFeatureId === source.featureId || shape.featureId === source.featureId),
-    ),
-  );
-  const liveFace = liveShape?.faces?.find(
-    (f) =>
-      f.planar &&
-      f.plane !== undefined &&
-      f.role === source.role &&
-      (f.sourceFeatureId === source.featureId || liveShape.featureId === source.featureId),
-  );
-  if (liveFace?.plane) {
-    return { ok: true, plane: liveFace.plane };
+  if (needsLiveFaceResolution(loc.activeFeatures, source)) {
+    const livePlane = findStrictLiveFace(built, source);
+    if (livePlane) {
+      return { ok: true, plane: livePlane };
+    }
   }
   const report = built.featureReports.find((r) => r.featureId === source.featureId);
-  if (!report || report.skipped || !report.taggedFaces) {
+  const match = findReportTaggedFace(report, source);
+  if (match) {
     return {
-      ok: false,
-      reason: 'missing-role',
-      message: `Sketch plane missing · ${loc.feature.name} face is unavailable`,
+      ok: true,
+      plane: applySolidMovesForFeature(loc.activeFeatures, source.featureId, match.plane),
     };
   }
-  const match = report.taggedFaces.find((f) => f.role === source.role);
-  if (!match) {
-    return {
-      ok: false,
-      reason: 'missing-role',
-      message: `Sketch plane missing · face role no longer exists on ${loc.feature.name}`,
-    };
+  const fallbackLive = findStrictLiveFace(built, source);
+  if (fallbackLive) {
+    return { ok: true, plane: fallbackLive };
   }
   return {
-    ok: true,
-    plane: applySolidMovesForFeature(loc.activeFeatures, source.featureId, match.plane),
+    ok: false,
+    reason: 'missing-role',
+    message:
+      !report || report.skipped || !report.taggedFaces
+        ? `Sketch plane missing · ${loc.feature.name} face is unavailable`
+        : `Sketch plane missing · face role no longer exists on ${loc.feature.name}`,
   };
 }
 

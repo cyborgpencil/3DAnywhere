@@ -6,6 +6,41 @@ import type { KernelProfile2D } from '../protocol/types';
 import { runRebuild } from './solidRebuild';
 import { createSolidSession, disposeSolidSession } from './solidSession';
 
+function circleProfile(
+  id: string,
+  cx: number,
+  cy: number,
+  radiusMm: number,
+  origin: { x: number; y: number; z: number },
+): KernelProfile2D {
+  return {
+    id,
+    closed: true,
+    areaMm2: Math.PI * radiusMm * radiusMm,
+    boundsMm: {
+      minX: cx - radiusMm,
+      maxX: cx + radiusMm,
+      minY: cy - radiusMm,
+      maxY: cy + radiusMm,
+    },
+    planeOriginMm: origin,
+    planeNormal: { x: 0, y: 0, z: 1 },
+    planeXAxis: { x: 1, y: 0, z: 0 },
+    loopsMm: [
+      {
+        pointsMm: [
+          { x: cx + radiusMm, y: cy },
+          { x: cx, y: cy + radiusMm },
+          { x: cx - radiusMm, y: cy },
+          { x: cx, y: cy - radiusMm },
+        ],
+        startMm: { x: cx + radiusMm, y: cy },
+        segmentsMm: [{ kind: 'circle', centerMm: { x: cx, y: cy }, radiusMm }],
+      },
+    ],
+  };
+}
+
 function rectProfile(
   id: string,
   minX: number,
@@ -298,6 +333,100 @@ describe('OCCT parametric Move, Scale, Rotation & cross-tool interoperability', 
         expect(s.faces?.length ?? 0).toBeGreaterThan(0);
         expect(s.edges?.length ?? 0).toBeGreaterThan(0);
       }
+    } finally {
+      disposeSolidSession(session);
+    }
+  }, 30000);
+
+  it('preserves pre-merge sourceFeatureId cap:end plane across L-bracket Join and Boolean Union', async () => {
+    const oc = await initOpenCascade();
+    setOC(oc);
+    const session = createSolidSession();
+    try {
+      const features: Feature[] = [
+        {
+          id: 'ex-base',
+          kind: 'extrude',
+          name: 'Base',
+          suppressed: false,
+          sketchId: 'sk-base',
+          profileId: null,
+          distanceMm: 5,
+          direction: 'positive',
+          operation: 'new-body',
+        },
+        {
+          id: 'ex-upright',
+          kind: 'extrude',
+          name: 'Upright',
+          suppressed: false,
+          sketchId: 'sk-upright',
+          profileId: null,
+          distanceMm: 45,
+          direction: 'positive',
+          operation: 'join',
+          targetBodyIds: ['ex-base'],
+        },
+        {
+          id: 'ex-disc',
+          kind: 'extrude',
+          name: 'Disc',
+          suppressed: false,
+          sketchId: 'sk-disc',
+          profileId: null,
+          distanceMm: 8,
+          direction: 'positive',
+          operation: 'new-body',
+        },
+        {
+          id: 'bool-union',
+          kind: 'boolean',
+          name: 'Union 1',
+          suppressed: false,
+          operation: 'union',
+          targetBodyId: 'ex-base',
+          toolBodyIds: ['ex-disc'],
+          keepTools: false,
+        },
+      ];
+
+      let discOrigin = { x: 30, y: 20, z: 5 };
+      let lastRes = runRebuild(session, {
+        features,
+        profiles: {
+          'sk-base': rectProfile('sk-base', 0, 60, 0, 40, 0),
+          'sk-upright': rectProfile('sk-upright', 0, 5, 0, 40, 5),
+          'sk-disc': circleProfile('sk-disc', 10, 0, 15, discOrigin),
+        },
+      });
+      for (let pass = 0; pass < 3; pass += 1) {
+        expect(lastRes.status).toBe('ok');
+        const baseReport = lastRes.featureReports.find((r) => r.featureId === 'ex-base');
+        const baseTop = baseReport?.taggedFaces?.find((f) => f.role === 'cap:end');
+        expect(baseTop?.plane.originMm.z).toBeCloseTo(5, 3);
+        expect(baseTop?.sourceFeatureId).toBe('ex-base');
+        if (baseTop) discOrigin = { ...baseTop.plane.originMm };
+        lastRes = runRebuild(session, {
+          features,
+          profiles: {
+            'sk-base': rectProfile('sk-base', 0, 60, 0, 40, 0),
+            'sk-upright': rectProfile('sk-upright', 0, 5, 0, 40, 5),
+            'sk-disc': circleProfile('sk-disc', 10, 0, 15, discOrigin),
+          },
+        });
+      }
+
+      expect(lastRes.status).toBe('ok');
+      expect(lastRes.shapes).toHaveLength(1);
+      const box = lastRes.shapes[0]?.boundingBoxMm;
+      expect(box?.min.x ?? 99).toBeCloseTo(0, 1);
+      expect(box?.max.x ?? -99).toBeCloseTo(60, 1);
+      expect(box?.min.y ?? 99).toBeCloseTo(0, 1);
+      expect(box?.max.y ?? -99).toBeCloseTo(40, 1);
+      expect(box?.min.z ?? 99).toBeCloseTo(0, 1);
+      expect(box?.max.z ?? -99).toBeCloseTo(50, 1);
+      const expectedVol = 60 * 40 * 5 + 5 * 40 * 45 + Math.PI * 15 * 15 * 8;
+      expect(lastRes.shapes[0]?.volumeMm3 ?? 0).toBeCloseTo(expectedVol, -1);
     } finally {
       disposeSolidSession(session);
     }

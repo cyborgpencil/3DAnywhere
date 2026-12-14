@@ -5,6 +5,7 @@ import {
   solidToolDraftFromFeature,
   type AnySolidToolsDraft,
 } from './solidToolsDraftBuilders';
+import { listSolidBodyOptions } from './solidToolsHelpers';
 import { buildSolidToolPreviewFeatures, solidToolPreviewTone } from './solidToolsPreview';
 import { toggleFaceList } from './useSolidToolsSession';
 
@@ -111,5 +112,58 @@ describe('solidToolsPreview & multi-pick round-trip', () => {
         ruled: true,
       });
     }
+  });
+
+  it('filters preview meshes out of listSolidBodyOptions when live preview is active', () => {
+    const base = createDocument({ name: 'BodyOpts.3da' });
+    const comp = base.nodes[base.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('expected component');
+    const doc = {
+      ...base,
+      nodes: {
+        ...base.nodes,
+        'body-1': {
+          id: 'body-1',
+          kind: 'body' as const,
+          name: 'Body 1',
+          parentId: comp.id,
+          visible: true,
+          locked: false,
+          sourceFeatureId: 'ex-1',
+        },
+        'body-2': {
+          id: 'body-2',
+          kind: 'body' as const,
+          name: 'Body 2',
+          parentId: comp.id,
+          visible: true,
+          locked: false,
+          sourceFeatureId: 'ex-2',
+        },
+      },
+    };
+    const makeMesh = (handleId: string, featureId: string | null) => ({
+      handleId,
+      featureId,
+      mesh: {
+        handleId,
+        positionsMm: new Float32Array(0),
+        normals: new Float32Array(0),
+        indices: new Uint32Array(0),
+        triangleCount: 0,
+        boundingBoxMm: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
+      },
+    });
+    const options = listSolidBodyOptions(doc, [
+      makeMesh('h-1', 'ex-1'),
+      makeMesh('h-2', 'ex-2'),
+      makeMesh('h-p1', 'preview-solid-tool'),
+      makeMesh('h-p2', 'preview-solid-tool.0'),
+      makeMesh('preview-solid-tool', null),
+    ]);
+    expect(options).toEqual([
+      { id: 'ex-1', label: 'Body 1' },
+      { id: 'ex-2', label: 'Body 2' },
+    ]);
   });
 });

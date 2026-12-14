@@ -180,4 +180,68 @@ test.describe('Batch 3B solid tools & direct edit journey', () => {
       await driver.dispose();
     }
   });
+
+  test('Body dropdowns exclude preview meshes while live preview is active with two solids', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
+    test.setTimeout(150_000);
+    await gotoApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await waitForKernel(page);
+      await seedBox20(page, driver, harness);
+
+      // Create a second real body via Mirror body (New body).
+      await page.keyboard.press('Control+k');
+      await page.getByTestId('command-search-input').fill('Mirror body');
+      await page.getByTestId('command-search-item-tool.mirrorBody').click();
+      await expect(page.getByTestId('mirror-body-panel')).toBeVisible();
+      await page.getByTestId('mirror-body-apply').click();
+      await expect(page.getByTestId('mirror-body-panel')).toHaveCount(0);
+      await expectShapeCountAndSum(harness, 2, 7980, 8020);
+
+      // Re-open Mirror body (triggers live preview mesh `preview-solid-tool`) and verify dropdown options.
+      await page.keyboard.press('Control+k');
+      await page.getByTestId('command-search-input').fill('Mirror body');
+      await page.getByTestId('command-search-item-tool.mirrorBody').click();
+      await expect(page.getByTestId('mirror-body-panel')).toBeVisible();
+      await expect
+        .poll(
+          async () => {
+            const opts = await page
+              .getByTestId('mirror-body-select')
+              .locator('option')
+              .allTextContents();
+            return opts.filter((t) => !t.includes('preview-'));
+          },
+          { timeout: 10_000 },
+        )
+        .toHaveLength(2);
+      const mirrorTexts = await page
+        .getByTestId('mirror-body-select')
+        .locator('option')
+        .allTextContents();
+      expect(mirrorTexts).toHaveLength(2);
+      expect(mirrorTexts.some((t) => t.includes('preview-'))).toBe(false);
+
+      // Applying Mirror body creates a 3rd solid cleanly.
+      await page.getByTestId('mirror-body-apply').click();
+      await expect(page.getByTestId('mirror-body-panel')).toHaveCount(0);
+      await expectShapeCountAndSum(harness, 3, 11900, 12100);
+
+      // Circular pattern dropdown also lists only the 3 real bodies during live preview.
+      await page.getByTestId('rail-part-more').click();
+      await page.getByTestId('part-more-circular-pattern').click();
+      await expect(page.getByTestId('circ-pattern-panel')).toBeVisible();
+      await expect(page.getByTestId('circ-body').locator('option')).toHaveCount(3);
+      const circTexts = await page.getByTestId('circ-body').locator('option').allTextContents();
+      expect(circTexts.some((t) => t.includes('preview-'))).toBe(false);
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

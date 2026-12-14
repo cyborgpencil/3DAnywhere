@@ -279,4 +279,172 @@ describe('sketch Move writes the coordinates Extrude profiles read', () => {
     expect(frameForSketch(doc, sketch, built).origin).toEqual({ x: 25, y: -10, z: 10 });
     expect(resolvePlaneNodeFrame(doc, 'face-pl', built).origin).toEqual({ x: 25, y: -10, z: 10 });
   });
+
+  it('keeps face-attached sketch profiles on the pre-merge source plane after Join and Boolean Union', () => {
+    const doc0 = createDocument({ name: 'ConvergeUnion', idGenerator: seqIds('cu') });
+    const comp = doc0.nodes[doc0.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('missing component');
+    const store = createDocumentStore({
+      ...doc0,
+      nodes: {
+        ...doc0.nodes,
+        'face-base-top': {
+          id: 'face-base-top',
+          kind: 'plane',
+          name: 'Extrude 1 · top face',
+          parentId: comp.id,
+          visible: false,
+          locked: false,
+          originMm: { x: 30, y: 20, z: 5 },
+          normal: { x: 0, y: 0, z: 1 },
+          xAxis: { x: 1, y: 0, z: 0 },
+          source: { kind: 'face', featureId: 'ex-base', role: 'cap:end' },
+        },
+        [comp.id]: {
+          ...comp,
+          features: [
+            {
+              id: 'ex-base',
+              kind: 'extrude',
+              name: 'Extrude 1',
+              suppressed: false,
+              sketchId: 'sk-1',
+              profileId: null,
+              distanceMm: 5,
+              direction: 'positive',
+              operation: 'new-body',
+            },
+            {
+              id: 'ex-up',
+              kind: 'extrude',
+              name: 'Extrude 2',
+              suppressed: false,
+              sketchId: 'sk-2',
+              profileId: null,
+              distanceMm: 45,
+              direction: 'positive',
+              operation: 'join',
+              targetBodyIds: ['ex-base'],
+            },
+            {
+              id: 'ex-disc',
+              kind: 'extrude',
+              name: 'Extrude 3',
+              suppressed: false,
+              sketchId: 'sk-disc',
+              profileId: null,
+              distanceMm: 8,
+              direction: 'positive',
+              operation: 'new-body',
+            },
+            {
+              id: 'bool-1',
+              kind: 'boolean',
+              name: 'Union 1',
+              suppressed: false,
+              operation: 'union',
+              targetBodyId: 'ex-base',
+              toolBodyIds: ['ex-disc'],
+              keepTools: false,
+            },
+          ],
+        },
+      },
+    });
+    store.dispatch(
+      createSketchCommand({ id: 'sk-disc', planeId: 'face-base-top', name: 'Sketch 3' }),
+    );
+    store.dispatch(
+      addSketchEntityCommand('sk-disc', {
+        id: 'c',
+        kind: 'point',
+        xMm: 10,
+        yMm: 0,
+        construction: false,
+      }),
+    );
+    store.dispatch(
+      addSketchEntityCommand('sk-disc', {
+        id: 'cir',
+        kind: 'circle',
+        centerPointId: 'c',
+        diameterMm: 30,
+        construction: false,
+      }),
+    );
+    const doc = store.getDocument();
+    const built: BuiltFaceResults = {
+      featureReports: [
+        {
+          featureId: 'ex-base',
+          skipped: false,
+          taggedFaces: [
+            {
+              role: 'cap:end',
+              sourceFeatureId: 'ex-base',
+              plane: {
+                originMm: { x: 30, y: 20, z: 5 },
+                normal: { x: 0, y: 0, z: 1 },
+                xAxis: { x: 1, y: 0, z: 0 },
+              },
+            },
+          ],
+        },
+        {
+          featureId: 'ex-up',
+          skipped: false,
+          taggedFaces: [
+            {
+              role: 'cap:end',
+              sourceFeatureId: 'ex-up',
+              plane: {
+                originMm: { x: 2.5, y: 20, z: 50 },
+                normal: { x: 0, y: 0, z: 1 },
+                xAxis: { x: 1, y: 0, z: 0 },
+              },
+            },
+          ],
+        },
+      ],
+      shapes: [
+        {
+          featureId: 'ex-base',
+          faces: [
+            {
+              role: 'cap:end',
+              sourceFeatureId: 'ex-up',
+              planar: true,
+              plane: {
+                originMm: { x: 2.5, y: 20, z: 50 },
+                normal: { x: 0, y: 0, z: 1 },
+                xAxis: { x: 1, y: 0, z: 0 },
+              },
+            },
+            {
+              role: 'cap:end',
+              sourceFeatureId: 'ex-disc',
+              planar: true,
+              plane: {
+                originMm: { x: 40, y: 20, z: 13 },
+                normal: { x: 0, y: 0, z: 1 },
+                xAxis: { x: 1, y: 0, z: 0 },
+              },
+            },
+            {
+              role: 'cap:end',
+              sourceFeatureId: 'ex-base',
+              planar: true,
+              plane: {
+                originMm: { x: 27.4, y: 20, z: 5 },
+                normal: { x: 0, y: 0, z: 1 },
+                xAxis: { x: 1, y: 0, z: 0 },
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const profile = getSketchKernelProfiles(doc, 'sk-disc', built)['sk-disc'];
+    expect(profile?.planeOriginMm).toEqual({ x: 30, y: 20, z: 5 });
+  });
 });

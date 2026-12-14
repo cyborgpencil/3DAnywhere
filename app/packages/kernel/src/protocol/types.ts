@@ -148,6 +148,7 @@ export type KernelEdgeInfo = {
 export type KernelTaggedFace = {
   readonly role: string;
   readonly plane: KernelFacePlane;
+  readonly sourceFeatureId?: NodeId | undefined;
 };
 
 export type KernelShapeSummary = {

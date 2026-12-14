@@ -19,6 +19,10 @@ export {
   type SolidExtraFeature,
 } from './solidToolsDraftBuilders';
 
+function isPreviewMeshId(id: string): boolean {
+  return id.startsWith('preview-');
+}
+
 export function listSolidBodyOptions(
   doc: ProjectDocument,
   meshes: readonly BodyMeshView[],
@@ -26,8 +30,9 @@ export function listSolidBodyOptions(
   const seen = new Set<string>();
   const out: SelectOptionItem[] = [];
   for (const mesh of meshes) {
+    if (isPreviewMeshId(mesh.handleId)) continue;
     const id = mesh.featureId ?? mesh.handleId;
-    if (!id || seen.has(id)) continue;
+    if (!id || isPreviewMeshId(id) || seen.has(id)) continue;
     seen.add(id);
     const bodyNode = Object.values(doc.nodes).find(
       (n) => n.kind === 'body' && n.sourceFeatureId === id,
@@ -81,10 +86,12 @@ export function resolvePickedFaceForTool(
   selectedSolids: readonly ModelSelectionRef[],
 ): { readonly bodyId: NodeId; readonly face: FacePlaneSource; readonly faceLabel: string } | null {
   for (const hit of selectedSolids) {
+    if (isPreviewMeshId(hit.handleId)) continue;
     const picked = resolveSplitFacePick(doc, lastRebuild, meshes, hit);
     if (picked.status === 'ok') {
       const solid = meshes.find((m) => m.handleId === hit.handleId);
       const bodyId = solid?.featureId ?? solid?.handleId ?? picked.face.featureId;
+      if (isPreviewMeshId(bodyId)) continue;
       return { bodyId, face: picked.face, faceLabel: picked.faceLabel };
     }
   }

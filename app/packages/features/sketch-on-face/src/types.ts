@@ -18,7 +18,12 @@ export type FeatureTaggedFaces = {
   readonly featureId: NodeId;
   readonly skipped: boolean;
   readonly taggedFaces?:
-    readonly { readonly role: string; readonly plane: FacePlane }[] | undefined;
+    | readonly {
+        readonly role: string;
+        readonly plane: FacePlane;
+        readonly sourceFeatureId?: NodeId | undefined;
+      }[]
+    | undefined;
 };
 
 export type BuiltFaceShape = {

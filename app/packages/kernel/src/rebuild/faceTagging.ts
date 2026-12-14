@@ -361,7 +361,11 @@ export function extractTaggedFaces(
   const out: KernelTaggedFace[] = [];
   for (const f of faces) {
     if (f.planar && f.role !== undefined && f.plane !== undefined) {
-      out.push({ role: f.role, plane: f.plane });
+      out.push({
+        role: f.role,
+        plane: f.plane,
+        ...(f.sourceFeatureId !== undefined ? { sourceFeatureId: f.sourceFeatureId } : {}),
+      });
     }
   }
   return out;

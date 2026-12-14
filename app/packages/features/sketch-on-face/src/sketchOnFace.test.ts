@@ -7,7 +7,9 @@ import {
   createDocumentStore,
   findBasePlaneId,
   getSketchNode,
+  type BooleanFeature,
   type CutFeature,
+  type DirectEditFeature,
   type ExtrudeFeature,
   type MoveFeature,
   type ProjectDocument,
@@ -17,6 +19,7 @@ import {
 import { createFakeSolver, type SketchSolver } from '@3da/sketch';
 import {
   buildCreateSketchOnFaceCommands,
+  collectHistoryTaggedFaces,
   evaluateSelectedFaceForSketch,
   extractFaceBoundarySegments,
   matchPickedFace,
@@ -312,6 +315,161 @@ describe('sketch-on-face feature helpers', () => {
 
     // Boundary segments on the quad face return 4 perimeter edges.
     expect(extractFaceBoundarySegments(cutSolid, 7)).toHaveLength(4);
+  });
+
+  it('resolves face-attached plane from pre-merge source output after Join and Boolean Union', () => {
+    const doc0 = createDocument({ name: 'LBracketUnion' });
+    const comp = doc0.nodes[doc0.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('expected component');
+    const ex1: ExtrudeFeature = {
+      id: 'ex-1',
+      name: 'Extrude 1',
+      kind: 'extrude',
+      suppressed: false,
+      sketchId: 'sk-1',
+      profileId: null,
+      distanceMm: 5,
+      direction: 'positive',
+      operation: 'new-body',
+    };
+    const ex2: ExtrudeFeature = {
+      id: 'ex-2',
+      name: 'Extrude 2',
+      kind: 'extrude',
+      suppressed: false,
+      sketchId: 'sk-2',
+      profileId: null,
+      distanceMm: 45,
+      direction: 'positive',
+      operation: 'join',
+      targetBodyIds: ['ex-1'],
+    };
+    const ex3: ExtrudeFeature = {
+      id: 'ex-3',
+      name: 'Extrude 3',
+      kind: 'extrude',
+      suppressed: false,
+      sketchId: 'sk-3',
+      profileId: null,
+      distanceMm: 8,
+      direction: 'positive',
+      operation: 'new-body',
+    };
+    const bool1: BooleanFeature = {
+      id: 'bool-1',
+      name: 'Union 1',
+      kind: 'boolean',
+      suppressed: false,
+      operation: 'union',
+      targetBodyId: 'ex-1',
+      toolBodyIds: ['ex-3'],
+      keepTools: false,
+    };
+    const doc: ProjectDocument = {
+      ...doc0,
+      nodes: {
+        ...doc0.nodes,
+        [comp.id]: { ...comp, features: [ex1, ex2, ex3, bool1] },
+      },
+    };
+    const preMergeBaseTop: FacePlane = {
+      originMm: { x: 30, y: 20, z: 5 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+    };
+    const uprightTop: FacePlane = {
+      originMm: { x: 2.5, y: 20, z: 50 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+    };
+    const discTop: FacePlane = {
+      originMm: { x: 35, y: 20, z: 13 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+    };
+    const trimmedBaseTop: FacePlane = {
+      originMm: { x: 27.4, y: 20, z: 5 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+    };
+    const built: BuiltFaceResults = {
+      featureReports: [
+        {
+          featureId: 'ex-1',
+          skipped: false,
+          taggedFaces: [{ role: 'cap:end', plane: preMergeBaseTop, sourceFeatureId: 'ex-1' }],
+        },
+        {
+          featureId: 'ex-2',
+          skipped: false,
+          taggedFaces: [
+            { role: 'cap:end', plane: uprightTop, sourceFeatureId: 'ex-2' },
+            { role: 'cap:end', plane: trimmedBaseTop, sourceFeatureId: 'ex-1' },
+          ],
+        },
+        {
+          featureId: 'ex-3',
+          skipped: false,
+          taggedFaces: [{ role: 'cap:end', plane: discTop, sourceFeatureId: 'ex-3' }],
+        },
+        {
+          featureId: 'bool-1',
+          skipped: false,
+          taggedFaces: [
+            { role: 'cap:end', plane: uprightTop, sourceFeatureId: 'ex-2' },
+            { role: 'cap:end', plane: discTop, sourceFeatureId: 'ex-3' },
+            { role: 'cap:end', plane: trimmedBaseTop, sourceFeatureId: 'ex-1' },
+          ],
+        },
+      ],
+      shapes: [
+        {
+          featureId: 'ex-1',
+          faces: [
+            { role: 'cap:end', sourceFeatureId: 'ex-2', planar: true, plane: uprightTop },
+            { role: 'cap:end', sourceFeatureId: 'ex-3', planar: true, plane: discTop },
+            { role: 'cap:end', sourceFeatureId: 'ex-1', planar: true, plane: trimmedBaseTop },
+          ],
+        },
+      ],
+    };
+
+    const resolved = resolveFacePlaneStatus(doc, built, {
+      kind: 'face',
+      featureId: 'ex-1',
+      role: 'cap:end',
+    });
+    expect(resolved).toEqual({ ok: true, plane: preMergeBaseTop });
+
+    const history = collectHistoryTaggedFaces(doc, built, 'ex-1');
+    expect(history.find((h) => h.featureId === 'ex-1' && h.role === 'cap:end')?.plane).toEqual(
+      preMergeBaseTop,
+    );
+
+    // A downstream DirectEdit on ex-1 cap:end resolves strictly to f.sourceFeatureId === 'ex-1'.
+    const de: DirectEditFeature = {
+      id: 'direct-edit-1',
+      name: 'Direct Edit 1',
+      kind: 'direct-edit',
+      suppressed: false,
+      bodyId: 'ex-1',
+      mode: 'push-pull',
+      face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+      distanceMm: 2,
+    };
+    const deDoc: ProjectDocument = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: { ...comp, features: [ex1, ex2, ex3, bool1, de] },
+      },
+    };
+    const deResolved = resolveFacePlaneStatus(deDoc, built, {
+      kind: 'face',
+      featureId: 'ex-1',
+      role: 'cap:end',
+    });
+    expect(deResolved).toEqual({ ok: true, plane: trimmedBaseTop });
   });
 });
 
