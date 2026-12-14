@@ -41,6 +41,7 @@ import {
   sketchToWorld,
   type PlaneFrame,
 } from '../../../features/view-cube/src/index';
+import { isFacePlaneDetachedByMove } from '../sketchProjection';
 import { resolveBridgePoint, type KernelBuildContext } from '../bridge/bridgeKernelPoints';
 import { build3DSketchKernelProfiles } from './buildKernelProfiles3d';
 
@@ -65,6 +66,10 @@ export function frameForSketch(
 ): PlaneFrame {
   const plane = doc.nodes[sketch.planeId];
   if (plane?.kind === 'plane') {
+    const faceLocked =
+      plane.source.kind === 'face' ||
+      (plane.source.kind === 'offset' && plane.source.face !== undefined);
+    if (faceLocked && isFacePlaneDetachedByMove(doc, plane.id)) return planeFrameFromNode(plane);
     if (plane.source.kind === 'face' && built) {
       const resolved = resolveFacePlane(doc, built, plane.source);
       if (resolved !== null) {
@@ -180,20 +185,8 @@ function combineSketchProfile(
   fallbackNormal: Vec3,
 ): KernelProfile2D {
   const closed = profiles.filter((p) => p.id !== sketchId && p.closed);
-  if (closed.length === 0) {
-    return {
-      id: sketchId,
-      closed: false,
-      boundsMm: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
-      areaMm2: 0,
-      loopsMm: [],
-      planeOriginMm: { x: 0, y: 0, z: 0 },
-      planeNormal: fallbackNormal,
-      planeXAxis: { x: 1, y: 0, z: 0 },
-    };
-  }
   const first = closed[0];
-  if (first === undefined) {
+  if (closed.length === 0 || first === undefined) {
     return {
       id: sketchId,
       closed: false,
@@ -234,10 +227,11 @@ function combineSketchProfile(
 export function getSketchKernelProfiles(
   doc: ProjectDocument,
   sketchId: string,
+  built?: BuiltFaceResults | null,
 ): Record<string, KernelProfile2D> {
   const node = doc.nodes[sketchId];
   if (node?.kind !== 'sketch') return {};
-  return buildKernelProfiles(doc, node);
+  return buildKernelProfiles(doc, node, built);
 }
 
 /** Profile key for an open sketch thickened to a wall of `thicknessMm` (DESIGN.md §8). */

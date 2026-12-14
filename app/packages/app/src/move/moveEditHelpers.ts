@@ -19,6 +19,7 @@ import type { AppRuntime } from '../runtime';
 import { getLoadedMoveFeature, loadMoveFeature, type MoveFeatureModule } from './moveFeatureLoader';
 import {
   blockedMoveFailureHint,
+  collectResolvedPlaneFrames,
   computeMoveCardPreview,
   type MoveCardPreviewState,
 } from './movePreviewState';
@@ -173,6 +174,7 @@ export function commitMoveSessionWithModule(args: {
   const unlockPlane = isWholeSketch && planeUnlocked;
   const rotEnabled = isWholeSketch || selection.solids.length > 0;
   const rotationDeg: Vec3 | undefined = rotEnabled ? draftRotationDeg(draft) : undefined;
+  const resolvedPlaneFrames = collectResolvedPlaneFrames(runtime.store.getDocument(), selection);
   if (editingFeature !== null) {
     const nextDelta: Vec3Mm =
       editingFeature.targetKind === 'entity'
@@ -180,6 +182,7 @@ export function commitMoveSessionWithModule(args: {
         : { x: draft.x, y: draft.y, z: draft.z };
     const result = mod.applyMoveEdit(editingFeature.id, nextDelta, env, {
       unlockPlane: editingFeature.targetKind === 'sketch' ? true : unlockPlane,
+      ...(resolvedPlaneFrames ? { resolvedPlaneFrames } : {}),
       ...(rotationDeg && !isZeroVec3Deg(rotationDeg) ? { rotationDeg } : {}),
     });
     if (result.ok) {
@@ -197,6 +200,7 @@ export function commitMoveSessionWithModule(args: {
   const delta = mod.draftToWorldDelta(runtime, draft, unlockPlane);
   const result = mod.applyMoveDelta(selection, delta, env, {
     unlockPlane,
+    ...(resolvedPlaneFrames ? { resolvedPlaneFrames } : {}),
     ...(rotationDeg && !isZeroVec3Deg(rotationDeg) ? { rotationDeg } : {}),
   });
   if (result.ok) {

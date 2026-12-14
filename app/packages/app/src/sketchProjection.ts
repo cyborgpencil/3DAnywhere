@@ -29,6 +29,27 @@ export function setActiveBuiltResults(built: BuiltFaceResults | null): void {
   activeBuiltResults = built;
 }
 
+/** True when a non-suppressed Move feature has already moved this plane or a sketch using it. */
+export function isFacePlaneDetachedByMove(doc: ProjectDocument, planeId: string): boolean {
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind !== 'component') continue;
+    for (const feature of node.features) {
+      if (feature.suppressed || feature.kind !== 'move') continue;
+      if (feature.targetKind === 'plane' && feature.targetIds.includes(planeId)) return true;
+      if (
+        feature.targetKind === 'sketch' &&
+        feature.targetIds.some((sid) => {
+          const sk = doc.nodes[sid];
+          return sk?.kind === 'sketch' && sk.planeId === planeId;
+        })
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Resolves a plane node's live frame, including face-based planes from built feature output. */
 export function resolvePlaneNodeFrame(
   doc: ProjectDocument,
@@ -37,6 +58,13 @@ export function resolvePlaneNodeFrame(
 ): PlaneFrame {
   const node = doc.nodes[planeId];
   if (node?.kind !== 'plane') return XY_PLANE_FRAME;
+  if (
+    (node.source.kind === 'face' ||
+      (node.source.kind === 'offset' && node.source.face !== undefined)) &&
+    isFacePlaneDetachedByMove(doc, node.id)
+  ) {
+    return planeFrameFromNode(node);
+  }
   if (node.source.kind === 'face') {
     const resolved = resolveFacePlane(doc, built ?? activeBuiltResults, node.source);
     if (resolved !== null) {

@@ -23,10 +23,11 @@ export const EXTRUDE_HANDLE_MIN_MM = 0.1;
 export function extrudeHandleAxis(
   doc: ProjectDocument,
   draft: Pick<ExtrudeDraft, 'sketchId' | 'direction' | 'profileIds' | 'regionMode'>,
+  built?: Parameters<typeof frameForSketch>[2],
 ): ExtrudeHandleAxis | null {
   const sketch = doc.nodes[draft.sketchId];
   if (sketch?.kind !== 'sketch') return null;
-  const allProfiles = getSketchKernelProfiles(doc, draft.sketchId);
+  const allProfiles = getSketchKernelProfiles(doc, draft.sketchId, built);
   const pickedSet =
     draft.regionMode === 'pick' && draft.profileIds && draft.profileIds.length > 0
       ? new Set(draft.profileIds)
@@ -46,7 +47,7 @@ export function extrudeHandleAxis(
     maxY = Math.max(maxY, profile.boundsMm.maxY);
   }
   if (!Number.isFinite(minX + minY + maxX + maxY)) return null;
-  const frame = frameForSketch(doc, sketch);
+  const frame = frameForSketch(doc, sketch, built);
   const u = (minX + maxX) / 2;
   const v = (minY + maxY) / 2;
   const baseMm = {

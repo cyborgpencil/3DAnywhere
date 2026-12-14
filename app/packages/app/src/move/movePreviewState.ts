@@ -13,7 +13,9 @@ import {
   type MoveFailure,
   type MovePreview,
   type MoveSelection,
+  type ResolvedPlaneFrameInput,
 } from '../../../features/move/src/index';
+import { resolvePlaneNodeFrame } from '../sketchProjection';
 import type { MoveFeatureModule } from './moveFeatureLoader';
 import { draftRotationDeg, isZeroDraft, type MoveDraft } from './useMoveDraft';
 
@@ -48,6 +50,29 @@ export function blockedMoveFailureHint(doc: ProjectDocument, failure: MoveFailur
   return describeBlockedMove(sketch, failure.blockerIds, doc.units).hintText;
 }
 
+/** Resolves live plane frames for selected sketches/planes so face-bound planes detach from their current pose. */
+export function collectResolvedPlaneFrames(
+  doc: ProjectDocument,
+  selection: MoveSelection,
+): Readonly<Record<NodeId, ResolvedPlaneFrameInput>> | undefined {
+  const frames: Record<NodeId, ResolvedPlaneFrameInput> = {};
+  const addPlane = (planeId: NodeId): void => {
+    if (frames[planeId]) return;
+    const plane = doc.nodes[planeId];
+    if (plane?.kind !== 'plane') return;
+    const frame = resolvePlaneNodeFrame(doc, planeId);
+    frames[planeId] = { originMm: frame.origin, normal: frame.normal, xAxis: frame.xAxis };
+  };
+  for (const sketchId of selection.sketches) {
+    const sketch = doc.nodes[sketchId];
+    if (sketch?.kind === 'sketch') addPlane(sketch.planeId);
+  }
+  for (const planeId of selection.planes) {
+    addPlane(planeId);
+  }
+  return Object.keys(frames).length > 0 ? frames : undefined;
+}
+
 /**
  * Evaluates the live preview for the Move card (`previewMove`) without mutating `store`,
  * returning trial positions/offsets on success or the live `describeBlockedMove` pill hint +
@@ -77,12 +102,14 @@ export function computeMoveCardPreview(
   const unlockPlane = Boolean(options?.unlockPlane);
   const rotationDeg = rotEnabled ? draftRotationDeg(draft) : undefined;
   const delta = mod.draftToWorldDeltaForDoc(doc, draft, unlockPlane);
+  const resolvedPlaneFrames = collectResolvedPlaneFrames(doc, selection);
   const res = mod.previewMove(
     selection,
     delta,
     { store, solver, nextId },
     {
       unlockPlane,
+      ...(resolvedPlaneFrames ? { resolvedPlaneFrames } : {}),
       ...(rotationDeg && !isZeroVec3Deg(rotationDeg) ? { rotationDeg } : {}),
     },
   );

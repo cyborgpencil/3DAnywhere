@@ -161,6 +161,7 @@ async function runConvergedRebuild(args: {
   readonly rollback: Parameters<Kernel['rebuild']>[0]['rollback'];
   readonly initialBuilt: RebuildResult | null;
   readonly lane: 'commit' | 'preview';
+  readonly converge?: boolean | undefined;
   readonly isStaleNow: () => boolean;
 }): Promise<RebuildResult> {
   let input = args.engine.prepareKernelInput(args.doc, args.features, args.initialBuilt);
@@ -176,6 +177,7 @@ async function runConvergedRebuild(args: {
     },
     { lane: args.lane },
   );
+  if (args.converge === false) return result;
   for (let pass = 0; pass < 3; pass += 1) {
     if (args.isStaleNow() || result.status !== 'ok') break;
     const nextInput = args.engine.prepareKernelInput(args.doc, args.features, result);
@@ -356,6 +358,7 @@ async function previewSlotRebuild(
       rollback: slot === 'preview' ? (state.editPreviewRollback ?? component?.rollback) : undefined,
       initialBuilt: state.lastResult,
       lane: 'preview',
+      converge: slot !== 'toolPreview',
       isStaleNow: () => isStale(state, mine, slot),
     });
     if (isStale(state, mine, slot)) return slotMeshes(state, slot);

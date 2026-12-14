@@ -108,7 +108,7 @@ function editSketchOrPlaneMove(
 ): MoveResult {
   const diff = subVec3(nextDelta, feature.deltaMm);
   if (feature.targetKind === 'plane') {
-    const plan = planPlaneMove(doc, feature.targetIds, diff);
+    const plan = planPlaneMove(doc, feature.targetIds, diff, options);
     if (!plan.ok) return plan;
     const label = `Update ${feature.name}`;
     const ok = env.store.dispatchBatch(label, [
@@ -122,6 +122,7 @@ function editSketchOrPlaneMove(
   const diffRot = subRot(nextRot, feature.rotationDeg);
   const plan = planSketchMove(doc, feature.targetIds, diff, env.nextId, {
     unlockPlane: options?.unlockPlane,
+    ...(options?.resolvedPlaneFrames ? { resolvedPlaneFrames: options.resolvedPlaneFrames } : {}),
     ...(isZeroVec3Deg(diffRot) ? {} : { rotationDeg: diffRot }),
   });
   if (!plan.ok) return plan;

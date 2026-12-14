@@ -22,4 +22,5 @@ export type {
   MoveSelection,
   MoveStep,
   MoveSuccess,
+  ResolvedPlaneFrameInput,
 } from './types';

@@ -11,7 +11,6 @@ import {
   syncSketchReferencesCommand,
   transformPlaneCommand,
   translatePlaneCommand,
-  updateSketchPointCommand,
   type Command,
   type Feature,
   type IdGenerator,
@@ -25,7 +24,7 @@ import {
 import { getEntityDisplayName, type SketchSolver } from '@3da/sketch';
 import { solveEntityMove } from './entityMove';
 import { normalComponent, sketchPlane, worldToPlaneDelta } from './geometry';
-import { failure, type MoveOptions, type MovePlan } from './types';
+import { failure, type MoveOptions, type MovePlan, type ResolvedPlaneFrameInput } from './types';
 
 function normalize(v: Vec3): Vec3 {
   const len = Math.hypot(v.x, v.y, v.z);
@@ -127,27 +126,10 @@ function groupByPlane(doc: ProjectDocument, sketches: readonly SketchNode[]): Pl
   return [...uses.values()];
 }
 
-/** Face-bound planes keep the live face; an origin nudge is ignored by profile resolution. */
+/** True when the plane is currently tied to a solid face (direct face or face-backed offset). */
 function planeLocksToFace(plane: PlaneNode): boolean {
   if (plane.source.kind === 'face') return true;
   return plane.source.kind === 'offset' && plane.source.face !== undefined;
-}
-
-function shiftSketchPoints(sketch: SketchNode, delta: { x: number; y: number }): Command[] {
-  const commands: Command[] = [];
-  for (const entity of Object.values(sketch.entities)) {
-    if (entity.kind !== 'point' || entity.reference === true) continue;
-    commands.push(
-      updateSketchPointCommand(
-        sketch.id,
-        entity.id,
-        entity.xMm + delta.x,
-        entity.yMm + delta.y,
-        entity.zMm,
-      ),
-    );
-  }
-  return commands;
 }
 
 function sharesPlaneWithOthers(doc: ProjectDocument, use: PlaneUse): boolean {
@@ -157,19 +139,25 @@ function sharesPlaneWithOthers(doc: ProjectDocument, use: PlaneUse): boolean {
   );
 }
 
-function transformedPlaneGeom(plane: PlaneNode, delta: Vec3Mm, rotationDeg?: Vec3) {
+function transformedPlaneGeom(
+  plane: PlaneNode,
+  delta: Vec3Mm,
+  rotationDeg?: Vec3,
+  resolvedFrame?: ResolvedPlaneFrameInput,
+) {
+  const base = resolvedFrame ?? plane;
   const originMm = {
-    x: plane.originMm.x + delta.x,
-    y: plane.originMm.y + delta.y,
-    z: plane.originMm.z + delta.z,
+    x: base.originMm.x + delta.x,
+    y: base.originMm.y + delta.y,
+    z: base.originMm.z + delta.z,
   };
   if (isZeroVec3Deg(rotationDeg) || !rotationDeg) {
-    return { originMm, normal: plane.normal, xAxis: plane.xAxis };
+    return { originMm, normal: base.normal, xAxis: base.xAxis };
   }
   return {
     originMm,
-    normal: normalize(rotateVec3EulerDeg(plane.normal, rotationDeg)),
-    xAxis: normalize(rotateVec3EulerDeg(plane.xAxis, rotationDeg)),
+    normal: normalize(rotateVec3EulerDeg(base.normal, rotationDeg)),
+    xAxis: normalize(rotateVec3EulerDeg(base.xAxis, rotationDeg)),
   };
 }
 
@@ -181,8 +169,16 @@ function ownPlaneCommands(
   options?: MoveOptions,
 ): Command[] {
   const { plane } = use;
-  const geom = transformedPlaneGeom(plane, delta, options?.rotationDeg);
-  const detachToFree = (options?.unlockPlane ?? false) || !isZeroVec3Deg(options?.rotationDeg);
+  const geom = transformedPlaneGeom(
+    plane,
+    delta,
+    options?.rotationDeg,
+    options?.resolvedPlaneFrames?.[plane.id],
+  );
+  const detachToFree =
+    (options?.unlockPlane ?? false) ||
+    !isZeroVec3Deg(options?.rotationDeg) ||
+    planeLocksToFace(plane);
   const next: PlaneNode = {
     ...plane,
     id: nextId(),
@@ -200,7 +196,7 @@ function ownPlaneCommands(
 }
 
 function detachFaceSketchCommands(use: PlaneUse): Command[] {
-  if (use.plane.source.kind !== 'face') return [];
+  if (!planeLocksToFace(use.plane)) return [];
   const out: Command[] = [];
   for (const sketch of use.sketches) {
     const targets = findBreakLinkTargets(sketch, Object.keys(sketch.entities));
@@ -215,7 +211,8 @@ function detachFaceSketchCommands(use: PlaneUse): Command[] {
 /**
  * Moves (and optionally rotates in 3D when unlocked) whole sketches: the sketch plane is moved or
  * tilted so its geometry follows and extrudes rebuild. Base, locked, or shared planes get an own
- * plane first. Detaching a face-bound plane clears host outline references cleanly.
+ * plane first. Moving a face-picked plane detaches it to free so its normal stays aligned while
+ * its position moves freely without leaving host face links or ghosts behind.
  */
 export function planSketchMove(
   doc: ProjectDocument,
@@ -234,19 +231,22 @@ export function planSketchMove(
     sketches.push(node);
   }
   const hasRot = !isZeroVec3Deg(options?.rotationDeg);
-  const detachToFree = (options?.unlockPlane ?? false) || hasRot;
   const commands: Command[] = [];
   for (const use of groupByPlane(doc, sketches)) {
+    const detachFace = planeLocksToFace(use.plane);
+    const detachToFree = (options?.unlockPlane ?? false) || hasRot || detachFace;
     const own =
       use.plane.source.kind === 'base' || use.plane.locked || sharesPlaneWithOthers(doc, use);
     if (!own) {
       if (detachToFree) {
-        const geom = transformedPlaneGeom(use.plane, delta, options?.rotationDeg);
+        const geom = transformedPlaneGeom(
+          use.plane,
+          delta,
+          options?.rotationDeg,
+          options?.resolvedPlaneFrames?.[use.plane.id],
+        );
         commands.push(transformPlaneCommand(use.plane.id, { ...geom, source: { kind: 'free' } }));
         commands.push(...detachFaceSketchCommands(use));
-      } else if (planeLocksToFace(use.plane)) {
-        const local = worldToPlaneDelta(use.plane, delta);
-        for (const sketch of use.sketches) commands.push(...shiftSketchPoints(sketch, local));
       } else {
         commands.push(translatePlaneCommand(use.plane.id, delta));
       }
@@ -273,11 +273,12 @@ export function planSketchMove(
   };
 }
 
-/** Moves construction planes (the base planes are locked and refuse). */
+/** Moves construction planes (the base planes are locked and refuse; face-bound planes detach to free). */
 export function planPlaneMove(
   doc: ProjectDocument,
   planeIds: readonly NodeId[],
   delta: Vec3Mm,
+  options?: MoveOptions,
 ): MovePlan {
   const names: string[] = [];
   const commands: Command[] = [];
@@ -285,7 +286,12 @@ export function planPlaneMove(
     const node = doc.nodes[id];
     if (node?.kind !== 'plane') return failure('missing', 'That plane is no longer in the model.');
     if (node.locked) return failure('locked', `${node.name} is locked.`);
-    commands.push(translatePlaneCommand(id, delta));
+    if (planeLocksToFace(node)) {
+      const geom = transformedPlaneGeom(node, delta, undefined, options?.resolvedPlaneFrames?.[id]);
+      commands.push(transformPlaneCommand(id, { ...geom, source: { kind: 'free' } }));
+    } else {
+      commands.push(translatePlaneCommand(id, delta));
+    }
     names.push(node.name);
   }
   return {

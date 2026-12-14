@@ -99,10 +99,11 @@ export function buildFeatureStatusMap(
 export function bindExtrudeHandle(
   doc: ProjectDocument,
   extrude: ReturnType<typeof useExtrudeSession>,
+  built?: Parameters<typeof extrudeHandleAxis>[2],
 ): ExtrudeHandleBinding | null {
   const draft = extrude.draft;
   if (draft === null) return null;
-  const axis = extrudeHandleAxis(doc, draft);
+  const axis = extrudeHandleAxis(doc, draft, built);
   if (axis === null) return null;
   return {
     axis,
@@ -220,7 +221,7 @@ export function packExtrudeBindings(
     extrudePickedSummary: regionState.pickedSummary,
     extrudePickedChips: regionState.pickedChips,
     onRemoveExtrudePickedChip: regionState.onRemovePickedChip,
-    extrudeHandle: bindExtrudeHandle(s.doc, extrude),
+    extrudeHandle: bindExtrudeHandle(s.doc, extrude, s.lastResult),
     canApply:
       draftHasProfile &&
       regionState.hasPickedRegion &&

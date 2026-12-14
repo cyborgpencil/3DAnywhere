@@ -70,7 +70,7 @@ function plansFor(
   if (selection.sketches.length > 0) {
     plans.push(planSketchMove(doc, selection.sketches, delta, env.nextId, options));
   }
-  if (selection.planes.length > 0) plans.push(planPlaneMove(doc, selection.planes, delta));
+  if (selection.planes.length > 0) plans.push(planPlaneMove(doc, selection.planes, delta, options));
   const { entities } = selection;
   if (entities !== null && entities.entityIds.length > 0) {
     plans.push(planEntityMove(doc, entities.sketchId, entities.entityIds, delta, env.solver));

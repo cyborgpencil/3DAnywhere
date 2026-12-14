@@ -56,12 +56,20 @@ export type MoveSuccess = {
 
 export type MoveResult = MoveSuccess | MoveFailure;
 
+/** Resolved live plane frame for detaching a face-bound plane from its current position. */
+export type ResolvedPlaneFrameInput = {
+  readonly originMm: Vec3Mm;
+  readonly normal: Vec3;
+  readonly xAxis: Vec3;
+};
+
 /** Optional 3D move parameters (rotation + scale + custom world pivot + whole-sketch Z/3D plane unlock). */
 export type MoveOptions = {
   readonly rotationDeg?: Vec3 | undefined;
   readonly scale?: Vec3 | undefined;
   readonly pivotMm?: Vec3Mm | null | undefined;
   readonly unlockPlane?: boolean | undefined;
+  readonly resolvedPlaneFrames?: Readonly<Record<NodeId, ResolvedPlaneFrameInput>> | undefined;
 };
 
 /** One planned per-type move: the document commands and the timeline record that go with it. */

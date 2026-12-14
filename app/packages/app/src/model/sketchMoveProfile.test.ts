@@ -10,12 +10,15 @@ import {
 } from '@3da/core';
 import { initPlanegcsSolver, type PlanegcsSketchSolver } from '@3da/sketch';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { BuiltFaceResults } from '../../../features/sketch-on-face/src/index';
 import {
   EMPTY_MOVE_SELECTION,
   applyMoveDelta,
   type MoveEnv,
 } from '../../../features/move/src/index';
-import { getSketchKernelProfiles } from './buildKernelProfiles';
+import { resolvePlaneNodeFrame } from '../sketchProjection';
+import { frameForSketch, getSketchKernelProfiles } from './buildKernelProfiles';
+import { extrudeHandleAxis } from './extrudeHandle';
 
 function seqIds(prefix: string): IdGenerator {
   let n = 0;
@@ -124,7 +127,7 @@ describe('sketch Move writes the coordinates Extrude profiles read', () => {
     expect(back.entities['a1']).toMatchObject({ xMm: 24, yMm: 4 });
   });
 
-  it('writes a face-bound sketch move into point coordinates the profile uses', () => {
+  it('detaches a face-picked sketch plane on Move (in-plane + normal offset) so Extrude profiles and handle follow with no ghost at the face', () => {
     const store = createDocumentStore(createDocument({ name: 'Part', idGenerator: seqIds('f') }));
     const parentId = store.getDocument().activeComponentId;
     store.dispatch(
@@ -164,10 +167,28 @@ describe('sketch Move writes the coordinates Extrude profiles read', () => {
         reference: true,
       }),
     );
+    const built: BuiltFaceResults = {
+      featureReports: [
+        {
+          featureId: 'bracket',
+          skipped: false,
+          taggedFaces: [
+            {
+              role: 'cap:end',
+              plane: {
+                originMm: { x: 0, y: 0, z: 10 },
+                normal: { x: 0, y: 0, z: 1 },
+                xAxis: { x: 1, y: 0, z: 0 },
+              },
+            },
+          ],
+        },
+      ],
+    };
     const env: MoveEnv = { store, solver, nextId: seqIds('m') };
     const moved = applyMoveDelta(
       { ...EMPTY_MOVE_SELECTION, sketches: ['sk'] },
-      { x: 15, y: 0, z: 0 },
+      { x: 15, y: 5, z: 12 },
       env,
     );
     expect(moved.ok).toBe(true);
@@ -175,13 +196,87 @@ describe('sketch Move writes the coordinates Extrude profiles read', () => {
     const plane = doc.nodes['face-pl'];
     const sketch = doc.nodes['sk'];
     if (plane?.kind !== 'plane' || sketch?.kind !== 'sketch') throw new Error('missing');
-    expect(plane.originMm).toEqual({ x: 0, y: 0, z: 10 });
-    expect(sketch.entities['c']).toMatchObject({ xMm: 15, yMm: 0 });
-    expect(sketch.entities['ref']).toMatchObject({ xMm: 4, yMm: 4 });
-    expect(centerX('sk', doc)).toBeCloseTo(15, 5);
+    expect(plane.source).toEqual({ kind: 'free' });
+    expect(plane.originMm).toEqual({ x: 15, y: 5, z: 22 });
+    expect(plane.normal).toEqual({ x: 0, y: 0, z: 1 });
+    expect(sketch.entities['c']).toMatchObject({ xMm: 0, yMm: 0 });
+    expect(sketch.entities['ref']).toBeUndefined();
+    const profile = getSketchKernelProfiles(doc, 'sk', built)['sk'];
+    expect(profile?.planeOriginMm).toEqual({ x: 15, y: 5, z: 22 });
+    expect(frameForSketch(doc, sketch, built).origin).toEqual({ x: 15, y: 5, z: 22 });
+    expect(resolvePlaneNodeFrame(doc, 'face-pl', built).origin).toEqual({ x: 15, y: 5, z: 22 });
+    const axis = extrudeHandleAxis(doc, { sketchId: 'sk', direction: 'positive' }, built);
+    expect(axis?.baseMm).toEqual({ x: 15, y: 5, z: 22 });
+
     expect(store.undo()).toBe('document');
-    const back = store.getDocument().nodes['sk'];
-    if (back?.kind !== 'sketch') throw new Error('no sketch');
-    expect(back.entities['c']).toMatchObject({ xMm: 0, yMm: 0 });
+    const backDoc = store.getDocument();
+    const backPlane = backDoc.nodes['face-pl'];
+    const backSketch = backDoc.nodes['sk'];
+    if (backPlane?.kind !== 'plane' || backSketch?.kind !== 'sketch') throw new Error('no sketch');
+    expect(backPlane.source).toEqual({ kind: 'face', featureId: 'bracket', role: 'cap:end' });
+    expect(backPlane.originMm).toEqual({ x: 0, y: 0, z: 10 });
+    expect(backSketch.entities['ref']).toMatchObject({ xMm: 4, yMm: 4 });
+  });
+
+  it('honors plane.originMm when a legacy face-source plane already has a Move feature', () => {
+    const doc0 = createDocument({ name: 'Legacy', idGenerator: seqIds('l') });
+    const comp = doc0.nodes[doc0.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('missing component');
+    const store = createDocumentStore({
+      ...doc0,
+      nodes: {
+        ...doc0.nodes,
+        'face-pl': {
+          id: 'face-pl',
+          kind: 'plane',
+          name: 'Face plane',
+          parentId: comp.id,
+          visible: false,
+          locked: false,
+          originMm: { x: 25, y: -10, z: 10 },
+          normal: { x: 0, y: 0, z: 1 },
+          xAxis: { x: 1, y: 0, z: 0 },
+          source: { kind: 'face', featureId: 'bracket', role: 'cap:end' },
+        },
+        [comp.id]: {
+          ...comp,
+          features: [
+            {
+              id: 'mv-1',
+              kind: 'move',
+              name: 'Move 1 · Sketch 6',
+              suppressed: false,
+              targetKind: 'sketch',
+              targetIds: ['sk'],
+              deltaMm: { x: 25, y: -10, z: 0 },
+            },
+          ],
+        },
+      },
+    });
+    store.dispatch(createSketchCommand({ id: 'sk', planeId: 'face-pl', name: 'Sketch 6' }));
+    const doc = store.getDocument();
+    const sketch = doc.nodes['sk'];
+    if (sketch?.kind !== 'sketch') throw new Error('missing sketch');
+    const built: BuiltFaceResults = {
+      featureReports: [
+        {
+          featureId: 'bracket',
+          skipped: false,
+          taggedFaces: [
+            {
+              role: 'cap:end',
+              plane: {
+                originMm: { x: 0, y: 0, z: 10 },
+                normal: { x: 0, y: 0, z: 1 },
+                xAxis: { x: 1, y: 0, z: 0 },
+              },
+            },
+          ],
+        },
+      ],
+    };
+    expect(frameForSketch(doc, sketch, built).origin).toEqual({ x: 25, y: -10, z: 10 });
+    expect(resolvePlaneNodeFrame(doc, 'face-pl', built).origin).toEqual({ x: 25, y: -10, z: 10 });
   });
 });
