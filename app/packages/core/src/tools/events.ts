@@ -129,6 +129,7 @@ export type AppActionId =
   | 'tool.project'
   | 'tool.break-link'
   | 'sketch.newOnFace'
+  | 'sketch.new3d'
   | 'sketch.changePlane'
   | 'command.search'
   | 'tool.measure'

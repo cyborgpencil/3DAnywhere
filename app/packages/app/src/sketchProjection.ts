@@ -1,6 +1,7 @@
 import {
   createDefaultCamera,
   getSketchNode,
+  is3DSketch,
   type CameraState,
   type Point2D,
   type ProjectDocument,
@@ -70,6 +71,8 @@ export function getActivePlaneFrame(
 }
 
 export function isActiveSketchNormal(camera: CameraState, doc: ProjectDocument): boolean {
+  const sketch = doc.activeSketchId !== null ? doc.nodes[doc.activeSketchId] : undefined;
+  if (is3DSketch(sketch)) return false;
   return isSketchNormalView(camera, getActivePlaneFrame(doc).normal);
 }
 

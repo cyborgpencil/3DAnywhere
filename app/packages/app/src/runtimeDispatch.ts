@@ -92,6 +92,54 @@ function applyViewIntent(
   store.setCamera(applyViewGestureToCamera(cam, event));
 }
 
+function dispatchToolEvent(
+  deps: {
+    readonly toolManager: ToolManager;
+    readonly idleNodeController: IdleNodeController;
+    readonly sketchSelection: SketchSelection;
+    readonly projectToSketch: (pt: Point2D) => Vec2Mm;
+    readonly tracker: { readonly recordToolEvent: (nextHover: Vec2Mm | null | undefined) => void };
+    readonly getTapInterceptor: () => ((event: ToolEvent) => boolean) | null;
+    readonly getSketch3DEventInterceptor?:
+      (() => ((event: ToolEvent) => boolean) | null) | undefined;
+    readonly getToolEventInterceptor: () => ((event: ToolEvent) => boolean) | null;
+    readonly getHoverObserver: () => ((event: ToolEvent) => void) | null;
+  },
+  event: ToolEvent,
+): boolean {
+  if (event.kind === 'tap' && deps.getTapInterceptor()?.(event)) {
+    deps.tracker.recordToolEvent(undefined);
+    return true;
+  }
+  if (deps.getSketch3DEventInterceptor?.()?.(event)) {
+    deps.tracker.recordToolEvent(undefined);
+    return true;
+  }
+  if (deps.toolManager.getActiveTool() !== null) {
+    if (deps.getToolEventInterceptor()?.(event)) {
+      deps.tracker.recordToolEvent(undefined);
+      return true;
+    }
+    deps.sketchSelection.clear();
+    deps.toolManager.handleInput(event);
+  } else {
+    const consumed = deps.sketchSelection.handle(event);
+    if (!consumed) {
+      deps.idleNodeController.handleInput(event);
+      if (event.kind === 'tap') deps.sketchSelection.syncTap(event.position);
+    }
+    if (event.kind === 'hover' || event.kind === 'hoverEnd') deps.getHoverObserver()?.(event);
+  }
+  const nextHover =
+    event.kind === 'hover'
+      ? deps.projectToSketch(event.position)
+      : event.kind === 'hoverEnd'
+        ? null
+        : undefined;
+  deps.tracker.recordToolEvent(nextHover);
+  return true;
+}
+
 export function createRuntimeDispatcher(deps: {
   readonly store: DocumentStore;
   readonly toolManager: ToolManager;
@@ -108,42 +156,13 @@ export function createRuntimeDispatcher(deps: {
   };
   readonly getActionHandler: () => ((action: AppActionId) => boolean) | null;
   readonly getTapInterceptor: () => ((event: ToolEvent) => boolean) | null;
+  readonly getSketch3DEventInterceptor?: (() => ((event: ToolEvent) => boolean) | null) | undefined;
   readonly getToolEventInterceptor: () => ((event: ToolEvent) => boolean) | null;
   readonly getHoverObserver: () => ((event: ToolEvent) => void) | null;
   readonly deleteSelectedIdleNode: () => boolean;
 }): (intent: NormalizedIntent) => boolean {
   return (intent) => {
-    if (intent.channel === 'tool') {
-      if (intent.event.kind === 'tap' && deps.getTapInterceptor()?.(intent.event)) {
-        deps.tracker.recordToolEvent(undefined);
-        return true;
-      }
-      if (deps.toolManager.getActiveTool() !== null) {
-        if (deps.getToolEventInterceptor()?.(intent.event)) {
-          deps.tracker.recordToolEvent(undefined);
-          return true;
-        }
-        deps.sketchSelection.clear();
-        deps.toolManager.handleInput(intent.event);
-      } else {
-        const consumed = deps.sketchSelection.handle(intent.event);
-        if (!consumed) {
-          deps.idleNodeController.handleInput(intent.event);
-          if (intent.event.kind === 'tap') deps.sketchSelection.syncTap(intent.event.position);
-        }
-        if (intent.event.kind === 'hover' || intent.event.kind === 'hoverEnd') {
-          deps.getHoverObserver()?.(intent.event);
-        }
-      }
-      const nextHover =
-        intent.event.kind === 'hover'
-          ? deps.projectToSketch(intent.event.position)
-          : intent.event.kind === 'hoverEnd'
-            ? null
-            : undefined;
-      deps.tracker.recordToolEvent(nextHover);
-      return true;
-    }
+    if (intent.channel === 'tool') return dispatchToolEvent(deps, intent.event);
     if (intent.channel === 'view') {
       if (deps.isCameraLocked?.()) {
         return true;
@@ -175,11 +194,13 @@ export function createRuntimeDispatcher(deps: {
 export function createRuntimeHooks() {
   let actionHandler: ((action: AppActionId) => boolean) | null = null;
   let tapInterceptor: ((event: ToolEvent) => boolean) | null = null;
+  let sketch3DEventInterceptor: ((event: ToolEvent) => boolean) | null = null;
   let toolEventInterceptor: ((event: ToolEvent) => boolean) | null = null;
   let hoverObserver: ((event: ToolEvent) => void) | null = null;
   return {
     getActionHandler: () => actionHandler,
     getTapInterceptor: () => tapInterceptor,
+    getSketch3DEventInterceptor: () => sketch3DEventInterceptor,
     getToolEventInterceptor: () => toolEventInterceptor,
     getHoverObserver: () => hoverObserver,
     setActionHandler: (handler: typeof actionHandler) => {
@@ -187,6 +208,9 @@ export function createRuntimeHooks() {
     },
     setTapInterceptor: (handler: typeof tapInterceptor) => {
       tapInterceptor = handler;
+    },
+    setSketch3DEventInterceptor: (handler: typeof sketch3DEventInterceptor) => {
+      sketch3DEventInterceptor = handler;
     },
     setToolEventInterceptor: (handler: typeof toolEventInterceptor) => {
       toolEventInterceptor = handler;

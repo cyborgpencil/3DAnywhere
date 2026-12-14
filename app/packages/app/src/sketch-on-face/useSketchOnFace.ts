@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isFaceOutlineReference,
+  isFeatureEnabled,
   type CameraState,
   type NodeId,
   type ProjectDocument,
@@ -48,6 +49,7 @@ export type SketchOnFaceDeps = {
   ) => void;
   readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (menu: OpenMenuKind) => void;
+  readonly onCreate3DSketch?: (() => void) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
@@ -174,6 +176,7 @@ function buildFaceOutputs(
       () => {
         deps.setOpenMenu('new-sketch');
       },
+      isFeatureEnabled('sketch3d') ? deps.onCreate3DSketch : undefined,
     ),
     facePlaneError: activeFaceChrome?.errorMessage ?? null,
     referenceBroken: activeFaceChrome?.referenceStatus === 'fixed-copy',

@@ -1,4 +1,5 @@
 import {
+  is3DSketch,
   isZeroVec3Deg,
   rotateVec3EulerDeg,
   type NodeId,
@@ -12,7 +13,10 @@ import {
 import {
   applySolveResultToSketch,
   computeThreePointArc,
+  getSketchPoint3D,
+  sampleArc3DPoints,
   sampleEllipsePoints,
+  sampleSpline3DPoints,
   sampleSplinePoints,
 } from '@3da/sketch';
 import type {
@@ -100,6 +104,7 @@ export type WorldSketchHighlight = {
 
 const SELECTED_COLOR = 0x2ec4c6;
 const HOVER_COLOR = 0xffffff;
+const Z_DROP_COLOR = 0x5c6878;
 
 function entityPointIds(entity: SketchEntity): readonly string[] {
   switch (entity.kind) {
@@ -187,12 +192,73 @@ function curveOutline(
   return null;
 }
 
+function point3DById(sketch: SketchNode, id: string): Vec3Mm | null {
+  const ent = sketch.entities[id];
+  return ent?.kind === 'point' ? getSketchPoint3D(ent) : null;
+}
+
+function buildDirect3DSketchLinework(
+  sketch: SketchNode,
+  highlight?: WorldSketchHighlight,
+  includeDropLines = false,
+): SketchLinework {
+  const lines: WorldLineSeg[] = [];
+  const polylines: WorldPolyline[] = [];
+  const points: WorldPointMark[] = [];
+  const sketchPointsMm: Vec2Mm[] = [];
+  const litPoints = selectedPointIds(sketch, highlight);
+  for (const entity of Object.values(sketch.entities)) {
+    if (entity.kind !== 'point') continue;
+    const p = getSketchPoint3D(entity);
+    sketchPointsMm.push({ x: p.x, y: p.y });
+    points.push(
+      litPoints.has(entity.id)
+        ? { position: p, selected: true, color: SELECTED_COLOR }
+        : { position: p },
+    );
+    if (includeDropLines && Math.abs(p.z) > 0.05) {
+      lines.push({ start: p, end: { x: p.x, y: p.y, z: 0 }, color: Z_DROP_COLOR });
+    }
+  }
+  for (const entity of Object.values(sketch.entities)) {
+    const color = highlightColor(entity.id, highlight);
+    const tint = color !== undefined ? { color } : {};
+    if (entity.kind === 'line') {
+      const a = point3DById(sketch, entity.startPointId);
+      const b = point3DById(sketch, entity.endPointId);
+      if (a && b) lines.push({ start: a, end: b, ...tint });
+    } else if (entity.kind === 'arc') {
+      const a = point3DById(sketch, entity.startPointId);
+      const b = point3DById(sketch, entity.endPointId);
+      const m = point3DById(sketch, entity.midPointId);
+      if (a && b && m)
+        polylines.push({ points: sampleArc3DPoints(a, m, b, 24), closed: false, ...tint });
+    } else if (entity.kind === 'spline') {
+      const pts = entity.controlPointIds
+        .map((id) => point3DById(sketch, id))
+        .filter((p): p is Vec3Mm => p !== null);
+      if (pts.length >= 2) {
+        polylines.push({
+          points: sampleSpline3DPoints(pts, { mode: entity.curveMode ?? 'through' }),
+          closed: false,
+          ...tint,
+        });
+      }
+    }
+  }
+  return { lines, polylines, points, sketchPointsMm };
+}
+
 /** Converts one sketch's entities into world-space linework on the given plane frame. */
 function buildSketchLinework(
   sketch: SketchNode,
   frame: PlaneFrame,
   highlight?: WorldSketchHighlight,
+  includeDropLines = false,
 ): SketchLinework {
+  if (is3DSketch(sketch)) {
+    return buildDirect3DSketchLinework(sketch, highlight, includeDropLines);
+  }
   const lines: WorldLineSeg[] = [];
   const polylines: WorldPolyline[] = [];
   const points: WorldPointMark[] = [];
@@ -260,7 +326,7 @@ export function buildWorldSketchModel(
       : active;
   const sketch = buildIdleDragPreviewSketch(trial, idleDrag ?? null);
   const work: SketchLinework = sketch
-    ? buildSketchLinework(sketch, frame, highlight)
+    ? buildSketchLinework(sketch, frame, highlight, true)
     : { lines: [], polylines: [], points: [], sketchPointsMm: [] };
   return { frame, renderFrame: toRenderFrame(frame), ...work };
 }

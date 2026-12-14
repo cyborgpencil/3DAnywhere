@@ -146,6 +146,7 @@ type RuntimeActionHookDeps = {
   readonly onConstruct: () => void;
   readonly onSketchOnFace?: ((opts?: { readonly silentIfNone?: boolean }) => boolean) | undefined;
   readonly onStartSketchAnywhereTool?: ((toolId: string) => void) | undefined;
+  readonly onCreate3DSketch?: (() => void) | undefined;
   readonly onStartChangePlane?: (() => void) | undefined;
   readonly constructOpen?: boolean | undefined;
   readonly cancelConstruct?: (() => boolean) | undefined;
@@ -371,6 +372,10 @@ function handleToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boo
   if (action === 'sketch.changePlane') {
     if (!deps.hasActiveSketch) return false;
     deps.onStartChangePlane?.();
+    return true;
+  }
+  if (action === 'sketch.new3d' && !anyPartModalOpen(deps)) {
+    deps.onCreate3DSketch?.();
     return true;
   }
   if (action === 'sketch.newOnFace' && !anyPartModalOpen(deps)) {

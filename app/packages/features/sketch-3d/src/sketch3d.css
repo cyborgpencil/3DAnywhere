@@ -1,0 +1,137 @@
+.s3d-hud {
+  box-sizing: border-box;
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: var(--color-panel, #22262b);
+  border: 1px solid var(--color-line, #3a3f46);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--color-text, #eef2f6);
+  font: 500 11.5px var(--font-sans, Inter, sans-serif);
+  pointer-events: auto;
+  max-width: 720px;
+}
+
+.s3d-hud__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.s3d-badge {
+  font-weight: 700;
+  color: var(--color-accent, #2ec4c6);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(46, 196, 198, 0.14);
+}
+
+.s3d-dof {
+  font: 600 11px var(--font-mono, ui-monospace, monospace);
+  color: var(--color-text-muted, #9aa4b2);
+  padding-right: 4px;
+}
+
+.s3d-seg,
+.s3d-depth {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.s3d-depth__val {
+  min-width: 54px;
+  text-align: center;
+  font: 600 11px var(--font-mono, ui-monospace, monospace);
+}
+
+.s3d-btn {
+  min-height: 24px;
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-line, #3a3f46);
+  background: var(--color-input-bg, #1a1d21);
+  color: var(--color-text, #eef2f6);
+  font: 600 11px var(--font-sans, Inter, sans-serif);
+  cursor: pointer;
+}
+
+.s3d-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.s3d-btn:not(:disabled):not(.s3d-btn--primary):hover {
+  border-color: var(--color-accent, #2ec4c6);
+  color: var(--color-accent, #2ec4c6);
+}
+
+.s3d-btn--on {
+  border-color: var(--color-accent, #2ec4c6);
+  background: rgba(46, 196, 198, 0.18);
+  color: var(--color-accent, #2ec4c6);
+}
+
+.s3d-btn--primary,
+.s3d-btn--primary:hover {
+  background: var(--color-accent, #2ec4c6);
+  border-color: var(--color-accent, #2ec4c6);
+  color: #0b1416;
+}
+
+.s3d-btn:focus-visible,
+.s3d-coord input:focus-visible {
+  outline: 2px solid var(--color-accent, #2ec4c6);
+  outline-offset: 1px;
+}
+
+.s3d-coord {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px var(--font-sans, Inter, sans-serif);
+}
+
+.s3d-coord input {
+  width: 58px;
+  min-height: 24px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  border: 1px solid var(--color-line, #3a3f46);
+  background: var(--color-input-bg, #1a1d21);
+  color: var(--color-text, #eef2f6);
+  font: 600 11px var(--font-mono, ui-monospace, monospace);
+}
+
+@media (max-width: 999px) {
+  .s3d-hud {
+    left: 84px;
+    top: auto;
+    bottom: calc(var(--bottom-clear, 62px) + 8px);
+    transform: none;
+    max-width: 288px;
+    padding: 8px;
+  }
+}
+
+@media (pointer: coarse) {
+  .s3d-btn,
+  .s3d-coord input {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .s3d-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+}

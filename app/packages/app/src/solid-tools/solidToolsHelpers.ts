@@ -44,7 +44,9 @@ export function listSketchSelectOptions(doc: ProjectDocument): readonly SelectOp
   const out: SelectOptionItem[] = [];
   for (const id of comp.childIds) {
     const node = doc.nodes[id];
-    if (node?.kind === 'sketch') out.push({ id: node.id, label: node.name });
+    if (node?.kind === 'sketch') {
+      out.push({ id: node.id, label: node.space === '3d' ? `${node.name} (3D)` : node.name });
+    }
   }
   return out;
 }
@@ -214,11 +216,22 @@ export function createInitialSolidToolDraft(deps: {
     };
   }
   if (kind === 'sweep') {
+    const comp = doc.nodes[doc.activeComponentId];
+    const sketchNodes =
+      comp?.kind === 'component'
+        ? comp.childIds
+            .map((id) => doc.nodes[id])
+            .filter(
+              (n): n is Extract<typeof n, { readonly kind: 'sketch' }> => n?.kind === 'sketch',
+            )
+        : [];
+    const planarSketch = sketchNodes.find((s) => s.space !== '3d');
+    const path3dSketch = sketchNodes.find((s) => s.space === '3d');
     return {
       kind,
       data: {
-        profileSketchId: sketches[0]?.id ?? '',
-        pathSketchId: sketches[1]?.id ?? '',
+        profileSketchId: planarSketch?.id ?? sketches[0]?.id ?? '',
+        pathSketchId: path3dSketch?.id ?? sketches[1]?.id ?? '',
         operation: 'new-body',
         targetBodyIds: bodyId ? [bodyId] : [],
       },

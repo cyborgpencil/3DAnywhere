@@ -272,6 +272,7 @@ export function buildFaceChromeElement(
   onChangePlane: () => void,
   autoPlaneLabel?: string | null,
   onPickPlane?: () => void,
+  onCreate3DSketch?: () => void,
 ): ReactElement | null {
   if (!activeFaceChrome) return null;
   return createElement(LazySketchFaceChrome, {
@@ -283,6 +284,7 @@ export function buildFaceChromeElement(
     autoMode: activeFaceChrome.autoMode,
     autoPlaneLabel,
     onPickPlane,
+    onCreate3DSketch,
     onLookAtPlane: () => {
       lookAtActiveSketch(runtime);
     },

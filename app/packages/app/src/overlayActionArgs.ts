@@ -214,6 +214,7 @@ function auxOverlayCommandProps(input: OverlayActionInput, desktop: DesktopEditC
     onConstruct: aux.startConstruct,
     onSketchOnFace: input.onSketchOnFace,
     onStartSketchAnywhereTool: input.onStartSketchAnywhereTool,
+    onCreate3DSketch: input.onCreate3DSketch,
     onStartChangePlane: input.onStartChangePlane,
     onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
       runDesktopAction(desktop, action),
@@ -304,6 +305,7 @@ type OverlayActionInput = {
   readonly onExtrudeShortcut: () => void;
   readonly onSketchOnFace: (opts?: { readonly silentIfNone?: boolean }) => boolean;
   readonly onStartSketchAnywhereTool?: ((toolId: string) => void) | undefined;
+  readonly onCreate3DSketch?: (() => void) | undefined;
   readonly onStartChangePlane?: (() => void) | undefined;
   readonly onChangePlaneTap?: ((event: ToolEvent) => boolean) | undefined;
   readonly uiMode?: 'sketch' | 'part' | undefined;

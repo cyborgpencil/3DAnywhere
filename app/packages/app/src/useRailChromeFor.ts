@@ -1,11 +1,14 @@
+import type { ReactNode } from 'react';
 import { isFeatureEnabled, type NodeId } from '@3da/core';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import type {
   CamOverlaySpec,
   ToolPreviewSpec,
-  WorldSolidMesh,
+  WorldLineSeg,
   WorldPlanePreview,
+  WorldPolyline,
   WorldScanCloud,
+  WorldSolidMesh,
 } from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
 import { collectVisibleConstructionVisuals } from './construct/constructHelpers';
@@ -76,6 +79,12 @@ export function useRailChromeFor(
     readonly construct?: ReturnType<typeof useConstructSession> | undefined;
     readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
     readonly showLockedViewGrid?: boolean | undefined;
+    readonly sketch3dPreview?:
+      | { readonly lines: readonly WorldLineSeg[]; readonly polylines: readonly WorldPolyline[] }
+      | null
+      | undefined;
+    readonly sketch3dHudChrome?: ReactNode | undefined;
+    readonly onChoose3DSketch?: (() => void) | undefined;
   },
   railCallbacks: ReturnType<typeof railCallbacksFor>,
 ) {
@@ -94,6 +103,9 @@ export function useRailChromeFor(
     railCallbacks,
     ...faceRailArgs(deps.sketchOnFace),
     ...extra,
+    onChoose3DSketch: deps.onChoose3DSketch,
+    sketch3dPreview: deps.sketch3dPreview,
+    sketch3dHudChrome: deps.sketch3dHudChrome,
     showToast: deps.showToast,
     solids: deps.solidsOverride ?? modelUi.solids,
     toolPreview:

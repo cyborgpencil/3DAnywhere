@@ -38,6 +38,13 @@ type UnderlayDeps = {
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly showGrid?: boolean | undefined;
   readonly snapTempGrid?: SnapTempGridState | null | undefined;
+  readonly sketch3dPreview?:
+    | {
+        readonly lines: readonly WorldLineSeg[];
+        readonly polylines: readonly WorldPolyline[];
+      }
+    | null
+    | undefined;
 };
 
 type UnderlayScene = {
@@ -55,10 +62,12 @@ function mergeLayerItems(deps: UnderlayDeps, scene: UnderlayScene) {
       ...(scene.ghostSketches?.lines ?? []),
       ...(scene.movedSketches?.lines ?? []),
       ...(deps.constructVisuals?.lines ?? []),
+      ...(deps.sketch3dPreview?.lines ?? []),
     ] as readonly WorldLineSeg[],
     extraPolylines: [
       ...(scene.ghostSketches?.polylines ?? []),
       ...(scene.movedSketches?.polylines ?? []),
+      ...(deps.sketch3dPreview?.polylines ?? []),
     ] as readonly WorldPolyline[],
     extraPoints: deps.constructVisuals?.points ?? [],
     mergedPreviewPlanes: [

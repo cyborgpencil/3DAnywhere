@@ -1,4 +1,10 @@
-import { isContainerNode, type DocumentNode, type NodeId, type ProjectDocument } from '@3da/core';
+import {
+  isContainerNode,
+  is3DSketch,
+  type DocumentNode,
+  type NodeId,
+  type ProjectDocument,
+} from '@3da/core';
 import type { OutlinerRow } from './tree';
 
 export function planeStatusTag(doc: ProjectDocument, node: DocumentNode): OutlinerRow['statusTag'] {
@@ -20,6 +26,10 @@ export function planeStatusTag(doc: ProjectDocument, node: DocumentNode): Outlin
   }
   if (src.kind === 'camera') return { text: 'view plane', tone: 'muted' };
   return undefined;
+}
+
+export function sketch3dStatusTag(node: DocumentNode): OutlinerRow['statusTag'] {
+  return is3DSketch(node) ? { text: '3D', tone: 'muted' } : undefined;
 }
 
 export function scanStatusTag(node: DocumentNode): OutlinerRow['statusTag'] {

@@ -28,6 +28,7 @@ export type SketchFaceChromeProps = {
   readonly autoMode?: boolean | undefined;
   readonly autoPlaneLabel?: string | null | undefined;
   readonly onPickPlane?: (() => void) | undefined;
+  readonly onCreate3DSketch?: (() => void) | undefined;
   readonly onLookAtPlane: () => void;
   readonly onChangePlane?: (() => void) | undefined;
 };
@@ -49,6 +50,21 @@ function renderAutoPlaneBar(props: SketchFaceChromeProps): ReactElement {
           Pick plane…
         </button>
       </span>
+      {props.onCreate3DSketch ? (
+        <span
+          className="btn-tip-slot"
+          data-tooltip="Draw lines, arcs, and splines freely in 3D space"
+        >
+          <button
+            type="button"
+            className="sketch-plane-strip__btn"
+            data-testid="sketch-anywhere-3d"
+            onClick={props.onCreate3DSketch}
+          >
+            3D Sketch
+          </button>
+        </span>
+      ) : null}
     </div>
   );
 }

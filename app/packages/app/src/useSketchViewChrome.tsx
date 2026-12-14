@@ -16,6 +16,7 @@ import type {
   WorldLineSeg,
   WorldPlanePreview,
   WorldPointMark,
+  WorldPolyline,
   WorldScanCloud,
   WorldSolidMesh,
 } from '@3da/render';
@@ -106,6 +107,7 @@ function NewSketchOrPlanePicker(props: {
   readonly onChangeSketchViewPlane?: (() => void) | undefined;
   readonly onCreateSketchOnPlaneNode?: ((planeId: NodeId) => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
+  readonly onChoose3DSketch?: (() => void) | undefined;
   readonly onCloseNewSketch: () => void;
 }): ReactElement | null {
   if (!props.newSketchOpen && !props.changePlaneOpen) return null;
@@ -132,6 +134,7 @@ function NewSketchOrPlanePicker(props: {
       onChooseSelectedFace={change ? props.onChangeSketchOnFace : props.onCreateSketchOnFace}
       onChoosePlane={change ? props.onChangeSketchPlane : props.onCreateSketchOnPlaneNode}
       onOpenAddPlane={change ? undefined : props.onOpenAddPlane}
+      onChoose3DSketch={change ? undefined : props.onChoose3DSketch}
       onCancel={props.onCloseNewSketch}
     />
   );
@@ -158,6 +161,7 @@ function renderViewChrome(deps: {
   readonly onChangeSketchViewPlane?: (() => void) | undefined;
   readonly onCreateSketchOnPlaneNode?: ((planeId: NodeId) => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
+  readonly onChoose3DSketch?: (() => void) | undefined;
   readonly onCloseNewSketch: () => void;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
   readonly cubeDragCameraRef: { current: CameraState | null };
@@ -222,6 +226,15 @@ export type SketchViewChromeDeps = {
   readonly onChangeSketchViewPlane?: (() => void) | undefined;
   readonly onCreateSketchOnPlaneNode?: ((planeId: NodeId) => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
+  readonly onChoose3DSketch?: (() => void) | undefined;
+  readonly sketch3dPreview?:
+    | {
+        readonly lines: readonly WorldLineSeg[];
+        readonly polylines: readonly WorldPolyline[];
+      }
+    | null
+    | undefined;
+  readonly sketch3dHudChrome?: ReactNode | undefined;
   readonly constructOpen?: boolean | undefined;
   readonly constructPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
@@ -289,11 +302,23 @@ function buildViewChromeForDeps(
     onChangeSketchViewPlane: deps.onChangeSketchViewPlane,
     onCreateSketchOnPlaneNode: deps.onCreateSketchOnPlaneNode,
     onOpenAddPlane: deps.onOpenAddPlane,
+    onChoose3DSketch: deps.onChoose3DSketch,
     onCloseNewSketch: deps.onCloseNewSketch,
     onButtonHint: deps.onButtonHint,
     cubeDragCameraRef,
   });
-  return withShortcutHelp(chrome, deps.openMenu, deps.onCloseMenu);
+  return withShortcutHelp(
+    deps.sketch3dHudChrome ? (
+      <>
+        {chrome}
+        {deps.sketch3dHudChrome}
+      </>
+    ) : (
+      chrome
+    ),
+    deps.openMenu,
+    deps.onCloseMenu,
+  );
 }
 
 export function useSketchViewChrome(deps: SketchViewChromeDeps): {
@@ -374,6 +399,7 @@ function renderWorldUnderlay(
           deps.uiMode === 'part' ||
           deps.uiMode === 'scan' ||
           (deps.scanClouds?.length ?? 0) > 0 ||
+          Boolean(deps.sketch3dHudChrome) ||
           Boolean(deps.changePlaneOpen) ||
           deps.newSketchOpen ||
           Boolean(deps.constructOpen)

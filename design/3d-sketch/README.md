@@ -4,10 +4,10 @@ Fusion / SolidWorks-style full 3D sketch: points, lines, 3-point arcs, and splin
 
 ## Frames (`mockups/`)
 
-- `3d-sketch-01-draw-triad-desktop.html` (`1280×720`, Planned): Active 3D Sketch drawing off-plane polyline, 3-point 3D arc, and spline with live XYZ triad, `XY / XZ / YZ` work-plane selector, `Axis: Z` lock, dashed Z drop-lines, and dimmed pickable solids.
-- `3d-sketch-02-constraints-and-coplanar-desktop.html` (`1280×720`, Planned): 3D constraints (`Along X/Y/Z`, `Length`, `Perp`, `Fix`), DOF pill, coplanar tilted closed loop shaded cyan for Extrude alongside a non-planar 3D spline.
-- `3d-sketch-03-sweep-3d-path-desktop.html` (`1280×720`, Planned): Part mode `Sweep` sweeping planar circle `Sketch 1` along non-planar `3D Sketch 1` spine, Outliner showing planar + `3D` sketches coexisting.
-- `3d-sketch-04-inner-screen.html` (`752×835` at 3x, Planned): Crease-safe (`< 376 px`) inner-screen 3D Sketch HUD with `>= 44 × 44 px` `XY / XZ / YZ` buttons, `Depth − / value / +` stepper, and `X / Y / Z` coordinate inputs.
+- `3d-sketch-01-draw-triad-desktop.html` (`1280×720`, Built): Active 3D Sketch drawing off-plane polyline, 3-point 3D arc, and spline with live XYZ triad, `XY / XZ / YZ` work-plane selector, `Axis: Z` lock, dashed Z drop-lines, and dimmed pickable solids.
+- `3d-sketch-02-constraints-and-coplanar-desktop.html` (`1280×720`, Built): 3D constraints (`Along X/Y/Z`, `Length`, `Perp`, `Fix`), DOF pill, coplanar tilted closed loop shaded cyan for Extrude alongside a non-planar 3D spline.
+- `3d-sketch-03-sweep-3d-path-desktop.html` (`1280×720`, Built): Part mode `Sweep` sweeping planar circle `Sketch 1` along non-planar `3D Sketch 1` spine, Outliner showing planar + `3D` sketches coexisting.
+- `3d-sketch-04-inner-screen.html` (`752×835` at 3x, Built): Crease-safe (`< 376 px`) inner-screen 3D Sketch HUD with `>= 44 × 44 px` `XY / XZ / YZ` buttons, `Depth − / value / +` stepper, and `X / Y / Z` coordinate inputs.
 
 ## Stated Design Guesses (`S3D1`–`S3D8`, RESOLVED 2026-12-13)
 

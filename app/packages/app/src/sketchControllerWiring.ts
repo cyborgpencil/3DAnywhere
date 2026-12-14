@@ -427,6 +427,7 @@ export function useUiBridgesAndBackNav(deps: {
   readonly pattern?: PatternSession | undefined;
   readonly artwork: ArtworkSessions;
   readonly projectImages: ProjectImageSessions;
+  readonly sketch3dPadBridge?: CustomNumberPadBridge | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly clearToast?: (() => void) | undefined;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
@@ -486,12 +487,9 @@ export function useUiBridgesAndBackNav(deps: {
     onRedoOverride: deps.onRedoOverride,
     ...deps.uiState,
   });
-  const { backNav, blockedPromptOpen } = useBackNavFor({
-    runtime: deps.runtime,
-    rt: deps.rt,
+  return {
     pad,
-    uiState: deps.uiState,
     handlers,
-  });
-  return { pad, handlers, backNav, blockedPromptOpen };
+    ...useBackNavFor({ runtime: deps.runtime, rt: deps.rt, pad, uiState: deps.uiState, handlers }),
+  };
 }

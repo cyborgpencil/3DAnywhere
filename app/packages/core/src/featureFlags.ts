@@ -49,7 +49,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   paramAddon: true,
   enclosureAdvancedOutputs: false,
   nonUniformBrepScale: false,
-  sketch3d: false,
+  sketch3d: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

@@ -2,25 +2,17 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { type MotionProjectData, type NodeId, type Tool } from '@3da/core';
 import type { SketchScreenProps } from '@3da/ui';
 import { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
-import { type CamSession } from './cam/useCamSession';
-import { type MaterialsSession } from './materials/useMaterialsSession';
-import { wrapMachineExportWithSvgMode, type SvgModeSession } from './svgMode/useSvgModeSession';
-import type { MotionModeSession } from './motion/useMotionModeSession';
-import { type ScanModeSession } from './scanMode/useScanModeSession';
-import { type MeshModeSession } from './meshMode/useMeshModeSession';
+import { wrapMachineExportWithSvgMode } from './svgMode/useSvgModeSession';
 import { buildControllerRailChromeInputs } from './meshMode/meshScreenAdapter';
 import { useDeviceUiSettings } from './deviceUiSettings';
 import { composeModelScreenProps } from './model/composeModelScreen';
 import { useSelectOtherFor, type SelectOtherWiring } from './selectOther/useSelectOther';
 import {
   commandSearchFor,
-  desktopAssembleFields,
-  deviceUiFields,
   moveEntityPreviewFor,
   numericKeysForTool,
   useRailChromeFor,
   useViewportModelFor,
-  visibleToolLabelFor,
 } from './sketchControllerWiring';
 import { arrayDepsFor, outlinerWorkspaceCallbacks } from './useRailChromeFor';
 import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
@@ -30,7 +22,6 @@ import { useFeaturePopupAndDelete } from './model/useFeaturePopupAndDelete';
 import { useWithEditContextScreenProps } from './model/useEditContextState';
 import { railCallbacksFor, withAlignLayer, withAlignModelUi } from './align/alignChrome';
 import { withMeasureLayer, withPartMeasureModelUi } from './measure/measureChrome';
-import { buildSketchLayersProps } from './sketch/useSketchLayers';
 import { withImageModelUi, withProjectImagesScreenProps } from './images/useProjectImageSessions';
 import { withArtworkScreenProps } from './machine/artworkSessions';
 import { useOutliner } from './outliner/useOutliner';
@@ -39,7 +30,6 @@ import { useParamAddonSession } from './paramAddon/useParamAddonSession';
 import { useWithSolidTools, type SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { AppRuntime } from './runtime';
 import {
-  buildBottomTabItems,
   useIdleMergeToast,
   useRuntimeSubscriptions,
   useToastNotifier,
@@ -50,9 +40,12 @@ import {
   useSketchOnFaceFor,
   useSubToolWorkspaces,
 } from './sketchSubToolWorkspaces';
-import { assembleSketchScreenProps } from './sketchScreenAssembler';
 import { useArraySession, withArrayScreenProps } from './array/useArraySession';
-import { buildRailToolGroups } from './sketchViewModel';
+import {
+  assembleBaseScreenForController,
+  type BaseScreenPropsDeps,
+} from './useSketchAppControllerBase';
+import { useWiredSketch3DSession } from './sketch3d/useSketch3DSession';
 import { useGlobalUndoCoordinator } from './globalUndoCoordinator';
 import { useStep2Controller } from './useStep2Controller';
 import {
@@ -67,65 +60,9 @@ type WsWithSolids = ReturnType<typeof useControllerWorkspaces> & {
   readonly solidTools: SolidToolsSession;
 };
 
-type BaseScreenPropsDeps = {
-  readonly runtime: AppRuntime;
-  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly toast: ReturnType<typeof useToastNotifier>['toast'];
-  readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
-  readonly clearToast: ReturnType<typeof useToastNotifier>['clearToast'];
-  readonly activeTool: Tool | null;
-  readonly ui: ReturnType<typeof useUiOverlayWiring>;
-  readonly ws: WsWithSolids;
-  readonly deviceUi: ReturnType<typeof useDeviceUiSettings>;
-  readonly modeHandlers: ReturnType<typeof useCamAndMaterialsController>['modeHandlers'];
-  readonly sketchOnFace: ReturnType<typeof useSketchOnFaceFor>;
-  readonly deleteSelectedFeatureRef?: { current: () => boolean } | undefined;
-  readonly selectOther: SelectOtherWiring;
-  readonly cam: CamSession;
-  readonly materials: MaterialsSession;
-  readonly meshMode: MeshModeSession;
-  readonly svgMode: SvgModeSession;
-  readonly scanMode: ScanModeSession;
-  readonly motionMode: MotionModeSession;
-};
+type ControllerBaseDeps = BaseScreenPropsDeps<WsWithSolids>;
 
-function assembleBaseScreenForController(
-  deps: BaseScreenPropsDeps,
-  vm: ReturnType<typeof useViewportModelFor>,
-  railCallbacks: ReturnType<typeof railCallbacksFor>,
-  measuredChrome: ReturnType<typeof useRailChromeFor>,
-) {
-  const { runtime, rt, activeTool, ui, ws } = deps;
-  const { step2, modelUi, outliner, uiMode } = ws;
-  return assembleSketchScreenProps({
-    runtime,
-    rt,
-    toast: deps.toast,
-    clearToast: deps.clearToast,
-    outlinerSelectedSketchId: outliner.selectedSketchId,
-    activeTool,
-    numericFieldKeys: ws.numericFieldKeys,
-    step2,
-    ui,
-    vm,
-    visibleToolLabel: visibleToolLabelFor(activeTool, rt),
-    leftTools: buildRailToolGroups(runtime.registry.list(), rt.toolSnapshot.activeToolId),
-    railCallbacks,
-    chrome: measuredChrome,
-    uiMode,
-    bottomTabs: buildBottomTabItems(rt.doc, uiMode),
-    showSketchDimensions: step2.showSketchDimensions,
-    ...deviceUiFields(deps.deviceUi),
-    ...deps.modeHandlers,
-    ...desktopAssembleFields(modelUi, deps.showToast),
-    sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
-    onStartChangePlane: deps.sketchOnFace.onStartChangePlane,
-    selectOtherContext: deps.selectOther.contextOption,
-    sketchLayers: buildSketchLayersProps(runtime, rt),
-  });
-}
-
-function useBaseScreenProps(deps: BaseScreenPropsDeps) {
+function useBaseScreenProps(deps: ControllerBaseDeps) {
   const { runtime, rt, ui, ws } = deps;
   const { step2, modelUi, outliner, uiMode, move, artwork, machineExport } = ws;
   const hideMoveHandles =
@@ -175,6 +112,13 @@ function useBaseScreenProps(deps: BaseScreenPropsDeps) {
       sketchMoveGizmo: move.sketchGizmo,
       construct: ws.construct,
       showLockedViewGrid: deps.deviceUi.showLockedViewGrid,
+      sketch3dPreview: deps.sketch3d.previewLinework,
+      sketch3dHudChrome: deps.sketch3d.hudChrome,
+      onChoose3DSketch: () => {
+        ui.setOpenMenu('none');
+        ws.modelUi.setAppMode('sketch');
+        deps.sketch3d.start3DSketch();
+      },
     },
     railCallbacks,
   );
@@ -221,7 +165,12 @@ function composeScreenModelProps(
     wrapMachineExportWithSvgMode(ws.machineExport, deps.svgMode),
     selectOther,
     ws.pattern,
-    buildControllerExtraFlags(deps),
+    buildControllerExtraFlags({
+      ...deps,
+      onCreate3DSketch: () => {
+        deps.sketch3d.start3DSketch();
+      },
+    }),
     ws.solidTools,
   );
 }
@@ -385,7 +334,22 @@ function useWiredControllerModes(
     ws.move,
     ui,
     showToast,
+    () => {
+      refs.start3DSketchRef.current();
+    },
   );
+  const sketch3d = useWiredSketch3DSession({
+    runtime,
+    rt,
+    uiMode: ws.uiMode,
+    openMenu: ui.openMenu,
+    setOpenMenu: ui.setOpenMenu,
+    setAppMode: ws.modelUi.setAppMode,
+    onOpenPadField: ui.pad.openField,
+    start3DSketchRef: refs.start3DSketchRef,
+    padBridgeRef: refs.sketch3dPadBridgeRef,
+    showToast,
+  });
   const modes = useCamAndMaterialsController({
     runtime,
     doc: rt.doc,
@@ -410,7 +374,7 @@ function useWiredControllerModes(
   });
   refs.globalUndoRef.current = globalUndo.performGlobalUndo;
   refs.globalRedoRef.current = globalUndo.performGlobalRedo;
-  return { sketchOnFace, ...modes };
+  return { sketchOnFace, sketch3d, ...modes };
 }
 
 export function useSketchAppController(
@@ -455,8 +419,17 @@ export function useSketchAppController(
     onExportProject: ws.files.fileMenu.onExportProject,
     ...buildControllerRefCallbacks(refs),
   });
-  const { sketchOnFace, cam, materials, meshMode, svgMode, scanMode, motionMode, modeHandlers } =
-    useWiredControllerModes(runtime, rt, ws, ui, refs, showToast);
+  const {
+    sketchOnFace,
+    sketch3d,
+    cam,
+    materials,
+    meshMode,
+    svgMode,
+    scanMode,
+    motionMode,
+    modeHandlers,
+  } = useWiredControllerModes(runtime, rt, ws, ui, refs, showToast);
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
   return useControllerScreenProps({
@@ -471,6 +444,7 @@ export function useSketchAppController(
     deviceUi,
     modeHandlers,
     sketchOnFace,
+    sketch3d,
     deleteSelectedFeatureRef: refs.deleteSelectedFeatureRef,
     cam,
     materials,

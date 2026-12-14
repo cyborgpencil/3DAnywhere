@@ -23,6 +23,7 @@ export type NewSketchPanelProps = {
   readonly planes?: readonly PlaneChoiceOption[] | undefined;
   readonly onChooseBasePlane: (plane: SketchBasePlaneChoice) => void;
   readonly onChooseViewPlane?: (() => void) | undefined;
+  readonly onChoose3DSketch?: (() => void) | undefined;
   readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
   readonly onChooseSelectedFace?: (() => void) | undefined;
   readonly onChoosePlane?: ((planeId: NodeId) => void) | undefined;
@@ -214,6 +215,19 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
             }}
           >
             {isChangeMode ? 'View plane (camera)' : 'View plane (origin)'}
+          </button>
+        </div>
+      ) : null}
+      {!isChangeMode && props.onChoose3DSketch ? (
+        <div className="new-sketch-panel__row">
+          <button
+            type="button"
+            className="new-sketch-panel__view-btn"
+            data-testid="new-sketch-3d"
+            data-tooltip="Draw freely in 3D space with work-plane triad and depth offset"
+            onClick={props.onChoose3DSketch}
+          >
+            3D Sketch (free space)
           </button>
         </div>
       ) : null}

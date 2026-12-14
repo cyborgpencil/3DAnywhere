@@ -48,6 +48,7 @@ export function collectPadBridges(
     readonly pattern?: PatternSession | undefined;
     readonly artwork: ReturnType<typeof useArtworkSessions>;
     readonly projectImages: ReturnType<typeof useImageWorkspacePart>;
+    readonly sketch3dPadBridge?: CustomNumberPadBridge | undefined;
   },
 ): readonly CustomNumberPadBridge[] {
   return [
@@ -58,6 +59,7 @@ export function collectPadBridges(
     ...(deps.pattern ? [deps.pattern.bridge] : []),
     ...deps.artwork.bridges,
     deps.projectImages.bridge,
+    ...(deps.sketch3dPadBridge ? [deps.sketch3dPadBridge] : []),
   ];
 }
 
@@ -271,6 +273,7 @@ export function useSketchOnFaceFor(
     readonly setOpenMenu: (m: OpenMenuKind) => void;
   },
   showToast: (text: string, tone?: 'success' | 'warn') => void,
+  onCreate3DSketch?: () => void,
 ) {
   return useSketchOnFace({
     runtime,
@@ -296,6 +299,7 @@ export function useSketchOnFaceFor(
     },
     openMenu: ui.openMenu,
     setOpenMenu: ui.setOpenMenu,
+    onCreate3DSketch,
     showToast,
   });
 }
@@ -308,6 +312,8 @@ export function useControllerActionRefs() {
     () => false,
   );
   const startSketchAnywhereToolRef = useRef<(toolId: string) => void>(() => undefined);
+  const start3DSketchRef = useRef<() => void>(() => undefined);
+  const sketch3dPadBridgeRef = useRef<CustomNumberPadBridge | null>(null);
   const startChangePlaneRef = useRef<() => void>(() => undefined);
   const ensureDefaultPlaneRef = useRef<() => void>(() => undefined);
   const changePlaneTapRef = useRef<(event: ToolEvent) => boolean>(() => false);
@@ -325,6 +331,8 @@ export function useControllerActionRefs() {
     extrudeShortcutRef,
     sketchOnFaceShortcutRef,
     startSketchAnywhereToolRef,
+    start3DSketchRef,
+    sketch3dPadBridgeRef,
     startChangePlaneRef,
     ensureDefaultPlaneRef,
     changePlaneTapRef,
@@ -340,6 +348,7 @@ export function useControllerActionRefs() {
 function buildPartSketchItems(
   activeToolId: string | null,
   onStartSketchAnywhereTool: ((toolId: string) => void) | undefined,
+  onCreate3DSketch: (() => void) | undefined,
 ): readonly RailFlyoutItem[] | undefined {
   if (!onStartSketchAnywhereTool) return undefined;
   const item = (
@@ -371,10 +380,23 @@ function buildPartSketchItems(
     item('sketch.polygon', 'Polygon', 'polygon', 'part-sketch-polygon'),
     item('sketch.ellipse', 'Ellipse', 'ellipse', 'part-sketch-ellipse'),
     item('sketch.spline', 'Spline', 'spline', 'part-sketch-spline', 'S'),
+    ...(onCreate3DSketch
+      ? [
+          {
+            id: 'sketch.new3d',
+            label: '3D Sketch',
+            icon: 'spline' as const,
+            testId: 'part-sketch-3d',
+            active: false,
+            tooltip: '3D Sketch — draw lines, arcs, and splines freely in 3D space',
+            onChoose: onCreate3DSketch,
+          },
+        ]
+      : []),
   ];
 }
 
-export function buildControllerExtraFlags(deps: {
+type ControllerExtraFlagsDeps = {
   readonly runtime: AppRuntime;
   readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
   readonly ui: {
@@ -405,7 +427,10 @@ export function buildControllerExtraFlags(deps: {
     readonly onSelectModeSketch: () => void;
     readonly startSketchAnywhereTool?: ((toolId: string) => void) | undefined;
   };
-}) {
+  readonly onCreate3DSketch?: (() => void) | undefined;
+};
+
+export function buildControllerExtraFlags(deps: ControllerExtraFlagsDeps) {
   const { rt, ui, ws, sketchOnFace, cam, meshMode } = deps;
   return {
     blocked:
@@ -436,6 +461,7 @@ export function buildControllerExtraFlags(deps: {
     partSketchItems: buildPartSketchItems(
       rt.toolSnapshot.activeToolId,
       deps.modeHandlers.startSketchAnywhereTool,
+      deps.onCreate3DSketch,
     ),
     partMoreItems: [
       ...ws.solidTools.partMoreItems,

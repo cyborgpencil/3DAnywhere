@@ -35,6 +35,7 @@ import {
   useUiOverlayState,
 } from './sketchSubToolWorkspaces';
 import type { useControllerActionRefs } from './sketchSubToolWorkspaces';
+import type { CustomNumberPadBridge } from './useSketchNumberPad';
 import { useRuntimeActionHooks } from './useSketchNumberPad';
 
 export function bindSketchControllerRefs(
@@ -75,6 +76,9 @@ export function buildControllerRefCallbacks(refs: ReturnType<typeof useControlle
     onStartSketchAnywhereTool: (toolId: string) => {
       refs.startSketchAnywhereToolRef.current(toolId);
     },
+    onCreate3DSketch: () => {
+      refs.start3DSketchRef.current();
+    },
     onStartChangePlane: () => {
       refs.startChangePlaneRef.current();
     },
@@ -95,6 +99,14 @@ export function buildControllerRefCallbacks(refs: ReturnType<typeof useControlle
     },
     onRedoOverride: () => {
       refs.globalRedoRef.current();
+    },
+    sketch3dPadBridge: {
+      isActive: () => Boolean(refs.sketch3dPadBridgeRef.current?.isActive()),
+      getFieldKeys: () => refs.sketch3dPadBridgeRef.current?.getFieldKeys?.() ?? [],
+      getSpec: (key: string) => refs.sketch3dPadBridgeRef.current?.getSpec(key) ?? null,
+      applyValue: (key: string, value: number) => {
+        refs.sketch3dPadBridgeRef.current?.applyValue(key, value);
+      },
     },
   };
 }
@@ -124,6 +136,8 @@ export type UiOverlayWiringDeps = {
   readonly onExtrudeShortcut: () => void;
   readonly onSketchOnFace: (opts?: { readonly silentIfNone?: boolean }) => boolean;
   readonly onStartSketchAnywhereTool?: ((toolId: string) => void) | undefined;
+  readonly onCreate3DSketch?: (() => void) | undefined;
+  readonly sketch3dPadBridge?: CustomNumberPadBridge | undefined;
   readonly onStartChangePlane?: (() => void) | undefined;
   readonly ensureDefaultPlaneForTypedApply?: (() => void) | undefined;
   readonly onChangePlaneTap: (event: ToolEvent) => boolean;
@@ -174,6 +188,7 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
     pattern: deps.pattern,
     artwork: deps.artwork,
     projectImages: deps.projectImages,
+    sketch3dPadBridge: deps.sketch3dPadBridge,
     showToast: deps.showToast,
     clearToast: deps.clearToast,
     uiState,

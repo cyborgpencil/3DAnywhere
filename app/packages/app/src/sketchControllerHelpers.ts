@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  is3DSketch,
   setActiveSketchCommand,
   type SketchBasePlaneChoice,
   type ModeId,
@@ -24,6 +25,7 @@ import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { getActiveSketchFromDoc } from './sketchOverlayBuilders';
 import { applyFitAll, createSketchOnBasePlane } from './sketchViewCubeHandlers';
+import { ensure3DSketchOrbitCamera } from './sketch3d/create3DSketch';
 import { buildActiveToolPanelProps } from './sketchViewModel';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
@@ -362,6 +364,9 @@ export function activateSketchView(runtime: AppRuntime, sketchId: NodeId): void 
     runtime.store.applyTransient(setActiveSketchCommand(sketchId));
   }
   runtime.setLockedFace(null);
+  if (is3DSketch(runtime.store.getDocument().nodes[sketchId])) {
+    ensure3DSketchOrbitCamera(runtime);
+  }
 }
 
 function buildResolvedActivePanel(deps: {

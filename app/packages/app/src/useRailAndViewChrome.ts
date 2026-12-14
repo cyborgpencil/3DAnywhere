@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import {
   formatLength,
+  is3DSketch,
   type CameraState,
   type NodeId,
   type ProjectDocument,
@@ -16,6 +17,7 @@ import type {
   WorldLineSeg,
   WorldPlanePreview,
   WorldPointMark,
+  WorldPolyline,
   WorldScanCloud,
   WorldSolidMesh,
 } from '@3da/render';
@@ -87,6 +89,15 @@ export type RailAndViewChromeDeps = {
   readonly onChangeSketchViewPlane?: (() => void) | undefined;
   readonly onCreateSketchOnPlaneNode?: ((planeId: NodeId) => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
+  readonly onChoose3DSketch?: (() => void) | undefined;
+  readonly sketch3dPreview?:
+    | {
+        readonly lines: readonly WorldLineSeg[];
+        readonly polylines: readonly WorldPolyline[];
+      }
+    | null
+    | undefined;
+  readonly sketch3dHudChrome?: ReactNode | undefined;
   readonly constructOpen?: boolean | undefined;
   readonly constructPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
@@ -186,6 +197,9 @@ function useSketchChromeForRail(
     onChangeSketchViewPlane: deps.onChangeSketchViewPlane,
     onCreateSketchOnPlaneNode: deps.onCreateSketchOnPlaneNode,
     onOpenAddPlane: deps.onOpenAddPlane,
+    onChoose3DSketch: deps.onChoose3DSketch,
+    sketch3dPreview: deps.sketch3dPreview,
+    sketch3dHudChrome: deps.sketch3dHudChrome,
     constructOpen: deps.constructOpen,
     constructPreviewPlanes: deps.constructPreviewPlanes,
     splitPreviewPlanes: deps.splitPreviewPlanes,
@@ -208,8 +222,10 @@ function useSketchChromeForRail(
 
 export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewChromeResult {
   const { rt } = deps;
+  const activeSketch =
+    rt.doc.activeSketchId !== null ? rt.doc.nodes[rt.doc.activeSketchId] : undefined;
   const viewMode =
-    deps.uiMode === 'sketch' && rt.doc.activeSketchId !== null
+    deps.uiMode === 'sketch' && rt.doc.activeSketchId !== null && !is3DSketch(activeSketch)
       ? viewModeFromCamera(rt.camera, getActivePlaneFrame(rt.doc).normal)
       : '3d-view';
   const live = useChromeLiveState(deps.runtime);

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type {
-  CameraState,
-  PlaneNode,
-  ProjectDocument,
-  ToolEvent,
-  ToolManagerSnapshot,
-  Vec3,
+import {
+  is3DSketch,
+  type CameraState,
+  type PlaneNode,
+  type ProjectDocument,
+  type ToolEvent,
+  type ToolManagerSnapshot,
+  type Vec3,
 } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { WorldPlanePreview, WorldSolidMesh } from '@3da/render';
@@ -188,6 +189,12 @@ function processAutoPlaneEvent(
   }
 
   const activeDoc = cur.runtime.store.getDocument();
+  const activeSketchNode =
+    activeDoc.activeSketchId !== null ? activeDoc.nodes[activeDoc.activeSketchId] : undefined;
+  if (is3DSketch(activeSketchNode)) {
+    setHoveredTarget(null);
+    return false;
+  }
   const hasSketch = activeDoc.activeSketchId !== null;
   const activeFrame = hasSketch ? getActivePlaneFrame(activeDoc, cur.built) : null;
   if (hasSketch && activeFrame && viewModeFromCamera(cur.camera, activeFrame.normal) === 'sketch') {

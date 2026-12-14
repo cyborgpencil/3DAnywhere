@@ -12,6 +12,7 @@ import {
   listMoveTargetContainers,
   planeStatusTag,
   scanStatusTag,
+  sketch3dStatusTag,
 } from './treeHelpers';
 export { canReparentKind, listMoveTargetContainers };
 import {
@@ -146,7 +147,7 @@ function buildDocumentNodeRow(
     ? { text: 'overridden', tone: 'muted' as const }
     : node.kind === 'sketch' && !node.visible && isSketchConsumed(doc, node.id)
       ? { text: 'used · hidden', tone: 'muted' as const }
-      : (scanStatusTag(node) ?? planeStatusTag(doc, node));
+      : (sketch3dStatusTag(node) ?? scanStatusTag(node) ?? planeStatusTag(doc, node));
   const canReparent =
     allowReorder && !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
   const canReorder =
