@@ -223,9 +223,21 @@ export function createRuntimeHooks() {
 }
 
 /** Tracks tool event and view gesture counts for deterministic UI telemetry/tests. */
-export function createHarnessTracker() {
+export function createHarnessTracker(options?: {
+  readonly shouldBatchViewEvents?: () => boolean;
+  readonly requestFrame?: (cb: () => void) => number;
+}) {
   let counts: HarnessCounts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
   const listeners = new Set<() => void>();
+  let viewRafHandle: number | null = null;
+  const reqFrame =
+    options?.requestFrame ??
+    (typeof globalThis.requestAnimationFrame === 'function'
+      ? (cb: () => void) =>
+          globalThis.requestAnimationFrame(() => {
+            cb();
+          })
+      : null);
   const notify = (): void => {
     for (const listener of [...listeners]) {
       listener();
@@ -249,9 +261,22 @@ export function createHarnessTracker() {
     },
     recordViewEvent: (): void => {
       counts = { ...counts, viewGestureCount: counts.viewGestureCount + 1 };
+      if (options?.shouldBatchViewEvents?.() && reqFrame) {
+        if (viewRafHandle === null) {
+          viewRafHandle = reqFrame(() => {
+            viewRafHandle = null;
+            notify();
+          });
+        }
+        return;
+      }
       notify();
     },
     reset: (): void => {
+      if (viewRafHandle !== null && typeof globalThis.cancelAnimationFrame === 'function') {
+        globalThis.cancelAnimationFrame(viewRafHandle);
+        viewRafHandle = null;
+      }
       counts = { toolEventCount: 0, viewGestureCount: 0, lastHoverMm: null };
       notify();
     },

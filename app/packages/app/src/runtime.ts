@@ -15,6 +15,7 @@ import {
   getMeshBodies,
   getScanNodes,
   getSketchNode,
+  isFeatureEnabled,
   isGizmoCameraLocked,
   resetGizmoCameraLocks,
   type AppActionId,
@@ -66,6 +67,7 @@ import { attachAppModel, type AppModelRuntime } from './model/attachAppModel';
 import {
   createInitialSketchDocument,
   createNavigationPrefsController,
+  createReactiveValue,
   deleteSelectedIdleNode,
   seedActiveSketchInStore,
 } from './runtimeHelpers';
@@ -198,29 +200,6 @@ function createSnapAdapter(
   };
 }
 
-function createReactiveValue<T>(initial: T, equals: (a: T, b: T) => boolean = (a, b) => a === b) {
-  let value = initial;
-  const listeners = new Set<() => void>();
-  return {
-    get: (): T => value,
-    set: (next: T): void => {
-      if (equals(value, next)) {
-        return;
-      }
-      value = next;
-      for (const listener of [...listeners]) {
-        listener();
-      }
-    },
-    subscribe: (listener: () => void): Unsubscribe => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-}
-
 function createPickAdapter(
   store: DocumentStore,
   projectToSketch: (pt: Point2D) => Vec2Mm,
@@ -275,7 +254,9 @@ function createRuntimeServices(
     readonly isRegionSelectToolActive: () => boolean;
   },
 ) {
-  const store = createDocumentStore(createInitialSketchDocument());
+  const store = createDocumentStore(createInitialSketchDocument(), {
+    shouldBatchCameraNotify: () => isFeatureEnabled('frameScheduler'),
+  });
   const storage = options?.storage ?? createDefaultProjectStorage();
   const workspace = createWorkspaceBridge(
     storage,
@@ -361,6 +342,7 @@ function resetRuntimeForTest(
   if (resetOptions?.withActiveSketch !== false)
     seedActiveSketchInStore(svc.store, idGenRef.current);
   svc.store.setCamera(createDefaultCamera());
+  svc.store.flushCameraNotifications();
   svc.viewLock.clearAll();
   svc.viewSnapGrid.clearSnapTempGrid();
   svc.solverBridge.recompute();
@@ -449,7 +431,9 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     (a, b) => a.width === b.width && a.height === b.height,
   );
   const deviceState = createReactiveValue<RawPointerDevice>('mouse');
-  const tracker = createHarnessTracker();
+  const tracker = createHarnessTracker({
+    shouldBatchViewEvents: () => isFeatureEnabled('frameScheduler'),
+  });
   let readSelectedSketchEntityIds: () => readonly NodeId[] = () => [];
   let isRegionSelectToolActive = (): boolean => false;
   const svc = createRuntimeServices(options, idGenRef, canvasSizeState, {

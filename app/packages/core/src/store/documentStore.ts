@@ -3,96 +3,36 @@ import type { Command, HistoryEntry, HistoryEntryMeta } from '../commands/types'
 import { createDefaultCamera, createDocument } from '../document/factory';
 import type { NodeId } from '../document/ids';
 import type { CameraState, ProjectDocument } from '../document/types';
-import { createEventEmitter, type EventListener, type Unsubscribe } from '../events/emitter';
+import { createEventEmitter, type Unsubscribe } from '../events/emitter';
 import { extractChangedNodeIds } from './changedNodes';
+import { createCameraNotifyBatcher, type CameraNotifyBatcher } from './cameraNotifyBatcher';
+import type {
+  ChangeSource,
+  DocumentChangeEvent,
+  DocumentStore,
+  DocumentStoreEvents,
+  DocumentStoreOptions,
+  HistoryMetaProvider,
+  HistorySnapshot,
+  RedoResult,
+  Transaction,
+  UndoResult,
+} from './documentStoreTypes';
 import type { SessionUndoHandler } from './sessionUndo';
 
-export type ChangeSource = 'command' | 'transaction' | 'undo' | 'redo' | 'reset' | 'transient';
-
-export type HistoryMetaProvider = (context: {
-  readonly previousDocument: ProjectDocument;
-  readonly nextDocument: ProjectDocument;
-  readonly entryId: string;
-  readonly label: string;
-}) => HistoryEntryMeta | undefined;
-
-export type DocumentChangeEvent = {
-  readonly document: ProjectDocument;
-  readonly previousDocument: ProjectDocument;
-  readonly patches: readonly Patch[];
-  readonly inversePatches: readonly Patch[];
-  readonly source: ChangeSource;
-  readonly label: string;
-  readonly changedNodeIds: ReadonlySet<NodeId>;
-  readonly meta?: HistoryEntryMeta | undefined;
-};
-
-export type HistorySnapshot = {
-  readonly canUndo: boolean;
-  readonly canRedo: boolean;
-  readonly undoDepth: number;
-  readonly redoDepth: number;
-  readonly sessionCanUndo: boolean;
-  readonly sessionCanRedo: boolean;
-  readonly nextUndoLabel: string | null;
-  readonly nextRedoLabel: string | null;
-};
-
-export type CameraChangeEvent = {
-  readonly camera: CameraState;
-  readonly previousCamera: CameraState;
-};
-
-export type DocumentStoreEvents = {
-  readonly change: DocumentChangeEvent;
-  readonly history: HistorySnapshot;
-  readonly camera: CameraChangeEvent;
-};
-
-export type UndoResult = 'session' | 'session-cancelled' | 'document' | 'noop';
-export type RedoResult = 'session' | 'document' | 'noop';
-
-export type Transaction = {
-  readonly label: string;
-  readonly isOpen: () => boolean;
-  readonly getScratchDocument: () => ProjectDocument;
-  readonly apply: (command: Command) => readonly Patch[];
-  readonly commit: () => boolean;
-  readonly abort: () => void;
-};
-
-export type DocumentStoreOptions = {
-  readonly initialCamera?: CameraState;
-  readonly maxUndoDepth?: number;
-};
-
-export type DocumentStore = {
-  readonly getDocument: () => ProjectDocument;
-  readonly getSnapshot: () => ProjectDocument;
-  readonly subscribe: (listener: () => void) => Unsubscribe;
-  readonly subscribeNode: (nodeId: NodeId, listener: () => void) => Unsubscribe;
-  readonly on: <K extends keyof DocumentStoreEvents>(
-    event: K,
-    listener: EventListener<DocumentStoreEvents[K]>,
-  ) => Unsubscribe;
-  readonly dispatch: (command: Command) => boolean;
-  readonly dispatchBatch: (label: string, commands: readonly Command[]) => boolean;
-  readonly applyTransient: (command: Command) => boolean;
-  readonly beginTransaction: (label: string) => Transaction;
-  readonly runTransaction: <T>(label: string, work: (tx: Transaction) => T) => T;
-  readonly isTransactionOpen: () => boolean;
-  readonly undo: () => UndoResult;
-  readonly redo: () => RedoResult;
-  readonly canUndo: () => boolean;
-  readonly canRedo: () => boolean;
-  readonly getHistorySnapshot: () => HistorySnapshot;
-  readonly setHistoryMetaProvider: (provider: HistoryMetaProvider | null) => void;
-  readonly attachSessionUndo: (handler: SessionUndoHandler) => Unsubscribe;
-  readonly getCamera: () => CameraState;
-  readonly setCamera: (nextCamera: CameraState) => void;
-  readonly subscribeCamera: (listener: () => void) => Unsubscribe;
-  readonly replaceDocument: (nextDoc: ProjectDocument, label?: string) => void;
-};
+export type {
+  CameraChangeEvent,
+  ChangeSource,
+  DocumentChangeEvent,
+  DocumentStore,
+  DocumentStoreEvents,
+  DocumentStoreOptions,
+  HistoryMetaProvider,
+  HistorySnapshot,
+  RedoResult,
+  Transaction,
+  UndoResult,
+} from './documentStoreTypes';
 
 type StoreRuntime = {
   doc: ProjectDocument;
@@ -105,6 +45,7 @@ type StoreRuntime = {
   sessionUndo: SessionUndoHandler | null;
   sessionUnsubscribe: Unsubscribe | null;
   readonly emitter: ReturnType<typeof createEventEmitter<DocumentStoreEvents>>;
+  readonly cameraBatcher: CameraNotifyBatcher;
   readonly docListeners: Set<() => void>;
   readonly cameraListeners: Set<() => void>;
   readonly nodeListeners: Map<NodeId, Set<() => void>>;
@@ -444,15 +385,10 @@ function subscribeListener(set: Set<() => void>, listener: () => void): Unsubscr
 }
 
 function updateCameraState(rt: StoreRuntime, nextCamera: CameraState): void {
-  if (nextCamera === rt.camera) {
-    return;
-  }
+  if (nextCamera === rt.camera) return;
   const previousCamera = rt.camera;
   rt.camera = nextCamera;
-  for (const listener of [...rt.cameraListeners]) {
-    listener();
-  }
-  rt.emitter.emit('camera', { camera: nextCamera, previousCamera });
+  rt.cameraBatcher.notifyOrSchedule(nextCamera, previousCamera);
 }
 
 function runInTransaction<T>(rt: StoreRuntime, label: string, work: (tx: Transaction) => T): T {
@@ -474,6 +410,18 @@ export function createDocumentStore(
   initialDoc?: ProjectDocument,
   options?: DocumentStoreOptions,
 ): DocumentStore {
+  const cameraListeners = new Set<() => void>();
+  const emitter = createEventEmitter<DocumentStoreEvents>();
+  const cameraBatcher = createCameraNotifyBatcher({
+    batchCameraNotify: options?.batchCameraNotify,
+    shouldBatchCameraNotify: options?.shouldBatchCameraNotify,
+    requestCameraFrame: options?.requestCameraFrame,
+    cancelCameraFrame: options?.cancelCameraFrame,
+    onNotify: (camera, previousCamera) => {
+      for (const listener of [...cameraListeners]) listener();
+      emitter.emit('camera', { camera, previousCamera });
+    },
+  });
   const rt: StoreRuntime = {
     doc: initialDoc ?? createDocument(),
     camera: options?.initialCamera ?? createDefaultCamera(),
@@ -484,9 +432,10 @@ export function createDocumentStore(
     historyMetaProvider: null,
     sessionUndo: null,
     sessionUnsubscribe: null,
-    emitter: createEventEmitter<DocumentStoreEvents>(),
+    emitter,
+    cameraBatcher,
     docListeners: new Set<() => void>(),
-    cameraListeners: new Set<() => void>(),
+    cameraListeners,
     nodeListeners: new Map<NodeId, Set<() => void>>(),
   };
 
@@ -520,6 +469,9 @@ export function createDocumentStore(
     getCamera: () => rt.camera,
     setCamera: (nextCamera) => {
       updateCameraState(rt, nextCamera);
+    },
+    flushCameraNotifications: () => {
+      rt.cameraBatcher.flush();
     },
     subscribeCamera: (listener) => subscribeListener(rt.cameraListeners, listener),
     replaceDocument: (nextDoc, label = 'Reset document') => {

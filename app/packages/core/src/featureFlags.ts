@@ -27,7 +27,8 @@ export type FeatureFlagKey =
   | 'nonUniformBrepScale'
   | 'sketch3d'
   | 'camThreadMill'
-  | 'solverWorker';
+  | 'solverWorker'
+  | 'frameScheduler';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -58,6 +59,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   sketch3d: true,
   camThreadMill: true,
   solverWorker: true,
+  frameScheduler: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

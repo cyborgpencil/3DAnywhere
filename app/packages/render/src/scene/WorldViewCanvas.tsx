@@ -8,6 +8,11 @@ import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCa
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
 import { createDisplaySceneLoop, type DisplayScene } from './displayScene';
+import {
+  createFrameScheduler,
+  type FrameScheduler,
+  type FrameSchedulerStats,
+} from './frameScheduler';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
 import type { WorldPlanePreview } from './planePreview';
 import type { WorldImageQuad } from './retainedImages';
@@ -145,12 +150,42 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
   };
 }
 
+export type WorldCanvasRenderStats = FrameSchedulerStats & {
+  readonly reset: () => void;
+};
+
+export type WorldCanvasElement = HTMLCanvasElement & {
+  renderStats?: WorldCanvasRenderStats | undefined;
+};
+
 type WorldRendererStore = {
   renderer: WebGLRenderer;
   camera: Camera;
   world: RetainedWorldScene;
   scene: Scene;
+  scheduler: FrameScheduler;
 };
+
+function renderWorldStore(store: WorldRendererStore): void {
+  store.renderer.render(store.scene, store.camera);
+}
+
+function attachCanvasStats(canvas: WorldCanvasElement, scheduler: FrameScheduler): void {
+  canvas.renderStats = {
+    get drawCount() {
+      return scheduler.getStats().drawCount;
+    },
+    get rafDraws() {
+      return scheduler.getStats().rafDraws;
+    },
+    get maxDrawsPerFrame() {
+      return scheduler.getStats().maxDrawsPerFrame;
+    },
+    reset: () => {
+      scheduler.resetStats();
+    },
+  };
+}
 
 function useDisplaySceneSubscription(
   visible: boolean,
@@ -165,7 +200,12 @@ function useDisplaySceneSubscription(
       const store = storeRef.current;
       if (!store) return;
       store.world.applyDisplayScene(displayScene);
-      store.renderer.render(store.scene, store.camera);
+      if (isFeatureEnabled('frameScheduler')) {
+        store.scheduler.invalidate();
+      } else {
+        store.scheduler.recordUnscheduledDraw();
+        renderWorldStore(store);
+      }
     };
     if (timeCursor) {
       const loop = createDisplaySceneLoop({
@@ -182,6 +222,53 @@ function useDisplaySceneSubscription(
   }, [visible, storeRef, displayScene, timeCursor, onTimeCursorTick]);
 }
 
+function mountWorldCanvas(
+  canvas: WorldCanvasElement,
+  initialCamera: CameraState,
+  storeRef: RefObject<WorldRendererStore | null>,
+): (() => void) | undefined {
+  let renderer: WebGLRenderer;
+  try {
+    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false });
+  } catch {
+    return undefined;
+  }
+  configureWorldRenderer(renderer, window.devicePixelRatio || 1);
+  const scene = new Scene();
+  scene.background = studioBackground();
+  const camera = createMatchedThreeCamera(initialCamera);
+  const world = createRetainedWorldScene(scene);
+  const scheduler = createFrameScheduler({
+    draw: () => {
+      const store = storeRef.current;
+      if (store) renderWorldStore(store);
+    },
+  });
+  storeRef.current = { renderer, scene, camera, world, scheduler };
+  attachCanvasStats(canvas, scheduler);
+  const flushNow = (): void => {
+    const store = storeRef.current;
+    if (!store) return;
+    if (isFeatureEnabled('frameScheduler')) {
+      store.scheduler.flush();
+    } else {
+      store.scheduler.recordUnscheduledDraw();
+      renderWorldStore(store);
+    }
+  };
+  canvas.addEventListener('webglcontextrestored', flushNow);
+  canvas.addEventListener('3da:prepare-capture', flushNow);
+  return () => {
+    canvas.removeEventListener('webglcontextrestored', flushNow);
+    canvas.removeEventListener('3da:prepare-capture', flushNow);
+    scheduler.dispose();
+    delete canvas.renderStats;
+    world.dispose();
+    renderer.dispose();
+    storeRef.current = null;
+  };
+}
+
 /**
  * Three.js world view of the active sketch plane, grid, sketched entities and solids.
  * Retained: the scene is kept between renders, only layers whose inputs changed are
@@ -194,36 +281,7 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !props.visible) return undefined;
-    let renderer: WebGLRenderer;
-    try {
-      renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false });
-    } catch {
-      return undefined;
-    }
-    configureWorldRenderer(renderer, window.devicePixelRatio || 1);
-    const scene = new Scene();
-    scene.background = studioBackground();
-    const camera = createMatchedThreeCamera(props.camera);
-    const world = createRetainedWorldScene(scene);
-    storeRef.current = { renderer, scene, camera, world };
-    // three re-uploads the retained buffers after a context restore; draw the last frame again.
-    const onRestored = (): void => {
-      const store = storeRef.current;
-      if (store) store.renderer.render(store.scene, store.camera);
-    };
-    const onPrepareCapture = (): void => {
-      const store = storeRef.current;
-      if (store) store.renderer.render(store.scene, store.camera);
-    };
-    canvas.addEventListener('webglcontextrestored', onRestored);
-    canvas.addEventListener('3da:prepare-capture', onPrepareCapture);
-    return () => {
-      canvas.removeEventListener('webglcontextrestored', onRestored);
-      canvas.removeEventListener('3da:prepare-capture', onPrepareCapture);
-      world.dispose();
-      renderer.dispose();
-      storeRef.current = null;
-    };
+    return mountWorldCanvas(canvas, props.camera, storeRef);
     // Recreate the renderer when the world view becomes visible.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.visible]);
@@ -241,7 +299,12 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       store.renderer.setSize(props.viewport.width, props.viewport.height, false);
     }
     syncThreeCamera(store.camera, props.camera, props.viewport);
-    store.renderer.render(store.scene, store.camera);
+    if (isFeatureEnabled('frameScheduler')) {
+      store.scheduler.invalidate();
+    } else {
+      store.scheduler.recordUnscheduledDraw();
+      renderWorldStore(store);
+    }
   }, [props]);
 
   useDisplaySceneSubscription(

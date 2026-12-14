@@ -1,7 +1,15 @@
 export { WORLD_VIEW_FOV_DEG } from './camera/constants';
 export { syncThreeCamera, createMatchedThreeCamera } from './camera/syncThreeCamera';
 export {
+  createFrameScheduler,
+  type FrameScheduler,
+  type FrameSchedulerOptions,
+  type FrameSchedulerStats,
+} from './scene/frameScheduler';
+export {
   WorldViewCanvas,
+  type WorldCanvasElement,
+  type WorldCanvasRenderStats,
   type WorldViewCanvasProps,
   type GhostEmphasis,
   type WorldLineSeg,

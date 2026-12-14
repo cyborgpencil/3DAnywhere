@@ -20,6 +20,32 @@ import {
 } from '@3da/core';
 import { resolveNavigationConfig, type InputNormalizer, type KeyBinding } from '@3da/input';
 
+export function createReactiveValue<T>(
+  initial: T,
+  equals: (a: T, b: T) => boolean = (a, b) => a === b,
+) {
+  let value = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: (): T => value,
+    set: (next: T): void => {
+      if (equals(value, next)) {
+        return;
+      }
+      value = next;
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    },
+    subscribe: (listener: () => void): Unsubscribe => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
 /** Reactive navigation preset state updating @3da/input normalizer profiles + keymap cleanly. */
 export function createNavigationPrefsController(
   normalizer: InputNormalizer,

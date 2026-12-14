@@ -320,4 +320,44 @@ describe('DocumentStore, transactions, undo/redo, and session undo', () => {
     expect(store.redo()).toBe('document');
     expect(events[events.length - 1]?.meta?.modeId).toBe('materials');
   });
+
+  it('coalesces camera notifications to at most once per frame when batchCameraNotify is enabled', () => {
+    const pending: Array<() => void> = [];
+    const camStore = createDocumentStore(createDocument({ idGenerator: createSeqIdGenerator() }), {
+      batchCameraNotify: true,
+      requestCameraFrame: (cb) => {
+        pending.push(cb);
+        return pending.length;
+      },
+      cancelCameraFrame: () => undefined,
+    });
+
+    const initialCam = camStore.getCamera();
+    const cameraListener = vi.fn();
+    const camEvents: Array<{ zoom: number; prevZoom: number }> = [];
+    camStore.subscribeCamera(cameraListener);
+    camStore.on('camera', ({ camera, previousCamera }) => {
+      camEvents.push({ zoom: camera.zoom, prevZoom: previousCamera.zoom });
+    });
+
+    for (let i = 1; i <= 5; i += 1) {
+      camStore.setCamera({ ...initialCam, zoom: initialCam.zoom + i });
+    }
+
+    // Store camera updates synchronously on every call, while listeners wait for the frame flush.
+    expect(camStore.getCamera().zoom).toBe(initialCam.zoom + 5);
+    expect(pending).toHaveLength(1);
+    expect(cameraListener).not.toHaveBeenCalled();
+
+    pending.shift()?.();
+    expect(cameraListener).toHaveBeenCalledTimes(1);
+    expect(camEvents).toEqual([{ zoom: initialCam.zoom + 5, prevZoom: initialCam.zoom }]);
+
+    camStore.setCamera({ ...initialCam, zoom: 10 });
+    expect(pending).toHaveLength(1);
+    camStore.flushCameraNotifications();
+    expect(cameraListener).toHaveBeenCalledTimes(2);
+    expect(camEvents).toHaveLength(2);
+    expect(camEvents[1]).toEqual({ zoom: 10, prevZoom: initialCam.zoom + 5 });
+  });
 });
