@@ -4,16 +4,39 @@ import { createHarnessClient, createInputDriver, enterNumericValue, gotoApp } fr
 
 const RAIL = 'rail-align';
 
-function circleCenter(doc: ProjectDocument): { x: number; y: number; diameter: number } | null {
+function openSketch(doc: ProjectDocument, space: 'planar' | '3d'): SketchNode | null {
   const sketch = Object.values(doc.nodes).find(
-    (node): node is SketchNode => node.kind === 'sketch' && node.space !== '3d',
+    (node): node is SketchNode =>
+      node.kind === 'sketch' && (space === '3d' ? node.space === '3d' : node.space !== '3d'),
   );
+  return sketch ?? null;
+}
+
+function circleCenter(
+  doc: ProjectDocument,
+  space: 'planar' | '3d' = 'planar',
+): { x: number; y: number; diameter: number } | null {
+  const sketch = openSketch(doc, space);
   if (!sketch) return null;
   const circle = Object.values(sketch.entities).find((entity) => entity.kind === 'circle');
   if (circle?.kind !== 'circle') return null;
   const center = sketch.entities[circle.centerPointId];
   if (center?.kind !== 'point') return null;
   return { x: center.xMm, y: center.yMm, diameter: circle.diameterMm };
+}
+
+function lineEnds(
+  doc: ProjectDocument,
+  space: 'planar' | '3d' = 'planar',
+): { x0: number; y0: number; x1: number; y1: number } | null {
+  const sketch = openSketch(doc, space);
+  if (!sketch) return null;
+  const line = Object.values(sketch.entities).find((entity) => entity.kind === 'line');
+  if (line?.kind !== 'line') return null;
+  const start = sketch.entities[line.startPointId];
+  const end = sketch.entities[line.endPointId];
+  if (start?.kind !== 'point' || end?.kind !== 'point') return null;
+  return { x0: start.xMm, y0: start.yMm, x1: end.xMm, y1: end.yMm };
 }
 
 async function expectAlignButton(page: Page, testInfo: TestInfo): Promise<void> {
@@ -129,6 +152,60 @@ test.describe('Sketch Align button and circle-to-edge', () => {
       await page.getByTestId('rail-undo').click();
       const undone = circleCenter(await harness.readDocument());
       expect(undone?.y).toBeCloseTo(before?.y ?? 0, 1);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('Move gizmo translates a selected circle and keeps its radius', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(180_000);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    const moveCircle = async (space: 'planar' | '3d'): Promise<void> => {
+      await page.getByTestId('rail-tool-sketch.line').click();
+      await driver.tap({ dx: -80, dy: 80 });
+      await driver.tap({ dx: 80, dy: 80 });
+      await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('rail-tool-sketch.circle').click();
+      await driver.tap({ dx: 0, dy: -60 });
+      await page.getByTestId('popup-field-diameter').click();
+      await enterNumericValue(page, driver.kind, '10', 'done');
+      await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('rail-select').click();
+      await driver.tap({ dx: 0, dy: -40 });
+      await page.getByTestId('rail-move').click();
+      await expect(page.getByTestId('move-gizmo-layer')).toBeVisible();
+      await expect(page.getByTestId('move-panel')).toBeVisible();
+      const before = circleCenter(await harness.readDocument(), space);
+      const fixed = lineEnds(await harness.readDocument(), space);
+      expect(before?.diameter).toBeCloseTo(10, 1);
+      expect(fixed).not.toBeNull();
+      await page.getByTestId('move-y').click();
+      if (driver.kind === 'mouse') {
+        await enterNumericValue(page, 'mouse', '10', 'apply');
+      } else {
+        await enterNumericValue(page, driver.kind, '10', 'done');
+        await page.getByTestId('move-apply').click();
+      }
+      await expect(page.getByTestId('move-panel')).toHaveCount(0);
+      const after = circleCenter(await harness.readDocument(), space);
+      const still = lineEnds(await harness.readDocument(), space);
+      expect(after?.diameter).toBeCloseTo(10, 1);
+      expect(after?.x).toBeCloseTo(before?.x ?? 0, 1);
+      expect(after?.y).toBeCloseTo((before?.y ?? 0) + 10, 1);
+      expect(still).toEqual(fixed);
+      await page.getByTestId('rail-undo').click();
+      const undone = circleCenter(await harness.readDocument(), space);
+      expect(undone?.y).toBeCloseTo(before?.y ?? 0, 1);
+    };
+    try {
+      for (const url of ['/?3da-test=1&flag-sketch3d=1', '/?3da-test=1&flag-sketch3d=0']) {
+        await gotoApp(page, url);
+        await harness.reset({ deterministicIds: true, withActiveSketch: true });
+        await moveCircle('planar');
+      }
     } finally {
       await driver.dispose();
     }

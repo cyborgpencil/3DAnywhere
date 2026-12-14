@@ -1,4 +1,4 @@
-import type { NodeId, ProjectDocument } from '@3da/core';
+import { getSketchNode, type NodeId, type ProjectDocument, type SketchNode } from '@3da/core';
 import { EMPTY_MOVE_SELECTION, type MoveSelection } from '../../../features/move/src/index';
 
 /** Everything the Move tool can be fed from: the canvas, Features / Outliner and sketch picks. */
@@ -30,6 +30,31 @@ function solidFeatureIds(sources: MoveSelectionSources): NodeId[] {
     ids.add(sources.timelineFeatureId);
   }
   return [...ids];
+}
+
+function isMovableCurve(sketch: SketchNode, id: NodeId): boolean {
+  const entity = sketch.entities[id];
+  if (entity === undefined || entity.reference === true) return false;
+  return entity.kind === 'circle' || entity.kind === 'arc';
+}
+
+/**
+ * Entities Move should start with. A selected circle or arc is seeded so the existing gizmo
+ * translates it (the center, or the arc's three points). Otherwise the selected point is used,
+ * matching the previous point-drag path.
+ */
+export function seedSketchMoveEntityIds(input: {
+  readonly doc: ProjectDocument;
+  readonly selectedEntityIds: readonly NodeId[];
+  readonly selectedPointId: NodeId | null;
+}): readonly NodeId[] {
+  if (input.doc.activeSketchId === null) return [];
+  const sketch = getSketchNode(input.doc, input.doc.activeSketchId);
+  if (!sketch) return [];
+  const curves = input.selectedEntityIds.filter((id) => isMovableCurve(sketch, id));
+  if (curves.length > 0) return curves;
+  const pointId = input.selectedPointId;
+  return pointId !== null && sketch.entities[pointId]?.kind === 'point' ? [pointId] : [];
 }
 
 /**

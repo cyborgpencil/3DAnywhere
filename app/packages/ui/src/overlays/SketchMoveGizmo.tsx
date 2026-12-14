@@ -10,6 +10,8 @@ export type SketchMoveGizmoProps = {
   readonly camera: CameraState;
   readonly viewport: ViewportRect;
   readonly pxPerMm?: number | undefined;
+  /** Screen position of a sketch point. Face-on sketches keep the built-in projection. */
+  readonly toScreen?: ((pt: Vec2Mm) => Point2D) | undefined;
   readonly onDragDelta: (next: { readonly dx: number; readonly dy: number }) => void;
 };
 
@@ -131,12 +133,24 @@ function computeNextDelta(
   clientX: number,
   clientY: number,
   scalePxPerMm: number,
+  ySign: number,
 ): { readonly dx: number; readonly dy: number } {
   const dxMm = (clientX - st.startClientX) / scalePxPerMm;
-  const dyMm = -(clientY - st.startClientY) / scalePxPerMm;
+  const dyMm = (ySign * (clientY - st.startClientY)) / scalePxPerMm;
   const nextDx = st.axis === 'y' ? st.baseDx : st.baseDx + dxMm;
   const nextDy = st.axis === 'x' ? st.baseDy : st.baseDy + dyMm;
   return { dx: Math.round(nextDx * 100) / 100, dy: Math.round(nextDy * 100) / 100 };
+}
+
+function dragScale(props: SketchMoveGizmoProps, moved: Vec2Mm): { scale: number; ySign: number } {
+  const fallback = (props.pxPerMm ?? DEFAULT_BASE_PX_PER_MM) * props.camera.zoom;
+  if (!props.toScreen) return { scale: fallback, ySign: -1 };
+  const origin = props.toScreen(moved);
+  const alongX = props.toScreen({ x: moved.x + 1, y: moved.y });
+  const alongY = props.toScreen({ x: moved.x, y: moved.y + 1 });
+  const scale = Math.hypot(alongX.x - origin.x, alongX.y - origin.y);
+  const ySign = alongY.y - origin.y <= 0 ? -1 : 1;
+  return { scale: scale > 1e-3 ? scale : fallback, ySign };
 }
 
 /** Interactive 2D X/Y move gizmo overlay rendered in face-on Sketch mode (spb-06 / spb-inner-02). */
@@ -163,13 +177,11 @@ export function SketchMoveGizmo(props: SketchMoveGizmoProps): ReactElement | nul
 
   if (!props.open || !props.visible) return null;
 
-  const scalePxPerMm = (props.pxPerMm ?? DEFAULT_BASE_PX_PER_MM) * props.camera.zoom;
-  const centerPx = sketchToScreen(
-    { x: props.pivotMm.x + props.deltaMm.x, y: props.pivotMm.y + props.deltaMm.y },
-    props.camera,
-    props.viewport,
-    props.pxPerMm ?? DEFAULT_BASE_PX_PER_MM,
-  );
+  const moved = { x: props.pivotMm.x + props.deltaMm.x, y: props.pivotMm.y + props.deltaMm.y };
+  const { scale: scalePxPerMm, ySign } = dragScale(props, moved);
+  const centerPx = props.toScreen
+    ? props.toScreen(moved)
+    : sketchToScreen(moved, props.camera, props.viewport, props.pxPerMm ?? DEFAULT_BASE_PX_PER_MM);
 
   const startDrag = (axis: DragAxis, e: React.PointerEvent<SVGElement>): void => {
     e.stopPropagation();
@@ -192,7 +204,7 @@ export function SketchMoveGizmo(props: SketchMoveGizmoProps): ReactElement | nul
     const st = startRef.current;
     if (!st || st.pointerId !== e.pointerId) return;
     e.stopPropagation();
-    props.onDragDelta(computeNextDelta(st, e.clientX, e.clientY, scalePxPerMm));
+    props.onDragDelta(computeNextDelta(st, e.clientX, e.clientY, scalePxPerMm, ySign));
   };
 
   const endDrag = (e: React.PointerEvent<SVGElement>): void => {

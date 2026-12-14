@@ -1,5 +1,7 @@
 import { createElement, type ReactElement } from 'react';
+import type { Point2D, Vec2Mm } from '@3da/core';
 import { SketchMoveGizmo, type NumberPadKey } from '@3da/ui';
+import { projectSketchToCanvas } from '../sketchProjection';
 import type { BridgeFieldKey } from '../../../features/bridge-tool/src/types';
 import type { MoveSession } from '../move/useMoveSession';
 import type { BridgeSession } from './useBridgeSession';
@@ -14,14 +16,21 @@ export function renderSketchMoveGizmo(
     readonly viewport: { readonly width: number; readonly height: number };
   },
 ): ReactElement | null {
-  if (!move.sketchGizmo || !assembled) return null;
+  const gizmo = move.sketchGizmo;
+  if (!gizmo || !assembled) return null;
+  const toScreen =
+    assembled.viewMode === 'sketch'
+      ? undefined
+      : (pt: Vec2Mm): Point2D =>
+          projectSketchToCanvas(pt, assembled.viewport, gizmo.camera, gizmo.planeFrame);
   return createElement(SketchMoveGizmo, {
-    open: move.sketchGizmo.open,
-    visible: assembled.viewMode === 'sketch',
-    pivotMm: move.sketchGizmo.planePivotMm,
+    open: gizmo.open,
+    visible: true,
+    pivotMm: gizmo.planePivotMm,
     deltaMm: { x: move.draft?.x ?? 0, y: move.draft?.y ?? 0 },
-    camera: move.sketchGizmo.camera,
+    camera: gizmo.camera,
     viewport: assembled.viewport,
+    ...(toScreen ? { toScreen } : {}),
     onDragDelta: ({ dx, dy }) => {
       move.updateDraft({ x: dx, y: dy });
     },

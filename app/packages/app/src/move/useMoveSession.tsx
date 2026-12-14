@@ -17,6 +17,8 @@ import type {
 } from '@3da/core';
 import type { MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
 import { computeSketchMovePivot, resolveMoveSolidRefs } from '../model/moveGizmoPivot';
+import { getActivePlaneFrame } from '../sketchProjection';
+import type { PlaneFrame } from '../../../features/view-cube/src/index';
 import {
   describeMoveSelection,
   isEmptyMoveSelection,
@@ -35,7 +37,11 @@ import {
   type MoveSessionLifecycleState,
 } from './moveEditHelpers';
 import { getLoadedMoveFeature, loadMoveFeature, type MoveFeatureModule } from './moveFeatureLoader';
-import { readMoveSelection, type MoveSelectionSources } from './moveSelection';
+import {
+  readMoveSelection,
+  seedSketchMoveEntityIds,
+  type MoveSelectionSources,
+} from './moveSelection';
 import { renderMovePanel } from './renderMovePanel';
 import { ZERO_DRAFT, useMoveDraft, type MoveDraft } from './useMoveDraft';
 import { useMoveEntityPicks } from './useMoveEntityPicks';
@@ -43,6 +49,7 @@ import { useMoveEntityPicks } from './useMoveEntityPicks';
 export type SketchMoveGizmoState = {
   readonly open: boolean;
   readonly planePivotMm: Vec2Mm;
+  readonly planeFrame: PlaneFrame;
   readonly camera: CameraState;
   readonly renderState: MoveGizmoRenderState;
 };
@@ -153,8 +160,11 @@ function useMoveLifecycle(deps: UseMoveSessionDeps, state: MoveSessionLifecycleS
       return;
     }
     const doc = runtime.store.getDocument();
-    const picked = runtime.idleNodeController.getSnapshot().selectedPointId;
-    const seed = doc.activeSketchId !== null && picked !== null ? [picked] : [];
+    const seed = seedSketchMoveEntityIds({
+      doc,
+      selectedEntityIds: runtime.sketchSelection.getSnapshot().entityIds,
+      selectedPointId: runtime.idleNodeController.getSnapshot().selectedPointId,
+    });
     const first = readMoveSelection({ ...deps, doc, entityIds: seed });
     if (isEmptyMoveSelection(first)) {
       showToast('Select something to move', 'warn');
@@ -347,6 +357,7 @@ function useSketchMoveDerived(
     return {
       open: true,
       planePivotMm: pivot.planePivotMm,
+      planeFrame: getActivePlaneFrame(doc),
       camera: deps.runtime.store.getCamera(),
       renderState: {
         pivotMm: pivot.worldPivotMm,

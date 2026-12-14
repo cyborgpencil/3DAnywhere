@@ -809,4 +809,61 @@ describe('applyMoveEdit reopens and updates existing Move features in place', ()
       pivotMm: { x: 40, y: 0, z: 0 },
     });
   });
+
+  it('translates a sketch circle and arc without changing radius, and keeps a tangent', () => {
+    const { store, env, xyId } = seed();
+    store.dispatch(createSketchCommand({ id: 'sk', planeId: xyId }));
+    const add = (entity: Parameters<typeof addSketchEntityCommand>[1]) => {
+      store.dispatch(addSketchEntityCommand('sk', entity));
+    };
+    add({ id: 'c', kind: 'point', xMm: 0, yMm: 5, construction: false });
+    add({ id: 'cir', kind: 'circle', centerPointId: 'c', diameterMm: 10, construction: false });
+    add({ id: 'a0', kind: 'point', xMm: 0, yMm: 0, construction: false });
+    add({ id: 'a1', kind: 'point', xMm: 4, yMm: 4, construction: false });
+    add({ id: 'a2', kind: 'point', xMm: 8, yMm: 0, construction: false });
+    add({
+      id: 'arc1',
+      kind: 'arc',
+      startPointId: 'a0',
+      midPointId: 'a1',
+      endPointId: 'a2',
+      construction: false,
+    });
+    add({ id: 'e0', kind: 'point', xMm: -20, yMm: 0, construction: false });
+    add({ id: 'e1', kind: 'point', xMm: 20, yMm: 0, construction: false });
+    add({
+      id: 'edge',
+      kind: 'line',
+      startPointId: 'e0',
+      endPointId: 'e1',
+      construction: false,
+    });
+    store.dispatch(
+      addSketchConstraintCommand('sk', { id: 'tan', kind: 'tangent', entityIds: ['cir', 'edge'] }),
+    );
+    const circle = applyMoveDelta(
+      { ...EMPTY_MOVE_SELECTION, entities: { sketchId: 'sk', entityIds: ['cir'] } },
+      { x: 6, y: 0, z: 0 },
+      env,
+    );
+    expect(circle.ok).toBe(true);
+    const moved = store.getDocument().nodes['sk'];
+    if (moved?.kind !== 'sketch') throw new Error('no sketch');
+    expect(moved.entities['c']).toMatchObject({ xMm: 6, yMm: 5 });
+    expect(moved.entities['cir']).toMatchObject({ diameterMm: 10 });
+    expect(moved.constraints['tan']?.kind).toBe('tangent');
+    expect(store.undo()).toBe('document');
+    const arc = applyMoveDelta(
+      { ...EMPTY_MOVE_SELECTION, entities: { sketchId: 'sk', entityIds: ['arc1'] } },
+      { x: 3, y: 1, z: 0 },
+      env,
+    );
+    expect(arc.ok).toBe(true);
+    const afterArc = store.getDocument().nodes['sk'];
+    if (afterArc?.kind !== 'sketch') throw new Error('no sketch');
+    expect(afterArc.entities['a0']).toMatchObject({ xMm: 3, yMm: 1 });
+    expect(afterArc.entities['a1']).toMatchObject({ xMm: 7, yMm: 5 });
+    expect(afterArc.entities['a2']).toMatchObject({ xMm: 11, yMm: 1 });
+    expect(store.undo()).toBe('document');
+  });
 });

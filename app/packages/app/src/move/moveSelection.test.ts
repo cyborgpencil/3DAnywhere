@@ -6,7 +6,11 @@ import {
 } from '@3da/core';
 import type { NodeId, ProjectDocument } from '@3da/core';
 import { describe, expect, it } from 'vitest';
-import { readMoveSelection, type MoveSelectionSources } from './moveSelection';
+import {
+  readMoveSelection,
+  seedSketchMoveEntityIds,
+  type MoveSelectionSources,
+} from './moveSelection';
 
 function seqIds() {
   let n = 0;
@@ -90,5 +94,71 @@ describe('readMoveSelection: every selection source feeds the one Move tool', ()
     const picked = readMoveSelection({ ...base(withPoint), entityIds: ['p', 'missing'] });
     expect(picked.entities).toEqual({ sketchId: 'sk', entityIds: ['p'] });
     expect(picked.sketches).toEqual([]);
+  });
+
+  it('seeds a selected circle or arc, and otherwise the selected point', () => {
+    const { doc } = docWith();
+    const open: ProjectDocument = { ...doc, activeSketchId: 'sk' };
+    const sketch = open.nodes['sk'];
+    if (sketch?.kind !== 'sketch') throw new Error('no sketch');
+    const withCurves: ProjectDocument = {
+      ...open,
+      nodes: {
+        ...open.nodes,
+        sk: {
+          ...sketch,
+          entities: {
+            c: { id: 'c', kind: 'point', xMm: 0, yMm: 10, construction: false },
+            cir: {
+              id: 'cir',
+              kind: 'circle',
+              centerPointId: 'c',
+              diameterMm: 8,
+              construction: false,
+            },
+            a0: { id: 'a0', kind: 'point', xMm: 0, yMm: 0, construction: false },
+            a1: { id: 'a1', kind: 'point', xMm: 4, yMm: 4, construction: false },
+            a2: { id: 'a2', kind: 'point', xMm: 8, yMm: 0, construction: false },
+            arc: {
+              id: 'arc',
+              kind: 'arc',
+              startPointId: 'a0',
+              midPointId: 'a1',
+              endPointId: 'a2',
+              construction: false,
+            },
+            p: { id: 'p', kind: 'point', xMm: 1, yMm: 1, construction: false },
+          },
+        },
+      },
+    };
+    expect(
+      seedSketchMoveEntityIds({
+        doc: withCurves,
+        selectedEntityIds: ['cir', 'p'],
+        selectedPointId: 'p',
+      }),
+    ).toEqual(['cir']);
+    expect(
+      seedSketchMoveEntityIds({
+        doc: withCurves,
+        selectedEntityIds: ['arc'],
+        selectedPointId: null,
+      }),
+    ).toEqual(['arc']);
+    expect(
+      seedSketchMoveEntityIds({
+        doc: withCurves,
+        selectedEntityIds: ['p'],
+        selectedPointId: 'p',
+      }),
+    ).toEqual(['p']);
+    expect(
+      seedSketchMoveEntityIds({
+        doc: { ...withCurves, activeSketchId: null },
+        selectedEntityIds: ['cir'],
+        selectedPointId: null,
+      }),
+    ).toEqual([]);
   });
 });
