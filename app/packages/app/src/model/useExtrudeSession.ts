@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addNodeCommand,
   isFeatureEnabled,
@@ -415,6 +415,22 @@ function tryCommitExtrude(
   return featureId;
 }
 
+function useRefreshExtrudePreview(
+  deps: ExtrudeSessionDeps,
+  draftRef: { readonly current: ExtrudeDraft | null },
+  editingFeatureId: NodeId | null,
+): void {
+  useEffect(() => {
+    return deps.runtime.store.on('change', (event) => {
+      if (event.source === 'transient') return;
+      if (/^(Extrude|Cut|Update Extrude|Update Cut)/.test(event.label)) return;
+      const current = draftRef.current;
+      if (!current) return;
+      runExtrudePreview(deps, current, editingFeatureId);
+    });
+  }, [deps, draftRef, editingFeatureId]);
+}
+
 export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
   const [draft, setDraft] = useState<ExtrudeDraft | null>(null);
   const draftRef = useRef<ExtrudeDraft | null>(null);
@@ -427,6 +443,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
     },
     [deps],
   );
+  useRefreshExtrudePreview(deps, draftRef, editingFeatureId);
 
   const openExtrude = useCallback(
     (feature?: ExtrudeFeature | CutFeature, options?: OpenExtrudeOptions) => {

@@ -319,6 +319,7 @@ function useWiredControllerModes(
   ui: ReturnType<typeof useUiOverlayWiring>,
   refs: ReturnType<typeof useControllerActionRefs>,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
+  clearToast: () => void,
 ) {
   refs.extrudeShortcutRef.current = createExtrudeShortcutRunner(
     runtime,
@@ -372,6 +373,7 @@ function useWiredControllerModes(
     scanMode: modes.scanMode,
     motionMode: modes.motionMode,
     showToast,
+    clearToast,
   });
   refs.globalUndoRef.current = globalUndo.performGlobalUndo;
   refs.globalRedoRef.current = globalUndo.performGlobalRedo;
@@ -430,7 +432,7 @@ export function useSketchAppController(
     scanMode,
     motionMode,
     modeHandlers,
-  } = useWiredControllerModes(runtime, rt, ws, ui, refs, showToast);
+  } = useWiredControllerModes(runtime, rt, ws, ui, refs, showToast, clearToast);
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
   return useControllerScreenProps({

@@ -191,6 +191,7 @@ export type GlobalUndoCoordinatorDeps = {
   readonly scanMode: ScanModeSession;
   readonly motionMode: MotionModeSession;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly clearToast: () => void;
 };
 
 function isSketchLikeMode(mode: ModeId): boolean {
@@ -329,6 +330,7 @@ export function useGlobalUndoCoordinator(deps: GlobalUndoCoordinatorDeps) {
 
   const performGlobalUndo = useCallback(() => {
     const d = depsRef.current;
+    d.clearToast();
     const snap = d.runtime.store.getHistorySnapshot();
     if (snap.sessionCanUndo) {
       d.ui.pad.clearPad();
@@ -342,6 +344,7 @@ export function useGlobalUndoCoordinator(deps: GlobalUndoCoordinatorDeps) {
 
   const performGlobalRedo = useCallback(() => {
     const d = depsRef.current;
+    d.clearToast();
     const snap = d.runtime.store.getHistorySnapshot();
     if (snap.sessionCanRedo) {
       d.ui.pad.clearPad();

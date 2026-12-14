@@ -264,9 +264,78 @@ test.describe('Sketch Align button and circle-to-edge', () => {
         expect(lineEnds(await harness.readDocument())).toEqual(fixed);
         expect(await tangentCount()).toBe(0);
         await page.getByTestId('rail-undo').click();
+        await expect(page.getByTestId('toast-bar')).toHaveCount(0);
         const undone = circleCenter(await harness.readDocument());
         expect(undone?.y).toBeCloseTo(-15, 1);
         expect(await tangentCount()).toBe(1);
+        await page.getByTestId('rail-redo').click();
+        await expect(page.getByTestId('toast-bar')).toHaveCount(0);
+        const redone = circleCenter(await harness.readDocument());
+        expect(redone?.y).toBeCloseTo(-5, 1);
+        expect(await tangentCount()).toBe(0);
+        await page.getByTestId('rail-undo').click();
+        expect(circleCenter(await harness.readDocument())?.y).toBeCloseTo(-15, 1);
+        expect(await tangentCount()).toBe(1);
+      }
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('Extrude of a moved circle is centered on the circle', async ({ page }, testInfo) => {
+    test.setTimeout(300_000);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      for (const url of ['/?3da-test=1&flag-sketch3d=1', '/?3da-test=1&flag-sketch3d=0']) {
+        await gotoApp(page, url);
+        await harness.reset({ deterministicIds: true, withActiveSketch: true });
+        await page.getByTestId('rail-tool-sketch.circle').click();
+        await driver.tap({ dx: 0, dy: 0 });
+        await page.getByTestId('popup-field-diameter').click();
+        await enterNumericValue(page, driver.kind, '10', 'done');
+        await page.getByTestId('tool-popup-apply').click();
+        await page.getByTestId('rail-select').click();
+        await driver.tap({ dx: 20, dy: 0 });
+        await page.getByTestId('rail-move').click();
+        await expect(page.getByTestId('move-gizmo-layer')).toBeVisible();
+        await page.getByTestId('move-y').click();
+        if (driver.kind === 'mouse') {
+          await enterNumericValue(page, 'mouse', '20', 'apply');
+        } else {
+          await enterNumericValue(page, driver.kind, '20', 'done');
+          await page.getByTestId('move-apply').click();
+        }
+        const center = circleCenter(await harness.readDocument());
+        expect(center?.y).toBeCloseTo(20, 1);
+        expect(center?.diameter).toBeCloseTo(10, 1);
+        await page.getByTestId('mode-dropdown').click();
+        await page.getByTestId('mode-part').click();
+        await harness.startKernel();
+        await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
+          timeout: 120_000,
+        });
+        await page.getByTestId('rail-part-extrude').click();
+        await expect(page.getByTestId('extrude-panel')).toBeVisible();
+        await expect(page.getByTestId('extrude-apply')).toBeEnabled({ timeout: 60_000 });
+        await page.getByTestId('extrude-apply').click();
+        await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+        await expect
+          .poll(
+            async () => {
+              const shape = (await harness.readHarnessState()).model?.shapes.at(-1);
+              return shape?.boundingBoxMm ?? null;
+            },
+            { timeout: 60_000 },
+          )
+          .not.toBeNull();
+        const box = (await harness.readHarnessState()).model?.shapes.at(-1)?.boundingBoxMm;
+        if (!box) throw new Error('no extrude solid');
+        const midX = (box.min.x + box.max.x) / 2;
+        const midY = (box.min.y + box.max.y) / 2;
+        expect(midX).toBeCloseTo(center?.x ?? 0, 0);
+        expect(midY).toBeCloseTo(center?.y ?? 0, 0);
+        expect(box.max.z - box.min.z).toBeGreaterThan(1);
       }
     } finally {
       await driver.dispose();

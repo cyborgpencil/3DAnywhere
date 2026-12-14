@@ -11,6 +11,7 @@ import {
   syncSketchReferencesCommand,
   transformPlaneCommand,
   translatePlaneCommand,
+  updateSketchPointCommand,
   type Command,
   type Feature,
   type IdGenerator,
@@ -21,7 +22,7 @@ import {
   type Vec3,
   type Vec3Mm,
 } from '@3da/core';
-import type { SketchSolver } from '@3da/sketch';
+import { getEntityDisplayName, type SketchSolver } from '@3da/sketch';
 import { solveEntityMove } from './entityMove';
 import { normalComponent, sketchPlane, worldToPlaneDelta } from './geometry';
 import { failure, type MoveOptions, type MovePlan } from './types';
@@ -126,6 +127,29 @@ function groupByPlane(doc: ProjectDocument, sketches: readonly SketchNode[]): Pl
   return [...uses.values()];
 }
 
+/** Face-bound planes keep the live face; an origin nudge is ignored by profile resolution. */
+function planeLocksToFace(plane: PlaneNode): boolean {
+  if (plane.source.kind === 'face') return true;
+  return plane.source.kind === 'offset' && plane.source.face !== undefined;
+}
+
+function shiftSketchPoints(sketch: SketchNode, delta: { x: number; y: number }): Command[] {
+  const commands: Command[] = [];
+  for (const entity of Object.values(sketch.entities)) {
+    if (entity.kind !== 'point' || entity.reference === true) continue;
+    commands.push(
+      updateSketchPointCommand(
+        sketch.id,
+        entity.id,
+        entity.xMm + delta.x,
+        entity.yMm + delta.y,
+        entity.zMm,
+      ),
+    );
+  }
+  return commands;
+}
+
 function sharesPlaneWithOthers(doc: ProjectDocument, use: PlaneUse): boolean {
   const selected = new Set(use.sketches.map((s) => s.id));
   return Object.values(doc.nodes).some(
@@ -220,6 +244,9 @@ export function planSketchMove(
         const geom = transformedPlaneGeom(use.plane, delta, options?.rotationDeg);
         commands.push(transformPlaneCommand(use.plane.id, { ...geom, source: { kind: 'free' } }));
         commands.push(...detachFaceSketchCommands(use));
+      } else if (planeLocksToFace(use.plane)) {
+        const local = worldToPlaneDelta(use.plane, delta);
+        for (const sketch of use.sketches) commands.push(...shiftSketchPoints(sketch, local));
       } else {
         commands.push(translatePlaneCommand(use.plane.id, delta));
       }
@@ -309,7 +336,10 @@ export function planEntityMove(
       deltaMm: { x: local.x, y: local.y, z: 0 },
       commands: solved.commands,
       solvedPositions: solved.positions,
-      description: `${String(present.length)} ${present.length === 1 ? 'entity' : 'entities'}`,
+      description: describeMany(
+        present.map((id) => getEntityDisplayName(sketch, id)),
+        'entities',
+      ),
       ...(solved.note ? { note: solved.note } : {}),
     },
   };
