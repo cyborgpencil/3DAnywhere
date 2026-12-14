@@ -664,6 +664,8 @@ No GPU or phone run of the app (the harness numbers in 19.9 use software WebGL o
 
 Headless Chromium with software WebGL and Node 24 on a shared 8-core Linux VM (load average about 4 from other jobs, so these are upper bounds), at `main` `c57d577`. Each cell is the median of three runs of `npm run perf:fixtures` and `npm run perf:frame`. A real GPU and a phone will differ, so the numbers serve for trend and comparison; nothing is enforced.
 
+**Device ledger (2026-12-14):** `/spike` records orbit, pan, and zoom at 10k, 50k, 100k, and 500k triangles (p50, p95, p99, dropped frames over 16.7 ms, long tasks) and a separate 5-minute orbit at 100k. The SwiftShader table from this VM and the CPU ranking of CAM, scan, edges, and blocked drag are in `docs/reference/wasm-phase0/README.md`. Those frame times are not a phone or desktop GPU.
+
 | Triangles | Full scene rebuild, CPU only | Pick (centre, face filter) | Box select | Orbit frame, median / p95 (software WebGL) | Long tasks per 90 moves |
 | --------- | ---------------------------- | -------------------------- | ---------- | ------------------------------------------ | ----------------------- |
 | 10k       | 18 ms                        | 0.10 ms                    | 0.19 ms    | 50 ms / 67 ms                              | 2 to 53 (noisy)         |
