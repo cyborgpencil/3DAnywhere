@@ -15,6 +15,7 @@ import type {
   HistoryMetaProvider,
   HistorySnapshot,
   RedoResult,
+  SetCameraOptions,
   Transaction,
   UndoResult,
 } from './documentStoreTypes';
@@ -30,6 +31,7 @@ export type {
   HistoryMetaProvider,
   HistorySnapshot,
   RedoResult,
+  SetCameraOptions,
   Transaction,
   UndoResult,
 } from './documentStoreTypes';
@@ -384,11 +386,15 @@ function subscribeListener(set: Set<() => void>, listener: () => void): Unsubscr
   };
 }
 
-function updateCameraState(rt: StoreRuntime, nextCamera: CameraState): void {
+function updateCameraState(
+  rt: StoreRuntime,
+  nextCamera: CameraState,
+  options?: SetCameraOptions,
+): void {
   if (nextCamera === rt.camera) return;
   const previousCamera = rt.camera;
   rt.camera = nextCamera;
-  rt.cameraBatcher.notifyOrSchedule(nextCamera, previousCamera);
+  rt.cameraBatcher.notifyOrSchedule(nextCamera, previousCamera, options?.batch);
 }
 
 function runInTransaction<T>(rt: StoreRuntime, label: string, work: (tx: Transaction) => T): T {
@@ -467,8 +473,8 @@ export function createDocumentStore(
     },
     attachSessionUndo: (handler) => attachSessionUndoHandler(rt, handler),
     getCamera: () => rt.camera,
-    setCamera: (nextCamera) => {
-      updateCameraState(rt, nextCamera);
+    setCamera: (nextCamera, setOptions) => {
+      updateCameraState(rt, nextCamera, setOptions);
     },
     flushCameraNotifications: () => {
       rt.cameraBatcher.flush();

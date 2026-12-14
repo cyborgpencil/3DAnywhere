@@ -359,5 +359,28 @@ describe('DocumentStore, transactions, undo/redo, and session undo', () => {
     expect(cameraListener).toHaveBeenCalledTimes(2);
     expect(camEvents).toHaveLength(2);
     expect(camEvents[1]).toEqual({ zoom: 10, prevZoom: initialCam.zoom + 5 });
+
+    // Opt-in per-call batching with shouldBatchCameraNotify keeps discrete setCamera synchronous.
+    const selectivePending: Array<() => void> = [];
+    const selectiveStore = createDocumentStore(
+      createDocument({ idGenerator: createSeqIdGenerator() }),
+      {
+        shouldBatchCameraNotify: () => true,
+        requestCameraFrame: (cb) => {
+          selectivePending.push(cb);
+          return selectivePending.length;
+        },
+        cancelCameraFrame: () => undefined,
+      },
+    );
+    const selectiveListener = vi.fn();
+    selectiveStore.subscribeCamera(selectiveListener);
+    const baseCam = selectiveStore.getCamera();
+    selectiveStore.setCamera({ ...baseCam, zoom: 2 }, { batch: true });
+    selectiveStore.setCamera({ ...baseCam, zoom: 3 }, { batch: true });
+    expect(selectivePending).toHaveLength(1);
+    expect(selectiveListener).not.toHaveBeenCalled();
+    selectiveStore.setCamera({ ...baseCam, projection: 'perspective' });
+    expect(selectiveListener).toHaveBeenCalledTimes(1);
   });
 });

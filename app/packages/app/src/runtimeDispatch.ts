@@ -75,7 +75,7 @@ function applyViewIntent(
   cancelCameraAnimation();
   const cam = store.getCamera();
   if (event.kind === 'pan') {
-    store.setCamera(panCameraInViewPlane(cam, event.delta, CANVAS_PX_PER_MM));
+    store.setCamera(panCameraInViewPlane(cam, event.delta, CANVAS_PX_PER_MM), { batch: true });
     return;
   }
   if (event.kind === 'zoom') {
@@ -84,12 +84,13 @@ function applyViewIntent(
       : { x: canvasSize.width / 2, y: canvasSize.height / 2 };
     store.setCamera(
       zoomCameraAtCursor(cam, event.scaleFactor, focal, canvasSize, CANVAS_PX_PER_MM),
+      { batch: true },
     );
     return;
   }
   // Only 'orbit' reaches here; 'pan' and 'zoom' return above.
   onCameraOrbit?.();
-  store.setCamera(applyViewGestureToCamera(cam, event));
+  store.setCamera(applyViewGestureToCamera(cam, event), { batch: true });
 }
 
 function dispatchToolEvent(

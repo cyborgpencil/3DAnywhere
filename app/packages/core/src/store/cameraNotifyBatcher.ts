@@ -9,7 +9,11 @@ export type CameraNotifyBatcherOptions = {
 };
 
 export type CameraNotifyBatcher = {
-  readonly notifyOrSchedule: (nextCamera: CameraState, previousCamera: CameraState) => void;
+  readonly notifyOrSchedule: (
+    nextCamera: CameraState,
+    previousCamera: CameraState,
+    batchRequested?: boolean,
+  ) => void;
   readonly flush: () => void;
   readonly dispose: () => void;
 };
@@ -69,13 +73,16 @@ export function createCameraNotifyBatcher(
   };
 
   return {
-    notifyOrSchedule: (nextCamera, previousCamera) => {
-      const batch = Boolean(options.batchCameraNotify || options.shouldBatchCameraNotify?.());
+    notifyOrSchedule: (nextCamera, previousCamera, batchRequested) => {
+      const batch = Boolean(
+        options.batchCameraNotify || (batchRequested && options.shouldBatchCameraNotify?.()),
+      );
       if (!batch || !requestFrame) {
         cancelPending();
+        const prev = pendingPrev ?? previousCamera;
         pendingPrev = null;
         pendingNext = null;
-        options.onNotify(nextCamera, previousCamera);
+        options.onNotify(nextCamera, prev);
         return;
       }
       if (pendingPrev === null) {

@@ -68,6 +68,10 @@ export type DocumentStoreOptions = {
   readonly cancelCameraFrame?: ((handle: number) => void) | undefined;
 };
 
+export type SetCameraOptions = {
+  readonly batch?: boolean | undefined;
+};
+
 export type DocumentStore = {
   readonly getDocument: () => ProjectDocument;
   readonly getSnapshot: () => ProjectDocument;
@@ -91,7 +95,7 @@ export type DocumentStore = {
   readonly setHistoryMetaProvider: (provider: HistoryMetaProvider | null) => void;
   readonly attachSessionUndo: (handler: SessionUndoHandler) => Unsubscribe;
   readonly getCamera: () => CameraState;
-  readonly setCamera: (nextCamera: CameraState) => void;
+  readonly setCamera: (nextCamera: CameraState, options?: SetCameraOptions) => void;
   readonly flushCameraNotifications: () => void;
   readonly subscribeCamera: (listener: () => void) => Unsubscribe;
   readonly replaceDocument: (nextDoc: ProjectDocument, label?: string) => void;
