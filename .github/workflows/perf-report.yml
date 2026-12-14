@@ -1,0 +1,62 @@
+name: Perf Report
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-report-${{ github.event.workflow_run.head_branch || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perf-report:
+    name: Non-blocking perf report
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
+      - run: npx playwright install-deps chromium
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+      - run: npx playwright install --with-deps chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+      - name: Run perf fixtures (rebuild, pick, 10..500-entity solver)
+        continue-on-error: true
+        run: npx vitest run --config vitest.perf.config.ts e2e/perf/sceneCost.perf.test.ts e2e/perf/solverTime.perf.test.ts
+      - name: Run frame-time probe (10k, 100k, 500k orbit)
+        continue-on-error: true
+        run: npx playwright test --config playwright.perf.config.ts e2e/perf/frameTime.perf.spec.ts
+      - name: Generate non-blocking perf report
+        if: always()
+        run: npm run perf:report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-report
+          path: app/perf-results
+          if-no-files-found: ignore
+          retention-days: 14

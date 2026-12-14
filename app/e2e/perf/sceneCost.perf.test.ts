@@ -35,12 +35,21 @@ const CAMERA: CameraState = {
 };
 const ALL = { body: true, face: true, edge: false } as const;
 
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+type TimingStats = {
+  readonly samples: number;
+  readonly medianMs: number;
+  readonly p95Ms: number;
+};
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+function percentile(sorted: readonly number[], q: number): number {
+  if (sorted.length === 0) return 0;
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1));
+  return sorted[index] ?? 0;
 }
 
-function timeMs(runs: number, work: () => void): number {
+function timeStats(runs: number, work: () => void): TimingStats {
   work(); // warm-up, not recorded
   const samples: number[] = [];
   for (let i = 0; i < runs; i += 1) {
@@ -48,7 +57,12 @@ function timeMs(runs: number, work: () => void): number {
     work();
     samples.push(performance.now() - start);
   }
-  return Math.round(median(samples) * 100) / 100;
+  const sorted = [...samples].sort((a, b) => a - b);
+  return {
+    samples: sorted.length,
+    medianMs: round2(percentile(sorted, 0.5)),
+    p95Ms: round2(percentile(sorted, 0.95)),
+  };
 }
 
 function solidOf(triangles: number): WorldSolidMesh {
@@ -139,36 +153,45 @@ describe('perf fixtures (numbers only)', () => {
     HTMLCanvasElement.prototype.getContext = (): null => null; // jsdom has no 2D canvas
     const rows = PERF_TRIANGLE_COUNTS.map((target) => {
       const solid = solidOf(target);
-      const runs = target >= 500_000 ? 2 : 5;
+      const runs = target >= 500_000 ? 3 : 7;
+      const rebuild = timeStats(runs, () => {
+        addWorldSolids(new Scene(), [solid]);
+      });
+      const pick = timeStats(runs, () => {
+        pickWorldSolid({
+          camera: CAMERA,
+          viewport: VIEWPORT,
+          pointerPx: { x: 640, y: 360 },
+          solids: [solid],
+          filters: ALL,
+        });
+      });
+      const boxSelect = timeStats(runs, () => {
+        boxSelectWorldSolids({
+          camera: CAMERA,
+          viewport: VIEWPORT,
+          box: { x1: 0, y1: 0, x2: 1280, y2: 720 },
+          solids: [solid],
+          filters: ALL,
+        });
+      });
       return {
         triangles: solid.mesh.triangleCount,
-        sceneRebuildCpuMs: timeMs(runs, () => {
-          addWorldSolids(new Scene(), [solid]);
-        }),
-        pickMs: timeMs(runs, () => {
-          pickWorldSolid({
-            camera: CAMERA,
-            viewport: VIEWPORT,
-            pointerPx: { x: 640, y: 360 },
-            solids: [solid],
-            filters: ALL,
-          });
-        }),
-        boxSelectMs: timeMs(runs, () => {
-          boxSelectWorldSolids({
-            camera: CAMERA,
-            viewport: VIEWPORT,
-            box: { x1: 0, y1: 0, x2: 1280, y2: 720 },
-            solids: [solid],
-            filters: ALL,
-          });
-        }),
+        samples: runs,
+        sceneRebuildCpuMs: rebuild.medianMs,
+        sceneRebuildCpuP95Ms: rebuild.p95Ms,
+        pickMs: pick.medianMs,
+        pickP95Ms: pick.p95Ms,
+        boxSelectMs: boxSelect.medianMs,
+        boxSelectP95Ms: boxSelect.p95Ms,
       };
     });
     const syncFixture = makeLinkedProjectionFixture(200);
-    const projectionSync200Ms = timeMs(5, () => {
+    const projectionSync = timeStats(7, () => {
       planProjectionSync(syncFixture.sketch, [syncFixture.body], XY_PLANE);
     });
+    const projectionSync200Ms = projectionSync.medianMs;
+    const projectionSync200P95Ms = projectionSync.p95Ms;
     const perfLayer = new Group();
     const perfSolids = createRetainedSolids(perfLayer, () => undefined);
     const perfSolid = solidOf(10_000);
@@ -179,27 +202,19 @@ describe('perf fixtures (numbers only)', () => {
     const ds = createDisplayScene();
     ds.syncBodies([{ id: perfSolid.handleId, meshRef: perfSolid.mesh }]);
     const mat = createIdentityMat4();
-    const displayScene100TicksMs = timeMs(3, () => {
+    const displaySceneTicks = timeStats(5, () => {
       for (let tick = 1; tick <= 100; tick += 1) {
         writeRotationZMat4(mat, tick * 0.05, tick, 0, 0);
         ds.setBodyTransform(perfSolid.handleId, mat);
         perfSolids.applyDisplayScene(ds);
       }
     });
+    const displayScene100TicksMs = displaySceneTicks.medianMs;
+    const displayScene100TicksP95Ms = displaySceneTicks.p95Ms;
     expect(disposeSpy).not.toHaveBeenCalled();
     expect((perfRoot.children[0] as Mesh).geometry).toBe(perfGeom);
     perfSolids.dispose();
 
-    mkdirSync('perf-results', { recursive: true });
-    writeFileSync(
-      'perf-results/fixtures.json',
-      `${JSON.stringify({ note: 'CPU only, no GPU upload; numbers are recorded, not enforced', rows, projectionSync200Ms, displayScene100TicksMs }, null, 2)}\n`,
-    );
-    for (const row of rows) {
-      process.stdout.write(`perf ${JSON.stringify(row)}\n`);
-      expect(row.sceneRebuildCpuMs).toBeGreaterThan(0);
-    }
-    process.stdout.write(`perf-display-scene ${JSON.stringify({ displayScene100TicksMs })}\n`);
     // 10 large (4096x4096) reference images retained update + opacity update + dispose
     const largeQuads: WorldImageQuad[] = Array.from({ length: 10 }, (_, idx) => ({
       id: `img-${String(idx)}`,
@@ -215,18 +230,51 @@ describe('perf fixtures (numbers only)', () => {
       locked: false,
     }));
     const imageLayer = createRetainedImages(new Scene());
-    const imageCreateMs = timeMs(3, () => {
+    const imageCreate = timeStats(3, () => {
       imageLayer.update([]);
       imageLayer.update(largeQuads);
     });
-    const imageOpacityMs = timeMs(5, () => {
+    const imageOpacity = timeStats(5, () => {
       imageLayer.update(largeQuads.map((q) => ({ ...q, opacity: 0.4 })));
     });
     imageLayer.dispose();
-    process.stdout.write(
-      `perf-images ${JSON.stringify({ count: 10, maxSidePx: 4096, imageCreateMs, imageOpacityMs })}\n`,
+    const images = {
+      count: 10,
+      maxSidePx: 4096,
+      createMedianMs: imageCreate.medianMs,
+      createP95Ms: imageCreate.p95Ms,
+      opacityMedianMs: imageOpacity.medianMs,
+      opacityP95Ms: imageOpacity.p95Ms,
+    };
+
+    mkdirSync('perf-results', { recursive: true });
+    writeFileSync(
+      'perf-results/fixtures.json',
+      `${JSON.stringify(
+        {
+          note: 'CPU only, no GPU upload; numbers are recorded, not enforced',
+          rows,
+          projectionSync200Ms,
+          projectionSync200P95Ms,
+          displayScene100TicksMs,
+          displayScene100TicksP95Ms,
+          images,
+        },
+        null,
+        2,
+      )}\n`,
     );
-    process.stdout.write(`perf ${JSON.stringify({ projectionSync200Ms })}\n`);
+    for (const row of rows) {
+      process.stdout.write(`perf ${JSON.stringify(row)}\n`);
+      expect(row.sceneRebuildCpuMs).toBeGreaterThan(0);
+    }
+    process.stdout.write(
+      `perf-display-scene ${JSON.stringify({ displayScene100TicksMs, displayScene100TicksP95Ms })}\n`,
+    );
+    process.stdout.write(`perf-images ${JSON.stringify(images)}\n`);
+    process.stdout.write(
+      `perf ${JSON.stringify({ projectionSync200Ms, projectionSync200P95Ms })}\n`,
+    );
     expect(projectionSync200Ms).toBeGreaterThan(0);
   });
 });
