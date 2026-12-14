@@ -2,7 +2,12 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDocument, renameProjectCommand, type Feature } from '@3da/core';
+import {
+  createDocument,
+  renameProjectCommand,
+  setActiveSketchCommand,
+  type Feature,
+} from '@3da/core';
 import {
   createMemoryFileBackend,
   createMemoryIndexBackend,
@@ -481,6 +486,17 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(rectBtn.textContent).toContain('Rectangle');
     act(() => {
       rectBtn.click();
+    });
+    expect(findByTestId(h8.rootEl, 'tool-popup')).not.toBeNull();
+    expect(pill?.textContent).toBe('Auto plane · tap face, plane, or ground');
+    const firstSketchId = Object.values(h8.runtime.store.getDocument().nodes).find(
+      (node) => node.kind === 'sketch',
+    )?.id;
+    expect(firstSketchId).toBeDefined();
+    act(() => {
+      if (firstSketchId) {
+        h8.runtime.store.applyTransient(setActiveSketchCommand(firstSketchId));
+      }
     });
     expect(findByTestId(h8.rootEl, 'tool-popup')).not.toBeNull();
     expect(pill?.textContent).toBe('Untitled · Sketch 1 · Rectangle');

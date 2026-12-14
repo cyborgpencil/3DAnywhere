@@ -282,7 +282,7 @@ export function useAutoSketchPlane(deps: AutoSketchPlaneDeps) {
       ? autoPlaneLabel
         ? `Auto plane · ${autoPlaneLabel} — tap to draw`
         : isAutoDrawTool
-          ? 'Auto plane · tap any face, plane, or ground to start'
+          ? 'Auto plane · tap face, plane, or ground'
           : null
       : null;
 
