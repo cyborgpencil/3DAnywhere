@@ -359,3 +359,24 @@ export {
   type CamThreadMillParams,
 } from './camThreadMill';
 export { appendToolpathIrLines } from './gcodeIrPost';
+export {
+  generateFlowlineFinishing,
+  orientGuidePair,
+  resamplePolylineByArcLength,
+  type FlowlineDirection,
+  type FlowlineFinishingInput,
+} from './camFlowline';
+export {
+  deriveStockTopGuides,
+  extractFlowlineOptions,
+  filterTrianglesByFaceIds,
+  pickDefaultFlowlineGuides,
+  polylineLengthMm,
+  type FlowlineFaceOption,
+  type FlowlineGuideOption,
+  type FlowlineMeshEdgeGroup,
+  type FlowlineMeshFaceGroup,
+  type FlowlineMeshWithFaces,
+  type FlowlineSourceMesh,
+} from './camFlowlineGeometry';
+export { type FlowlinePickTarget } from './CamFlowlineFields';

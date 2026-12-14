@@ -43,6 +43,7 @@ export {
 export {
   addCamOverlay,
   CARVERA_AIR_DIMENSIONS_MM,
+  type CamGuideCurveVisual,
   type CamMachineVisual,
   type CamOverlaySpec,
   type CamStockBoxVisual,

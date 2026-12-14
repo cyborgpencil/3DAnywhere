@@ -53,6 +53,7 @@ export function useCamAndMaterialsController(deps: {
     runtime,
     doc,
     meshes: ws.modelUi.builtMeshes ?? [],
+    selectedSolids: ws.modelUi.selectedSolids,
     showToast,
   });
   const materials = useMaterialsSession({

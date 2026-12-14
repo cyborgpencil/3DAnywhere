@@ -42,12 +42,18 @@ export type CamMachineVisual = {
   readonly showStockBlock?: boolean | undefined;
 };
 
+export type CamGuideCurveVisual = {
+  readonly points: readonly Vec3Mm[];
+  readonly role: 'guide-a' | 'guide-b';
+};
+
 export type CamOverlaySpec = {
   readonly stock?: CamStockBoxVisual | null | undefined;
   readonly segments?: readonly CamToolpathSegment[] | undefined;
   readonly stockMesh?: CamStockMeshVisual | null | undefined;
   readonly heightfield?: CamHeightfieldVisualInput | null | undefined;
   readonly simBackend?: string | undefined;
+  readonly guideCurves?: readonly CamGuideCurveVisual[] | undefined;
   readonly machine?: CamMachineVisual | null | undefined;
 };
 
@@ -152,12 +158,41 @@ function addSimulatedStockMesh(group: Group, meshData: CamStockMeshVisual): void
   group.add(mesh);
 }
 
+function addGuideCurves(group: Group, curves: readonly CamGuideCurveVisual[]): void {
+  curves.forEach((curve, idx) => {
+    if (curve.points.length < 2) return;
+    const segCount = curve.points.length - 1;
+    const pos = new Float32Array(segCount * 6);
+    for (let i = 0; i < segCount; i += 1) {
+      const a = curve.points[i] as Vec3Mm;
+      const b = curve.points[i + 1] as Vec3Mm;
+      const base = i * 6;
+      pos[base] = a.x;
+      pos[base + 1] = a.y;
+      pos[base + 2] = a.z;
+      pos[base + 3] = b.x;
+      pos[base + 4] = b.y;
+      pos[base + 5] = b.z;
+    }
+    const geom = new BufferGeometry();
+    geom.setAttribute('position', new BufferAttribute(pos, 3));
+    const mat = new LineBasicMaterial({
+      color: curve.role === 'guide-a' ? 0xffc857 : 0xd966ff,
+    });
+    const line = new LineSegments(geom, mat);
+    line.name = `cam-flowline-${curve.role}-${String(idx)}`;
+    line.renderOrder = 5;
+    group.add(line);
+  });
+}
+
 /** Builds wireframe stock, WCS triad, Carvera Air machine shapes, toolpath segments, and optional simulated stock mesh. */
 export function addCamOverlay(parent: Object3D, spec: CamOverlaySpec | null | undefined): void {
   if (!spec) return;
   const hasStock = Boolean(spec.stock);
   const segs = spec.segments ?? [];
-  if (!hasStock && segs.length === 0 && !spec.stockMesh) return;
+  const guides = spec.guideCurves ?? [];
+  if (!hasStock && segs.length === 0 && guides.length === 0 && !spec.stockMesh) return;
   const group = new Group();
   group.name = 'cam-overlay';
   if (spec.stock && spec.machine) {
@@ -168,6 +203,7 @@ export function addCamOverlay(parent: Object3D, spec: CamOverlaySpec | null | un
   }
   if (spec.stockMesh && !spec.heightfield) addSimulatedStockMesh(group, spec.stockMesh);
   if (spec.stock) addStockWireframe(group, spec.stock);
+  if (guides.length > 0) addGuideCurves(group, guides);
   addSegmentsForKind(group, segs, 'rapid');
   addSegmentsForKind(group, segs, 'plunge');
   addSegmentsForKind(group, segs, 'feed');

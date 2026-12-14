@@ -6,7 +6,7 @@ import {
   type CamStockSetup,
   type ProjectDocument,
 } from '@3da/core';
-import type { CamOverlaySpec } from '@3da/render';
+import type { CamOverlaySpec, ModelSelectionRef } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
@@ -39,11 +39,13 @@ import { runStockSimJob } from './camV2Runners';
 import { default4AxisDraft, useCamV3Handlers } from './camV3Runners';
 import { defaultLaserDraft, pickLaserChromeHandlers, useCamLaserHandlers } from './camLaserRunners';
 import { buildCamMachineVisual } from './camVisualHelpers';
+import { useCamFlowlineState } from './useCamFlowlineState';
 
 export type CamSessionDeps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
   readonly meshes: readonly BodyMeshView[];
+  readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
@@ -164,10 +166,21 @@ function useCamState(deps: CamSessionDeps) {
     setBusy: d.setBusy,
     setSimResult: d.setSimResult,
   });
+  const flow = useCamFlowlineState({
+    active: d.active,
+    panel: d.panel,
+    feature: d.feature,
+    meshes: deps.meshes,
+    selectedSolids: deps.selectedSolids,
+    finishingDraft: d.finishingDraft,
+    setFinishingDraft: d.setFinishingDraft,
+    hasResultSegments: (d.result?.segments.length ?? 0) > 0,
+  });
   return {
     doc: deps.doc,
     meshes: deps.meshes,
     ...d,
+    ...flow,
     ...saves,
     ...opMgmt,
     ...runs,
@@ -283,6 +296,10 @@ function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: Ca
     currentGeometryHash,
     selectedToolId: s.finishingDraft?.toolId ?? tools[0]?.id ?? 'tool-ball-3',
     finishingDraft: s.finishingDraft,
+    flowlineFaces: s.flowOpts.faces,
+    flowlineGuides: s.flowOpts.guides,
+    flowlinePickTarget: s.flowlinePickTarget,
+    onFlowlinePickTarget: s.setFlowlinePickTarget,
     roughingDraft: s.roughingDraft,
     drillingDraft: s.drillingDraft,
     draft25d: s.draft25d,
@@ -429,6 +446,7 @@ export function useCamSession(deps: CamSessionDeps) {
                   }
                 : null,
             simBackend: panel === 'simulate' ? s.simResult?.simBackend : undefined,
+            guideCurves: s.flowlineGuideCurves.length > 0 ? s.flowlineGuideCurves : undefined,
             machine: buildCamMachineVisual(
               machineVisualArgs(stockPreview, panel, s, camProject?.tools ?? []),
             ),

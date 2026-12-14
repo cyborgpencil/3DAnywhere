@@ -73,6 +73,7 @@ Last updated: 2026-12-14
   - `C19` · `CH-CAM-2` (**Landed**): 3D roughing and contour.
   - `C20` · `CH-CAM-3` (**Landed**): Drilling and post.
   - `C21` · `CH-CAM-4` (**Landed**): Stock simulation panel, plus `camV1`–`camV4`, `camLaser`, and Phase 1 helical **Thread Milling** (`camThreadMill: false`, default off).
+  - `Flowline (Morph) Finishing` (**Phase 1 shipped**, `camFlowline: false`): Surface-following morph passes between Guide 1 / Guide 2 across selected face sets (`camFlowline.ts`, `camFlowlineGeometry.ts`, `CamFlowlineFields.tsx`), `Along`/`Across` & `Climb`/`Conv`, Carvera Air `.nc` post.
 - **Motion Mode (Landed, `Alt+7`):**
   - `C22` · `CH-MOT-DES` (**Landed**): `design/motion/` as the `Alt+7` mode.
   - `C23` · `CH-MOT-1` (**Landed**): Lazy `features/motion-mode/` (`Alt+7`), joint tool and live pose.

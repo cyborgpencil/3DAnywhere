@@ -30,6 +30,8 @@ import {
   generateSteepShallowFinishing,
   generateTrueWaterlineFinishing,
 } from './cam3dFinishingV3';
+import { generateFlowlineFinishing } from './camFlowline';
+import { deriveStockTopGuides } from './camFlowlineGeometry';
 import {
   generateRotaryIndexedToolpath,
   generateRotaryWrapToolpath,
@@ -97,13 +99,32 @@ export function runCamFinishingComputeJob(
   const hooks = makeHooks(ctx);
   let result: CamToolpathResult;
   if (input.kind === 'scallop-finishing') {
-    result = generateScallopFinishing(input, hooks);
+    result = generateScallopFinishing({ ...input, kind: input.kind }, hooks);
   } else if (input.kind === 'pencil-finishing') {
-    result = generatePencilFinishing(input, hooks);
+    result = generatePencilFinishing({ ...input, kind: input.kind }, hooks);
   } else if (input.kind === 'steep-shallow-finishing') {
-    result = generateSteepShallowFinishing(input, hooks);
+    result = generateSteepShallowFinishing({ ...input, kind: input.kind }, hooks);
+  } else if (input.kind === 'flowline-finishing') {
+    const fallbackGuides = deriveStockTopGuides(input.stock);
+    result = generateFlowlineFinishing(
+      {
+        meshes: input.meshes,
+        meshesWithFaces: input.meshesWithFaces,
+        stock: input.stock,
+        tool: input.tool,
+        stepoverMm: input.stepoverMm,
+        stockToLeaveMm: input.stockToLeaveMm,
+        safeZMm: input.safeZMm,
+        guideA: input.flowlineGuideA?.length ? input.flowlineGuideA : fallbackGuides[0],
+        guideB: input.flowlineGuideB?.length ? input.flowlineGuideB : fallbackGuides[1],
+        faceIds: input.flowlineFaceIds,
+        direction: input.flowlineDirection ?? 'along',
+        climb: input.climb ?? true,
+      },
+      hooks,
+    );
   } else if (input.kind === 'waterline-finishing') {
-    const trueLoops = generateTrueWaterlineFinishing(input, hooks);
+    const trueLoops = generateTrueWaterlineFinishing({ ...input, kind: input.kind }, hooks);
     result = trueLoops.segments.length > 0 ? trueLoops : generateWaterlineFinishing(input, hooks);
   } else {
     result = generateParallelFinishing(input, hooks);

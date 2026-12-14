@@ -26,7 +26,8 @@ export type FinishingToolpathInput = {
     | 'waterline-finishing'
     | 'scallop-finishing'
     | 'pencil-finishing'
-    | 'steep-shallow-finishing';
+    | 'steep-shallow-finishing'
+    | 'flowline-finishing';
   readonly meshes: readonly IndexedMeshData[];
   readonly stock: CamStockBox;
   readonly tool: CamTool;
@@ -37,6 +38,25 @@ export type FinishingToolpathInput = {
   readonly safeZMm: number;
   readonly steepShallowDeg?: number | undefined;
   readonly scallopCuspMm?: number | undefined;
+  readonly flowlineGuideA?: readonly Vec3Mm[] | undefined;
+  readonly flowlineGuideB?: readonly Vec3Mm[] | undefined;
+  readonly flowlineFaceIds?: readonly number[] | undefined;
+  readonly flowlineDirection?: 'along' | 'across' | undefined;
+  readonly climb?: boolean | undefined;
+  readonly meshesWithFaces?:
+    | readonly {
+        readonly positions: Float32Array;
+        readonly indices: Uint32Array;
+        readonly faceGroups?:
+          | readonly {
+              readonly start: number;
+              readonly count: number;
+              readonly faceId: number;
+              readonly role?: string | undefined;
+            }[]
+          | undefined;
+      }[]
+    | undefined;
 };
 
 export type CamToolpathResult = {

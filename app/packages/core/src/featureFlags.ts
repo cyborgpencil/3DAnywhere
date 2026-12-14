@@ -15,6 +15,7 @@ export type FeatureFlagKey =
   | 'camV4Connect'
   | 'camDirectSend'
   | 'camSimWorker'
+  | 'camFlowline'
   | 'svgMode'
   | 'scanMode'
   | 'meshMode'
@@ -43,6 +44,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   camV4Connect: true,
   camDirectSend: false,
   camSimWorker: false,
+  camFlowline: false,
   svgMode: true,
   scanMode: true,
   meshMode: true,

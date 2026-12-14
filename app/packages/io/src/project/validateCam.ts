@@ -43,6 +43,7 @@ const OP_KINDS = new Set([
   'scallop-finishing',
   'pencil-finishing',
   'steep-shallow-finishing',
+  'flowline-finishing',
   'pocket-roughing',
   'drilling',
   'contour-3d',
@@ -187,6 +188,18 @@ function validateOperation(raw: unknown): void {
     (typeof op.threadCenterYMm !== 'number' || !Number.isFinite(op.threadCenterYMm))
   ) {
     fail('CAM threadCenterYMm must be a finite number.');
+  }
+  const flowDir: unknown = op.flowlineDirection;
+  if (flowDir !== undefined && flowDir !== 'along' && flowDir !== 'across') {
+    fail('Invalid CAM operation flowlineDirection.');
+  }
+  if (op.flowlineFaceIds !== undefined) {
+    if (
+      !Array.isArray(op.flowlineFaceIds) ||
+      op.flowlineFaceIds.some((id) => typeof id !== 'number' || !Number.isInteger(id) || id < 0)
+    ) {
+      fail('CAM operation flowlineFaceIds must be non-negative integers.');
+    }
   }
   const rotaryMode: unknown = op.rotaryMode;
   if (rotaryMode !== undefined && rotaryMode !== '3plus1' && rotaryMode !== 'wrap-g93') {

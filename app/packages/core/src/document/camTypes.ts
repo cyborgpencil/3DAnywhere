@@ -103,6 +103,7 @@ export type CamOperationKind =
   | 'scallop-finishing'
   | 'pencil-finishing'
   | 'steep-shallow-finishing'
+  | 'flowline-finishing'
   | 'pocket-roughing'
   | 'drilling'
   | 'contour-3d'
@@ -164,6 +165,10 @@ export type CamOperation = {
   readonly roughingStrategy?: 'raster' | 'z-level' | undefined;
   readonly steepShallowDeg?: number | undefined;
   readonly scallopCuspMm?: number | undefined;
+  readonly flowlineFaceIds?: readonly number[] | undefined;
+  readonly flowlineGuideAId?: string | undefined;
+  readonly flowlineGuideBId?: string | undefined;
+  readonly flowlineDirection?: 'along' | 'across' | undefined;
   readonly rotaryMode?: '3plus1' | 'wrap-g93' | undefined;
   readonly indexAnglesDeg?: readonly number[] | undefined;
   readonly rotaryStartDeg?: number | undefined;

@@ -21,6 +21,7 @@ import type {
   RoughingToolpathInput,
 } from './camFeature';
 import type { CamFeatureModule } from './camLoader';
+import { buildFlowlineJobFields } from './useCamFlowlineState';
 
 export function toIndexedMeshes(meshes: readonly BodyMeshView[]) {
   return meshes.map((m) => ({ positions: m.mesh.positionsMm, indices: m.mesh.indices }));
@@ -45,7 +46,8 @@ export function resolveFinishingDraft(
     op.kind === 'waterline-finishing' ||
     op.kind === 'scallop-finishing' ||
     op.kind === 'pencil-finishing' ||
-    op.kind === 'steep-shallow-finishing'
+    op.kind === 'steep-shallow-finishing' ||
+    op.kind === 'flowline-finishing'
       ? op.kind
       : 'parallel-finishing';
   return {
@@ -57,6 +59,11 @@ export function resolveFinishingDraft(
     angleDeg: op.angleDeg ?? 0,
     steepShallowDeg: op.steepShallowDeg ?? 45,
     scallopCuspMm: op.scallopCuspMm ?? 0.015,
+    flowlineFaceIds: op.flowlineFaceIds ?? [],
+    flowlineGuideAId: op.flowlineGuideAId,
+    flowlineGuideBId: op.flowlineGuideBId,
+    flowlineDirection: op.flowlineDirection ?? 'along',
+    climb: op.climb,
   };
 }
 
@@ -195,6 +202,7 @@ export async function runFinishingJob(args: {
   if (!tool) return null;
   const idxMeshes = toWorkerMeshes(meshes);
   const stock = mod.computeStockBox(mod.computeBodiesBoundsMm(idxMeshes), setup);
+  const flow = buildFlowlineJobFields(mod, meshes, draft);
   const jobInput: FinishingToolpathInput = {
     kind: draft.kind,
     meshes: idxMeshes,
@@ -207,6 +215,7 @@ export async function runFinishingJob(args: {
     safeZMm: setup.safeZMm,
     steepShallowDeg: draft.steepShallowDeg,
     scallopCuspMm: draft.scallopCuspMm,
+    ...flow.workerInput,
   };
   const computed = await runCamWorkerJob<CamToolpathResult>(
     mod,
@@ -216,16 +225,10 @@ export async function runFinishingJob(args: {
     jobInput,
     args.onProgress,
   );
-  const finishNameMap: Readonly<Record<FinishingDraft['kind'], string>> = {
-    'parallel-finishing': '3D Parallel Finishing',
-    'waterline-finishing': '3D Waterline Finishing',
-    'scallop-finishing': '3D Scallop Finishing',
-    'pencil-finishing': '3D Pencil Finishing',
-    'steep-shallow-finishing': '3D Steep/Shallow Finishing',
-  };
   const opPayload = {
     id: doc.cam?.operations[0]?.id ?? 'op-finishing-1',
-    name: finishNameMap[draft.kind],
+    name:
+      draft.kind === 'flowline-finishing' ? '3D Flowline Finishing' : `3D ${draft.kind} Finishing`,
     suppressed: false,
     kind: draft.kind,
     toolId: tool.id,
@@ -233,11 +236,12 @@ export async function runFinishingJob(args: {
     stepoverMm: draft.stepoverMm,
     stepdownMm: draft.stepdownMm,
     stockToLeaveMm: draft.stockToLeaveMm,
-    climb: true,
+    climb: draft.climb ?? true,
     rampLeadIn: false,
     angleDeg: draft.angleDeg,
     steepShallowDeg: draft.steepShallowDeg,
     scallopCuspMm: draft.scallopCuspMm,
+    ...flow.opFields,
     geometryHash: mod.computeCamGeometryHash(doc, setup),
   };
   runtime.store.dispatch(

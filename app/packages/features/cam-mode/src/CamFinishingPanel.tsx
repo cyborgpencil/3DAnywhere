@@ -2,7 +2,15 @@ import { useRef, type ReactElement } from 'react';
 import { isFeatureEnabled, type CamTool } from '@3da/core';
 import { DialogSegmentedRow, handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import type { CamToolpathResult, FinishingToolpathInput } from './dropCutter';
+import type { FlowlineFaceOption, FlowlineGuideOption } from './camFlowlineGeometry';
+import { CamFlowlineFields, type FlowlinePickTarget } from './CamFlowlineFields';
 import './camMode.css';
+
+const FLOWLINE_OPTION = {
+  value: 'flowline-finishing',
+  label: 'Flowline',
+  testId: 'cam-finish-flowline',
+} as const;
 
 const FINISHING_MODES_BASE = [
   { value: 'parallel-finishing', label: 'Parallel', testId: 'cam-finish-parallel' },
@@ -26,6 +34,11 @@ export type FinishingDraft = {
   readonly angleDeg: number;
   readonly steepShallowDeg?: number | undefined;
   readonly scallopCuspMm?: number | undefined;
+  readonly flowlineFaceIds?: readonly number[] | undefined;
+  readonly flowlineGuideAId?: string | undefined;
+  readonly flowlineGuideBId?: string | undefined;
+  readonly flowlineDirection?: 'along' | 'across' | undefined;
+  readonly climb?: boolean | undefined;
 };
 
 function FinishingNumRow(props: {
@@ -96,13 +109,45 @@ function FinishingV3Fields(props: {
   );
 }
 
+function FinishingCutterRow(props: {
+  readonly tools: readonly CamTool[];
+  readonly toolId: string;
+  readonly onSelect: (toolId: string) => void;
+}): ReactElement {
+  return (
+    <div className="dlg-row">
+      <span className="dlg-row__label">Cutter</span>
+      <select
+        className="cam-sel"
+        data-testid="cam-finish-tool"
+        value={props.toolId}
+        onChange={(e) => {
+          props.onSelect(e.target.value);
+        }}
+      >
+        {props.tools.map((t) => (
+          <option key={t.id} value={t.id}>
+            T{t.toolNumber} {t.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function FinishingFields(props: {
   readonly draft: FinishingDraft;
   readonly tools: readonly CamTool[];
+  readonly flowlineFaces: readonly FlowlineFaceOption[];
+  readonly flowlineGuides: readonly FlowlineGuideOption[];
+  readonly flowlinePickTarget: FlowlinePickTarget;
+  readonly onFlowlinePickTarget?: ((target: FlowlinePickTarget) => void) | undefined;
   readonly onChange: (patch: Partial<FinishingDraft>) => void;
 }): ReactElement {
   const v3 = isFeatureEnabled('camV3');
-  const modes = v3 ? FINISHING_MODES_V3 : FINISHING_MODES_BASE;
+  const flowlineEnabled = isFeatureEnabled('camFlowline');
+  const baseModes = v3 ? FINISHING_MODES_V3 : FINISHING_MODES_BASE;
+  const modes = flowlineEnabled ? [...baseModes, FLOWLINE_OPTION] : baseModes;
   const k = props.draft.kind;
   return (
     <>
@@ -114,23 +159,13 @@ function FinishingFields(props: {
           props.onChange({ kind: kind as FinishingDraft['kind'] });
         }}
       />
-      <div className="dlg-row">
-        <span className="dlg-row__label">Cutter</span>
-        <select
-          className="cam-sel"
-          data-testid="cam-finish-tool"
-          value={props.draft.toolId}
-          onChange={(e) => {
-            props.onChange({ toolId: e.target.value });
-          }}
-        >
-          {props.tools.map((t) => (
-            <option key={t.id} value={t.id}>
-              T{t.toolNumber} {t.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      <FinishingCutterRow
+        tools={props.tools}
+        toolId={props.draft.toolId}
+        onSelect={(toolId) => {
+          props.onChange({ toolId });
+        }}
+      />
       {k === 'waterline-finishing' || k === 'steep-shallow-finishing' ? (
         <FinishingNumRow
           label="Stepdown mm"
@@ -155,6 +190,16 @@ function FinishingFields(props: {
         />
       )}
       <FinishingV3Fields draft={props.draft} onChange={props.onChange} />
+      {k === 'flowline-finishing' && flowlineEnabled ? (
+        <CamFlowlineFields
+          draft={props.draft}
+          faces={props.flowlineFaces}
+          guides={props.flowlineGuides}
+          pickTarget={props.flowlinePickTarget}
+          onPickTarget={props.onFlowlinePickTarget}
+          onChange={props.onChange}
+        />
+      ) : null}
       <FinishingNumRow
         label="Stock to leave"
         testId="cam-finish-stock-leave"
@@ -169,6 +214,54 @@ function FinishingFields(props: {
   );
 }
 
+function FinishingDialogButtons(props: {
+  readonly busy: boolean;
+  readonly hasNc: boolean;
+  readonly onClose: () => void;
+  readonly onExportNc: () => void;
+  readonly onGenerate: () => void;
+}): ReactElement {
+  return (
+    <div className="dlg-btns">
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--no"
+        data-testid="cam-finishing-close"
+        onPointerDown={(e) => {
+          e.preventDefault();
+        }}
+        onClick={props.onClose}
+      >
+        Close
+      </button>
+      <button
+        type="button"
+        className="dlg-btn cam-btn--sec"
+        data-testid="cam-export-nc-btn"
+        disabled={!props.hasNc}
+        onPointerDown={(e) => {
+          e.preventDefault();
+        }}
+        onClick={props.onExportNc}
+      >
+        Export .nc
+      </button>
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--ok"
+        data-testid="cam-generate-btn"
+        disabled={props.busy}
+        onPointerDown={(e) => {
+          e.preventDefault();
+        }}
+        onClick={props.onGenerate}
+      >
+        {props.busy ? 'Generating…' : 'Generate'}
+      </button>
+    </div>
+  );
+}
+
 /** 3D Finishing & Post Export panel (`C18`, `cam-mode-03-finishing`). */
 export function CamFinishingPanel(props: {
   readonly draft: FinishingDraft;
@@ -177,6 +270,10 @@ export function CamFinishingPanel(props: {
   readonly progressText: string | null;
   readonly result: CamToolpathResult | null;
   readonly ncText: string | null;
+  readonly flowlineFaces?: readonly FlowlineFaceOption[] | undefined;
+  readonly flowlineGuides?: readonly FlowlineGuideOption[] | undefined;
+  readonly flowlinePickTarget?: FlowlinePickTarget | undefined;
+  readonly onFlowlinePickTarget?: ((target: FlowlinePickTarget) => void) | undefined;
   readonly onChange: (patch: Partial<FinishingDraft>) => void;
   readonly onGenerate: () => void;
   readonly onExportNc: () => void;
@@ -196,7 +293,15 @@ export function CamFinishingPanel(props: {
         handleDialogContainerKeyDown(e, props.busy, props.onGenerate);
       }}
     >
-      <FinishingFields draft={props.draft} tools={props.tools} onChange={props.onChange} />
+      <FinishingFields
+        draft={props.draft}
+        tools={props.tools}
+        flowlineFaces={props.flowlineFaces ?? []}
+        flowlineGuides={props.flowlineGuides ?? []}
+        flowlinePickTarget={props.flowlinePickTarget ?? null}
+        onFlowlinePickTarget={props.onFlowlinePickTarget}
+        onChange={props.onChange}
+      />
       {props.result ? (
         <div className="cam-summary" data-testid="cam-status-summary">
           {props.result.segments.length} segs | {props.result.cutLengthMm.toFixed(0)} mm cut |{' '}
@@ -209,43 +314,13 @@ export function CamFinishingPanel(props: {
           {props.ncText.split('\n').slice(0, 24).join('\n')}
         </pre>
       ) : null}
-      <div className="dlg-btns">
-        <button
-          type="button"
-          className="dlg-btn dlg-btn--no"
-          data-testid="cam-finishing-close"
-          onPointerDown={(e) => {
-            e.preventDefault();
-          }}
-          onClick={props.onClose}
-        >
-          Close
-        </button>
-        <button
-          type="button"
-          className="dlg-btn cam-btn--sec"
-          data-testid="cam-export-nc-btn"
-          disabled={!props.ncText}
-          onPointerDown={(e) => {
-            e.preventDefault();
-          }}
-          onClick={props.onExportNc}
-        >
-          Export .nc
-        </button>
-        <button
-          type="button"
-          className="dlg-btn dlg-btn--ok"
-          data-testid="cam-generate-btn"
-          disabled={props.busy}
-          onPointerDown={(e) => {
-            e.preventDefault();
-          }}
-          onClick={props.onGenerate}
-        >
-          {props.busy ? 'Generating…' : 'Generate'}
-        </button>
-      </div>
+      <FinishingDialogButtons
+        busy={props.busy}
+        hasNc={Boolean(props.ncText)}
+        onClose={props.onClose}
+        onExportNc={props.onExportNc}
+        onGenerate={props.onGenerate}
+      />
     </div>
   );
 }

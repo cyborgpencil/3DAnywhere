@@ -19,6 +19,9 @@ import type {
   DrillingDraft,
   DrillingToolpathResult,
   FinishingDraft,
+  FlowlineFaceOption,
+  FlowlineGuideOption,
+  FlowlinePickTarget,
   LaserSimulationResult,
   LaserToolpathOutput,
   RoughingDraft,
@@ -55,6 +58,10 @@ export type CamPanelsChromeProps = {
   readonly currentGeometryHash: string;
   readonly selectedToolId: string;
   readonly finishingDraft: FinishingDraft | null;
+  readonly flowlineFaces?: readonly FlowlineFaceOption[] | undefined;
+  readonly flowlineGuides?: readonly FlowlineGuideOption[] | undefined;
+  readonly flowlinePickTarget?: FlowlinePickTarget | undefined;
+  readonly onFlowlinePickTarget?: ((target: FlowlinePickTarget) => void) | undefined;
   readonly roughingDraft: RoughingDraft | null;
   readonly drillingDraft: DrillingDraft | null;
   readonly draft25d: Cam25dDraft | null;
@@ -329,6 +336,10 @@ export function CamPanelsChrome(props: CamPanelsChromeProps): ReactElement | nul
         progressText={props.progressText}
         result={props.result}
         ncText={props.ncText}
+        flowlineFaces={props.flowlineFaces}
+        flowlineGuides={props.flowlineGuides}
+        flowlinePickTarget={props.flowlinePickTarget}
+        onFlowlinePickTarget={props.onFlowlinePickTarget}
         onChange={props.onChangeFinishing}
         onGenerate={props.onGenerateFinishing}
         onExportNc={props.onExportNc}
