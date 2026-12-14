@@ -1,4 +1,4 @@
-import { isFeatureEnabled } from '@3da/core';
+import { is3DSketch, isFeatureEnabled } from '@3da/core';
 import type { FacePlaneSource, NodeId, ProjectDocument } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef } from '@3da/render';
@@ -169,6 +169,27 @@ function initialSolidExtraDraftPartB(
   };
 }
 
+function resolveSweepDefaults(
+  doc: ProjectDocument,
+  sketches: readonly SelectOptionItem[],
+  selectedSketchId: NodeId | null,
+): { readonly profileSketchId: string; readonly pathSketchId: string } {
+  const firstNon3D = sketches.find((o) => {
+    const node = doc.nodes[o.id];
+    return node?.kind === 'sketch' && !is3DSketch(node);
+  });
+  const profileSketchId =
+    (selectedSketchId && doc.nodes[selectedSketchId]?.kind === 'sketch'
+      ? selectedSketchId
+      : null) ??
+    firstNon3D?.id ??
+    sketches[0]?.id ??
+    '';
+  const first3D = sketches.find((o) => o.id !== profileSketchId && is3DSketch(doc.nodes[o.id]));
+  const pathSketchId = first3D?.id ?? sketches.find((o) => o.id !== profileSketchId)?.id ?? '';
+  return { profileSketchId, pathSketchId };
+}
+
 export function createInitialSolidToolDraft(deps: {
   readonly kind: SolidExtraToolKind;
   readonly doc: ProjectDocument;
@@ -216,22 +237,12 @@ export function createInitialSolidToolDraft(deps: {
     };
   }
   if (kind === 'sweep') {
-    const comp = doc.nodes[doc.activeComponentId];
-    const sketchNodes =
-      comp?.kind === 'component'
-        ? comp.childIds
-            .map((id) => doc.nodes[id])
-            .filter(
-              (n): n is Extract<typeof n, { readonly kind: 'sketch' }> => n?.kind === 'sketch',
-            )
-        : [];
-    const planarSketch = sketchNodes.find((s) => s.space !== '3d');
-    const path3dSketch = sketchNodes.find((s) => s.space === '3d');
+    const { profileSketchId, pathSketchId } = resolveSweepDefaults(doc, sketches, selectedSketchId);
     return {
       kind,
       data: {
-        profileSketchId: planarSketch?.id ?? sketches[0]?.id ?? '',
-        pathSketchId: path3dSketch?.id ?? sketches[1]?.id ?? '',
+        profileSketchId,
+        pathSketchId,
         operation: 'new-body',
         targetBodyIds: bodyId ? [bodyId] : [],
       },
