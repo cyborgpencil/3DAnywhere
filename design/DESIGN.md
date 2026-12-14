@@ -1,6 +1,6 @@
 # DESIGN.md - 3DAnywhere design and UX/UI
 
-Last updated: 2026-12-08
+Last updated: 2026-12-14
 
 **Main UI v2 (2026-11-29; confirmed as the complete shell replacement 2026-11-30):** the inner-screen layout is **side rails only, with no top bar** (inspired by Nomad Sculpt's vertical tool columns on both edges, size/strength sliders by the thumb, and floating quick buttons on the canvas, and Onshape's feature list panel, Sketch/Part mode switch, typed feature dialog, and bottom tabs). It replaces the old top rail and thumb-rail layout completely across §§2, 4, and 8. The frame registry is in `README.md`.
 
@@ -298,9 +298,9 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 
 ## 9. Frame conventions
 
-- **Inner-screen size:** `main-ui-inner-v2*.png` and `sketch-*.png` are **2256 × 2504 px** (868 × 964 CSS px at 2.6×, cropped to 2256 × 2504; live CSS layout runs at 752 × 835 dp at 3×).
-- **Desktop size:** `desk-01-sketch-main.png` is **1280 × 720 px** at 1× (`desktop-mouse` test size; live desktop chrome auto-scales up to `1.5×` at `2560 × 1600`).
-- **Only the app screen:** no captions, overview sheets or collages. An inner-screen frame opened full screen on the unfolded phone, or a desktop frame, should look just like the app.
+- **B&W sketch mockups (2026-12-14):** new and updated mockups are black-and-white wireframe sketches built from a short per-feature spec (no styled 3DA frames). Existing styled frames stay as they are until a change touches them, when they are replaced by a B&W sketch. Mockups come before app code for visible UI changes without waiting for manual approval; changes with no visible UI skip mockups.
+- **Desktop size:** **1280 × 720 px** (`desktop-mouse` test size; live desktop chrome auto-scales up to `1.5×` at `2560 × 1600`).
+- **Inner-screen size:** **752 × 835** layout (`1280 × 720` annotated phone-in-sheet optional for B&W sketches; older styled inner frames in `main-ui\mockups\` / `sketch\mockups\` are **2256 × 2504 px** until touched).
 - **Names and registry:** `main-ui-inner-vN*.png`, `sketch-N-<step>-vN.png` and `desk-NN-<step>.png`, numbered in flow order, in each feature's `mockups\` folder. The **frame registry** (`design\README.md`) is the single list of every frame, its status (`built` / `partial` / `not built`), and its owning code.
 - **Every frame follows §2 to §4:** no controls or popups on the crease, no top bar, side rails only (main UI v2), and the UI consistency checklist in §4.
 
@@ -515,7 +515,7 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
   - **Confirmed as built:** snap tolerances 1° (H / V / ⊥) and 2° (arc tangent), glyph hold 450 ms, open-sketch thickness centred, canvas scale 4 px per mm, FOV 50°, unitless STL read as mm, About in More. The desktop guesses in `ARCHITECTURE.md` §18 items 13–22 are confirmed as built.
   - **Defaults for skipped answers (RESOLVED 2026-12-05 by the project agent, self-approve rule; `AGENTS.md` §5):** Assembly stays disabled with a reason; tags show for the active sketch and hide in Model mode; Construct (beyond `K`) and Spline stay disabled with a reason; glyphs are visible but not tappable while a drawing tool is active; the feature list and the timeline are one panel; Files and Settings live in the More menu.
   - **Old v1 desktop questions** (the 2560 × 1600 frame era) are closed as superseded by the 1280 × 720 v2 desktop frames and §4.
-  - **Mockup rule:** every UI change names its desktop frame or states a guess listed here before code; render only the frames a decision needs; frames for extrude, selection, timeline and project-files come before those areas are touched again (`AGENTS.md` §3; no CI check).
+  - **Mockup rule (updated 2026-12-14):** new/updated mockups are B&W wireframe sketches from a per-feature spec (existing styled frames are replaced only when touched; no-visible-UI changes skip mockups; builds do not wait for mockup approval); every visible-UI change names its desktop frame or states a guess listed here before code (`AGENTS.md` §3).
   - **Scope:** every unbuilt, hidden, missing or planned feature gets a design folder with desktop frames and stated guesses, then code; order in `AGENTS.md` §2.
 - **2026-12-01 (owner) — Desktop first; phone back in scope 2026-12-05:** desktop is designed and built first. Desktop mockups are 1280 × 720, one mockup per decision, and desktop proof is `desktop-mouse` 1280 × 720 screenshots. Phone inner-screen work was parked until the owner lifted that hold on 2026-12-05: inner-screen work now has its own frames (`design/inner-screen`, 752 × 835 at 3x) and `inner-screen-touch` proof, and never changes the desktop layout. Desktop behavior still follows §4 Desktop UI/UX rules; guesses are listed in `ARCHITECTURE.md` §18.
 - **2026-11-30 (owner) — Blocked-move auto-fix (Q6.1):** **Apply fix** turns a blocking dimension into a reference dimension or removes a blocking constraint; no swap offer this phase.
