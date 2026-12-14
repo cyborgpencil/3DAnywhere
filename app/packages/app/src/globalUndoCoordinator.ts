@@ -224,6 +224,7 @@ function cancelOpenOverlays(deps: GlobalUndoCoordinatorDeps): void {
   ui.aux.cancel();
   ui.partMeasure.cancel();
   ui.partAlign.cancel();
+  ui.sketchAlign.cancel();
 }
 
 function enterSecondaryMode(deps: GlobalUndoCoordinatorDeps, modeId: ModeId): void {

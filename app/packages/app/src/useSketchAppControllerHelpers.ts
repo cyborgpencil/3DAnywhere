@@ -15,6 +15,7 @@ import type { ProjectFilesWorkspace } from './files/useProjectFiles';
 import type { MachineExportSession } from './machine/useMachineExport';
 import { overlayActionArgs } from './overlayActionArgs';
 import { usePartAlignForController } from './align/alignChrome';
+import { useSketchAlignSession } from './align/useSketchAlignSession';
 import { usePartMeasureForController } from './measure/measureChrome';
 import { useSketchAuxTools } from './sketchAux';
 import type { SelectOtherWiring } from './selectOther/useSelectOther';
@@ -217,6 +218,14 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
     },
     showToast: deps.showToast,
   });
+  const sketchAlign = useSketchAlignSession({
+    runtime: deps.runtime,
+    uiMode: deps.uiMode,
+    camera: deps.rt.camera,
+    viewport: deps.rt.viewport,
+    activeToolId: deps.rt.toolSnapshot.activeToolId,
+    showToast: deps.showToast,
+  });
   useRuntimeActionHooks(
     overlayActionArgs({
       ...deps,
@@ -227,6 +236,7 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
       aux,
       partMeasure,
       partAlign,
+      sketchAlign,
       machineExportOpen: deps.machineExport.open,
       onOpenMachineExport: deps.machineExport.openExportMachine,
       onCloseMachineExport: deps.machineExport.closeExportMachine,
@@ -240,7 +250,7 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
       onDeleteSelectedFeature: deps.onDeleteSelectedFeature,
     }),
   );
-  return { ...uiState, pad, handlers, backNav, aux, partMeasure, partAlign };
+  return { ...uiState, pad, handlers, backNav, aux, partMeasure, partAlign, sketchAlign };
 }
 
 export function finalizeControllerScreen<

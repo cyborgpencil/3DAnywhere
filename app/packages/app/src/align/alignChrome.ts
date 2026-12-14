@@ -63,15 +63,29 @@ export function withAlignLayer<
     readonly viewport: { readonly width: number; readonly height: number };
   },
   align?: AlignSession,
+  sketchChrome?: { readonly guide?: ReactNode; readonly panel?: ReactNode },
 ): T {
-  if (!align || !align.open || !align.module) return chrome;
+  const withSketch = (node: T): T =>
+    sketchChrome?.guide || sketchChrome?.panel
+      ? {
+          ...node,
+          canvasUnderlay: createElement(
+            Fragment,
+            null,
+            node.canvasUnderlay,
+            sketchChrome.guide ?? null,
+          ),
+          viewChrome: createElement(Fragment, null, node.viewChrome, sketchChrome.panel ?? null),
+        }
+      : node;
+  if (!align || !align.open || !align.module) return withSketch(chrome);
   const mod = align.module;
   const worldView = getLoadedWorldView();
   const projectPoint = (pt: { readonly x: number; readonly y: number; readonly z: number }) =>
     worldView
       ? worldView.projectWorldToScreen(pt, rt.camera, rt.viewport)
       : { x: 0, y: 0, visible: false };
-  return {
+  return withSketch({
     ...chrome,
     canvasUnderlay: createElement(
       Fragment,
@@ -108,33 +122,38 @@ export function withAlignLayer<
         onCancel: align.cancel,
       }),
     ),
-  };
+  });
 }
 
-/** Builds right-rail Align callbacks for `railCallbacksFor`. */
+type AlignRailSession = {
+  readonly open: boolean;
+  readonly canOpen: boolean;
+  readonly tooltip: string;
+  readonly start: () => void;
+  readonly cancel?: () => boolean;
+};
+
+/** Builds right-rail Align callbacks. Sketch and Part both keep the button on the rail. */
 export function buildAlignRailCallbacks(
-  partAlign:
-    | {
-        readonly open: boolean;
-        readonly canOpen: boolean;
-        readonly tooltip: string;
-        readonly start: () => void;
-      }
-    | undefined,
+  partAlign: AlignRailSession | undefined,
+  sketchAlign: AlignRailSession | undefined,
   uiMode: 'sketch' | 'part',
   onBeforeOpen: () => void,
 ) {
+  const sketchMode = uiMode === 'sketch';
+  const session = sketchMode ? sketchAlign : partAlign;
   return {
-    onAlign:
-      uiMode === 'part' && partAlign
-        ? () => {
-            onBeforeOpen();
-            partAlign.start();
-          }
-        : undefined,
-    alignActive: uiMode === 'part' && Boolean(partAlign?.open),
-    canAlign: uiMode === 'part' && Boolean(partAlign?.canOpen),
-    alignTooltip: partAlign?.tooltip,
+    onAlign: session
+      ? () => {
+          onBeforeOpen();
+          if (sketchMode) partAlign?.cancel?.();
+          else sketchAlign?.cancel?.();
+          session.start();
+        }
+      : undefined,
+    alignActive: Boolean(session?.open),
+    canAlign: Boolean(session?.canOpen),
+    alignTooltip: session?.tooltip,
   };
 }
 
@@ -146,13 +165,8 @@ export function railCallbacksFor(
     readonly handlers: SketchToolHandlers;
     readonly aux: ReturnType<typeof useSketchAuxTools>;
     readonly partMeasure: PartMeasureSession;
-    readonly partAlign?: {
-      readonly open: boolean;
-      readonly canOpen: boolean;
-      readonly tooltip: string;
-      readonly start: () => void;
-      readonly cancel: () => boolean;
-    };
+    readonly partAlign?: AlignRailSession | undefined;
+    readonly sketchAlign?: AlignRailSession | undefined;
   },
   step2: ReturnType<typeof useStep2Controller>,
   modelUi: ModelWorkspace,
@@ -163,6 +177,7 @@ export function railCallbacksFor(
   const onBeforeAlign = () => {
     ui.aux.cancel();
     ui.partMeasure.cancel();
+    ui.handlers.requestLeaveOrSwitch(null);
   };
   return buildRailAndMenuCallbacks({
     runtime,
@@ -173,7 +188,8 @@ export function railCallbacksFor(
     solids: modelUi.solids,
     clearToast,
     onMeasure: () => {
-      ui.partAlign?.cancel();
+      ui.partAlign?.cancel?.();
+      ui.sketchAlign?.cancel?.();
       if (uiMode === 'part') {
         ui.aux.cancel();
         ui.partMeasure.start();
@@ -185,7 +201,7 @@ export function railCallbacksFor(
     onConstruct: ui.aux.startConstruct,
     measureActive: uiMode === 'part' ? ui.partMeasure.armed : ui.aux.measureArmed,
     measureTooltip: ui.partMeasure.tooltip,
-    ...buildAlignRailCallbacks(ui.partAlign, uiMode, onBeforeAlign),
+    ...buildAlignRailCallbacks(ui.partAlign, ui.sketchAlign, uiMode, onBeforeAlign),
     constructActive: ui.aux.constructArmed,
     onMove: () => {
       routeMoveStart(modelUi, move);

@@ -219,6 +219,7 @@ function auxOverlayCommandProps(input: OverlayActionInput, desktop: DesktopEditC
     onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
       runDesktopAction(desktop, action),
     onAuxTap: (event: ToolEvent) =>
+      (input.sketchAlign?.onTap(event) ?? false) ||
       (input.onChangePlaneTap?.(event) ?? false) ||
       aux.onTap(event) ||
       move.onTap(event) ||
@@ -230,9 +231,10 @@ function auxOverlayCommandProps(input: OverlayActionInput, desktop: DesktopEditC
         (input.projectImages?.onCanvasTap(event.position) ?? false)),
     onCancelAux: () => {
       const cancelledAlign = input.partAlign?.cancel() ?? false;
+      const cancelledSketchAlign = input.sketchAlign?.cancel() ?? false;
       const cancelledPart = input.partMeasure?.escape() ?? false;
       const cancelledAux = aux.cancel();
-      return cancelledAlign || cancelledPart || cancelledAux;
+      return cancelledAlign || cancelledSketchAlign || cancelledPart || cancelledAux;
     },
   };
 }
@@ -317,6 +319,10 @@ type OverlayActionInput = {
   readonly aux: ReturnType<typeof useSketchAuxTools>;
   readonly partMeasure?: PartMeasureSession | undefined;
   readonly partAlign?: AlignSession | undefined;
+  readonly sketchAlign?: {
+    readonly onTap: (event: ToolEvent) => boolean;
+    readonly cancel: () => boolean;
+  };
   readonly isPartMode?: boolean | undefined;
   readonly move: MoveSession;
   readonly split: SplitSession;

@@ -38,3 +38,13 @@ export {
   type AlignOverlayLayerProps,
   type ScreenProj,
 } from './AlignOverlayLayer';
+export {
+  nearestQuadrantTowardEdge,
+  placeCircleOnEdge,
+  type SketchAlignAnchor,
+} from './sketchAlignMath';
+export { SKETCH_ALIGN_HINTS, applySketchAlignPick } from './sketchAlignPick';
+export { planSketchAlign, type SketchAlignPlan, type SketchAlignSuccess } from './sketchAlignPlan';
+export { buildSketchAlignCommands, type SketchAlignIdSet } from './sketchAlignCommands';
+export { SketchAlignPanel, type SketchAlignPanelProps } from './SketchAlignPanel';
+export { SketchAlignOverlay, type SketchAlignOverlayProps } from './SketchAlignOverlay';

@@ -126,6 +126,7 @@ function useBaseScreenProps(deps: ControllerBaseDeps) {
     withMeasureLayer(chrome, runtime, rt, ui.aux.measureView, ui.partMeasure, modelUi.solids),
     rt,
     ui.partAlign,
+    { guide: ui.sketchAlign.guide, panel: ui.sketchAlign.panel },
   );
   return assembleBaseScreenForController(deps, vm, railCallbacks, measuredChrome);
 }

@@ -285,3 +285,106 @@ inner_body = inner_pg(''.join((
 )))
 inner_doc = inner_body.replace('</style>', CSS_INNER_ALIGN + '</style>', 1)
 write(HERE, 'align-04-inner-screen', inner_doc)
+
+
+def circle_face_svg(w, h, phase='ghost'):
+    """Face rectangle. The circle's bottom moves down onto the highlighted bottom edge."""
+    face_x = 160 if w < 1000 else 470
+    face_y = 280 if h > 800 else 230
+    face_w, face_h, radius = 250, 170, 34
+    edge_y = face_y + face_h
+    ccx = face_x + 150
+    orig_cy = face_y - radius - 36
+    ghost_cy = edge_y - radius
+    orig = ''
+    if phase != 'result':
+        orig = (
+            f'<circle cx="{ccx}" cy="{orig_cy}" r="{radius}" fill="none" stroke="#e9ecef" stroke-width="2.2"/>'
+        )
+    ghost = ''
+    if phase == 'ghost':
+        ghost = (
+            f'<circle cx="{ccx}" cy="{ghost_cy}" r="{radius}" fill="rgba(46,196,198,0.28)" stroke="#2ec4c6" stroke-width="2.2"/>'
+            f'<line x1="{ccx}" y1="{orig_cy + radius}" x2="{ccx}" y2="{edge_y}" stroke="#2ec4c6" stroke-width="2.2" stroke-dasharray="6 4"/>'
+            f'<circle cx="{ccx}" cy="{orig_cy + radius}" r="4" fill="#ffd166"/>'
+            f'<circle cx="{ccx}" cy="{edge_y}" r="5" fill="none" stroke="#2ec4c6" stroke-width="2"/>'
+        )
+    result = ''
+    if phase == 'result':
+        result = (
+            f'<circle cx="{ccx}" cy="{ghost_cy}" r="{radius}" fill="none" stroke="#e9ecef" stroke-width="2.4"/>'
+            f'<circle cx="{ccx}" cy="{edge_y}" r="4" fill="#2ec4c6"/>'
+        )
+    return (
+        f'<svg viewBox="0 0 {w} {h}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'
+        f'<rect x="{face_x}" y="{face_y}" width="{face_w}" height="{face_h}" fill="#8b96a1" stroke="#dce4ec" stroke-width="1.6"/>'
+        f'<line x1="{face_x}" y1="{edge_y}" x2="{face_x + face_w}" y2="{edge_y}" stroke="#ffd166" stroke-width="3"/>'
+        f'{orig}{ghost}{result}'
+        f'</svg>'
+    )
+
+
+def sketch_quad_panel(touch=False, result=False):
+    hbtn = ' style="min-height:44px"' if touch else ''
+    tip = (
+        '<div class="al-tip">Bottom of the circle touches the face edge. Radius stays 10 mm.</div>'
+        if result
+        else '<div class="al-tip">Bottom quadrant moves to the edge. The face edge stays fixed.</div>'
+    )
+    width_style = ' style="width:270px;left:84px;bottom:62px"' if touch else ''
+    return (
+        f'<div class="al-panel"{width_style}>'
+        '<div class="al-hd"><b>Align</b><span class="al-badge">Circle to edge</span><span class="al-q">?</span></div>'
+        f'{tip}'
+        '<div class="al-slots">'
+        '<div class="al-slot"><span>From (moves)</span><strong>Circle 1</strong></div>'
+        '<div class="al-slot pick"><span>To (fixed)</span><strong>Ref · bottom edge</strong></div>'
+        '</div>'
+        '<div class="al-seg"><span class="on">Bottom</span><span>Top</span><span>Left</span><span>Right</span><span>Center</span></div>'
+        f'<div class="al-inp-row"{hbtn}><span>Offset</span><b>0.0</b><span class="u">mm</span></div>'
+        f'<div class="al-acts"><span class="pri"{hbtn}>Apply</span><span{hbtn}>Cancel</span></div>'
+        '</div>'
+    )
+
+
+def sketch_desk(phase, pill_text, note_text):
+    return pg(
+        circle_face_svg(1280, 720, phase),
+        left_rail_live('sketch'),
+        right_rail_with_align('Align'),
+        cube_block(OBLIQUE, 'Persp'),
+        TRIAD,
+        tabs(active='Sketch 1'),
+        pill(pill_text),
+        sketch_quad_panel(result=phase == 'result'),
+        note(390, 56, 1, note_text, 280),
+    )
+
+
+write(HERE, 'align-05-sketch-rail-desktop', sketch_desk(
+    'rail',
+    '<b>Sketch · Align</b> · The Align button stays on the right rail',
+    'Align stays on the right rail in Sketch and 3D Sketch',
+))
+write(HERE, 'align-06-circle-edge-ghost-desktop', sketch_desk(
+    'ghost',
+    '<b>Align · Circle to edge</b> · Cyan ghost and dashed guide before Apply',
+    'Nearest quadrant (Bottom) touches the face edge. Radius stays.',
+))
+write(HERE, 'align-07-circle-edge-result-desktop', sketch_desk(
+    'result',
+    '<b>Align · Applied</b> · Circle is tangent to the face edge',
+    'One undo step restores the circle. Tangent keeps the edge.',
+))
+
+inner_circle = inner_pg(''.join((
+    circle_face_svg(752, 835, 'ghost'),
+    inner_left_rail('Sketch', [('node', 'Node'), ('line', 'Line'), ('circle', 'Circle'), ('rect', 'Rect')]),
+    inner_right_with_align('Align'),
+    inner_tabs('Sketch 1'),
+    '<div class="pill"><b>Align · Circle to edge</b></div>',
+    '<div class="crease"></div><div class="crease-tag">fold 376 px</div>',
+    sketch_quad_panel(touch=True),
+    '<div class="note" style="left:400px;top:88px;max-width:250px"><b>1</b>Align stays on the right rail. Panel is left of the fold with &gt;= 44 px targets</div>',
+)))
+write(HERE, 'align-08-circle-edge-inner', inner_circle.replace('</style>', CSS_INNER_ALIGN + '</style>', 1))
