@@ -58,9 +58,8 @@ The image tag is `ghcr.io/taucad/opencascade.js:3.1.0-single-threaded`. The scri
 
 Default is off.
 
-- Add `?leanOcct=1` to the app URL to use the lean build for that visit.
-- `?leanOcct=0` forces the stock build.
-- To keep it on for later visits, set `localStorage['3da.leanOcct']` to `1`. Clear that key, or open with `?leanOcct=0`, to go back.
+- Add `?leanOcct=1` to the app URL to use the lean build for that visit. That query is the only switch. A stored value does not turn it on.
+- Leave the query off, or set `?leanOcct=0`, and the page loads the stock `replicad-opencascadejs` kernel, the same one as today.
 - The kernel worker is named `lean-occt` when the flag is on and `occt` when it is off. If `/lean-occt/replicad_single.js` fails to load, the worker reports `engine: "stock-fallback"` and uses the stock wasm.
 
 The init result includes `engine`: `stock`, `lean`, or `stock-fallback`.

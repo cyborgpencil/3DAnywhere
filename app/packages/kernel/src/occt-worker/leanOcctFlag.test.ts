@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { isLeanOcctWorker, resolveLeanOcct } from './leanOcctFlag';
 
 describe('lean OCCT flag', () => {
-  it('stays off unless the query or the stored value asks for it', () => {
-    expect(resolveLeanOcct({ search: '', stored: null })).toBe(false);
-    expect(resolveLeanOcct({ search: '?other=1', stored: null })).toBe(false);
-    expect(resolveLeanOcct({ search: '', stored: '0' })).toBe(false);
-    expect(resolveLeanOcct({ search: '?leanOcct=1', stored: null })).toBe(true);
-    expect(resolveLeanOcct({ search: '', stored: '1' })).toBe(true);
-    expect(resolveLeanOcct({ search: '?leanOcct=0', stored: '1' })).toBe(false);
+  it('stays off unless the query is exactly 1', () => {
+    expect(resolveLeanOcct('')).toBe(false);
+    expect(resolveLeanOcct('?other=1')).toBe(false);
+    expect(resolveLeanOcct('?leanOcct=0')).toBe(false);
+    expect(resolveLeanOcct('?leanOcct=1')).toBe(true);
+    expect(resolveLeanOcct('?foo=1&leanOcct=1')).toBe(true);
   });
 
   it('recognises only the lean worker name', () => {
