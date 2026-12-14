@@ -4,4 +4,4 @@ Design folder `design\dimensions\`. Dimension tool, typed X/Y locks, reference d
 
 - **Tool folders (under `src\`):** `dimension\`, `over-constraint\`.
 
-_Skeleton only. No source yet; step 0 started 2026-11-28. See `ARCHITECTURE.md` in the project / repo root._
+_The dimension tool (`tool.ts`, `params.ts`, `state.ts`), driving and reference dimensions, reference targets, and the over-constraint edit path (`over-constraint\editDimension.ts`) are in source, with Vitest and golden tests. See `ARCHITECTURE.md` in the project / repo root._
