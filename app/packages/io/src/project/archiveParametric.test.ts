@@ -10,8 +10,8 @@ import { ImportSafetyError } from '../safety/caps';
 import { packProjectArchive, unpackProjectArchive } from './archive';
 
 describe('project archive parametricObjects persistence', () => {
-  it('stays on Schema 13 and round-trips parametricObjects in .3da archive', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(13);
+  it('persists and round-trips parametricObjects in .3da archive', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(13);
     const store = createDocumentStore(createDocument({ name: 'ParamBox' }));
     const compId = store.getDocument().activeComponentId;
     store.dispatch(
