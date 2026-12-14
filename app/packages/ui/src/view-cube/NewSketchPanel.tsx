@@ -188,13 +188,17 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
       <h2>{heading}</h2>
       <div className="new-sketch-panel__sec">BASE PLANE</div>
       <BasePlaneChoices isChangeMode={isChangeMode} onChoose={props.onChooseBasePlane} />
-      {!isChangeMode && props.onChooseViewPlane ? (
+      {props.onChooseViewPlane ? (
         <div className="new-sketch-panel__row">
           <button
             type="button"
             className="new-sketch-panel__view-btn"
             data-testid="new-sketch-view-plane"
-            data-tooltip="Project sketch plane facing current camera at origin (0, 0, 0)"
+            data-tooltip={
+              isChangeMode
+                ? 'Move sketch to plane facing current camera'
+                : 'Project sketch plane facing current camera at origin (0, 0, 0)'
+            }
             onClick={props.onChooseViewPlane}
             onMouseEnter={() => {
               props.onHoverViewPlane?.(true);
@@ -209,7 +213,7 @@ export function NewSketchPanel(props: NewSketchPanelProps): ReactElement {
               props.onHoverViewPlane?.(false);
             }}
           >
-            View plane (origin)
+            {isChangeMode ? 'View plane (camera)' : 'View plane (origin)'}
           </button>
         </div>
       ) : null}

@@ -33,6 +33,7 @@ export type LeftRailProps = {
   readonly modes?: readonly ModeOption[] | undefined;
   readonly tools: readonly RailToolItem[];
   readonly partActions: readonly LeftRailPartAction[];
+  readonly partSketchItems?: readonly RailFlyoutItem[] | undefined;
   readonly partMoreItems?: readonly RailFlyoutItem[] | undefined;
   readonly meshActions?: readonly LeftRailPartAction[] | undefined;
   readonly modeActions?: readonly LeftRailPartAction[] | undefined;
@@ -269,6 +270,17 @@ export function LeftRail(props: LeftRailProps): ReactElement {
             prefix="rail-part"
             onButtonHint={props.onButtonHint}
           />
+          {props.partSketchItems && props.partSketchItems.length > 0 ? (
+            <RailFlyout
+              testId="rail-part-sketch"
+              menuTestId="part-sketch-flyout"
+              label="Sketch"
+              tooltip="Start sketching on any surface"
+              icon="line"
+              items={props.partSketchItems}
+              onButtonHint={props.onButtonHint}
+            />
+          ) : null}
           {props.partMoreItems && props.partMoreItems.length > 0 ? (
             <RailFlyout
               testId="rail-part-more"

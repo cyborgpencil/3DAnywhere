@@ -2,6 +2,7 @@ import type { NodeId, ProjectDocument } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import {
   ghostNodeIds,
+  isNodeShown,
   type ModeView,
   type ModeViewMode,
 } from '../../../features/3d-view/src/outliner';
@@ -30,8 +31,9 @@ export function applyModeViewToSolids(
 }
 
 /**
- * Visible sketch linework in Part mode (`isNodeShown` unconsumed/unhidden sketches), plus any
- * `extraSketchIds` belonging to an open Part tool panel (e.g. re-editing Extrude / Revolve).
+ * Visible sketch linework across cross-mode switches:
+ * - In Part mode: visible unconsumed/unhidden sketches + any `extraSketchIds` for open Part panels.
+ * - In Sketch mode: all other visible sketches (`id !== doc.activeSketchId`) stay visible as ghosts.
  */
 export function ghostSketchLinework(
   doc: ProjectDocument,
@@ -39,6 +41,16 @@ export function ghostSketchLinework(
   emphasis?: GhostSketchEmphasis,
   extraSketchIds?: readonly NodeId[],
 ) {
+  if (view.mode === 'sketch') {
+    const otherIds = Object.values(doc.nodes)
+      .filter(
+        (node) =>
+          node.kind === 'sketch' && node.id !== doc.activeSketchId && isNodeShown(doc, node.id),
+      )
+      .map((node) => node.id);
+    if (otherIds.length === 0) return null;
+    return buildGhostSketchLinework(doc, otherIds, emphasis);
+  }
   if (view.mode !== 'part') return null;
   const shownIds = ghostNodeIds(doc, view);
   const merged = new Set<NodeId>(shownIds.filter((id) => doc.nodes[id]?.kind === 'sketch'));

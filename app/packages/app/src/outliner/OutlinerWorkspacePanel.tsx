@@ -58,6 +58,7 @@ export type OutlinerWorkspacePanelProps = {
   readonly onViewportSelectRow?: ((rowId: NodeId) => boolean) | undefined;
   readonly onClearViewportSelection?: (() => void) | undefined;
   readonly onEditSketch?: ((sketchId: NodeId) => void) | undefined;
+  readonly onChangeSketchPlane?: ((sketchId: NodeId) => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
   readonly onOpenAddPoint?: (() => void) | undefined;
@@ -387,6 +388,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         onFilter={props.setFilter}
         onToggleCollapse={props.onToggleCollapse}
         onEditSketch={props.onEditSketch}
+        onChangeSketchPlane={props.onChangeSketchPlane}
         onEditConstructNode={props.onEditConstructNode}
         {...actions}
       />

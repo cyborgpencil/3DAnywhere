@@ -108,6 +108,7 @@ export function createRuntimeDispatcher(deps: {
   };
   readonly getActionHandler: () => ((action: AppActionId) => boolean) | null;
   readonly getTapInterceptor: () => ((event: ToolEvent) => boolean) | null;
+  readonly getToolEventInterceptor: () => ((event: ToolEvent) => boolean) | null;
   readonly getHoverObserver: () => ((event: ToolEvent) => void) | null;
   readonly deleteSelectedIdleNode: () => boolean;
 }): (intent: NormalizedIntent) => boolean {
@@ -118,6 +119,10 @@ export function createRuntimeDispatcher(deps: {
         return true;
       }
       if (deps.toolManager.getActiveTool() !== null) {
+        if (deps.getToolEventInterceptor()?.(intent.event)) {
+          deps.tracker.recordToolEvent(undefined);
+          return true;
+        }
         deps.sketchSelection.clear();
         deps.toolManager.handleInput(intent.event);
       } else {
@@ -170,16 +175,21 @@ export function createRuntimeDispatcher(deps: {
 export function createRuntimeHooks() {
   let actionHandler: ((action: AppActionId) => boolean) | null = null;
   let tapInterceptor: ((event: ToolEvent) => boolean) | null = null;
+  let toolEventInterceptor: ((event: ToolEvent) => boolean) | null = null;
   let hoverObserver: ((event: ToolEvent) => void) | null = null;
   return {
     getActionHandler: () => actionHandler,
     getTapInterceptor: () => tapInterceptor,
+    getToolEventInterceptor: () => toolEventInterceptor,
     getHoverObserver: () => hoverObserver,
     setActionHandler: (handler: typeof actionHandler) => {
       actionHandler = handler;
     },
     setTapInterceptor: (handler: typeof tapInterceptor) => {
       tapInterceptor = handler;
+    },
+    setToolEventInterceptor: (handler: typeof toolEventInterceptor) => {
+      toolEventInterceptor = handler;
     },
     setHoverObserver: (handler: typeof hoverObserver) => {
       hoverObserver = handler;

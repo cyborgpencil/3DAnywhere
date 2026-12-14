@@ -1,5 +1,10 @@
 import { useCallback } from 'react';
-import { setActiveComponentCommand, type ModeId, type NodeId } from '@3da/core';
+import {
+  setActiveComponentCommand,
+  setActiveSketchCommand,
+  type ModeId,
+  type NodeId,
+} from '@3da/core';
 import type { BottomTabItem, OpenMenuKind } from '@3da/ui';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import { loadModeModule } from './modes/registry';
@@ -7,6 +12,7 @@ import type { OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
 import { activatePartMode, activateSketchView } from './sketchControllerHelpers';
 import type { useStep2Controller } from './useStep2Controller';
+import { loadWorldView } from './world/worldViewLoader';
 
 export type ModeUi = {
   readonly pad: { readonly clearPad: () => void };
@@ -87,6 +93,35 @@ type ModeAndTabDeps = {
   readonly onEnterMode?: ((id: ModeId) => void) | undefined;
 };
 
+function prepareSketchEntry(
+  runtime: AppRuntime,
+  modelUi: ModelWorkspace,
+  ui: ModeUi,
+  clearAll: () => void,
+): void {
+  clearAll();
+  cancelActivePartTools(modelUi);
+  runtime.modeHost.cancelActive('sketch');
+  ui.setOpenMenu('none');
+  void loadModeModule('sketch');
+}
+
+function applyBottomTabSelection(
+  runtime: AppRuntime,
+  tab: BottomTabItem,
+  openSketchById: (id: NodeId) => void,
+  onSelectModePart: () => void,
+): void {
+  if (tab.kind === 'sketch') {
+    openSketchById(tab.id);
+    return;
+  }
+  if (tab.id !== runtime.store.getDocument().activeComponentId) {
+    runtime.store.applyTransient(setActiveComponentCommand(tab.id));
+  }
+  onSelectModePart();
+}
+
 /** Sketch / Part mode switches and the bottom-tab handler. */
 export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
   const { runtime, modelUi, step2, ui, cancelMove, onEnterMode } = deps;
@@ -116,11 +151,7 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
 
   const openSketchById = useCallback(
     (sketchId: NodeId) => {
-      clearAll();
-      cancelActivePartTools(modelUi);
-      runtime.modeHost.cancelActive('sketch');
-      ui.setOpenMenu('none');
-      void loadModeModule('sketch');
+      prepareSketchEntry(runtime, modelUi, ui, clearAll);
       activateSketchView(runtime, sketchId);
       modelUi.setAppMode('sketch');
     },
@@ -128,13 +159,22 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
   );
 
   const onSelectModeSketch = useCallback(() => {
-    clearAll();
-    cancelActivePartTools(modelUi);
-    runtime.modeHost.cancelActive('sketch');
-    ui.setOpenMenu('none');
-    void loadModeModule('sketch');
+    prepareSketchEntry(runtime, modelUi, ui, clearAll);
     modelUi.setAppMode('sketch');
   }, [clearAll, modelUi, runtime, ui]);
+
+  const startSketchAnywhereTool = useCallback(
+    (toolId: string) => {
+      prepareSketchEntry(runtime, modelUi, ui, clearAll);
+      void loadWorldView().catch(() => undefined);
+      if (runtime.store.getDocument().activeSketchId !== null) {
+        runtime.store.applyTransient(setActiveSketchCommand(null));
+      }
+      modelUi.setAppMode('sketch');
+      ui.handlers.requestLeaveOrSwitch(toolId);
+    },
+    [clearAll, modelUi, runtime, ui],
+  );
 
   const onSelectMode = useCallback(
     (id: ModeId) => {
@@ -153,14 +193,7 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
   }, [clearAll, modelUi, ui]);
   const onSelectBottomTab = useCallback(
     (tab: BottomTabItem) => {
-      if (tab.kind === 'sketch') {
-        openSketchById(tab.id);
-        return;
-      }
-      if (tab.id !== runtime.store.getDocument().activeComponentId) {
-        runtime.store.applyTransient(setActiveComponentCommand(tab.id));
-      }
-      onSelectModePart();
+      applyBottomTabSelection(runtime, tab, openSketchById, onSelectModePart);
     },
     [onSelectModePart, openSketchById, runtime],
   );
@@ -168,6 +201,7 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
     onSelectMode,
     onSelectModePart,
     onSelectModeSketch,
+    startSketchAnywhereTool,
     openSketchById,
     onSelectIdle,
     onSelectBottomTab,

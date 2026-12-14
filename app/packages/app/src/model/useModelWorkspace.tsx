@@ -203,7 +203,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'tool
     canHole: deps.canHole,
     hole,
     bridge,
-    filterVisible: s.doc.activeSketchId === null,
+    filterVisible: s.doc.activeSketchId === null && s.appMode !== 'sketch',
     moveGizmo,
     booleanSession,
     ...packExtrudeBindings(deps, sketchIsOpen),

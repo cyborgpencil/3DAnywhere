@@ -219,11 +219,13 @@ function selectLayerSolids(
   newSketchPick: SelectLayerOptions['newSketchPick'] | undefined,
 ) {
   if (newSketchPick) {
-    return v.baseMeshes.map((m) => ({
-      handleId: m.handleId,
-      featureId: m.featureId,
-      mesh: m.mesh,
-    }));
+    return v.solids
+      .filter((s) => !s.preview)
+      .map((m) => ({
+        handleId: m.handleId,
+        featureId: m.featureId,
+        mesh: m.mesh,
+      }));
   }
   return pickingModal ? v.committedSolids : v.solids;
 }

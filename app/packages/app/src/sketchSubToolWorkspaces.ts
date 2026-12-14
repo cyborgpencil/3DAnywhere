@@ -9,7 +9,13 @@ import {
 } from 'react';
 import type { ModeId, MotionProjectData, NodeId, ToolEvent } from '@3da/core';
 import { setGridShown } from '@3da/sketch';
-import type { ContextMenuAnchor, OpenMenuKind, SelectModifierOp, SelectToolKind } from '@3da/ui';
+import type {
+  ContextMenuAnchor,
+  OpenMenuKind,
+  RailFlyoutItem,
+  SelectModifierOp,
+  SelectToolKind,
+} from '@3da/ui';
 import type { SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { ParamAddonSession } from './paramAddon/useParamAddonSession';
 import type { useConstructSession } from './construct/useConstructSession';
@@ -272,6 +278,8 @@ export function useSketchOnFaceFor(
     camera: rt.camera,
     viewport: rt.viewport,
     uiMode,
+    activeToolId: rt.toolSnapshot.activeToolId,
+    toolSnapshot: rt.toolSnapshot,
     extrudeOpen:
       modelUi.extrudeOpen ||
       modelUi.revolveOpen ||
@@ -281,6 +289,7 @@ export function useSketchOnFaceFor(
     moveOpen: modelUi.moveGizmo.open || move.open,
     built: modelUi.lastRebuild ?? null,
     builtMeshes: modelUi.builtMeshes ?? [],
+    solids: modelUi.solids,
     selectedSolids: modelUi.selectedSolids,
     setSelectedSolids: (fn) => {
       modelUi.setSelectedSolids((prev) => [...fn(prev)]);
@@ -293,8 +302,14 @@ export function useSketchOnFaceFor(
 
 export function useControllerActionRefs() {
   const editSketchRef = useRef<(sketchId: NodeId) => void>(() => undefined);
+  const changePlaneOutlinerRef = useRef<(sketchId: NodeId) => void>(() => undefined);
   const extrudeShortcutRef = useRef<() => void>(() => undefined);
-  const sketchOnFaceShortcutRef = useRef<() => boolean>(() => false);
+  const sketchOnFaceShortcutRef = useRef<(opts?: { readonly silentIfNone?: boolean }) => boolean>(
+    () => false,
+  );
+  const startSketchAnywhereToolRef = useRef<(toolId: string) => void>(() => undefined);
+  const startChangePlaneRef = useRef<() => void>(() => undefined);
+  const ensureDefaultPlaneRef = useRef<() => void>(() => undefined);
   const changePlaneTapRef = useRef<(event: ToolEvent) => boolean>(() => false);
   const svgEnterWithRef = useRef<(fn: () => void) => void>(() => undefined);
   const svgExtrudeRef = useRef<() => void>(() => undefined);
@@ -306,8 +321,12 @@ export function useControllerActionRefs() {
   const globalRedoRef = useRef<() => void>(() => undefined);
   return {
     editSketchRef,
+    changePlaneOutlinerRef,
     extrudeShortcutRef,
     sketchOnFaceShortcutRef,
+    startSketchAnywhereToolRef,
+    startChangePlaneRef,
+    ensureDefaultPlaneRef,
     changePlaneTapRef,
     svgEnterWithRef,
     svgExtrudeRef,
@@ -316,6 +335,43 @@ export function useControllerActionRefs() {
     globalUndoRef,
     globalRedoRef,
   };
+}
+
+function buildPartSketchItems(
+  activeToolId: string | null,
+  onStartSketchAnywhereTool: ((toolId: string) => void) | undefined,
+): readonly RailFlyoutItem[] | undefined {
+  if (!onStartSketchAnywhereTool) return undefined;
+  const item = (
+    id: string,
+    label: string,
+    icon: RailFlyoutItem['icon'],
+    testId: string,
+    shortcut?: string,
+  ): RailFlyoutItem => ({
+    id,
+    label,
+    icon,
+    shortcut,
+    testId,
+    active: activeToolId === id,
+    tooltip: shortcut
+      ? `${label} (${shortcut}) — sketch on any surface`
+      : `${label} — sketch on any surface`,
+    onChoose: () => {
+      onStartSketchAnywhereTool(id);
+    },
+  });
+  return [
+    item('sketch.line', 'Line', 'line', 'part-sketch-line', 'L'),
+    item('sketch.rect', 'Rectangle', 'rect', 'part-sketch-rect', 'R'),
+    item('sketch.circle', 'Circle', 'circle', 'part-sketch-circle', 'C'),
+    item('sketch.arc', 'Arc', 'arc', 'part-sketch-arc', 'A'),
+    item('sketch.node', 'Node', 'node', 'part-sketch-node', 'N'),
+    item('sketch.polygon', 'Polygon', 'polygon', 'part-sketch-polygon'),
+    item('sketch.ellipse', 'Ellipse', 'ellipse', 'part-sketch-ellipse'),
+    item('sketch.spline', 'Spline', 'spline', 'part-sketch-spline', 'S'),
+  ];
 }
 
 export function buildControllerExtraFlags(deps: {
@@ -345,7 +401,10 @@ export function buildControllerExtraFlags(deps: {
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
   readonly cam: { readonly active: boolean };
   readonly meshMode?: { readonly active: boolean } | undefined;
-  readonly modeHandlers: { readonly onSelectModeSketch: () => void };
+  readonly modeHandlers: {
+    readonly onSelectModeSketch: () => void;
+    readonly startSketchAnywhereTool?: ((toolId: string) => void) | undefined;
+  };
 }) {
   const { rt, ui, ws, sketchOnFace, cam, meshMode } = deps;
   return {
@@ -374,6 +433,10 @@ export function buildControllerExtraFlags(deps: {
     ),
     solidToolsChrome: ws.solidTools.panelChrome,
     solidToolsOpen: ws.solidTools.open,
+    partSketchItems: buildPartSketchItems(
+      rt.toolSnapshot.activeToolId,
+      deps.modeHandlers.startSketchAnywhereTool,
+    ),
     partMoreItems: [
       ...ws.solidTools.partMoreItems,
       ...(ws.paramAddon.partMoreItem ? [ws.paramAddon.partMoreItem] : []),

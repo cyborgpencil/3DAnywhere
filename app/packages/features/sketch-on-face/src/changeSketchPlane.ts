@@ -22,6 +22,7 @@ import {
   type WorldBoundarySegment,
 } from './outline';
 import { buildCanonicalFaceOutline2D, matchReferenceEntitiesInPlace } from './outlineReferences';
+import type { OrientedPlaneFrame } from './planeMath';
 import { planProjectionSync, type ProjectBody } from './projectEdges';
 import { resolveFacePlaneStatus, wouldSketchPlaneChangeCreateCycle } from './resolve';
 import { applySyncToTrialSketch, hasNonReferenceConstraints } from './syncReferences';
@@ -33,6 +34,10 @@ export type SketchPlaneChangeTarget =
       readonly kind: 'face';
       readonly evaluation: Extract<SelectedFaceEvaluation, { readonly ok: true }>;
       readonly worldSegments?: readonly WorldBoundarySegment[] | undefined;
+    }
+  | {
+      readonly kind: 'view-plane';
+      readonly frame: OrientedPlaneFrame;
     };
 
 export type ChangeSketchPlanePlan =
@@ -121,34 +126,46 @@ type ResolvedTargetPlane =
       readonly message: string;
     };
 
-function resolveTargetPlaneAndOutline(
+function resolveViewPlaneTarget(
   doc: ProjectDocument,
-  sketch: SketchNode,
-  target: SketchPlaneChangeTarget,
-  built: BuiltFaceResults | null,
-  solids: readonly ProjectBody[],
+  frame: OrientedPlaneFrame,
   nextId: IdGenerator,
 ): ResolvedTargetPlane {
-  if (target.kind === 'face') {
-    const cycle = wouldSketchPlaneChangeCreateCycle(doc, sketch.id, target.evaluation.featureId);
-    if (cycle.cycle) {
-      return {
-        ok: false,
-        reason: 'cycle',
-        message: `Cannot move ${sketch.name} onto ${target.evaluation.label}: ${cycle.featureName} depends on ${sketch.name}.`,
-      };
-    }
-    const targetPlaneId = nextId();
-    return {
-      ok: true,
-      targetPlaneId,
-      targetPlaneFrame: target.evaluation.plane,
-      label: target.evaluation.label,
-      newPlaneNode: buildTargetFacePlaneNode(doc, target.evaluation, targetPlaneId),
-      worldSegs: target.worldSegments ?? [],
-    };
-  }
-  const plane = doc.nodes[target.planeId];
+  const targetPlaneId = nextId();
+  const count =
+    Object.values(doc.nodes).filter((n) => n.kind === 'plane' && n.source.kind === 'camera')
+      .length + 1;
+  const label = `View plane ${String(count)}`;
+  const newPlaneNode: PlaneNode = {
+    id: targetPlaneId,
+    kind: 'plane',
+    name: label,
+    parentId: doc.activeComponentId,
+    visible: false,
+    locked: false,
+    originMm: frame.origin,
+    normal: frame.normal,
+    xAxis: frame.xAxis,
+    source: { kind: 'camera' },
+  };
+  return {
+    ok: true,
+    targetPlaneId,
+    targetPlaneFrame: { originMm: frame.origin, normal: frame.normal, xAxis: frame.xAxis },
+    label,
+    newPlaneNode,
+    worldSegs: [],
+  };
+}
+
+function resolveExistingPlaneTarget(
+  doc: ProjectDocument,
+  sketch: SketchNode,
+  planeId: NodeId,
+  built: BuiltFaceResults | null,
+  solids: readonly ProjectBody[],
+): ResolvedTargetPlane {
+  const plane = doc.nodes[planeId];
   if (plane?.kind !== 'plane') {
     return { ok: false, reason: 'invalid', message: 'Selected target plane does not exist.' };
   }
@@ -182,6 +199,39 @@ function resolveTargetPlaneAndOutline(
     newPlaneNode: null,
     worldSegs,
   };
+}
+
+function resolveTargetPlaneAndOutline(
+  doc: ProjectDocument,
+  sketch: SketchNode,
+  target: SketchPlaneChangeTarget,
+  built: BuiltFaceResults | null,
+  solids: readonly ProjectBody[],
+  nextId: IdGenerator,
+): ResolvedTargetPlane {
+  if (target.kind === 'face') {
+    const cycle = wouldSketchPlaneChangeCreateCycle(doc, sketch.id, target.evaluation.featureId);
+    if (cycle.cycle) {
+      return {
+        ok: false,
+        reason: 'cycle',
+        message: `Cannot move ${sketch.name} onto ${target.evaluation.label}: ${cycle.featureName} depends on ${sketch.name}.`,
+      };
+    }
+    const targetPlaneId = nextId();
+    return {
+      ok: true,
+      targetPlaneId,
+      targetPlaneFrame: target.evaluation.plane,
+      label: target.evaluation.label,
+      newPlaneNode: buildTargetFacePlaneNode(doc, target.evaluation, targetPlaneId),
+      worldSegs: target.worldSegments ?? [],
+    };
+  }
+  if (target.kind === 'view-plane') {
+    return resolveViewPlaneTarget(doc, target.frame, nextId);
+  }
+  return resolveExistingPlaneTarget(doc, sketch, target.planeId, built, solids);
 }
 
 /**

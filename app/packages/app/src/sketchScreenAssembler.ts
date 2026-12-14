@@ -98,6 +98,7 @@ export type AssembleSketchScreenDeps = {
   readonly selectionFilters?: SelectionFilterState | undefined;
   readonly extrudeOpen: boolean;
   readonly sketchOnFaceContext?: CanvasContextActions['sketchOnFace'] | undefined;
+  readonly onStartChangePlane?: (() => void) | undefined;
   readonly selectOtherContext?: CanvasContextActions['selectOther'] | undefined;
   readonly sketchLayers?: SketchLayersSectionProps | undefined;
 };
@@ -171,6 +172,12 @@ function canvasContextBindings(
         toggleDesktopSnap(deps.runtime);
       },
       sketchOnFace: deps.sketchOnFaceContext,
+      changePlane:
+        deps.uiMode === 'sketch' && deps.rt.doc.activeSketchId !== null && deps.onStartChangePlane
+          ? {
+              onChangePlane: deps.onStartChangePlane,
+            }
+          : undefined,
       selectOther: deps.selectOtherContext,
       breakLink: buildBreakLinkAction(desktop),
       editSketch:

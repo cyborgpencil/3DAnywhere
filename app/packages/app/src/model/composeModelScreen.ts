@@ -399,6 +399,7 @@ function mergeComposedModelProps(
     onRetryKernel: modelUi.onRetryKernel,
     hint,
     partActions: builtActions.partActions,
+    partSketchItems: extra?.partSketchItems,
     partMoreItems: extra?.partMoreItems,
     booleanAction: builtActions.booleanAction,
     moveUi: buildMoveUiProp(modelUi, move, chrome.editingMovePad, pad, setOpenMenu, split, pattern),

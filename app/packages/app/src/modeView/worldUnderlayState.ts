@@ -25,6 +25,7 @@ type UnderlayDeps = {
   readonly constructPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly newSketchPlanePreviews?: ReturnType<typeof buildMovedPlanePreviews> | undefined;
+  readonly autoPlanePreview?: WorldPlanePreview | null | undefined;
   readonly constructVisuals?:
     | {
         readonly planes: readonly WorldPlanePreview[];
@@ -63,6 +64,7 @@ function mergeLayerItems(deps: UnderlayDeps, scene: UnderlayScene) {
     mergedPreviewPlanes: [
       ...(scene.previewPlanes ?? []),
       ...(deps.newSketchPlanePreviews ?? []),
+      ...(deps.autoPlanePreview ? [deps.autoPlanePreview] : []),
       ...(deps.constructVisuals?.planes ?? []),
       ...(deps.constructPreviewPlanes ?? []),
       ...(deps.splitPreviewPlanes ?? []),
@@ -92,33 +94,33 @@ export function resolveWorldUnderlayState(deps: UnderlayDeps, scene: UnderlaySce
     Boolean(deps.changePlaneOpen) ||
     deps.newSketchOpen ||
     Boolean(deps.constructOpen) ||
-    (activeSolids?.length ?? 0) > 0;
+    (activeSolids?.length ?? 0) > 0 ||
+    extraLines.length > 0 ||
+    extraPolylines.length > 0 ||
+    extraPoints.length > 0 ||
+    mergedPreviewPlanes.length > 0;
   const hideSelectionInSketch =
     deps.uiMode === 'sketch' && !deps.changePlaneOpen && !deps.newSketchOpen;
   return {
     activeSolids,
     worldVisible,
     lines: sketchFaceOnBackdrop
-      ? []
+      ? extraLines
       : extraLines.length > 0
         ? [...scene.model.lines, ...extraLines]
         : scene.model.lines,
     polylines: sketchFaceOnBackdrop
-      ? []
+      ? extraPolylines
       : extraPolylines.length > 0
         ? [...scene.model.polylines, ...extraPolylines]
         : scene.model.polylines,
     points: sketchFaceOnBackdrop
-      ? []
+      ? extraPoints
       : extraPoints.length > 0
         ? [...scene.model.points, ...extraPoints]
         : scene.model.points,
     images: sketchFaceOnBackdrop ? [] : scene.worldImages,
-    previewPlanes: sketchFaceOnBackdrop
-      ? undefined
-      : mergedPreviewPlanes.length > 0
-        ? mergedPreviewPlanes
-        : undefined,
+    previewPlanes: mergedPreviewPlanes.length > 0 ? mergedPreviewPlanes : undefined,
     selectedSolids: hideSelectionInSketch ? [] : deps.selectedSolids,
     moveGizmo: sketchFaceOnBackdrop ? null : deps.moveGizmo,
     hoveredSolids: hideSelectionInSketch ? [] : deps.hoveredSolids,

@@ -34,7 +34,70 @@ import {
   useSyncSketchSelectOptions,
   useUiOverlayState,
 } from './sketchSubToolWorkspaces';
+import type { useControllerActionRefs } from './sketchSubToolWorkspaces';
 import { useRuntimeActionHooks } from './useSketchNumberPad';
+
+export function bindSketchControllerRefs(
+  refs: ReturnType<typeof useControllerActionRefs>,
+  sketchOnFace: ReturnType<typeof useSketchOnFaceFor>,
+  modes: ReturnType<typeof useCamAndMaterialsController>,
+  ui: {
+    readonly setOpenMenu: (
+      menu: Parameters<ReturnType<typeof useUiOverlayState>['setOpenMenu']>[0],
+    ) => void;
+  },
+): void {
+  refs.svgEnterWithRef.current = (fn) => {
+    if (modes.svgMode.active) fn();
+    else void modes.svgMode.enter(fn);
+  };
+  refs.svgExtrudeRef.current = modes.svgMode.openSvgExtrude;
+  refs.editSketchRef.current = modes.modeHandlers.openSketchById;
+  refs.startSketchAnywhereToolRef.current = modes.modeHandlers.startSketchAnywhereTool;
+  refs.changePlaneOutlinerRef.current = (sketchId) => {
+    modes.modeHandlers.openSketchById(sketchId);
+    ui.setOpenMenu('change-plane');
+  };
+  refs.animateBoxRef.current = modes.motionMode.startBoxPreview;
+  refs.sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
+  refs.ensureDefaultPlaneRef.current = sketchOnFace.ensureDefaultPlaneForTypedApply;
+  refs.startChangePlaneRef.current = sketchOnFace.onStartChangePlane;
+  refs.changePlaneTapRef.current = sketchOnFace.onTap;
+}
+
+export function buildControllerRefCallbacks(refs: ReturnType<typeof useControllerActionRefs>) {
+  return {
+    onExtrudeShortcut: () => {
+      refs.extrudeShortcutRef.current();
+    },
+    onSketchOnFace: (opts?: { readonly silentIfNone?: boolean }) =>
+      refs.sketchOnFaceShortcutRef.current(opts),
+    onStartSketchAnywhereTool: (toolId: string) => {
+      refs.startSketchAnywhereToolRef.current(toolId);
+    },
+    onStartChangePlane: () => {
+      refs.startChangePlaneRef.current();
+    },
+    ensureDefaultPlaneForTypedApply: () => {
+      refs.ensureDefaultPlaneRef.current();
+    },
+    onChangePlaneTap: (e: Parameters<typeof refs.changePlaneTapRef.current>[0]) =>
+      refs.changePlaneTapRef.current(e),
+    onEnterSvgModeWith: (fn: () => void) => {
+      refs.svgEnterWithRef.current(fn);
+    },
+    onOpenSvgExtrude: () => {
+      refs.svgExtrudeRef.current();
+    },
+    onDeleteSelectedFeature: () => refs.deleteSelectedFeatureRef.current(),
+    onUndoOverride: () => {
+      refs.globalUndoRef.current();
+    },
+    onRedoOverride: () => {
+      refs.globalRedoRef.current();
+    },
+  };
+}
 
 export type UiOverlayWiringDeps = {
   readonly runtime: AppRuntime;
@@ -59,7 +122,10 @@ export type UiOverlayWiringDeps = {
   readonly clearToast: () => void;
   readonly onExportProject: (() => void) | undefined;
   readonly onExtrudeShortcut: () => void;
-  readonly onSketchOnFace: () => boolean;
+  readonly onSketchOnFace: (opts?: { readonly silentIfNone?: boolean }) => boolean;
+  readonly onStartSketchAnywhereTool?: ((toolId: string) => void) | undefined;
+  readonly onStartChangePlane?: (() => void) | undefined;
+  readonly ensureDefaultPlaneForTypedApply?: (() => void) | undefined;
   readonly onChangePlaneTap: (event: ToolEvent) => boolean;
   readonly onOpenSvgExtrude?: (() => void) | undefined;
   readonly onEnterSvgModeWith?: ((fn: () => void) => void) | undefined;
@@ -111,6 +177,7 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
     showToast: deps.showToast,
     clearToast: deps.clearToast,
     uiState,
+    ensureDefaultPlaneForTypedApply: deps.ensureDefaultPlaneForTypedApply,
     onUndoOverride: deps.onUndoOverride,
     onRedoOverride: deps.onRedoOverride,
   });

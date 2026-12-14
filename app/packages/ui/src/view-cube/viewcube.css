@@ -360,6 +360,25 @@
   border-color: #2ec4c6;
 }
 
+@media (max-width: 999px) {
+  .sketch-plane-strip,
+  .sketch-plane-error,
+  .sketch-anywhere-strip {
+    left: 86px;
+    transform: none;
+    max-width: 282px;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .sketch-anywhere-strip {
+    top: auto;
+    bottom: calc(var(--bottom-clear, 62px) + 8px);
+    left: 130px;
+    max-width: 238px;
+  }
+}
+
 @media (pointer: coarse) {
   .vc-seg__btn {
     position: relative;

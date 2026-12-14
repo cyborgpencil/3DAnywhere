@@ -3,6 +3,7 @@ import { createSketchCommand, findBasePlaneId, setActiveSketchCommand } from '@3
 import type { OpenMenuKind } from '@3da/ui';
 import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
 import type { AppRuntime } from './runtime';
+import { AUTO_PLANE_DRAW_TOOL_IDS } from './sketch-on-face/useAutoSketchPlane';
 import type { SketchToolHandlers } from './sketchControllerHelpers';
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
@@ -19,12 +20,16 @@ function commitSketchToolApply(
   pad: ReturnType<typeof useNumberPadControls>,
   showToast: (text: string, tone?: 'success' | 'warn') => void,
   setPopupCollapsed: (v: boolean) => void,
+  ensureDefaultPlane?: () => void,
 ): void {
   pad.flushPad();
   const snap = runtime.toolManager.getSnapshot();
   if (snap.preview?.overConstraint) {
     showToast('Conflict · change value or Cancel', 'warn');
     return;
+  }
+  if (runtime.store.getDocument().activeSketchId === null) {
+    ensureDefaultPlane?.();
   }
   if (!runtime.toolManager.apply()) return;
   setPopupCollapsed(false);
@@ -43,7 +48,9 @@ function commitSketchToolApply(
 }
 
 function ensureActiveSketchForSketchTool(runtime: AppRuntime, targetId: string | null): void {
-  if (!targetId?.startsWith('sketch.')) return;
+  if (!targetId) return;
+  if (AUTO_PLANE_DRAW_TOOL_IDS.has(targetId)) return;
+  if (!targetId.startsWith('sketch.')) return;
   const doc = runtime.store.getDocument();
   if (doc.activeSketchId !== null) return;
   const comp = doc.nodes[doc.activeComponentId];
@@ -74,69 +81,65 @@ type SketchToolHandlersDeps = {
   readonly setPendingLeave: (p: PendingLeave) => void;
   readonly onUndoOverride?: (() => void) | undefined;
   readonly onRedoOverride?: (() => void) | undefined;
+  readonly ensureDefaultPlaneForTypedApply?: (() => void) | undefined;
 };
 
-export function useSketchToolHandlers(deps: SketchToolHandlersDeps): SketchToolHandlers {
+function runLeaveOrSwitch(deps: SketchToolHandlersDeps, nextToolId: string | null): void {
   const {
     runtime,
     pad,
     step2,
     cancelMove,
     cancelHatch,
-    showToast,
     clearToast,
     setOpenMenu,
     setPopupCollapsed,
     setPendingLeave,
-    onUndoOverride,
-    onRedoOverride,
   } = deps;
+  clearToast?.();
+  pad.clearPad();
+  cancelMove();
+  cancelHatch?.();
+  step2.cancelEditDimension();
+  step2.clearSelection();
+  runtime.idleNodeController.dismissPendingBlockedFix();
+  setOpenMenu('none');
+  setPopupCollapsed(false);
+  const targetId = runtime.toolManager.getActiveTool()?.id === nextToolId ? null : nextToolId;
+  if (targetId !== null) {
+    runtime.idleNodeController.clearSelection();
+    if (runtime.toolManager.getActiveTool() === null) {
+      ensureActiveSketchForSketchTool(runtime, targetId);
+    }
+  }
+  const res =
+    targetId === null ? runtime.toolManager.deactivate() : runtime.toolManager.activate(targetId);
+  if (res.status === 'needs-apply-or-discard') {
+    setPendingLeave(
+      targetId === null ? { kind: 'deactivate' } : { kind: 'activate', toolId: targetId },
+    );
+  }
+}
+
+export function useSketchToolHandlers(deps: SketchToolHandlersDeps): SketchToolHandlers {
+  const { runtime, pad, showToast, setPopupCollapsed, onUndoOverride, onRedoOverride } = deps;
 
   const requestLeaveOrSwitch = useCallback(
     (nextToolId: string | null) => {
-      clearToast?.();
-      pad.clearPad();
-      cancelMove();
-      cancelHatch?.();
-      step2.cancelEditDimension();
-      step2.clearSelection();
-      runtime.idleNodeController.dismissPendingBlockedFix();
-      setOpenMenu('none');
-      setPopupCollapsed(false);
-      const targetId = runtime.toolManager.getActiveTool()?.id === nextToolId ? null : nextToolId;
-      if (targetId !== null) {
-        runtime.idleNodeController.clearSelection();
-        if (runtime.toolManager.getActiveTool() === null) {
-          ensureActiveSketchForSketchTool(runtime, targetId);
-        }
-      }
-      const res =
-        targetId === null
-          ? runtime.toolManager.deactivate()
-          : runtime.toolManager.activate(targetId);
-      if (res.status === 'needs-apply-or-discard') {
-        setPendingLeave(
-          targetId === null ? { kind: 'deactivate' } : { kind: 'activate', toolId: targetId },
-        );
-        return;
-      }
+      runLeaveOrSwitch(deps, nextToolId);
     },
-    [
-      cancelHatch,
-      cancelMove,
-      clearToast,
-      pad,
-      runtime,
-      setOpenMenu,
-      setPendingLeave,
-      setPopupCollapsed,
-      step2,
-    ],
+    [deps],
   );
 
   const handleApply = useCallback(() => {
-    commitSketchToolApply(runtime, pad, showToast, setPopupCollapsed);
-  }, [pad, runtime, setPopupCollapsed, showToast]);
+    commitSketchToolApply(
+      runtime,
+      pad,
+      showToast,
+      setPopupCollapsed,
+      deps.ensureDefaultPlaneForTypedApply,
+    );
+  }, [deps.ensureDefaultPlaneForTypedApply, pad, runtime, setPopupCollapsed, showToast]);
 
   const handleCancel = useCallback(() => {
     pad.clearPad();

@@ -7,7 +7,7 @@ import type {
   ToolEvent,
 } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
-import type { ModelSelectionRef, WorldPlanePreview } from '@3da/render';
+import type { ModelSelectionRef, WorldPlanePreview, WorldSolidMesh } from '@3da/render';
 import type { OpenMenuKind } from '@3da/ui';
 import {
   buildCameraViewPlaneFrame,
@@ -149,6 +149,7 @@ type NewSketchPickerDeps = {
   readonly setOpenMenu: (menu: OpenMenuKind) => void;
   readonly built: RebuildResult | null;
   readonly builtMeshes: readonly BodyMeshView[];
+  readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly setSelectedSolids: (
     updater: (prev: readonly ModelSelectionRef[]) => readonly ModelSelectionRef[],
   ) => void;
@@ -160,11 +161,15 @@ function pickFaceForNewSketch(
   mod: WorldViewModule,
   point: { readonly x: number; readonly y: number },
 ): boolean {
+  const pickSolids =
+    deps.solids && deps.solids.length > 0
+      ? deps.solids.filter((s) => !s.preview)
+      : deps.builtMeshes;
   const hit = mod.pickWorldSolid({
     camera: deps.camera,
     viewport: deps.viewport,
     pointerPx: point,
-    solids: deps.builtMeshes,
+    solids: pickSolids,
     filters: filtersForMode('face'),
   });
   if (hit?.kind !== 'face') return false;
@@ -172,14 +177,14 @@ function pickFaceForNewSketch(
   const evalRes = evaluateSelectedFaceForSketch({
     doc: deps.doc,
     built: deps.built,
-    solids: deps.builtMeshes,
+    solids: pickSolids,
     selectedSolids: [hit],
   });
   if (!evalRes.ok) {
     deps.showToast(evalRes.reason, 'warn');
     return true;
   }
-  const found = findFaceIdForPlane(deps.builtMeshes, evalRes.featureId, evalRes.plane);
+  const found = findFaceIdForPlane(pickSolids, evalRes.featureId, evalRes.plane);
   const worldSegs = found ? extractFaceBoundarySegments(found.solid, found.faceId) : undefined;
   createSketchOnFace(deps.runtime, evalRes, worldSegs);
   deps.setOpenMenu('none');

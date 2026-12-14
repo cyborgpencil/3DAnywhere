@@ -67,6 +67,11 @@ export type CanvasContextActions = {
         readonly onEditSketch: () => void;
       }
     | undefined;
+  readonly changePlane?:
+    | {
+        readonly onChangePlane: () => void;
+      }
+    | undefined;
 };
 
 function ContextMenuButton({
@@ -122,7 +127,12 @@ function estimateCoarseMenuSize(props: CanvasContextMenuProps): {
       other;
     return { width: 196, height: rows * 44 + 10 };
   }
-  const rows = 3 + (props.contextActions ? 3 : 0) + (props.hasActiveTool ? 1 : 0) + other;
+  const rows =
+    3 +
+    (props.contextActions ? 3 : 0) +
+    (props.contextActions?.changePlane ? 1 : 0) +
+    (props.hasActiveTool ? 1 : 0) +
+    other;
   const seps = 1 + (props.hasActiveTool ? 1 : 0) + other;
   return { width: 196, height: rows * 44 + seps * 7 + 10 };
 }
@@ -138,6 +148,7 @@ function useCoarseMenuSize(
   const hasSketchOnFace = Boolean(props.contextActions?.sketchOnFace);
   const hasBreakLink = Boolean(props.contextActions?.breakLink);
   const hasSelectOther = Boolean(props.contextActions?.selectOther);
+  const hasChangePlane = Boolean(props.contextActions?.changePlane);
   useLayoutEffect(() => {
     if (!props.coarse || !menuRef.current) return;
     const width = menuRef.current.offsetWidth;
@@ -155,6 +166,7 @@ function useCoarseMenuSize(
     hasSketchOnFace,
     hasBreakLink,
     hasSelectOther,
+    hasChangePlane,
   ]);
   return measured ?? estimateCoarseMenuSize(props);
 }
@@ -182,7 +194,8 @@ export function CanvasContextMenu(props: CanvasContextMenuProps): ReactElement {
     };
   }, [props]);
 
-  const extra = props.contextActions?.selectOther ? 36 : 0;
+  const extra =
+    (props.contextActions?.selectOther ? 36 : 0) + (props.contextActions?.changePlane ? 36 : 0);
   const selectionExtra =
     (props.contextActions?.sketchOnFace ? 36 : 0) + (props.contextActions?.breakLink ? 36 : 0);
   const selectionHeight = 280 + selectionExtra + extra;
@@ -327,6 +340,18 @@ function CanvasContextItems(
           hideShortcuts={props.hideShortcuts}
           onClose={props.onClose}
         />
+      ) : null}
+      {actions?.changePlane ? (
+        <>
+          <ContextMenuButton
+            testId="canvas-ctx-change-plane"
+            label="Change sketch plane…"
+            hideShortcut={props.hideShortcuts}
+            onClose={props.onClose}
+            onSelect={actions.changePlane.onChangePlane}
+          />
+          <hr className="cmenu__sep" />
+        </>
       ) : null}
       <ContextMenuButton
         testId="canvas-ctx-undo"

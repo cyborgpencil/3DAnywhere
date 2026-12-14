@@ -22,6 +22,7 @@ export type PartEmptyAndSettingsOptions = {
   readonly constructChrome?: ReactNode;
   readonly solidToolsChrome?: ReactNode;
   readonly solidToolsOpen?: boolean | undefined;
+  readonly partSketchItems?: readonly RailFlyoutItem[] | undefined;
   readonly partMoreItems?: readonly RailFlyoutItem[] | undefined;
   readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
   readonly paintRadiusPx?: number | undefined;

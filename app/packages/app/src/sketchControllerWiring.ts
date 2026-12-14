@@ -213,7 +213,9 @@ export function faceRailArgs(sketchOnFace: ReturnType<typeof useSketchOnFace>) {
     newSketchPlanePreviews: sketchOnFace.newSketchPlanePreviews,
     onChangeSketchBasePlane: sketchOnFace.onChangeSketchBasePlane,
     onChangeSketchOnFace: sketchOnFace.onChangeSketchOnFace,
+    onChangeSketchViewPlane: sketchOnFace.onChangeSketchViewPlane,
     onChangeSketchPlane: sketchOnFace.onChangeSketchPlane,
+    autoPlanePreview: sketchOnFace.autoPlanePreview,
   };
 }
 
@@ -226,15 +228,9 @@ export type CommandSearchContext = {
 };
 
 const SKETCH_ONLY_COMMANDS = new Set([
-  'tool.line',
-  'tool.rect',
-  'tool.circle',
-  'tool.arc',
-  'tool.polygon',
-  'tool.ellipse',
-  'tool.spline',
   'tool.dimension',
   'sketch.construct',
+  'sketch.changePlane',
   'tool.project',
   'tool.offset',
   'tool.trim',
@@ -434,6 +430,7 @@ export function useUiBridgesAndBackNav(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly clearToast?: (() => void) | undefined;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
+  readonly ensureDefaultPlaneForTypedApply?: (() => void) | undefined;
   readonly onUndoOverride?: (() => void) | undefined;
   readonly onRedoOverride?: (() => void) | undefined;
 }) {
@@ -462,15 +459,13 @@ export function useUiBridgesAndBackNav(deps: {
   useEffect(() => {
     deps.modelUi.bindMoveFieldOpener(pad.openField);
   }, [deps.modelUi, pad]);
-  useMoveChromeSync(
+  const syncActive =
     deps.move.open ||
-      deps.split.open ||
-      Boolean(deps.pattern?.open) ||
-      deps.artwork.anyOpen ||
-      deps.projectImages.anyOpen,
-    deps.uiState.setOpenMenu,
-    pad.clearPad,
-  );
+    deps.split.open ||
+    Boolean(deps.pattern?.open) ||
+    deps.artwork.anyOpen ||
+    deps.projectImages.anyOpen;
+  useMoveChromeSync(syncActive, deps.uiState.setOpenMenu, pad.clearPad);
   useClearToastOnPopupOpen(
     pad.padState,
     deps.uiState.openMenu,
@@ -486,6 +481,7 @@ export function useUiBridgesAndBackNav(deps: {
     cancelHatch: deps.artwork.cancelAll,
     showToast: deps.showToast,
     clearToast: deps.clearToast,
+    ensureDefaultPlaneForTypedApply: deps.ensureDefaultPlaneForTypedApply,
     onUndoOverride: deps.onUndoOverride,
     onRedoOverride: deps.onRedoOverride,
     ...deps.uiState,

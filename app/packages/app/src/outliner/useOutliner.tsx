@@ -54,6 +54,7 @@ export type OutlinerActionsExtra = {
   readonly onEditConstructNode?: ((nodeId: NodeId) => void) | undefined;
   readonly onSelectNodeOverride?: ((nodeId: NodeId) => boolean) | undefined;
   readonly onSketchPick?: ((sketchId: NodeId) => boolean) | undefined;
+  readonly onChangeSketchPlane?: ((sketchId: NodeId) => void) | undefined;
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
 };
 
@@ -391,6 +392,7 @@ function renderOutlinerPanel(args: {
       onViewportSelectRow={extra?.onViewportSelectRow}
       onClearViewportSelection={sync.handleClearViewportSelection}
       onEditSketch={onEditSketch}
+      onChangeSketchPlane={extra?.onChangeSketchPlane}
       onOpenAddPlane={extra?.onOpenAddPlane}
       onOpenAddAxis={extra?.onOpenAddAxis}
       onOpenAddPoint={extra?.onOpenAddPoint}

@@ -35,6 +35,7 @@ const CORE_COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.combineRegions', label: 'Combine regions' },
 
   { id: 'sketch.newOnFace', label: 'New sketch on face', shortcut: 'S' },
+  { id: 'sketch.changePlane', label: 'Change sketch plane' },
   { id: 'tool.measure', label: 'Measure', shortcut: 'M' },
   { id: 'sketch.construct', label: 'Toggle construction', shortcut: 'K' },
   { id: 'tool.addPlane', label: 'Add plane' },

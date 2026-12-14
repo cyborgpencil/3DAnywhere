@@ -9,10 +9,11 @@ import {
   type ToolEvent,
 } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
-import type { ModelSelectionRef } from '@3da/render';
+import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { OpenMenuKind, PlaneChoiceOption, SelectedFaceOption } from '@3da/ui';
 import { describeBlockedMove } from '../../../features/close-gap/src/index';
 import {
+  buildCameraViewPlaneFrame,
   extractFaceBoundarySegments,
   findFaceIdForPlane,
   planChangeSketchPlane,
@@ -36,6 +37,7 @@ export type ChangeSketchPlaneDeps = {
   readonly setOpenMenu: (menu: OpenMenuKind) => void;
   readonly built: RebuildResult | null;
   readonly builtMeshes: readonly BodyMeshView[];
+  readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedFaceEval: SelectedFaceEvaluation;
   readonly setSelectedSolids: (
     updater: (prev: readonly ModelSelectionRef[]) => readonly ModelSelectionRef[],
@@ -167,7 +169,10 @@ function useChangePlaneSelectedFace(
 function pickChangePlaneTap(
   event: ToolEvent,
   changePlaneOpen: boolean,
-  deps: Pick<ChangeSketchPlaneDeps, 'camera' | 'viewport' | 'builtMeshes' | 'setSelectedSolids'>,
+  deps: Pick<
+    ChangeSketchPlaneDeps,
+    'camera' | 'viewport' | 'builtMeshes' | 'solids' | 'setSelectedSolids'
+  >,
 ): boolean {
   if (!changePlaneOpen || event.kind !== 'tap') return false;
   const world = getLoadedWorldView();
@@ -175,11 +180,15 @@ function pickChangePlaneTap(
     void loadWorldView().catch(() => undefined);
     return true;
   }
+  const pickSolids =
+    deps.solids && deps.solids.length > 0
+      ? deps.solids.filter((s) => !s.preview)
+      : deps.builtMeshes;
   const hit = world.pickWorldSolid({
     camera: deps.camera,
     viewport: deps.viewport,
     pointerPx: event.position,
-    solids: deps.builtMeshes,
+    solids: pickSolids,
     filters: filtersForMode('face'),
   });
   deps.setSelectedSolids(() => (hit?.kind === 'face' ? [hit] : []));
@@ -201,22 +210,61 @@ function triggerFacePlaneChange(
   return applyChange({ kind: 'face', evaluation: selectedFaceEval, worldSegments });
 }
 
+function resolveListedPlanes(
+  doc: ProjectDocument,
+  changePlaneOpen: boolean,
+  openMenu: OpenMenuKind,
+) {
+  if (changePlaneOpen) return listExistingPlanesForSketch(doc, doc.activeSketchId);
+  return openMenu === 'new-sketch' ? listNewSketchPlanes(doc) : [];
+}
+
+function applyViewPlaneChange(
+  camera: CameraState,
+  applyChange: (target: SketchPlaneChangeTarget) => boolean,
+): void {
+  const base = buildCameraViewPlaneFrame(camera);
+  applyChange({ kind: 'view-plane', frame: { ...base, origin: camera.target } });
+}
+
+function handleChangePlaneTapEvent(
+  event: ToolEvent,
+  changePlaneOpen: boolean,
+  deps: ChangeSketchPlaneDeps,
+): boolean {
+  return pickChangePlaneTap(event, changePlaneOpen, {
+    camera: deps.camera,
+    viewport: deps.viewport,
+    builtMeshes: deps.builtMeshes,
+    solids: deps.solids,
+    setSelectedSolids: deps.setSelectedSolids,
+  });
+}
+
 /** Coordinates SP2 `Change…` plane re-pick for face-based sketches (single undo batch). */
 export function useChangeSketchPlane(deps: ChangeSketchPlaneDeps) {
-  const { doc, camera, viewport, uiMode, openMenu, setOpenMenu, builtMeshes } = deps;
-  const { setSelectedSolids, showToast, selectedFaceEval } = deps;
+  const {
+    doc,
+    camera,
+    uiMode,
+    openMenu,
+    setOpenMenu,
+    builtMeshes,
+    setSelectedSolids,
+    showToast,
+    selectedFaceEval,
+  } = deps;
   const { blockedHint, setBlockedHint, showTransientBlockedHint } =
     useTransientBlockedHint(openMenu);
-
   const changePlaneOpen = uiMode === 'sketch' && openMenu === 'change-plane';
 
   const onStartChangePlane = useCallback(() => {
-    if (uiMode !== 'sketch' || doc.activeSketchId === null) return;
+    if (deps.runtime.store.getDocument().activeSketchId === null) return;
     void loadWorldView().catch(() => undefined);
     setBlockedHint(null);
     setSelectedSolids(() => []);
     setOpenMenu('change-plane');
-  }, [doc.activeSketchId, setBlockedHint, setOpenMenu, setSelectedSolids, uiMode]);
+  }, [deps.runtime, setBlockedHint, setOpenMenu, setSelectedSolids]);
 
   const applyChange = useCallback(
     (target: SketchPlaneChangeTarget): boolean =>
@@ -251,29 +299,22 @@ export function useChangeSketchPlane(deps: ChangeSketchPlaneDeps) {
     [applyChange],
   );
 
+  const onChangeSketchViewPlane = useCallback(() => {
+    applyViewPlaneChange(camera, applyChange);
+  }, [applyChange, camera]);
+
   const onTap = useCallback(
-    (event: ToolEvent): boolean =>
-      pickChangePlaneTap(event, changePlaneOpen, {
-        camera,
-        viewport,
-        builtMeshes,
-        setSelectedSolids,
-      }),
-    [builtMeshes, camera, changePlaneOpen, setSelectedSolids, viewport],
+    (event: ToolEvent): boolean => handleChangePlaneTapEvent(event, changePlaneOpen, deps),
+    [changePlaneOpen, deps],
   );
 
   const selectedFaceOption = useChangePlaneSelectedFace(doc, changePlaneOpen, selectedFaceEval);
   const existingPlanes = useMemo(
-    () =>
-      changePlaneOpen
-        ? listExistingPlanesForSketch(doc, doc.activeSketchId)
-        : openMenu === 'new-sketch'
-          ? listNewSketchPlanes(doc)
-          : [],
+    () => resolveListedPlanes(doc, changePlaneOpen, openMenu),
     [changePlaneOpen, doc, openMenu],
   );
   const changePlaneHint = changePlaneOpen
-    ? (blockedHint ?? 'Change plane \u00b7 pick a face or choose a plane')
+    ? (blockedHint ?? 'Change plane · pick a face or choose a plane')
     : blockedHint;
 
   return {
@@ -283,6 +324,7 @@ export function useChangeSketchPlane(deps: ChangeSketchPlaneDeps) {
     onChangeSketchBasePlane,
     onChangeSketchOnFace,
     onChangeSketchPlane,
+    onChangeSketchViewPlane,
     onTap,
     changePlaneHint,
   };

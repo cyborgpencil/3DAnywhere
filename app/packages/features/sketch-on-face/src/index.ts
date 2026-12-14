@@ -25,9 +25,16 @@ export {
 } from './outline';
 export {
   buildCreateSketchOnFaceCommands,
+  buildCreateSketchOnFreePlaneCommands,
   buildCreateSketchOnViewPlaneCommands,
   type CreatedFaceSketch,
 } from './createSketchOnFace';
+export {
+  framesCoplanar,
+  resolveAutoSketchPlaneTarget,
+  type AutoSketchPlaneTarget,
+  type ExistingPickablePlane,
+} from './autoSketchPlane';
 export {
   planChangeSketchPlane,
   type ChangeSketchPlanePlan,

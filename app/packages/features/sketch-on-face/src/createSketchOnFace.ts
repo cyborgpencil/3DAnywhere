@@ -63,7 +63,7 @@ export function buildCreateSketchOnFaceCommands(
   };
 }
 
-/** Builds a camera-facing View plane (`source.kind = 'camera'`) at `(0,0,0)` + active SketchNode. */
+/** Builds a camera-facing View plane (`source.kind = 'camera'`) + active SketchNode. */
 export function buildCreateSketchOnViewPlaneCommands(
   doc: ProjectDocument,
   frame: OrientedPlaneFrame,
@@ -85,6 +85,38 @@ export function buildCreateSketchOnViewPlaneCommands(
     normal: frame.normal,
     xAxis: frame.xAxis,
     source: { kind: 'camera' },
+  };
+  return {
+    planeId,
+    sketchId,
+    planeNode,
+    commands: [
+      addNodeCommand(planeNode),
+      createSketchCommand({ id: sketchId, planeId, activate: true }),
+    ],
+  };
+}
+
+/** Builds a free tangent/planar face plane (`source.kind = 'free'`) + active SketchNode. */
+export function buildCreateSketchOnFreePlaneCommands(
+  doc: ProjectDocument,
+  frame: OrientedPlaneFrame,
+  label: string,
+  nextId: IdGenerator,
+): CreatedFaceSketch {
+  const planeId = nextId();
+  const sketchId = nextId();
+  const planeNode: PlaneNode = {
+    id: planeId,
+    kind: 'plane',
+    name: label,
+    parentId: doc.activeComponentId,
+    visible: false,
+    locked: false,
+    originMm: frame.origin,
+    normal: frame.normal,
+    xAxis: frame.xAxis,
+    source: { kind: 'free' },
   };
   return {
     planeId,

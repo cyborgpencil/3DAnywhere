@@ -13,6 +13,7 @@ import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
 import { SPLINE_TOOL_ID } from '../../features/sketch/src/spline/manifest';
 import { handleSvgOrMachineAction } from './svgMode/svgModeKeyboard';
 import { ACTION_TO_TOOL_ID, type AppRuntime } from './runtime';
+import { AUTO_PLANE_DRAW_TOOL_IDS } from './sketch-on-face/useAutoSketchPlane';
 import type { ArtworkToolActionId } from './machine/artworkSessions';
 import {
   applyClusterZoom,
@@ -26,7 +27,7 @@ import {
 } from './sketchViewCubeHandlers';
 import { canShrinkOnEmptyTap, isSessionReadyToApply } from './sketchViewModel';
 import { type PendingLeave } from './useSketchNumberPad';
-import { handlePartToolAction } from './sketchRuntimePartActions';
+import { anyPartModalOpen, handlePartToolAction } from './sketchRuntimePartActions';
 
 type RuntimeActionHookDeps = {
   readonly runtime: AppRuntime;
@@ -143,7 +144,9 @@ type RuntimeActionHookDeps = {
   readonly onCloseMachineExport?: (() => void) | undefined;
   readonly onMeasure: () => void;
   readonly onConstruct: () => void;
-  readonly onSketchOnFace?: (() => boolean) | undefined;
+  readonly onSketchOnFace?: ((opts?: { readonly silentIfNone?: boolean }) => boolean) | undefined;
+  readonly onStartSketchAnywhereTool?: ((toolId: string) => void) | undefined;
+  readonly onStartChangePlane?: (() => void) | undefined;
   readonly constructOpen?: boolean | undefined;
   readonly cancelConstruct?: (() => boolean) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
@@ -356,39 +359,38 @@ function handleSessionKeyboardAction(deps: RuntimeActionHookDeps, action: AppAct
   return false;
 }
 
+function dispatchMappedSketchTool(deps: RuntimeActionHookDeps, toolId: string): boolean {
+  deps.dismissBlockedMoveFix?.();
+  deps.cancelEditDimension();
+  deps.clearConstraintSelection();
+  deps.requestLeaveOrSwitch(toolId);
+  return true;
+}
+
 function handleToolAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean | null {
-  if (
-    action === 'sketch.newOnFace' &&
-    deps.hasActiveSketch &&
-    !deps.extrudeOpen &&
-    !deps.revolveOpen &&
-    !deps.booleanOpen &&
-    !deps.holeOpen &&
-    !deps.bridgeOpen &&
-    !deps.splitOpen &&
-    !deps.patternOpen &&
-    !deps.filletOpen &&
-    !deps.moveOpen
-  ) {
-    deps.dismissBlockedMoveFix?.();
-    deps.cancelEditDimension();
-    deps.clearConstraintSelection();
-    deps.requestLeaveOrSwitch(SPLINE_TOOL_ID);
+  if (action === 'sketch.changePlane') {
+    if (!deps.hasActiveSketch) return false;
+    deps.onStartChangePlane?.();
+    return true;
+  }
+  if (action === 'sketch.newOnFace' && !anyPartModalOpen(deps)) {
+    if (deps.hasActiveSketch) return dispatchMappedSketchTool(deps, SPLINE_TOOL_ID);
+    if (deps.onSketchOnFace?.({ silentIfNone: true })) return true;
+    deps.onStartSketchAnywhereTool?.(SPLINE_TOOL_ID);
     return true;
   }
   const mapped = ACTION_TO_TOOL_ID[action];
   if (mapped) {
-    if (!deps.hasActiveSketch) return false;
-    deps.dismissBlockedMoveFix?.();
-    deps.cancelEditDimension();
-    deps.clearConstraintSelection();
-    deps.requestLeaveOrSwitch(mapped);
-    return true;
+    if (!deps.hasActiveSketch) {
+      if (AUTO_PLANE_DRAW_TOOL_IDS.has(mapped) && !anyPartModalOpen(deps)) {
+        deps.onStartSketchAnywhereTool?.(mapped);
+        return true;
+      }
+      return false;
+    }
+    return dispatchMappedSketchTool(deps, mapped);
   }
-  if (handlePartToolAction(deps, action)) {
-    return true;
-  }
-  return null;
+  return handlePartToolAction(deps, action) ? true : null;
 }
 
 function handleRuntimeKeyboardAction(deps: RuntimeActionHookDeps, action: AppActionId): boolean {

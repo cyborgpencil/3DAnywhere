@@ -56,6 +56,30 @@ function runTap(
   return true;
 }
 
+export function anyPartModalOpen(deps: {
+  readonly extrudeOpen: boolean;
+  readonly revolveOpen?: boolean | undefined;
+  readonly booleanOpen?: boolean | undefined;
+  readonly holeOpen?: boolean | undefined;
+  readonly bridgeOpen?: boolean | undefined;
+  readonly splitOpen?: boolean | undefined;
+  readonly patternOpen?: boolean | undefined;
+  readonly filletOpen?: boolean | undefined;
+  readonly moveOpen?: boolean | undefined;
+}): boolean {
+  return Boolean(
+    deps.extrudeOpen ||
+    deps.revolveOpen ||
+    deps.booleanOpen ||
+    deps.holeOpen ||
+    deps.bridgeOpen ||
+    deps.splitOpen ||
+    deps.patternOpen ||
+    deps.filletOpen ||
+    deps.moveOpen,
+  );
+}
+
 export function handlePartToolAction(deps: PartToolActionDeps, action: AppActionId): boolean {
   const dismiss = deps.dismissBlockedMoveFix;
   if (action === 'sketch.newOnFace') {

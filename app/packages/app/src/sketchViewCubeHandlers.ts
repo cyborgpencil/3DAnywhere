@@ -15,6 +15,7 @@ import {
   type InputModifiers,
   type NodeId,
   type ProjectDocument,
+  type Vec3Mm,
 } from '@3da/core';
 import {
   applyFaceTapLock,
@@ -42,7 +43,9 @@ import {
 import {
   buildCameraViewPlaneFrame,
   buildCreateSketchOnFaceCommands,
+  buildCreateSketchOnFreePlaneCommands,
   buildCreateSketchOnViewPlaneCommands,
+  type OrientedPlaneFrame,
   type SelectedFaceEvaluation,
   type WorldBoundarySegment,
 } from '../../features/sketch-on-face/src/index';
@@ -109,8 +112,16 @@ export function finishActiveSketch(runtime: AppRuntime): void {
   setCam(runtime, defaultIsoCamera(runtime.store.getCamera()));
 }
 
+export type CreateSketchOptions = {
+  readonly lookAt?: boolean | undefined;
+};
+
 /** Creates a new sketch on one of the six base planes (the three opposite sides are made on first use). */
-export function createSketchOnBasePlane(runtime: AppRuntime, plane: SketchBasePlaneChoice): void {
+export function createSketchOnBasePlane(
+  runtime: AppRuntime,
+  plane: SketchBasePlaneChoice,
+  options?: CreateSketchOptions,
+): void {
   const doc = runtime.store.getDocument();
   const id = runtime.nextId();
   if (isOppositeBasePlane(plane)) {
@@ -131,24 +142,29 @@ export function createSketchOnBasePlane(runtime: AppRuntime, plane: SketchBasePl
     runtime.store.dispatch(createSketchCommand({ id, planeId }));
   }
   runtime.setLockedFace(null);
-  lookAtActiveSketch(runtime);
+  if (options?.lookAt !== false) lookAtActiveSketch(runtime);
 }
 
-/** Creates a sketch directly on an existing `PlaneNode` (`plane-03-in-outliner-and-sketch`) and looks at it. */
-export function createSketchOnPlaneNode(runtime: AppRuntime, planeId: NodeId): void {
+/** Creates a sketch directly on an existing `PlaneNode` (`plane-03-in-outliner-and-sketch`) and optionally looks at it. */
+export function createSketchOnPlaneNode(
+  runtime: AppRuntime,
+  planeId: NodeId,
+  options?: CreateSketchOptions,
+): void {
   const plane = runtime.store.getDocument().nodes[planeId];
   if (plane?.kind !== 'plane') return;
   const id = runtime.nextId();
   runtime.store.dispatch(createSketchCommand({ id, planeId }));
   runtime.setLockedFace(null);
-  lookAtActiveSketch(runtime);
+  if (options?.lookAt !== false) lookAtActiveSketch(runtime);
 }
 
-/** Creates a sketch attached to a resolved planar solid face and looks at it. */
+/** Creates a sketch attached to a resolved planar solid face and optionally looks at it. */
 export function createSketchOnFace(
   runtime: AppRuntime,
   evaluation: Extract<SelectedFaceEvaluation, { readonly ok: true }>,
   worldSegments?: readonly WorldBoundarySegment[],
+  options?: CreateSketchOptions,
 ): void {
   const created = buildCreateSketchOnFaceCommands(
     runtime.store.getDocument(),
@@ -158,17 +174,35 @@ export function createSketchOnFace(
   );
   runtime.store.dispatchBatch('Create sketch on face', [...created.commands]);
   runtime.setLockedFace(null);
-  lookAtActiveSketch(runtime);
+  if (options?.lookAt !== false) lookAtActiveSketch(runtime);
 }
 
-/** Creates an origin-centered translucent View plane facing the active camera (`source.kind = 'camera'`). */
-export function createSketchOnViewPlane(runtime: AppRuntime): void {
+/** Creates a translucent View plane facing the active camera (`source.kind = 'camera'`). */
+export function createSketchOnViewPlane(
+  runtime: AppRuntime,
+  options?: CreateSketchOptions & { readonly origin?: Vec3Mm | undefined },
+): void {
   const doc = runtime.store.getDocument();
-  const frame = buildCameraViewPlaneFrame(runtime.store.getCamera());
+  const baseFrame = buildCameraViewPlaneFrame(runtime.store.getCamera());
+  const frame = options?.origin ? { ...baseFrame, origin: options.origin } : baseFrame;
   const created = buildCreateSketchOnViewPlaneCommands(doc, frame, runtime.nextId);
   runtime.store.dispatchBatch('Create sketch on view plane', [...created.commands]);
   runtime.setLockedFace(null);
-  lookAtActiveSketch(runtime);
+  if (options?.lookAt !== false) lookAtActiveSketch(runtime);
+}
+
+/** Creates a sketch on a free tangent/planar face plane (`source.kind = 'free'`). */
+export function createSketchOnFreePlane(
+  runtime: AppRuntime,
+  frame: OrientedPlaneFrame,
+  label: string,
+  options?: CreateSketchOptions,
+): void {
+  const doc = runtime.store.getDocument();
+  const created = buildCreateSketchOnFreePlaneCommands(doc, frame, label, runtime.nextId);
+  runtime.store.dispatchBatch(`Create sketch on ${label}`, [...created.commands]);
+  runtime.setLockedFace(null);
+  if (options?.lookAt !== false) lookAtActiveSketch(runtime);
 }
 
 /** Edge or corner snap: keep projection, clear the face lock, animate to the named view. */

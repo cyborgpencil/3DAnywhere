@@ -144,6 +144,7 @@ export type SketchScreenProps = Omit<
   readonly showSketchDimensions: boolean;
   readonly leftTools: readonly RailToolItem[];
   readonly partActions?: readonly LeftRailPartAction[] | undefined;
+  readonly partSketchItems?: readonly RailFlyoutItem[] | undefined;
   readonly partMoreItems?: readonly RailFlyoutItem[] | undefined;
   readonly meshActions?: readonly LeftRailPartAction[] | undefined;
   readonly modeActions?: readonly LeftRailPartAction[] | undefined;

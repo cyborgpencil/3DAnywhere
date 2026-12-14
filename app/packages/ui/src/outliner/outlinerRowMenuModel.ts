@@ -158,6 +158,35 @@ function buildSyntheticComboMenuActions(
   ];
 }
 
+function buildSketchRowActions(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): readonly OutlinerMenuAction[] {
+  if (row.kind !== 'sketch') return [];
+  const actions: OutlinerMenuAction[] = [];
+  if (panel.onEditSketch) {
+    actions.push({
+      key: 'edit-sketch',
+      label: 'Edit sketch',
+      testId: `outliner-edit-sketch-${row.id}`,
+      run: () => {
+        panel.onEditSketch?.(row.id);
+      },
+    });
+  }
+  if (panel.onChangeSketchPlane) {
+    actions.push({
+      key: 'change-sketch-plane',
+      label: 'Change sketch plane…',
+      testId: `outliner-change-plane-${row.id}`,
+      run: () => {
+        panel.onChangeSketchPlane?.(row.id);
+      },
+    });
+  }
+  return actions;
+}
+
 /** Builds all Outliner row context-menu actions in display order. */
 export function buildRowMenuActions(
   row: OutlinerRow,
@@ -190,18 +219,7 @@ export function buildRowMenuActions(
     visibilityAction,
     ...(canLock ? [lockAction] : []),
     ...buildComponentMenuActions(row, panel),
-    ...(row.kind === 'sketch' && panel.onEditSketch
-      ? [
-          {
-            key: 'edit-sketch',
-            label: 'Edit sketch',
-            testId: `outliner-edit-sketch-${row.id}`,
-            run: () => {
-              panel.onEditSketch?.(row.id);
-            },
-          },
-        ]
-      : []),
+    ...buildSketchRowActions(row, panel),
     ...(row.canEditConstruct && panel.onEditConstructNode
       ? [
           {

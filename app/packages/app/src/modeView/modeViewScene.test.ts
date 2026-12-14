@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import {
+  addSketchEntityCommand,
+  createDocument,
+  createSketchCommand,
+  findBasePlaneId,
+  setActiveSketchCommand,
+} from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
-import { applyModeViewToSolids, modeViewFor } from './modeViewScene';
+import { applyModeViewToSolids, ghostSketchLinework, modeViewFor } from './modeViewScene';
 
 function solid(handleId: string, bodyId: string | undefined, preview = false): WorldSolidMesh {
   return {
@@ -53,5 +60,47 @@ describe('modeViewScene', () => {
     const stale = { mode: 'part', shown: new Set(['x']) } as const;
     expect(modeViewFor(stale, 'sketch').shown.size).toBe(0);
     expect(modeViewFor(stale, 'part')).toBe(stale);
+  });
+
+  it('keeps other visible sketches as ghost linework in Sketch mode', () => {
+    let doc = createDocument({ name: 'GhostSketchVis' });
+    const xyId = findBasePlaneId(doc, 'XY');
+    expect(xyId).toBeDefined();
+    if (!xyId) return;
+    const firstSketchId = 'sketch-1';
+    doc = createSketchCommand({ id: firstSketchId, planeId: xyId }).apply(doc).nextDoc;
+    doc = addSketchEntityCommand(firstSketchId, {
+      id: 'p-1',
+      kind: 'point',
+      xMm: 0,
+      yMm: 0,
+      construction: false,
+    }).apply(doc).nextDoc;
+    doc = addSketchEntityCommand(firstSketchId, {
+      id: 'p-2',
+      kind: 'point',
+      xMm: 10,
+      yMm: 0,
+      construction: false,
+    }).apply(doc).nextDoc;
+    doc = addSketchEntityCommand(firstSketchId, {
+      id: 'l-1',
+      kind: 'line',
+      startPointId: 'p-1',
+      endPointId: 'p-2',
+      construction: false,
+    }).apply(doc).nextDoc;
+    doc = setActiveSketchCommand(null).apply(doc).nextDoc;
+    // In Sketch mode with no active sketch, all shown sketches remain visible as ghost linework.
+    const linework = ghostSketchLinework(doc, { mode: 'sketch', shown: new Set() });
+    expect(linework).not.toBeNull();
+    expect(linework?.lines.length).toBeGreaterThan(0);
+
+    // Same when another sketch is active (other sketches stay visible as ghost lines).
+    const secondSketchId = 'sketch-2';
+    doc = createSketchCommand({ id: secondSketchId, planeId: xyId }).apply(doc).nextDoc;
+    const secondLinework = ghostSketchLinework(doc, { mode: 'sketch', shown: new Set() });
+    expect(secondLinework).not.toBeNull();
+    expect(secondLinework?.lines.length).toBeGreaterThan(0);
   });
 });

@@ -172,7 +172,9 @@ export function collectHistoryTaggedFaces(
 ): TaggedFaceRecord[] {
   if (!built) return [];
   const reportByFeature = new Map(built.featureReports.map((r) => [r.featureId, r]));
-  const comp = doc.nodes[doc.activeComponentId];
+  const ownerComp =
+    targetFeatureId != null ? findFeatureInDocument(doc, targetFeatureId)?.component : undefined;
+  const comp = ownerComp ?? doc.nodes[doc.activeComponentId];
   if (comp?.kind !== 'component') return [];
   const active = activeTimelineSlice(comp.features, comp.rollback);
   const targetIdx =

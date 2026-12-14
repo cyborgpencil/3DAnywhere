@@ -213,6 +213,8 @@ function auxOverlayCommandProps(input: OverlayActionInput, desktop: DesktopEditC
     },
     onConstruct: aux.startConstruct,
     onSketchOnFace: input.onSketchOnFace,
+    onStartSketchAnywhereTool: input.onStartSketchAnywhereTool,
+    onStartChangePlane: input.onStartChangePlane,
     onDesktopAction: (action: Parameters<typeof runDesktopAction>[1]) =>
       runDesktopAction(desktop, action),
     onAuxTap: (event: ToolEvent) =>
@@ -300,8 +302,11 @@ type OverlayActionInput = {
   readonly onExportProject: (() => void) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly onExtrudeShortcut: () => void;
-  readonly onSketchOnFace: () => boolean;
+  readonly onSketchOnFace: (opts?: { readonly silentIfNone?: boolean }) => boolean;
+  readonly onStartSketchAnywhereTool?: ((toolId: string) => void) | undefined;
+  readonly onStartChangePlane?: (() => void) | undefined;
   readonly onChangePlaneTap?: ((event: ToolEvent) => boolean) | undefined;
+  readonly uiMode?: 'sketch' | 'part' | undefined;
   readonly uiState: ReturnType<typeof useUiOverlayState>;
   readonly pad: ReturnType<typeof useNumberPadControls>;
   readonly step2: ReturnType<typeof useStep2Controller>;
@@ -415,7 +420,14 @@ export function overlayActionArgs(input: OverlayActionInput) {
     hidePadOnly: pad.hidePadOnly,
     clearConstraintSelection: step2.clearSelection,
     deleteSelectedConstraint: step2.onDeleteSelectedConstraint,
-    ...overlayCommandHandlers({ ...input, isPartMode: rt.doc.activeSketchId === null }, desktop),
+    ...overlayCommandHandlers(
+      {
+        ...input,
+        isPartMode:
+          input.uiMode !== undefined ? input.uiMode === 'part' : rt.doc.activeSketchId === null,
+      },
+      desktop,
+    ),
     ...handlers,
   };
 }

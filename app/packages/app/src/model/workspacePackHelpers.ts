@@ -242,7 +242,8 @@ export function packModelSelectionProps(
   committedSolids: readonly WorldSolidMesh[],
 ) {
   return {
-    selectEnabled: s.doc.activeSketchId === null && s.kernelStatus === 'ready',
+    selectEnabled:
+      s.doc.activeSketchId === null && s.appMode !== 'sketch' && s.kernelStatus === 'ready',
     multi: s.multi,
     camera: s.camera,
     viewport: s.viewport,

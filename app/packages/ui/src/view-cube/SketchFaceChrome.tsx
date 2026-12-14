@@ -25,9 +25,33 @@ export type SketchFaceChromeProps = {
   readonly errorMessage: string | null;
   readonly referenceChip?: ReferenceChipState | null | undefined;
   readonly updatedChip?: UpdatedChipState | null | undefined;
+  readonly autoMode?: boolean | undefined;
+  readonly autoPlaneLabel?: string | null | undefined;
+  readonly onPickPlane?: (() => void) | undefined;
   readonly onLookAtPlane: () => void;
   readonly onChangePlane?: (() => void) | undefined;
 };
+
+function renderAutoPlaneBar(props: SketchFaceChromeProps): ReactElement {
+  return (
+    <div className="sketch-plane-strip sketch-anywhere-strip" data-testid="sketch-anywhere-strip">
+      <span className="sketch-plane-strip__label">
+        Sketch plane · <strong>{props.autoPlaneLabel ?? 'Auto (tap any face or plane)'}</strong>
+      </span>
+      <span className="btn-tip-slot" data-tooltip="Pick or change sketch plane">
+        <button
+          type="button"
+          className="sketch-plane-strip__btn"
+          disabled={!props.onPickPlane}
+          data-testid="sketch-anywhere-pick-plane"
+          onClick={props.onPickPlane}
+        >
+          Pick plane…
+        </button>
+      </span>
+    </div>
+  );
+}
 
 function renderSketchPlaneBar(props: SketchFaceChromeProps): ReactElement {
   if (props.errorMessage !== null) {
@@ -78,6 +102,9 @@ function renderSketchPlaneBar(props: SketchFaceChromeProps): ReactElement {
 
 /** Renders the dashed reference outline, reference chip, and Sketch plane strip for face-based sketches. */
 export function SketchFaceChrome(props: SketchFaceChromeProps): ReactElement | null {
+  if (props.autoMode) {
+    return renderAutoPlaneBar(props);
+  }
   if (props.sourceLabel === null && props.errorMessage === null && !props.referenceChip) {
     return null;
   }

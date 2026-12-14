@@ -55,7 +55,12 @@ import { useArraySession, withArrayScreenProps } from './array/useArraySession';
 import { buildRailToolGroups } from './sketchViewModel';
 import { useGlobalUndoCoordinator } from './globalUndoCoordinator';
 import { useStep2Controller } from './useStep2Controller';
-import { finalizeControllerScreen, useUiOverlayWiring } from './useSketchAppControllerHelpers';
+import {
+  bindSketchControllerRefs,
+  buildControllerRefCallbacks,
+  finalizeControllerScreen,
+  useUiOverlayWiring,
+} from './useSketchAppControllerHelpers';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
 
 type WsWithSolids = ReturnType<typeof useControllerWorkspaces> & {
@@ -114,6 +119,7 @@ function assembleBaseScreenForController(
     ...deps.modeHandlers,
     ...desktopAssembleFields(modelUi, deps.showToast),
     sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
+    onStartChangePlane: deps.sketchOnFace.onStartChangePlane,
     selectOtherContext: deps.selectOther.contextOption,
     sketchLayers: buildSketchLayersProps(runtime, rt),
   });
@@ -189,7 +195,7 @@ function composeScreenModelProps(
   return composeModelScreenProps(
     {
       ...assembled,
-      hint: sketchOnFace.changePlaneHint ?? assembled.hint,
+      hint: sketchOnFace.changePlaneHint ?? sketchOnFace.autoPlaneHint ?? assembled.hint,
       commandSearch: commandSearchFor(ui, {
         desktop: rt.viewport.width >= 1000,
         hasSketch: rt.doc.activeSketchId !== null,
@@ -283,6 +289,7 @@ export function useControllerWorkspaces(
   clearToast: ReturnType<typeof useToastNotifier>['clearToast'],
   onEditSketch: (sketchId: NodeId) => void,
   onStartBoxPreview?: (motion: MotionProjectData, title: string) => Promise<void> | void,
+  onChangeSketchPlane?: (sketchId: NodeId) => void,
 ) {
   const step2 = useStep2Controller({
     runtime,
@@ -313,7 +320,7 @@ export function useControllerWorkspaces(
       modelUi.booleanSession.pickBody(id);
     },
     onEditSketch,
-    outlinerWorkspaceCallbacks(runtime, rt, modelUi, construct, showToast),
+    outlinerWorkspaceCallbacks(runtime, rt, modelUi, construct, showToast, onChangeSketchPlane),
   );
   const cancelMoveRef = useRef<() => boolean>(() => false);
   const { split, pattern, uiMode } = useSplitAndPatternFor(
@@ -379,8 +386,6 @@ function useWiredControllerModes(
     ui,
     showToast,
   );
-  refs.sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
-  refs.changePlaneTapRef.current = sketchOnFace.onTap;
   const modes = useCamAndMaterialsController({
     runtime,
     doc: rt.doc,
@@ -390,13 +395,7 @@ function useWiredControllerModes(
     ui,
     showToast,
   });
-  refs.svgEnterWithRef.current = (fn) => {
-    if (modes.svgMode.active) fn();
-    else void modes.svgMode.enter(fn);
-  };
-  refs.svgExtrudeRef.current = modes.svgMode.openSvgExtrude;
-  refs.editSketchRef.current = modes.modeHandlers.openSketchById;
-  refs.animateBoxRef.current = modes.motionMode.startBoxPreview;
+  bindSketchControllerRefs(refs, sketchOnFace, modes, ui);
   const globalUndo = useGlobalUndoCoordinator({
     runtime,
     ui,
@@ -412,17 +411,6 @@ function useWiredControllerModes(
   refs.globalUndoRef.current = globalUndo.performGlobalUndo;
   refs.globalRedoRef.current = globalUndo.performGlobalRedo;
   return { sketchOnFace, ...modes };
-}
-
-function undoOverrideArgs(refs: ReturnType<typeof useControllerActionRefs>) {
-  return {
-    onUndoOverride: () => {
-      refs.globalUndoRef.current();
-    },
-    onRedoOverride: () => {
-      refs.globalRedoRef.current();
-    },
-  };
 }
 
 export function useSketchAppController(
@@ -449,6 +437,9 @@ export function useSketchAppController(
         refs.editSketchRef.current(id);
       },
       (motion, title) => refs.animateBoxRef.current(motion, title),
+      (sketchId) => {
+        refs.changePlaneOutlinerRef.current(sketchId);
+      },
     ),
     showToast,
   );
@@ -462,19 +453,7 @@ export function useSketchAppController(
     showToast,
     clearToast,
     onExportProject: ws.files.fileMenu.onExportProject,
-    onExtrudeShortcut: () => {
-      refs.extrudeShortcutRef.current();
-    },
-    onSketchOnFace: () => refs.sketchOnFaceShortcutRef.current(),
-    onChangePlaneTap: (e) => refs.changePlaneTapRef.current(e),
-    onEnterSvgModeWith: (fn) => {
-      refs.svgEnterWithRef.current(fn);
-    },
-    onOpenSvgExtrude: () => {
-      refs.svgExtrudeRef.current();
-    },
-    onDeleteSelectedFeature: () => refs.deleteSelectedFeatureRef.current(),
-    ...undoOverrideArgs(refs),
+    ...buildControllerRefCallbacks(refs),
   });
   const { sketchOnFace, cam, materials, meshMode, svgMode, scanMode, motionMode, modeHandlers } =
     useWiredControllerModes(runtime, rt, ws, ui, refs, showToast);

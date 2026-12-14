@@ -154,6 +154,7 @@ export type AppRuntime = {
   readonly setActionHandler: (handler: ((action: AppActionId) => boolean) | null) => void;
   readonly runAction: (action: AppActionId) => boolean;
   readonly setTapInterceptor: (handler: ((event: ToolEvent) => boolean) | null) => void;
+  readonly setToolEventInterceptor: (handler: ((event: ToolEvent) => boolean) | null) => void;
   /** Sees idle (no tool) hover and hover-end events after the sketch handlers: lights ghosts in 3D. */
   readonly setHoverObserver: (handler: ((event: ToolEvent) => void) | null) => void;
   readonly deleteSelectedIdleNode: () => boolean;
@@ -492,6 +493,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     setActionHandler: hooks.setActionHandler,
     runAction: hooks.runAction,
     setTapInterceptor: hooks.setTapInterceptor,
+    setToolEventInterceptor: hooks.setToolEventInterceptor,
     setHoverObserver: hooks.setHoverObserver,
     deleteSelectedIdleNode: deleteIdle,
     dispatchIntent,

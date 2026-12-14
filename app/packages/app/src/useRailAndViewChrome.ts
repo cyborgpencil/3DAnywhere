@@ -80,9 +80,11 @@ export type RailAndViewChromeDeps = {
   readonly onCreateSketchOnViewPlane?: (() => void) | undefined;
   readonly onHoverViewPlane?: ((hovered: boolean) => void) | undefined;
   readonly newSketchPlanePreviews?: ReturnType<typeof buildMovedPlanePreviews> | undefined;
+  readonly autoPlanePreview?: WorldPlanePreview | null | undefined;
   readonly onChangeSketchBasePlane?: ((plane: 'XY' | 'XZ' | 'YZ') => void) | undefined;
   readonly onChangeSketchOnFace?: (() => void) | undefined;
   readonly onChangeSketchPlane?: ((planeId: NodeId) => void) | undefined;
+  readonly onChangeSketchViewPlane?: (() => void) | undefined;
   readonly onCreateSketchOnPlaneNode?: ((planeId: NodeId) => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly constructOpen?: boolean | undefined;
@@ -176,10 +178,12 @@ function useSketchChromeForRail(
     onCreateSketchOnViewPlane: deps.onCreateSketchOnViewPlane,
     onHoverViewPlane: deps.onHoverViewPlane,
     newSketchPlanePreviews: deps.newSketchPlanePreviews,
+    autoPlanePreview: deps.autoPlanePreview,
     onCreateSketchOnFace: deps.onCreateSketchOnFace,
     onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
     onChangeSketchOnFace: deps.onChangeSketchOnFace,
     onChangeSketchPlane: deps.onChangeSketchPlane,
+    onChangeSketchViewPlane: deps.onChangeSketchViewPlane,
     onCreateSketchOnPlaneNode: deps.onCreateSketchOnPlaneNode,
     onOpenAddPlane: deps.onOpenAddPlane,
     constructOpen: deps.constructOpen,
@@ -205,7 +209,7 @@ function useSketchChromeForRail(
 export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewChromeResult {
   const { rt } = deps;
   const viewMode =
-    deps.uiMode === 'sketch'
+    deps.uiMode === 'sketch' && rt.doc.activeSketchId !== null
       ? viewModeFromCamera(rt.camera, getActivePlaneFrame(rt.doc).normal)
       : '3d-view';
   const live = useChromeLiveState(deps.runtime);
