@@ -4,6 +4,7 @@ import {
   updateCamOperationCommand,
   type CamStockSetup,
 } from '@3da/core';
+import { isComputeJobCancelledError, type ComputeWorkerLike } from '@3da/compute';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type {
@@ -123,6 +124,34 @@ export async function runCam3dReliefOrZLevelJob(args: {
   return { computed, gcode, tool };
 }
 
+export function canAttemptCamSimGpuWorker(
+  scope: { readonly Worker?: unknown; readonly OffscreenCanvas?: unknown } = globalThis,
+): boolean {
+  return (
+    isFeatureEnabled('camSimWorker') &&
+    typeof scope.Worker !== 'undefined' &&
+    typeof scope.OffscreenCanvas === 'function'
+  );
+}
+
+async function runCustomCamWorkerJob<TOut>(
+  runtime: AppRuntime,
+  kind: string,
+  factory: () => ComputeWorkerLike,
+  key: string,
+  input: unknown,
+): Promise<TOut> {
+  if (!runtime.compute.hasWorker(kind)) {
+    runtime.compute.registerWorker(kind, factory);
+  }
+  return runtime.compute.submit<unknown, TOut>({
+    kind,
+    key,
+    lane: 'job',
+    input,
+  }).promise;
+}
+
 /** Runs heightfield stock simulation (optionally directly over exported `.nc` G-code). */
 export async function runStockSimJob(args: {
   readonly mod: CamFeatureModule;
@@ -152,11 +181,28 @@ export async function runStockSimJob(args: {
     fixturePreset: data.setups?.[0]?.fixturePreset,
     gcodeText: args.gcodeText,
   };
-  return runCamWorkerJob<StockSimulationResult>(
+  const keySuffix = String(Math.round(args.progress01 * 100));
+  if (canAttemptCamSimGpuWorker()) {
+    try {
+      return await runCustomCamWorkerJob<StockSimulationResult>(
+        runtime,
+        mod.CAM_SIMULATE_GPU_JOB_KIND,
+        mod.createCamSimGpuWorker,
+        `sim-gpu:${keySuffix}`,
+        jobInput,
+      );
+    } catch (err) {
+      if (isComputeJobCancelledError(err)) throw err;
+    }
+  }
+  const cpuRes = await runCamWorkerJob<StockSimulationResult>(
     mod,
     runtime,
     mod.CAM_SIMULATE_JOB_KIND,
-    `sim:${String(Math.round(args.progress01 * 100))}`,
+    `sim:${keySuffix}`,
     jobInput,
   );
+  return isFeatureEnabled('camSimWorker')
+    ? { ...cpuRes, simBackend: 'main-thread-fallback' }
+    : cpuRes;
 }

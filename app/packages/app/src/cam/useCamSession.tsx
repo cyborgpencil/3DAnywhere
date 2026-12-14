@@ -416,6 +416,18 @@ export function useCamSession(deps: CamSessionDeps) {
             stock: stockPreview,
             segments: s.result?.segments ?? [],
             stockMesh: panel === 'simulate' ? s.simResult?.stockMesh : undefined,
+            heightfield:
+              panel === 'simulate' && s.simResult
+                ? {
+                    stock: stockPreview,
+                    nx: s.simResult.heightfield.nx,
+                    ny: s.simResult.heightfield.ny,
+                    heights: s.simResult.heightfield.heights,
+                    gougeMask: s.simResult.heightfield.gougeMask,
+                    dirtyRect: s.simResult.heightfield.dirtyRect,
+                  }
+                : null,
+            simBackend: panel === 'simulate' ? s.simResult?.simBackend : undefined,
             machine: buildCamMachineVisual(
               machineVisualArgs(stockPreview, panel, s, camProject?.tools ?? []),
             ),

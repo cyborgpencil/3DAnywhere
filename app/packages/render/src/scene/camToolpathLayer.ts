@@ -11,6 +11,7 @@ import {
   MeshStandardMaterial,
   type Object3D,
 } from 'three';
+import type { CamHeightfieldVisualInput } from './camHeightfieldLayer';
 import { addCarveraAirMachineShapes, CARVERA_AIR_DIMENSIONS_MM } from './carveraAirMachine';
 
 export { CARVERA_AIR_DIMENSIONS_MM };
@@ -45,6 +46,8 @@ export type CamOverlaySpec = {
   readonly stock?: CamStockBoxVisual | null | undefined;
   readonly segments?: readonly CamToolpathSegment[] | undefined;
   readonly stockMesh?: CamStockMeshVisual | null | undefined;
+  readonly heightfield?: CamHeightfieldVisualInput | null | undefined;
+  readonly simBackend?: string | undefined;
   readonly machine?: CamMachineVisual | null | undefined;
 };
 
@@ -163,7 +166,7 @@ export function addCamOverlay(parent: Object3D, spec: CamOverlaySpec | null | un
       showStockBlock: spec.machine.showStockBlock !== false && !spec.stockMesh,
     });
   }
-  if (spec.stockMesh) addSimulatedStockMesh(group, spec.stockMesh);
+  if (spec.stockMesh && !spec.heightfield) addSimulatedStockMesh(group, spec.stockMesh);
   if (spec.stock) addStockWireframe(group, spec.stock);
   addSegmentsForKind(group, segs, 'rapid');
   addSegmentsForKind(group, segs, 'plunge');

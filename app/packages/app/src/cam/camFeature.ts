@@ -23,6 +23,7 @@ export {
   CAM_LASER_GEN_JOB_KIND,
   CAM_LASER_SIM_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
+  CAM_SIMULATE_GPU_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
 } from '../../../features/cam-mode/src/camJobKinds';
 export type { LaserGenerateJobInput } from '../../../features/cam-mode/src/camEngineJob';
@@ -73,6 +74,7 @@ export type {
   DrillingToolpathInput,
   DrillingToolpathResult,
 } from '../../../features/cam-mode/src/drilling';
+export { detectWebGL2OffscreenSupport } from '../../../features/cam-mode/src/camGpuHeightfieldSim';
 export type {
   CamSimWarning,
   StockSimulationInput,
@@ -177,6 +179,14 @@ export { CamCarveraControllerPanel } from '../../../features/cam-mode/src/CamCar
 export function createCamComputeWorker(): ComputeWorkerLike {
   return new Worker(
     new URL('../../../features/cam-mode/src/camEngine.worker.ts', import.meta.url),
+    { type: 'module' },
+  ) as unknown as ComputeWorkerLike;
+}
+
+/** Creates the WebGL2 OffscreenCanvas heightfield simulation worker (`C37`). */
+export function createCamSimGpuWorker(): ComputeWorkerLike {
+  return new Worker(
+    new URL('../../../features/cam-mode/src/camSimGpu.worker.ts', import.meta.url),
     { type: 'module' },
   ) as unknown as ComputeWorkerLike;
 }

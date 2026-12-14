@@ -17,6 +17,7 @@ import type { GhostEmphasis } from './WorldViewCanvas';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import type { DisplayScene, DisplaySceneApplyStats } from './displayScene';
 import { disposeObject } from './disposeObject';
+import { createRetainedCamHeightfieldLayer } from './camHeightfieldLayer';
 import { addCamOverlay } from './camToolpathLayer';
 import { addPreviewPlanes } from './planePreview';
 import { createRetainedImages } from './retainedImages';
@@ -300,6 +301,49 @@ function clearLayerGroup(group: Group): void {
   }
 }
 
+function attachNamedGroup(scene: Scene, name: string): Group {
+  const group = new Group();
+  group.name = name;
+  scene.add(group);
+  return group;
+}
+
+type CamHeightfieldLayer = ReturnType<typeof createRetainedCamHeightfieldLayer>;
+type CamHeightfieldInput = Parameters<CamHeightfieldLayer['update']>[0];
+interface CamHeightfieldState {
+  group: Group | null;
+  layer: CamHeightfieldLayer | null;
+}
+
+function syncCamHeightfieldLayer(
+  scene: Scene,
+  state: CamHeightfieldState,
+  heightfield: CamHeightfieldInput,
+): void {
+  if (!heightfield) {
+    state.layer?.update(null);
+    if (state.group) scene.remove(state.group);
+    return;
+  }
+  if (!state.group || !state.layer) {
+    state.group = new Group();
+    state.group.name = 'world-cam-heightfield';
+    state.layer = createRetainedCamHeightfieldLayer(state.group);
+  }
+  if (state.group.parent !== scene) scene.add(state.group);
+  state.layer.update(heightfield);
+}
+
+function disposeCamHeightfieldLayer(scene: Scene, state: CamHeightfieldState): void {
+  state.layer?.dispose();
+  if (state.group) {
+    clearLayerGroup(state.group);
+    scene.remove(state.group);
+  }
+  state.group = null;
+  state.layer = null;
+}
+
 /**
  * Keeps the world scene between frames: one group per layer, in draw order, each rebuilt
  * only when its inputs change (`worldSceneDiff.ts`). Camera-only changes rebuild nothing
@@ -309,19 +353,14 @@ export function createRetainedWorldScene(
   scene: Scene,
   builders: WorldLayerBuilders = DEFAULT_WORLD_LAYER_BUILDERS,
 ): RetainedWorldScene {
-  const groups = new Map<WorldSceneLayer, Group>();
-  for (const layer of LAYERS) {
-    const group = new Group();
-    group.name = `world-${layer}`;
-    groups.set(layer, group);
-    scene.add(group);
-  }
-  const solidsGroup = groups.get('solids');
-  const solidsLayer = solidsGroup ? builders.solids(solidsGroup) : null;
-  const imagesGroup = groups.get('images');
-  const imagesLayer = imagesGroup ? builders.images(imagesGroup) : null;
+  const groups = new Map<WorldSceneLayer, Group>(
+    LAYERS.map((l) => [l, attachNamedGroup(scene, `world-${l}`)]),
+  );
+  const solidsLayer = groups.get('solids') ? builders.solids(groups.get('solids') as Group) : null;
+  const imagesLayer = groups.get('images') ? builders.images(groups.get('images') as Group) : null;
   const pointsGroup = groups.get('points');
   const pointsLayer = pointsGroup && builders.points ? builders.points(pointsGroup) : null;
+  const camHeightfieldState: CamHeightfieldState = { group: null, layer: null };
   let last: WorldSceneInput | null = null;
   const applyDisplay = (displayScene: DisplayScene): DisplaySceneApplyStats => {
     if (!isFeatureEnabled('displaySceneCursor')) return NOOP_DISPLAY_STATS;
@@ -333,22 +372,21 @@ export function createRetainedWorldScene(
     update: (input) => {
       const plan = planWorldSceneUpdate(last, input);
       for (const layer of plan.rebuild) {
-        if (layer === 'images') {
-          imagesLayer?.update(input);
-          continue;
+        if (layer === 'images') imagesLayer?.update(input);
+        else if (layer === 'points') pointsLayer?.update(input);
+        else if (layer === 'solids') solidsLayer?.update(input);
+        else {
+          const group = groups.get(layer);
+          if (!group) continue;
+          clearLayerGroup(group);
+          builders[layer](group, input);
+          if (layer === 'overlay')
+            syncCamHeightfieldLayer(
+              scene,
+              camHeightfieldState,
+              input.camOverlay?.heightfield ?? null,
+            );
         }
-        if (layer === 'points') {
-          pointsLayer?.update(input);
-          continue;
-        }
-        if (layer === 'solids') {
-          solidsLayer?.update(input);
-          continue;
-        }
-        const group = groups.get(layer);
-        if (!group) continue;
-        clearLayerGroup(group);
-        builders[layer](group, input);
       }
       if (isFeatureEnabled('displaySceneCursor') && input.displayScene) {
         if (plan.rebuild.includes('solids')) {
@@ -372,6 +410,7 @@ export function createRetainedWorldScene(
       imagesLayer?.dispose();
       pointsLayer?.dispose();
       solidsLayer?.dispose();
+      disposeCamHeightfieldLayer(scene, camHeightfieldState);
       for (const group of groups.values()) {
         clearLayerGroup(group);
         scene.remove(group);

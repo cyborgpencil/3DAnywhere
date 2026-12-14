@@ -1253,7 +1253,6 @@ Owner asks of 2026-12-08, built across two batches (`CH-SKETCH-PART-BATCH` PR #2
 - **Lazy solver, triad HUD & depth input (`S3D3`–`S3D5`, `S3D8`):** `features/sketch-3d` loads lazily (`solveSketch3D` MIT damped LM 3D solver + `Sketch3DHud` with `XY / XZ / YZ` work-plane toggle via `Tab`, `Free / X / Y / Z` axis locks, `[`/`]` `Depth −/+` stepper, `X / Y / Z` coordinate fields wired to keyboard + `NumberPad`, and quick `Along X/Y/Z`/`Fix`/`Perp`/`Plane` constraints; crease-safe `<= 376 px` & `>= 44 × 44 px` on inner screen), entered via `SketchFaceChrome` (`3D Sketch`), `NewSketchPanel`, Part `Sketch` flyout, or Command Search (`New 3D sketch`).
 - **3D Sweep spine & coplanar solid profiles (`S3D6`–`S3D7`):** Closed 3D loops within `0.05 mm` of their Newell best-fit plane emit `KernelProfile2D` for Extrude/Cut/Revolve/Loft; open/closed 3D `line` / `arc3` / `spline` chains emit `KernelCurve3D` built in OCCT (`wireFromCurve3D`) and surfaced first in Part `Sweep` (`(3D)` path default).
 
-
 ### Sketch Menu `New sketch` / `Send sketch` & Outliner Hold `Add here` (`design/sketch-menu-outliner/` `sketch-menu-01..04`, RESOLVED 2026-12-14)
 
 - **Part & Sketch `New sketch`:** `Part` mode's `Sketch` flyout restores `New sketch` (`part-sketch-new`) at the top opening the plane/face picker alongside `Sketch` mode's `New sketch` rail button (`rail-new-sketch`).
@@ -1266,3 +1265,7 @@ Owner asks of 2026-12-08, built across two batches (`CH-SKETCH-PART-BATCH` PR #2
 - **Group selection expands all descendants:** Selecting any Outliner group (`Assembly`, `Component`, `Folder`, parametric group, or Boolean combo) selects and outlines every descendant object in the scene.
 - **Persistent hidden ghost outline (no timer):** Selecting a hidden body, sketch, or construction item (directly or inside a group) renders a persistent `#ff9f1c` dashed wireframe ghost + faint `depthTest: false` silhouette (`Ghost` tag on wide viewports; eye stays off without unhiding). No auto-fade timer is used: the ghost outline persists until unhidden (which promotes to a normal visible orange outline), replaced by another selection, or cleared by clicking empty viewport space.
 - **Double-tap Look at & multi-object center averaging:** Double-clicking or rapid touch double-tapping any Outliner row performs the same selection (preserving active multi-select when double-tapping a member row across rapid clicks) and aims `Look at` at the single object's bounding-box center or, when multiple objects or a group are selected, at the arithmetic average of their individual bounding-box centers.
+
+### C37 GPU CAM Heightfield Worker (`design/cam-mode/` `CAM-G9`, Phase 1 RESOLVED 2026-12-14)
+
+- **Default-OFF `camSimWorker` + main-thread fallback (guess):** WebGL2 `OffscreenCanvas` depth-carve simulation (`camSimGpu.worker.ts`) is wired behind `camSimWorker: false` alongside `createRetainedCamHeightfieldLayer` in `retainedWorldScene.ts`, falling back cleanly to the CPU worker + main-thread GPU texture mirror (`main-thread-fallback`) when `OffscreenCanvas` or WebGL2-in-worker is missing. No Settings UI toggle is added in Phase 1 (`?flag-camSimWorker=1` opt-in).

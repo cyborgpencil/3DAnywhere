@@ -55,6 +55,8 @@ export type StockSimulationInput = {
   readonly gcodeText?: string | undefined;
 };
 
+export type CamSimBackend = 'cpu-worker' | 'webgl2-worker' | 'main-thread-fallback';
+
 export type StockSimulationResult = {
   readonly stockMesh: CamStockMesh;
   readonly removedPct: number;
@@ -67,6 +69,7 @@ export type StockSimulationResult = {
   readonly heightfield: CamStockHeightfield;
   readonly downsampled: boolean;
   readonly cellSizeMm: number;
+  readonly simBackend?: CamSimBackend | undefined;
 };
 
 export type SimGridDims = {
@@ -172,7 +175,7 @@ function carvePoint(
   }
 }
 
-function buildHeightfieldMesh(
+export function buildHeightfieldMesh(
   grid: Float32Array,
   nx: number,
   ny: number,
@@ -209,7 +212,7 @@ function buildHeightfieldMesh(
   return { positions: pos, indices };
 }
 
-function computePartEnvelope(
+export function computePartEnvelope(
   meshes: readonly IndexedMeshData[],
   stock: CamStockBox,
   tool: CamTool,
@@ -309,7 +312,7 @@ function checkSegmentPhysics(
   }
 }
 
-function appendFixtureWarnings(
+export function appendFixtureWarnings(
   segments: readonly CamToolpathSegment[],
   input: StockSimulationInput,
   warnings: CamSimWarning[],
@@ -403,5 +406,6 @@ export function simulateStockRemoval(input: StockSimulationInput): StockSimulati
     },
     downsampled: dims.downsampled,
     cellSizeMm: dims.cellSizeMm,
+    simBackend: 'cpu-worker',
   };
 }

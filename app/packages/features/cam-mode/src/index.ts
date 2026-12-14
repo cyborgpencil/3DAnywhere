@@ -34,6 +34,7 @@ export {
   computeSimGridDims,
   simulateStockRemoval,
   type CamHeightfieldDirtyBounds,
+  type CamSimBackend,
   type CamSimWarning,
   type CamSimWarningKind,
   type CamStockHeightfield,
@@ -41,6 +42,14 @@ export {
   type StockSimulationInput,
   type StockSimulationResult,
 } from './stockSim';
+export {
+  createWebGL2HeightfieldSession,
+  decodeRgbaHeightsToGrid,
+  detectWebGL2OffscreenSupport,
+  encodeNormalizedDepth24,
+  type CamGpuHeightfieldSession,
+  type CamSimWebGL2Support,
+} from './camGpuHeightfieldSim';
 export {
   parseCamGcodeToSegments,
   type ParsedCamGcodeResult,
@@ -72,6 +81,7 @@ export {
   CAM_LASER_GEN_JOB_KIND,
   CAM_LASER_SIM_JOB_KIND,
   CAM_ROUGHING_JOB_KIND,
+  CAM_SIMULATE_GPU_JOB_KIND,
   CAM_SIMULATE_JOB_KIND,
   runCam25dComputeJob,
   runCam3dReliefComputeJob,

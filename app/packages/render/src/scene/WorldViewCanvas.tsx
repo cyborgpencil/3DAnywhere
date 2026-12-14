@@ -138,6 +138,7 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
     'data-cam-machine': props.camOverlay?.machine ? 'true' : 'false',
     'data-cam-segments': props.camOverlay?.segments?.length ?? 0,
     'data-cam-sim-mesh': props.camOverlay?.stockMesh ? 'true' : 'false',
+    'data-cam-sim-backend': props.camOverlay?.simBackend ?? '',
     'data-grid-visible': props.showGrid !== false ? 'true' : 'false',
     'data-temp-grid-visible': props.tempSnapGrid ? 'true' : 'false',
     'data-temp-grid-view': props.tempSnapGrid?.view ?? 'none',
