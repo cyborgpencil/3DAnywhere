@@ -210,4 +210,66 @@ test.describe('Sketch Align button and circle-to-edge', () => {
       await driver.dispose();
     }
   });
+
+  test('Move drops a tangent when a drawn circle leaves the edge, and undo restores it', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(180_000);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    const tangentCount = async (): Promise<number> => {
+      const sketch = openSketch(await harness.readDocument(), 'planar');
+      if (!sketch) return 0;
+      return Object.values(sketch.constraints).filter((constraint) => constraint.kind === 'tangent')
+        .length;
+    };
+    try {
+      for (const url of ['/?3da-test=1&flag-sketch3d=1', '/?3da-test=1&flag-sketch3d=0']) {
+        await gotoApp(page, url);
+        await harness.reset({ deterministicIds: true, withActiveSketch: true });
+        await page.getByTestId('rail-tool-sketch.line').click();
+        await driver.tap({ dx: -160, dy: 80 });
+        await driver.tap({ dx: 160, dy: 80 });
+        await page.getByTestId('tool-popup-apply').click();
+        await page.getByTestId('rail-tool-sketch.circle').click();
+        await driver.tap({ dx: 0, dy: -60 });
+        await page.getByTestId('popup-field-diameter').click();
+        await enterNumericValue(page, driver.kind, '10', 'done');
+        await page.getByTestId('tool-popup-apply').click();
+        await page.getByTestId(RAIL).click();
+        await driver.tap({ dx: 0, dy: -40 });
+        await driver.tap({ dx: 70, dy: 80 });
+        await page.getByTestId('align-apply').click();
+        await expect(page.getByTestId('align-panel')).toHaveCount(0);
+        const aligned = circleCenter(await harness.readDocument());
+        const fixed = lineEnds(await harness.readDocument());
+        expect(aligned?.y).toBeCloseTo(-15, 1);
+        expect(await tangentCount()).toBe(1);
+        await page.getByTestId('rail-select').click();
+        // Top of the circle: the center tag and the tangent glyph sit on the line.
+        await driver.tap({ dx: 0, dy: 40 });
+        await page.getByTestId('rail-move').click();
+        await expect(page.getByTestId('move-gizmo-layer')).toBeVisible();
+        await page.getByTestId('move-y').click();
+        if (driver.kind === 'mouse') {
+          await enterNumericValue(page, 'mouse', '10', 'apply');
+        } else {
+          await enterNumericValue(page, driver.kind, '10', 'done');
+          await page.getByTestId('move-apply').click();
+        }
+        await expect(page.getByTestId('toast-bar')).toContainText('Tangent to Line 1 removed');
+        const after = circleCenter(await harness.readDocument());
+        expect(after?.diameter).toBeCloseTo(10, 1);
+        expect(after?.y).toBeCloseTo(-5, 1);
+        expect(lineEnds(await harness.readDocument())).toEqual(fixed);
+        expect(await tangentCount()).toBe(0);
+        await page.getByTestId('rail-undo').click();
+        const undone = circleCenter(await harness.readDocument());
+        expect(undone?.y).toBeCloseTo(-15, 1);
+        expect(await tangentCount()).toBe(1);
+      }
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

@@ -183,7 +183,9 @@ export function commitMoveSessionWithModule(args: {
       ...(rotationDeg && !isZeroVec3Deg(rotationDeg) ? { rotationDeg } : {}),
     });
     if (result.ok) {
-      showToast(`Moved · ${describeMoveSelection(runtime.store.getDocument(), selection)}`);
+      showToast(
+        result.note ?? `Moved · ${describeMoveSelection(runtime.store.getDocument(), selection)}`,
+      );
       close();
       return;
     }
@@ -198,7 +200,9 @@ export function commitMoveSessionWithModule(args: {
     ...(rotationDeg && !isZeroVec3Deg(rotationDeg) ? { rotationDeg } : {}),
   });
   if (result.ok) {
-    showToast(`Moved · ${describeMoveSelection(runtime.store.getDocument(), selection)}`);
+    showToast(
+      result.note ?? `Moved · ${describeMoveSelection(runtime.store.getDocument(), selection)}`,
+    );
     close();
     return;
   }

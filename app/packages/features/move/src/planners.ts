@@ -310,6 +310,7 @@ export function planEntityMove(
       commands: solved.commands,
       solvedPositions: solved.positions,
       description: `${String(present.length)} ${present.length === 1 ? 'entity' : 'entities'}`,
+      ...(solved.note ? { note: solved.note } : {}),
     },
   };
 }

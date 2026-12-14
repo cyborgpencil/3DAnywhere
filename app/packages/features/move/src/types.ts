@@ -50,6 +50,8 @@ export type MoveSuccess = {
   /** Ids of the new Move timeline rows (one per moved kind). */
   readonly featureIds: readonly NodeId[];
   readonly label: string;
+  /** Position constraints a drawn circle or arc move removed because they no longer hold. */
+  readonly note?: string | undefined;
 };
 
 export type MoveResult = MoveSuccess | MoveFailure;
@@ -75,6 +77,8 @@ export type MoveStep = {
   readonly solvedPositions?: Readonly<Record<NodeId, Vec2Mm>> | undefined;
   /** Name of what moved ("Sketch 2", "4 entities") for the timeline row and the pill. */
   readonly description: string;
+  /** Position constraints removed because a drawn circle or arc left them. */
+  readonly note?: string | undefined;
 };
 
 export type MovePlan = { readonly ok: true; readonly step: MoveStep } | MoveFailure;

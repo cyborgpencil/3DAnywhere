@@ -89,7 +89,12 @@ function editEntityMove(
     updateMoveFeatureCommand(doc.activeComponentId, feature.id, { deltaMm: nextDelta }),
   ]);
   return ok
-    ? { ok: true, featureIds: [feature.id], label }
+    ? {
+        ok: true,
+        featureIds: [feature.id],
+        label,
+        ...(solved.note ? { note: solved.note } : {}),
+      }
     : failure('rejected', 'The move could not be updated.');
 }
 

@@ -139,5 +139,9 @@ export function applyMoveDelta(
   if (!env.store.dispatchBatch(label, commands)) {
     return failure('rejected', 'The move could not be applied.');
   }
-  return { ok: true, featureIds, label };
+  const note = steps
+    .map((step) => step.note)
+    .filter((item): item is string => item !== undefined)
+    .join(', ');
+  return note.length > 0 ? { ok: true, featureIds, label, note } : { ok: true, featureIds, label };
 }

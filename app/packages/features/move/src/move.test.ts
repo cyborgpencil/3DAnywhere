@@ -852,6 +852,7 @@ describe('applyMoveEdit reopens and updates existing Move features in place', ()
     expect(moved.entities['c']).toMatchObject({ xMm: 6, yMm: 5 });
     expect(moved.entities['cir']).toMatchObject({ diameterMm: 10 });
     expect(moved.constraints['tan']?.kind).toBe('tangent');
+    expect(circle.ok && circle.note).toBeFalsy();
     expect(store.undo()).toBe('document');
     const arc = applyMoveDelta(
       { ...EMPTY_MOVE_SELECTION, entities: { sketchId: 'sk', entityIds: ['arc1'] } },

@@ -1,16 +1,19 @@
-import type {
-  Command,
-  NodeId,
-  SketchConstraint,
-  SketchDimension,
-  SketchEntity,
-  SketchNode,
-  Vec2Mm,
+import {
+  deleteSketchConstraintCommand,
+  removeSketchDimensionCommand,
+  type Command,
+  type NodeId,
+  type SketchConstraint,
+  type SketchDimension,
+  type SketchEntity,
+  type SketchNode,
+  type Vec2Mm,
 } from '@3da/core';
 import {
   DRAG_REACH_TOL_MM,
   buildApplySolveCommands,
   distanceMm,
+  getEntityDisplayName,
   type SketchSolveInput,
   type SketchSolver,
 } from '@3da/sketch';
@@ -109,6 +112,8 @@ export type EntityMoveSolution =
       readonly ok: true;
       readonly commands: readonly Command[];
       readonly positions: Readonly<Record<NodeId, Vec2Mm>>;
+      /** Constraints the move broke and removed, e.g. "Tangent to Line 1 removed". */
+      readonly note?: string | undefined;
     }
   | { readonly ok: false; readonly blockerIds: readonly NodeId[] };
 
@@ -234,12 +239,156 @@ function commandsFor(
   };
 }
 
+const POSITION_CONSTRAINTS: ReadonlySet<string> = new Set([
+  'fix',
+  'tangent',
+  'coincident',
+  'concentric',
+  'midpoint',
+  'symmetric',
+  'horizontal',
+  'vertical',
+]);
+
+const POSITION_DIMENSIONS: ReadonlySet<string> = new Set(['distance', 'distance-x', 'distance-y']);
+
+const RELATION_TITLES: Readonly<Record<string, string>> = {
+  fix: 'Fix',
+  tangent: 'Tangent',
+  coincident: 'Coincident',
+  concentric: 'Concentric',
+  midpoint: 'Midpoint',
+  symmetric: 'Symmetric',
+  horizontal: 'Horizontal',
+  vertical: 'Vertical',
+  distance: 'Distance',
+  'distance-x': 'Distance',
+  'distance-y': 'Distance',
+};
+
+function isDrawnCurveSelection(sketch: SketchNode, entityIds: readonly NodeId[]): boolean {
+  return (
+    entityIds.length > 0 &&
+    entityIds.every((id) => {
+      const entity = sketch.entities[id];
+      return (entity?.kind === 'circle' || entity?.kind === 'arc') && entity.reference !== true;
+    })
+  );
+}
+
+function isPositionRelation(sketch: SketchNode, relation: Relation): boolean {
+  if (relation.source === 'constraint') {
+    const kind = sketch.constraints[relation.id]?.kind;
+    return kind !== undefined && POSITION_CONSTRAINTS.has(kind);
+  }
+  const kind = sketch.dimensions[relation.id]?.kind;
+  return kind !== undefined && POSITION_DIMENSIONS.has(kind);
+}
+
+function relationEntityIds(sketch: SketchNode, relation: Relation): readonly NodeId[] {
+  return relation.source === 'dimension'
+    ? (sketch.dimensions[relation.id]?.entityIds ?? [])
+    : (sketch.constraints[relation.id]?.entityIds ?? []);
+}
+
+function holdsInPlace(
+  sketch: SketchNode,
+  entities: Readonly<Record<NodeId, SketchEntity>>,
+  moved: ReadonlySet<NodeId>,
+  relations: readonly Relation[],
+  suspended: ReadonlySet<NodeId>,
+  keep: Relation,
+  solver: SketchSolver,
+): boolean {
+  const drop = new Set<NodeId>();
+  for (const relation of relations) {
+    if (relation.id === keep.id) continue;
+    const internal = !relation.crossing && touchesMoved(sketch, moved, relation);
+    if (suspended.has(relation.id) || internal) drop.add(relation.id);
+  }
+  const result = solver.solve(buildInput(sketch, entities, moved, drop));
+  if (!reachedTargets(result, entities, moved) || !result.ok) return false;
+  for (const [id, pos] of Object.entries(result.positions)) {
+    if (moved.has(id)) continue;
+    const entity = entities[id];
+    if (entity?.kind !== 'point') continue;
+    if (distanceMm(pos, { x: entity.xMm, y: entity.yMm }) > DRAG_REACH_TOL_MM) return false;
+  }
+  return true;
+}
+
+function removalLabel(
+  sketch: SketchNode,
+  relation: Relation,
+  curveIds: ReadonlySet<NodeId>,
+  moved: ReadonlySet<NodeId>,
+): string {
+  const kind =
+    relation.source === 'constraint'
+      ? sketch.constraints[relation.id]?.kind
+      : sketch.dimensions[relation.id]?.kind;
+  const title = RELATION_TITLES[kind ?? ''] ?? 'Constraint';
+  const partner = relationEntityIds(sketch, relation).find(
+    (id) => !curveIds.has(id) && !moved.has(id),
+  );
+  const name = partner ? getEntityDisplayName(sketch, partner) : null;
+  return name ? `${title} to ${name} removed` : `${title} removed`;
+}
+
+function removalNote(labels: readonly string[]): string | undefined {
+  if (labels.length === 0) return undefined;
+  if (labels.length <= 2) return labels.join(', ');
+  const first = labels[0] ?? 'Constraint removed';
+  return `${first}, and ${String(labels.length - 1)} more removed`;
+}
+
+/**
+ * A drawn circle or arc translates with its position constraints suspended. Constraints that
+ * still hold with every other entity left in place stay. The ones the move broke are deleted
+ * in the same command list.
+ */
+function solveUnlockedCurveMove(
+  sketch: SketchNode,
+  entityIds: readonly NodeId[],
+  delta: Vec2Mm,
+  solver: SketchSolver,
+  moved: ReadonlySet<NodeId>,
+): EntityMoveSolution {
+  const relations = collectRelations(sketch, moved);
+  const entities = shiftEntities(sketch, moved, delta);
+  const suspended = relations.filter(
+    (relation) => (relation.crossing || relation.anchoring) && isPositionRelation(sketch, relation),
+  );
+  const suspendedIds = new Set(suspended.map((relation) => relation.id));
+  const broken = suspended.filter(
+    (relation) => !holdsInPlace(sketch, entities, moved, relations, suspendedIds, relation, solver),
+  );
+  const base = commandsFor(sketch, entities);
+  if (!base.ok) return base;
+  const deletes = broken.map((relation) =>
+    relation.source === 'constraint'
+      ? deleteSketchConstraintCommand(sketch.id, relation.id)
+      : removeSketchDimensionCommand(sketch.id, relation.id),
+  );
+  const curveIds = new Set(entityIds);
+  const note = removalNote(
+    broken.map((relation) => removalLabel(sketch, relation, curveIds, moved)),
+  );
+  return {
+    ok: true,
+    commands: [...base.commands, ...deletes],
+    positions: base.positions,
+    ...(note ? { note } : {}),
+  };
+}
+
 /**
  * Moves sketch entities in their plane. A translation keeps every relation among the moved points,
  * so only relations that tie moved geometry to geometry that stays are solved (with the moved
  * points pinned at their targets). A fix or a typed X / Y position on a moved point blocks the
  * move, as does a locked relation the solver cannot satisfy; the blockers are named so the
- * existing blocked-move wording can describe them.
+ * existing blocked-move wording can describe them. A drawn circle or arc is the exception: its
+ * position constraints are suspended, and only the ones the move breaks are removed.
  */
 export function solveEntityMove(
   sketch: SketchNode,
@@ -253,6 +402,9 @@ export function solveEntityMove(
     [...moved].some((id) => sketch.entities[id]?.reference === true)
   ) {
     return { ok: false, blockerIds: [] };
+  }
+  if (isDrawnCurveSelection(sketch, entityIds)) {
+    return solveUnlockedCurveMove(sketch, entityIds, delta, solver, moved);
   }
   const relations = collectRelations(sketch, moved);
   const anchors = relations.filter((r) => r.anchoring);
