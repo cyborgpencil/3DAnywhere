@@ -14,11 +14,11 @@ Technical reference covering in-repo feature module manifests, sub-element selec
 
 ## Edit-solid-features audit findings
 
-- **Most Part features already reopen and rebuild:** `Extrude`, `Revolve`, `Hole`, `Fillet`, `Chamfer`, `Boolean`, `Bridge`, and others reopen for parametric edits.
+- **Most Part features already reopen and rebuild:** `Extrude`, `Revolve`, `Hole`, `Fillet`, `Chamfer`, `Boolean`, `Bridge`, `Move`, `Split`, and the other kinds in `ALL_EDITABLE_FEATURE_KINDS` reopen through `openRegisteredFeatureEdit` (`app/packages/app/src/model/featureEditRegistry.ts`).
 - **Gaps identified:**
-  - `Move`: not yet reopenable from the timeline.
-  - `Split`: partial editability (`body` and `Keep` option locked).
-- **Scope separation:** fixing Move/Split editability is localized and small; making *every* downstream/topological feature universally editable across complex histories stays a broader rewrite-scope design task.
+  - `Move`: closed. A solid Move reopens on the 3D gizmo (`moveGizmo.openEditMove`). Any other Move reopens through `sessions.move.openEdit`.
+  - `Split`: closed. `openSplit` reopens the feature, and Body and Keep are unlocked on that edit.
+- **Scope separation:** Move and Split reopen from the timeline. Making every downstream topological feature editable across complex histories stays a broader rewrite-scope design task.
 
 ## Sources
 
