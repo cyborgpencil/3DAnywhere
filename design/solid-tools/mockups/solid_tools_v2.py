@@ -1,4 +1,4 @@
-# Desktop 1280 x 720 mockups (2026-12-04, rail redrawn 2026-12-05): the solid tool set (Booleans, sketch on face, split body, fillet, pattern) and mesh Boolean.
+# Desktop 1280 x 720 mockups (2026-12-04, rail redrawn 2026-12-05): the solid tool set (Booleans, sketch on face, split body, fillet, pattern). Mesh Boolean is mesh-mode-08.
 # Design only. Uses design/mockup-kit (read only) plus mesh_kit.py (vendored from the Mesh Mode frames). Writes HTML and PNG next to this file.
 # Usage: python3 solid_tools_v2.py
 import math, os, re, shutil, subprocess, sys
@@ -263,7 +263,7 @@ f1 = pg(grid(S1, C1), part_svg('lit', OBLIQUE, S1, C1, solids=BRACKET, grid=Fals
         *shell2('Bracket · Part · <b>Select</b> · the Part rail', rail_part(), None,
                 note(116, 400, 1, 'One flat rail under the <b>Mode</b> drop-down (Sketch, Part, Mesh). Every Part tool is one click: no groups or flyouts. Tools that need a selection are dimmed until you have one, with a tooltip that says why.', 330),
                 note(480, 400, 2, 'A tool opens its slide-out panel with a live see-through preview; Enter or OK applies and returns to Select, Esc cancels (frames pb-01 to pb-03).', 300),
-                note(820, 400, 3, 'Mesh Mode gets its own Boolean button (solid-03). Solids and meshes are never mixed in one Boolean.', 250)))
+                note(820, 400, 3, 'Mesh Mode gets its own Boolean button (mesh-mode-08). Solids and meshes are never mixed in one Boolean.', 250)))
 FRAMES['solid-01-part-rail'] = f1
 
 # ================= 02: Boolean (Subtract) in progress, solid bodies =================
@@ -289,30 +289,6 @@ f2 = pg(grid(S2, C2), vox_svg(block, CELL, ORG, S2, C2), vox_svg(tool_cells, CEL
                 slider_r=True, tab='Part 1'),
         )
 FRAMES['solid-02-boolean-in-progress'] = f2
-
-# ================= 03: Mesh Boolean in Mesh Mode =================
-S3, C3 = 5.6, (672, 446)
-MC, MO = (16, 16, 16), (-24, -24, 0)
-mblock = {(i, j, k) for i in range(3) for j in range(3) for k in range(2)}
-mres = mblock - {(1, 1, 1)}
-mtool = (-8, -8, 16, 8, 8, 48)
-mt_top = at((8, 8, 48), S3, C3)
-mbody = (
-    fseg(['Union', 'Subtract', 'Intersect'], 'Subtract')
-    + '<div class="blk">Target mesh</div>' + pick('Mesh 1', TQ)
-    + '<div class="blk">Tool meshes</div>' + pick('Mesh 2', OR) + pick_add('+ pick another')
-    + '<div class="row" style="margin-top:10px">Keep tools' + seg(['Off', 'On'], 'Off') + '</div>'
-    + '<div class="chk"><b>Mesh 1</b> ✓ closed &nbsp;<b>Mesh 2</b> ✓ closed</div>'
-    + f'<div class="res">Triangles <b>{len(vox_faces(mblock, MC, MO))*2} → {len(vox_faces(mres, MC, MO))*2}</b> (preview, illustrative)<br>The result is all triangles. Coplanar faces are not merged back into quads.</div>')
-f3 = pg(grid(S3, C3), bracket_dim(.30, 4.2, (520, 440), (0, 0, 0)), vox_svg(mres, MC, MO, S3, C3, wire=True, tri=True), ghost_box(mtool, S3, C3),
-        label_c(int(mt_top[0]) + 16, int(mt_top[1]) - 24, '<span style="font-weight:700;color:#ff8a3d">Tool</span> · Mesh 2 · 16 × 16 × 32 mm', OR),
-        panel('Mesh 1, Mesh 2', 'Mesh Boolean', mbody),
-        *shell2('Bracket · Mesh · <b>Boolean</b> · Subtract · Mesh 1 − Mesh 2', rail_mesh2(on='Boolean'), rmesh(),
-                note(116, 450, 1, 'Same card as the solid Boolean, so one habit. It runs a mesh Boolean (Manifold; guesses in DESIGN §15) and is a destructive edit: one undo step, no timeline row.', 255),
-                note(900, 250, 2, 'The check line says whether both meshes are watertight (closed). A mesh with holes cannot be Boolean-ed: the card shows ✗ and the count of open edges instead.', 245),
-                note(900, 385, 3, 'Part 1 stays dimmed and locked: no Boolean between a mesh and a solid. Convert the solid to a mesh first (copy), as in the Mesh Mode frames.', 250),
-                slider_r=False))
-FRAMES['solid-03-mesh-boolean-in-progress'] = f3
 
 # ================= 04: sketch on a selected face (picker) =================
 S4, C4 = 4.2, (700, 400)

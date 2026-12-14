@@ -68,33 +68,6 @@ def common(off_left, off_right=('Rotate', 'Scale'), on_right='Select'):
 
 
 # ======================================================================================================================
-# part-01: Empty state (no bodies yet: hint card + left-rail tools dimmed with disabled reasons)
-# ======================================================================================================================
-OFF_EMPTY = ('Extrude', 'Revolve', 'Fillet', 'Chamfer', 'Hole', 'Shell', 'Boolean', 'Pattern')
-card1 = (
-    '<div class="emptycard">'
-    '<div class="t">No bodies in Part 1 yet</div>'
-    '<div class="b">Switch to <b>Sketch</b> to draw a profile and extrude, turn on a ghost sketch in the Outliner, or import a STEP, STL, or 3MF file.</div>'
-    '<div style="display:flex;gap:10px;justify-content:center">'
-    '<span class="abtn pri">Switch to Sketch (Alt+1)</span>'
-    '<span class="abtn">Open / Import…</span>'
-    '</div></div>'
-)
-f1 = pg(
-    f'<svg style="position:absolute;left:0;top:0" width="{W}" height="{H}">{grid_svg("lit", OBLIQUE, 4.2, (640, 420))}</svg>',
-    sel_bar(),
-    card1,
-    pill('Bracket · <b>Part</b> · Select · no bodies yet'),
-    *common(OFF_EMPTY, off_right=('Move', 'Rotate', 'Scale')),
-    '<div class="dtip" style="left:114px;top:382px">Boolean: needs two solid bodies <span class="kbd">B</span></div>',
-    CURSOR.format(52, 396),
-    pnote(112, 118, 1, 'With no bodies or sketch profiles yet, body-dependent Part tools stay dimmed and tooltips state why (PM1).', 270),
-    pnote(865, 118, 2, 'The empty-state card is non-blocking: clicking <b>Switch to Sketch</b> or <b>Open / Import…</b> gets started right away.', 270),
-)
-write(HERE, 'part-01-empty-state', f1)
-
-
-# ======================================================================================================================
 # part-02: Selected body with right-click context actions (Move, Duplicate, Copy, Paste, Construct, Hide, Delete)
 # ======================================================================================================================
 OFF_SINGLE = ('Shell', 'Boolean', 'Pattern')
