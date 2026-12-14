@@ -1,20 +1,20 @@
 # 3DAnywhere Parallel Build Chunk Plan
 
-Last updated: 2026-12-07
+Last updated: 2026-12-14
 
 ## 1. Live Baseline & Standing Rules
 
-- **Current baseline (`B3` Schema 5):** `CURRENT_SCHEMA_VERSION = 5` (Schema 5 adds `camera`/`free` `PlaneSource`, `ExtrudeFeature.operation` `join`/`intersect`, `RevolveOperation` `intersect`, and `MoveFeature.rotationDeg`; shifts `C05`–`C32` schema numbers by +1).
+- **Current baseline (Schema 14):** `CURRENT_SCHEMA_VERSION = 14` in `app/packages/core/src/document/types.ts`. Schema 14 adds 3D sketch space. Schema 7 holds shell, draft, sweep, loft, circular pattern, mirror body, and direct edit. Schema 8 holds `ProjectDocument.cam`. Schema 12 is `ScanNode`. Schema 13 is mesh body geometry.
 - **Completed prior roadmap & recent PRs:** Workspace schema 2 (`#154`), Project Images schema 3 (`#147`, `#162`, `#165`), Move panel v2 (`#159`), Break link (`#151`), Frame-check helper (`#156`), Data-driven Part rail & `RailFlyout` (`#161`), Planar face links (`#160`), 2D ghost outline (`#158`), Measure edge length & face area (`#157`), Sketch tools S1–S5 (`#164`, `#166`, `#167`, `#169`, `#171`; Offset in `svg-outputs`), `Change…` plane (`#163`), `SP1` Split Face/Body (`#183`), `SP3` Linear Pattern schema 4 (`#184`), L-bracket starter guide (`#168`), mockup refresh & stale redraws (`#170`), and UI/sketch fixes (`#173`–`#178`), plus approved design folders `add-plane` (`#148`), `errors` (`#149`), `settings` (`#150`), `shortcuts` & `command-search` (`#152`), `part-mode` (`#153`), and `assembly` (`#155`).
 - **Standing architectural rules shaping these chunks:**
-  1. **Chunk 0 (`CH0`) is fixed first:** Shared Mode Framework where every mode (`Sketch`, `Part`, `Mesh`, `SVG`, `Scan`, `CAM`, `Motion`) is its own lazy module (own folder, chunk, rail/tool data, panel registration), Mode drop-down & rails built from that data, per-mode workspace state (`modeStates`), and a self-registering contract so adding a mode or tool touches at most 1 new folder + 1 registry line. **Job Manager (`CH0-B`)** is split out immediately after `CH0` to minimize overlap and unblock parallel UI work earlier.
+  1. **Chunk 0 (`CH0`) is fixed first:** Shared Mode Framework where every mode (`Sketch`, `Part`, `Materials`, `Mesh`, `SVG`, `Scan`, `CAM`, `Motion`) is its own lazy module (own folder, chunk, rail/tool data, panel registration), Mode drop-down & rails built from that data, per-mode workspace state (`modeStates`), and a self-registering contract so adding a mode or tool touches at most 1 new folder + 1 registry line. **Job Manager (`CH0-B`)** is split out immediately after `CH0` to minimize overlap and unblock parallel UI work earlier.
   2. **Zero "Coming soon" entries on the live site:** Mode drop-down and rails render only built modes/tools.
-  3. **Heavy compute in C++ WASM (`@3da/compute` workers):** `manifold-3d`, scan decimation/reconstruction, 3D CAM toolpaths, and stock simulation run off the main thread (`AGENTS.md` §1 & §4a).
-  4. **Mesh Mode completed in full (M1–M3)** ahead of SVG, Scan, CAM, and Motion, with zero placeholders.
+  3. **Heavy compute off the main thread (`@3da/compute` workers):** mesh Booleans, scan, and CAM toolpaths run in workers. CAM ships as TypeScript in the worker (ADR 0003), not as a C++ CAM WASM.
+  4. **Mesh, SVG, Scan, CAM, and Motion are built modes** (`Alt+3` through `Alt+7`), each its own lazy module. Materials is `Alt+8`.
   5. **SVG is its own mode (`Alt+4`):** Sketch layers, Modify artwork tools, SVG import/export, `SVG to extrude`, `Export for machine`, 2.5D simulation, and `Trace` live in SVG mode reading the same `SketchNode` data.
   6. **Design before code:** Mockups and frames (`1280 × 720` desktop + `752 × 835` inner-screen checks) land before every new mode or unbuilt tool; rewrite-scope items stop for owner go-ahead.
   7. **Live-test priority:** Bugs and changes the owner finds while testing the live app go to the front of the queue, after the work in progress and any land in progress.
-  8. **Bundle & size caps (`ARCHITECTURE.md` §9, §16):** Initial-load JS `<= 512,000 B` gz, total precached JS `<= 900,000 B` gz, single WASM `< 24 MiB` raw, total WASM `<= 12 MB` gz, `500` lines/file, `80` lines/function, `AGENTS.md` `< 24,000` bytes.
+  8. **Bundle & size caps (`ARCHITECTURE.md` §9, §16):** Initial-load JS `<= 512,000 B` gz, total precached JS `<= 1,450,000 B` gz (`check-budgets.ts`), single WASM `< 24 MiB` raw, total WASM `<= 12 MB` gz, `500` lines/file, `80` lines/function, `AGENTS.md` `< 24,000` bytes.
 
 ---
 
@@ -30,7 +30,7 @@ Last updated: 2026-12-07
 | H6  | `app/packages/app/src/useSketchAppController.ts`, `model/composeModelScreen.ts`, `overlayActionArgs.ts`, `sketchControllerWiring.ts`, `panels/SketchScreenPanels.tsx`, `modeTabHandlers.ts` | Controller & panel wiring            | **De-hotted by `CH0`** (`SessionHost` + `ToolPanelRegistry`)               | `CH0` (W0) -> `CH-UI-CMD-RECENT` (W2) -> `CH-SVG-1` (W4 cleanup)                                                                                                                                                                   |
 | H7  | `app/packages/app/src/workspaceState/*`, `core/src/document/workspace.ts`                                                                                                                   | Per-mode & panel persistence         | **De-hotted by `CH0`** (`modeStates` + self-registration)                  | `CH0` (W0) — never edited by later modes                                                                                                                                                                                           |
 | H8  | `app/vite.config.ts`, `app/tsconfig.json`, `app/eslint.config.js`                                                                                                                           | Package aliases & chunk tree-shaking | `vite.config.ts` generalized in `CH0`; aliases added only for new packages | `CH0` (W0) -> `CH0-B` (W1) -> `CH-MESH-1A` (W2)                                                                                                                                                                                    |
-| H9  | `app/packages/core/src/document/types.ts`, `app/packages/io/src/project/{migrations.ts,archive.ts,validateFeatures.ts}`                                                                     | Schema version (`5` -> `6..15`, after `B3` Schema 5)      | Serialized per schema bump                                                 | `CH-MESH-1A` (S6) -> `CH-SCAN-1` (S7) -> `CH-CAM-1` (S8) -> `CH-MOT-1` (S9) -> `CH-PART-PLANE` (S10) -> `CH-PART-SHELL` (S11) -> `CH-PART-SWEEP` (S12) -> `CH-PART-CIRC` (S13) -> `CH-CAD-CONSTRUCT` (S14) -> `CH-CAD-DIRECT` (S15) |
+| H9  | `app/packages/core/src/document/types.ts`, `app/packages/io/src/project/{migrations.ts,archive.ts,validateFeatures.ts}`                                                                     | Schema version (current **14**)                                        | Serialized per schema bump                                                 | Original plan mapped later chunks onto schemas 6–15. Shipped schema is 14; see the baseline above. |
 | H10 | `app/packages/render/src/scene/{retainedSolids.ts,retainedWorldScene.ts,worldSceneDiff.ts,worldLook.ts}`                                                                                    | Retained 3D layers                   | Kernel edges/indexed geom in `CH0-C1`; `DisplayScene` in `CH0-C2`          | `CH0-C1` (W2) -> `CH-MESH-1B` (W3) -> `CH-SCAN-1` (W5) -> `CH-CAM-1` (W6) -> `CH0-C2` (W7)                                                                                                                                         |
 | H11 | `app/packages/app/src/commandCatalog.ts`, `app/packages/input/src/keymap/keymap.ts`                                                                                                         | Command catalog & keymap             | Aggregated from `MODE_REGISTRY` in `CH0`                                   | `CH0` (W0)                                                                                                                                                                                                                         |
 | H12 | `app/e2e/journeys/matrix/{tool-behaviour-contract.spec.ts,places.ts}`                                                                                                                       | E2E matrix tables                    | Serialized per tool/place row                                              | `CH-MESH-2A` (W3) -> `CH-PART-PLANE` (W8)                                                                                                                                                                                          |
@@ -45,10 +45,10 @@ Last updated: 2026-12-07
 
 ### Group A — Chunk 0: Mode Framework, Job Manager & Render/Time Foundations (4 Chunks)
 
-- **`C01` · `CH0` — Shared Mode Framework:** Design-first updates (`design/mode-dropdown/`, `design/mode-transitions/` removing `"Coming soon"` live and adding `mode-dropdown-04-all-modes`), `ModeId` & `ModeManifest`/`ModeModule` in `core/src/tools/modes.ts`, `modeStates` in `core/src/document/workspace.ts` (no schema bump), lazy `MODE_REGISTRY` (`sketchMode.ts`, `partMode.ts`) & `SessionHost`/`ToolPanelRegistry`, data-driven `ModeDropdown`/`LeftRail`/`RightRail`/`StatusPill`/`SketchScreen`, aggregated `commandCatalog`/`keymap`, and generalized `vite.config.ts`. Size `L` (~7–9h), build agent.
-- **`C02` · `CH0-B` — Job Manager & Compute-Worker Contract (`@3da/compute`):** Worker pool, progress, `Atomics` `SharedArrayBuffer` cancel + `terminate()` fallback, LRU `resultCache`, migrate `cncSimulation.worker.ts` onto `@3da/compute`. Depends on `CH0`. Size `M` (~5–6h), build agent.
-- **`C03` · `CH0-C1` — Retained Renderer Remainder:** Kernel edges (`edgePositionsMm`), indexed `BufferGeometry` + `faceId` attribute/shader highlight, per-body `meshVersion` & batched tessellation. Depends on `CH0`. Size `M` (~5–6h), build agent.
-- **`C04` · `CH0-C2` — Display-Scene & Time-Cursor Model:** `DisplayScene` transforms + ephemeral `TimeCursorStore` immediately before Motion. Depends on `CH0-C1`. Size `M` (~4–5h), build agent.
+- **`C01` · `CH0` — Shared Mode Framework (Landed):** Design-first updates (`design/mode-dropdown/`, `design/mode-transitions/` removing `"Coming soon"` live and adding `mode-dropdown-04-all-modes`), `ModeId` & `ModeManifest`/`ModeModule` in `core/src/tools/modes.ts`, `modeStates` in `core/src/document/workspace.ts` (no schema bump), lazy `MODE_REGISTRY` (`sketchMode.ts`, `partMode.ts`) & `SessionHost`/`ToolPanelRegistry`, data-driven `ModeDropdown`/`LeftRail`/`RightRail`/`StatusPill`/`SketchScreen`, aggregated `commandCatalog`/`keymap`, and generalized `vite.config.ts`. Size `L` (~7–9h), build agent.
+- **`C02` · `CH0-B` — Job Manager & Compute-Worker Contract (`@3da/compute`) (Landed):** Worker pool, progress, `Atomics` `SharedArrayBuffer` cancel + `terminate()` fallback, LRU `resultCache`, migrate `cncSimulation.worker.ts` onto `@3da/compute`. Depends on `CH0`. Size `M` (~5–6h), build agent.
+- **`C03` · `CH0-C1` — Retained Renderer Remainder (Landed):** Kernel edges (`edgePositionsMm`), indexed `BufferGeometry` + `faceId` attribute/shader highlight, per-body `meshVersion` & batched tessellation. Depends on `CH0`. Size `M` (~5–6h), build agent.
+- **`C04` · `CH0-C2` — Display-Scene & Time-Cursor Model (Landed):** `DisplayScene` transforms + ephemeral `TimeCursorStore` immediately before Motion. Depends on `CH0-C1`. Size `M` (~4–5h), build agent.
 
 ### Group B — Mode Thin Slices & Mode Tools (21 Chunks)
 
@@ -58,41 +58,41 @@ Last updated: 2026-12-07
   - `C07` · `CH-MESH-2A` (**Landed**): Mesh Extrude Face (`E`, panel + orange drag handle + atomic undo).
   - `C08` · `CH-MESH-2B` (**Landed**): Mesh Subdivide (500k warn / 2M hard cap), Merge (`Alt+M`: Center / By Distance) & Delete (`X` / body delete in Body mode).
   - `C09` · `CH-MESH-3` (**Landed**): Mesh Boolean (`manifold-3d` 4.0.0 Apache-2.0 WASM in lazy `@3da/compute` worker `meshBoolean.worker.ts`).
-- **SVG Mode:**
-  - `C10` · `CH-SVG-DES`: Design `design/svg-mode/` & redraw `svg-outputs` frames, size `S` (~2h), build agent.
-  - `C11` · `CH-SVG-1`: Lazy `features/svg-mode/` (`Alt+4`) moving Sketch layers, Modify artwork tools, Export for machine, SVG to extrude & 2.5D simulation out of Sketch, size `M` (~5–6h), build agent.
-  - `C12` · `CH-SVG-2`: Trace (Image-to-Sketch) in SVG Mode on `@3da/compute`, size `M` (~5–6h), build agent.
+- **SVG Mode (Landed, `Alt+4`):**
+  - `C10` · `CH-SVG-DES` (**Landed**): `design/svg-mode/` and `svg-outputs` frames.
+  - `C11` · `CH-SVG-1` (**Landed**): Lazy `features/svg-mode/` (`Alt+4`).
+  - `C12` · `CH-SVG-2` (**Landed**): Trace (Image-to-Sketch) in SVG Mode on `@3da/compute`.
 - **Scan Mode (Landed 2026-12-09 on Schema 12):**
   - `C13` · `CH-SCAN-DES`: **Landed** — `design/scan-mode/` (`scan-01..05`) & `docs/decisions/0002-scan-wasm-engine.md`.
   - `C14` · `CH-SCAN-1`: **Landed** — Lazy `features/scan-mode/` (`Alt+5`, `scanMode: true`), Schema `11 -> 12` (`ScanNode` + `scans/<id>.bin`), `@3da/render` `retainedPoints.ts`, PLY/OBJ/XYZ import + Crop/Clean + standalone `To Mesh` STL/3MF export.
   - `C15` · `CH-SCAN-2`: **Landed** — Voxel point & surface Decimate + Isotropic Remesh in `scanEngine.worker.ts` (`0 B` extra WASM; pure-TS `ScanComputeEngine` per ADR `0002`).
   - `C16` · `CH-SCAN-3`: **Landed** — Voxel SDF + Surface Nets reconstruction & Planar Section Slice -> offset `SketchNode` (1 undo).
-- **CAM Mode:**
-  - `C17` · `CH-CAM-DES`: Design `design/cam-mode/` & C++ WASM Engine ADR `0003`, size `S` (~3h), build agent.
-  - `C18` · `CH-CAM-1`: Lazy `features/cam-mode/` (`Alt+6`), Schema `7 -> 8`, Stock/Tool Library, 3D Finishing (C++ WASM) & `.nc` Export, size `L` (~7–8h), build agent.
-  - `C19` · `CH-CAM-2`: 3D Adaptive / Pocket Roughing, size `M` (~5h), build agent.
-  - `C20` · `CH-CAM-3`: 3D Drilling, Contouring & Multi-Setup Post, size `M` (~4h), build agent.
-  - `C21` · `CH-CAM-4`: 3D Material-Removal Simulation Panel, size `M` (~5h), build agent.
-- **Motion Mode:**
-  - `C22` · `CH-MOT-DES`: Design Update (`design/motion/` as `Alt+7` mode & data-model resolution), size `S` (~1.5h), build agent.
-  - `C23` · `CH-MOT-1`: Lazy `features/motion-mode/` (`Alt+7`), Schema `8 -> 9`, Joint tool & live `Pose now`, size `L` (~6h), build agent.
-  - `C24` · `CH-MOT-2`: Pose Sliders & Keyframes Panel, size `M` (~4h), build agent.
-  - `C25` · `CH-MOT-3`: Motion Timeline Playback Panel, size `M` (~4h), build agent.
+- **CAM Mode (Landed, `Alt+6`, pure TypeScript worker per ADR 0003):**
+  - `C17` · `CH-CAM-DES` (**Landed**): `design/cam-mode/` and ADR `0003`.
+  - `C18` · `CH-CAM-1` (**Landed**, Schema 8): Lazy `features/cam-mode/` (`Alt+6`), stock and tool library, 3D finishing, `.nc` export.
+  - `C19` · `CH-CAM-2` (**Landed**): 3D roughing and contour.
+  - `C20` · `CH-CAM-3` (**Landed**): Drilling and post.
+  - `C21` · `CH-CAM-4` (**Landed**): Stock simulation panel.
+- **Motion Mode (Landed, `Alt+7`):**
+  - `C22` · `CH-MOT-DES` (**Landed**): `design/motion/` as the `Alt+7` mode.
+  - `C23` · `CH-MOT-1` (**Landed**): Lazy `features/motion-mode/` (`Alt+7`), joint tool and live pose.
+  - `C24` · `CH-MOT-2` (**Landed**): Pose sliders and keyframes (`MotionJointPanel`).
+  - `C25` · `CH-MOT-3` (**Landed**): Timeline playback (`MotionTransport`).
 
 ### Group C — Remaining Part, Full CAD, Shell UI, Perf & Speed Work (12 Chunks)
 
-- `C26` · `CH-PART-PLANE`: Add Plane (`Offset` & `Angle`, Schema 10) + matrix `added-plane`, size `M`, build agent.
-- `C27` · `CH-PART-ASM`: Assembly Container UI (nested components, reparenting, `activeComponentId` scoping), size `M`, build agent.
-- `C28` · `CH-PART-SHELL`: Shell & Draft solid tools (`solid-12` + new Draft frame, Schema 11), size `M`, build agent.
-- `C29` · `CH-PART-SWEEP`: Sweep & Loft solid tools (frames + Schema 12), size `L`, build agent.
-- `C30` · `CH-PART-CIRC`: Circular Pattern & Mirror Body (frames + Schema 13), size `M`, build agent.
-- `C31` · `CH-CAD-CONSTRUCT`: Construction Axes & Points (`construct-01/02`, Schema 14), size `M`, build agent.
-- `C32` · `CH-CAD-DIRECT`: Direct Editing (`direct-edit-01/02`, Push/Pull, Move face/edge, broken-ref re-pick, Schema 15), size `L`, build agent.
-- `C33` · `CH-UI-ERRORS`: Errors, Recovery Modals & Local Diagnostics Share (`err-01..05`), size `M`, build agent.
-- `C34` · `CH-UI-SETTINGS`: Settings Storage & Diagnostics Panel + Update Prompt (`set-01..03`), size `S`, build agent.
-- `C35` · `CH-PERF-CI`: Enforcing Perf Harness Gating & Baseline Ratchet (Phase 2), size `S`, build agent.
-- `C36` · `CH-SPEED-SOLVER`: Sketch Solver Web Worker (harness-gated), size `M`, build agent.
-- `C37` · `CH-SPEED-GPU`: GPU WebGL2 Heightfield Simulation Worker (harness-gated), size `M`, build agent.
+- `C26` · `CH-PART-PLANE` (**Landed**): Add Plane (`features/add-plane`). The planned schema number in this row was 10; shipped planes are in the current schema 14 document.
+- `C27` · `CH-PART-ASM`: Assembly container UI (nested components, reparenting, `activeComponentId` scoping). Not marked shipped: Assembly remains an organizing container.
+- `C28` · `CH-PART-SHELL` (**Landed**): Shell and Draft (`ShellDraftPanels`).
+- `C29` · `CH-PART-SWEEP` (**Landed**): Sweep and Loft (`SweepLoftPanels`).
+- `C30` · `CH-PART-CIRC` (**Landed**): Circular pattern and mirror body (schema 7 feature kinds).
+- `C31` · `CH-CAD-CONSTRUCT` (**Landed**): Construction axes and points (`features/construct`).
+- `C32` · `CH-CAD-DIRECT` (**Landed**): Direct edit (`DirectEditPanel`). The planned schema bump to 15 did not happen; schema is 14.
+- `C33` · `CH-UI-ERRORS` (**Landed**): Errors and recovery (`features/errors`).
+- `C34` · `CH-UI-SETTINGS` (**Landed**): Settings (`features/settings`).
+- `C35` · `CH-PERF-CI`: Perf harness exists. Phase-2 gating and the baseline ratchet are not marked shipped.
+- `C36` · `CH-SPEED-SOLVER`: Sketch solver web worker. Not marked shipped (no solver worker in the tree).
+- `C37` · `CH-SPEED-GPU`: GPU WebGL2 heightfield simulation worker. Not marked shipped.
 
 ### Group D — 15 Docs (`C38`–`C41`) & Isolated Build/Test/Frame Chunks (`C42`–`C52`)
 
@@ -101,20 +101,6 @@ Last updated: 2026-12-07
 
 ---
 
-- **Superseded PRs (`#172`, `#179`–`#182`):** Closed without merging (`#172` -> `C40` landed `#187`; `#179` -> `C46`; `#180` -> `C42`; `#181` -> `C43`; `#182` -> `docs/chunk-plan-redo` landed `#185`).
-- **Queue priority & batching:** bugs and changes found during live testing go to the front of the queue. Independent chunks are grouped by topic without hot-file overlap; any item needing a broader architectural/data-model rewrite stops for owner go-ahead (`REWRITE SCOPE`).
-
-| Wave   | Critical Path                                                                                                                                          | Parallel Docs Chunks                                                              | Small Independent Chunks (No Hot-File Overlap)                                 |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **W0** | `CH0` (`C01`, landed) -> **Next after Issue C:** `C42`–`C45` (`CH-FIX-CTX-SLIDER`, `CH-FIX-NUM-SUFFIX`, `CH-TEST-SAFETY-FUZZ`, `CH-TEST-OFFSET-CHECK`) | `C38` `CH-CADMVP-DEC`, `C39` `CH-DOC-SHIPLOP`, `C40` `CH-KEEPER-REFRESH` (landed) | Grouped by topic                                                               |
-| **W1** | `CH0-B` (`C02`, landed) -> **After W0:** `C46`, `C47`, `C50` (`CH-FIX-SNAP-ANCHOR`, `CH-UI-PART-EMPTY`, `CH-FC-1`)                                     | `C41` `CH-DOC-READMES` (landed)                                                   | Grouped by topic                                                               |
-| **W2** | **`CH0-C1` (`C03`, landed)** -> `CH-MESH-1A` (`C05`)                                                                                                           | — (user guides & docs sync)                                                       | `CH-UI-CMD-RECENT` (`C48`), `CH-MEAS-ANGLE` (`C49`), `CH-FC-2` (`C51`)         |
-
-- **W3:** `CH-MESH-1B` -> `CH-MESH-2A` -> `CH-MESH-2B` -> `CH-MESH-3` || `CH-FC-3` (`C52`)
-- **W4:** `CH-SVG-DES` -> `CH-SVG-1` -> `CH-SVG-2`
-- **W5:** `CH-SCAN-DES` -> `CH-SCAN-1` -> `CH-SCAN-2` -> `CH-SCAN-3`
-- **W6:** `CH-CAM-DES` -> `CH-CAM-1` -> `CH-CAM-2` -> `CH-CAM-3` -> `CH-CAM-4`
-- **W7:** `CH0-C2` -> `CH-MOT-DES` -> `CH-MOT-1` -> `CH-MOT-2` -> `CH-MOT-3`
-- **W8:** `CH-PART-PLANE` -> `CH-PART-ASM` + `CH-UI-ERRORS` -> `CH-UI-SETTINGS`
-- **W9:** `CH-PART-SHELL` -> `CH-PART-SWEEP` -> `CH-PART-CIRC` -> `CH-CAD-CONSTRUCT` -> `CH-CAD-DIRECT`
-- **W10:** `CH-PERF-CI` -> (if triggered) `CH-SPEED-SOLVER`, `CH-SPEED-GPU`
+- **Queue:** bugs found while testing the live app go to the front of the queue. A broader architectural or data-model rewrite stops for owner go-ahead (`REWRITE SCOPE`).
+- **Shipped path:** `C01`–`C26` and `C28`–`C34` (mode framework through settings), including Mesh, SVG, Scan, CAM, and Motion. `C27`, `C35`, `C36`, and `C37` are the rows above that are not marked shipped.
+- **`C38`–`C52`:** one-off doc and fix tasks from the 2026-12-07 queue. This file no longer tracks them as upcoming waves.

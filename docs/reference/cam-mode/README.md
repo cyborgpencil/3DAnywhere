@@ -9,8 +9,8 @@ Plain words: _toolpath_ = the line the cutter follows. _WCS_ = work coordinate s
 
 ## 0. Top findings (read this first)
 
-1. **3D Anywhere already has a first pass of CAM.** On `main` there is a lazy CAM Mode (`Alt+6`, chunks C17â€“C21): stock and WCS setup, a 4-tool library, parallel and waterline finishing, pocket roughing, a 3D contour, drilling (G81/G83), a Z-map stock simulation, and a `.nc` post (`carvera-air`, `grbl`, `linuxcnc`). It runs in a worker through `@3da/compute` (ADR 0003: pure TypeScript, no OpenCAMLib).
-2. **A separate 2.5D path also exists in SVG mode.** `Export for machine â†’ CNC router â†’ Carvera Air` does Profile (inside/outside), Pocket, Engrave, tabs, step-down, Clipper2 offsets, a `.nc` file, and a top-view 2.5D simulation that reads the exported G-code back. That is two CAM code paths with different models; CAM Mode should absorb the SVG one.
+1. **3D Anywhere already has a first pass of CAM.** On `main` there is a lazy CAM Mode (`Alt+6`, chunks C17–C21): stock and WCS setup, a 4-tool library, parallel and waterline finishing, pocket roughing, a 3D contour, drilling (G81/G83), a Z-map stock simulation, and a `.nc` post (`carvera-air`, `grbl`, `linuxcnc`). It runs in a worker through `@3da/compute` (ADR 0003: pure TypeScript, no OpenCAMLib).
+2. **A separate 2.5D path also exists in SVG mode.** `Export for machine → CNC router → Carvera Air` does Profile (inside/outside), Pocket, Engrave, tabs, step-down, Clipper2 offsets, a `.nc` file, and a top-view 2.5D simulation that reads the exported G-code back. That is two CAM code paths with different models; CAM Mode should absorb the SVG one.
 3. **The CAM Mode engine is thin, not finished.** From reading the code: `3D Contour` walks a rectangle around the stock box (not the part outline); `Waterline` pushes points away from the _stock centre_ (not a true offset of the slice loops); `Roughing` is a raster of drop-cutter heights per Z level (no true clearing strategy, no islands, no rest machining); drop-cutter scans a triangle list (no BVH). These are fine as scaffolding and need real engines before "full beginning to end".
 4. **What is missing for a Carvera-CAM-class app:** 2.5D operations from faces and sketches in CAM Mode (Contour with tabs and lead-ins, Pocket with islands, Face, Chamfer, Thread, V-carve/Engrave), multi-setup WCS with flip, material library with per-tool feeds, a real tool/holder library, stock-model-aware simulation, a hardened Carvera post (Air quick-change tool numbers, probing and auto-level macros, A-axis rules), and a send path.
 5. **Sending to the machine is the hard part in a browser.** The Carvera speaks TCP on port 2222 over Wi-Fi; browsers cannot open raw TCP (Direct Sockets exist only for Isolated Web Apps and were desktop-first). **USB via Web Serial is realistic** (Chrome for Android added full Web Serial in Chrome 148, stable 2026-05-05; to verify on the inner-screen foldable device). Wi-Fi send should be an optional later bridge. Offline `.nc` export is the must-have.
@@ -18,7 +18,7 @@ Plain words: _toolpath_ = the line the cutter follows. _WCS_ = work coordinate s
 
 ---
 
-7. **Real bug on main (EB):** the CAM Mode post writes `G98 G81/G83` drill cycles for `carvera-air` and `grbl`. The Carvera community firmware does not support G73/G81â€“G83 (firmware issue #499) and GRBL 1.1 rejects canned cycles (error 20). Drill cycles must be expanded into explicit G0/G1 moves. Front of queue.
+7. **Real bug on main (EB):** the CAM Mode post writes `G98 G81/G83` drill cycles for `carvera-air` and `grbl`. The Carvera community firmware does not support G73/G81–G83 (firmware issue #499) and GRBL 1.1 rejects canned cycles (error 20). Drill cycles must be expanded into explicit G0/G1 moves. Front of queue.
 8. **Best reference (EB):** PureCutCNC (Apache-2.0), a browser 2.5D CAM with tabs, V-carve, peck/chip-break drilling, surface rough/finish, STEP via occt-import-js, and a GPU heightfield simulation design (`planning/SIMULATION_GPU_HEIGHTFIELD_DESIGN.md`: CPU grid is canonical, GPU texture mirrors it, dirty-region updates).
 
 ---
@@ -38,7 +38,7 @@ Plain words: _toolpath_ = the line the cutter follows. _WCS_ = work coordinate s
 
 ## 2. What Makera CAM does (scope reference, not to copy)
 
-Source: Makera CAM User Guide (v0.2.x), Makera CAM page, release notes (latest listed `v0.2.1.9`, 30 Apr). I also checked the guide's screenshots: the main window has a menu bar, tool bar, **Stock** panel (Material, X/Y/Z size, Edit), a **Functions panel** (WCS tabs, 3D Models, 2D Layers, Path list), a **Design area** with a Top view gizmo, and an **Extended Properties panel** (per-operation form: Cutting Depth start/end/last pass, Safe Position safe Z and start XYZ, Tool with diameter, step down, feed 1000, plunge 300 mm/min), plus a status bar with live X/Y/Z. The workflow flowchart reads: Material library + Tool library â†’ Stock â†’ WCS â†’ Import design files â†’ Adjust objects â†’ Create toolpaths (choose tools, set parameters) â†’ **Calculate and preview** â†’ more toolpaths â†’ Export G-code â†’ Manufacture.
+Source: Makera CAM User Guide (v0.2.x), Makera CAM page, release notes (latest listed `v0.2.1.9`, 30 Apr). I also checked the guide's screenshots: the main window has a menu bar, tool bar, **Stock** panel (Material, X/Y/Z size, Edit), a **Functions panel** (WCS tabs, 3D Models, 2D Layers, Path list), a **Design area** with a Top view gizmo, and an **Extended Properties panel** (per-operation form: Cutting Depth start/end/last pass, Safe Position safe Z and start XYZ, Tool with diameter, step down, feed 1000, plunge 300 mm/min), plus a status bar with live X/Y/Z. The workflow flowchart reads: Material library + Tool library → Stock → WCS → Import design files → Adjust objects → Create toolpaths (choose tools, set parameters) → **Calculate and preview** → more toolpaths → Export G-code → Manufacture.
 
 | Area                 | Makera CAM feature                                                                                                                                                                      | Notes from docs                                                                                                                                                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,14 +67,14 @@ Source: Makera CAM User Guide (v0.2.x), Makera CAM page, release notes (latest l
 
 | Item                    | Carvera Air                                                                                                                                                                                                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Work area**           | 300 Ã— 200 Ã— 130 mm (X Ã— Y Ã— Z)                                                                                                                                                                                                                                                   |
+| **Work area**           | 300 × 200 × 130 mm (X × Y × Z)                                                                                                                                                                                                                                                   |
 | **Gantry clearance**    | 120 mm (Makera compare page; EB)                                                                                                                                                                                                                                                     |
 | **Spindle**             | 200 W, closed loop, max **13,000 RPM**; firmware `spindle.max_rpm` default 13000. Minimum RPM conflicts: spec says 0, community text says about 3,000 **[UNVERIFIED]**                                                                                                               |
-| **Max feed**            | Makera compare page lists 4,000 mm/min travel for the Air; EB found conflicting community numbers â†’ make max feed a profile field, conservative default **[UNVERIFIED]**                                                                                                           |
+| **Max feed**            | Makera compare page lists 4,000 mm/min travel for the Air; EB found conflicting community numbers → make max feed a profile field, conservative default **[UNVERIFIED]**                                                                                                           |
 | **Tool change**         | **Manual.** `M6 T#` moves to the manual position, waits for the main-button press, then measures tool length (TLO) unless told not to. It only stops when the tool number changes, so every bit needs its own number. An ATC kit for the Air was announced; not in the owner's setup |
 | **Collets**             | **Makera's own collet system, not ER11.** 1/8" included; 3, 4, 6, 6.35 mm sold separately; community notes 8 mm in the M6 S table; bit collars hold larger shanks. Gauge length differs per collet/collar and is not published                                                       |
 | **Probing**             | Wired Z probe (auto Z, margin scan, auto-level) and a manual XYZ probe. Makera says its wireless 3D probe is not Air-compatible; community firmware supports 3D probes as `T9999` or `T>=999990`                                                                                     |
-| **4th axis (optional)** | Rotary about X; workpiece Ã˜92 Ã— 200 mm; harmonic drive                                                                                                                                                                                                                             |
+| **4th axis (optional)** | Rotary about X; workpiece Ø92 × 200 mm; harmonic drive                                                                                                                                                                                                                             |
 | **Laser (optional)**    | 5 W module; exact Air power command **[UNVERIFIED]**                                                                                                                                                                                                                                 |
 | **Homing**              | Must home (`G28.2` / Controller home) before a job (EB, from earlier community notes)                                                                                                                                                                                                |
 
@@ -82,9 +82,9 @@ Source: Makera CAM User Guide (v0.2.x), Makera CAM page, release notes (latest l
 
 | Item                      | Value                                                                                                      | CAM impact                                        |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **SMW fixture plate**     | 1/4"-20 threaded hole grid, about 306 Ã— 222 Ã— 17.8 mm                                                    | Lowers usable Z; origin can be a hole-grid anchor |
+| **SMW fixture plate**     | 1/4"-20 threaded hole grid, about 306 × 222 × 17.8 mm                                                    | Lowers usable Z; origin can be a hole-grid anchor |
 | **Hobby Mod Vise (1/4")** | Base 128 mm, jaws 95.5 mm wide, 27.05 mm tall, 25.4 mm parallel; max grip about 4.57 mm above the parallel | Jaw keep-out box; tabs and clamp rules            |
-| **4th axis**              | Ã˜92 Ã— 200 mm workpiece; unit about 379 Ã— 91 Ã— 104 mm; spindle nose about Ã˜16                          | Chuck and tailstock keep-outs                     |
+| **4th axis**              | Ø92 × 200 mm workpiece; unit about 379 × 91 × 104 mm; spindle nose about Ø16                          | Chuck and tailstock keep-outs                     |
 | **Probe**                 | Community probe, model unknown                                                                             | Offer both probe types; assume nothing            |
 | **Controls**              | Xbox controller                                                                                            | No CAM impact                                     |
 | **Firmware**              | Community firmware; update to 2.3.0c-RC2 not confirmed                                                     | Target 2.2.0c behaviour, test on RC               |
@@ -97,22 +97,22 @@ Source: Makera CAM User Guide (v0.2.x), Makera CAM page, release notes (latest l
 | ------------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------- |
 | **Carvera_Community_Firmware** | Smoothieware fork; Air fully supported; stable 2.2.0c, 2.3.0c-RC2                           | GPL-3.0                                | **Facts only**: implement documented G/M-code behaviour, never paste code |
 | **Carvera_Controller**         | Python/Kivy desktop and Android sender (replaces Makera's sender); stable 2.2.0, v2.3.0-RC2 | GPL-2.0                                | **Facts only** (protocol, preview-header formats)                         |
-| **Carvera_Community_Profiles** | Fusion 360, FreeCAD and Kiri:Moto posts, machine and tool files                             | **No license** â†’ all rights reserved | **Read only. Write our own post**                                         |
+| **Carvera_Community_Profiles** | Fusion 360, FreeCAD and Kiri:Moto posts, machine and tool files                             | **No license** → all rights reserved | **Read only. Write our own post**                                         |
 | **carvera-cli** (third party)  | CLI upload                                                                                  | none stated                            | Protocol study                                                            |
 
 ### 3.4 Post rules for the Carvera dialect (the post must follow these)
 
 - **Millimetres only.** `G20` halts the machine. Start every file with `G21 G90 G17 G94`.
-- **No canned drill cycles.** G73, G81, G82, G83 are not supported (firmware issue #499) â†’ expand pecks, chip-breaks and dwells into explicit `G0`/`G1`/`G4`. (Smoothieware has an optional drilling module, but the community docs say these codes aren't supported.)
+- **No canned drill cycles.** G73, G81, G82, G83 are not supported (firmware issue #499) → expand pecks, chip-breaks and dwells into explicit `G0`/`G1`/`G4`. (Smoothieware has an optional drilling module, but the community docs say these codes aren't supported.)
 - **Strip `G28.1`** (generic posts emit it and it breaks things). `G28` = go to clearance (not home); `G28.2` = home.
-- **No `G41`/`G42`/`G43`** in the supported list â†’ the CAM writes tool-centre paths; tool length comes from `M6`/TLO **[absence in docs, not tested]**.
+- **No `G41`/`G42`/`G43`** in the supported list → the CAM writes tool-centre paths; tool length comes from `M6`/TLO **[absence in docs, not tested]**.
 - **Arcs:** `G2`/`G3` with `I`/`J` on `G17` is the safe form (Smoothie V1 also takes `R`, not mixed with IJ).
 - **Tool change:** manual `M6 T#` + button press. `T0` = probe, `T-1` = no tool, `T9999` / `T>=999990` = 3D probe. Optional `S` (collet code), `R`, `H` (custom TLO), `C` (calibrate on/off). After every change, restate modal state (WCS, plane, feed mode, absolute).
 - **TLO:** `M491` calibrate, `M491.1` break check, `M493.x` set/read TLO.
-- **Probing macros:** `G38.2â€“G38.5`; community `M460â€“M469.x` (tip, bore/pocket, boss/block, corners, single axis, axis angle, calibration); `M480.x` Makera-compatibility wrappers; `M495` margin / Z probe / auto-level, `M495 R` rotary-safe path; `G29`â€“`G32` grid probe and auto-level.
-- **Work offsets:** `G54`â€“`G59` and `G59.1`â€“`G59.3` (9 total), `G10 L2`, `G53`.
+- **Probing macros:** `G38.2–G38.5`; community `M460–M469.x` (tip, bore/pocket, boss/block, corners, single axis, axis angle, calibration); `M480.x` Makera-compatibility wrappers; `M495` margin / Z probe / auto-level, `M495 R` rotary-safe path; `G29`–`G32` grid probe and auto-level.
+- **Work offsets:** `G54`–`G59` and `G59.1`–`G59.3` (9 total), `G10 L2`, `G53`.
 - **Spindle:** `M3 S<rpm>` clamped to 13,000, `M5`; `M223` override.
-- **A axis:** degrees; `G92.4 A0 S0` shrinks A to 0â€“360; `G93` inverse-time feed for rotary moves.
+- **A axis:** degrees; `G92.4 A0 S0` shrinks A to 0–360; `G93` inverse-time feed for rotary moves.
 - **Other:** `M600` pause; `M98/M98.1/M99` macros (`/sd/gcodes/macros`); O-codes work only when playing a file; air/vacuum/light `M7/M9`, `M801/M802`, `M821/M822` mappings on the Air **[UNVERIFIED]**; laser `M321/M322` mode, `M325` power override **[Air power-set command UNVERIFIED]**.
 - **Preview headers** the Controller reads (format facts from its GPL parsers; no code copied):
   - `;@MKR|TOOL|number=<int>|id=<string>|name=<string>|type=<string>|handlediameter=<float>|sticklength=<float>|shoulderlength=<float>|flutelength=<float>|diameter=<float>|tipdiameter=<float>|cornerradius=<float>|angle=<float>|halfAngle=<float>`
@@ -125,7 +125,7 @@ Source: Makera CAM User Guide (v0.2.x), Makera CAM page, release notes (latest l
 
 | Dialect                    | Key limits                                                                                                                                   |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **GRBL 1.1**               | No `M6`, no canned cycles (`G81â€“G89`), no `G41/G42`, no `G43` (only `G43.1`), **no A axis**; errors `error:20`. Arcs IJ or R; `G93/G94` ok |
+| **GRBL 1.1**               | No `M6`, no canned cycles (`G81–G89`), no `G41/G42`, no `G43` (only `G43.1`), **no A axis**; errors `error:20`. Arcs IJ or R; `G93/G94` ok |
 | **Smoothieware (generic)** | IJ arcs; optional drill module; treat like Carvera minus Makera macros                                                                       |
 | **LinuxCNC**               | Full RS274NGC (cycles, comp, `M6`, O-words): the "ideal output" reference **[page not re-fetched]**                                          |
 | **Marlin CNC**             | Arcs need `ARC_SUPPORT`; no tool change or cycles **[UNVERIFIED]**                                                                           |
@@ -134,7 +134,7 @@ Source: Makera CAM User Guide (v0.2.x), Makera CAM page, release notes (latest l
 
 - **Wi-Fi:** Controller finds the machine by **UDP broadcast**, connects over **TCP port 2222** (one client at a time) and sends files with **XMODEM (8k blocks)**; firmware 1.0.4+ / community firmware also has a framed Makera protocol (`M485.x` switches). **USB serial** uses the same XMODEM path. **SD card:** `/sd/gcodes/`.
 - **Browser reality:** a web page cannot open raw TCP or UDP, so a PWA cannot reach the Air over Wi-Fi (Direct Sockets are Isolated-Web-App only). Web Serial exists on desktop Chromium and Chrome 148 release notes add it on Android; **whether the inner-screen foldable device reaches the Air's USB serial is UNVERIFIED.**
-- **v1 decision:** export `.nc` â†’ share/save â†’ Carvera Controller app (Android) or SD card. Direct upload only in v3, if browser support is verified on the device.
+- **v1 decision:** export `.nc` → share/save → Carvera Controller app (Android) or SD card. Direct upload only in v3, if browser support is verified on the device.
 
 ---
 
@@ -147,13 +147,13 @@ The owner wants no hard dependencies. **USE** = already in the repo. **CANDIDATE
 | **PureCutCNC** (`PureCutCNC/purecutcnc`)                                                  | Browser 2.5D CAM: tabs, V-carve (offset/skeleton/medial), peck/dwell/chip-break drill, surface rough/finish, STL/OBJ/STEP/SVG/DXF import, simulation, post converter; GPU heightfield sim design doc | **Apache-2.0** (LICENSE file; `package.json` field empty)                             | **REFERENCE, best one**; small code reuse legal with attribution and NOTICE                                                                               |
 | **Clipper2** (now `PolyClipping/Clipper2`; the AngusJohnson repo was archived 2026-10-28) | Polygon offset and booleans                                                                                                                                                                          | BSL-1.0                                                                               | Engine is C++/C#/Delphi                                                                                                                                   |
 | **clipper2-ts** `3.0.0`                                                                   | TS port of Clipper2                                                                                                                                                                                  | BSL-1.0                                                                               | **USE (already a dependency)**; test coverage **[UNVERIFIED]**. Clipper2-WASM (BSL-1.0) is the alternative                                                |
-| **three-mesh-bvh** `0.10.0`                                                               | Ray, closest-point, shapecast: drop-cutter, gouge checks, mesh â†’ heightmap                                                                                                                         | MIT                                                                                   | **USE (already a dependency)**                                                                                                                            |
-| **occt-import-js** `0.0.23`                                                               | STEP/IGES/BREP â†’ triangle mesh only (what PureCutCNC uses)                                                                                                                                         | LGPL-2.1                                                                              | **CANDIDATE** only if CAM must avoid the full OCCT worker; the repo already imports STEP through `replicad-opencascadejs` (LGPL-2.1), so reuse that first |
+| **three-mesh-bvh** `0.10.0`                                                               | Ray, closest-point, shapecast: drop-cutter, gouge checks, mesh → heightmap                                                                                                                         | MIT                                                                                   | **USE (already a dependency)**                                                                                                                            |
+| **occt-import-js** `0.0.23`                                                               | STEP/IGES/BREP → triangle mesh only (what PureCutCNC uses)                                                                                                                                         | LGPL-2.1                                                                              | **CANDIDATE** only if CAM must avoid the full OCCT worker; the repo already imports STEP through `replicad-opencascadejs` (LGPL-2.1), so reuse that first |
 | **manifold-3d** `3.5.5`                                                                   | Robust mesh booleans: repair, stock-from-model (too slow for per-move sim)                                                                                                                           | Apache-2.0                                                                            | **CANDIDATE** (also planned for Mesh Mode C09)                                                                                                            |
-| **delaunator** `5.1.0`                                                                    | Delaunay triangulation â†’ approximate medial axis for V-carve                                                                                                                                       | ISC                                                                                   | **CANDIDATE** (tiny)                                                                                                                                      |
-| **cavalier_contours**                                                                     | Offsets that keep arcs as arcs (â†’ G2/G3)                                                                                                                                                           | Apache-2.0 (npm packaging **[UNVERIFIED]**)                                           | **REFERENCE** (Rust/WASM)                                                                                                                                 |
+| **delaunator** `5.1.0`                                                                    | Delaunay triangulation → approximate medial axis for V-carve                                                                                                                                       | ISC                                                                                   | **CANDIDATE** (tiny)                                                                                                                                      |
+| **cavalier_contours**                                                                     | Offsets that keep arcs as arcs (→ G2/G3)                                                                                                                                                           | Apache-2.0 (npm packaging **[UNVERIFIED]**)                                           | **REFERENCE** (Rust/WASM)                                                                                                                                 |
 | **openvoronoi**                                                                           | Exact medial axis                                                                                                                                                                                    | LGPL-2.1, C++, no verified browser build                                              | **REFERENCE**                                                                                                                                             |
-| **OpenCAMLib**                                                                            | Drop-cutter, push-cutter waterline, cutter shapes                                                                                                                                                    | GitHub LGPL-2.1 vs npm LGPL-3.0, npm build stale (2023.1.11) â†’ **license conflict** | **REFERENCE / later CANDIDATE** after the license is settled                                                                                              |
+| **OpenCAMLib**                                                                            | Drop-cutter, push-cutter waterline, cutter shapes                                                                                                                                                    | GitHub LGPL-2.1 vs npm LGPL-3.0, npm build stale (2023.1.11) → **license conflict** | **REFERENCE / later CANDIDATE** after the license is settled                                                                                              |
 | **Kiri:Moto** (`GridSpace/grid-apps`)                                                     | Z-level rough, contour, topo raster, tabs; has a Carvera profile                                                                                                                                     | Repo says MIT, but the **CAM source files say "All Rights Reserved"**                 | **REFERENCE only**; no code until the maintainer clarifies                                                                                                |
 | **FreeCAD CAM**                                                                           | Profile, Pocket, Adaptive, Helix, Engrave, Deburr, Surface, Waterline                                                                                                                                | LGPL-2.1 (adaptive library license **[UNVERIFIED]**)                                  | **REFERENCE** (ideas, parameter names)                                                                                                                    |
 | **jscut**                                                                                 | 2D pocket, V-carve concepts                                                                                                                                                                          | GPL-3.0                                                                               | **Do not copy**                                                                                                                                           |
@@ -174,14 +174,14 @@ Rule for the build agent: write our own small engines, test with fixtures, never
 | **Mode system**       | `ModeManifest` + lazy module; CAM is `Alt+6`, order 6, `ownObjectTypes: ['cam']`, ghosts bodies; rail: Setup, Tools, Roughing, Finishing, Drilling, Simulate, Post `.nc`                                                                                                   | New ops add rail entries and commands; no framework change                                                                                                                                           |
 | **Document model**    | `ProjectDocument.cam: { setup, tools, operations }` (schema 8). `CamOperationKind` has only 5 kinds; `CamTool` kinds `flat/ball/vbit/drill`; one `CamStockSetup` (one WCS)                                                                                                 | Needs a schema bump for multi-setup, 2.5D ops, holders, materials. Additive                                                                                                                          |
 | **Kernel / geometry** | B-rep solids in an OCCT WASM worker (extrude, revolve, fillet, hole, boolean, shell, sweep, loft, patterns, split). Imported **STL, 3MF and STEP** become mesh bodies in an import registry (`ImportedBodyRecord`, triangle soup, positions in mm). STEP goes through OCCT | CAM reads **triangle meshes** (tessellation of solids, or imported soup) for 3D ops; for 2.5D it also needs **face loops, edges and hole axes** from the kernel (a new additive read API; see risks) |
-| **Mesh mode**         | Designed (C05â€“C09), not built; planned `@3da/mesh`, `manifold-3d`                                                                                                                                                                                                        | CAM must not depend on it; may reuse later                                                                                                                                                           |
+| **Mesh mode**         | Designed (C05–C09), not built; planned `@3da/mesh`, `manifold-3d`                                                                                                                                                                                                        | CAM must not depend on it; may reuse later                                                                                                                                                           |
 | **Compute**           | `@3da/compute` `JobManager`: worker jobs, progress, cancel, transferable typed arrays, result cache. CAM jobs: `cam:finishing`, `cam:roughing`, `cam:contour`, `cam:drilling`, `cam:simulate`                                                                              | New ops are new job kinds; no new infrastructure                                                                                                                                                     |
 | **Existing 2.5D**     | `features/svg-outputs`: CNC router post for Carvera Air, Profile/Pocket/Engrave, tabs, Clipper2, `.nc`, `cncSimulation.worker` (reads `.nc` back)                                                                                                                          | Fold into CAM Mode; keep SVG's Export for machine as a thin front-end on the same engine                                                                                                             |
-| **Post**              | `generateCamGcode` (`carvera-air` / `grbl` / `linuxcnc`, G54â€“G56, G81/G83) writes one op per call; header `T# M6`, `M3 S`                                                                                                                                                | Needs tool-change prompts, multi-op file, A axis, probing, custom blocks                                                                                                                             |
-| **Machine geometry**  | `CARVERA_AIR_DIMENSIONS_MM` (bed 306Ã—222Ã—15, SMW plate 306Ã—222Ã—17.8, Hobby Mod Vise two-half, tool setter, spindle nose) used by mockups                                                                                                                               | Reuse as fixture and collision bodies                                                                                                                                                                |
-| **Budgets**           | ADR 0003 / `ARCHITECTURE.md` Â§16: **900,000 B gz total precached JS**, 12,000,000 B gz WASM (OCCT uses 7.26 MB), CAM engine target < 8 KB gz today                                                                                                                        | CAM must stay a lazy chunk and be tuned; a CAM WASM would use up to ~4.7 MB                                                                                                                          |
+| **Post**              | `generateCamGcode` (`carvera-air` / `grbl` / `linuxcnc`, G54–G56, G81/G83) writes one op per call; header `T# M6`, `M3 S`                                                                                                                                                | Needs tool-change prompts, multi-op file, A axis, probing, custom blocks                                                                                                                             |
+| **Machine geometry**  | `CARVERA_AIR_DIMENSIONS_MM` (bed 306×222×15, SMW plate 306×222×17.8, Hobby Mod Vise two-half, tool setter, spindle nose) used by mockups                                                                                                                               | Reuse as fixture and collision bodies                                                                                                                                                                |
+| **Budgets**           | ADR 0003 / `ARCHITECTURE.md` §16: **900,000 B gz total precached JS**, 12,000,000 B gz WASM (OCCT uses 7.26 MB), CAM engine target < 8 KB gz today                                                                                                                        | CAM must stay a lazy chunk and be tuned; a CAM WASM would use up to ~4.7 MB                                                                                                                          |
 | **E2E**               | `cam-finishing`, `cam-roughing-sim`, `cam-shading` journeys exist                                                                                                                                                                                                          | Extend, don't replace                                                                                                                                                                                |
-| **Docs/chunk plan**   | `design/cam-mode` (5 desktop mockups, Carvera Air scale), `design/chunk-plan` C17â€“C21, ADR 0003. The chunk plan still says "C++ WASM" in C18's title while ADR 0003 decided pure TS                                                                                      | Docs sync item: align C18 wording                                                                                                                                                                    |
+| **Docs/chunk plan**   | `design/cam-mode` (5 desktop mockups, Carvera Air scale), `design/chunk-plan` C17–C21, ADR 0003. The chunk plan still says "C++ WASM" in C18's title while ADR 0003 decided pure TS                                                                                      | Docs sync item: align C18 wording                                                                                                                                                                    |
 
 Conclusion: **CAM Mode needs to be deepened, not started.** The architecture (lazy mode, worker, document slice, post) is sound; the engines and the data model need to grow.
 
@@ -190,18 +190,18 @@ Conclusion: **CAM Mode needs to be deepened, not started.** The architecture (la
 ## 6. Start-to-finish user flow (target)
 
 ```
-New project / open â†’ CAM Mode (Alt+6)
+New project / open → CAM Mode (Alt+6)
   1. Choose machine profile (Carvera Air 3-axis | Air + 4th axis | Generic GRBL | Smoothie)
   2. Pick part(s): modelled solid, or Import STL / 3MF / STEP
   3. Stock: box from part bounds + margin, fixed size, or cylinder (4th axis later); material
   4. WCS: pick origin from 10 stock control points (top/bottom corners, centre) ; add Setup 2 (flip) if needed
-  5. Workholding: pick preset (SMW plate, Hobby Mod Vise, parallels) â†’ fixture bodies for checks
+  5. Workholding: pick preset (SMW plate, Hobby Mod Vise, parallels) → fixture bodies for checks
   6. Tools: choose from library (groups, per-material feeds), assign unique tool numbers
   7. Add operations: Face, Contour, Pocket, Drill, Chamfer, Thread, Engrave/V-carve, 3D Relief, Parallel, Waterline, Pencil, Rest rough
   8. Calculate (preview toolpath; stale badge when geometry or params change)
   9. Simulate (material removal, gouge, collision, rapid-in-material, time estimate)
- 10. Post: choose dialect, tool-change style, probing/auto-level macros â†’ preview G-code text
- 11. Export `.nc` (offline)  â†’  optional: Send (Web Serial USB; Wi-Fi bridge later)
+ 10. Post: choose dialect, tool-change style, probing/auto-level macros → preview G-code text
+ 11. Export `.nc` (offline)  →  optional: Send (Web Serial USB; Wi-Fi bridge later)
  12. Print a setup sheet (tools, WCS, stock, order, estimated time)
 ```
 
@@ -213,7 +213,7 @@ New project / open â†’ CAM Mode (Alt+6)
 
 | Feature                                                                                                               | Tag   |
 | --------------------------------------------------------------------------------------------------------------------- | ----- |
-| Machine profile (Air 3-axis default): travel limits 300Ã—200Ã—130, RPM 3kâ€“13k, feed limits, tool-change style, post | MUST  |
+| Machine profile (Air 3-axis default): travel limits 300×200×130, RPM 3k–13k, feed limits, tool-change style, post | MUST  |
 | Stock box from part bounds + margin; fixed size; top Z datum                                                          | MUST  |
 | Stock from imported mesh or from a sketch extrusion (custom shape)                                                    | LATER |
 | Cylinder stock (4th axis)                                                                                             | LATER |
@@ -227,10 +227,10 @@ New project / open â†’ CAM Mode (Alt+6)
 | Feature                                                                                                 | Tag                                |
 | ------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | WCS from 10 control points (top and bottom: 4 corners, edge midpoints, centre)                          | MUST                               |
-| Multiple setups (G54â€“G59.3, 9 available) each with own ops; back-side flip with part mirror and datum | MUST                               |
+| Multiple setups (G54–G59.3, 9 available) each with own ops; back-side flip with part mirror and datum | MUST                               |
 | Setup sheet with the probing instructions (Z probe, margin, auto-level steps)                           | MUST                               |
 | Post emits probe/auto-level macros as opt-in lines (`M495`, `G32`, `M491`)                              | MUST                               |
-| Probing cycles as CAM operations (bore, boss, corner via `M461`â€“`M466`) for a true 3D touch probe     | LATER (probe identity unconfirmed) |
+| Probing cycles as CAM operations (bore, boss, corner via `M461`–`M466`) for a true 3D touch probe     | LATER (probe identity unconfirmed) |
 | 4th-axis calibration helpers (`M469.x`)                                                                 | LATER                              |
 | Auto-level compensation preview                                                                         | LATER                              |
 
@@ -243,21 +243,21 @@ New project / open â†’ CAM Mode (Alt+6)
 | Map tool types to the `;@MKR                                                                                                                                                                                                                                                                                                                                                                                               | TOOL` names so the Controller preview works | MUST |
 | Collet field (1/8" default; 3, 4, 6, 6.35 mm; 8 mm per community) and gauge length per collet/collar (the owner's example assemblies 25.5 and 31.5 mm)                                                                                                                                                                                                                                                                     | MUST                                        |
 | Material library (wood, plastic, aluminum; steel marked "engraving / very light only")                                                                                                                                                                                                                                                                                                                                     | MUST                                        |
-| **Air starting presets (Makera manual "Feed & Speed" table, 1/8" class):** wood/plastic 0.5â€“2 mm per pass, 500â€“1000 mm/min, plunge about 300, about 10,000 RPM; aluminum/copper 0.1â€“0.2 mm, 300â€“500 mm/min, plunge about 200, about 12,000 RPM. Labelled "starting point â€” test on scrap", editable, start at the low end                                                                                        | MUST                                        |
+| **Air starting presets (Makera manual "Feed & Speed" table, 1/8" class):** wood/plastic 0.5–2 mm per pass, 500–1000 mm/min, plunge about 300, about 10,000 RPM; aluminum/copper 0.1–0.2 mm, 300–500 mm/min, plunge about 200, about 12,000 RPM. Labelled "starting point — test on scrap", editable, start at the low end                                                                                        | MUST                                        |
 | Feeds helper with the formulas below, warnings above 13,000 RPM or the machine max feed                                                                                                                                                                                                                                                                                                                                    | MUST                                        |
 | Holder and collet geometry for collision checks                                                                                                                                                                                                                                                                                                                                                                            | LATER                                       |
 | Import Fusion `.tools` files                                                                                                                                                                                                                                                                                                                                                                                               | LATER                                       |
 
 **Formulas** (standard machining; EB):
 
-- Spindle speed: `n [rpm] = 1000 Â· Vc / (Ï€ Â· D)` (Vc in m/min, D in mm), clamped to 13,000.
-- Feed: `vf = n Â· Z Â· fz` (Z flutes, fz mm per tooth). Implied Air chip loads [DERIVED, single flute]: aluminum about 0.025â€“0.04 mm/tooth, wood about 0.05â€“0.1.
-- Chip thinning when radial engagement `ae < D/2`: `fz_adj = fz_target Â· D / (2 Â· âˆš(ae Â· (D âˆ’ ae)))`.
-- Plunge about 30â€“50 % of XY feed; ramp about 50â€“70 % [RULE OF THUMB].
-- Stepover: flat roughing â‰¤ 40â€“50 % D in hard material, up to 60â€“70 % in wood or plastic; stepdown â‰¤ 0.5â€“1 D wood, â‰¤ 0.1â€“0.5 D aluminum on small machines [RULE OF THUMB, tune].
-- Ball-nose scallop: `h = r âˆ’ âˆš(rÂ² âˆ’ (s/2)Â²)`, so `s = 2 Â· âˆš(2rh âˆ’ hÂ²)` on flat ground [DERIVED; effective step shrinks on slopes].
-- V-carve depth: `depth = clearance / tan(vAngle / 2)` (clearance = distance to the nearest boundary). Check: 90Â° bit, 1 mm clearance â†’ 1 mm deep. One source writes `clearance Â· tan(angle/2)`, likely a typo **[UNVERIFIED link]**.
-- Chamfer: cone radius at the top `r_s = tip/2 + d Â· tan(vAngle/2)`; chamfer width on top = `r_s âˆ’ o` (o = path offset) [DERIVED].
+- Spindle speed: `n [rpm] = 1000 · Vc / (π · D)` (Vc in m/min, D in mm), clamped to 13,000.
+- Feed: `vf = n · Z · fz` (Z flutes, fz mm per tooth). Implied Air chip loads [DERIVED, single flute]: aluminum about 0.025–0.04 mm/tooth, wood about 0.05–0.1.
+- Chip thinning when radial engagement `ae < D/2`: `fz_adj = fz_target · D / (2 · √(ae · (D − ae)))`.
+- Plunge about 30–50 % of XY feed; ramp about 50–70 % [RULE OF THUMB].
+- Stepover: flat roughing ≤ 40–50 % D in hard material, up to 60–70 % in wood or plastic; stepdown ≤ 0.5–1 D wood, ≤ 0.1–0.5 D aluminum on small machines [RULE OF THUMB, tune].
+- Ball-nose scallop: `h = r − √(r² − (s/2)²)`, so `s = 2 · √(2rh − h²)` on flat ground [DERIVED; effective step shrinks on slopes].
+- V-carve depth: `depth = clearance / tan(vAngle / 2)` (clearance = distance to the nearest boundary). Check: 90° bit, 1 mm clearance → 1 mm deep. One source writes `clearance · tan(angle/2)`, likely a typo **[UNVERIFIED link]**.
+- Chamfer: cone radius at the top `r_s = tip/2 + d · tan(vAngle/2)`; chamfer width on top = `r_s − o` (o = path offset) [DERIVED].
 - Climb direction: with `M3` (clockwise from above) and a right-hand cutter, **climb keeps the material on the left of travel**, so an outside contour runs counter-clockwise and an inside wall clockwise; conventional is the reverse [DERIVED, test on scrap].
 
 ---
@@ -272,7 +272,7 @@ New project / open â†’ CAM Mode (Alt+6)
 | **Lead-in / lead-out** (arc or line), ramp entry (distance, angle, auto) and helical entry                                                                                                           | MUST                   |                                   |
 | **Pocket** with islands, offset (in/out) and parallel strategies, multi-tool rest clearing                                                                                                           | MUST                   | Clipper2 rings; island-aware      |
 | **Drill**: spot, peck, chip-break, dwell, **written as explicit G0/G1/G4 moves** (no canned cycles on Carvera or GRBL); nearest-neighbour hole order; holes from `HoleFeature` and cylindrical faces | MUST                   |                                   |
-| **Chamfer** (V-bit or chamfer tool on edges/outlines; formula Â§7.3)                                                                                                                                 | LATER (v2, per EB)     |                                   |
+| **Chamfer** (V-bit or chamfer tool on edges/outlines; formula §7.3)                                                                                                                                 | LATER (v2, per EB)     |                                   |
 | **Engrave** along a path or text; **V-carve** (depth = clearance / tan(half angle); medial axis via delaunator or offset mode; clear wide areas with an end mill first)                              | MUST (both, v1 per EB) |
 | **Thread mill** (internal/external, hand, multi-pass)                                                                                                                                                | LATER                  |                                   |
 | **Adaptive / constant-engagement clearing**                                                                                                                                                          | LATER                  | big win on a 200 W spindle        |
@@ -295,7 +295,7 @@ New project / open â†’ CAM Mode (Alt+6)
 | **Scallop / constant stepover (offset-on-surface)**                                                                                                                        | LATER                                    |
 | **3D contour** around the real part silhouette with tabs                                                                                                                   | MUST (the current one is a bounding box) |
 | **Surface selection and avoid-regions** (pick faces to machine or avoid) for B-rep and STEP                                                                                | LATER                                    |
-| Large-mesh path: 200kâ€“2M triangles, progress and cancel, memory guard                                                                                                    | MUST                                     |
+| Large-mesh path: 200k–2M triangles, progress and cancel, memory guard                                                                                                    | MUST                                     |
 | Triangle-count tiers: warn above ~500k, offer decimation                                                                                                                   | MUST                                     |
 
 ### 7.6 4th axis
@@ -333,7 +333,7 @@ New project / open â†’ CAM Mode (Alt+6)
 | Feature                                                                                                                                                                                                                                                                                      | Tag                           |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | Toolpath preview in the 3D view: rapids, feeds, plunge colours, per-op show/hide                                                                                                                                                                                                             | MUST                          |
-| **Z-map heightfield** (CPU grid canonical, GPU texture mirror, dirty-region updates, after PureCutCNC's design; 0.05â€“0.25 mm cells, adaptive and tiled) stock removal with play/scrub/speed, resolution by stock size; remaining stock shown against the part (gouge and leftover colours) | MUST                          |
+| **Z-map heightfield** (CPU grid canonical, GPU texture mirror, dirty-region updates, after PureCutCNC's design; 0.05–0.25 mm cells, adaptive and tiled) stock removal with play/scrub/speed, resolution by stock size; remaining stock shown against the part (gouge and leftover colours) | MUST                          |
 | Checks: cut below stock bottom, rapid in material, gouge into part, tool over fixture                                                                                                                                                                                                        | MUST                          |
 | Simulate **the exported `.nc`** (what you see is what you run)                                                                                                                                                                                                                               | MUST (already the SVG design) |
 | Volumetric / dexel simulation for A axis and undercuts                                                                                                                                                                                                                                       | LATER                         |
@@ -343,8 +343,8 @@ New project / open â†’ CAM Mode (Alt+6)
 
 | Feature                                                                                                                                                                                                                                                | Tag                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
-| **Machine-neutral, arc-aware IR â†’ post(config)**; config: units (mm only on Carvera), arcs IJ or linearize, drill expansion, tool-change style, comment style, line numbers off, header metadata, spindle dwell, max feed clamp, safe Z, program end | MUST                  |
-| **Carvera dialect (Air first)** following Â§3.4: `G21 G90 G17 G94`; no `G20`; strip `G28.1`; expanded drilling; manual `M6 T#` with unique numbers; restate modal state after each change; `M3 S` â‰¤ 13,000; end `M5`, retract, `M30`                 | MUST                  |
+| **Machine-neutral, arc-aware IR → post(config)**; config: units (mm only on Carvera), arcs IJ or linearize, drill expansion, tool-change style, comment style, line numbers off, header metadata, spindle dwell, max feed clamp, safe Z, program end | MUST                  |
+| **Carvera dialect (Air first)** following §3.4: `G21 G90 G17 G94`; no `G20`; strip `G28.1`; expanded drilling; manual `M6 T#` with unique numbers; restate modal state after each change; `M3 S` ≤ 13,000; end `M5`, retract, `M30`                 | MUST                  |
 | `;@MKR                                                                                                                                                                                                                                                 | TOOL`, `;@MKR         | STOCK`, `;@MKR | ORIGIN` preview headers | MUST |
 | **Fix today's bug:** replace `G98 G81/G83` output for `carvera-air` and `grbl` with explicit moves                                                                                                                                                     | MUST (front of queue) |
 | Opt-in probing and auto-level lines (`M495`, `G32`, `M491`), and `M600` pause before the first cut                                                                                                                                                     | MUST                  |
@@ -371,7 +371,7 @@ New project / open â†’ CAM Mode (Alt+6)
 
 | Feature                                                                                                                                           | Tag  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| Operation list as a bottom sheet; the parameters form as a panel that never covers the canvas by more than ~half (752 Ã— 835 CSS px inner screen) | MUST |
+| Operation list as a bottom sheet; the parameters form as a panel that never covers the canvas by more than ~half (752 × 835 CSS px inner screen) | MUST |
 | One "Calculate" per op, a stale badge when inputs changed, no auto-recalc on every edit                                                           | MUST |
 | Number fields with the existing number pad; units and ranges shown                                                                                | MUST |
 | Long-press for context menu (duplicate, hide, move up/down), drag to reorder                                                                      | MUST |
@@ -404,16 +404,16 @@ New project / open â†’ CAM Mode (Alt+6)
 
 ```
  CAD kernel (OCCT worker)        imported meshes (STL/3MF/STEP)
-        â”‚  tessellation + face/edge/hole loops          â”‚ triangle soup
-        â–¼                                               â–¼
-   CAM data model (document.cam, schema bump)  â—„â”€â”€ sketches/layers (SVG outputs)
-        â”‚ setups, tools, operations (small JSON, on the timeline/history)
-        â–¼
-   @3da/compute JobManager â”€â”€â–º cam worker(s): offsets (Clipper2), drop-cutter (BVH),
-        â”‚                        waterline, clearing, linking, simulation
-        â–¼ typed arrays (toolpath IR)           derived, cached by input hash, not saved
-   Toolpath layer (three.js)  â”€â”€â–º Simulation (Z-map) â”€â”€â–º Post (dialect) â”€â”€â–º .nc
-                                                                â”‚ optional
+        │  tessellation + face/edge/hole loops          │ triangle soup
+        ▼                                               ▼
+   CAM data model (document.cam, schema bump)  ◄── sketches/layers (SVG outputs)
+        │ setups, tools, operations (small JSON, on the timeline/history)
+        ▼
+   @3da/compute JobManager ──► cam worker(s): offsets (Clipper2), drop-cutter (BVH),
+        │                        waterline, clearing, linking, simulation
+        ▼ typed arrays (toolpath IR)           derived, cached by input hash, not saved
+   Toolpath layer (three.js)  ──► Simulation (Z-map) ──► Post (dialect) ──► .nc
+                                                                │ optional
                                                        Web Serial send / Wi-Fi bridge
 ```
 
@@ -431,7 +431,7 @@ Mockups come first for each topic batch; partial implementations ship behind fea
 | Release        | Wave | Topic batch                                   | Contents                                                                                                                                                                           | EB order                           |
 | -------------- | ---- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | **v1**         | 0    | **CAM-POST-SAFETY**                           | Fix: expand drill cycles, strip `G28.1`, mm only, RPM clamp 13,000, `;@MKR` headers, golden tests. Small, front of queue                                                           | v1 post                            |
-| v1             | 0    | **CAM-ENGINE-IR**                             | Arc-aware toolpath IR, `CamComputeEngine` contract, linking (retract tiers, stay-down links), schema bump 8 â†’ 9 (setups, materials, holders)                                     | v1 base                            |
+| v1             | 0    | **CAM-ENGINE-IR**                             | Arc-aware toolpath IR, `CamComputeEngine` contract, linking (retract tiers, stay-down links), schema bump 8 → 9 (setups, materials, holders)                                     | v1 base                            |
 | v1             | 1    | **CAM-SETUP**                                 | Machine profiles, stock (box, from model + margin), origin choices (stock corners/centre, model origin, SMW anchor), 9 WCS, flip setup, fixture keep-outs (SMW, vise), setup sheet | v1 stock/WCS                       |
 | v1             | 1    | **CAM-TOOLS**                                 | Tool library v2 with EB fields, materials, Air presets, feeds helper                                                                                                               | v1 tool library                    |
 | v1             | 1    | **CAM-25D-A**                                 | Facing, Contour (tabs, lead-in/out, ramps, helix), Drill (expanded peck/chip-break/dwell), kernel face-loop read API; inputs from SVG, DXF and sketches                            | v1 2D ops                          |
@@ -444,7 +444,7 @@ Mockups come first for each topic batch; partial implementations ship behind fea
 | **v3 (built)** | 4    | **CAM-3D-B**                                  | Waterline (real slice loops + Clipper2 offset), scallop/constant stepover, pencil, steep/shallow split (pure TS, no GPL/LGPL copy)                                                 | v3 (built)                         |
 | **v3 (built)** | 4    | **CAM-4AXIS**                                 | Bounded rotary IR + 3+1 indexing, wrap with `G93` + `G92.4 A0 S0`, GRBL guard, cylindrical radial heightmap `R(θ, X)` sim (behind `cam4Axis`)                                      | v3 (built)                         |
 | **v3 (built)** | 4    | **CAM-PROBE-SEND**                            | Probing macro helpers (`M460–M469.1`, `M495 R`, `G38.2`), offline `.nc` + CRC16 XMODEM-8K Web Serial path (`camDirectSend: false` default)                                         | v3 (built)                         |
-| later          | â€“  | **CAM-LASER**, thread milling, morph/flowline | â€“                                                                                                                                                                                | â€“                                |
+| later          | –  | **CAM-LASER**, thread milling, morph/flowline | –                                                                                                                                                                                | –                                |
 
 Differences from Engineer Bot's order, and why:
 
@@ -453,7 +453,7 @@ Differences from Engineer Bot's order, and why:
 - **UI-TOUCH added** as its own v1 topic: the inner screen is a primary target and EB's list is engine-only.
 - **3D surfacing stays in v2**, not v3, because the owner asked for it in scope; waterline, scallop and pencil follow in v3 as EB suggests.
 
-Rough sizing (hours, guesses): POST-SAFETY 2; IR 4â€“5; SETUP 5; TOOLS 4; 25D-A 7; 25D-B 7; POST-EXPORT 5; UI-TOUCH 7; SIM 8; 3D-A 9; 25D-C 7.
+Rough sizing (hours, guesses): POST-SAFETY 2; IR 4–5; SETUP 5; TOOLS 4; 25D-A 7; 25D-B 7; POST-EXPORT 5; UI-TOUCH 7; SIM 8; 3D-A 9; 25D-C 7.
 
 ---
 
@@ -484,7 +484,7 @@ Rough sizing (hours, guesses): POST-SAFETY 2; IR 4â€“5; SETUP 5; TOOLS 4; 2
 4. Collet and gauge lengths for your bits? [Record per tool; the owner's examples 25.5 and 31.5 mm.]
 5. Which dialects to keep? [Carvera Air + GRBL in v1; LinuxCNC as reference later.]
 
-**Engineer Bot's unverified items** 6. Air spindle minimum RPM (0 vs about 3,000) and max feed. 7. `M7/M9`, `M801/M802`, `M821/M822` mappings on the Air; the laser power-set command. 8. Web Serial / WebUSB from Android Chrome to the Air's USB serial (Chrome 148 notes say Web Serial ships on Android; device path untested). 9. OpenCAMLib license (LGPL-2.1 vs 3.0) and WASM linking obligations. 10. Kiri:Moto CAM file license (MIT repo vs "All Rights Reserved" headers). 11. clipper2-ts correctness and tests; cavalier_contours npm packaging; an openvoronoi browser build. 12. Morph/flowline and 4-axis wrap open-source references (none found). 13. Marlin and LinuxCNC pages (not re-fetched). 14. Heightmap memory on the inner-screen foldable device (a 4000 Ã— 3000 float32 grid is 48 MB). 15. `G41/G42/G43` absence on Carvera (from the docs list, not tested). 16. The V-carve formula source that writes `Â· tan` instead of `/ tan`. 17. CAMotics licence wording; FreeCAD adaptive library licence; grblHAL differences.
+**Engineer Bot's unverified items** 6. Air spindle minimum RPM (0 vs about 3,000) and max feed. 7. `M7/M9`, `M801/M802`, `M821/M822` mappings on the Air; the laser power-set command. 8. Web Serial / WebUSB from Android Chrome to the Air's USB serial (Chrome 148 notes say Web Serial ships on Android; device path untested). 9. OpenCAMLib license (LGPL-2.1 vs 3.0) and WASM linking obligations. 10. Kiri:Moto CAM file license (MIT repo vs "All Rights Reserved" headers). 11. clipper2-ts correctness and tests; cavalier_contours npm packaging; an openvoronoi browser build. 12. Morph/flowline and 4-axis wrap open-source references (none found). 13. Marlin and LinuxCNC pages (not re-fetched). 14. Heightmap memory on the inner-screen foldable device (a 4000 × 3000 float32 grid is 48 MB). 15. `G41/G42/G43` absence on Carvera (from the docs list, not tested). 16. The V-carve formula source that writes `· tan` instead of `/ tan`. 17. CAMotics licence wording; FreeCAD adaptive library licence; grblHAL differences.
 
 **My own** 18. Does "Full ATC support on Carvera AIR" in the RC notes refer to the announced ATC kit? [Ignore ATC for now.] 19. Z-map resolution for fine relief. [Adaptive cell size, tile, warn above about 16M cells.] 20. How closely to follow Makera's UI layout? [Borrow structure, keep 3D Anywhere's panels and inner-screen rules.]
 
@@ -494,46 +494,46 @@ Rough sizing (hours, guesses): POST-SAFETY 2; IR 4â€“5; SETUP 5; TOOLS 4; 2
 
 Makera
 
-- Makera CAM page â€” https://www.makera.com/pages/makera-cam
-- Makera CAM User Guide (v0.2.0 beta text; screenshots checked: main window `makeracam1.jpg`, workflow chart `makeracam2.jpg`) â€” https://wiki.makera.com/en/software/MakeraCAM_userguide
-- Makera CAM tutorials â€” https://wiki.makera.com/en/software/MakeraCAM_tutorials
-- MakeraCAM releases (notes up to v0.2.1.9) â€” https://github.com/MakeraInc/MakeraCAM/releases
-- Makera CAM launch press release (2025-04-02) â€” https://www.prnewswire.com/news-releases/makera-unveils-next-gen-cam-software-on-april-2-2025-democratizing-digital-fabrication-for-global-makers-302418569.html
-- Carvera vs Carvera Air â€” https://www.makera.com/blogs/cnc-buying-guide/carvera-carvera-air-which-desktop-cnc-is-right-for-you ; machine compare â€” https://global.makera.com/pages/product-compare
-- Air tool kit (probes, collar installer) â€” https://wiki.makera.com/en/Air/Manual/toolkit ; Air software â€” https://wiki.makera.com/en/Air/Manual/Air-software ; Air how-tos â€” https://wiki.makera.com/en/Air/How-Tos
-- Makera 3D wireless probe (not Air-compatible) â€” https://www.makera.com/products/3d-wireless-probe
+- Makera CAM page — https://www.makera.com/pages/makera-cam
+- Makera CAM User Guide (v0.2.0 beta text; screenshots checked: main window `makeracam1.jpg`, workflow chart `makeracam2.jpg`) — https://wiki.makera.com/en/software/MakeraCAM_userguide
+- Makera CAM tutorials — https://wiki.makera.com/en/software/MakeraCAM_tutorials
+- MakeraCAM releases (notes up to v0.2.1.9) — https://github.com/MakeraInc/MakeraCAM/releases
+- Makera CAM launch press release (2025-04-02) — https://www.prnewswire.com/news-releases/makera-unveils-next-gen-cam-software-on-april-2-2025-democratizing-digital-fabrication-for-global-makers-302418569.html
+- Carvera vs Carvera Air — https://www.makera.com/blogs/cnc-buying-guide/carvera-carvera-air-which-desktop-cnc-is-right-for-you ; machine compare — https://global.makera.com/pages/product-compare
+- Air tool kit (probes, collar installer) — https://wiki.makera.com/en/Air/Manual/toolkit ; Air software — https://wiki.makera.com/en/Air/Manual/Air-software ; Air how-tos — https://wiki.makera.com/en/Air/How-Tos
+- Makera 3D wireless probe (not Air-compatible) — https://www.makera.com/products/3d-wireless-probe
 
 Carvera community
 
-- Compatibility â€” https://carvera-community.gitbook.io/docs/compatibility
-- GCodes â€” https://carvera-community.gitbook.io/docs/firmware/supported-commands/gcodes ; MCodes â€” .../mcodes ; Tool change â€” .../mcodes/tool-change ; Probing â€” .../mcodes/probing ; Self-calibration â€” .../mcodes/self-calibration ; Tool offset â€” .../mcodes/tool-offset-management
-- Connection & protocol â€” https://carvera-community.gitbook.io/docs/controller/features/connection-and-protocol ; protocol switching â€” https://carvera-community.gitbook.io/docs/dev/firmware/features/communication-protocol
-- Fusion post â€” https://carvera-community.gitbook.io/docs/fusion-360/post-processor
-- Firmware â€” https://github.com/Carvera-Community/Carvera_Community_Firmware (GPL-3.0, releases incl. v2.3.0c-RC2 notes)
-- Controller â€” https://github.com/Carvera-Community/Carvera_Controller (GPL-2.0)
-- Profiles â€” https://github.com/Carvera-Community/Carvera_Community_Profiles
-- carvera-cli â€” https://github.com/hagmonk/carvera-cli
+- Compatibility — https://carvera-community.gitbook.io/docs/compatibility
+- GCodes — https://carvera-community.gitbook.io/docs/firmware/supported-commands/gcodes ; MCodes — .../mcodes ; Tool change — .../mcodes/tool-change ; Probing — .../mcodes/probing ; Self-calibration — .../mcodes/self-calibration ; Tool offset — .../mcodes/tool-offset-management
+- Connection & protocol — https://carvera-community.gitbook.io/docs/controller/features/connection-and-protocol ; protocol switching — https://carvera-community.gitbook.io/docs/dev/firmware/features/communication-protocol
+- Fusion post — https://carvera-community.gitbook.io/docs/fusion-360/post-processor
+- Firmware — https://github.com/Carvera-Community/Carvera_Community_Firmware (GPL-3.0, releases incl. v2.3.0c-RC2 notes)
+- Controller — https://github.com/Carvera-Community/Carvera_Controller (GPL-2.0)
+- Profiles — https://github.com/Carvera-Community/Carvera_Community_Profiles
+- carvera-cli — https://github.com/hagmonk/carvera-cli
 
 Libraries
 
-- Kiri:Moto CAM ops â€” https://docs.grid.space/kiri-moto/CAM/ops/ ; repo `GridSpace/grid-apps` (MIT)
-- OpenCAMLib â€” https://github.com/aewallin/opencamlib (LGPL-2.1); npm `@opencamlib/opencamlib` (LGPL-3.0 in metadata)
-- Clipper2 â€” https://github.com/AngusJohnson/Clipper2 (BSL-1.0); TS port https://github.com/countertype/clipper2-ts
-- three-mesh-bvh â€” https://github.com/gkjohnson/three-mesh-bvh (MIT)
-- FreeCAD CAM docs â€” https://reqrefusion.github.io/FreeCAD-Documentation-html/wiki/CAM_Workbench.html
-- CAMotics (GPL-2), jscut (GPL-3.0), cncjs (MIT) â€” GitHub API license fields, checked 2026-12-08
+- Kiri:Moto CAM ops — https://docs.grid.space/kiri-moto/CAM/ops/ ; repo `GridSpace/grid-apps` (MIT)
+- OpenCAMLib — https://github.com/aewallin/opencamlib (LGPL-2.1); npm `@opencamlib/opencamlib` (LGPL-3.0 in metadata)
+- Clipper2 — https://github.com/AngusJohnson/Clipper2 (BSL-1.0); TS port https://github.com/countertype/clipper2-ts
+- three-mesh-bvh — https://github.com/gkjohnson/three-mesh-bvh (MIT)
+- FreeCAD CAM docs — https://reqrefusion.github.io/FreeCAD-Documentation-html/wiki/CAM_Workbench.html
+- CAMotics (GPL-2), jscut (GPL-3.0), cncjs (MIT) — GitHub API license fields, checked 2026-12-08
 
 Browser capabilities
 
-- Web Serial on Android, Chrome 148 â€” https://developer.chrome.com/release-notes/148
-- Direct Sockets (Isolated Web Apps only) â€” https://developer.chrome.com/docs/iwa/direct-sockets
+- Web Serial on Android, Chrome 148 — https://developer.chrome.com/release-notes/148
+- Direct Sockets (Isolated Web Apps only) — https://developer.chrome.com/docs/iwa/direct-sockets
 
 Engineer Bot additions
 
-- PureCutCNC â€” https://github.com/PureCutCNC/purecutcnc ; Clipper2 â€” https://github.com/PolyClipping/Clipper2 ; occt-import-js â€” https://github.com/kovacsv/occt-import-js ; manifold â€” https://github.com/elalish/manifold ; delaunator â€” https://github.com/mapbox/delaunator ; cavalier_contours â€” https://github.com/jbuckmaster/cavalier_contours ; openvoronoi â€” https://github.com/aewallin/openvoronoi
-- Carvera firmware issue #499 (no G73/G81â€“G83) â€” https://github.com/Carvera-Community/Carvera_Community_Firmware/issues/499
-- GRBL 1.1 commands â€” https://github.com/gnea/grbl/blob/master/doc/markdown/commands.md ; Smoothie G2 â€” http://smoothieware.org/g2.html
-- Carvera Air manual (Feed & Speed table) â€” https://cdn-reichelt.de/documents/datenblatt/EB00/MAKERA_CARVERA_AIR_HB-EN.pdf
+- PureCutCNC — https://github.com/PureCutCNC/purecutcnc ; Clipper2 — https://github.com/PolyClipping/Clipper2 ; occt-import-js — https://github.com/kovacsv/occt-import-js ; manifold — https://github.com/elalish/manifold ; delaunator — https://github.com/mapbox/delaunator ; cavalier_contours — https://github.com/jbuckmaster/cavalier_contours ; openvoronoi — https://github.com/aewallin/openvoronoi
+- Carvera firmware issue #499 (no G73/G81–G83) — https://github.com/Carvera-Community/Carvera_Community_Firmware/issues/499
+- GRBL 1.1 commands — https://github.com/gnea/grbl/blob/master/doc/markdown/commands.md ; Smoothie G2 — http://smoothieware.org/g2.html
+- Carvera Air manual (Feed & Speed table) — https://cdn-reichelt.de/documents/datenblatt/EB00/MAKERA_CARVERA_AIR_HB-EN.pdf
 - Controller parsers for `;@MKR` headers (Carvera_Controller, GPL-2.0; format facts only)
 
 3D Anywhere repo (`cyborgpencil/3DAnywhere`, `main`, read via GitHub raw)
@@ -546,8 +546,8 @@ Engineer Bot additions
 
 ## 13. Facts not confirmed (summary)
 
-All items in Â§11 numbers 6â€“17 are unverified. Also unconfirmed: the owner's probe model, his firmware version, the exact Makera CAM G-code output on the Air, and Makera's full speeds-and-feeds table beyond the two rows quoted from the Air manual.
+All items in §11 numbers 6–17 are unverified. Also unconfirmed: the owner's probe model, his firmware version, the exact Makera CAM G-code output on the Air, and Makera's full speeds-and-feeds table beyond the two rows quoted from the Air manual.
 
 ## 14. Engineer Bot merge record
 
-Merged 2026-12-08 at 8:11 PM MT: Â§0 (findings 7â€“8), Â§3 (rewritten), Â§4 (rewritten), Â§7.3, Â§7.4 (drilling, chamfer), Â§7.9 (GPU heightfield), Â§7.10, Â§9, Â§11, Â§13, Â§12 (sources).
+Merged 2026-12-08 at 8:11 PM MT: §0 (findings 7–8), §3 (rewritten), §4 (rewritten), §7.3, §7.4 (drilling, chamfer), §7.9 (GPU heightfield), §7.10, §9, §11, §13, §12 (sources).
