@@ -29,6 +29,10 @@ const CONSTRAINT_DOF_COST: Readonly<Record<SketchConstraintKind, number>> = {
   perpendicular: 1,
   tangent: 1,
   equal: 1,
+  'along-x': 2,
+  'along-y': 2,
+  'along-z': 2,
+  'on-plane': 1,
 };
 
 function getConstraintDofCost(

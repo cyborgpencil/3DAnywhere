@@ -266,3 +266,21 @@ export {
   type OpenChainPathMm,
 } from './loops/openChains';
 export { thickenOpenPolylineMm, polygonAreaMm2 } from './loops/thicken';
+
+export {
+  computeThreePointArc3D,
+  distance3DMm,
+  extract3DSketchCurvesAndProfiles,
+  fitPlaneToPoints3D,
+  getSketchPoint3D,
+  projectPoint3DToPlane,
+  sampleArc3DPoints,
+  sampleSpline3DPoints,
+  type CurveSegment3D,
+  type Extracted3DSketchGeometry,
+  type ExtractedCoplanarProfile3D,
+  type ExtractedCurve3D,
+  type FittedPlane3D,
+  type PlaneFrame3D,
+  type ThreePointArc3DGeometry,
+} from './geometry/sketch3dMath';

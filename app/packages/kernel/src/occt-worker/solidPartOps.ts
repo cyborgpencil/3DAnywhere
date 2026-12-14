@@ -31,6 +31,7 @@ import {
   profileLoops,
   resolvePlane,
 } from './solidGeometry';
+import { wireFromCurve3D } from './solidCurve3d';
 import {
   applyCircularPattern,
   applyMirrorBody,
@@ -239,8 +240,32 @@ export function buildSweepSolid(
     throw new KernelError('not-found', 'Sweep profile or path sketch not found.', feature.id);
   }
   const profLoop = profileLoops(prof)[0];
+  const curve3d = pathProf.curves3dMm?.[0];
   const pathContour = pathProf.openPolylinesMm?.[0] ?? pathProf.loopsMm?.[0];
-  if (!profLoop || !pathContour) {
+  if (!profLoop || (!curve3d && !pathContour)) {
+    throw new KernelError('invalid-input', 'Sweep needs a closed profile and a path.', feature.id);
+  }
+  const profSketch = drawingFromClosedContour(profLoop).sketchOnPlane(resolvePlane(prof)) as Sketch;
+  if (curve3d) {
+    const spineWire = wireFromCurve3D(curve3d, feature.id);
+    try {
+      return genericSweep(profSketch.wire, spineWire, {
+        forceProfileSpineOthogonality: false,
+      });
+    } catch (err) {
+      if (err instanceof KernelError) throw err;
+      throw new KernelError(
+        'rebuild-failed',
+        err instanceof Error ? err.message : '3D Sweep failed.',
+        feature.id,
+      );
+    } finally {
+      profSketch.delete();
+      spineWire.delete();
+    }
+  }
+  if (!pathContour) {
+    profSketch.delete();
     throw new KernelError('invalid-input', 'Sweep needs a closed profile and a path.', feature.id);
   }
   const spineSketch = (
@@ -248,7 +273,6 @@ export function buildSweepSolid(
       ? drawingFromOpenContour(pathContour)
       : drawingFromClosedContour(pathContour)
   ).sketchOnPlane(resolvePlane(pathProf)) as Sketch;
-  const profSketch = drawingFromClosedContour(profLoop).sketchOnPlane(resolvePlane(prof)) as Sketch;
   try {
     return genericSweep(profSketch.wire, spineSketch.wire, {
       forceProfileSpineOthogonality: false,

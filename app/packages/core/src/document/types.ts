@@ -21,12 +21,14 @@ import type { ImageNode } from './solidExtraTypes';
  * Schema 9 adds `ProjectDocument.bodyStyles`;
  * Schema 10 adds `BridgeFeature`;
  * Schema 11 adds additive CAM v1 multi-setup, materials, holders, 9 WCS, and 2.5D operation types;
- * Schema 12 adds `ScanNode` for 3D point-cloud and reconstructed mesh scans;
- * Schema 13 adds optional `BodyNode.geometry` / `meshRef` / `sourceKind` for editable polygon meshes.
+ * Schema 12: `ScanNode`; Schema 13: `BodyNode.geometry`/`meshRef`/`sourceKind`;
+ * Schema 14: `SketchNode.space` (`'2d'|'3d'`), `SketchPointEntity.zMm`, 3D constraints & `'distance-z'`.
  */
-export const CURRENT_SCHEMA_VERSION = 13;
+export const CURRENT_SCHEMA_VERSION = 14;
 
-export * from './bridgeTypes';
+import type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace } from './sketch3dTypes';
+export type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace };
+export { is3DSketch } from './sketch3dTypes';
 export * from './camTypes';
 export * from './materialTypes';
 export * from './meshTypes';
@@ -367,6 +369,7 @@ export type SketchPointEntity = {
   readonly kind: 'point';
   readonly xMm: number;
   readonly yMm: number;
+  readonly zMm?: number | undefined;
   readonly construction: boolean;
   readonly reference?: boolean | undefined;
   /** Set on linked projections (locked references that follow a body edge). */
@@ -451,7 +454,14 @@ export function isFaceOutlineReference(entity: SketchEntity | undefined): boolea
 }
 
 export type SketchDimensionKind =
-  'length' | 'diameter' | 'radius' | 'angle' | 'distance' | 'distance-x' | 'distance-y';
+  | 'length'
+  | 'diameter'
+  | 'radius'
+  | 'angle'
+  | 'distance'
+  | 'distance-x'
+  | 'distance-y'
+  | Sketch3DDimensionKind;
 
 export type SketchDimension = {
   readonly id: NodeId;
@@ -474,7 +484,8 @@ export type SketchConstraintKind =
   | 'equal'
   | 'midpoint'
   | 'symmetric'
-  | 'fix';
+  | 'fix'
+  | Sketch3DConstraintKind;
 
 export type SketchConstraint = {
   readonly id: NodeId;
@@ -556,6 +567,7 @@ export type BodyNode = BaseNode & {
 export type SketchNode = BaseNode & {
   readonly kind: 'sketch';
   readonly planeId: NodeId;
+  readonly space?: SketchSpace | undefined;
   readonly layers?: readonly SketchLayer[] | undefined;
   readonly activeLayerId?: NodeId | undefined;
   readonly entities: Readonly<Record<NodeId, SketchEntity>>;

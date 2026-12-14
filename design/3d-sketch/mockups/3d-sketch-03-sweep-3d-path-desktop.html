@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{--bg:#1b1e21;--panel:#262a2e;--panel2:#2f3439;--line:#3a4046;--txt:#d9dde1;--dim:#8b939b;--tq:#2ec4c6;--or:#ff8a3d;--geo:#e9ecef}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:720px;background:radial-gradient(ellipse at 50% 45%,#262b30 0%,#1b1e21 70%);font-family:Inter,Roboto,"Segoe UI",sans-serif;color:var(--txt);overflow:hidden;position:relative}
+.rail{position:absolute;top:10px;bottom:52px;width:66px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px;box-shadow:0 6px 18px #0007;z-index:10}
+.rail.l{left:8px}.rail.r{right:8px}
+.mlabel{font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);font-weight:700;margin:2px 0 2px 4px;align-self:flex-start}
+.mdd{width:58px;height:24px;border-radius:8px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5px 0 7px;font-size:11px;font-weight:700;color:var(--txt);margin-bottom:2px}
+.mdd i{border:4px solid transparent;border-top-color:var(--dim);margin-top:4px}
+.btn{width:60px;height:44px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;color:var(--dim);white-space:nowrap}
+.btn svg{width:17px;height:17px;stroke:var(--txt);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{background:#2ec4c622;color:var(--tq);outline:1.5px solid var(--tq)}
+.btn.on svg{stroke:var(--tq)}
+.sep{width:40px;height:1px;background:var(--line);margin:3px 0}
+.spacer{flex:1}
+.pill{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--txt);background:#262a2ef0;border:1px solid var(--line);padding:6px 14px;border-radius:12px;white-space:nowrap;z-index:12}
+.pill b{color:var(--tq)}
+.dialog{position:absolute;left:84px;top:64px;width:248px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px #0009;z-index:15}
+.dialog h3{font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.dialog h3 span{width:8px;height:8px;border-radius:4px;background:var(--tq)}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);margin:8px 0}
+.field{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--txt);font-size:12px;min-width:128px}
+.field.act{border-color:var(--tq);color:var(--tq)}
+.dbtns{display:flex;gap:8px;margin-top:12px}
+.dbtns div{flex:1;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600}
+.ok{background:var(--tq);color:#0d1f20}.no{background:var(--panel2);color:var(--txt)}
+.outl{position:absolute;right:84px;top:64px;width:248px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 8px 24px #0009;z-index:15}
+.oh{font-size:11px;font-weight:700;color:var(--dim);letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between}
+.orow{height:34px;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:8px;font-size:12.5px}
+.orow.sel{background:#2ec4c622;outline:1px solid var(--tq);color:var(--tq)}
+.b3d{margin-left:auto;font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:#2ec4c626;color:var(--tq);border:1px solid #2ec4c666}
+.b2d{margin-left:auto;font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:#3a404666;color:var(--dim)}
+.tabs{position:absolute;left:8px;right:8px;bottom:6px;height:38px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;padding:0 8px;gap:6px;z-index:10}
+.tab{height:28px;padding:0 12px;border-radius:8px;font-size:11.5px;display:flex;align-items:center;gap:6px;color:var(--dim);background:var(--panel2)}
+.tab.sel{color:var(--txt);box-shadow:inset 0 -2px 0 var(--tq)}
+.tab .d{width:7px;height:7px;border-radius:2px;background:var(--tq)}
+</style></head><body>
+<svg viewBox="0 0 1280 720" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+  <g stroke="#32383e" stroke-width="1" opacity="0.5">
+    <line x1="250" y1="470" x2="980" y2="350"/><line x1="330" y1="530" x2="1060" y2="410"/>
+    <line x1="380" y1="360" x2="780" y2="600"/><line x1="620" y1="320" x2="1020" y2="560"/>
+  </g>
+  <!-- Planar Circle Sketch 1 at Z=0 -->
+  <ellipse cx="485" cy="450" rx="22" ry="13" fill="#2ec4c628" stroke="#2ec4c6" stroke-width="2"/>
+  <!-- 3D Swept Tube Solid along non-planar 3D Sketch 1 curve -->
+  <path d="M 485,450 C 525,380 570,350 615,270 C 660,190 735,190 790,245 C 835,290 880,260 920,210"
+        fill="none" stroke="#8593a1" stroke-width="34" stroke-linecap="round"/>
+  <path d="M 485,450 C 525,380 570,350 615,270 C 660,190 735,190 790,245 C 835,290 880,260 920,210"
+        fill="none" stroke="#b9c4cf" stroke-width="20" stroke-linecap="round"/>
+  <!-- 3D Spine Wire overlay inside tube -->
+  <path d="M 485,450 C 525,380 570,350 615,270 C 660,190 735,190 790,245 C 835,290 880,260 920,210"
+        fill="none" stroke="#2ec4c6" stroke-width="2" stroke-dasharray="6 4"/>
+  <ellipse cx="920" cy="210" rx="15" ry="11" fill="#707d8a" stroke="#dce3ea" stroke-width="1.6"/>
+</svg>
+
+<div class="pill"><b>Part · Sweep</b> · Planar <b>Sketch 1</b> along non-planar <b>3D Sketch 1 (3D)</b></div>
+<div class="dialog">
+  <h3><span></span>Sweep</h3>
+  <div class="row"><span>Profile</span><div class="field">Sketch 1 (Planar)</div></div>
+  <div class="row"><span>Path</span><div class="field act">3D Sketch 1 (3D)</div></div>
+  <div class="row"><span>Result</span><div class="field">New body</div></div>
+  <div class="dbtns"><div class="no">Cancel</div><div class="ok">Apply</div></div>
+</div>
+
+<div class="outl">
+  <div class="oh"><span>Outliner</span><span>Part 1</span></div>
+  <div class="orow"><span>▾ Component 1</span></div>
+  <div class="orow" style="padding-left:18px"><span>○ Sketch 1</span><span class="b2d">XY</span></div>
+  <div class="orow sel" style="padding-left:18px"><span>◌ 3D Sketch 1</span><span class="b3d">3D</span></div>
+  <div class="orow" style="padding-left:18px"><span>▣ Sweep 1</span></div>
+</div>
+
+<div class="rail l">
+  <div class="mlabel">Mode</div><div class="mdd">Part<i></i></div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 16l8 4 8-4M4 16V9l8-4 8 4v7"/></svg>Extrude</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M7 6a5 6 0 0 0 0 12"/></svg>Revolve</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M4 20V10a6 6 0 0 1 6-6h10"/></svg>Fillet</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg>Hole</div>
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M4 18C9 18 9 6 20 6"/></svg>Sweep</div>
+  <div class="spacer"></div><div class="sep"></div>
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Features</div>
+</div>
+<div class="rail r">
+  <div class="btn on"><svg viewBox="0 0 24 24"><path d="M5 3l12 8-5 1 3 6-2 1-3-6-4 3z"/></svg>Select</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Move</div>
+  <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/></svg>Measure</div>
+  <div class="spacer"></div>
+</div>
+<div class="tabs">
+  <div class="tab"><span class="d" style="background:#9aa7b3"></span>Sketch 1</div>
+  <div class="tab"><span class="d" style="background:#9aa7b3"></span>3D Sketch 1</div>
+  <div class="tab sel"><span class="d"></span>Sweep 1</div>
+  <div style="flex:1"></div><div class="tab">Files · Tube</div>
+</div>
+</body></html>

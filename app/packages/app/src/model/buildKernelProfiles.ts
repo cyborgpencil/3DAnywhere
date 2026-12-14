@@ -1,11 +1,12 @@
-import type {
-  Feature,
-  NodeId,
-  ProjectDocument,
-  RevolveFeature,
-  SketchNode,
-  Vec2Mm,
-  Vec3,
+import {
+  is3DSketch,
+  type Feature,
+  type NodeId,
+  type ProjectDocument,
+  type RevolveFeature,
+  type SketchNode,
+  type Vec2Mm,
+  type Vec3,
 } from '@3da/core';
 import {
   buildPickableProfileRegions,
@@ -41,6 +42,7 @@ import {
   type PlaneFrame,
 } from '../../../features/view-cube/src/index';
 import { resolveBridgePoint, type KernelBuildContext } from '../bridge/bridgeKernelPoints';
+import { build3DSketchKernelProfiles } from './buildKernelProfiles3d';
 
 function boundsOf(points: readonly Vec2Mm[]): KernelProfile2D['boundsMm'] {
   let minX = points[0]?.x ?? 0;
@@ -151,6 +153,9 @@ export function buildKernelProfiles(
   sketch: SketchNode,
   built?: BuiltFaceResults | null,
 ): Record<string, KernelProfile2D> {
+  if (is3DSketch(sketch)) {
+    return build3DSketchKernelProfiles(doc, sketch);
+  }
   const frame = frameForSketch(doc, sketch, built);
   const axisLinesMm = collectAxisLinesMm(sketch);
   const analysis = detectSketchProfiles(sketch);
@@ -485,7 +490,7 @@ export function prepareKernelInput(
     const sk = doc.nodes[sketchId];
     if (sk?.kind !== 'sketch') return;
     Object.assign(profiles, buildKernelProfiles(doc, sk, built));
-    if (allowOpen && !profiles[sk.id]?.closed) {
+    if (allowOpen && !is3DSketch(sk) && !profiles[sk.id]?.closed) {
       const open = buildSurfaceKernelProfile(doc, sk, built);
       if (open) profiles[sk.id] = open;
     }

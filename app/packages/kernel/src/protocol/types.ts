@@ -85,6 +85,26 @@ export type ProfileAxisLineMm = {
   readonly endMm: Vec2Mm;
 };
 
+export type KernelSegment3D =
+  | { readonly kind: 'line'; readonly startMm: Vec3Mm; readonly endMm: Vec3Mm }
+  | {
+      readonly kind: 'arc3';
+      readonly startMm: Vec3Mm;
+      readonly midMm: Vec3Mm;
+      readonly endMm: Vec3Mm;
+    }
+  | {
+      readonly kind: 'spline';
+      readonly pointsMm: readonly Vec3Mm[];
+      readonly mode?: 'through' | 'control' | undefined;
+    };
+
+export type KernelCurve3D = {
+  readonly id?: NodeId | undefined;
+  readonly closed: boolean;
+  readonly segments: readonly KernelSegment3D[];
+};
+
 export type KernelProfile2D = {
   readonly id: NodeId;
   readonly closed: boolean;
@@ -96,6 +116,8 @@ export type KernelProfile2D = {
   /** Surface profile (open sketch at 0 mm thickness): open polylines extruded into a surface. */
   readonly surface?: boolean | undefined;
   readonly openPolylinesMm?: readonly ProfileLoopMm[] | undefined;
+  /** 3D sketch chains usable directly as Sweep paths in OCCT. */
+  readonly curves3dMm?: readonly KernelCurve3D[] | undefined;
   readonly planeOriginMm?: Vec3Mm | undefined;
   readonly planeNormal?: Vec3 | undefined;
   readonly planeXAxis?: Vec3 | undefined;

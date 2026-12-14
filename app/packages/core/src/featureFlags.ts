@@ -22,7 +22,8 @@ export type FeatureFlagKey =
   | 'storageDiagnosticsPanel'
   | 'paramAddon'
   | 'enclosureAdvancedOutputs'
-  | 'nonUniformBrepScale';
+  | 'nonUniformBrepScale'
+  | 'sketch3d';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -48,6 +49,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   paramAddon: true,
   enclosureAdvancedOutputs: false,
   nonUniformBrepScale: false,
+  sketch3d: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

@@ -515,6 +515,8 @@ export {
   type ParametricRoundedRectBuildSpec,
   type ParametricSketchBuildSpec,
 } from './commands/parametricCommands';
+export * from './commands/sketch3dCommands';
+export * from './document/sketch3dTypes';
 export {
   acquireGizmoCameraLock,
   isGizmoCameraLocked,

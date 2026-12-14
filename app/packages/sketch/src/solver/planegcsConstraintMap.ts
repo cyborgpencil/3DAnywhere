@@ -324,5 +324,10 @@ export function mapConstraintToPrimitives(
           mapFixEntity(i === 0 ? baseId : `${baseId}:${String(i)}`, ent, entities, push) || ok,
         false,
       );
+    case 'along-x':
+    case 'along-y':
+    case 'along-z':
+    case 'on-plane':
+      return false;
   }
 }

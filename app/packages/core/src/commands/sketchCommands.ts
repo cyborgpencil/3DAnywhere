@@ -9,6 +9,7 @@ import type {
   SketchLineEntity,
   SketchNode,
   SketchPointEntity,
+  SketchSpace,
   Vec2Mm,
 } from '../document/types';
 import { isFaceOutlineReference } from '../document/types';
@@ -22,6 +23,7 @@ export type CreateSketchCommandOptions = {
   readonly name?: string | undefined;
   readonly parentId?: NodeId | undefined;
   readonly planeId?: NodeId | undefined;
+  readonly space?: SketchSpace | undefined;
   readonly activate?: boolean | undefined;
 };
 
@@ -62,51 +64,56 @@ function findDraftBaseXyPlaneId(
   return undefined;
 }
 
-function defaultSketchName(draft: Draft<ProjectDocument>): string {
+function defaultSketchName(draft: Draft<ProjectDocument>, space?: SketchSpace): string {
   let count = 0;
   for (const node of Object.values(draft.nodes)) {
-    if (node.kind === 'sketch') {
+    if (node.kind === 'sketch' && (space === '3d' ? node.space === '3d' : node.space !== '3d')) {
       count += 1;
     }
   }
-  return `Sketch ${String(count + 1)}`;
+  return space === '3d' ? `3D Sketch ${String(count + 1)}` : `Sketch ${String(count + 1)}`;
 }
 
-/** Creates a new sketch on a plane (defaults to active component's XY plane) and activates it. */
+/** Creates a new sketch on a plane (or in 3D space with a fallback XY plane) and activates it. */
 export function createSketchCommand(options: CreateSketchCommandOptions): Command {
-  return createCommand('sketch.create', 'Create sketch', (draft) => {
-    if (draft.nodes[options.id]) {
-      throw new Error(`Node "${options.id}" already exists.`);
-    }
-    const parentId = options.parentId ?? draft.activeComponentId;
-    const parent = draft.nodes[parentId];
-    if (!parent || !isContainerNode(parent)) {
-      throw new Error(`Parent "${parentId}" is missing or not a container.`);
-    }
-    const planeId = options.planeId ?? findDraftBaseXyPlaneId(draft, parentId);
-    if (!planeId || draft.nodes[planeId]?.kind !== 'plane') {
-      throw new Error('Sketch requires a valid plane.');
-    }
-    const sketch: SketchNode = {
-      id: options.id,
-      kind: 'sketch',
-      name: options.name ?? defaultSketchName(draft),
-      parentId,
-      visible: true,
-      locked: false,
-      planeId,
-      layers: [createDefaultSketchLayer()],
-      activeLayerId: DEFAULT_SKETCH_LAYER_ID,
-      entities: {},
-      dimensions: {},
-      constraints: {},
-    };
-    draft.nodes[options.id] = castDraft(sketch);
-    parent.childIds.push(options.id);
-    if (options.activate !== false) {
-      draft.activeSketchId = options.id;
-    }
-  });
+  return createCommand(
+    'sketch.create',
+    options.space === '3d' ? 'Create 3D sketch' : 'Create sketch',
+    (draft) => {
+      if (draft.nodes[options.id]) {
+        throw new Error(`Node "${options.id}" already exists.`);
+      }
+      const parentId = options.parentId ?? draft.activeComponentId;
+      const parent = draft.nodes[parentId];
+      if (!parent || !isContainerNode(parent)) {
+        throw new Error(`Parent "${parentId}" is missing or not a container.`);
+      }
+      const planeId = options.planeId ?? findDraftBaseXyPlaneId(draft, parentId);
+      if (!planeId || draft.nodes[planeId]?.kind !== 'plane') {
+        throw new Error('Sketch requires a valid plane.');
+      }
+      const sketch: SketchNode = {
+        id: options.id,
+        kind: 'sketch',
+        name: options.name ?? defaultSketchName(draft, options.space),
+        parentId,
+        visible: true,
+        locked: false,
+        planeId,
+        ...(options.space === '3d' ? { space: '3d' } : {}),
+        layers: [createDefaultSketchLayer()],
+        activeLayerId: DEFAULT_SKETCH_LAYER_ID,
+        entities: {},
+        dimensions: {},
+        constraints: {},
+      };
+      draft.nodes[options.id] = castDraft(sketch);
+      parent.childIds.push(options.id);
+      if (options.activate !== false) {
+        draft.activeSketchId = options.id;
+      }
+    },
+  );
 }
 
 /** Adds a geometry entity to a sketch. */
@@ -154,6 +161,7 @@ export function updateSketchPointCommand(
   pointId: NodeId,
   xMm: number,
   yMm: number,
+  zMm?: number,
 ): Command {
   return createCommand('sketch.movePoint', 'Move sketch point', (draft) => {
     const sketch = requireSketchDraft(draft, sketchId);
@@ -163,6 +171,9 @@ export function updateSketchPointCommand(
     }
     entity.xMm = xMm;
     entity.yMm = yMm;
+    if (zMm !== undefined) {
+      entity.zMm = zMm;
+    }
   });
 }
 

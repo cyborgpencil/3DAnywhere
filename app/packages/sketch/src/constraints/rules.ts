@@ -41,6 +41,10 @@ export const CONSTRAINT_GLYPH_BY_KIND: Readonly<Record<SketchConstraintKind, str
   midpoint: '◇',
   symmetric: '⇔',
   fix: '⊗',
+  'along-x': '∥X',
+  'along-y': '∥Y',
+  'along-z': '∥Z',
+  'on-plane': '▭',
 };
 
 export const CONSTRAINT_LABEL_BY_KIND: Readonly<Record<SketchConstraintKind, string>> = {
@@ -55,6 +59,10 @@ export const CONSTRAINT_LABEL_BY_KIND: Readonly<Record<SketchConstraintKind, str
   midpoint: 'Midpoint',
   symmetric: 'Symmetric',
   fix: 'Fix',
+  'along-x': 'Along X',
+  'along-y': 'Along Y',
+  'along-z': 'Along Z',
+  'on-plane': 'On Plane',
 };
 
 function isCurve(e: SketchEntity): boolean {
