@@ -59,7 +59,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   sketch3d: true,
   camThreadMill: true,
   solverWorker: true,
-  frameScheduler: false,
+  frameScheduler: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

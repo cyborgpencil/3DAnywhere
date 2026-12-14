@@ -64,6 +64,21 @@ Run command: `npm run perf:fixtures` in `app/` (`solverTime.perf.test.ts`, compa
 
 Moving the solve into `planegcsSolver.worker.ts` (now enabled by default with `solverWorker: true`) cuts synchronous main-thread work at 250–500 entities from `3.48–78.66 ms` median (`4.93–87.66 ms` p95) down to **`0.22–0.63 ms` median (`0.30–0.70 ms` p95, `<= 4.2%` of a frame)** for structured-clone dispatch, while producing identical solved positions and `blockerIds`.
 
+### 2.5 Frame scheduler (`frameScheduler` OFF vs ON, headless Chromium SwiftShader)
+
+Run command: `npm run perf:frame` (`frameTime.perf.spec.ts`, `1280 × 720`, 90 middle-drag orbit moves over a synthetic indexed sphere STL) with `frameScheduler` off (`?flag-frameScheduler=0`) vs on (`?flag-frameScheduler=1`, now default `frameScheduler: true`):
+
+| Triangles | Mode                                               |  Frames |                       Median ms |                          p95 ms | Max ms | Long tasks (total ms) |
+| --------: | -------------------------------------------------- | ------: | ------------------------------: | ------------------------------: | -----: | --------------------: |
+|    10,000 | `frameScheduler: false`                            |     108 |                           33.33 |                           50.00 |  50.00 |                1 (50) |
+|    10,000 | `frameScheduler: true`                             | **182** |              **16.67 (-50.0%)** |              **33.34 (-33.3%)** |  33.34 |             **0 (0)** |
+|    99,856 | `frameScheduler: false` (baseline `66.66 / 83.34`) |      92 |                           66.66 |                           99.99 | 133.32 |            93 (6,690) |
+|    99,856 | `frameScheduler: true`                             | **182** |  **49.99 (-25.0% vs baseline)** |  **66.66 (-20.0% vs baseline)** | 116.66 |            92 (5,911) |
+|   501,264 | `frameScheduler: false`                            |      93 |                          233.33 |                          249.99 | 449.98 |           93 (21,864) |
+|   501,264 | `frameScheduler: true`                             | **182** | **166.65 (-23.1% vs baseline)** | **199.99 (-14.3% vs baseline)** | 349.98 |           93 (17,779) |
+
+Coalescing `WorldViewCanvas` renders through `createFrameScheduler` (`invalidate()` / `flush()`) and batching `documentStore` camera notifications (`createCameraNotifyBatcher`) plus harness view-gesture notifications to at most once per animation frame limits WebGL draws to **`<= 1` draw per vsync** (`maxDrawsPerFrame <= 1` verified under a 30-event single-frame orbit burst in `e2e/journeys/frame-scheduler.spec.ts`) and cuts 100k-triangle orbit median frame time by **25.0%** (`66.66 ms -> 49.99 ms`).
+
 ## 3. How to read these numbers & Phase 2 C36 solver-worker decision
 
 1. **Frame times (`frame-time.json`):** Headless Chromium uses SwiftShader (software WebGL), so the absolute frame times (`83.34 ms` p95 at 100k triangles) reflect software rasterization rather than a real GPU. Use them only to catch relative regressions across runs; use `/spike` on a desktop GPU (`<= 16.7 ms` p95 at 100k) and the phone inner screen (`<= 33.3 ms` p95 guess at 50k; `docs/reference/wasm-phase0/README.md`) to evaluate real frame rate.
