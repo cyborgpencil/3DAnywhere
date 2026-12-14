@@ -62,13 +62,13 @@ async function assertCreaseClearAndTouchSize(panel: Locator, primaryBtn: Locator
 test.describe('CAM Flowline (Morph) Finishing', () => {
   test.use({ actionTimeout: 15_000 });
 
-  test('hides Flowline finishing behind default-OFF camFlowline flag', async ({
+  test('shows Flowline finishing by default and honors flag-camFlowline=0 opt-out', async ({
     page,
   }, testInfo) => {
     if (testInfo.project.name !== 'desktop-mouse') {
       test.skip(true, 'Default flag check runs on desktop-mouse project');
     }
-    await gotoApp(page, '/?3da-test=1');
+    await gotoApp(page, '/?3da-test=1&flag-camFlowline=0');
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await page.keyboard.press('Alt+6');
@@ -85,7 +85,7 @@ test.describe('CAM Flowline (Morph) Finishing', () => {
       test.skip(true, 'Desktop Flowline workflow runs on desktop-mouse project');
     }
     test.setTimeout(150_000);
-    await seedSolidAndEnterCam(page, testInfo, '/?3da-test=1&flag-camFlowline=1');
+    await seedSolidAndEnterCam(page, testInfo, '/?3da-test=1');
 
     await page.getByTestId('rail-cam-finishing').click();
     await expect(page.getByTestId('cam-finishing-panel')).toBeVisible();
@@ -113,6 +113,22 @@ test.describe('CAM Flowline (Morph) Finishing', () => {
 
     const guideOptions = page.locator('[data-testid="cam-flowline-guide-a-select"] option');
     expect(await guideOptions.count()).toBeGreaterThanOrEqual(2);
+    const guideASel = page.getByTestId('cam-flowline-guide-a-select');
+    const guideBSel = page.getByTestId('cam-flowline-guide-b-select');
+    const defaultGuideA = await guideASel.inputValue();
+    const defaultGuideB = await guideBSel.inputValue();
+    expect(defaultGuideA).not.toBe('');
+    expect(defaultGuideB).not.toBe('');
+    expect(defaultGuideA).not.toBe(defaultGuideB);
+
+    // Selecting the same edge for Guide 1 and Guide 2 shows warning and disables Generate.
+    await guideBSel.selectOption(defaultGuideA);
+    await expect(page.getByTestId('cam-flowline-warning')).toContainText('different edges');
+    await expect(page.getByTestId('cam-generate-btn')).toBeDisabled();
+    await guideBSel.selectOption(defaultGuideB);
+    await expect(page.getByTestId('cam-flowline-warning')).toHaveCount(0);
+    await expect(page.getByTestId('cam-generate-btn')).toBeEnabled();
+
     await page.getByTestId('cam-flowline-pick-guide-a').click();
 
     const pickShot = shotPath('app-01-desktop-pick.png');
@@ -139,7 +155,7 @@ test.describe('CAM Flowline (Morph) Finishing', () => {
       test.skip(true, 'Inner-screen Flowline layout runs on inner-screen-touch project');
     }
     test.setTimeout(150_000);
-    await seedSolidAndEnterCam(page, testInfo, '/?3da-test=1&flag-camFlowline=1');
+    await seedSolidAndEnterCam(page, testInfo, '/?3da-test=1');
 
     await page.getByTestId('rail-cam-finishing').click();
     await expect(page.getByTestId('cam-finish-flowline')).toBeVisible();

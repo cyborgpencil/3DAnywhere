@@ -3,7 +3,11 @@ import { isFeatureEnabled, type CamTool } from '@3da/core';
 import { DialogSegmentedRow, handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import type { CamToolpathResult, FinishingToolpathInput } from './dropCutter';
 import type { FlowlineFaceOption, FlowlineGuideOption } from './camFlowlineGeometry';
-import { CamFlowlineFields, type FlowlinePickTarget } from './CamFlowlineFields';
+import {
+  CamFlowlineFields,
+  isFlowlineGuidePairInvalid,
+  type FlowlinePickTarget,
+} from './CamFlowlineFields';
 import './camMode.css';
 
 const FLOWLINE_OPTION = {
@@ -216,6 +220,7 @@ function FinishingFields(props: {
 
 function FinishingDialogButtons(props: {
   readonly busy: boolean;
+  readonly generateDisabled: boolean;
   readonly hasNc: boolean;
   readonly onClose: () => void;
   readonly onExportNc: () => void;
@@ -250,7 +255,7 @@ function FinishingDialogButtons(props: {
         type="button"
         className="dlg-btn dlg-btn--ok"
         data-testid="cam-generate-btn"
-        disabled={props.busy}
+        disabled={props.generateDisabled}
         onPointerDown={(e) => {
           e.preventDefault();
         }}
@@ -281,6 +286,10 @@ export function CamFinishingPanel(props: {
 }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(ref, { onEscape: props.onClose });
+  const flowlineBlocked =
+    props.draft.kind === 'flowline-finishing' &&
+    isFlowlineGuidePairInvalid(props.draft, props.flowlineGuides ?? []);
+  const generateDisabled = props.busy || flowlineBlocked;
   return (
     <div
       ref={ref}
@@ -290,7 +299,7 @@ export function CamFinishingPanel(props: {
       className="dlg-card cam-card"
       data-testid="cam-finishing-panel"
       onKeyDown={(e) => {
-        handleDialogContainerKeyDown(e, props.busy, props.onGenerate);
+        handleDialogContainerKeyDown(e, generateDisabled, props.onGenerate);
       }}
     >
       <FinishingFields
@@ -316,6 +325,7 @@ export function CamFinishingPanel(props: {
       ) : null}
       <FinishingDialogButtons
         busy={props.busy}
+        generateDisabled={generateDisabled}
         hasNc={Boolean(props.ncText)}
         onClose={props.onClose}
         onExportNc={props.onExportNc}

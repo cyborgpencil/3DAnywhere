@@ -37,6 +37,33 @@ function applyFlowlinePickSelection(args: {
   );
 }
 
+function buildFlowlineGuideCurves(args: {
+  readonly active: boolean;
+  readonly panel: CamPanelKind;
+  readonly feature: CamFeatureModule | null;
+  readonly guides: readonly FlowlineGuideOption[];
+  readonly finishingDraft: FinishingDraft | null;
+  readonly hasResultSegments: boolean;
+}): CamGuideCurveVisual[] {
+  const { active, panel, feature, guides, finishingDraft, hasResultSegments } = args;
+  if (
+    !active ||
+    !feature ||
+    !isFeatureEnabled('camFlowline') ||
+    finishingDraft?.kind !== 'flowline-finishing' ||
+    (panel !== 'finishing' && !hasResultSegments)
+  ) {
+    return [];
+  }
+  const [defA, defB] = feature.pickDefaultFlowlineGuides(guides);
+  const guideA = guides.find((g) => g.id === finishingDraft.flowlineGuideAId) ?? defA;
+  const guideB = guides.find((g) => g.id === finishingDraft.flowlineGuideBId) ?? defB;
+  const curves: CamGuideCurveVisual[] = [];
+  if (guideA && guideA.points.length >= 2) curves.push({ points: guideA.points, role: 'guide-a' });
+  if (guideB && guideB.points.length >= 2) curves.push({ points: guideB.points, role: 'guide-b' });
+  return curves;
+}
+
 /** Coordinates Flowline face-set / boundary-guide picking and viewport guide curve overlays. */
 export function useCamFlowlineState(args: {
   readonly active: boolean;
@@ -51,6 +78,11 @@ export function useCamFlowlineState(args: {
   const { active, panel, feature, meshes, selectedSolids, finishingDraft, setFinishingDraft } =
     args;
   const [flowlinePickTarget, setFlowlinePickTarget] = useState<FlowlinePickTarget>(null);
+  useEffect(() => {
+    if (!active || panel !== 'finishing' || finishingDraft?.kind !== 'flowline-finishing') {
+      setFlowlinePickTarget(null);
+    }
+  }, [active, finishingDraft?.kind, panel]);
   const flowOpts = useMemo(
     () =>
       active && feature && isFeatureEnabled('camFlowline')
@@ -85,35 +117,18 @@ export function useCamFlowlineState(args: {
     setFinishingDraft,
   ]);
 
-  const flowlineGuideCurves = useMemo<CamGuideCurveVisual[]>(() => {
-    if (
-      !active ||
-      !feature ||
-      !isFeatureEnabled('camFlowline') ||
-      finishingDraft?.kind !== 'flowline-finishing' ||
-      (panel !== 'finishing' && !args.hasResultSegments)
-    ) {
-      return [];
-    }
-    const [defA, defB] = feature.pickDefaultFlowlineGuides(flowOpts.guides);
-    const guideA = flowOpts.guides.find((g) => g.id === finishingDraft.flowlineGuideAId) ?? defA;
-    const guideB = flowOpts.guides.find((g) => g.id === finishingDraft.flowlineGuideBId) ?? defB;
-    const curves: CamGuideCurveVisual[] = [];
-    if (guideA && guideA.points.length >= 2)
-      curves.push({ points: guideA.points, role: 'guide-a' });
-    if (guideB && guideB.points.length >= 2)
-      curves.push({ points: guideB.points, role: 'guide-b' });
-    return curves;
-  }, [
-    active,
-    args.hasResultSegments,
-    feature,
-    finishingDraft?.flowlineGuideAId,
-    finishingDraft?.flowlineGuideBId,
-    finishingDraft?.kind,
-    flowOpts.guides,
-    panel,
-  ]);
+  const flowlineGuideCurves = useMemo<CamGuideCurveVisual[]>(
+    () =>
+      buildFlowlineGuideCurves({
+        active,
+        panel,
+        feature,
+        guides: flowOpts.guides,
+        finishingDraft,
+        hasResultSegments: args.hasResultSegments,
+      }),
+    [active, args.hasResultSegments, feature, finishingDraft, flowOpts.guides, panel],
+  );
 
   return { flowOpts, flowlinePickTarget, setFlowlinePickTarget, flowlineGuideCurves };
 }

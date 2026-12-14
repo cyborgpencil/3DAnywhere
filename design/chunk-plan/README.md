@@ -72,8 +72,8 @@ Last updated: 2026-12-14
   - `C18` · `CH-CAM-1` (**Landed**, Schema 8): Lazy `features/cam-mode/` (`Alt+6`), stock and tool library, 3D finishing, `.nc` export.
   - `C19` · `CH-CAM-2` (**Landed**): 3D roughing and contour.
   - `C20` · `CH-CAM-3` (**Landed**): Drilling and post.
-  - `C21` · `CH-CAM-4` (**Landed**): Stock simulation panel, plus `camV1`–`camV4`, `camLaser`, and Phase 1 helical **Thread Milling** (`camThreadMill: false`, default off).
-  - `Flowline (Morph) Finishing` (**Phase 1 shipped**, `camFlowline: false`): Surface-following morph passes between Guide 1 / Guide 2 across selected face sets (`camFlowline.ts`, `camFlowlineGeometry.ts`, `CamFlowlineFields.tsx`), `Along`/`Across` & `Climb`/`Conv`, Carvera Air `.nc` post.
+  - `C21` · `CH-CAM-4` (**Landed**): Stock simulation panel, plus `camV1`–`camV4`, `camLaser`, and helical **Thread Milling** (`camThreadMill: true`).
+  - `Flowline (Morph) Finishing` (**Landed**, `camFlowline: true`): Surface-following morph passes between Guide 1 / Guide 2 across selected face sets (`camFlowline.ts`, `camFlowlineGeometry.ts`, `CamFlowlineFields.tsx`), `Along`/`Across` & `Climb`/`Conv`, Carvera Air `.nc` post.
 - **Motion Mode (Landed, `Alt+7`):**
   - `C22` · `CH-MOT-DES` (**Landed**): `design/motion/` as the `Alt+7` mode.
   - `C23` · `CH-MOT-1` (**Landed**): Lazy `features/motion-mode/` (`Alt+7`), joint tool and live pose.
@@ -93,7 +93,7 @@ Last updated: 2026-12-14
 - `C34` · `CH-UI-SETTINGS` (**Landed**): Settings (`features/settings`).
 - `C35` · `CH-PERF-CI` (**Phase 1 landed**, Phase 2 gating/ratchet open): Non-blocking background CI report (`.github/workflows/perf-report.yml`, `npm run perf:report`), median & p95 harness stats (`sceneCost.perf.test.ts`, `frameTime.perf.spec.ts`), 10–500-entity solver cases (`solverTime.perf.test.ts`), and `docs/reference/perf/README.md` are landed; Phase-2 blocking gating and the baseline ratchet remain unshipped.
 - `C36` · `CH-SPEED-SOLVER`: Sketch solver web worker. Not marked shipped (no solver worker in the tree).
-- `C37` · `CH-SPEED-GPU` (**Phase 1 shipped**, `camSimWorker: false`): WebGL2 `OffscreenCanvas` heightfield simulation worker (`camSimGpu.worker.ts`) paired with retained `camHeightfieldLayer`, automatic fallback to the main-thread GPU texture mirror when `OffscreenCanvas` or WebGL2-in-worker is absent, and CPU parity tests.
+- `C37` · `CH-SPEED-GPU` (**Landed**, `camSimWorker: true`): WebGL2 `OffscreenCanvas` heightfield simulation worker (`camSimGpu.worker.ts`) paired with retained `camHeightfieldLayer`, WebGL2 context-loss recovery and automatic fallback to the main-thread GPU texture mirror when `OffscreenCanvas` or WebGL2-in-worker is absent, and CPU parity tests.
 
 ### Group D — 15 Docs (`C38`–`C41`) & Isolated Build/Test/Frame Chunks (`C42`–`C52`)
 
@@ -103,5 +103,5 @@ Last updated: 2026-12-14
 ---
 
 - **Queue:** bugs found while testing the live app go to the front of the queue. A broader architectural or data-model rewrite stops for owner go-ahead (`REWRITE SCOPE`).
-- **Shipped path:** `C01`–`C26`, `C28`–`C34` (mode framework through settings), including Mesh, SVG, Scan, CAM, and Motion, plus `C37` Phase 1 behind `camSimWorker: false`. `C27`, `C35`, and `C36` are the rows above that are not marked shipped.
+- **Shipped path:** `C01`–`C26`, `C28`–`C34` (mode framework through settings), including Mesh, SVG, Scan, CAM, and Motion, plus `C37` (`camSimWorker: true`). `C27`, `C35`, and `C36` are the rows above that are not marked shipped.
 - **`C38`–`C52`:** one-off doc and fix tasks from the 2026-12-07 queue. This file no longer tracks them as upcoming waves.

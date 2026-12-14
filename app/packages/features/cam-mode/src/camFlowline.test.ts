@@ -20,6 +20,7 @@ import {
 import { runCamFinishingComputeJob } from './camEngineJob';
 import { generateCamGcode } from './gcodePost';
 import { lintCamGcode } from './gcodeLinter';
+import { isFlowlineGuidePairInvalid, resolveFlowlineGuideIds } from './CamFlowlineFields';
 
 const BALL_TOOL: CamTool = {
   id: 'tool-ball-3',
@@ -95,10 +96,37 @@ describe('camFlowline', () => {
     resetFeatureFlags();
   });
 
-  it('keeps camFlowline OFF by default and honors overrides', () => {
+  it('defaults camFlowline to ON and honors explicit false and test overrides', () => {
+    expect(isFeatureEnabled('camFlowline')).toBe(true);
+    setFeatureFlagOverride('camFlowline', false);
     expect(isFeatureEnabled('camFlowline')).toBe(false);
     setFeatureFlagOverride('camFlowline', true);
     expect(isFeatureEnabled('camFlowline')).toBe(true);
+  });
+
+  it('defaults Flowline guide selects to opposite boundaries and flags duplicate guide IDs', () => {
+    const guides = extractFlowlineOptions([
+      {
+        handleId: 'body-1',
+        positionsMm: new Float32Array([0, 0, 0, 20, 0, 0, 20, 20, 0]),
+        indices: new Uint32Array([0, 1, 2]),
+        edgePositionsMm: new Float32Array([
+          0, 0, 10, 20, 0, 10, 0, 20, 10, 20, 20, 10, 0, 0, 10, 0, 20, 10,
+        ]),
+        edgeGroups: [
+          { start: 0, count: 2, edgeId: 101 },
+          { start: 2, count: 2, edgeId: 102 },
+          { start: 4, count: 2, edgeId: 103 },
+        ],
+      },
+    ]).guides;
+    const [defA, defB] = resolveFlowlineGuideIds({}, guides);
+    expect(defA).toBe('body-1:edge:101');
+    expect(defB).toBe('body-1:edge:102');
+    expect(isFlowlineGuidePairInvalid({}, guides)).toBe(false);
+    expect(
+      isFlowlineGuidePairInvalid({ flowlineGuideAId: defA, flowlineGuideBId: defA }, guides),
+    ).toBe(true);
   });
 
   it('resamples polylines uniformly by arc length and prevents inverted guide twist', () => {

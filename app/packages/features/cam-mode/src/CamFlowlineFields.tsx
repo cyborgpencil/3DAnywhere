@@ -1,7 +1,31 @@
 import type { ReactElement } from 'react';
 import { DialogSegmentedRow } from '@3da/ui';
-import type { FlowlineFaceOption, FlowlineGuideOption } from './camFlowlineGeometry';
+import {
+  pickDefaultFlowlineGuides,
+  type FlowlineFaceOption,
+  type FlowlineGuideOption,
+} from './camFlowlineGeometry';
 import type { FinishingDraft } from './CamFinishingPanel';
+
+/** Resolves selected or default opposite boundary guide IDs for Flowline finishing. */
+export function resolveFlowlineGuideIds(
+  draft: Pick<FinishingDraft, 'flowlineGuideAId' | 'flowlineGuideBId'>,
+  guides: readonly FlowlineGuideOption[],
+): readonly [string, string] {
+  const [defA, defB] = pickDefaultFlowlineGuides(guides);
+  const guideAId = draft.flowlineGuideAId ?? defA?.id ?? '';
+  const guideBId = draft.flowlineGuideBId ?? defB?.id ?? '';
+  return [guideAId, guideBId];
+}
+
+/** True when two non-empty Flowline guide selections resolve to the exact same boundary edge. */
+export function isFlowlineGuidePairInvalid(
+  draft: Pick<FinishingDraft, 'flowlineGuideAId' | 'flowlineGuideBId'>,
+  guides: readonly FlowlineGuideOption[],
+): boolean {
+  const [guideAId, guideBId] = resolveFlowlineGuideIds(draft, guides);
+  return guideAId !== '' && guideAId === guideBId;
+}
 
 export type FlowlinePickTarget = 'faces' | 'guideA' | 'guideB' | null;
 
@@ -130,6 +154,36 @@ function FaceSetRow(props: {
   );
 }
 
+function FlowlineGuideSelectRow(props: {
+  readonly label: string;
+  readonly testId: string;
+  readonly emptyLabel: string;
+  readonly value: string;
+  readonly guides: readonly FlowlineGuideOption[];
+  readonly onSelect: (id: string) => void;
+}): ReactElement {
+  return (
+    <div className="dlg-row">
+      <span className="dlg-row__label">{props.label}</span>
+      <select
+        className="cam-sel"
+        data-testid={props.testId}
+        value={props.value}
+        onChange={(e) => {
+          props.onSelect(e.target.value);
+        }}
+      >
+        {props.guides.length === 0 ? <option value="">{props.emptyLabel}</option> : null}
+        {props.guides.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.label} ({g.lengthMm.toFixed(1)} mm)
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /** Flowline (Morph) finishing controls rendered inside `CamFinishingPanel`. */
 export function CamFlowlineFields(props: {
   readonly draft: FinishingDraft;
@@ -140,8 +194,8 @@ export function CamFlowlineFields(props: {
   readonly onChange: (patch: Partial<FinishingDraft>) => void;
 }): ReactElement {
   const { draft, guides } = props;
-  const guideAId = draft.flowlineGuideAId ?? guides[0]?.id ?? '';
-  const guideBId = draft.flowlineGuideBId ?? guides[1]?.id ?? guides[0]?.id ?? '';
+  const [guideAId, guideBId] = resolveFlowlineGuideIds(draft, guides);
+  const sameGuideInvalid = isFlowlineGuidePairInvalid(draft, guides);
   const dir = draft.flowlineDirection ?? 'along';
   const climb = draft.climb ?? true;
 
@@ -153,42 +207,26 @@ export function CamFlowlineFields(props: {
         faces={props.faces}
         onChange={props.onChange}
       />
-      <div className="dlg-row">
-        <span className="dlg-row__label">Guide 1</span>
-        <select
-          className="cam-sel"
-          data-testid="cam-flowline-guide-a-select"
-          value={guideAId}
-          onChange={(e) => {
-            props.onChange({ flowlineGuideAId: e.target.value });
-          }}
-        >
-          {guides.length === 0 ? <option value="">Auto top edge A</option> : null}
-          {guides.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.label} ({g.lengthMm.toFixed(1)} mm)
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="dlg-row">
-        <span className="dlg-row__label">Guide 2</span>
-        <select
-          className="cam-sel"
-          data-testid="cam-flowline-guide-b-select"
-          value={guideBId}
-          onChange={(e) => {
-            props.onChange({ flowlineGuideBId: e.target.value });
-          }}
-        >
-          {guides.length === 0 ? <option value="">Auto top edge B</option> : null}
-          {guides.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.label} ({g.lengthMm.toFixed(1)} mm)
-            </option>
-          ))}
-        </select>
-      </div>
+      <FlowlineGuideSelectRow
+        label="Guide 1"
+        testId="cam-flowline-guide-a-select"
+        emptyLabel="Auto top edge A"
+        value={guideAId}
+        guides={guides}
+        onSelect={(id) => {
+          props.onChange({ flowlineGuideAId: id });
+        }}
+      />
+      <FlowlineGuideSelectRow
+        label="Guide 2"
+        testId="cam-flowline-guide-b-select"
+        emptyLabel="Auto top edge B"
+        value={guideBId}
+        guides={guides}
+        onSelect={(id) => {
+          props.onChange({ flowlineGuideBId: id });
+        }}
+      />
       <DialogSegmentedRow
         label="Direction"
         options={DIRECTION_OPTIONS}
@@ -205,6 +243,11 @@ export function CamFlowlineFields(props: {
           props.onChange({ climb: v === 'climb' });
         }}
       />
+      {sameGuideInvalid ? (
+        <div className="cam-warn-bar" data-testid="cam-flowline-warning">
+          Guide 1 and Guide 2 must be different edges.
+        </div>
+      ) : null}
     </>
   );
 }

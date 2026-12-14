@@ -37,27 +37,27 @@ async function assertCreaseClearAndTouchSize(panel: Locator, primaryBtn: Locator
 test.describe('CAM Thread Milling (camThreadMill flag)', () => {
   test.use({ actionTimeout: 15_000 });
 
-  test('hides Thread Mill operation by default when camThreadMill flag is OFF', async ({
+  test('shows Thread Mill operation by default and allows flag-camThreadMill=0 opt-out', async ({
     page,
   }, testInfo) => {
     if (testInfo.project.name !== 'desktop-mouse') {
-      test.skip(true, 'Default flag-off check runs on desktop-mouse');
+      test.skip(true, 'Default flag check runs on desktop-mouse');
     }
-    await seedBodyAndEnterCam(page, testInfo, '/?3da-test=1');
+    await seedBodyAndEnterCam(page, testInfo, '/?3da-test=1&flag-camThreadMill=0');
     await page.getByTestId('rail-cam-ops25d').click();
     await expect(page.getByTestId('cam-25d-panel')).toBeVisible();
     await expect(page.getByTestId('cam-25d-kind-thread-mill')).toHaveCount(0);
     await page.getByTestId('cam-25d-close').click();
   });
 
-  test('generates Internal + External helical Thread Mill toolpaths and Carvera Air G-code when enabled', async ({
+  test('generates Internal + External helical Thread Mill toolpaths and blocks oversized internal bores by default', async ({
     page,
   }, testInfo) => {
     if (testInfo.project.name !== 'desktop-mouse') {
       test.skip(true, 'Desktop thread-mill workflow runs on desktop-mouse project');
     }
     test.setTimeout(120_000);
-    await seedBodyAndEnterCam(page, testInfo, '/?3da-test=1&flag-camThreadMill=1');
+    await seedBodyAndEnterCam(page, testInfo, '/?3da-test=1');
 
     // 1. Open 2.5D Operations and select Thread Mill (auto-selects T5 thread mill).
     await page.getByTestId('rail-cam-ops25d').click();
@@ -66,8 +66,15 @@ test.describe('CAM Thread Milling (camThreadMill flag)', () => {
     await expect(page.getByTestId('cam-thread-mill-fields')).toBeVisible();
     await expect(page.getByTestId('cam-25d-tool')).toHaveValue('tool-thread-m6');
 
+    // Oversized internal bore check: Major Ø 6 mm with Ø6 mm cutter shows warning & disables Generate.
+    await page.getByTestId('cam-thread-major-dia').fill('6');
+    await page.getByTestId('cam-thread-pitch').fill('1.5');
+    await expect(page.getByTestId('cam-thread-warning')).toContainText('does not fit');
+    await expect(page.getByTestId('cam-25d-generate')).toBeDisabled();
+
     await page.getByTestId('cam-thread-major-dia').fill('10');
     await page.getByTestId('cam-thread-pitch').fill('1.5');
+    await expect(page.getByTestId('cam-25d-generate')).toBeEnabled();
     await page.getByTestId('cam-thread-end-z').fill('3');
     await page.getByTestId('cam-thread-passes').fill('2');
     await page.getByTestId('cam-25d-generate').click();
@@ -106,7 +113,7 @@ test.describe('CAM Thread Milling (camThreadMill flag)', () => {
       test.skip(true, 'Inner-screen crease layout check runs on inner-screen-touch');
     }
     test.setTimeout(90_000);
-    await seedBodyAndEnterCam(page, testInfo, '/?3da-test=1&flag-camThreadMill=1');
+    await seedBodyAndEnterCam(page, testInfo, '/?3da-test=1');
 
     await page.getByTestId('rail-cam-ops25d').click();
     await expect(page.getByTestId('cam-25d-panel')).toBeVisible();

@@ -3,7 +3,7 @@ import type { CamTool } from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import type { Cam25dKind } from './cam25dOps';
 import type { CamThreadKind } from './camThreadMill';
-import { CamThreadMillFields } from './CamThreadMillFields';
+import { CamThreadMillFields, resolveThreadMillBlockingError } from './CamThreadMillFields';
 import type { CamToolpathResult } from './dropCutter';
 import './camMode.css';
 
@@ -410,6 +410,11 @@ export function Cam25dPanel(props: {
 }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(ref, { onEscape: props.onClose });
+  const selectedTool = props.tools.find((t) => t.id === props.draft.toolId);
+  const threadBlocked =
+    props.draft.kind === 'thread-mill' &&
+    resolveThreadMillBlockingError(props.draft, selectedTool) !== null;
+  const generateDisabled = props.busy || threadBlocked;
 
   return (
     <div
@@ -420,7 +425,7 @@ export function Cam25dPanel(props: {
       aria-label="2.5D Operations"
       data-testid="cam-25d-panel"
       onKeyDown={(e) => {
-        handleDialogContainerKeyDown(e, props.busy, props.onGenerate);
+        handleDialogContainerKeyDown(e, generateDisabled, props.onGenerate);
       }}
     >
       <Cam25dBody
@@ -457,7 +462,7 @@ export function Cam25dPanel(props: {
         <button
           type="button"
           className="dlg-btn dlg-btn--ok"
-          disabled={props.busy}
+          disabled={generateDisabled}
           data-testid="cam-25d-generate"
           onClick={props.onGenerate}
         >

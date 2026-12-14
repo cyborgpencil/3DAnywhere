@@ -264,8 +264,10 @@ describe('C37 GPU heightfield simulation parity and feature flag', () => {
     resetFeatureFlags();
   });
 
-  it('keeps camSimWorker default OFF and allows test/url overrides', () => {
-    expect(DEFAULT_FEATURE_FLAGS.camSimWorker).toBe(false);
+  it('defaults camSimWorker to ON and allows explicit false and test overrides', () => {
+    expect(DEFAULT_FEATURE_FLAGS.camSimWorker).toBe(true);
+    expect(isFeatureEnabled('camSimWorker')).toBe(true);
+    setFeatureFlagOverride('camSimWorker', false);
     expect(isFeatureEnabled('camSimWorker')).toBe(false);
     setFeatureFlagOverride('camSimWorker', true);
     expect(isFeatureEnabled('camSimWorker')).toBe(true);
@@ -359,5 +361,102 @@ describe('C37 GPU heightfield simulation parity and feature flag', () => {
       }
     }
     session.dispose();
+  });
+
+  it('disposes and returns null cleanly when WebGL2 context is lost before or during readback', () => {
+    let contextLost = false;
+    class ContextLossGlMock extends SoftwareHeightfieldWebGL2Mock {
+      isContextLost() {
+        return contextLost;
+      }
+      override readPixels(
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        fmt: number,
+        type: number,
+        dst: Uint8Array,
+      ) {
+        if (contextLost) {
+          dst.fill(0);
+          return;
+        }
+        super.readPixels(x, y, w, h, fmt, type, dst);
+      }
+    }
+    const glInstances: ContextLossGlMock[] = [];
+    class FakeOffscreen {
+      width = 1;
+      height = 1;
+      getContext(id: string) {
+        if (id !== 'webgl2') return null;
+        const gl = new ContextLossGlMock();
+        glInstances.push(gl);
+        return gl as unknown as WebGL2RenderingContext;
+      }
+    }
+    const session = createWebGL2HeightfieldSession({
+      OffscreenCanvas: FakeOffscreen as unknown as NonNullable<
+        Parameters<typeof createWebGL2HeightfieldSession>[0]
+      >['OffscreenCanvas'],
+    });
+    const input: StockSimulationInput = {
+      stock: SMALL_STOCK,
+      meshes: [makeBoxMesh(14, 14, 6)],
+      tool: DEFAULT_CAM_TOOLS[0] as CamTool,
+      gridSize: 16,
+      progress01: 1,
+      segments: [{ start: { x: -2, y: 0, z: 6 }, end: { x: 2, y: 0, z: 6 }, kind: 'feed' }],
+    };
+
+    expect(session.simulate(input)).not.toBeNull();
+    expect(glInstances).toHaveLength(1);
+
+    // Case 1: context already lost before simulate() -> disposes stale session and recreates cleanly.
+    contextLost = true;
+    const lostDuringReadback = session.simulate(input);
+    expect(lostDuringReadback).toBeNull();
+    expect(glInstances).toHaveLength(2);
+
+    // Case 2: context recovers on next call.
+    contextLost = false;
+    const recovered = session.simulate(input);
+    expect(recovered?.simBackend).toBe('webgl2-worker');
+    expect(glInstances).toHaveLength(3);
+
+    // Case 3: context flips lost during readPixels -> returns null instead of corrupt all-zero grid.
+    class ReadbackLossGlMock extends ContextLossGlMock {
+      override readPixels(
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        fmt: number,
+        type: number,
+        dst: Uint8Array,
+      ) {
+        contextLost = true;
+        super.readPixels(x, y, w, h, fmt, type, dst);
+      }
+    }
+    class FakeReadbackLossOffscreen {
+      width = 1;
+      height = 1;
+      getContext(id: string) {
+        return id === 'webgl2'
+          ? (new ReadbackLossGlMock() as unknown as WebGL2RenderingContext)
+          : null;
+      }
+    }
+    contextLost = false;
+    const readbackSession = createWebGL2HeightfieldSession({
+      OffscreenCanvas: FakeReadbackLossOffscreen as unknown as NonNullable<
+        Parameters<typeof createWebGL2HeightfieldSession>[0]
+      >['OffscreenCanvas'],
+    });
+    expect(readbackSession.simulate(input)).toBeNull();
+    session.dispose();
+    readbackSession.dispose();
   });
 });

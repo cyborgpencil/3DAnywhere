@@ -106,7 +106,8 @@ describe('runStockSimJob C37 GPU worker selection & fallback', () => {
     vi.restoreAllMocks();
   });
 
-  it('routes to CPU worker by default when camSimWorker is false', async () => {
+  it('routes to CPU worker when camSimWorker is explicitly disabled', async () => {
+    setFeatureFlagOverride('camSimWorker', false);
     const runtime = makeTestRuntime();
     runtime.compute.registerWorker(
       camFeature.CAM_SIMULATE_JOB_KIND,
@@ -130,8 +131,7 @@ describe('runStockSimJob C37 GPU worker selection & fallback', () => {
     runtime.compute.dispose();
   });
 
-  it('routes to GPU worker when camSimWorker=true & OffscreenCanvas exists and succeeds', async () => {
-    setFeatureFlagOverride('camSimWorker', true);
+  it('routes to GPU worker by default when OffscreenCanvas exists and succeeds', async () => {
     const runtime = makeTestRuntime();
     runtime.compute.registerWorker(
       camFeature.CAM_SIMULATE_GPU_JOB_KIND,
@@ -158,8 +158,7 @@ describe('runStockSimJob C37 GPU worker selection & fallback', () => {
     runtime.compute.dispose();
   });
 
-  it('uses GPU worker when camSimWorker=true & OffscreenCanvas exists, and falls back when GPU fails', async () => {
-    setFeatureFlagOverride('camSimWorker', true);
+  it('uses GPU worker by default when OffscreenCanvas exists, and falls back when GPU fails', async () => {
     expect(canAttemptCamSimGpuWorker({ Worker: () => {}, OffscreenCanvas: undefined })).toBe(false);
     expect(canAttemptCamSimGpuWorker({ Worker: () => {}, OffscreenCanvas: () => {} })).toBe(true);
 

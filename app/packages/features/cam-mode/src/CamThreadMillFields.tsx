@@ -21,21 +21,34 @@ type ThreadFieldsProps = {
   readonly onChange: (patch: Partial<ThreadMillDraftValues>) => void;
 };
 
-function resolveWarning(
-  threadKind: CamThreadKind,
-  majorDiaMm: number,
-  pitchMm: number,
+/** Returns a blocking validation error when thread pitch or internal cutter size cannot fit the bore. */
+export function resolveThreadMillBlockingError(
+  draft: ThreadMillDraftValues,
   selectedTool: CamTool | undefined,
 ): string | null {
-  if (selectedTool && selectedTool.kind !== 'thread') {
-    return `Selected tool T${String(selectedTool.toolNumber)} is ${selectedTool.kind}; switch to a Thread Mill cutter.`;
-  }
+  const threadKind: CamThreadKind = draft.threadKind ?? 'internal';
+  const majorDiaMm = draft.threadMajorDiaMm ?? 10;
+  const pitchMm = draft.threadPitchMm ?? 1.5;
   const minorDiaMm = majorDiaMm - 2 * ISO_THREAD_DEPTH_FACTOR * pitchMm;
   if (minorDiaMm <= 0.4) {
     return 'Pitch is too large for the specified thread major diameter.';
   }
-  if (threadKind === 'internal' && selectedTool && selectedTool.diameterMm >= minorDiaMm) {
+  if (threadKind === 'internal' && selectedTool && selectedTool.diameterMm >= minorDiaMm - 0.1) {
     return `Cutter Ø${String(selectedTool.diameterMm)} mm does not fit inside Ø${minorDiaMm.toFixed(2)} mm minor bore.`;
+  }
+  return null;
+}
+
+function resolveWarning(
+  draft: ThreadMillDraftValues,
+  selectedTool: CamTool | undefined,
+): string | null {
+  const blocking = resolveThreadMillBlockingError(draft, selectedTool);
+  if (blocking) {
+    return blocking;
+  }
+  if (selectedTool && selectedTool.kind !== 'thread') {
+    return `Selected tool T${String(selectedTool.toolNumber)} is ${selectedTool.kind}; switch to a Thread Mill cutter.`;
   }
   return null;
 }
@@ -259,7 +272,7 @@ export function CamThreadMillFields(props: ThreadFieldsProps): ReactElement {
   const depthMm = draft.threadDepthMm ?? 9;
   const endZMm = draft.threadEndZMm ?? Number((draft.startZMm - depthMm).toFixed(4));
   const passes = draft.threadPasses ?? 2;
-  const warning = resolveWarning(threadKind, majorDiaMm, pitchMm, selectedTool);
+  const warning = resolveWarning(draft, selectedTool);
 
   return (
     <div data-testid="cam-thread-mill-fields">

@@ -67,7 +67,7 @@ export function resolveThreadMillParams(input: Cam25dInput): CamThreadMillParams
     climb: input.climb ?? true,
     centerXMm: input.threadCenterXMm ?? 0,
     centerYMm: input.threadCenterYMm ?? 0,
-    safeZMm: input.stock.max.z + 5,
+    safeZMm: Number((Math.max(input.stock.max.z, startZMm, endZMm) + 5).toFixed(4)),
   };
 }
 
@@ -82,6 +82,11 @@ export function computeThreadMillPlan(
   const toolRadius = Math.max(0.1, tool.diameterMm / 2);
   if (minorRadius <= 0.2) {
     throw new Error('Thread pitch is too large for the specified major diameter.');
+  }
+  if (params.threadKind === 'internal' && toolRadius >= minorRadius - 0.05) {
+    throw new Error(
+      `Thread mill Ø${String(tool.diameterMm)} mm is too large for internal M${String(params.majorDiaMm)}x${String(params.pitchMm)} bore.`,
+    );
   }
 
   const orbitRadiiMm: number[] = [];

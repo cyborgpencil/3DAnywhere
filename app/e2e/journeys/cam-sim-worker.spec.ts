@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHarnessClient, createInputDriver, gotoApp } from '../drivers';
 
+const FOLD_SAFE_RIGHT_PX = 368.5;
+
 function attachErrorCollector(page: Page): () => void {
   const errors: string[] = [];
   page.on('pageerror', (e) => {
@@ -51,7 +53,7 @@ async function runPocketAndSimulate(
 test.describe('C37 GPU heightfield simulation worker & main-thread fallback parity', () => {
   test.use({ actionTimeout: 15_000 });
 
-  test('matches default CPU stats with camSimWorker=1 via WebGL2 OffscreenCanvas worker', async ({
+  test('matches explicit CPU stats by default via WebGL2 OffscreenCanvas worker', async ({
     page,
   }, testInfo) => {
     if (testInfo.project.name !== 'desktop-mouse') {
@@ -60,7 +62,7 @@ test.describe('C37 GPU heightfield simulation worker & main-thread fallback pari
     test.setTimeout(120_000);
     const assertClean = attachErrorCollector(page);
 
-    const gpuRun = await runPocketAndSimulate(page, '/?3da-test=1&flag-camSimWorker=1', testInfo);
+    const gpuRun = await runPocketAndSimulate(page, '/?3da-test=1', testInfo);
     expect(gpuRun.backend).toBe('webgl2-worker');
 
     // Verify retained scrub updates work cleanly without console/page errors.
@@ -68,13 +70,13 @@ test.describe('C37 GPU heightfield simulation worker & main-thread fallback pari
     await page.getByTestId('cam-sim-scrub').dispatchEvent('change');
     await expect(page.getByTestId('cam-sim-stats')).toContainText('Steps:', { timeout: 25_000 });
 
-    const cpuRun = await runPocketAndSimulate(page, '/?3da-test=1', testInfo);
+    const cpuRun = await runPocketAndSimulate(page, '/?3da-test=1&flag-camSimWorker=0', testInfo);
     expect(cpuRun.backend).toBe('cpu-worker');
     expect(gpuRun.stats).toBe(cpuRun.stats);
     assertClean();
   });
 
-  test('falls back cleanly when OffscreenCanvas is unavailable with camSimWorker=1', async ({
+  test('falls back cleanly when OffscreenCanvas is unavailable by default', async ({
     page,
   }, testInfo) => {
     if (testInfo.project.name !== 'desktop-mouse') {
@@ -89,13 +91,35 @@ test.describe('C37 GPU heightfield simulation worker & main-thread fallback pari
       });
     });
 
-    const fallbackRun = await runPocketAndSimulate(
-      page,
-      '/?3da-test=1&flag-camSimWorker=1',
-      testInfo,
-    );
+    const fallbackRun = await runPocketAndSimulate(page, '/?3da-test=1', testInfo);
     expect(fallbackRun.backend).toBe('main-thread-fallback');
     expect(fallbackRun.stats).toContain('Removed:');
+    assertClean();
+  });
+
+  test('runs default CAM simulation cleanly and crease-safe on inner screen', async ({
+    page,
+  }, testInfo) => {
+    if (testInfo.project.name !== 'inner-screen-touch') {
+      test.skip(true, 'Inner-screen simulation check runs on inner-screen-touch project');
+    }
+    test.setTimeout(120_000);
+    const assertClean = attachErrorCollector(page);
+
+    const simRun = await runPocketAndSimulate(page, '/?3da-test=1', testInfo);
+    expect(['webgl2-worker', 'main-thread-fallback']).toContain(simRun.backend);
+    expect(simRun.stats).toContain('Removed:');
+
+    const panelBox = await page.getByTestId('cam-sim-panel').boundingBox();
+    expect(panelBox).not.toBeNull();
+    if (panelBox) {
+      expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(FOLD_SAFE_RIGHT_PX);
+    }
+    const runBtnBox = await page.getByTestId('cam-sim-run-btn').boundingBox();
+    expect(runBtnBox).not.toBeNull();
+    if (runBtnBox) {
+      expect(runBtnBox.height).toBeGreaterThanOrEqual(44);
+    }
     assertClean();
   });
 });

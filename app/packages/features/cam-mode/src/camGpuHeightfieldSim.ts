@@ -195,15 +195,26 @@ function buildGpuResult(args: {
   };
 }
 
+function resolveSimSegments(input: StockSimulationInput): readonly CamToolpathSegment[] {
+  return typeof input.gcodeText === 'string' && input.gcodeText.trim().length > 0
+    ? parseCamGcodeToSegments(input.gcodeText, input.stock.wcsOriginMm, input.stock.max.z + 5)
+        .segments
+    : input.segments;
+}
+
+function readVerifiedGpuHeightfield(res: GpuHeightfieldResources, stock: CamStockBox) {
+  const result = readGpuHeightfieldGrid(res, stock);
+  if (typeof res.gl.isContextLost === 'function' && res.gl.isContextLost()) {
+    throw new Error('WebGL2 context lost during heightfield readback.');
+  }
+  return result;
+}
+
 function runGpuSimulationPass(
   res: GpuHeightfieldResources,
   input: StockSimulationInput,
 ): StockSimulationResult {
-  const segs =
-    typeof input.gcodeText === 'string' && input.gcodeText.trim().length > 0
-      ? parseCamGcodeToSegments(input.gcodeText, input.stock.wcsOriginMm, input.stock.max.z + 5)
-          .segments
-      : input.segments;
+  const segs = resolveSimSegments(input);
   const dims = computeSimGridDims(input.stock, input.gridSize, input.cellSizeMm);
   prepareGpuPass(res, input.stock, dims, input.tool);
   const gougeMask = new Uint8Array(dims.totalCells);
@@ -260,7 +271,7 @@ function runGpuSimulationPass(
     );
   }
   flushGpuStamps(res, stamps);
-  const { heights, dirtyRect } = readGpuHeightfieldGrid(res, input.stock);
+  const { heights, dirtyRect } = readVerifiedGpuHeightfield(res, input.stock);
   res.gl.bindFramebuffer(res.gl.FRAMEBUFFER, null);
   return buildGpuResult({
     segs,
@@ -291,6 +302,9 @@ export function createWebGL2HeightfieldSession(
   };
   const simulate = (input: StockSimulationInput): StockSimulationResult | null => {
     if (typeof scope.OffscreenCanvas !== 'function') return null;
+    if (res && typeof res.gl.isContextLost === 'function' && res.gl.isContextLost()) {
+      dispose();
+    }
     try {
       res ??= createGpuHeightfieldResources(new scope.OffscreenCanvas(1, 1));
       return runGpuSimulationPass(res, input);

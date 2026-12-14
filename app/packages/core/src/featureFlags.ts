@@ -43,8 +43,8 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   camLaser: true,
   camV4Connect: true,
   camDirectSend: false,
-  camSimWorker: false,
-  camFlowline: false,
+  camSimWorker: true,
+  camFlowline: true,
   svgMode: true,
   scanMode: true,
   meshMode: true,
@@ -55,7 +55,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   enclosureAdvancedOutputs: false,
   nonUniformBrepScale: false,
   sketch3d: true,
-  camThreadMill: false,
+  camThreadMill: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

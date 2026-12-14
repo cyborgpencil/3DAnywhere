@@ -17,6 +17,7 @@ import {
   type Cam25dInput,
   type CamToolpathIR,
 } from './index';
+import { resolveThreadMillBlockingError } from './CamThreadMillFields';
 
 const STOCK: CamStockBox = {
   min: { x: -20, y: -20, z: 0 },
@@ -227,5 +228,55 @@ describe('cam-thread-mill: helical kinematics, multi-pass, Carvera Air .nc, and 
     });
     expect(multi).toContain('G3 X');
     expect(lintCamGcode(multi, { dialect: 'carvera-air' })).toEqual({ ok: true, issues: [] });
+  });
+
+  it('rejects 1-pass internal cutters >= minor bore, clears elevated startZMm, and flags UI blocking errors', () => {
+    // M6x1.5 has minorDia = 6 - 2*0.61343*1.5 = 4.1597 mm; Ø6 mm cutter must be blocked even on 1 pass.
+    expect(() =>
+      generateThreadMill25d(
+        makeThreadInput({
+          tool: THREAD_TOOL,
+          threadKind: 'internal',
+          threadMajorDiaMm: 6,
+          threadPitchMm: 1.5,
+          threadPasses: 1,
+        }),
+      ),
+    ).toThrow(/too large for internal/i);
+
+    expect(
+      resolveThreadMillBlockingError(
+        {
+          startZMm: 12,
+          climb: true,
+          threadKind: 'internal',
+          threadMajorDiaMm: 6,
+          threadPitchMm: 1.5,
+        },
+        THREAD_TOOL,
+      ),
+    ).toContain('does not fit');
+
+    expect(
+      resolveThreadMillBlockingError(
+        {
+          startZMm: 12,
+          climb: true,
+          threadKind: 'internal',
+          threadMajorDiaMm: 10,
+          threadPitchMm: 1.5,
+        },
+        THREAD_TOOL,
+      ),
+    ).toBeNull();
+
+    // Elevated startZMm above stock.max.z (12) must still produce safeZMm >= startZMm + 5.
+    const elevated = resolveThreadMillParams(
+      makeThreadInput({
+        startZMm: 18,
+        threadEndZMm: 10,
+      }),
+    );
+    expect(elevated.safeZMm).toBe(23);
   });
 });
