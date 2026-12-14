@@ -16,6 +16,8 @@ import type {
   SolverWorkerMessageEvent,
 } from './types';
 
+const DEFAULT_WORKER_INIT_TIMEOUT_MS = 15_000;
+
 type PendingSolve = {
   readonly id: number;
   readonly input: SketchSolveInput;
@@ -27,6 +29,7 @@ export type WorkerAsyncSketchSolverOptions = {
   readonly fallbackSolver: SketchSolver;
   readonly workerFactory?: (() => SolverWorkerLike) | undefined;
   readonly solverOptions?: SketchSolverWorkerInitOptions | undefined;
+  readonly initTimeoutMs?: number | undefined;
 };
 
 type ClientState = {
@@ -39,6 +42,7 @@ type ClientState = {
   queuedDrag: PendingSolve | null;
   readonly queuedCommits: PendingSolve[];
   worker: SolverWorkerLike | null;
+  initTimer: ReturnType<typeof setTimeout> | null;
   readonly ready: Promise<void>;
   readonly markReady: () => void;
   onMessage: (event: SolverWorkerMessageEvent) => void;
@@ -51,6 +55,27 @@ export function createPlanegcsWorker(): Worker {
     type: 'module',
     name: '3da-planegcs-solver',
   });
+}
+
+function clearInitTimer(state: ClientState): void {
+  if (state.initTimer === null) return;
+  clearTimeout(state.initTimer);
+  state.initTimer = null;
+}
+
+function armInitTimer(state: ClientState, timeoutMs: number): void {
+  clearInitTimer(state);
+  if (!(timeoutMs > 0 && Number.isFinite(timeoutMs))) return;
+  const handle = setTimeout(() => {
+    state.initTimer = null;
+    if (!state.disposed && !state.workerReady) {
+      activateFallback(state);
+    }
+  }, timeoutMs);
+  if (typeof handle === 'object' && 'unref' in handle && typeof handle.unref === 'function') {
+    handle.unref();
+  }
+  state.initTimer = handle;
 }
 
 function tryCreateWorker(options: WorkerAsyncSketchSolverOptions): SolverWorkerLike | null {
@@ -105,6 +130,18 @@ function detachWorker(state: ClientState): void {
   }
 }
 
+function activateFallback(state: ClientState): void {
+  clearInitTimer(state);
+  if (state.disposed || state.backend === 'main-thread-fallback') {
+    state.markReady();
+    return;
+  }
+  state.backend = 'main-thread-fallback';
+  detachWorker(state);
+  solveAllWithFallback(drainPending(state), state.options.fallbackSolver);
+  state.markReady();
+}
+
 function pumpNext(state: ClientState): void {
   if (state.disposed || state.backend !== 'worker' || !state.worker || state.activeReq) {
     return;
@@ -116,18 +153,22 @@ function pumpNext(state: ClientState): void {
   }
   state.activeReq = next;
   const msg: SketchSolverWorkerRequest = { type: 'solve', id: next.id, input: next.input };
-  state.worker.postMessage(msg);
+  try {
+    state.worker.postMessage(msg);
+  } catch {
+    activateFallback(state);
+  }
 }
 
-function activateFallback(state: ClientState): void {
-  if (state.disposed || state.backend === 'main-thread-fallback') {
-    state.markReady();
-    return;
+function resolveWorkerError(state: ClientState, current: PendingSolve, workerError: string): void {
+  try {
+    const recovered = state.options.fallbackSolver.solve(current.input);
+    current.resolve(recovered);
+    activateFallback(state);
+  } catch {
+    current.reject(new Error(workerError));
+    pumpNext(state);
   }
-  state.backend = 'main-thread-fallback';
-  detachWorker(state);
-  solveAllWithFallback(drainPending(state), state.options.fallbackSolver);
-  state.markReady();
 }
 
 function handleWorkerMessage(
@@ -151,10 +192,10 @@ function handleWorkerMessage(
   state.activeReq = null;
   if (data.type === 'result') {
     current.resolve(data.result);
-  } else {
-    current.reject(new Error(data.error));
+    pumpNext(state);
+    return;
   }
-  pumpNext(state);
+  resolveWorkerError(state, current, data.error);
 }
 
 function createInitialClientState(options: WorkerAsyncSketchSolverOptions): ClientState {
@@ -172,8 +213,10 @@ function createInitialClientState(options: WorkerAsyncSketchSolverOptions): Clie
     queuedDrag: null,
     queuedCommits: [],
     worker: null,
+    initTimer: null,
     ready,
     markReady: () => {
+      clearInitTimer(state);
       state.workerReady = true;
       resolveReady();
     },
@@ -187,22 +230,32 @@ function createInitialClientState(options: WorkerAsyncSketchSolverOptions): Clie
   return state;
 }
 
+function startWorkerConnection(state: ClientState, options: WorkerAsyncSketchSolverOptions): void {
+  const worker = tryCreateWorker(options);
+  state.worker = worker;
+  if (!worker) {
+    activateFallback(state);
+    return;
+  }
+  worker.addEventListener('message', state.onMessage);
+  worker.addEventListener('error', state.onError);
+  armInitTimer(state, options.initTimeoutMs ?? DEFAULT_WORKER_INIT_TIMEOUT_MS);
+  try {
+    worker.postMessage({
+      type: 'init',
+      options: toSerializableSolverOptions(options.solverOptions),
+    } satisfies SketchSolverWorkerRequest);
+  } catch {
+    activateFallback(state);
+  }
+}
+
 /** Creates an AsyncSketchSolver backed by the planegcs Web Worker with sync fallback. */
 export function createWorkerAsyncSketchSolver(
   options: WorkerAsyncSketchSolverOptions,
 ): AsyncSketchSolver {
   const state = createInitialClientState(options);
-  state.worker = tryCreateWorker(options);
-  if (!state.worker) {
-    activateFallback(state);
-  } else {
-    state.worker.addEventListener('message', state.onMessage);
-    state.worker.addEventListener('error', state.onError);
-    state.worker.postMessage({
-      type: 'init',
-      options: toSerializableSolverOptions(options.solverOptions),
-    } satisfies SketchSolverWorkerRequest);
-  }
+  startWorkerConnection(state, options);
 
   return {
     ready: state.ready,
@@ -239,6 +292,7 @@ export function createWorkerAsyncSketchSolver(
     dispose: () => {
       if (state.disposed) return;
       state.disposed = true;
+      clearInitTimer(state);
       if (state.worker) {
         try {
           state.worker.postMessage({ type: 'dispose' } satisfies SketchSolverWorkerRequest);

@@ -57,7 +57,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   nonUniformBrepScale: false,
   sketch3d: true,
   camThreadMill: true,
-  solverWorker: false,
+  solverWorker: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

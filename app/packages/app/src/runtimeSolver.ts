@@ -131,7 +131,7 @@ export function createRuntimeSolverBridge(
       return;
     }
     void asyncSolver
-      .solveAsync(sketch, { lane: 'drag' })
+      .solveAsync(sketch, { lane: 'commit' })
       .then((res) => {
         if (seq === evalSeq) publish(solveResultToRuntimeState(res, asyncSolver.getBackend()));
       })

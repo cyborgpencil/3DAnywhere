@@ -62,6 +62,7 @@ export type AsyncSketchSolverOptions = {
   readonly useWorker?: boolean | undefined;
   readonly workerFactory?: (() => SolverWorkerLike) | undefined;
   readonly solverOptions?: SketchSolverWorkerInitOptions | undefined;
+  readonly initTimeoutMs?: number | undefined;
 };
 
 /**
@@ -96,6 +97,7 @@ export function createAsyncSketchSolver(options: AsyncSketchSolverOptions): Asyn
         fallbackSolver: options.syncSolver,
         workerFactory: options.workerFactory,
         solverOptions: options.solverOptions,
+        initTimeoutMs: options.initTimeoutMs,
       });
       delegate = client;
       await client.ready;

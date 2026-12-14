@@ -57,12 +57,12 @@ Run command: `npm run perf:fixtures` in `app/` (`solverTime.perf.test.ts`, compa
 
 |  Target | Entities | Mode                                           | Drag main-thread ms median / p95 | Blocked drag main-thread ms median / p95 |             Worker round-trip ms median / p95 |
 | ------: | -------: | ---------------------------------------------- | -------------------------------: | ---------------------------------------: | --------------------------------------------: |
-| **250** |      249 | `solverWorker: false` (main thread)            |      4.07 / 5.55 (24.3% / 33.3%) |            3.49 / 21.80 (20.9% / 130.5%) |                                             — |
-| **250** |      249 | `solverWorker: true` (`dispatch` / round-trip) |    **0.28 / 0.35 (1.6% / 2.1%)** |            **0.29 / 0.35 (1.7% / 2.1%)** |    4.35 / 4.69 (free), 4.03 / 23.73 (blocked) |
-| **500** |      505 | `solverWorker: false` (main thread)            |    12.58 / 13.85 (75.3% / 82.9%) |          82.09 / 90.30 (491.6% / 540.7%) |                                             — |
-| **500** |      505 | `solverWorker: true` (`dispatch` / round-trip) |    **0.51 / 0.68 (3.1% / 4.1%)** |            **0.55 / 0.74 (3.3% / 4.4%)** | 11.63 / 13.64 (free), 75.83 / 81.43 (blocked) |
+| **250** |      249 | `solverWorker: false` (main thread)            |      3.48 / 4.93 (20.9% / 29.5%) |             3.07 / 16.50 (18.4% / 98.8%) |                                             — |
+| **250** |      249 | `solverWorker: true` (`dispatch` / round-trip) |    **0.28 / 0.32 (1.7% / 1.9%)** |            **0.22 / 0.30 (1.3% / 1.8%)** |    4.25 / 4.65 (free), 3.56 / 19.41 (blocked) |
+| **500** |      505 | `solverWorker: false` (main thread)            |    11.99 / 13.28 (71.8% / 79.5%) |          78.66 / 87.66 (471.0% / 524.9%) |                                             — |
+| **500** |      505 | `solverWorker: true` (`dispatch` / round-trip) |    **0.63 / 0.70 (3.8% / 4.2%)** |            **0.49 / 0.64 (2.9% / 3.9%)** | 13.75 / 15.45 (free), 72.86 / 82.61 (blocked) |
 
-Moving the solve into `planegcsSolver.worker.ts` cuts synchronous main-thread work at 250–500 entities from `4.07–82.09 ms` median (`21.80–90.30 ms` p95) down to **`0.28–0.55 ms` median (`0.35–0.74 ms` p95, `<= 4.4%` of a frame)** for structured-clone dispatch, while producing identical solved positions and `blockerIds`.
+Moving the solve into `planegcsSolver.worker.ts` (now enabled by default with `solverWorker: true`) cuts synchronous main-thread work at 250–500 entities from `3.48–78.66 ms` median (`4.93–87.66 ms` p95) down to **`0.22–0.63 ms` median (`0.30–0.70 ms` p95, `<= 4.2%` of a frame)** for structured-clone dispatch, while producing identical solved positions and `blockerIds`.
 
 ## 3. How to read these numbers & Phase 2 C36 solver-worker decision
 
@@ -70,8 +70,8 @@ Moving the solve into `planegcsSolver.worker.ts` cuts synchronous main-thread wo
 2. **BVH picking & retained updates (`fixtures.json`):** `pickMs` (`0.08–0.15 ms` median, `<= 0.34 ms` p95 up to 500k triangles) and `boxSelectMs` (`0.21–1.47 ms` median, `<= 1.99 ms` p95) are flat and well within the `4 ms` pick budget (`ARCHITECTURE.md` §16). `displayScene100Ticks` takes `0.19 ms` median (`0.26 ms` p95) across 100 transforms with zero geometry rebuilds. `sceneRebuildCpuMs` scales linearly with triangle count (`32.62 ms` at 10k, `380.16 ms` at 100k, `2,236.92 ms` at 500k) because `EdgesGeometry` still walks triangles on edge-less STLs, whereas kernel B-rep meshes carry `edgePositionsMm`.
 3. **Sketch solver & Phase 2 `C36` rollout (`solver-time.json`):** `ARCHITECTURE.md` §16 and §19.3 move `planegcs` off the main thread (`C36` solver worker) when a per-pointer-move solve exceeds **30% of a 16.7 ms frame (`5.0 ms`) median** or **60% (`10.0 ms`) p95** on the reference phone (estimated at 2–3× slower than this desktop/VM run until measured on the device):
    - **Up to 100 entities:** Plain and drag solves stay under `1 ms` median (`1.69 ms` p95), and throttled live blocked drag stays at `1.35 ms` median / `9.06 ms` p95 (`8.1%` / `54.2%`). Even with a 2× phone factor, ordinary drags stay comfortably inside budget.
-   - **At 250–500 entities:** With `solverWorker: false` (default), throttled live blocked drag reaches `22.84 ms` p95 (`136.7%`) at 250 entities and `79.48 ms` p95 (`475.9%`) at 500 entities, while unblocked 500-entity drag reaches `11.37 ms` median (`68.1%`).
-   - **Phase 2 `C36` status (`solverWorker: false`):** `AsyncSketchSolver` (`createAsyncSketchSolver`), `planegcsSolver.worker.ts`, latest-wins drag coalescing (`SketchSolveSupersededError`), automatic `'main-thread-fallback'`, and the first consumer integrations (`runtimeSolver.ts` + `close-gap` live idle drag) are landed behind `solverWorker: false` (`?flag-solverWorker=1`), keeping synchronous callers unchanged while cutting main-thread drag dispatch under `0.8 ms` p95.
+   - **At 250–500 entities:** On the main thread (`solverWorker: false`), throttled live blocked drag reaches `22.09 ms` p95 (`132.3%`) at 250 entities and `83.86 ms` p95 (`502.2%`) at 500 entities, while unblocked 500-entity drag reaches `11.31 ms` median (`67.7%`).
+   - **Phase 3 `C36` status (`solverWorker: true` default):** Hardened `AsyncSketchSolver` / `planegcsWorkerClient.ts` (init timeout + `postMessage`/runtime error auto-fallback), `runtimeSolver.ts` (`'commit'` lane so drag cancels never drop doc status recomputes), and `idleController.ts` (off-main-thread `dragStart` + `dragMove`) with `solverWorker: true` enabled by default (`?flag-solverWorker=0` opt-out), keeping main-thread drag dispatch at `<= 0.70 ms` p95 (`<= 4.2%` of a frame) across desktop and inner screen.
 
 ## 4. Local commands
 

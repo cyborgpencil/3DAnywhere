@@ -24,6 +24,7 @@ import {
   buildDragState,
   buildIdleSnap,
   commitIdleDragEnd,
+  createInitialDragState,
   solvedToDragState,
   type DragToolEvent,
   type IdleNodeDragState,
@@ -104,6 +105,60 @@ function isReferencePoint(sketch: SketchNode | null, pointId: NodeId | null): bo
   );
 }
 
+function startIdleDrag(args: {
+  readonly sketch: SketchNode;
+  readonly pointId: NodeId;
+  readonly snap: SnapResult;
+  readonly options: IdleNodeControllerOptions;
+  readonly solver: SketchSolver;
+  readonly snapshot: IdleNodeSnapshot;
+  readonly publish: (next: IdleNodeSnapshot) => void;
+  readonly nextDragSeq: () => number;
+  readonly isCurrentDragSeq: (seq: number) => boolean;
+  readonly getSnapshot: () => IdleNodeSnapshot;
+}): void {
+  const {
+    sketch,
+    pointId,
+    snap,
+    options,
+    solver,
+    snapshot,
+    publish,
+    nextDragSeq,
+    isCurrentDragSeq,
+    getSnapshot,
+  } = args;
+  const asyncSolver = options.asyncSolver;
+  if (asyncSolver && asyncSolver.getBackend() === 'worker' && asyncSolver.isReady()) {
+    const seq = nextDragSeq();
+    publish({
+      ...snapshot,
+      pendingBlockedFix: null,
+      dragState: createInitialDragState(sketch, pointId, snap),
+    });
+    dispatchAsyncIdleDrag({
+      asyncSolver,
+      sketch,
+      pointId,
+      snap,
+      fallbackSolver: solver,
+      isCurrent: () => isCurrentDragSeq(seq) && getSnapshot().dragState !== null,
+      onSolved: (solved) => {
+        const current = getSnapshot();
+        if (current.dragState)
+          publish({ ...current, dragState: solvedToDragState(solved, pointId, snap) });
+      },
+    });
+    return;
+  }
+  publish({
+    ...snapshot,
+    pendingBlockedFix: null,
+    dragState: buildDragState(sketch, pointId, snap, solver),
+  });
+}
+
 function handleIdleDrag(
   event: DragToolEvent,
   options: IdleNodeControllerOptions,
@@ -127,17 +182,21 @@ function handleIdleDrag(
     if (pickAtScreen(event.start) !== snapshot.selectedPointId) {
       return;
     }
-    nextDragSeq();
     options.asyncSolver?.cancelPendingDrag();
     throttler.cancel();
     const ptMm = options.projectToSketch(event.position);
     if (!ptMm) return;
-    const pointId = snapshot.selectedPointId;
-    const snap = buildIdleSnap(sketch, pointId, ptMm, options.snap);
-    publish({
-      ...snapshot,
-      pendingBlockedFix: null,
-      dragState: buildDragState(sketch, pointId, snap, solver),
+    startIdleDrag({
+      sketch,
+      pointId: snapshot.selectedPointId,
+      snap: buildIdleSnap(sketch, snapshot.selectedPointId, ptMm, options.snap),
+      options,
+      solver,
+      snapshot,
+      publish,
+      nextDragSeq,
+      isCurrentDragSeq,
+      getSnapshot,
     });
     return;
   }

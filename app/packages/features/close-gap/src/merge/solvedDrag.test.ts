@@ -80,8 +80,15 @@ describe('idle drag blocked-move check mode', () => {
     const skId = 'sk-1';
 
     const base = createFakeSolver();
+    let syncSolveCount = 0;
+    const countedSyncSolver: SketchSolver = {
+      solve: (input) => {
+        syncSolveCount += 1;
+        return base.solve(input);
+      },
+    };
     let resolveSlow!: (res: SketchSolveResult) => void;
-    let firstCall = true;
+    let queuedCount = 0;
     const laneLog: string[] = [];
     let cancelCount = 0;
 
@@ -91,8 +98,8 @@ describe('idle drag blocked-move check mode', () => {
       getBackend: () => 'worker',
       solveAsync: (input, opts) => {
         laneLog.push(opts?.lane ?? 'commit');
-        if (firstCall) {
-          firstCall = false;
+        queuedCount += 1;
+        if (queuedCount === 2) {
           return new Promise<SketchSolveResult>((resolve) => {
             resolveSlow = resolve;
           });
@@ -110,7 +117,7 @@ describe('idle drag blocked-move check mode', () => {
       projectToSketch: (pt) => pt,
       snap: (pt) => ({ positionMm: pt, kind: 'none' }),
       getViewScalePxPerMm: () => 1,
-      solver: base,
+      solver: countedSyncSolver,
       asyncSolver,
       frameScheduler: {
         requestFrame: (cb) => {
@@ -157,8 +164,9 @@ describe('idle drag blocked-move check mode', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(laneLog).toEqual(['drag']);
-    expect(cancelCount).toBeGreaterThanOrEqual(2);
+    expect(laneLog).toEqual(['drag', 'drag']);
+    expect(syncSolveCount).toBe(0);
+    expect(cancelCount).toBeGreaterThanOrEqual(3);
     expect(ctrl.getSnapshot().dragState).toBeNull();
 
     // Verify SketchSolveSupersededError rejection path falls back gracefully or ignores stale frame.

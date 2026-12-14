@@ -90,6 +90,33 @@ export function solvedToDragState(
   };
 }
 
+/** Seeds initial drag state directly from sketch entities without blocking the main thread. */
+export function createInitialDragState(
+  sketch: SketchNode,
+  pointId: NodeId,
+  snap: SnapResult,
+): IdleNodeDragState {
+  const solvedPositions: Record<NodeId, Vec2Mm> = {};
+  const solvedCircleDiameters: Record<NodeId, number> = {};
+  for (const ent of Object.values(sketch.entities)) {
+    if (ent.kind === 'point') {
+      solvedPositions[ent.id] = { x: ent.xMm, y: ent.yMm };
+    } else if (ent.kind === 'circle') {
+      solvedCircleDiameters[ent.id] = ent.diameterMm;
+    }
+  }
+  return {
+    pointId,
+    currentMm: solvedPositions[pointId] ?? snap.positionMm,
+    targetMm: snap.positionMm,
+    solvedPositions,
+    solvedCircleDiameters,
+    snap,
+    blocked: false,
+    blockerIds: [],
+  };
+}
+
 export function buildDragState(
   sketch: SketchNode,
   pointId: NodeId,

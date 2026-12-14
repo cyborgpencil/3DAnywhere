@@ -277,10 +277,10 @@ describe('C36 sketch solver worker & main-thread parity', () => {
     client.dispose();
   });
 
-  it('falls back to main-thread cleanly when worker initialization fails or solverWorker flag is off', async () => {
+  it('defaults to worker backend when solverWorker=true, disables via override, and falls back on failures or timeout', async () => {
     const fakeFallback: SketchSolver = createFakeSolver();
 
-    // Default flag OFF -> main-thread adapter, never calls workerFactory
+    // Default flag ON -> worker backend via workerFactory
     let factoryCalls = 0;
     const defaultAdapter = createAsyncSketchSolver({
       syncSolver: fakeFallback,
@@ -290,13 +290,29 @@ describe('C36 sketch solver worker & main-thread parity', () => {
       },
     });
     await defaultAdapter.ready;
-    expect(defaultAdapter.getBackend()).toBe('main-thread');
-    expect(factoryCalls).toBe(0);
+    expect(defaultAdapter.getBackend()).toBe('worker');
+    expect(factoryCalls).toBe(1);
     expect((await defaultAdapter.solveAsync(makeSampleSketch())).ok).toBe(true);
     defaultAdapter.dispose();
 
+    // Explicit flag OFF -> main-thread adapter, never calls workerFactory
+    setFeatureFlagOverride('solverWorker', false);
+    let offCalls = 0;
+    const offAdapter = createAsyncSketchSolver({
+      syncSolver: fakeFallback,
+      workerFactory: () => {
+        offCalls += 1;
+        return createChannelWorker();
+      },
+    });
+    await offAdapter.ready;
+    expect(offAdapter.getBackend()).toBe('main-thread');
+    expect(offCalls).toBe(0);
+    expect((await offAdapter.solveAsync(makeSampleSketch())).ok).toBe(true);
+    offAdapter.dispose();
+    resetFeatureFlags();
+
     // Flag ON + worker init-error -> main-thread-fallback
-    setFeatureFlagOverride('solverWorker', true);
     const fallbackAdapter = createAsyncSketchSolver({
       syncSolver: fakeFallback,
       workerFactory: () => createChannelWorker({ failInit: true }),
@@ -305,5 +321,118 @@ describe('C36 sketch solver worker & main-thread parity', () => {
     expect(fallbackAdapter.getBackend()).toBe('main-thread-fallback');
     expect((await fallbackAdapter.solveAsync(makeSampleSketch())).ok).toBe(true);
     fallbackAdapter.dispose();
+
+    // postMessage throwing on init -> main-thread-fallback
+    const throwingInitWorker: SolverWorkerLike = {
+      postMessage: () => {
+        throw new Error('postMessage failed');
+      },
+      terminate: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const throwInitAdapter = createWorkerAsyncSketchSolver({
+      fallbackSolver: fakeFallback,
+      workerFactory: () => throwingInitWorker,
+    });
+    await throwInitAdapter.ready;
+    expect(throwInitAdapter.getBackend()).toBe('main-thread-fallback');
+    expect((await throwInitAdapter.solveAsync(makeSampleSketch())).ok).toBe(true);
+    throwInitAdapter.dispose();
+
+    // postMessage throwing on solve -> resolves pending solve via fallback without deadlock
+    let solveCallCount = 0;
+    const throwSolveListeners = new Set<(ev: SolverWorkerMessageEvent) => void>();
+    const throwSolveWorker: SolverWorkerLike = {
+      postMessage: (raw) => {
+        const msg = raw as SketchSolverWorkerRequest;
+        if (msg.type === 'init') {
+          queueMicrotask(() => {
+            for (const fn of throwSolveListeners) fn({ data: { type: 'ready' } });
+          });
+          return;
+        }
+        solveCallCount += 1;
+        throw new Error('Clone failed during solve');
+      },
+      terminate: () => {},
+      addEventListener: ((
+        type: 'message' | 'error',
+        fn: (ev: SolverWorkerMessageEvent) => void,
+      ) => {
+        if (type === 'message') throwSolveListeners.add(fn);
+      }) as SolverWorkerLike['addEventListener'],
+      removeEventListener: ((
+        type: 'message' | 'error',
+        fn: (ev: SolverWorkerMessageEvent) => void,
+      ) => {
+        if (type === 'message') throwSolveListeners.delete(fn);
+      }) as SolverWorkerLike['removeEventListener'],
+    };
+    const throwSolveClient = createWorkerAsyncSketchSolver({
+      fallbackSolver: fakeFallback,
+      workerFactory: () => throwSolveWorker,
+    });
+    await throwSolveClient.ready;
+    expect((await throwSolveClient.solveAsync(makeSampleSketch())).ok).toBe(true);
+    expect(solveCallCount).toBe(1);
+    expect(throwSolveClient.getBackend()).toBe('main-thread-fallback');
+    throwSolveClient.dispose();
+
+    // initTimeoutMs expiry -> automatic fallback without hanging
+    const silentWorker: SolverWorkerLike = {
+      postMessage: () => {},
+      terminate: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const timeoutClient = createWorkerAsyncSketchSolver({
+      fallbackSolver: fakeFallback,
+      workerFactory: () => silentWorker,
+      initTimeoutMs: 20,
+    });
+    await timeoutClient.ready;
+    expect(timeoutClient.getBackend()).toBe('main-thread-fallback');
+    expect((await timeoutClient.solveAsync(makeSampleSketch())).ok).toBe(true);
+    timeoutClient.dispose();
+
+    // Mid-solve worker error response recovers cleanly via fallback when fallback succeeds
+    const errListeners = new Set<(ev: SolverWorkerMessageEvent) => void>();
+    const errWorker: SolverWorkerLike = {
+      postMessage: (raw) => {
+        const msg = raw as SketchSolverWorkerRequest;
+        if (msg.type === 'init') {
+          queueMicrotask(() => {
+            for (const fn of errListeners) fn({ data: { type: 'ready' } });
+          });
+        } else if (msg.type === 'solve') {
+          queueMicrotask(() => {
+            for (const fn of errListeners)
+              fn({ data: { type: 'error', id: msg.id, error: 'WASM aborted' } });
+          });
+        }
+      },
+      terminate: () => {},
+      addEventListener: ((
+        type: 'message' | 'error',
+        fn: (ev: SolverWorkerMessageEvent) => void,
+      ) => {
+        if (type === 'message') errListeners.add(fn);
+      }) as SolverWorkerLike['addEventListener'],
+      removeEventListener: ((
+        type: 'message' | 'error',
+        fn: (ev: SolverWorkerMessageEvent) => void,
+      ) => {
+        if (type === 'message') errListeners.delete(fn);
+      }) as SolverWorkerLike['removeEventListener'],
+    };
+    const errClient = createWorkerAsyncSketchSolver({
+      fallbackSolver: fakeFallback,
+      workerFactory: () => errWorker,
+    });
+    await errClient.ready;
+    expect((await errClient.solveAsync(makeSampleSketch())).ok).toBe(true);
+    expect(errClient.getBackend()).toBe('main-thread-fallback');
+    errClient.dispose();
   });
 });

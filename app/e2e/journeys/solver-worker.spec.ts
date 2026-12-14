@@ -14,28 +14,38 @@ function attachErrorCollector(page: Page): () => void {
   };
 }
 
-test.describe('C36 sketch solver Web Worker (solverWorker flag)', () => {
+test.describe('C36 sketch solver Web Worker (solverWorker default ON)', () => {
   test.use({ actionTimeout: 15_000 });
 
-  test('stays on main-thread by default and boots Web Worker when ?flag-solverWorker=1 is set', async ({
+  test('boots Web Worker by default, solves interactive draws and drags, and meets touch target / fold checks', async ({
     page,
   }, testInfo) => {
     const assertClean = attachErrorCollector(page);
     const harness = createHarnessClient(page);
 
-    // 1. Default flag OFF -> main-thread solver backend.
+    // 1. Default load -> solverWorker: true boots Vite-bundled Web Worker without any query flag.
     await gotoApp(page, '/?3da-test=1');
-    await harness.reset({ deterministicIds: true, withActiveSketch: true });
-    await expect
-      .poll(async () => (await harness.readHarnessState()).solver)
-      .toMatchObject({ ready: true, backend: 'main-thread' });
-
-    // 2. Flag ON -> real Vite-bundled Web Worker boots and handles live sketch edits + node drags.
-    await gotoApp(page, '/?3da-test=1&flag-solverWorker=1');
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await expect
       .poll(async () => (await harness.readHarnessState()).solver, { timeout: 25_000 })
       .toMatchObject({ ready: true, backend: 'worker' });
+
+    if (testInfo.project.name === 'inner-screen-touch') {
+      const selectBox = await page.getByTestId('rail-select').boundingBox();
+      expect(selectBox).not.toBeNull();
+      if (selectBox) {
+        expect(selectBox.width).toBeGreaterThanOrEqual(44);
+        expect(selectBox.height).toBeGreaterThanOrEqual(44);
+        expect(selectBox.x).toBeGreaterThanOrEqual(376);
+      }
+      const rectToolBox = await page.getByTestId('rail-tool-sketch.rect').boundingBox();
+      expect(rectToolBox).not.toBeNull();
+      if (rectToolBox) {
+        expect(rectToolBox.width).toBeGreaterThanOrEqual(44);
+        expect(rectToolBox.height).toBeGreaterThanOrEqual(44);
+        expect(rectToolBox.x + rectToolBox.width).toBeLessThanOrEqual(376);
+      }
+    }
 
     const driver = await createInputDriver(page, testInfo);
     await page.getByTestId('rail-tool-sketch.rect').click();
@@ -87,7 +97,20 @@ test.describe('C36 sketch solver Web Worker (solverWorker flag)', () => {
     assertClean();
   });
 
-  test('falls back to main-thread-fallback cleanly if Worker creation fails with flag-solverWorker=1', async ({
+  test('allows explicit opt-out to main-thread via ?flag-solverWorker=0', async ({ page }) => {
+    const assertClean = attachErrorCollector(page);
+    const harness = createHarnessClient(page);
+
+    await gotoApp(page, '/?3da-test=1&flag-solverWorker=0');
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await expect
+      .poll(async () => (await harness.readHarnessState()).solver)
+      .toMatchObject({ ready: true, backend: 'main-thread' });
+
+    assertClean();
+  });
+
+  test('falls back to main-thread-fallback cleanly if Worker creation fails on default load', async ({
     page,
   }) => {
     const assertClean = attachErrorCollector(page);
@@ -106,7 +129,7 @@ test.describe('C36 sketch solver Web Worker (solverWorker flag)', () => {
       });
     });
 
-    await gotoApp(page, '/?3da-test=1&flag-solverWorker=1');
+    await gotoApp(page, '/?3da-test=1');
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await expect
