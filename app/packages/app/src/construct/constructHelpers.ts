@@ -39,6 +39,7 @@ import {
 } from '../../../features/sketch-on-face/src/index';
 
 const AMBER_COLOR = 0xf59e0b;
+const ORANGE_OUTLINE_COLOR = 0xff9f1c;
 const SELECTED_FACE_KEY = '__selected_face__';
 
 export function nextConstructNodeName(
@@ -391,10 +392,12 @@ export function resolveAddPointDraft(
     : { positionMm: null, errorMessage: 'Axis is parallel to the plane.' };
 }
 
-/** Collects visible non-base construction planes, axes (dashed amber), and points (amber) for 3D rendering. */
+/** Collects visible non-base construction planes, axes (dashed amber), and points (amber) for 3D rendering, plus persistent orange ghost outlines for selected hidden ones. */
 export function collectVisibleConstructionVisuals(
   doc: ProjectDocument,
   built: BuiltFaceResults | null,
+  selectedConstructIds?: readonly NodeId[],
+  ghostConstructIds?: readonly NodeId[],
 ): {
   readonly planes: readonly WorldPlanePreview[];
   readonly lines: readonly WorldLineSeg[];
@@ -403,16 +406,27 @@ export function collectVisibleConstructionVisuals(
   const planes: WorldPlanePreview[] = [];
   const lines: WorldLineSeg[] = [];
   const points: WorldPointMark[] = [];
+  const selectedSet = new Set(selectedConstructIds ?? []);
+  const ghostSet = new Set(ghostConstructIds ?? []);
   for (const node of Object.values(doc.nodes)) {
-    if (!isNodeShown(doc, node.id)) continue;
+    const shown = isNodeShown(doc, node.id);
+    const isGhost = !shown && ghostSet.has(node.id);
+    if (!shown && !isGhost) continue;
+    const isOrangeSelected = shown && selectedSet.has(node.id);
     if (node.kind === 'plane' && node.source.kind !== 'base') {
       const resolved = resolvePlaneWithFaces(doc, node, built);
       planes.push({
         id: `const-${node.id}`,
         frame: resolved.frame,
         sizeMm: 64,
-        tintColor: resolved.fixedPlacement || node.fixedPlacement ? AMBER_COLOR : 0x2ec4c6,
-        fillOpacity: 0.11,
+        ghost: isGhost,
+        tintColor:
+          isGhost || isOrangeSelected
+            ? ORANGE_OUTLINE_COLOR
+            : resolved.fixedPlacement || node.fixedPlacement
+              ? AMBER_COLOR
+              : 0x2ec4c6,
+        fillOpacity: isGhost ? 0.08 : 0.11,
       });
     } else if (node.kind === 'axis') {
       const len = Math.hypot(node.direction.x, node.direction.y, node.direction.z) || 1;
@@ -423,12 +437,15 @@ export function collectVisibleConstructionVisuals(
         start: { x: node.originMm.x - dx, y: node.originMm.y - dy, z: node.originMm.z - dz },
         end: { x: node.originMm.x + dx, y: node.originMm.y + dy, z: node.originMm.z + dz },
         dashed: true,
-        color: AMBER_COLOR,
+        ghost: isGhost,
+        ...(isGhost ? { emphasis: 'ghost-hidden-orange' as const } : {}),
+        color: isGhost || isOrangeSelected ? ORANGE_OUTLINE_COLOR : AMBER_COLOR,
       });
     } else if (node.kind === 'point') {
       points.push({
         position: node.positionMm,
-        color: AMBER_COLOR,
+        selected: isGhost || isOrangeSelected,
+        color: isGhost || isOrangeSelected ? ORANGE_OUTLINE_COLOR : AMBER_COLOR,
       });
     }
   }

@@ -45,8 +45,8 @@
   flex: none;
   font-size: 10.5px;
   font-weight: 700;
-  color: #0d1f20;
-  background: #2ec4c6;
+  color: #1a1204;
+  background: #ff9f1c;
   border-radius: 99px;
   padding: 2px 7px;
   white-space: nowrap;
@@ -218,13 +218,24 @@
 }
 
 .outliner-row.is-selected {
-  background: rgba(31, 209, 193, 0.2);
-  box-shadow: inset 3px 0 0 #2ec4c6;
+  background: rgba(255, 159, 28, 0.19);
+  box-shadow: inset 3px 0 0 #ff9f1c;
 }
 
 .outliner-row.is-selected .outliner-row__name {
-  color: #f0ffff;
+  color: #fff7e8;
   font-weight: 600;
+}
+
+.outliner-row--ghost-selected {
+  background: rgba(255, 159, 28, 0.13);
+  box-shadow: inset 3px 0 0 #ff9f1c;
+}
+
+.outliner-row--ghost-selected .outliner-row__name {
+  color: #ffd8a0;
+  font-weight: 600;
+  opacity: 0.9;
 }
 
 .outliner-row__sel-dot {
@@ -232,8 +243,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #2ec4c6;
-  box-shadow: 0 0 6px rgba(46, 196, 198, 0.85);
+  background: #ff9f1c;
+  box-shadow: 0 0 6px rgba(255, 159, 28, 0.9);
   margin: 0 3px 0 2px;
 }
 
@@ -281,6 +292,13 @@
 .outliner-row__tag--warn {
   color: #e3b341;
   border-color: rgba(227, 179, 65, 0.55);
+}
+
+.outliner-row__tag--ghost-sel {
+  color: #ffbe6b;
+  background: rgba(255, 159, 28, 0.2);
+  border-color: rgba(255, 159, 28, 0.65);
+  font-weight: 700;
 }
 
 .outliner-row__folder-icon {

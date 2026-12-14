@@ -8,13 +8,16 @@ import {
 } from 'react';
 import { isFeatureEnabled, removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
-import { OutlinerPanel, getFoldCreaseZone, type OutlinerRow } from '@3da/ui';
+import {
+  OutlinerPanel,
+  getFoldCreaseZone,
+  type OutlinerRow,
+  type OutlinerSelectModifiers,
+} from '@3da/ui';
 import {
   addComponent,
   buildOutlinerRows,
   hasHiddenNodes,
-  setActiveComponentCommand,
-  setActiveSketchCommand,
   type OutlinerFilter,
 } from '../../../features/3d-view/src/outliner';
 import { NewComponentCard } from './NewComponentCard';
@@ -43,6 +46,7 @@ export type OutlinerWorkspacePanelProps = {
   readonly selectedId: NodeId | null;
   readonly selectedIds?: ReadonlySet<NodeId> | undefined;
   readonly viewportSelectedIds?: ReadonlySet<NodeId> | undefined;
+  readonly ghostOutlinedIds?: ReadonlySet<NodeId> | undefined;
   readonly scrollToId?: NodeId | null | undefined;
   readonly scrollVersion?: number | undefined;
   readonly search: string;
@@ -54,6 +58,10 @@ export type OutlinerWorkspacePanelProps = {
   readonly menuId: NodeId | null;
   readonly renamingId: NodeId | null;
   readonly renameValue: string;
+  readonly onSelectRow?: ((id: NodeId, modifiers?: OutlinerSelectModifiers) => void) | undefined;
+  readonly onDoubleSelectRow?:
+    ((id: NodeId, modifiers?: OutlinerSelectModifiers) => void) | undefined;
+  readonly onBeforeHideNode?: ((id: NodeId) => void) | undefined;
   readonly onBodyPick?: ((featureId: NodeId) => void) | undefined;
   readonly onViewportSelectBody?: ((bodyId: NodeId) => boolean) | undefined;
   readonly onViewportSelectRow?: ((rowId: NodeId) => boolean) | undefined;
@@ -79,39 +87,6 @@ export type OutlinerWorkspacePanelProps = {
   readonly setRenameValue: (value: string) => void;
   readonly setOpen: (value: boolean) => void;
 };
-
-function selectNode(
-  runtime: AppRuntime,
-  nodeId: NodeId,
-  onBodyPick?: (featureId: NodeId) => void,
-  onViewportSelectBody?: (bodyId: NodeId) => boolean,
-  onViewportSelectRow?: (rowId: NodeId) => boolean,
-  onClearViewportSelection?: () => void,
-  onSketchPick?: (sketchId: NodeId) => boolean,
-): void {
-  const node = runtime.store.getDocument().nodes[nodeId];
-  if (node?.kind === 'body') {
-    if (onViewportSelectBody?.(nodeId)) return;
-    if (node.sourceFeatureId && onBodyPick) {
-      onBodyPick(node.sourceFeatureId);
-    }
-    return;
-  }
-  if (node?.kind === 'component') {
-    onClearViewportSelection?.();
-    runtime.store.applyTransient(setActiveComponentCommand(nodeId));
-    return;
-  }
-  if (node?.kind === 'sketch') {
-    if (onSketchPick?.(nodeId)) return;
-    onClearViewportSelection?.();
-    runtime.store.applyTransient(setActiveSketchCommand(nodeId));
-    runtime.setLockedFace(null);
-    return;
-  }
-  if (onViewportSelectRow?.(nodeId)) return;
-  onClearViewportSelection?.();
-}
 
 function bindHeaderDrag(
   runtime: AppRuntime,
@@ -201,18 +176,15 @@ function buildWorkspaceOutlinerActions(
     renamingId: props.renamingId,
     setOpen: props.setOpen,
     setDocked: props.setDocked,
-    selectNode: (rt, id) => {
+    selectNode: (_rt, id, modifiers) => {
       if (props.onSelectNodeOverride?.(id)) return;
-      selectNode(
-        rt,
-        id,
-        props.onBodyPick,
-        props.onViewportSelectBody,
-        props.onViewportSelectRow,
-        props.onClearViewportSelection,
-        props.onSketchPick,
-      );
+      props.onSelectRow?.(id, modifiers);
     },
+    doubleSelectNode: (_rt, id, modifiers) => {
+      if (props.onSelectNodeOverride?.(id)) return;
+      props.onDoubleSelectRow?.(id, modifiers);
+    },
+    onBeforeHideNode: props.onBeforeHideNode,
     onOpenNewComponent,
     onOpenAddPlane: props.onOpenAddPlane,
     onOpenAddAxis: props.onOpenAddAxis,
@@ -441,6 +413,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         selectedId={props.selectedId}
         selectedIds={props.selectedIds}
         viewportSelectedIds={props.viewportSelectedIds}
+        ghostOutlinedIds={props.ghostOutlinedIds}
         scrollToId={props.scrollToId}
         scrollVersion={props.scrollVersion}
         search={props.search}

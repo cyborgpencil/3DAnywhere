@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Group, Points, type ShaderMaterial } from 'three';
+import { Group, Mesh, Points, type MeshBasicMaterial, type ShaderMaterial } from 'three';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import {
   buildSelectionMarks,
@@ -156,5 +156,45 @@ describe('buildSelectionMarks', () => {
     const group = new Group();
     buildSelectionMarks(group, base);
     expect(group.children).toHaveLength(0);
+  });
+
+  it('builds orange outline for selected body and persistent dashed ghost outline for hidden ghostOutlines', () => {
+    const bodyMarks = bodySelectionMarks(square, 'body', [{ kind: 'body', handleId: 'a' }], []);
+    expect(bodyMarks.selectedBodyOutline.length).toBe(24);
+    expect(marksEmpty(bodyMarks)).toBe(false);
+
+    const selGroup = new Group();
+    buildSelectionMarks(selGroup, {
+      ...base,
+      selected: [{ kind: 'body', handleId: 'a' }],
+    });
+    const bodyChild = selGroup.children.find((c) => c.name === 'marks-a');
+    const selLines = bodyChild?.children.filter(
+      (c): c is LineSegments2 => c instanceof LineSegments2,
+    );
+    expect(
+      selLines?.some((l) => l.material.color.getHex() === LINE_STYLES.bodySelected.color),
+    ).toBe(true);
+    expect(selLines?.some((l) => l.material.linewidth === LINE_STYLES.bodySelected.width)).toBe(
+      true,
+    );
+
+    const ghostGroup = new Group();
+    buildSelectionMarks(ghostGroup, {
+      ...base,
+      solids: [],
+      ghostOutlines: [square],
+    });
+    const ghostChild = ghostGroup.children.find((c) => c.name === 'ghost-outline-a');
+    expect(ghostChild).toBeDefined();
+    const silhouette = ghostChild?.children.find((c): c is Mesh => c instanceof Mesh);
+    const ghostLines = ghostChild?.children.find(
+      (c): c is LineSegments2 => c instanceof LineSegments2,
+    );
+    expect((silhouette?.material as MeshBasicMaterial).depthTest).toBe(false);
+    expect((silhouette?.material as MeshBasicMaterial).opacity).toBeLessThan(0.2);
+    expect(ghostLines?.material.depthTest).toBe(false);
+    expect(ghostLines?.material.dashed).toBe(true);
+    expect(ghostLines?.material.color.getHex()).toBe(LINE_STYLES.bodyHiddenGhost.color);
   });
 });

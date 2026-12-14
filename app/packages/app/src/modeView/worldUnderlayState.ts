@@ -22,6 +22,7 @@ type UnderlayDeps = {
   readonly newSketchOpen: boolean;
   readonly constructOpen?: boolean | undefined;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
   readonly constructPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly newSketchPlanePreviews?: ReturnType<typeof buildMovedPlanePreviews> | undefined;
@@ -104,6 +105,7 @@ export function resolveWorldUnderlayState(deps: UnderlayDeps, scene: UnderlaySce
     deps.newSketchOpen ||
     Boolean(deps.constructOpen) ||
     (activeSolids?.length ?? 0) > 0 ||
+    (deps.ghostOutlines?.length ?? 0) > 0 ||
     extraLines.length > 0 ||
     extraPolylines.length > 0 ||
     extraPoints.length > 0 ||

@@ -68,9 +68,12 @@ export type ModelWorkspace = {
   readonly displayUnit: DisplayUnit;
   readonly displayPrecision: number;
   readonly solids: readonly WorldSolidMesh[];
+  /** All solids including hidden bodies, for Outliner ghost outlines and Look-At. */
+  readonly allSolids: readonly WorldSolidMesh[];
   readonly toolPreview: ToolPreviewSpec | null;
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
+  readonly viewportClearSeq: number;
   readonly hoveredSolids: readonly ModelSelectionRef[];
   readonly setHoveredSolids: (next: ModelSelectionRef[]) => void;
   readonly appMode: 'sketch' | '3d-view' | 'model';
@@ -175,6 +178,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'tool
     s,
     features,
     solids,
+    allSolids,
     toolPreview,
     committedSolids,
     extrude,
@@ -198,7 +202,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'tool
     features,
     featureStatuses: buildFeatureStatusMap(s.lastResult),
     rollback: s.component?.rollback ?? { mode: 'end' },
-    ...packModelSelectionProps(s, solids, toolPreview, committedSolids),
+    ...packModelSelectionProps(s, solids, toolPreview, committedSolids, allSolids),
     snapEnabled: deps.snapEnabled,
     canHole: deps.canHole,
     hole,
@@ -392,6 +396,24 @@ function useDisplayWorldSolids(
   return { solids, toolPreview };
 }
 
+function useWorkspaceMeshSources(s: ReturnType<typeof useModelSubscriptions>) {
+  const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
+  const meshRev = useSyncExternalStore(subscribeMeshes, getMeshRegistryRevision);
+  const committedSolids = useMemo(
+    () => toWorldSolids(s.doc, s.meshes, false, imported, meshRev),
+    [s.doc, s.meshes, imported, meshRev],
+  );
+  const allSolids = useMemo(
+    () => toWorldSolids(s.doc, s.meshes, false, imported, meshRev, { includeHidden: true }),
+    [s.doc, s.meshes, imported, meshRev],
+  );
+  const previewSolids = useMemo(
+    () => (s.preview ? toWorldSolids(s.doc, s.preview, true, imported, meshRev) : committedSolids),
+    [s.doc, s.preview, imported, committedSolids, meshRev],
+  );
+  return { imported, committedSolids, allSolids, previewSolids };
+}
+
 /** Subscribes to kernel rebuilds and drives Extrude, Revolve, Move, timeline, and model selection chrome. */
 export function useModelWorkspace(
   runtime: AppRuntime,
@@ -418,17 +440,7 @@ export function useModelWorkspace(
     }
   }, [s.doc.activeSketchId]);
   const snapEnabled = usePartUniversalSnapSync(runtime, s.doc.activeSketchId === null);
-
-  const imported = useSyncExternalStore(subscribeImportedBodies, getImportedBodies);
-  const meshRev = useSyncExternalStore(subscribeMeshes, getMeshRegistryRevision);
-  const committedSolids = useMemo(
-    () => toWorldSolids(s.doc, s.meshes, false, imported, meshRev),
-    [s.doc, s.meshes, imported, meshRev],
-  );
-  const previewSolids = useMemo(
-    () => (s.preview ? toWorldSolids(s.doc, s.preview, true, imported, meshRev) : committedSolids),
-    [s.doc, s.preview, imported, committedSolids, meshRev],
-  );
+  const { imported, committedSolids, allSolids, previewSolids } = useWorkspaceMeshSources(s);
   const [hoveredRegionId, setHoveredRegionId] = useHoveredRegionState();
   const modeView = useModeView(runtime);
   const ghostSketchIds = useMemo(() => partGhostSketchIds(s.doc, modeView), [s.doc, modeView]);
@@ -459,6 +471,7 @@ export function useModelWorkspace(
     s,
     features,
     solids,
+    allSolids,
     toolPreview,
     committedSolids,
     hasExtrudeProfile,

@@ -76,16 +76,20 @@ export function toWorldSolids(
   preview: boolean,
   imported: ReturnType<typeof getImportedBodies>,
   meshRevision = 0,
+  options?: { readonly includeHidden?: boolean | undefined },
 ): WorldSolidMesh[] {
+  const includeHidden = options?.includeHidden === true;
   const matEnabled = isFeatureEnabled('materialsMode');
   const styles = matEnabled ? doc.bodyStyles : undefined;
   const fromFeatures = views.flatMap((view) => {
     const resolvedBodyId = view.featureId ? resolveBodyNodeForFeature(doc, view.featureId) : null;
-    if (resolvedBodyId !== null) {
-      if (!isNodeShown(doc, resolvedBodyId)) return [];
-    } else if (view.featureId) {
-      const compId = findOwningComponentIdForFeature(doc, view.featureId);
-      if (compId && !isNodeShown(doc, compId)) return [];
+    if (!includeHidden) {
+      if (resolvedBodyId !== null) {
+        if (!isNodeShown(doc, resolvedBodyId)) return [];
+      } else if (view.featureId) {
+        const compId = findOwningComponentIdForFeature(doc, view.featureId);
+        if (compId && !isNodeShown(doc, compId)) return [];
+      }
     }
     const style =
       (view.featureId ? styles?.[view.featureId] : undefined) ??
@@ -103,7 +107,7 @@ export function toWorldSolids(
     ];
   });
   const fromImports = imported
-    .filter((record) => isNodeShown(doc, record.bodyId))
+    .filter((record) => includeHidden || isNodeShown(doc, record.bodyId))
     .map((record) => {
       const style = styles?.[record.bodyId];
       return {
@@ -114,7 +118,7 @@ export function toWorldSolids(
     });
   const meshStore = getMeshStore(meshRevision);
   const fromMeshes = getMeshBodies(doc).flatMap((body) => {
-    if (!isNodeShown(doc, body.id) || !body.meshRef) return [];
+    if ((!includeHidden && !isNodeShown(doc, body.id)) || !body.meshRef) return [];
     const poly = meshStore.get(body.meshRef);
     if (!poly) return [];
     return [meshBodyToWorldSolid(body.id, poly, body.meshRef.version, styles?.[body.id], preview)];

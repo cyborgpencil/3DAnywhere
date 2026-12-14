@@ -9,7 +9,7 @@ import {
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
-import type { OutlinerPanelProps } from '@3da/ui';
+import type { OutlinerPanelProps, OutlinerSelectModifiers } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import {
   addFolder,
@@ -28,7 +28,7 @@ import {
   showAllNodes,
   type OutlinerSolidRef,
 } from '../../../features/3d-view/src/outliner';
-import { toggleSpecialOutlinerVisibility } from './outlinerVisibilityHelpers';
+import { isOutlinerRowShown, toggleSpecialOutlinerVisibility } from './outlinerVisibilityHelpers';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
 export type OutlinerActionState = {
@@ -43,7 +43,14 @@ export type OutlinerActionState = {
   readonly renamingId: NodeId | null;
   readonly setOpen: (value: boolean) => void;
   readonly setDocked: (value: boolean | ((current: boolean) => boolean)) => void;
-  readonly selectNode: (runtime: AppRuntime, id: NodeId) => void;
+  readonly selectNode: (
+    runtime: AppRuntime,
+    id: NodeId,
+    modifiers?: OutlinerSelectModifiers,
+  ) => void;
+  readonly doubleSelectNode?:
+    ((runtime: AppRuntime, id: NodeId, modifiers?: OutlinerSelectModifiers) => void) | undefined;
+  readonly onBeforeHideNode?: ((id: NodeId) => void) | undefined;
   readonly onOpenNewComponent: (parentId: NodeId) => void;
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
@@ -214,6 +221,7 @@ export function reorderOutlinerNode(
 type OutlinerActions = Pick<
   OutlinerPanelProps,
   | 'onSelect'
+  | 'onDoubleSelect'
   | 'onToggleVisible'
   | 'onToggleLock'
   | 'onToggleMenu'
@@ -305,12 +313,20 @@ function toggleOutlinerVisibility(
 export function buildOutlinerActions(state: OutlinerActionState): OutlinerActions {
   const { runtime } = state;
   return {
-    onSelect: (id) => {
-      state.setSelectedId(id);
+    onSelect: (id, modifiers) => {
       state.setMenuId(null);
-      state.selectNode(runtime, id);
+      state.selectNode(runtime, id, modifiers);
     },
+    onDoubleSelect: state.doubleSelectNode
+      ? (id, modifiers) => {
+          state.setMenuId(null);
+          state.doubleSelectNode?.(runtime, id, modifiers);
+        }
+      : undefined,
     onToggleVisible: (id) => {
+      if (isOutlinerRowShown(runtime.store.getDocument(), id, state.viewportSolids)) {
+        state.onBeforeHideNode?.(id);
+      }
       toggleOutlinerVisibility(runtime, id, state.viewportSolids);
     },
     onToggleLock: (id) => {

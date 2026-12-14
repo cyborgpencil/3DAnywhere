@@ -40,21 +40,30 @@ export function ghostSketchLinework(
   view: ModeView,
   emphasis?: GhostSketchEmphasis,
   extraSketchIds?: readonly NodeId[],
+  ghostHiddenSketchIds?: readonly NodeId[],
 ) {
   if (view.mode === 'sketch') {
-    const otherIds = Object.values(doc.nodes)
-      .filter(
-        (node) =>
-          node.kind === 'sketch' && node.id !== doc.activeSketchId && isNodeShown(doc, node.id),
-      )
-      .map((node) => node.id);
-    if (otherIds.length === 0) return null;
-    return buildGhostSketchLinework(doc, otherIds, emphasis);
+    const otherIds = new Set(
+      Object.values(doc.nodes)
+        .filter(
+          (node) =>
+            node.kind === 'sketch' && node.id !== doc.activeSketchId && isNodeShown(doc, node.id),
+        )
+        .map((node) => node.id),
+    );
+    for (const id of ghostHiddenSketchIds ?? []) {
+      if (doc.nodes[id]?.kind === 'sketch') otherIds.add(id);
+    }
+    if (otherIds.size === 0) return null;
+    return buildGhostSketchLinework(doc, [...otherIds], emphasis);
   }
   if (view.mode !== 'part') return null;
   const shownIds = ghostNodeIds(doc, view);
   const merged = new Set<NodeId>(shownIds.filter((id) => doc.nodes[id]?.kind === 'sketch'));
   for (const id of extraSketchIds ?? []) {
+    if (doc.nodes[id]?.kind === 'sketch') merged.add(id);
+  }
+  for (const id of ghostHiddenSketchIds ?? []) {
     if (doc.nodes[id]?.kind === 'sketch') merged.add(id);
   }
   if (merged.size === 0) return null;

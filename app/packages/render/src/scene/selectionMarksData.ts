@@ -1,5 +1,12 @@
+import {
+  BufferGeometry,
+  EdgesGeometry,
+  Float32BufferAttribute,
+  Uint32BufferAttribute,
+} from 'three';
 import { solidPickIndex } from './solidPickIndex';
-import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
+import { EDGE_THRESHOLD_DEG } from './worldLook';
+import type { ModelSelectionRef, WorldSolidMesh, WorldSolidMeshData } from './worldSolids';
 
 /** Which kind of element a click picks in Part mode (the selection bar). */
 export type SelectMode = 'auto' | 'body' | 'vertex' | 'edge' | 'face';
@@ -19,9 +26,35 @@ export type BodySelectionMarks = {
   readonly faceCenterDots: Float32Array;
   readonly selectedFaceOutline: Float32Array;
   readonly hoveredFaceOutline: Float32Array;
+  /** Whole-body edge outline drawn in Blender orange when the body is selected. */
+  readonly selectedBodyOutline: Float32Array;
 };
 
 const EMPTY = new Float32Array(0);
+const computedBodyEdgeCache = new WeakMap<WorldSolidMeshData, Float32Array>();
+
+/** Returns segment-pair outline positions for a body (kernel B-rep edges or cached EdgesGeometry fallback). */
+export function bodyOutlineSegments(solid: WorldSolidMesh): Float32Array {
+  const edges = solid.mesh.edgePositionsMm;
+  if (edges !== undefined && edges.length >= 6) return edges;
+  const cached = computedBodyEdgeCache.get(solid.mesh);
+  if (cached !== undefined) return cached;
+  const { positionsMm, indices } = solid.mesh;
+  if (positionsMm.length < 9 || indices.length < 3) {
+    computedBodyEdgeCache.set(solid.mesh, EMPTY);
+    return EMPTY;
+  }
+  const geom = new BufferGeometry();
+  geom.setAttribute('position', new Float32BufferAttribute(positionsMm, 3));
+  geom.setIndex(new Uint32BufferAttribute(indices, 1));
+  const edgeGeom = new EdgesGeometry(geom, EDGE_THRESHOLD_DEG);
+  geom.dispose();
+  const attr = edgeGeom.getAttribute('position');
+  const out = attr.count >= 2 ? new Float32Array(attr.array) : EMPTY;
+  edgeGeom.dispose();
+  computedBodyEdgeCache.set(solid.mesh, out);
+  return out;
+}
 
 function pickRefs(
   refs: readonly ModelSelectionRef[],
@@ -118,7 +151,8 @@ export function marksEmpty(m: BodySelectionMarks): boolean {
       m.hoveredEdges.length +
       m.faceCenterDots.length +
       m.selectedFaceOutline.length +
-      m.hoveredFaceOutline.length ===
+      m.hoveredFaceOutline.length +
+      m.selectedBodyOutline.length ===
     0
   );
 }
@@ -131,6 +165,8 @@ export function bodySelectionMarks(
   hovered: readonly ModelSelectionRef[],
 ): BodySelectionMarks {
   const h = solid.handleId;
+  const isBodySelected =
+    !solid.preview && selected.some((r) => r.handleId === h && r.kind === 'body');
   const needVerts =
     mode === 'vertex' ||
     selected.some((r) => r.handleId === h && r.kind === 'vertex') ||
@@ -158,5 +194,6 @@ export function bodySelectionMarks(
         : EMPTY,
     selectedFaceOutline: faceOutline(solid, selFaceIds),
     hoveredFaceOutline: faceOutline(solid, hovFaceIds),
+    selectedBodyOutline: isBodySelected ? bodyOutlineSegments(solid) : EMPTY,
   };
 }

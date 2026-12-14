@@ -32,6 +32,7 @@ import {
   lookAtTarget,
   panCameraInViewPlane,
   resolveLookAtTarget,
+  resolveMultiOutlinerLookAtTarget,
   rollCamera,
   type CubeFace,
   type NamedView,
@@ -269,6 +270,7 @@ export function applyLookAtSelection(
     readonly selectedSolids: readonly LookAtSelectionRef[];
     readonly selectedPointId: NodeId | null;
     readonly outlinerSelectedNodeId: NodeId | null;
+    readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
   },
 ): LookAtTarget {
   runtime.clearSnapTempGrid();
@@ -276,6 +278,29 @@ export function applyLookAtSelection(
     doc: runtime.store.getDocument(),
     ...selection,
   });
+  setCam(runtime, lookAtTarget(runtime.store.getCamera(), target), true);
+  return target;
+}
+
+/** Aims camera at the selected Outliner object (or average bounding-box center for groups/multi-select). */
+export function applyLookAtOutlinerSelection(
+  runtime: AppRuntime,
+  args: {
+    readonly solids: readonly LookAtSolid[];
+    readonly targetSolids: readonly LookAtSolid[];
+    readonly nodeIds: readonly NodeId[];
+    readonly fallbackLabel?: string | undefined;
+  },
+): LookAtTarget {
+  runtime.clearSnapTempGrid();
+  const doc = runtime.store.getDocument();
+  const target = resolveMultiOutlinerLookAtTarget({
+    doc,
+    solids: args.solids,
+    targetSolids: args.targetSolids,
+    nodeIds: args.nodeIds,
+    fallbackLabel: args.fallbackLabel,
+  }) ?? { kind: 'point', center: { x: 0, y: 0, z: 0 }, label: 'origin' };
   setCam(runtime, lookAtTarget(runtime.store.getCamera(), target), true);
   return target;
 }

@@ -63,8 +63,10 @@ function buildViewTools(deps: {
   readonly runtime: AppRuntime;
   readonly camera: CameraState;
   readonly solids: readonly WorldSolidMesh[];
+  readonly allSolids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly outlinerSelectedNodeId: NodeId | null;
+  readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 }): ViewToolsProps {
   const { runtime } = deps;
@@ -81,10 +83,11 @@ function buildViewTools(deps: {
     },
     onLookAt: () => {
       const target = applyLookAtSelection(runtime, {
-        solids: deps.solids,
+        solids: deps.allSolids ?? deps.solids,
         selectedSolids: deps.selectedSolids,
         selectedPointId: runtime.idleNodeController.getSnapshot().selectedPointId,
         outlinerSelectedNodeId: deps.outlinerSelectedNodeId,
+        outlinerSelectedNodeIds: deps.outlinerSelectedNodeIds,
       });
       deps.showToast(`Looking at ${target.label}`);
     },
@@ -248,6 +251,9 @@ export type SketchViewChromeDeps = {
   readonly onCloseNewSketch: () => void;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly allSolids?: readonly WorldSolidMesh[] | undefined;
+  readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
+  readonly ghostOutlineSketchIds?: readonly NodeId[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly movePreview?: MovePreview | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
@@ -270,6 +276,7 @@ export type SketchViewChromeDeps = {
   readonly selectLasso?: readonly OverlayPointPx[] | null | undefined;
   readonly paintBrush?: OverlayCirclePx | null | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
+  readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
@@ -353,6 +360,8 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     modeSceneKey,
     deps.activeFeatureSketchIds,
     selectedSketchIds,
+    deps.ghostOutlineSketchIds,
+    selectedSketchIds,
   );
   const cubeDragCameraRef = useRef<CameraState | null>(null);
   const canvasUnderlay = renderWorldUnderlay(deps, {
@@ -367,8 +376,10 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     runtime,
     camera,
     solids: solids ?? [],
+    allSolids: deps.allSolids,
     selectedSolids: deps.selectedSolids ?? [],
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId ?? null,
+    outlinerSelectedNodeIds: deps.outlinerSelectedNodeIds,
     showToast: deps.showToast,
   });
   return {
@@ -421,6 +432,7 @@ function renderWorldUnderlay(
         camOverlay={deps.camOverlay}
         previewPlanes={u.previewPlanes}
         selectedSolids={u.selectedSolids}
+        ghostOutlines={deps.ghostOutlines}
         moveGizmo={u.moveGizmo as MoveGizmoRenderState | null | undefined}
         hoveredSolids={u.hoveredSolids}
         selectMode={deps.changePlaneOpen ? 'face' : deps.selectMode}

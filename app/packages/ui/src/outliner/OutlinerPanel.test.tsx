@@ -452,4 +452,77 @@ describe('OutlinerPanel options & menu', () => {
     const showAll = findByTestId(document.body, 'outliner-show-all') as HTMLButtonElement | null;
     expect(showAll?.disabled).toBe(false);
   });
+
+  it('forwards Ctrl/Shift modifiers, fires single onDoubleSelect on dblclick or touch double-tap, and marks Ghost tag', () => {
+    const onSelect = vi.fn();
+    const onDoubleSelect = vi.fn();
+    const props = makeProps({
+      rows: [
+        { ...SAMPLE_ROWS[0], id: 'comp-1', name: 'Group 1' } as OutlinerRow,
+        {
+          ...SAMPLE_ROWS[1],
+          id: 'body-hidden',
+          name: 'Hidden Part',
+          visible: false,
+          ownVisible: false,
+        } as OutlinerRow,
+      ],
+      selectedId: 'body-hidden',
+      selectedIds: new Set(['body-hidden']),
+      ghostOutlinedIds: new Set(['body-hidden']),
+      onSelect,
+      onDoubleSelect,
+    });
+    renderPanel(props);
+
+    const hiddenRow = findByTestId(document.body, 'outliner-row-body-hidden');
+    expect(hiddenRow?.getAttribute('data-ghost-outlined')).toBe('true');
+    expect(hiddenRow?.textContent).toContain('Ghost');
+
+    // Ctrl / Shift modifier click forwards { additive, range } modifiers to onSelect
+    const groupNameBtn = findByTestId(document.body, 'outliner-name-comp-1') as HTMLButtonElement;
+    act(() => {
+      groupNameBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    });
+    expect(onSelect).toHaveBeenLastCalledWith('comp-1', { additive: true, range: false });
+
+    // Mouse double-click calls onDoubleSelect once with modifiers
+    act(() => {
+      groupNameBtn.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    });
+    expect(onDoubleSelect).toHaveBeenCalledTimes(1);
+    expect(onDoubleSelect).toHaveBeenLastCalledWith('comp-1', {
+      additive: false,
+      range: false,
+    });
+
+    // Rapid double-tap (two clicks inside DOUBLE_TAP_MS) fires onDoubleSelect once even without dblclick
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(10_000);
+      onDoubleSelect.mockClear();
+      const hiddenNameBtn = findByTestId(
+        document.body,
+        'outliner-name-body-hidden',
+      ) as HTMLButtonElement;
+      act(() => {
+        hiddenNameBtn.click();
+        vi.advanceTimersByTime(120);
+        hiddenNameBtn.click();
+      });
+      expect(onDoubleSelect).toHaveBeenCalledTimes(1);
+      expect(onDoubleSelect).toHaveBeenLastCalledWith('body-hidden', {
+        additive: false,
+        range: false,
+      });
+
+      // Trailing native dblclick inside 150 ms dedupe window does not fire twice
+      act(() => {
+        hiddenNameBtn.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      });
+      expect(onDoubleSelect).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -10,6 +10,7 @@ import type { OutlinerFilter, OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
 import { useDialogAutoFocus, useOutsideClickClose } from '../popups/dialogHooks';
 import { OutlinerRowView } from './OutlinerRowView';
+import { createOutlinerTapTracker, type OutlinerTapTracker } from './outlinerTapTracker';
 import './outliner.css';
 
 const FILTER_OPTIONS: readonly { readonly id: OutlinerFilter; readonly label: string }[] = [
@@ -20,12 +21,18 @@ const FILTER_OPTIONS: readonly { readonly id: OutlinerFilter; readonly label: st
   { id: 'hidden', label: 'Hidden' },
 ];
 
+export type OutlinerSelectModifiers = {
+  readonly additive?: boolean | undefined;
+  readonly range?: boolean | undefined;
+};
+
 export type OutlinerPanelProps = {
   readonly rows: readonly OutlinerRow[];
   readonly hasHidden?: boolean | undefined;
   readonly selectedId: NodeId | null;
   readonly selectedIds?: ReadonlySet<NodeId> | undefined;
   readonly viewportSelectedIds?: ReadonlySet<NodeId> | undefined;
+  readonly ghostOutlinedIds?: ReadonlySet<NodeId> | undefined;
   readonly scrollToId?: NodeId | null | undefined;
   readonly scrollVersion?: number | undefined;
   readonly search: string;
@@ -42,7 +49,8 @@ export type OutlinerPanelProps = {
   readonly onCancelRename?: (() => void) | undefined;
   readonly onReorder?:
     ((draggedId: NodeId, targetId: NodeId, position: 'before' | 'after') => void) | undefined;
-  readonly onSelect: (id: NodeId) => void;
+  readonly onSelect: (id: NodeId, modifiers?: OutlinerSelectModifiers) => void;
+  readonly onDoubleSelect?: ((id: NodeId, modifiers?: OutlinerSelectModifiers) => void) | undefined;
   readonly onToggleVisible: (id: NodeId) => void;
   readonly onToggleLock: (id: NodeId) => void;
   readonly onToggleMenu: (id: NodeId | null) => void;
@@ -315,13 +323,14 @@ function OutlinerListSection(props: {
   readonly activeFilter: OutlinerFilter;
 }): ReactElement {
   const { panel, activeFilter } = props;
+  const tapTrackerRef = useRef<OutlinerTapTracker>(createOutlinerTapTracker());
   const filtering = panel.search.trim().length > 0 || activeFilter !== 'all';
   const showEmpty =
     panel.rows.length === 0 || (filtering && !panel.rows.some((row) => row.kind !== 'assembly'));
   return (
     <div className="outliner-list" data-testid="outliner-list">
       {panel.rows.map((row) => (
-        <OutlinerRowView key={row.id} row={row} panel={panel} />
+        <OutlinerRowView key={row.id} row={row} panel={panel} tapTrackerRef={tapTrackerRef} />
       ))}
       {showEmpty ? (
         <div className="outliner-empty" data-testid="outliner-empty">

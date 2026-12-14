@@ -9,112 +9,12 @@ import type { NodeId } from '@3da/core';
 import type { OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
 import { useTouchLongPress } from '../shell/useTouchLongPress';
-import { constraintIndentPx, formatConstraintLabel } from './constraintRows';
 import type { OutlinerPanelProps } from './OutlinerPanel';
+import { ConstraintRows, RowName } from './OutlinerRowName';
+import { createOutlinerTapTracker, type OutlinerTapTracker } from './outlinerTapTracker';
 import { RowMenu } from './OutlinerRowMenu';
 
 type DropZone = 'before' | 'inside' | 'after';
-
-function RowName(props: {
-  readonly row: OutlinerRow;
-  readonly panel: OutlinerPanelProps;
-}): ReactElement {
-  const { row, panel } = props;
-  const cancelledRef = useRef(false);
-  if (panel.renamingId === row.id) {
-    cancelledRef.current = false;
-    return (
-      <input
-        autoFocus
-        data-testid={`outliner-rename-input-${row.id}`}
-        value={panel.renameValue}
-        onChange={(event) => {
-          panel.onRenameValue(event.target.value);
-        }}
-        onBlur={() => {
-          if (cancelledRef.current) {
-            cancelledRef.current = false;
-            return;
-          }
-          panel.onCommitRename();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            event.stopPropagation();
-            panel.onCommitRename();
-          } else if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            cancelledRef.current = true;
-            if (panel.onCancelRename) {
-              panel.onCancelRename();
-            } else {
-              panel.onRenameValue(row.name);
-              panel.onCommitRename();
-            }
-          }
-        }}
-      />
-    );
-  }
-  return (
-    <button
-      type="button"
-      className="outliner-row__name"
-      data-testid={`outliner-name-${row.id}`}
-      onClick={() => {
-        panel.onSelect(row.id);
-      }}
-      onDoubleClick={() => {
-        if (row.kind === 'sketch') {
-          panel.onEditSketch?.(row.id);
-        } else if (row.canEditConstruct && !row.locked) {
-          panel.onEditConstructNode?.(row.id);
-        }
-      }}
-    >
-      {row.name}
-    </button>
-  );
-}
-
-/** A sketch's constraint list, indented one level under the sketch row. */
-function ConstraintRows(props: {
-  readonly row: OutlinerRow;
-  readonly panel: OutlinerPanelProps;
-}): ReactElement | null {
-  const { row, panel } = props;
-  if (row.constraints.length === 0) return null;
-  return (
-    <ul
-      className="outliner-constraints"
-      style={{ paddingLeft: constraintIndentPx(row.depth) }}
-      data-testid={`outliner-constraints-${row.id}`}
-    >
-      {row.constraints.map((constraint) => {
-        const label = formatConstraintLabel(constraint.label);
-        return (
-          <li key={constraint.id} className="outliner-constraint">
-            <span className="outliner-constraint__label">{label}</span>
-            <button
-              type="button"
-              className="outliner-row__icon outliner-constraint__delete"
-              data-testid={`outliner-constraint-delete-${constraint.id}`}
-              aria-label={`Delete ${label}`}
-              title={`Delete ${label}`}
-              onClick={() => {
-                panel.onDeleteConstraint(row.id, constraint.id);
-              }}
-            >
-              ×
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 function RowLockOrFolder({
   row,
@@ -159,12 +59,22 @@ function RowLockOrFolder({
 function RowTrailingControls({
   row,
   panel,
+  ghostOutlined,
 }: {
   readonly row: OutlinerRow;
   readonly panel: OutlinerPanelProps;
+  readonly ghostOutlined: boolean;
 }): ReactElement {
   return (
     <>
+      {ghostOutlined ? (
+        <span
+          className="outliner-row__tag outliner-row__tag--ghost-sel"
+          data-testid={`outliner-ghost-tag-${row.id}`}
+        >
+          Ghost
+        </span>
+      ) : null}
       {row.isActiveComponent ? (
         <span className="outliner-row__active" data-testid={`outliner-active-badge-${row.id}`}>
           Active
@@ -365,18 +275,24 @@ function RowVisibilityButton({
 export function OutlinerRowView(props: {
   readonly row: OutlinerRow;
   readonly panel: OutlinerPanelProps;
+  readonly tapTrackerRef?: { readonly current: OutlinerTapTracker } | undefined;
 }): ReactElement {
   const { row, panel } = props;
+  const fallbackTrackerRef = useRef<OutlinerTapTracker | null>(null);
+  if (!fallbackTrackerRef.current) fallbackTrackerRef.current = createOutlinerTapTracker();
+  const tapTrackerRef =
+    props.tapTrackerRef ?? (fallbackTrackerRef as { readonly current: OutlinerTapTracker });
   const rowRef = useRef<HTMLDivElement>(null);
   const selected = panel.selectedIds ? panel.selectedIds.has(row.id) : panel.selectedId === row.id;
   const viewportSelected = panel.viewportSelectedIds?.has(row.id) ?? false;
+  const ghostOutlined = panel.ghostOutlinedIds?.has(row.id) ?? false;
   useRowScrollIntoView(rowRef, panel, row.id);
   const drop = useRowDropBindings(row, panel);
   const touch = useTouchLongPress(() => {
     panel.onToggleMenu(row.id);
   }, isTouchLongPressTarget);
   const dropCls = drop.dropZone ? ` outliner-row--drop-${drop.dropZone}` : '';
-  const rowClass = `outliner-row${selected ? ' is-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}${!row.visible ? ' outliner-row--hidden' : ''}${row.modeTag === 'auto-hidden' ? ' outliner-row--auto-hidden' : ''}${dropCls}`;
+  const rowClass = `outliner-row${selected ? ' is-selected' : ''}${ghostOutlined ? ' outliner-row--ghost-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}${!row.visible ? ' outliner-row--hidden' : ''}${row.modeTag === 'auto-hidden' ? ' outliner-row--auto-hidden' : ''}${dropCls}`;
   return (
     <div>
       <div
@@ -389,6 +305,7 @@ export function OutlinerRowView(props: {
         data-collapsed={row.collapsed ? 'true' : 'false'}
         data-selected={selected ? 'true' : 'false'}
         data-viewport-selected={viewportSelected ? 'true' : 'false'}
+        data-ghost-outlined={ghostOutlined ? 'true' : 'false'}
         aria-selected={selected}
         data-drop-zone={drop.dropZone ?? undefined}
         draggable={row.canReparent}
@@ -423,8 +340,8 @@ export function OutlinerRowView(props: {
             aria-hidden="true"
           />
         ) : null}
-        <RowName row={row} panel={panel} />
-        <RowTrailingControls row={row} panel={panel} />
+        <RowName row={row} panel={panel} tapTrackerRef={tapTrackerRef} />
+        <RowTrailingControls row={row} panel={panel} ghostOutlined={ghostOutlined} />
       </div>
       {panel.menuId === row.id ? <RowMenu row={row} panel={panel} anchorRef={rowRef} /> : null}
       <ConstraintRows row={row} panel={panel} />

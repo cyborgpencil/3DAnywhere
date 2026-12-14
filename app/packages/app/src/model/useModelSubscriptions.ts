@@ -63,6 +63,7 @@ export function useModelSubscriptions(runtime: AppRuntime) {
   const [appMode, setAppMode] = useState<'sketch' | '3d-view' | 'model'>('sketch');
   const [selectedSolids, setSelectedSolids] = useState<ModelSelectionRef[]>([]);
   const [hoveredSolids, setHoveredSolids] = useState<ModelSelectionRef[]>([]);
+  const [viewportClearSeq, setViewportClearSeq] = useState(0);
   const [selectMode, setSelectMode] = useState<SelectionBarMode>('body');
   const [xray, setXray] = useState(false);
   // Last sub-element mode, for Tab (Face until another is used: a guess).
@@ -102,6 +103,10 @@ export function useModelSubscriptions(runtime: AppRuntime) {
     setSelectedSolids,
     hoveredSolids,
     setHoveredSolids,
+    viewportClearSeq,
+    notifyViewportClear: () => {
+      setViewportClearSeq((seq) => seq + 1);
+    },
     filters,
     selectMode,
     xray,

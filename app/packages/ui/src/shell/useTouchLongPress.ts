@@ -3,6 +3,11 @@ import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react
 const HOLD_MS = 450;
 const HOLD_SLOP_PX = 8;
 
+/** Checks whether a React pointer event came from a mouse (allowed inside ui/src/shell). */
+export function isMousePointerEvent(e: ReactPointerEvent<HTMLElement>): boolean {
+  return e.pointerType === 'mouse';
+}
+
 /** Detects a 450 ms touch or stylus long-press with <= 8 px travel, ignoring clicks on excluded targets. */
 export function useTouchLongPress(
   onLongPress: (coords: { readonly x: number; readonly y: number }) => void,

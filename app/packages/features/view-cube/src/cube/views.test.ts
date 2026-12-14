@@ -8,7 +8,13 @@ import {
   setActiveSketchCommand,
 } from '@3da/core';
 import { describe, expect, it } from 'vitest';
-import { lookAtFace, lookAtPoint, resolveLookAtTarget, type LookAtSolid } from './lookAt';
+import {
+  lookAtFace,
+  lookAtPoint,
+  resolveLookAtTarget,
+  resolveMultiOutlinerLookAtTarget,
+  type LookAtSolid,
+} from './lookAt';
 import {
   applyFaceTapLock,
   applyProjectionChangeLock,
@@ -310,5 +316,64 @@ describe('view cube named views and sketch-normal detection', () => {
     const faceFromPersp = applyFaceTapLock(framed.camera, null, 'front', desk);
     expect(faceFromPersp.camera.projection).toBe('orthographic');
     expect(faceFromPersp.lockedFace).toBe('front');
+  });
+
+  it('averages individual bounding-box centers for multi-object and Outliner Look at', () => {
+    const doc = createDocument();
+    const wideBox: LookAtSolid = {
+      handleId: 'h-wide',
+      featureId: 'f-wide',
+      mesh: {
+        // x in [0, 10], y in [0, 10], z in [0, 10] -> center (5, 5, 5)
+        positionsMm: new Float32Array([0, 0, 0, 10, 10, 10]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1]),
+        indices: new Uint32Array([0, 1, 0]),
+      },
+    };
+    const smallBox: LookAtSolid = {
+      handleId: 'h-small',
+      featureId: 'f-small',
+      mesh: {
+        // x in [90, 92], y in [0, 2], z in [0, 2] -> center (91, 1, 1)
+        // Union bbox is x in [0, 92] -> union center x = 46; average of centers = (5 + 91)/2 = 48
+        positionsMm: new Float32Array([90, 0, 0, 92, 2, 2]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1]),
+        indices: new Uint32Array([0, 1, 0]),
+      },
+    };
+
+    const single = resolveMultiOutlinerLookAtTarget({
+      doc,
+      solids: [wideBox, smallBox],
+      targetSolids: [wideBox],
+      nodeIds: [],
+    });
+    expect(single?.center).toEqual({ x: 5, y: 5, z: 5 });
+
+    const multi = resolveMultiOutlinerLookAtTarget({
+      doc,
+      solids: [wideBox, smallBox],
+      targetSolids: [wideBox, smallBox],
+      nodeIds: [],
+      fallbackLabel: 'Group 1',
+    });
+    expect(multi).toEqual({
+      kind: 'point',
+      center: { x: 48, y: 3, z: 3 },
+      label: 'Group 1',
+    });
+    expect(multi?.center.x).not.toBe(46);
+
+    const viaSolids = resolveLookAtTarget({
+      doc,
+      solids: [wideBox, smallBox],
+      selectedSolids: [
+        { kind: 'body', handleId: 'h-wide' },
+        { kind: 'body', handleId: 'h-small' },
+      ],
+      selectedPointId: null,
+      outlinerSelectedNodeId: null,
+    });
+    expect(viaSolids.center).toEqual({ x: 48, y: 3, z: 3 });
   });
 });

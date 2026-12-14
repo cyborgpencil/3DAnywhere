@@ -28,6 +28,7 @@ import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
 import type { HoleFieldKey } from '../../../features/hole/src/index';
 import type { HoleSession } from '../hole/useHoleSession';
 import type { BridgeSession } from '../bridge/useBridgeSession';
+import { buildExtrudeAndRevolveState } from './modelWorkspaceViewHelpers';
 import type { FilletFieldKey } from '../../../features/fillet/src/types';
 import type { FilletSession } from '../fillet/useFilletSession';
 import {
@@ -124,12 +125,15 @@ export type ModelViewBindings = {
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
+  readonly allSolids: readonly WorldSolidMesh[];
   readonly toolPreview: ToolPreviewSpec | null;
   readonly committedSolids: readonly WorldSolidMesh[];
   readonly baseMeshes: readonly BodyMeshView[];
   readonly selectedSolids: readonly ModelSelectionRef[];
   readonly hoveredSolids: readonly ModelSelectionRef[];
   readonly setHoveredSolids: (next: ModelSelectionRef[]) => void;
+  readonly viewportClearSeq: number;
+  readonly notifyViewportClear: () => void;
   readonly filters: SelectionFilterState;
   readonly selectMode: SelectionBarMode;
   readonly xray: boolean;
@@ -265,6 +269,7 @@ function renderSelectLayerContent(
     booleanSession: v.booleanSession,
     setSelectedSolids: v.setSelectedSolids,
     setHoveredSolids: v.setHoveredSolids,
+    onViewportClear: v.notifyViewportClear,
     options,
     pickSolids,
     onDoubleClickBody: canDoubleClickBody ? (options?.onEditFeature ?? v.onEditFeature) : undefined,
@@ -441,9 +446,11 @@ export function buildModelWorkspaceView(
     displayUnit: v.displayUnit,
     displayPrecision: v.displayPrecision,
     solids: v.solids,
+    allSolids: v.allSolids,
     toolPreview: v.toolPreview,
     selectedSolids: v.selectedSolids,
     setSelectedSolids: v.setSelectedSolids,
+    viewportClearSeq: v.viewportClearSeq,
     hoveredSolids: v.hoveredSolids,
     setHoveredSolids: v.setHoveredSolids,
     appMode: v.appMode,
@@ -459,24 +466,7 @@ export function buildModelWorkspaceView(
     onClearSelectedFeature: () => {
       v.onSelectFeature(null);
     },
-    draft: v.draft,
-    openSketch: v.openSketch,
-    canApplyExtrude: v.canApply,
-    updateExtrudeDraft: v.updateDraft,
-    applyExtrude: v.applyDraft,
-    extrudeOpen: v.draft !== null,
-    extrudeToolActive: v.draft !== null,
-    extrudeProfileHint: v.extrudeProfileHint,
-    revolveProfileHint: v.revolveProfileHint,
-    cancelExtrude: v.cancelDraft,
-    revolveDraft: v.revolve.draft,
-    revolveOpen: v.revolve.open,
-    canApplyRevolve: v.revolve.canApply,
-    hasRevolveProfile: v.hasRevolveProfile,
-    onRevolveTap: v.onRevolveTap,
-    updateRevolveDraft: v.revolve.updateDraft,
-    applyRevolve: v.revolve.applyDraft,
-    cancelRevolve: v.revolve.cancelDraft,
+    ...buildExtrudeAndRevolveState(v),
     fillet: v.fillet,
     canFillet: v.canFillet,
     onFilletTap: v.onFilletTap,

@@ -4,6 +4,7 @@ import {
   Group,
   Line,
   LineBasicMaterial,
+  LineDashedMaterial,
   LineLoop,
   Mesh,
   MeshBasicMaterial,
@@ -21,7 +22,7 @@ import { addPreviewPlanes } from './planePreview';
 import { createRetainedImages } from './retainedImages';
 import { createRetainedPoints } from './retainedPoints';
 import { createRetainedSolids } from './retainedSolids';
-import { buildSelectionMarks, resizeSelectionMarks } from './selectionMarks';
+import { BODY_OUTLINE_ORANGE, buildSelectionMarks, resizeSelectionMarks } from './selectionMarks';
 import { addToolPreviewSolids } from './toolPreviewSolids';
 import { addFadingGrid } from './worldGrid';
 import {
@@ -43,10 +44,16 @@ const GHOST_SELECTED = 0x2ec4c6;
 function ghostLook(
   emphasis: GhostEmphasis | undefined,
   color: number,
-): { color: number; opacity: number } {
-  if (emphasis === 'hover') return { color: GHOST_HOVER, opacity: GHOST_HOVER_OPACITY };
-  if (emphasis === 'selected') return { color: GHOST_SELECTED, opacity: GHOST_HOVER_OPACITY };
-  return { color, opacity: GHOST_LINE_OPACITY };
+): { color: number; opacity: number; dashed: boolean } {
+  if (emphasis === 'hover')
+    return { color: GHOST_HOVER, opacity: GHOST_HOVER_OPACITY, dashed: false };
+  if (emphasis === 'selected')
+    return { color: GHOST_SELECTED, opacity: GHOST_HOVER_OPACITY, dashed: false };
+  if (emphasis === 'selected-orange')
+    return { color: BODY_OUTLINE_ORANGE, opacity: 0.95, dashed: false };
+  if (emphasis === 'ghost-hidden-orange')
+    return { color: BODY_OUTLINE_ORANGE, opacity: 0.78, dashed: true };
+  return { color, opacity: GHOST_LINE_OPACITY, dashed: false };
 }
 const LAYERS: readonly WorldSceneLayer[] = [
   'grid',
@@ -94,15 +101,28 @@ function addLine(
   const look = ghostLook(emphasis, color);
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute([a.x, a.y, a.z, b.x, b.y, b.z], 3));
-  const mat = new LineBasicMaterial({
-    color: ghost ? look.color : color,
-    linewidth: 1,
-    transparent: dashed || ghost,
-    opacity: ghost ? look.opacity : dashed ? 0.85 : 1,
-    depthWrite: !ghost,
-    depthTest: !ghost,
-  });
-  group.add(new Line(geom, mat));
+  const useDashed = ghost && look.dashed;
+  const mat = useDashed
+    ? new LineDashedMaterial({
+        color: look.color,
+        dashSize: 5,
+        gapSize: 3,
+        transparent: true,
+        opacity: look.opacity,
+        depthWrite: false,
+        depthTest: false,
+      })
+    : new LineBasicMaterial({
+        color: ghost ? look.color : color,
+        linewidth: 1,
+        transparent: dashed || ghost,
+        opacity: ghost ? look.opacity : dashed ? 0.85 : 1,
+        depthWrite: !ghost,
+        depthTest: !ghost,
+      });
+  const line = new Line(geom, mat);
+  if (useDashed) line.computeLineDistances();
+  group.add(line);
 }
 
 function addLoop(
@@ -121,14 +141,27 @@ function addLoop(
   }
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute(flat, 3));
-  const mat = new LineBasicMaterial({
-    color: ghost ? look.color : color,
-    transparent: ghost,
-    opacity: ghost ? look.opacity : 1,
-    depthWrite: !ghost,
-    depthTest: !ghost,
-  });
-  group.add(closed ? new LineLoop(geom, mat) : new Line(geom, mat));
+  const useDashed = ghost && look.dashed;
+  const mat = useDashed
+    ? new LineDashedMaterial({
+        color: look.color,
+        dashSize: 5,
+        gapSize: 3,
+        transparent: true,
+        opacity: look.opacity,
+        depthWrite: false,
+        depthTest: false,
+      })
+    : new LineBasicMaterial({
+        color: ghost ? look.color : color,
+        transparent: ghost,
+        opacity: ghost ? look.opacity : 1,
+        depthWrite: !ghost,
+        depthTest: !ghost,
+      });
+  const obj = closed ? new LineLoop(geom, mat) : new Line(geom, mat);
+  if (useDashed) obj.computeLineDistances();
+  group.add(obj);
 }
 
 function buildSketch(group: Object3D, input: WorldSceneInput): void {
@@ -242,6 +275,7 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
       xray: Boolean(input.xray),
       viewport: input.viewport,
       pixelRatio: input.pixelRatio ?? 1,
+      ghostOutlines: input.ghostOutlines,
     });
   },
 };

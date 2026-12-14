@@ -1,4 +1,10 @@
-import type { CameraState, NodeId, ProjectDocument, Vec3 } from '@3da/core';
+import {
+  is3DSketch,
+  type CameraState,
+  type NodeId,
+  type ProjectDocument,
+  type Vec3,
+} from '@3da/core';
 import { XY_PLANE_FRAME, planeFrameFromNode, sketchToWorld, type PlaneFrame } from './project';
 import { cameraDistance, cameraFromDirection } from './views';
 
@@ -18,6 +24,7 @@ export type LookAtMeshData = {
 export type LookAtSolid = {
   readonly handleId: string;
   readonly featureId: string | null;
+  readonly bodyId?: string | undefined;
   readonly mesh: LookAtMeshData;
 };
 
@@ -41,6 +48,7 @@ export type ResolveLookAtInput = {
   readonly selectedSolids: readonly LookAtSelectionRef[];
   readonly selectedPointId: NodeId | null;
   readonly outlinerSelectedNodeId: NodeId | null;
+  readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
 };
 
 type Bounds3 = {
@@ -234,9 +242,35 @@ function addPositionsToBounds(positionsMm: Float32Array, bounds: Bounds3): void 
   }
 }
 
+function averageCenters(centers: readonly Vec3[]): Vec3 | null {
+  if (centers.length === 0) return null;
+  let sx = 0;
+  let sy = 0;
+  let sz = 0;
+  for (const c of centers) {
+    sx += c.x;
+    sy += c.y;
+    sz += c.z;
+  }
+  const n = centers.length;
+  return roundVec({ x: sx / n, y: sy / n, z: sz / n });
+}
+
+function solidBoundsCenter(solid: LookAtSolid): Vec3 | null {
+  const bounds = createBounds();
+  addPositionsToBounds(solid.mesh.positionsMm, bounds);
+  return boundsCenter(bounds);
+}
+
 function bodyNameForSolid(doc: ProjectDocument, solid: LookAtSolid): string {
   const node = Object.values(doc.nodes).find(
-    (n) => n.kind === 'body' && (n.sourceFeatureId === solid.featureId || n.id === solid.handleId),
+    (n) =>
+      n.kind === 'body' &&
+      (n.id === solid.bodyId ||
+        (solid.featureId !== null && n.sourceFeatureId === solid.featureId) ||
+        n.id === solid.handleId ||
+        `mesh:${n.id}` === solid.handleId ||
+        `import:${n.id}` === solid.handleId),
   );
   return node?.name ?? 'Body';
 }
@@ -265,32 +299,46 @@ function resolveSingleModelRef(
     const label = ref.edgeId !== undefined ? `Edge ${String(ref.edgeId + 1)}` : 'Edge';
     if (center) return { kind: 'point', center, label };
   }
-  addPositionsToBounds(solid.mesh.positionsMm, bounds);
-  const center = boundsCenter(bounds);
+  const center = solidBoundsCenter(solid);
   if (!center) return null;
-  return { kind: 'point', center, label: bodyNameForSolid(doc, solid) };
+  return { kind: 'point', center: roundVec(center), label: bodyNameForSolid(doc, solid) };
 }
 
 function resolveMultiModelRefs(
   solids: readonly LookAtSolid[],
   refs: readonly LookAtSelectionRef[],
 ): LookAtTarget | null {
-  const bounds = createBounds();
+  const centers: Vec3[] = [];
+  const seen = new Set<string>();
   for (const ref of refs) {
+    const key = `${ref.kind}:${ref.handleId}:${String(ref.faceId ?? '')}:${String(ref.edgeId ?? '')}:${String(ref.vertexId ?? '')}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     const solid = solids.find((s) => s.handleId === ref.handleId);
     if (!solid) continue;
     if (ref.kind === 'vertex' && ref.pointMm) {
-      addPoint(bounds, ref.pointMm.x, ref.pointMm.y, ref.pointMm.z);
+      centers.push(ref.pointMm);
       continue;
     }
+    const bounds = createBounds();
     if (ref.kind === 'face') {
-      if (addFaceRefToBounds(solid, ref.faceId, bounds)) continue;
+      addFaceRefToBounds(solid, ref.faceId, bounds);
+      const fc = boundsCenter(bounds);
+      if (fc) {
+        centers.push(fc);
+        continue;
+      }
     } else if (ref.kind === 'edge' && addEdgeRefToBounds(solid, ref.edgeId, bounds)) {
-      continue;
+      const ec = boundsCenter(bounds);
+      if (ec) {
+        centers.push(ec);
+        continue;
+      }
     }
-    addPositionsToBounds(solid.mesh.positionsMm, bounds);
+    const bc = solidBoundsCenter(solid);
+    if (bc) centers.push(bc);
   }
-  const center = boundsCenter(bounds);
+  const center = averageCenters(centers);
   return center ? { kind: 'point', center, label: 'selection' } : null;
 }
 
@@ -307,13 +355,16 @@ function resolveOutlinerNodeTarget(
   const node = doc.nodes[nodeId];
   if (!node) return null;
   if (node.kind === 'sketch') {
+    const sketch3d = is3DSketch(node);
     const frame = sketchPlaneFrame(doc, node.planeId);
     const bounds = createBounds();
     for (const entity of Object.values(node.entities)) {
       if (entity.kind === 'point') {
-        const w = sketchToWorld({ x: entity.xMm, y: entity.yMm }, frame);
+        const w = sketch3d
+          ? { x: entity.xMm, y: entity.yMm, z: (entity as { readonly zMm?: number }).zMm ?? 0 }
+          : sketchToWorld({ x: entity.xMm, y: entity.yMm }, frame);
         addPoint(bounds, w.x, w.y, w.z);
-      } else if (entity.kind === 'circle') {
+      } else if (entity.kind === 'circle' && !sketch3d) {
         const c = node.entities[entity.centerPointId];
         if (c?.kind === 'point') {
           const r = entity.diameterMm / 2;
@@ -329,27 +380,96 @@ function resolveOutlinerNodeTarget(
         }
       }
     }
-    return { kind: 'point', center: boundsCenter(bounds) ?? frame.origin, label: node.name };
+    return {
+      kind: 'point',
+      center: roundVec(boundsCenter(bounds) ?? frame.origin),
+      label: node.name,
+    };
   }
   if (node.kind === 'body') {
     const solid = solids.find(
-      (s) => s.featureId === node.sourceFeatureId || s.handleId === node.id,
+      (s) =>
+        s.bodyId === node.id ||
+        (node.sourceFeatureId !== null && s.featureId === node.sourceFeatureId) ||
+        s.handleId === node.id ||
+        s.handleId === `mesh:${node.id}` ||
+        s.handleId === `import:${node.id}`,
     );
     if (!solid) return null;
-    const bounds = createBounds();
-    addPositionsToBounds(solid.mesh.positionsMm, bounds);
-    const center = boundsCenter(bounds);
-    return center ? { kind: 'point', center, label: node.name } : null;
+    const center = solidBoundsCenter(solid);
+    return center ? { kind: 'point', center: roundVec(center), label: node.name } : null;
   }
   if (node.kind === 'plane') {
-    return { kind: 'point', center: node.originMm, label: node.name };
+    return { kind: 'point', center: roundVec(node.originMm), label: node.name };
+  }
+  if (node.kind === 'axis') {
+    return { kind: 'point', center: roundVec(node.originMm), label: node.name };
+  }
+  if (node.kind === 'point') {
+    return { kind: 'point', center: roundVec(node.positionMm), label: node.name };
+  }
+  if (node.kind === 'image') {
+    return { kind: 'point', center: roundVec(node.placement.originMm), label: node.name };
   }
   return null;
 }
 
+/**
+ * Resolves a LookAt target for one or more Outliner objects/groups:
+ * - Single object: aims directly at that object's bounding-box center.
+ * - Multiple objects: aims at the average of the individual bounding-box centers.
+ */
+export function resolveMultiOutlinerLookAtTarget(input: {
+  readonly doc: ProjectDocument;
+  readonly solids: readonly LookAtSolid[];
+  readonly targetSolids: readonly LookAtSolid[];
+  readonly nodeIds: readonly NodeId[];
+  readonly fallbackLabel?: string | undefined;
+}): LookAtTarget | null {
+  const { doc, solids, targetSolids, nodeIds, fallbackLabel } = input;
+  const entries: { readonly center: Vec3; readonly label: string }[] = [];
+  const seenHandles = new Set<string>();
+  const coveredBodyIds = new Set<NodeId>();
+  for (const solid of targetSolids) {
+    if (seenHandles.has(solid.handleId)) continue;
+    seenHandles.add(solid.handleId);
+    const center = solidBoundsCenter(solid);
+    if (!center) continue;
+    entries.push({ center, label: bodyNameForSolid(doc, solid) });
+    if (solid.bodyId) coveredBodyIds.add(solid.bodyId);
+  }
+  const seenNodes = new Set<NodeId>();
+  for (const nodeId of nodeIds) {
+    if (seenNodes.has(nodeId) || coveredBodyIds.has(nodeId)) continue;
+    seenNodes.add(nodeId);
+    const node = doc.nodes[nodeId];
+    if (!node) continue;
+    if (node.kind === 'body') {
+      const hit = resolveOutlinerNodeTarget(doc, solids, nodeId);
+      if (hit) entries.push({ center: hit.center, label: hit.label });
+      continue;
+    }
+    const hit = resolveOutlinerNodeTarget(doc, solids, nodeId);
+    if (hit) entries.push({ center: hit.center, label: hit.label });
+  }
+  if (entries.length === 0) return null;
+  if (entries.length === 1 && entries[0]) {
+    return { kind: 'point', center: roundVec(entries[0].center), label: entries[0].label };
+  }
+  const avg = averageCenters(entries.map((e) => e.center));
+  return avg ? { kind: 'point', center: avg, label: fallbackLabel ?? 'selection' } : null;
+}
+
 /** Resolves what `Look at…` should aim the camera at and the transient pill target label. */
 export function resolveLookAtTarget(input: ResolveLookAtInput): LookAtTarget {
-  const { doc, solids, selectedSolids, selectedPointId, outlinerSelectedNodeId } = input;
+  const {
+    doc,
+    solids,
+    selectedSolids,
+    selectedPointId,
+    outlinerSelectedNodeId,
+    outlinerSelectedNodeIds,
+  } = input;
   if (selectedSolids.length === 1 && selectedSolids[0]) {
     const hit = resolveSingleModelRef(doc, solids, selectedSolids[0]);
     if (hit) return hit;
@@ -370,6 +490,15 @@ export function resolveLookAtTarget(input: ResolveLookAtInput): LookAtTarget {
         };
       }
     }
+  }
+  if (outlinerSelectedNodeIds && outlinerSelectedNodeIds.length > 0) {
+    const hit = resolveMultiOutlinerLookAtTarget({
+      doc,
+      solids,
+      targetSolids: [],
+      nodeIds: outlinerSelectedNodeIds,
+    });
+    if (hit) return hit;
   }
   if (outlinerSelectedNodeId !== null) {
     const hit = resolveOutlinerNodeTarget(doc, solids, outlinerSelectedNodeId);

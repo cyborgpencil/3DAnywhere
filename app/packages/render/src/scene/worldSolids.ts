@@ -24,6 +24,7 @@ import {
 export const SOLID_COLOR = 0xc8ced4;
 export const SOLID_PREVIEW = 0x1fd1c1;
 export const SOLID_SELECTED = 0x1fd1c1;
+export const BODY_OUTLINE_ORANGE = 0xff9f1c;
 export const SOLID_HOVER = 0x3d9c9e;
 /** Selected face: body grey mixed 42% toward the accent #2ec4c6 (design/mesh-mode/ frames). */
 export const FACE_SELECTED = 0x87cace;
@@ -235,8 +236,8 @@ export function resolveFaceHighlightInput(
     bodyMode = 1;
     bodyColorHex = SOLID_PREVIEW;
   } else if (bodySelected(selected, solid.handleId)) {
-    bodyMode = 1;
-    bodyColorHex = SOLID_SELECTED;
+    // Selected bodies keep natural shaded PBR surfaces framed by the orange outline in selectionMarks.
+    bodyMode = 0;
   } else if (bodySelected(hovered, solid.handleId)) {
     bodyMode = 2;
     bodyColorHex = SOLID_HOVER;

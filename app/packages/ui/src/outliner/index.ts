@@ -1,4 +1,8 @@
-export { OutlinerPanel, type OutlinerPanelProps } from './OutlinerPanel';
+export {
+  OutlinerPanel,
+  type OutlinerPanelProps,
+  type OutlinerSelectModifiers,
+} from './OutlinerPanel';
 export type {
   OutlinerConstraintRow,
   OutlinerFilter,

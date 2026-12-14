@@ -136,6 +136,7 @@ export function dispatchSelectLayerHits(args: {
   readonly hits: readonly ModelSelectionRef[];
   readonly mode: ModelSelectMode;
   readonly fromBox?: boolean | undefined;
+  readonly onViewportClear?: (() => void) | undefined;
 }): void {
   const {
     draft,
@@ -147,6 +148,7 @@ export function dispatchSelectLayerHits(args: {
     hits,
     mode,
     fromBox,
+    onViewportClear,
   } = args;
   if (options?.splitPick) {
     options.splitPick.onPickHit(hits[0] ?? null);
@@ -165,6 +167,9 @@ export function dispatchSelectLayerHits(args: {
   if (draft !== null && handleExtrudeBodyFilterPick({ draft, pickSolids, hits, updateDraft })) {
     setSelectedSolids((current) => applySolidHits(current, hits, 'toggle', fromBox));
     return;
+  }
+  if (hits.length === 0 && mode === 'replace') {
+    onViewportClear?.();
   }
   setSelectedSolids((current) => applySolidHits(current, hits, mode, fromBox));
 }
@@ -287,6 +292,7 @@ export function buildSelectLayerEvents(args: {
   readonly booleanSession: BooleanSession;
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
   readonly setHoveredSolids: (next: ModelSelectionRef[]) => void;
+  readonly onViewportClear?: (() => void) | undefined;
   readonly options?: SelectLayerOptions | undefined;
   readonly pickSolids: readonly WorldSolidMesh[];
   readonly onDoubleClickBody?: ((featureId: NodeId) => void) | undefined;
@@ -310,6 +316,7 @@ export function buildSelectLayerEvents(args: {
         hits,
         mode,
         fromBox,
+        onViewportClear: args.onViewportClear,
       });
     },
     onDoubleClickBody: args.onDoubleClickBody,

@@ -23,6 +23,7 @@ import {
 } from '../../../features/3d-view/src/outliner';
 import {
   collectAncestorContainerIds,
+  expandOutlinerRowTargets,
   findSolidForOutlinerBody,
   findSolidsForOutlinerRow,
   projectSelectedIdsToVisibleRows,
@@ -437,5 +438,79 @@ describe('outlinerSelectionSync', () => {
     expect(
       findSolidsForOutlinerRow(doc, solids, solidBodyRowId('h-solid-only')).map((s) => s.handleId),
     ).toEqual(['h-solid-only']);
+  });
+
+  it('expands visible, hidden, group, and multi-select Outliner targets without unhiding', () => {
+    const store = createDocumentStore(createDocument());
+    const compId = store.getDocument().activeComponentId;
+    store.dispatchBatch('Add mixed group and hidden targets', [
+      addNodeCommand({
+        id: 'folder-mix',
+        kind: 'folder',
+        name: 'Mixed Group',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        childIds: [],
+      }),
+      addNodeCommand(makeBody('b-vis', 'folder-mix', 'f-vis')),
+      addNodeCommand({
+        ...makeBody('b-hid', 'folder-mix', 'f-hid'),
+        visible: false,
+      }),
+      addNodeCommand({
+        id: 'sk-hid',
+        kind: 'sketch',
+        name: 'Hidden Sketch',
+        parentId: 'folder-mix',
+        visible: false,
+        locked: false,
+        planeId: 'pl-xy',
+        entities: {},
+        dimensions: {},
+        constraints: {},
+      } satisfies SketchNode),
+      addPlaneCommand({
+        id: 'pl-hid',
+        kind: 'plane',
+        name: 'Hidden Plane',
+        parentId: compId,
+        visible: false,
+        locked: false,
+        originMm: { x: 0, y: 0, z: 15 },
+        normal: { x: 0, y: 0, z: 1 },
+        xAxis: { x: 1, y: 0, z: 0 },
+        source: { kind: 'offset', referencePlaneId: 'pl-xy', offsetMm: 15 },
+      }),
+    ]);
+
+    const doc = store.getDocument();
+    const sVis = makeSolid('h-vis', 'f-vis', 'b-vis');
+    const sHid = makeSolid('h-hid', 'f-hid', 'b-hid');
+    const allSolids = [sVis, sHid];
+    const visibleSolids = [sVis];
+
+    // Direct hidden body -> ghost-outlined without unhiding
+    const directHidden = expandOutlinerRowTargets(doc, allSolids, visibleSolids, ['b-hid']);
+    expect(directHidden.visibleSolids).toEqual([]);
+    expect(directHidden.hiddenSolids.map((s) => s.handleId)).toEqual(['h-hid']);
+    expect(directHidden.hiddenRowIds).toEqual(['b-hid']);
+    expect(directHidden.lookAtNodeIds).toEqual(['b-hid']);
+
+    // Mixed group expands to all descendants: outlines visible and ghost-outlines hidden
+    const groupExpanded = expandOutlinerRowTargets(doc, allSolids, visibleSolids, ['folder-mix']);
+    expect(groupExpanded.visibleSolids.map((s) => s.handleId)).toEqual(['h-vis']);
+    expect(groupExpanded.hiddenSolids.map((s) => s.handleId)).toEqual(['h-hid']);
+    expect(groupExpanded.hiddenSketchIds).toEqual(['sk-hid']);
+    expect(groupExpanded.visibleSketchIds).toEqual([]);
+    expect(groupExpanded.expandedRowIds).toContain('b-vis');
+    expect(groupExpanded.expandedRowIds).toContain('b-hid');
+    expect(groupExpanded.expandedRowIds).toContain('sk-hid');
+
+    // Multi-select combining hidden plane + visible body keeps both
+    const multi = expandOutlinerRowTargets(doc, allSolids, visibleSolids, ['b-vis', 'pl-hid']);
+    expect(multi.visibleSolids.map((s) => s.handleId)).toEqual(['h-vis']);
+    expect(multi.hiddenConstructIds).toEqual(['pl-hid']);
+    expect(multi.hiddenRowIds).toContain('pl-hid');
   });
 });

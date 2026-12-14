@@ -47,6 +47,7 @@ export type PackWorkspaceDeps = {
   readonly s: ReturnType<typeof useModelSubscriptions>;
   readonly features: ReturnType<typeof useModelSubscriptions>['features'];
   readonly solids: readonly WorldSolidMesh[];
+  readonly allSolids: readonly WorldSolidMesh[];
   readonly toolPreview: ToolPreviewSpec | null;
   readonly committedSolids: readonly WorldSolidMesh[];
   readonly hasExtrudeProfile: boolean;
@@ -241,6 +242,7 @@ export function packModelSelectionProps(
   solids: readonly WorldSolidMesh[],
   toolPreview: ToolPreviewSpec | null,
   committedSolids: readonly WorldSolidMesh[],
+  allSolids: readonly WorldSolidMesh[],
 ) {
   return {
     selectEnabled:
@@ -249,12 +251,15 @@ export function packModelSelectionProps(
     camera: s.camera,
     viewport: s.viewport,
     solids,
+    allSolids,
     toolPreview,
     committedSolids,
     baseMeshes: s.meshes,
     selectedSolids: s.selectedSolids,
     hoveredSolids: s.hoveredSolids,
     setHoveredSolids: s.setHoveredSolids,
+    viewportClearSeq: s.viewportClearSeq,
+    notifyViewportClear: s.notifyViewportClear,
     filters: s.filters,
     selectMode: s.selectMode,
     xray: s.xray,

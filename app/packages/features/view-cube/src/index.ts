@@ -38,6 +38,7 @@ export {
   lookAtPoint,
   lookAtTarget,
   resolveLookAtTarget,
+  resolveMultiOutlinerLookAtTarget,
   type LookAtMeshData,
   type LookAtSelectionRef,
   type LookAtSolid,

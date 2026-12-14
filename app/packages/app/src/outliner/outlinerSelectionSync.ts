@@ -5,6 +5,7 @@ import {
   collectOutlinerParentMap,
   featureBodyRowId,
   findBodyIdByFeatureLineage,
+  isNodeShown,
   parseBoolGroupRowId,
   parseFeatureBodyRowId,
   parseParamBodyRowId,
@@ -300,4 +301,216 @@ export function collectAncestorContainerIds(
     }
   }
   return ancestors;
+}
+
+export type ExpandedOutlinerSelection = {
+  /** All selected row IDs including descendant rows inside any selected group/container. */
+  readonly expandedRowIds: readonly NodeId[];
+  /** Visible solid meshes that should get the orange outline in the scene. */
+  readonly visibleSolids: readonly WorldSolidMesh[];
+  /** Hidden solid meshes that should get a persistent dashed orange ghost outline without unhiding. */
+  readonly hiddenSolids: readonly WorldSolidMesh[];
+  /** Visible non-active sketches inside the selection (selectable as ghost/orange sketches in Part). */
+  readonly visibleSketchIds: readonly NodeId[];
+  /** Hidden sketches inside the selection that should render with a persistent orange ghost outline. */
+  readonly hiddenSketchIds: readonly NodeId[];
+  /** Visible non-base construction items (planes, axes, points) in the selection. */
+  readonly visibleConstructIds: readonly NodeId[];
+  /** Hidden construction items (planes, axes, points) in the selection for ghost outlines. */
+  readonly hiddenConstructIds: readonly NodeId[];
+  /** Outliner row IDs representing hidden selected objects (used for row Ghost badges/styling). */
+  readonly hiddenRowIds: readonly NodeId[];
+  /** Individual object node IDs (bodies, sketches, planes, axes, points, images) for Look-At averaging. */
+  readonly lookAtNodeIds: readonly NodeId[];
+};
+
+function isGroupRowId(doc: ProjectDocument, rowId: NodeId): boolean {
+  if (parseParamGroupRowId(rowId) !== null || parseBoolGroupRowId(rowId) !== null) return true;
+  const node = doc.nodes[rowId];
+  return node?.kind === 'assembly' || node?.kind === 'component' || node?.kind === 'folder';
+}
+
+function addSolidsFromRow(args: {
+  readonly doc: ProjectDocument;
+  readonly allSolids: readonly WorldSolidMesh[];
+  readonly visibleHandles: ReadonlySet<string>;
+  readonly rowId: NodeId;
+  readonly visibleOut: WorldSolidMesh[];
+  readonly hiddenOut: WorldSolidMesh[];
+  readonly seenHandles: Set<string>;
+}): boolean {
+  const matched = findSolidsForOutlinerRow(args.doc, args.allSolids, args.rowId);
+  let anyHidden = false;
+  for (const solid of matched) {
+    if (!args.visibleHandles.has(solid.handleId)) anyHidden = true;
+    if (args.seenHandles.has(solid.handleId)) continue;
+    args.seenHandles.add(solid.handleId);
+    if (args.visibleHandles.has(solid.handleId)) args.visibleOut.push(solid);
+    else args.hiddenOut.push(solid);
+  }
+  return anyHidden;
+}
+
+function buildExpandedRowList(
+  doc: ProjectDocument,
+  parentMap: ReadonlyMap<NodeId, NodeId | null>,
+  rowIds: readonly NodeId[],
+): NodeId[] {
+  const childrenMap = new Map<NodeId, NodeId[]>();
+  for (const [id, parentId] of parentMap) {
+    if (!parentId) continue;
+    let list = childrenMap.get(parentId);
+    if (!list) {
+      list = [];
+      childrenMap.set(parentId, list);
+    }
+    list.push(id);
+  }
+  const expandedRowIds: NodeId[] = [];
+  const seen = new Set<NodeId>();
+  const stack = [...rowIds].reverse();
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (!cur || seen.has(cur)) continue;
+    if (!doc.nodes[cur] && !parentMap.has(cur)) continue;
+    seen.add(cur);
+    expandedRowIds.push(cur);
+    const kids = childrenMap.get(cur);
+    if (!kids) continue;
+    for (let i = kids.length - 1; i >= 0; i -= 1) {
+      const kid = kids[i];
+      if (kid) stack.push(kid);
+    }
+  }
+  return expandedRowIds;
+}
+
+type TargetAccumulators = {
+  readonly doc: ProjectDocument;
+  readonly allSolids: readonly WorldSolidMesh[];
+  readonly visibleHandles: ReadonlySet<string>;
+  readonly seenHandles: Set<string>;
+  readonly visibleSolids: WorldSolidMesh[];
+  readonly hiddenSolids: WorldSolidMesh[];
+  readonly visibleSketchIds: NodeId[];
+  readonly hiddenSketchIds: NodeId[];
+  readonly visibleConstructIds: NodeId[];
+  readonly hiddenConstructIds: NodeId[];
+  readonly hiddenRowIds: NodeId[];
+  readonly lookAtNodeIds: NodeId[];
+  readonly seenLookAt: Set<NodeId>;
+  readonly seenHiddenRow: Set<NodeId>;
+};
+
+function markHidden(acc: TargetAccumulators, rowId: NodeId): void {
+  if (acc.seenHiddenRow.has(rowId)) return;
+  acc.seenHiddenRow.add(rowId);
+  acc.hiddenRowIds.push(rowId);
+}
+
+function pushLookAtNode(acc: TargetAccumulators, id: NodeId): void {
+  if (acc.seenLookAt.has(id)) return;
+  acc.seenLookAt.add(id);
+  acc.lookAtNodeIds.push(id);
+}
+
+function collectExpandedRowTarget(acc: TargetAccumulators, rowId: NodeId): void {
+  const { doc } = acc;
+  if (isGroupRowId(doc, rowId)) {
+    if (parseBoolGroupRowId(rowId) !== null || parseParamGroupRowId(rowId) !== null) {
+      const hadHidden = addSolidsFromRow({
+        doc,
+        allSolids: acc.allSolids,
+        visibleHandles: acc.visibleHandles,
+        rowId,
+        visibleOut: acc.visibleSolids,
+        hiddenOut: acc.hiddenSolids,
+        seenHandles: acc.seenHandles,
+      });
+      if (hadHidden) markHidden(acc, rowId);
+    }
+    return;
+  }
+  const node = doc.nodes[rowId];
+  if (node?.kind === 'sketch') {
+    pushLookAtNode(acc, node.id);
+    if (isNodeShown(doc, node.id)) acc.visibleSketchIds.push(node.id);
+    else {
+      acc.hiddenSketchIds.push(node.id);
+      markHidden(acc, rowId);
+    }
+    return;
+  }
+  if (node?.kind === 'plane' || node?.kind === 'axis' || node?.kind === 'point') {
+    pushLookAtNode(acc, node.id);
+    if (node.kind === 'plane' && node.source.kind === 'base') return;
+    if (isNodeShown(doc, node.id)) acc.visibleConstructIds.push(node.id);
+    else {
+      acc.hiddenConstructIds.push(node.id);
+      markHidden(acc, rowId);
+    }
+    return;
+  }
+  if (node?.kind === 'image') {
+    pushLookAtNode(acc, node.id);
+    if (!isNodeShown(doc, node.id)) markHidden(acc, rowId);
+    return;
+  }
+  const hadHidden = addSolidsFromRow({
+    doc,
+    allSolids: acc.allSolids,
+    visibleHandles: acc.visibleHandles,
+    rowId,
+    visibleOut: acc.visibleSolids,
+    hiddenOut: acc.hiddenSolids,
+    seenHandles: acc.seenHandles,
+  });
+  if (node?.kind === 'body') {
+    pushLookAtNode(acc, node.id);
+    if (!isNodeShown(doc, node.id) || hadHidden) markHidden(acc, rowId);
+  } else if (hadHidden) {
+    markHidden(acc, rowId);
+  }
+}
+
+/**
+ * Expands Outliner row selections (including groups/folders/components/parametric/boolean combos)
+ * into every constituent object, separating visible objects from hidden objects (persistent ghost outlines).
+ */
+export function expandOutlinerRowTargets(
+  doc: ProjectDocument,
+  allSolids: readonly WorldSolidMesh[],
+  visibleSolidsList: readonly WorldSolidMesh[],
+  rowIds: readonly NodeId[],
+): ExpandedOutlinerSelection {
+  const parentMap = collectOutlinerParentMap(doc, allSolids);
+  const expandedRowIds = buildExpandedRowList(doc, parentMap, rowIds);
+  const acc: TargetAccumulators = {
+    doc,
+    allSolids,
+    visibleHandles: new Set(visibleSolidsList.map((s) => s.handleId)),
+    seenHandles: new Set(),
+    visibleSolids: [],
+    hiddenSolids: [],
+    visibleSketchIds: [],
+    hiddenSketchIds: [],
+    visibleConstructIds: [],
+    hiddenConstructIds: [],
+    hiddenRowIds: [],
+    lookAtNodeIds: [],
+    seenLookAt: new Set(),
+    seenHiddenRow: new Set(),
+  };
+  for (const rowId of expandedRowIds) collectExpandedRowTarget(acc, rowId);
+  return {
+    expandedRowIds,
+    visibleSolids: acc.visibleSolids,
+    hiddenSolids: acc.hiddenSolids,
+    visibleSketchIds: acc.visibleSketchIds,
+    hiddenSketchIds: acc.hiddenSketchIds,
+    visibleConstructIds: acc.visibleConstructIds,
+    hiddenConstructIds: acc.hiddenConstructIds,
+    hiddenRowIds: acc.hiddenRowIds,
+    lookAtNodeIds: acc.lookAtNodeIds,
+  };
 }

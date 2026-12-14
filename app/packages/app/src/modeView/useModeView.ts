@@ -28,6 +28,8 @@ export function useModeScene(
   uiMode: 'sketch' | 'part' | undefined,
   extraSketchIds?: readonly NodeId[],
   selectedSketchIds?: readonly NodeId[],
+  ghostHiddenSketchIds?: readonly NodeId[],
+  outlinerSelectedSketchIds?: readonly NodeId[],
 ): {
   readonly solids: readonly WorldSolidMesh[] | undefined;
   readonly ghostSketches: ReturnType<typeof ghostSketchLinework>;
@@ -47,6 +49,20 @@ export function useModeScene(
     for (const id of selectedSketchIds) merged.add(id);
     return merged;
   }, [pick.pickedSketchIds, selectedSketchIds]);
+  const ghostHiddenSet = useMemo(
+    () =>
+      ghostHiddenSketchIds && ghostHiddenSketchIds.length > 0
+        ? new Set(ghostHiddenSketchIds)
+        : undefined,
+    [ghostHiddenSketchIds],
+  );
+  const orangeSelectedSet = useMemo(
+    () =>
+      outlinerSelectedSketchIds && outlinerSelectedSketchIds.length > 0
+        ? new Set(outlinerSelectedSketchIds)
+        : undefined,
+    [outlinerSelectedSketchIds],
+  );
   const ghostSketches = useMemo(
     () =>
       uiMode !== undefined
@@ -56,11 +72,24 @@ export function useModeScene(
             {
               hover: pick.hoverSketchId,
               picked: pickedSet,
+              orangeSelected: orangeSelectedSet,
+              ghostHidden: ghostHiddenSet,
             },
             extraSketchIds,
+            ghostHiddenSketchIds,
           )
         : null,
-    [doc, uiMode, snapshot, pick.hoverSketchId, pickedSet, extraSketchIds],
+    [
+      doc,
+      uiMode,
+      snapshot,
+      pick.hoverSketchId,
+      pickedSet,
+      orangeSelectedSet,
+      ghostHiddenSet,
+      extraSketchIds,
+      ghostHiddenSketchIds,
+    ],
   );
   return { solids, ghostSketches };
 }

@@ -335,6 +335,8 @@ export function buildWorldSketchModel(
 export type GhostSketchEmphasis = {
   readonly hover: string | null;
   readonly picked: ReadonlySet<string>;
+  readonly orangeSelected?: ReadonlySet<string> | undefined;
+  readonly ghostHidden?: ReadonlySet<string> | undefined;
 };
 
 /**
@@ -355,11 +357,15 @@ export function buildGhostSketchLinework(
     const tag = {
       ghost: true,
       sketchId: id,
-      emphasis: emphasis?.picked.has(id)
-        ? 'selected'
-        : emphasis?.hover === id
-          ? 'hover'
-          : undefined,
+      emphasis: emphasis?.ghostHidden?.has(id)
+        ? 'ghost-hidden-orange'
+        : emphasis?.orangeSelected?.has(id)
+          ? 'selected-orange'
+          : emphasis?.picked.has(id)
+            ? 'selected'
+            : emphasis?.hover === id
+              ? 'hover'
+              : undefined,
     } as const;
     for (const line of work.lines) lines.push({ ...line, ...tag });
     for (const poly of work.polylines) polylines.push({ ...poly, ...tag });

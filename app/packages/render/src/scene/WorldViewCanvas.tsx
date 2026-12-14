@@ -36,7 +36,7 @@ export type WorldLineSeg = {
   readonly emphasis?: GhostEmphasis | undefined;
 };
 
-export type GhostEmphasis = 'hover' | 'selected';
+export type GhostEmphasis = 'hover' | 'selected' | 'selected-orange' | 'ghost-hidden-orange';
 
 export type WorldPolyline = {
   readonly points: readonly Vec3[];
@@ -71,6 +71,7 @@ export type WorldViewCanvasProps = {
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly showGrid?: boolean | undefined;
@@ -96,6 +97,13 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
   const previewScaleAttr = previewScale
     ? `${previewScale.x.toFixed(2)},${previewScale.y.toFixed(2)},${previewScale.z.toFixed(2)}`
     : '';
+  const selectedBodyHandles = new Set(
+    (props.selectedSolids ?? []).filter((r) => r.kind === 'body').map((r) => r.handleId),
+  );
+  const selectedBodyOutlines = (props.solids ?? []).filter(
+    (s) => !s.preview && selectedBodyHandles.has(s.handleId),
+  ).length;
+  const ghostOutlines = props.ghostOutlines ?? [];
   return {
     'data-image-count': props.images?.length ?? 0,
     'data-image-preview': props.images?.some((img) => img.preview) ? 'true' : 'false',
@@ -110,6 +118,9 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
       ) ?? 0,
     'data-solid-count': props.solids?.length ?? 0,
     'data-ghost-solids': props.solids?.filter((solid) => solid.ghost).length ?? 0,
+    'data-selected-body-outlines': selectedBodyOutlines,
+    'data-ghost-outlines': ghostOutlines.length,
+    'data-ghost-outline-ids': ghostOutlines.map((s) => s.handleId).join(','),
     'data-ghost-lines':
       props.lines.filter((line) => line.ghost).length +
       props.polylines.filter((poly) => poly.ghost).length,

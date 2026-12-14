@@ -7,6 +7,7 @@ import type { SelectMode } from './selectionMarksData';
 import type { WorldImageQuad } from './retainedImages';
 import type { WorldScanCloud } from './retainedPoints';
 import type { ToolPreviewSpec } from './toolPreviewSolids';
+import type { GhostEmphasis } from './WorldViewCanvas';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 
 /** Everything the retained world scene draws (the canvas props without `visible`). */
@@ -27,14 +28,14 @@ export type WorldSceneInput = {
     readonly dashed?: boolean | undefined;
     readonly color?: number | undefined;
     readonly ghost?: boolean | undefined;
-    readonly emphasis?: 'hover' | 'selected' | undefined;
+    readonly emphasis?: GhostEmphasis | undefined;
   }[];
   readonly polylines: readonly {
     readonly points: readonly Vec3[];
     readonly preview?: boolean | undefined;
     readonly closed?: boolean | undefined;
     readonly ghost?: boolean | undefined;
-    readonly emphasis?: 'hover' | 'selected' | undefined;
+    readonly emphasis?: GhostEmphasis | undefined;
     readonly color?: number | undefined;
   }[];
   readonly points: readonly {
@@ -49,6 +50,7 @@ export type WorldSceneInput = {
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
+  readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly showGrid?: boolean | undefined;
@@ -244,7 +246,8 @@ function solidsEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
 function marksEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
   return (
     (a.selectMode ?? 'body') === (b.selectMode ?? 'body') &&
-    (a.pixelRatio ?? 1) === (b.pixelRatio ?? 1)
+    (a.pixelRatio ?? 1) === (b.pixelRatio ?? 1) &&
+    listEq(a.ghostOutlines ?? EMPTY_SOLIDS, b.ghostOutlines ?? EMPTY_SOLIDS, solidEq)
   );
 }
 

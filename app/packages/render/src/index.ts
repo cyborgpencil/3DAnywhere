@@ -33,6 +33,7 @@ export {
 } from './scene/retainedSolids';
 export {
   addWorldSolids,
+  BODY_OUTLINE_ORANGE,
   type WorldSolidMesh,
   type WorldSolidMeshData,
   type WorldMeshEdgeGroup,

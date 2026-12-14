@@ -6,6 +6,7 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import {
+  isNodeShown,
   parseBoolGroupRowId,
   parseFeatureBodyRowId,
   parseParamBodyRowId,
@@ -155,6 +156,55 @@ function toggleFeatureBodyVisibility(
       sourceFeatureId: featId,
     }),
   );
+}
+
+/** True when an Outliner row (node, parametric group/slot, boolean combo, or feature body) is currently shown. */
+export function isOutlinerRowShown(
+  doc: ProjectDocument,
+  id: NodeId,
+  viewportSolids?: readonly OutlinerSolidRef[],
+): boolean {
+  const node = doc.nodes[id];
+  if (node) return isNodeShown(doc, id);
+  const paramId = parseParamGroupRowId(id);
+  if (paramId !== null) {
+    const inst = (doc.parametricObjects ?? []).find((item) => item.id === paramId);
+    if (!inst) return true;
+    const slots = resolveParametricBodySlots(doc, inst, viewportSolids);
+    if (slots.length > 0) {
+      return slots.some((slot) =>
+        slot.bodyNodeId ? isNodeShown(doc, slot.bodyNodeId) : isNodeShown(doc, inst.componentId),
+      );
+    }
+    return [...inst.ownedSketchIds, ...inst.ownedPlaneIds].some((nid) => isNodeShown(doc, nid));
+  }
+  const slotRef = parseParamBodyRowId(id);
+  if (slotRef !== null) {
+    const inst = (doc.parametricObjects ?? []).find((item) => item.id === slotRef.instanceId);
+    if (!inst) return true;
+    const slot = resolveParametricBodySlots(doc, inst, viewportSolids).find(
+      (s) => s.rowId === id || s.slotId === slotRef.slotId,
+    );
+    if (!slot) return true;
+    return slot.bodyNodeId ? isNodeShown(doc, slot.bodyNodeId) : isNodeShown(doc, inst.componentId);
+  }
+  const boolFeatId = parseBoolGroupRowId(id);
+  if (boolFeatId !== null) {
+    for (const n of Object.values(doc.nodes)) {
+      if (n.kind !== 'component') continue;
+      const combo = resolveBooleanCombos(doc, n.id).find((c) => c.featureId === boolFeatId);
+      if (combo) return combo.childBodyNodeIds.some((cid) => isNodeShown(doc, cid));
+    }
+    return true;
+  }
+  const featBodyId = parseFeatureBodyRowId(id);
+  if (featBodyId !== null) {
+    const existing = Object.values(doc.nodes).find(
+      (n) => n.kind === 'body' && n.sourceFeatureId === featBodyId,
+    );
+    return existing ? isNodeShown(doc, existing.id) : true;
+  }
+  return true;
 }
 
 /** Handles synthetic Outliner row visibility toggles (images, parametric groups/slots, booleans, and unrepresented feature bodies). */

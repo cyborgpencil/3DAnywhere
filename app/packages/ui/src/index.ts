@@ -323,6 +323,7 @@ export {
   type OutlinerMenuAction,
   type OutlinerPanelProps,
   type OutlinerRow,
+  type OutlinerSelectModifiers,
 } from './outliner';
 export {
   AboutDialog,

@@ -110,6 +110,9 @@ export type RailAndViewChromeDeps = {
     | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly solids?: readonly WorldSolidMesh[] | undefined;
+  readonly allSolids?: readonly WorldSolidMesh[] | undefined;
+  readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
+  readonly ghostOutlineSketchIds?: readonly NodeId[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly movePreview?: MovePreview | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
@@ -120,6 +123,7 @@ export type RailAndViewChromeDeps = {
   readonly extrudeOpen?: boolean | undefined;
   readonly booleanOpen?: boolean | undefined;
   readonly outlinerSelectedNodeId?: NodeId | null | undefined;
+  readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
@@ -207,11 +211,15 @@ function useSketchChromeForRail(
     onCloseNewSketch: closeMenu,
     showToast: deps.showToast,
     solids: deps.solids,
+    allSolids: deps.allSolids,
+    ghostOutlines: deps.ghostOutlines,
+    ghostOutlineSketchIds: deps.ghostOutlineSketchIds,
     toolPreview: deps.toolPreview,
     movePreview: deps.movePreview,
     selectedSolids: deps.selectedSolids,
     moveGizmo: deps.moveGizmo,
     outlinerSelectedNodeId: deps.outlinerSelectedNodeId,
+    outlinerSelectedNodeIds: deps.outlinerSelectedNodeIds,
     activeFeatureSketchIds: deps.activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
     scanClouds: deps.scanClouds,

@@ -1,20 +1,30 @@
 import {
   BufferGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
+  Mesh,
+  MeshBasicMaterial,
   Points,
   ShaderMaterial,
+  Uint32BufferAttribute,
   type Object3D,
 } from 'three';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
-import { bodySelectionMarks, marksEmpty, type SelectMode } from './selectionMarksData';
-import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
+import {
+  bodyOutlineSegments,
+  bodySelectionMarks,
+  marksEmpty,
+  type SelectMode,
+} from './selectionMarksData';
+import { BODY_OUTLINE_ORANGE, type ModelSelectionRef, type WorldSolidMesh } from './worldSolids';
 
 /** Design colors (design/mesh-mode/ frames). */
 export const MARK_ACCENT = 0x2ec4c6;
+export { BODY_OUTLINE_ORANGE };
 const MARK_INK = 0x1b1f23;
 const MARK_PAPER = 0xe9ecef;
 const WHITE = 0xffffff;
@@ -82,6 +92,8 @@ export type LineStyle = {
 };
 
 export const LINE_STYLES = {
+  bodySelected: { color: BODY_OUTLINE_ORANGE, opacity: 1, width: 3.4 },
+  bodyHiddenGhost: { color: BODY_OUTLINE_ORANGE, opacity: 0.78, width: 2.6 },
   edgeSelected: { color: MARK_ACCENT, opacity: 1, width: 3.6 },
   edgeHovered: { color: WHITE, opacity: 0.55, width: 6.5 },
   faceSelected: { color: MARK_ACCENT, opacity: 1, width: 2.6 },
@@ -128,6 +140,8 @@ export type SelectionMarksInput = {
   readonly xray: boolean;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly pixelRatio: number;
+  /** Hidden bodies selected in Outliner: drawn as persistent orange ghost outlines without unhiding. */
+  readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
 };
 
 /** Round, ringed screen-size dots (no textures, so no DOM is needed). */
@@ -169,6 +183,7 @@ export function createFatLines(
   style: LineStyle,
   viewport: { readonly width: number; readonly height: number },
   xray: boolean,
+  dashed = false,
 ): LineSegments2 {
   const geom = new LineSegmentsGeometry();
   geom.setPositions(segments);
@@ -179,14 +194,35 @@ export function createFatLines(
     opacity: style.opacity,
     depthWrite: false,
     depthTest: !xray,
+    ...(dashed ? { dashed: true, dashSize: 5, gapSize: 3 } : {}),
   });
   material.resolution.set(Math.max(1, viewport.width), Math.max(1, viewport.height));
   material.polygonOffset = true;
   material.polygonOffsetFactor = -2;
   material.polygonOffsetUnits = -4;
   const lines = new LineSegments2(geom, material);
+  if (dashed) lines.computeLineDistances();
   lines.renderOrder = MARK_RENDER_ORDER;
   return lines;
+}
+
+function addHiddenGhostMesh(group: Object3D, solid: WorldSolidMesh): void {
+  const { positionsMm, indices } = solid.mesh;
+  if (positionsMm.length < 9 || indices.length < 3) return;
+  const geom = new BufferGeometry();
+  geom.setAttribute('position', new Float32BufferAttribute(positionsMm, 3));
+  geom.setIndex(new Uint32BufferAttribute(indices, 1));
+  const mat = new MeshBasicMaterial({
+    color: BODY_OUTLINE_ORANGE,
+    transparent: true,
+    opacity: 0.08,
+    depthWrite: false,
+    depthTest: false,
+    side: DoubleSide,
+  });
+  const mesh = new Mesh(geom, mat);
+  mesh.renderOrder = MARK_RENDER_ORDER;
+  group.add(mesh);
 }
 
 /** View-space lift for a body's dots: 0.5% of its bounding-box diagonal. */
@@ -215,13 +251,14 @@ export function dotLiftMm(positionsMm: Float32Array): number {
  * change; body geometry is never touched.
  */
 export function buildSelectionMarks(group: Object3D, input: SelectionMarksInput): void {
+  const { pixelRatio: pr, viewport: vp, xray } = input;
   for (const solid of input.solids) {
     const m = bodySelectionMarks(solid, input.mode, input.selected, input.hovered);
     if (marksEmpty(m)) continue;
     const body = new Group();
     body.name = `marks-${solid.handleId}`;
-    const { pixelRatio: pr, viewport: vp, xray } = input;
     const lines: [Float32Array, LineStyle][] = [
+      [m.selectedBodyOutline, LINE_STYLES.bodySelected],
       [m.hoveredFaceOutline, LINE_STYLES.faceHovered],
       [m.selectedFaceOutline, LINE_STYLES.faceSelected],
       [m.hoveredEdges, LINE_STYLES.edgeHovered],
@@ -243,6 +280,19 @@ export function buildSelectionMarks(group: Object3D, input: SelectionMarksInput)
       if (points.length >= 3) body.add(createDots(points, style, pr, xray, lift));
     }
     group.add(body);
+  }
+  for (const solid of input.ghostOutlines ?? []) {
+    const segments = bodyOutlineSegments(solid);
+    if (segments.length < 6 && solid.mesh.positionsMm.length < 9) continue;
+    const ghostGroup = new Group();
+    ghostGroup.name = `ghost-outline-${solid.handleId}`;
+    addHiddenGhostMesh(ghostGroup, solid);
+    if (segments.length >= 6) {
+      const lines = createFatLines(segments, LINE_STYLES.bodyHiddenGhost, vp, true, true);
+      lines.renderOrder = MARK_RENDER_ORDER + 1;
+      ghostGroup.add(lines);
+    }
+    group.add(ghostGroup);
   }
 }
 

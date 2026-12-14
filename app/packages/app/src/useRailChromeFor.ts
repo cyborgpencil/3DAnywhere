@@ -28,13 +28,14 @@ import type { useSketchOnFace } from './sketch-on-face/useSketchOnFace';
 import type { useRuntimeSubscriptions, useToastNotifier } from './sketchControllerHelpers';
 import type { railCallbacksFor } from './align/alignChrome';
 import { faceRailArgs } from './sketchControllerWiring';
-import { createSketchOnPlaneNode } from './sketchViewCubeHandlers';
+import { applyLookAtOutlinerSelection, createSketchOnPlaneNode } from './sketchViewCubeHandlers';
 import { useRailAndViewChrome } from './useRailAndViewChrome';
 
 function constructChromeProps(
   runtime: AppRuntime,
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   modelUi: ModelWorkspace,
+  outliner: ReturnType<typeof useOutliner>,
   setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void,
   construct?: ReturnType<typeof useConstructSession>,
 ) {
@@ -51,50 +52,63 @@ function constructChromeProps(
       : undefined,
     constructOpen: construct?.open,
     constructPreviewPlanes: construct?.previewPlanes,
-    constructVisuals: collectVisibleConstructionVisuals(rt.doc, modelUi.lastRebuild ?? null),
+    constructVisuals: collectVisibleConstructionVisuals(
+      rt.doc,
+      modelUi.lastRebuild ?? null,
+      outliner.selectedConstructIds,
+      outliner.ghostOutlineConstructIds,
+    ),
   };
 }
 
-export function useRailChromeFor(
-  deps: {
-    readonly runtime: AppRuntime;
-    readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-    readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
-    readonly ui: {
-      readonly openMenu: OpenMenuKind;
-      readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
-      readonly setButtonHint: (hint: string | null) => void;
-    };
-    readonly modelUi: ModelWorkspace;
-    readonly outliner: ReturnType<typeof useOutliner>;
-    readonly uiMode: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh';
-    readonly solidsOverride?: readonly WorldSolidMesh[] | undefined;
-    readonly toolPreviewOverride?: ToolPreviewSpec | null | undefined;
-    readonly camOverlay?: CamOverlaySpec | null | undefined;
-    readonly scanClouds?: readonly WorldScanCloud[] | undefined;
-    readonly motionDisplay?: MotionDisplayProps | undefined;
-    readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
-    readonly movePreview: MoveSession['preview'];
-    readonly sketchMoveGizmo?: MoveSession['sketchGizmo'] | undefined;
-    readonly construct?: ReturnType<typeof useConstructSession> | undefined;
-    readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
-    readonly showLockedViewGrid?: boolean | undefined;
-    readonly sketch3dPreview?:
-      | { readonly lines: readonly WorldLineSeg[]; readonly polylines: readonly WorldPolyline[] }
-      | null
-      | undefined;
-    readonly sketch3dHudChrome?: ReactNode | undefined;
-    readonly onChoose3DSketch?: (() => void) | undefined;
-  },
+type RailChromeDeps = {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
+  readonly ui: {
+    readonly openMenu: OpenMenuKind;
+    readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
+    readonly setButtonHint: (hint: string | null) => void;
+  };
+  readonly modelUi: ModelWorkspace;
+  readonly outliner: ReturnType<typeof useOutliner>;
+  readonly uiMode: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh';
+  readonly solidsOverride?: readonly WorldSolidMesh[] | undefined;
+  readonly toolPreviewOverride?: ToolPreviewSpec | null | undefined;
+  readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly scanClouds?: readonly WorldScanCloud[] | undefined;
+  readonly motionDisplay?: MotionDisplayProps | undefined;
+  readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
+  readonly movePreview: MoveSession['preview'];
+  readonly sketchMoveGizmo?: MoveSession['sketchGizmo'] | undefined;
+  readonly construct?: ReturnType<typeof useConstructSession> | undefined;
+  readonly splitPreviewPlanes?: readonly WorldPlanePreview[] | undefined;
+  readonly showLockedViewGrid?: boolean | undefined;
+  readonly sketch3dPreview?:
+    | { readonly lines: readonly WorldLineSeg[]; readonly polylines: readonly WorldPolyline[] }
+    | null
+    | undefined;
+  readonly sketch3dHudChrome?: ReactNode | undefined;
+  readonly onChoose3DSketch?: (() => void) | undefined;
+};
+
+function buildWorldChromeArgs(
+  deps: RailChromeDeps,
   railCallbacks: ReturnType<typeof railCallbacksFor>,
 ) {
   const { runtime, rt, ui, modelUi, outliner, uiMode } = deps;
   const activeFeatureSketchIds = [modelUi.draft?.sketchId, modelUi.revolveDraft?.sketchId].filter(
     (id): id is string => Boolean(id),
   );
-  const showGrid = rt.snapSettings.showGrid;
-  const extra = constructChromeProps(runtime, rt, modelUi, ui.setOpenMenu, deps.construct);
-  return useRailAndViewChrome({
+  const extra = constructChromeProps(
+    runtime,
+    rt,
+    modelUi,
+    outliner,
+    ui.setOpenMenu,
+    deps.construct,
+  );
+  return {
     runtime,
     rt,
     openMenu: ui.openMenu,
@@ -108,6 +122,9 @@ export function useRailChromeFor(
     sketch3dHudChrome: deps.sketch3dHudChrome,
     showToast: deps.showToast,
     solids: deps.solidsOverride ?? modelUi.solids,
+    allSolids: modelUi.allSolids,
+    ghostOutlines: outliner.ghostOutlineSolids,
+    ghostOutlineSketchIds: outliner.ghostOutlineSketchIds,
     toolPreview:
       deps.toolPreviewOverride !== undefined ? deps.toolPreviewOverride : modelUi.toolPreview,
     movePreview: deps.movePreview,
@@ -116,33 +133,64 @@ export function useRailChromeFor(
     hoveredSolids: modelUi.hoveredSolids,
     selectMode: modelUi.selectMode,
     xray: modelUi.xray || modelUi.editingXray,
-    showGrid,
+    showGrid: rt.snapSettings.showGrid,
     moveGizmo:
       modelUi.moveGizmo.renderState ??
       (deps.sketchMoveGizmo?.open ? deps.sketchMoveGizmo.renderState : null),
     extrudeOpen: modelUi.extrudeOpen || modelUi.revolveOpen || modelUi.holeOpen,
     booleanOpen: modelUi.booleanSession.open || modelUi.fillet.draft !== null,
     outlinerSelectedNodeId: outliner.selectedNodeId,
+    outlinerSelectedNodeIds: outliner.selectedNodeIds,
     activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
     scanClouds: deps.scanClouds,
     motionDisplay: deps.motionDisplay,
     onButtonHint: ui.setButtonHint,
-  });
+  };
 }
 
-export function outlinerWorkspaceCallbacks(
+export function useRailChromeFor(
+  deps: RailChromeDeps,
+  railCallbacks: ReturnType<typeof railCallbacksFor>,
+) {
+  return useRailAndViewChrome(buildWorldChromeArgs(deps, railCallbacks));
+}
+
+function pickBooleanRowInDoc(
+  doc: ReturnType<typeof useRuntimeSubscriptions>['doc'],
+  modelUi: ModelWorkspace,
+  rowId: NodeId,
+): boolean {
+  const boolFeatId = parseBoolGroupRowId(rowId);
+  if (boolFeatId !== null) {
+    for (const node of Object.values(doc.nodes)) {
+      if (node.kind !== 'component') continue;
+      const combo = resolveBooleanCombos(doc, node.id).find((c) => c.featureId === boolFeatId);
+      if (combo) {
+        modelUi.booleanSession.pickBody(combo.targetFeatureId);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function buildOutlinerPickCallbacks(
   runtime: AppRuntime,
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   modelUi: ModelWorkspace,
-  construct: ReturnType<typeof useConstructSession>,
-  showToast: ReturnType<typeof useToastNotifier>['showToast'],
-  onChangeSketchPlane?: (sketchId: NodeId) => void,
 ) {
   return {
-    viewportSolids: modelUi.solids,
-    selectedSolids: modelUi.selectedSolids,
-    sketchEntityIds: rt.sketchSelection.entityIds,
+    onPickToolRow: (rowId: NodeId) => {
+      if (!modelUi.booleanSession.open) return false;
+      if (pickBooleanRowInDoc(rt.doc, modelUi, rowId)) return true;
+      const node = rt.doc.nodes[rowId];
+      if (node?.kind === 'body' && node.sourceFeatureId) {
+        modelUi.booleanSession.pickBody(node.sourceFeatureId);
+        return true;
+      }
+      return false;
+    },
     onViewportSelectBody: (bodyId: NodeId) => {
       const node = rt.doc.nodes[bodyId];
       if (node?.kind !== 'body') return false;
@@ -157,19 +205,7 @@ export function outlinerWorkspaceCallbacks(
       return true;
     },
     onViewportSelectRow: (rowId: NodeId) => {
-      const boolFeatId = parseBoolGroupRowId(rowId);
-      if (modelUi.booleanSession.open && boolFeatId !== null) {
-        for (const node of Object.values(rt.doc.nodes)) {
-          if (node.kind !== 'component') continue;
-          const combo = resolveBooleanCombos(rt.doc, node.id).find(
-            (c) => c.featureId === boolFeatId,
-          );
-          if (combo) {
-            modelUi.booleanSession.pickBody(combo.targetFeatureId);
-            return true;
-          }
-        }
-      }
+      if (modelUi.booleanSession.open && pickBooleanRowInDoc(rt.doc, modelUi, rowId)) return true;
       const solids = findSolidsForOutlinerRow(rt.doc, modelUi.solids, rowId);
       if (solids.length === 0) return false;
       modelUi.setSelectedSolids(() => solids.map((s) => ({ kind: 'body', handleId: s.handleId })));
@@ -178,10 +214,36 @@ export function outlinerWorkspaceCallbacks(
     },
     onClearViewportSelection: () => {
       if (modelUi.booleanSession.open || modelUi.hole.open || modelUi.extrudeOpen) return;
-      if (modelUi.selectedSolids.length > 0) {
-        modelUi.setSelectedSolids(() => []);
-      }
+      if (modelUi.selectedSolids.length > 0) modelUi.setSelectedSolids(() => []);
       runtime.pickState.clearPicked();
+    },
+  };
+}
+
+export function outlinerWorkspaceCallbacks(
+  runtime: AppRuntime,
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  modelUi: ModelWorkspace,
+  construct: ReturnType<typeof useConstructSession>,
+  showToast: ReturnType<typeof useToastNotifier>['showToast'],
+  onChangeSketchPlane?: (sketchId: NodeId) => void,
+) {
+  return {
+    viewportSolids: modelUi.solids,
+    allSolids: modelUi.allSolids,
+    selectedSolids: modelUi.selectedSolids,
+    sketchEntityIds: rt.sketchSelection.entityIds,
+    viewportClearSeq: modelUi.viewportClearSeq,
+    multiSelect: modelUi.multi,
+    onSetSelectedSolids: modelUi.setSelectedSolids,
+    ...buildOutlinerPickCallbacks(runtime, rt, modelUi),
+    onLookAtOutliner: (args: {
+      readonly targetSolids: readonly WorldSolidMesh[];
+      readonly nodeIds: readonly NodeId[];
+      readonly fallbackLabel?: string | undefined;
+    }) => {
+      const target = applyLookAtOutlinerSelection(runtime, { solids: modelUi.allSolids, ...args });
+      showToast(`Looking at ${target.label}`);
     },
     onOpenAddPlane: construct.openAddPlane,
     onOpenAddAxis: construct.openAddAxis,
