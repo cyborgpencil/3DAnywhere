@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createMachineExportLoader, loadMachineExportFeature } from './machineExportLoader';
 
 describe('machineExportLoader', () => {
-  // Quarantined (2026-12-09): dynamic import timed out at 5000ms under parallel Vitest worker load; unrelated to cam-setup.
-  it.skip('caches the loaded Export for machine chunk and retries on failure', async () => {
+  it('caches the loaded Export for machine chunk and retries on failure', async () => {
     let attempts = 0;
     const loader = createMachineExportLoader(async () => {
       attempts += 1;
@@ -26,5 +25,5 @@ describe('machineExportLoader', () => {
     const second = await loader.load();
     expect(second).toBe(mod);
     expect(attempts).toBe(2);
-  });
+  }, 30_000);
 });

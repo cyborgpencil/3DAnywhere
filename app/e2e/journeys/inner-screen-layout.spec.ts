@@ -136,6 +136,8 @@ function runDomAudit(elements: (Element | SVGElement)[], params: AuditParams): P
 
     for (const p of probes) {
       const hit = document.elementFromPoint(p.x, p.y);
+      // An open menu is the foreground. A probe that lands on it is covered on purpose.
+      if (fg && hit && fg.contains(hit)) continue;
       if (!hit || !el.contains(hit)) {
         issues.push({
           kind: 'hit',

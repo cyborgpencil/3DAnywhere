@@ -52,8 +52,7 @@ describe('svgLoader', () => {
     expect(importer).toHaveBeenCalledTimes(2);
   });
 
-  // Quarantined (2026-12-09): dynamic import timed out at 5000ms under parallel Vitest worker load; unrelated to cam-setup.
-  it.skip('loads and caches the real lazy SVG feature module', async () => {
+  it('loads and caches the real lazy SVG feature module', async () => {
     const p1 = loadSvgFeature();
     const p2 = loadSvgFeature();
     expect(p1).toBe(p2);
@@ -65,5 +64,5 @@ describe('svgLoader', () => {
     expect(typeof mod.detectedImportUnit).toBe('function');
     expect(typeof mod.defaultSvgPlace).toBe('function');
     expect(typeof mod.exportSketchNow).toBe('function');
-  });
+  }, 30_000);
 });
