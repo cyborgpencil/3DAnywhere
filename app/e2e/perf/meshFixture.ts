@@ -1,7 +1,7 @@
 // Synthetic meshes for the perf harness (ARCHITECTURE.md section 19, step 1).
-// One generator feeds both the Vitest scene-cost fixtures and the Playwright frame-time probe.
+// Matches app/packages/app/src/spike/perfMesh.ts. e2e cannot import the app package.
 
-/** Triangle counts the harness runs at (section 16 names 50k, 100k and 200k for its targets). */
+/** Triangle counts the older frame probe runs at (section 16 also names 50k and 200k). */
 export const PERF_TRIANGLE_COUNTS = [10_000, 100_000, 500_000] as const;
 
 export type FixtureMesh = {
