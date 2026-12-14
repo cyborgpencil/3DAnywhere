@@ -1,4 +1,7 @@
 export type {
+  AsyncSketchSolveLane,
+  AsyncSketchSolveOptions,
+  AsyncSketchSolver,
   ManagedSketchSolver,
   PlanegcsSketchSolver,
   PlanegcsSolverOptions,
@@ -7,8 +10,28 @@ export type {
   SketchSolveResult,
   SketchSolveStatus,
   SketchSolver,
+  SketchSolverBackend,
   SolverConflict,
+  SolverWorkerErrorEvent,
+  SolverWorkerLike,
+  SolverWorkerMessageEvent,
 } from './solver/types';
+
+export {
+  SketchSolveSupersededError,
+  createPlanegcsWorkerMessageHandler,
+  isSketchSolveSupersededError,
+  toSerializableSolverOptions,
+  type SketchSolverWorkerInitOptions,
+  type SketchSolverWorkerRequest,
+  type SketchSolverWorkerResponse,
+} from './solver/solverWorkerProtocol';
+
+export {
+  createAsyncSketchSolver,
+  createMainThreadAsyncSketchSolver,
+  type AsyncSketchSolverOptions,
+} from './solver/asyncSolverAdapter';
 
 export { DRAG_REACH_TOL_MM, MAX_BLOCKER_RESOLVES } from './solver/dragBlockers';
 

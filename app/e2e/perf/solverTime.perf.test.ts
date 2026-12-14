@@ -4,14 +4,21 @@
 // `npm run perf:fixtures`). Measures the real planegcs WASM solver on the main thread (plain,
 // incremental drag, blocked drag via findFirstDragBlocker) plus a structuredClone worker
 // round-trip baseline. Node on a shared VM, numbers recorded, nothing enforced.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { MessageChannel } from 'node:worker_threads';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SketchConstraint, SketchDimension, SketchEntity, Vec2Mm } from '@3da/core';
 import {
+  createAsyncSketchSolver,
+  createPlanegcsWorkerMessageHandler,
   initPlanegcsSolver,
   type PlanegcsSketchSolver,
   type SketchSolveInput,
   type SketchSolveResult,
+  type SketchSolverWorkerRequest,
+  type SolverWorkerErrorEvent,
+  type SolverWorkerLike,
+  type SolverWorkerMessageEvent,
 } from '@3da/sketch';
 
 const FRAME_BUDGET_MS = 16.7;
@@ -184,6 +191,81 @@ function buildGridSketch(spec: SketchSpec): {
     blockedCornerId: 'p_1_1',
     blockedOrigin: { x: CELL_W, y: CELL_H },
   };
+}
+
+function createPerfChannelWorker(): SolverWorkerLike {
+  const channel = new MessageChannel();
+  const handle = createPlanegcsWorkerMessageHandler(
+    (response) => {
+      channel.port2.postMessage(response);
+    },
+    (opts) => initPlanegcsSolver({ ...opts, useDefaultLocateFile: true }),
+  );
+  channel.port2.on('message', (msg: SketchSolverWorkerRequest) => {
+    handle(msg);
+  });
+  const listeners = new Map<(ev: SolverWorkerMessageEvent) => void, (data: unknown) => void>();
+  return {
+    postMessage: (msg) => {
+      channel.port1.postMessage(msg);
+    },
+    terminate: () => {
+      channel.port1.close();
+      channel.port2.close();
+    },
+    addEventListener: (
+      type: 'message' | 'error',
+      fn: ((ev: SolverWorkerMessageEvent) => void) | ((ev: SolverWorkerErrorEvent) => void),
+    ) => {
+      if (type !== 'message') return;
+      const wrapped = (data: unknown): void => {
+        (fn as (ev: SolverWorkerMessageEvent) => void)({ data });
+      };
+      listeners.set(fn as (ev: SolverWorkerMessageEvent) => void, wrapped);
+      channel.port1.on('message', wrapped);
+    },
+    removeEventListener: (
+      type: 'message' | 'error',
+      fn: ((ev: SolverWorkerMessageEvent) => void) | ((ev: SolverWorkerErrorEvent) => void),
+    ) => {
+      if (type !== 'message') return;
+      const wrapped = listeners.get(fn as (ev: SolverWorkerMessageEvent) => void);
+      if (wrapped) {
+        listeners.delete(fn as (ev: SolverWorkerMessageEvent) => void);
+        channel.port1.off('message', wrapped);
+      }
+    },
+  };
+}
+
+function statsFromSamples(samples: readonly number[]): TimingStats {
+  const sorted = [...samples].sort((a, b) => a - b);
+  const med = percentile(sorted, 0.5);
+  const p95 = percentile(sorted, 0.95);
+  const max = sorted[sorted.length - 1] ?? 0;
+  return {
+    samples: sorted.length,
+    medianMs: round2(med),
+    p95Ms: round2(p95),
+    maxMs: round2(max),
+    medianFramePct: framePct(med),
+    p95FramePct: framePct(p95),
+  };
+}
+
+async function measureAsyncRuns<T>(
+  runs: number,
+  warmup: () => Promise<T>,
+  iter: (i: number) => Promise<T>,
+): Promise<{ readonly stats: TimingStats; readonly lastResult: T }> {
+  let lastResult = await warmup();
+  const samples: number[] = [];
+  for (let i = 0; i < runs; i += 1) {
+    const start = performance.now();
+    lastResult = await iter(i);
+    samples.push(performance.now() - start);
+  }
+  return { stats: statsFromSamples(samples), lastResult };
 }
 
 describe('perf solver fixtures (numbers only)', () => {
@@ -419,5 +501,117 @@ describe('perf solver fixtures (numbers only)', () => {
     );
     expect(run.lastResult.ok).toBe(true);
     process.stdout.write(`perf-solver-spline20 ${JSON.stringify(run.stats)}\n`);
+  });
+
+  it('compares 250- and 500-entity solver timings with solverWorker flag off vs on (C36)', async () => {
+    const syncClockSolver = await initPlanegcsSolver({ useDefaultLocateFile: true });
+    const offAdapter = createAsyncSketchSolver({ syncSolver: syncClockSolver, useWorker: false });
+    const onAdapter = createAsyncSketchSolver({
+      syncSolver: syncClockSolver,
+      useWorker: true,
+      workerFactory: createPerfChannelWorker,
+    });
+    await offAdapter.ready;
+    await onAdapter.ready;
+    expect(offAdapter.getBackend()).toBe('main-thread');
+    expect(onAdapter.getBackend()).toBe('worker');
+
+    try {
+      const comparisonRows = [];
+      for (const spec of SKETCH_SPECS.filter((s) => s.targetEntities >= 250)) {
+        const built = buildGridSketch(spec);
+        const runs = spec.targetEntities >= 500 ? 15 : 25;
+        const freeInput = (i: number): SketchSolveInput => ({
+          ...built.input,
+          dragTarget: {
+            pointId: built.freeCornerId,
+            targetMm: {
+              x: built.freeOrigin.x + (i + 1) * built.freeStep.x,
+              y: built.freeOrigin.y + (i + 1) * built.freeStep.y,
+            },
+          },
+        });
+        const blockedInput = (i: number): SketchSolveInput => ({
+          ...built.input,
+          dragTarget: {
+            pointId: built.blockedCornerId,
+            targetMm: { x: built.blockedOrigin.x + 5 + i * 0.5, y: built.blockedOrigin.y },
+          },
+          throttleBlockerSearch: true,
+        });
+
+        const offFree = await measureAsyncRuns(
+          runs,
+          () => offAdapter.solveAsync(freeInput(0)),
+          (i) => offAdapter.solveAsync(freeInput(i)),
+        );
+        const offBlocked = await measureAsyncRuns(
+          runs,
+          () => offAdapter.solveAsync(blockedInput(0)),
+          (i) => offAdapter.solveAsync(blockedInput(i)),
+        );
+
+        // Measure both synchronous main-thread dispatch overhead and total async worker round-trip.
+        const measureWorkerDrag = async (
+          makeInput: (i: number) => SketchSolveInput,
+        ): Promise<{
+          readonly dispatch: TimingStats;
+          readonly roundTrip: TimingStats;
+          readonly lastResult: SketchSolveResult;
+        }> => {
+          await onAdapter.solveAsync(makeInput(0), { lane: 'drag' });
+          const dispatchSamples: number[] = [];
+          const rtSamples: number[] = [];
+          let lastResult!: SketchSolveResult;
+          for (let i = 0; i < runs; i += 1) {
+            const input = makeInput(i);
+            const t0 = performance.now();
+            const promise = onAdapter.solveAsync(input, { lane: 'drag' });
+            dispatchSamples.push(performance.now() - t0);
+            lastResult = await promise;
+            rtSamples.push(performance.now() - t0);
+          }
+          return {
+            dispatch: statsFromSamples(dispatchSamples),
+            roundTrip: statsFromSamples(rtSamples),
+            lastResult,
+          };
+        };
+
+        const onFree = await measureWorkerDrag(freeInput);
+        const onBlocked = await measureWorkerDrag(blockedInput);
+        expect(onFree.lastResult).toEqual(offFree.lastResult);
+        expect(onBlocked.lastResult.positions).toEqual(offBlocked.lastResult.positions);
+        expect(onBlocked.lastResult.blockerIds).toEqual(offBlocked.lastResult.blockerIds);
+
+        const cmp = {
+          targetEntities: spec.targetEntities,
+          entities: built.entityCount,
+          flagOffDragMainMs: offFree.stats,
+          flagOffBlockedMainMs: offBlocked.stats,
+          flagOnDragMainDispatchMs: onFree.dispatch,
+          flagOnDragRoundTripMs: onFree.roundTrip,
+          flagOnBlockedMainDispatchMs: onBlocked.dispatch,
+          flagOnBlockedRoundTripMs: onBlocked.roundTrip,
+        };
+        process.stdout.write(`perf-solver-worker ${JSON.stringify(cmp)}\n`);
+        comparisonRows.push(cmp);
+      }
+
+      expect(comparisonRows).toHaveLength(2);
+
+      const existing = JSON.parse(readFileSync('perf-results/solver-time.json', 'utf8')) as Record<
+        string,
+        unknown
+      >;
+      writeFileSync(
+        'perf-results/solver-time.json',
+        `${JSON.stringify({ ...existing, workerComparison: comparisonRows }, null, 2)}\n`,
+      );
+    } finally {
+      onAdapter.dispose();
+      offAdapter.dispose();
+      syncClockSolver.dispose();
+    }
   });
 });

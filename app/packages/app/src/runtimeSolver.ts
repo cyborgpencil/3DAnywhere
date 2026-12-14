@@ -1,19 +1,26 @@
 import {
   getSketchNode,
+  isFeatureEnabled,
   type DocumentStore,
   type ToolSolverFacade,
   type Unsubscribe,
 } from '@3da/core';
 import {
+  createAsyncSketchSolver,
   createManagedPlanegcsSolver,
   createToolSolverFacade,
+  isSketchSolveSupersededError,
   toSolveFn,
+  type AsyncSketchSolver,
   type ManagedSketchSolver,
+  type SketchSolveResult,
+  type SketchSolverBackend,
   type SolveFn,
 } from '@3da/sketch';
 
 export type RuntimeSolverState = {
   readonly ready: boolean;
+  readonly backend: SketchSolverBackend;
   readonly status: 'idle' | 'solved' | 'under-constrained' | 'over-constrained' | 'failed';
   readonly dof: number | null;
   readonly conflictsCount: number;
@@ -22,6 +29,7 @@ export type RuntimeSolverState = {
 
 export type RuntimeSolverBridge = {
   readonly solver: ManagedSketchSolver;
+  readonly asyncSolver: AsyncSketchSolver;
   readonly solveInput: SolveFn;
   readonly toolSolverFacade: ToolSolverFacade;
   readonly getState: () => RuntimeSolverState;
@@ -32,6 +40,7 @@ export type RuntimeSolverBridge = {
 function statesEqual(a: RuntimeSolverState, b: RuntimeSolverState): boolean {
   return (
     a.ready === b.ready &&
+    a.backend === b.backend &&
     a.status === b.status &&
     a.dof === b.dof &&
     a.conflictsCount === b.conflictsCount &&
@@ -39,23 +48,14 @@ function statesEqual(a: RuntimeSolverState, b: RuntimeSolverState): boolean {
   );
 }
 
-function evaluateActiveSketch(
-  store: DocumentStore,
-  solver: ManagedSketchSolver,
+function solveResultToRuntimeState(
+  result: SketchSolveResult,
+  backend: SketchSolverBackend,
 ): RuntimeSolverState {
-  if (!solver.isReady()) {
-    return { ready: false, status: 'idle', dof: null, conflictsCount: 0, error: null };
-  }
-  const doc = store.getDocument();
-  const sketch =
-    doc.activeSketchId !== null ? (getSketchNode(doc, doc.activeSketchId) ?? null) : null;
-  if (!sketch || Object.keys(sketch.entities).length === 0) {
-    return { ready: true, status: 'idle', dof: 0, conflictsCount: 0, error: null };
-  }
-  const result = solver.solve(sketch);
   if (!result.ok) {
     return {
       ready: true,
+      backend,
       status: 'failed',
       dof: result.dof,
       conflictsCount: result.conflicts.length,
@@ -70,6 +70,7 @@ function evaluateActiveSketch(
         : 'under-constrained';
   return {
     ready: true,
+    backend,
     status,
     dof: result.dof,
     conflictsCount: result.conflicts.length,
@@ -77,31 +78,77 @@ function evaluateActiveSketch(
   };
 }
 
-/** Wires the real planegcs ManagedSketchSolver to the document store and tool manager facade. */
+function evaluateActiveSketch(
+  store: DocumentStore,
+  solver: ManagedSketchSolver,
+  backend: SketchSolverBackend,
+): RuntimeSolverState {
+  if (!solver.isReady()) {
+    return { ready: false, backend, status: 'idle', dof: null, conflictsCount: 0, error: null };
+  }
+  const doc = store.getDocument();
+  const sketch =
+    doc.activeSketchId !== null ? (getSketchNode(doc, doc.activeSketchId) ?? null) : null;
+  if (!sketch || Object.keys(sketch.entities).length === 0) {
+    return { ready: true, backend, status: 'idle', dof: 0, conflictsCount: 0, error: null };
+  }
+  return solveResultToRuntimeState(solver.solve(sketch), backend);
+}
+
+/** Wires the real planegcs ManagedSketchSolver and async adapter to the document store. */
 export function createRuntimeSolverBridge(
   store: DocumentStore,
   solverOverride?: ManagedSketchSolver,
 ): RuntimeSolverBridge {
   const solver = solverOverride ?? createManagedPlanegcsSolver();
-  let state: RuntimeSolverState = evaluateActiveSketch(store, solver);
+  const asyncSolver = createAsyncSketchSolver({ syncSolver: solver });
+  let state: RuntimeSolverState = evaluateActiveSketch(store, solver, asyncSolver.getBackend());
   const listeners = new Set<() => void>();
+  let evalSeq = 0;
+
+  const publish = (next: RuntimeSolverState): void => {
+    if (statesEqual(state, next)) return;
+    state = next;
+    for (const listener of [...listeners]) listener();
+  };
+
+  const recomputeSync = (): void => {
+    publish(evaluateActiveSketch(store, solver, asyncSolver.getBackend()));
+  };
 
   const recompute = (): void => {
-    const next = evaluateActiveSketch(store, solver);
-    if (statesEqual(state, next)) {
+    const seq = ++evalSeq;
+    const backend = asyncSolver.getBackend();
+    if (!isFeatureEnabled('solverWorker') || backend !== 'worker' || !asyncSolver.isReady()) {
+      recomputeSync();
       return;
     }
-    state = next;
-    for (const listener of [...listeners]) {
-      listener();
+    const doc = store.getDocument();
+    const sketch =
+      doc.activeSketchId !== null ? (getSketchNode(doc, doc.activeSketchId) ?? null) : null;
+    if (!sketch || Object.keys(sketch.entities).length === 0) {
+      publish({ ready: true, backend, status: 'idle', dof: 0, conflictsCount: 0, error: null });
+      return;
     }
+    void asyncSolver
+      .solveAsync(sketch, { lane: 'drag' })
+      .then((res) => {
+        if (seq === evalSeq) publish(solveResultToRuntimeState(res, asyncSolver.getBackend()));
+      })
+      .catch((err: unknown) => {
+        if (seq === evalSeq && !isSketchSolveSupersededError(err)) recomputeSync();
+      });
   };
 
   solver.subscribeReady(recompute);
+  void asyncSolver.ready.then(() => {
+    recompute();
+  });
   store.subscribe(recompute);
 
   return {
     solver,
+    asyncSolver,
     solveInput: toSolveFn(solver),
     toolSolverFacade: createToolSolverFacade(solver, () => store.getDocument()),
     getState: () => state,

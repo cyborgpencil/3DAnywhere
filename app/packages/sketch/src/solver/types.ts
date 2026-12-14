@@ -66,3 +66,44 @@ export type ManagedSketchSolver = SketchSolver & {
   readonly subscribeReady: (listener: () => void) => () => void;
   readonly dispose: () => void;
 };
+
+export type SketchSolverBackend = 'main-thread' | 'worker' | 'main-thread-fallback';
+
+export type AsyncSketchSolveLane = 'drag' | 'commit';
+
+export type AsyncSketchSolveOptions = {
+  readonly lane?: AsyncSketchSolveLane | undefined;
+};
+
+export type AsyncSketchSolver = {
+  readonly ready: Promise<void>;
+  readonly isReady: () => boolean;
+  readonly getBackend: () => SketchSolverBackend;
+  readonly solveAsync: (
+    input: SketchSolveInput,
+    options?: AsyncSketchSolveOptions,
+  ) => Promise<SketchSolveResult>;
+  readonly cancelPendingDrag: () => void;
+  readonly dispose: () => void;
+};
+
+export type SolverWorkerMessageEvent = {
+  readonly data: unknown;
+};
+
+export type SolverWorkerErrorEvent = {
+  readonly message?: string | undefined;
+};
+
+export type SolverWorkerLike = {
+  readonly postMessage: (message: unknown) => void;
+  readonly terminate: () => void;
+  readonly addEventListener: {
+    (type: 'message', listener: (event: SolverWorkerMessageEvent) => void): void;
+    (type: 'error', listener: (event: SolverWorkerErrorEvent) => void): void;
+  };
+  readonly removeEventListener: {
+    (type: 'message', listener: (event: SolverWorkerMessageEvent) => void): void;
+    (type: 'error', listener: (event: SolverWorkerErrorEvent) => void): void;
+  };
+};

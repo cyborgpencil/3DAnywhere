@@ -50,15 +50,27 @@ Additional solver fixtures:
 - `perf-solver-polygon100` (100 coincident + 99 equal constraints): `11.59 ms` median / `12.38 ms` p95 (`69.4%` / `74.1%` of `16.7 ms`)
 - `perf-solver-spline20` (20-point spline): `0.28 ms` median / `0.30 ms` p95 (`1.7%` / `1.8%` of `16.7 ms`)
 
+### 2.4 C36 Sketch solver worker (`250` and `500` entities, `solverWorker` OFF vs ON)
+
+Run command: `npm run perf:fixtures` in `app/` (`solverTime.perf.test.ts`, comparing `createAsyncSketchSolver` with `useWorker: false` on the main thread vs `useWorker: true` over `MessageChannel` `structuredClone` + real `planegcs` WASM worker; share of a `16.7 ms` frame in parentheses).
+
+|  Target | Entities | Mode                                           | Drag main-thread ms median / p95 | Blocked drag main-thread ms median / p95 |             Worker round-trip ms median / p95 |
+| ------: | -------: | ---------------------------------------------- | -------------------------------: | ---------------------------------------: | --------------------------------------------: |
+| **250** |      249 | `solverWorker: false` (main thread)            |      4.07 / 5.55 (24.3% / 33.3%) |            3.49 / 21.80 (20.9% / 130.5%) |                                             — |
+| **250** |      249 | `solverWorker: true` (`dispatch` / round-trip) |    **0.28 / 0.35 (1.6% / 2.1%)** |            **0.29 / 0.35 (1.7% / 2.1%)** |    4.35 / 4.69 (free), 4.03 / 23.73 (blocked) |
+| **500** |      505 | `solverWorker: false` (main thread)            |    12.58 / 13.85 (75.3% / 82.9%) |          82.09 / 90.30 (491.6% / 540.7%) |                                             — |
+| **500** |      505 | `solverWorker: true` (`dispatch` / round-trip) |    **0.51 / 0.68 (3.1% / 4.1%)** |            **0.55 / 0.74 (3.3% / 4.4%)** | 11.63 / 13.64 (free), 75.83 / 81.43 (blocked) |
+
+Moving the solve into `planegcsSolver.worker.ts` cuts synchronous main-thread work at 250–500 entities from `4.07–82.09 ms` median (`21.80–90.30 ms` p95) down to **`0.28–0.55 ms` median (`0.35–0.74 ms` p95, `<= 4.4%` of a frame)** for structured-clone dispatch, while producing identical solved positions and `blockerIds`.
+
 ## 3. How to read these numbers & Phase 2 C36 solver-worker decision
 
 1. **Frame times (`frame-time.json`):** Headless Chromium uses SwiftShader (software WebGL), so the absolute frame times (`83.34 ms` p95 at 100k triangles) reflect software rasterization rather than a real GPU. Use them only to catch relative regressions across runs; use `/spike` on a desktop GPU (`<= 16.7 ms` p95 at 100k) and the phone inner screen (`<= 33.3 ms` p95 guess at 50k; `docs/reference/wasm-phase0/README.md`) to evaluate real frame rate.
 2. **BVH picking & retained updates (`fixtures.json`):** `pickMs` (`0.08–0.15 ms` median, `<= 0.34 ms` p95 up to 500k triangles) and `boxSelectMs` (`0.21–1.47 ms` median, `<= 1.99 ms` p95) are flat and well within the `4 ms` pick budget (`ARCHITECTURE.md` §16). `displayScene100Ticks` takes `0.19 ms` median (`0.26 ms` p95) across 100 transforms with zero geometry rebuilds. `sceneRebuildCpuMs` scales linearly with triangle count (`32.62 ms` at 10k, `380.16 ms` at 100k, `2,236.92 ms` at 500k) because `EdgesGeometry` still walks triangles on edge-less STLs, whereas kernel B-rep meshes carry `edgePositionsMm`.
-3. **Sketch solver & Phase 2 `C36` call (`solver-time.json`):** `ARCHITECTURE.md` §16 and §19.3 move `planegcs` off the main thread (`C36` solver worker) when a per-pointer-move solve exceeds **30% of a 16.7 ms frame (`5.0 ms`) median** or **60% (`10.0 ms`) p95** on the reference phone (estimated at 2–3× slower than this desktop/VM run until measured on the device):
+3. **Sketch solver & Phase 2 `C36` rollout (`solver-time.json`):** `ARCHITECTURE.md` §16 and §19.3 move `planegcs` off the main thread (`C36` solver worker) when a per-pointer-move solve exceeds **30% of a 16.7 ms frame (`5.0 ms`) median** or **60% (`10.0 ms`) p95** on the reference phone (estimated at 2–3× slower than this desktop/VM run until measured on the device):
    - **Up to 100 entities:** Plain and drag solves stay under `1 ms` median (`1.69 ms` p95), and throttled live blocked drag stays at `1.35 ms` median / `9.06 ms` p95 (`8.1%` / `54.2%`). Even with a 2× phone factor, ordinary drags stay comfortably inside budget.
-   - **At 250 entities (249 actual):** Ordinary drag is `2.95 ms` median / `3.43 ms` p95 (`17.6%` / `20.5%` on desktop, ~`6–9 ms` projected on a phone), while throttled live blocked drag hits `3.23 ms` median (`19.3%`) and **`22.47 ms` p95 (`134.6%`)** because every 50 ms throttle window runs `findFirstDragBlocker` (`20.70 ms` median / `23.50 ms` p95). That p95 already crosses the `60%` (`10.0 ms`) bar on desktop.
-   - **At 500 entities (505 actual):** Even an unblocked drag solve takes **`11.08 ms` median / `12.48 ms` p95 (`66.3%` / `74.8%`)**, and blocked-drag search reaches **`75.05 ms` median / `79.25 ms` live p95 (`474.5%`)**. Meanwhile, `structuredClone` overhead for the worker round trip is only `0.388 ms` at 250 entities and `0.983 ms` at 500 entities (`< 6%` of a frame).
-   - **Conclusion for Phase 2:** At `<= 100` entities, main-thread solving is fast; at `250` entities, throttled blocked-drag search drops frames; and at `500` entities, every pointer-move solve exceeds the `30%` median and `60%` p95 thresholds on desktop before any phone slowdown. Once real-phone `/spike` data confirms the multiplier, `C36` (off-main-thread solver worker with latest-wins drag coalescing) is justified for sketches around 250+ entities.
+   - **At 250–500 entities:** With `solverWorker: false` (default), throttled live blocked drag reaches `22.84 ms` p95 (`136.7%`) at 250 entities and `79.48 ms` p95 (`475.9%`) at 500 entities, while unblocked 500-entity drag reaches `11.37 ms` median (`68.1%`).
+   - **Phase 2 `C36` status (`solverWorker: false`):** `AsyncSketchSolver` (`createAsyncSketchSolver`), `planegcsSolver.worker.ts`, latest-wins drag coalescing (`SketchSolveSupersededError`), automatic `'main-thread-fallback'`, and the first consumer integrations (`runtimeSolver.ts` + `close-gap` live idle drag) are landed behind `solverWorker: false` (`?flag-solverWorker=1`), keeping synchronous callers unchanged while cutting main-thread drag dispatch under `0.8 ms` p95.
 
 ## 4. Local commands
 

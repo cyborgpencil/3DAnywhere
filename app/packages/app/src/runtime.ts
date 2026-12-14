@@ -46,6 +46,7 @@ import {
   createSnapSettingsStore,
   pickSketchEntity,
   snapPoint,
+  type AsyncSketchSolver,
   type ManagedSketchSolver,
   type SnapSettingsStore,
 } from '@3da/sketch';
@@ -133,6 +134,7 @@ export type AppRuntime = {
   /** Part-mode 2-point Measure: mode, snaps, pending pair and the saved list (autosaved with the workspace). */
   readonly measureTwoPoint: TwoPointStore;
   readonly solver: ManagedSketchSolver;
+  readonly asyncSolver: AsyncSketchSolver;
   readonly getSolverState: () => RuntimeSolverState;
   readonly subscribeSolverState: (listener: () => void) => Unsubscribe;
   readonly setCanvasSize: (width: number, height: number) => void;
@@ -313,6 +315,7 @@ function createRuntimeServices(
     snap,
     getViewScalePxPerMm: getViewScale,
     solver: solverBridge.solver,
+    asyncSolver: solverBridge.asyncSolver,
   });
   const viewLock = createViewLockStore(store);
   const viewSnapGrid = createViewSnapGridStore(store, isCameraAnimating);
@@ -488,6 +491,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     sketchSelection,
     ...aux,
     solver: svc.solverBridge.solver,
+    asyncSolver: svc.solverBridge.asyncSolver,
     getSolverState: svc.solverBridge.getState,
     subscribeSolverState: svc.solverBridge.subscribe,
     ...buildRuntimeViewAccessors(svc, canvasSizeState, deviceState, nav),

@@ -69,6 +69,7 @@ export type HarnessSnapshot = {
   };
   readonly solver?: {
     readonly ready: boolean;
+    readonly backend?: 'main-thread' | 'worker' | 'main-thread-fallback';
     readonly status: 'idle' | 'solved' | 'under-constrained' | 'over-constrained' | 'failed';
     readonly dof: number | null;
     readonly conflictsCount: number;

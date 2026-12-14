@@ -1,5 +1,13 @@
 import type { NodeId, SketchNode, SnapResult, Vec2Mm } from '@3da/core';
-import { DRAG_REACH_TOL_MM, distanceMm, type SketchSolver } from '@3da/sketch';
+import {
+  DRAG_REACH_TOL_MM,
+  distanceMm,
+  isSketchSolveSupersededError,
+  type AsyncSketchSolver,
+  type SketchSolveInput,
+  type SketchSolveResult,
+  type SketchSolver,
+} from '@3da/sketch';
 import { findConstraintsBrokenByMove } from './commands';
 
 export type FrameScheduler = {
@@ -93,17 +101,23 @@ export function createDragFrameThrottler(scheduler?: FrameScheduler): DragFrameT
   return { schedule, cancel };
 }
 
-/** Solves an idle node drag against the committed sketch from a temporary dragTarget constraint. */
-export function solveNodeDrag(
+type NodeDragOptions = {
+  readonly omitConstraintIds?: ReadonlySet<NodeId> | undefined;
+  readonly throttleBlockerSearch?: boolean | undefined;
+};
+
+type PreparedNodeDrag = {
+  readonly fallback: ReturnType<typeof collectFallbackPositions>;
+  readonly currentPt: Vec2Mm;
+  readonly solveInput: SketchSolveInput;
+};
+
+function prepareNodeDragSolve(
   sketch: SketchNode,
   pointId: NodeId,
   targetMm: Vec2Mm,
-  solver: SketchSolver,
-  options?: {
-    readonly omitConstraintIds?: ReadonlySet<NodeId> | undefined;
-    readonly throttleBlockerSearch?: boolean | undefined;
-  },
-): SolvedDragResult {
+  options?: NodeDragOptions,
+): PreparedNodeDrag {
   const fallback = collectFallbackPositions(sketch);
   const currentPt = fallback.positions[pointId] ?? targetMm;
   let constraints = sketch.constraints;
@@ -116,25 +130,35 @@ export function solveNodeDrag(
     }
     constraints = filtered;
   }
+  return {
+    fallback,
+    currentPt,
+    solveInput: {
+      entities: sketch.entities,
+      constraints,
+      dimensions: sketch.dimensions,
+      dragTarget: { pointId, targetMm },
+      ...(options?.throttleBlockerSearch === true ? { throttleBlockerSearch: true } : {}),
+    },
+  };
+}
 
-  const res = solver.solve({
-    entities: sketch.entities,
-    constraints,
-    dimensions: sketch.dimensions,
-    dragTarget: { pointId, targetMm },
-    ...(options?.throttleBlockerSearch === true ? { throttleBlockerSearch: true } : {}),
-  });
-
-  const positions = res.ok ? res.positions : fallback.positions;
-  const circleDiameters = (res.ok ? res.circleDiameters : undefined) ?? fallback.circleDiameters;
-  const reachedMm = res.reachedMm ?? positions[pointId] ?? currentPt;
+function toSolvedDragResult(
+  prepared: PreparedNodeDrag,
+  pointId: NodeId,
+  targetMm: Vec2Mm,
+  res: SketchSolveResult,
+): SolvedDragResult {
+  const positions = res.ok ? res.positions : prepared.fallback.positions;
+  const circleDiameters =
+    (res.ok ? res.circleDiameters : undefined) ?? prepared.fallback.circleDiameters;
+  const reachedMm = res.reachedMm ?? positions[pointId] ?? prepared.currentPt;
   const blocked = !res.ok || distanceMm(reachedMm, targetMm) > DRAG_REACH_TOL_MM;
   const blockerIds = blocked
     ? res.blockerIds && res.blockerIds.length > 0
       ? res.blockerIds
       : res.conflicts.slice(0, 1).map((c) => c.id)
     : [];
-
   return {
     positions,
     circleDiameters,
@@ -146,6 +170,62 @@ export function solveNodeDrag(
   };
 }
 
+function prepareMergeCandidate(
+  sketch: SketchNode,
+  pointId: NodeId,
+  snap: SnapResult,
+): {
+  readonly targetId: NodeId;
+  readonly targetPos: Vec2Mm;
+  readonly brokenIds: ReadonlySet<NodeId>;
+} | null {
+  if (snap.kind !== 'point' || !snap.targetId || !snap.closesLoop) return null;
+  const targetEnt = sketch.entities[snap.targetId];
+  if (targetEnt?.kind !== 'point') return null;
+  const targetPos = { x: targetEnt.xMm, y: targetEnt.yMm };
+  return {
+    targetId: snap.targetId,
+    targetPos,
+    brokenIds: new Set(findConstraintsBrokenByMove(sketch, pointId, targetPos)),
+  };
+}
+
+function finalizeMergeCandidate(
+  targetId: NodeId,
+  targetPos: Vec2Mm,
+  mergeSolve: SolvedDragResult,
+): EvaluatedIdleDrag | null {
+  const solvedTargetPos = mergeSolve.positions[targetId] ?? targetPos;
+  const canMerge =
+    !mergeSolve.blocked && distanceMm(mergeSolve.reachedMm, solvedTargetPos) <= DRAG_REACH_TOL_MM;
+  return canMerge ? { solved: mergeSolve, canMerge: true, mergeTargetId: targetId } : null;
+}
+
+/** Solves an idle node drag against the committed sketch from a temporary dragTarget constraint. */
+export function solveNodeDrag(
+  sketch: SketchNode,
+  pointId: NodeId,
+  targetMm: Vec2Mm,
+  solver: SketchSolver,
+  options?: NodeDragOptions,
+): SolvedDragResult {
+  const prepared = prepareNodeDragSolve(sketch, pointId, targetMm, options);
+  return toSolvedDragResult(prepared, pointId, targetMm, solver.solve(prepared.solveInput));
+}
+
+/** Asynchronous worker/adapter variant of `solveNodeDrag` using latest-wins drag coalescing. */
+export async function solveNodeDragAsync(
+  sketch: SketchNode,
+  pointId: NodeId,
+  targetMm: Vec2Mm,
+  asyncSolver: AsyncSketchSolver,
+  options?: NodeDragOptions,
+): Promise<SolvedDragResult> {
+  const prepared = prepareNodeDragSolve(sketch, pointId, targetMm, options);
+  const res = await asyncSolver.solveAsync(prepared.solveInput, { lane: 'drag' });
+  return toSolvedDragResult(prepared, pointId, targetMm, res);
+}
+
 /** Evaluates an idle drag, allowing Option A open-end merge only when the solver reaches it. */
 export function evaluateIdleDrag(
   sketch: SketchNode,
@@ -154,29 +234,15 @@ export function evaluateIdleDrag(
   solver: SketchSolver,
   live = false,
 ): EvaluatedIdleDrag {
-  if (snap.kind === 'point' && snap.targetId && snap.closesLoop) {
-    const targetEnt = sketch.entities[snap.targetId];
-    if (targetEnt?.kind === 'point') {
-      const targetPos = { x: targetEnt.xMm, y: targetEnt.yMm };
-      const brokenIds = findConstraintsBrokenByMove(sketch, pointId, targetPos);
-      const mergeSolve = solveNodeDrag(sketch, pointId, targetPos, solver, {
-        omitConstraintIds: new Set(brokenIds),
-        throttleBlockerSearch: live,
-      });
-      const solvedTargetPos = mergeSolve.positions[snap.targetId] ?? targetPos;
-      const canMerge =
-        !mergeSolve.blocked &&
-        distanceMm(mergeSolve.reachedMm, solvedTargetPos) <= DRAG_REACH_TOL_MM;
-      if (canMerge) {
-        return {
-          solved: mergeSolve,
-          canMerge: true,
-          mergeTargetId: snap.targetId,
-        };
-      }
-    }
+  const mergeCand = prepareMergeCandidate(sketch, pointId, snap);
+  if (mergeCand) {
+    const mergeSolve = solveNodeDrag(sketch, pointId, mergeCand.targetPos, solver, {
+      omitConstraintIds: mergeCand.brokenIds,
+      throttleBlockerSearch: live,
+    });
+    const merged = finalizeMergeCandidate(mergeCand.targetId, mergeCand.targetPos, mergeSolve);
+    if (merged) return merged;
   }
-
   return {
     solved: solveNodeDrag(sketch, pointId, snap.positionMm, solver, {
       throttleBlockerSearch: live,
@@ -184,4 +250,55 @@ export function evaluateIdleDrag(
     canMerge: false,
     mergeTargetId: null,
   };
+}
+
+/** Asynchronous worker/adapter variant of `evaluateIdleDrag` for live drag frames. */
+export async function evaluateIdleDragAsync(
+  sketch: SketchNode,
+  pointId: NodeId,
+  snap: SnapResult,
+  asyncSolver: AsyncSketchSolver,
+  live = false,
+): Promise<EvaluatedIdleDrag> {
+  const mergeCand = prepareMergeCandidate(sketch, pointId, snap);
+  if (mergeCand) {
+    const mergeSolve = await solveNodeDragAsync(sketch, pointId, mergeCand.targetPos, asyncSolver, {
+      omitConstraintIds: mergeCand.brokenIds,
+      throttleBlockerSearch: live,
+    });
+    const merged = finalizeMergeCandidate(mergeCand.targetId, mergeCand.targetPos, mergeSolve);
+    if (merged) return merged;
+  }
+  return {
+    solved: await solveNodeDragAsync(sketch, pointId, snap.positionMm, asyncSolver, {
+      throttleBlockerSearch: live,
+    }),
+    canMerge: false,
+    mergeTargetId: null,
+  };
+}
+
+/** Dispatches a latest-wins async idle drag solve when an AsyncSketchSolver worker is active. */
+export function dispatchAsyncIdleDrag(args: {
+  readonly asyncSolver: AsyncSketchSolver;
+  readonly sketch: SketchNode;
+  readonly pointId: NodeId;
+  readonly snap: SnapResult;
+  readonly fallbackSolver: SketchSolver;
+  readonly isCurrent: () => boolean;
+  readonly onSolved: (solved: SolvedDragResult) => void;
+}): void {
+  void evaluateIdleDragAsync(args.sketch, args.pointId, args.snap, args.asyncSolver, true)
+    .then((evaluated) => {
+      if (args.isCurrent()) {
+        args.onSolved(evaluated.solved);
+      }
+    })
+    .catch((err: unknown) => {
+      if (!isSketchSolveSupersededError(err) && args.isCurrent()) {
+        args.onSolved(
+          evaluateIdleDrag(args.sketch, args.pointId, args.snap, args.fallbackSolver, true).solved,
+        );
+      }
+    });
 }
