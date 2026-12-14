@@ -3,6 +3,8 @@ import { createDocument, createDocumentStore } from '@3da/core';
 import { parseStl, parseThreeMf } from '@3da/io';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppRuntime } from '../runtime';
+import { buildFileMenu } from './fileMenuBuilder';
+import { loadFileTransfer } from './fileTransferLoader';
 import { exportMeshFile, exportProjectArchive, exportStepFile } from './fileTransfer';
 
 function makeBoxMesh(x1: number, y1: number, z1: number) {
@@ -203,5 +205,46 @@ describe('fileTransfer Share integration', () => {
     expect(showToast).toHaveBeenLastCalledWith(
       expect.stringMatching(/^Share unsupported — downloaded .*\.3da$/),
     );
+  });
+
+  it('falls back cleanly without permission-denied toast and calls navigator.share synchronously when preloaded', async () => {
+    const { runtime, markExported } = makeStubRuntime();
+    const showToast = vi.fn();
+    const shareFn = installShareMock(() =>
+      Promise.reject(new DOMException('Permission denied', 'NotAllowedError')),
+    );
+
+    await exportMeshFile(runtime, showToast, 'stl', { layFlat: true, share: true });
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Share unsupported — downloaded .*\.stl \(laid flat\)$/),
+    );
+    expect(String(showToast.mock.calls.at(-1)?.[0] ?? '').toLowerCase()).not.toContain(
+      'permission denied',
+    );
+
+    // Preload transfer chunk and confirm Settings/Files menu calls navigator.share synchronously.
+    await loadFileTransfer();
+    const syncShareFn = installShareMock(() => Promise.resolve());
+    const menu = buildFileMenu({
+      runtime,
+      showToast,
+      run: (work, fallback) => {
+        void work().catch((error: unknown) => {
+          showToast(error instanceof Error ? error.message : fallback, 'warn');
+        });
+      },
+      recent: [],
+      snapshots: [],
+      onOpenImport: vi.fn(),
+      onRenameProject: vi.fn(),
+      onDeleteProject: vi.fn(),
+      onRestoreSnapshot: vi.fn(),
+      onAbout: vi.fn(),
+    });
+    menu.onShareStl?.();
+    expect(syncShareFn).toHaveBeenCalledTimes(1);
+    expect(shareFn).toHaveBeenCalledTimes(1);
+    expect(markExported).not.toHaveBeenCalled();
   });
 });

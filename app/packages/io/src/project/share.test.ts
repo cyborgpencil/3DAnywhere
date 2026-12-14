@@ -72,4 +72,50 @@ describe('shareExportFile & formatShareExportToast', () => {
       'Share unsupported — downloaded part.3mf (laid flat)',
     );
   });
+
+  it('falls back to browser download without throwing when navigator.share rejects with Permission denied', async () => {
+    const deniedErr = new DOMException('Permission denied', 'NotAllowedError');
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: vi.fn(() => Promise.reject(deniedErr)),
+    });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:denied');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    const file = new File([new Uint8Array([1, 2])], 'bracket.stl', { type: 'model/stl' });
+    const result = await shareExportFile(file);
+
+    expect(result).toBe('fallback-download');
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    const toast = formatShareExportToast('bracket.stl', result, true);
+    expect(toast).toBe('Share unsupported — downloaded bracket.stl (laid flat)');
+    expect(toast?.toLowerCase()).not.toContain('permission denied');
+  });
+
+  it('falls back to browser download when navigator.canShare throws', async () => {
+    Object.defineProperty(navigator, 'canShare', {
+      configurable: true,
+      value: () => {
+        throw new TypeError('Unsupported share payload');
+      },
+    });
+    const share = vi.fn();
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:throw');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    const file = new File([new Uint8Array([4, 5])], 'part.3da', { type: 'application/zip' });
+    const result = await shareExportFile(file);
+
+    expect(result).toBe('fallback-download');
+    expect(share).not.toHaveBeenCalled();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+  });
 });

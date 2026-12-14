@@ -10,6 +10,7 @@ import {
   DIAGNOSTICS_MAX_BYTES,
   downloadFile,
   getAppDiagnosticsLogger,
+  isAbortError,
   scrubDiagnosticsText,
 } from '@3da/io';
 import type { FileActionsMenuProps } from '@3da/ui';
@@ -131,7 +132,11 @@ function createDiagnosticsActions(
             () => {
               setStatus('Shared');
             },
-            () => undefined,
+            (error: unknown) => {
+              if (isAbortError(error)) return;
+              downloadFile(new File([text], '3danywhere-diagnostics.txt', { type: 'text/plain' }));
+              setStatus('Downloaded');
+            },
           );
         }
       : undefined,

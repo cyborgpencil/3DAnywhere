@@ -2,7 +2,8 @@ import { isFeatureEnabled, setDisplayUnitCommand } from '@3da/core';
 import type { FileActionsMenuProps } from '@3da/ui';
 import { openProjectScreen } from '../projectScreen/projectScreenBus';
 import type { AppRuntime } from '../runtime';
-import { requireFileTransfer } from './fileTransferLoader';
+import { getLoadedFileTransfer, loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
+import { loadSvgFeature } from './svgLoader';
 import {
   duplicateOpenProject,
   openStoredProject,
@@ -42,6 +43,11 @@ function buildTransferCallbacks(draft: FileMenuDraft) {
     fallback: string,
   ) => {
     return () => {
+      const loaded = getLoadedFileTransfer();
+      if (loaded) {
+        run(() => work(loaded), fallback);
+        return;
+      }
       run(async () => {
         await work(await requireFileTransfer());
       }, fallback);
@@ -100,7 +106,11 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     onImportImage: draft.onImportImage,
     onSaveProject: draft.onSaveProject,
     onSaveAsProject: draft.onSaveAsProject,
-    onMenuOpen: draft.onMenuOpen,
+    onMenuOpen: () => {
+      void loadFileTransfer().catch(() => undefined);
+      void loadSvgFeature().catch(() => undefined);
+      draft.onMenuOpen?.();
+    },
     ...buildTransferCallbacks(draft),
     onRenameProject: draft.onRenameProject,
     onDuplicateProject: () => {

@@ -31,7 +31,7 @@ export function downloadFile(file: File): void {
 /**
  * Shares `file` using `navigator.canShare({ files: [file] })` + `navigator.share`,
  * silently handles `AbortError` when the user cancels the OS share sheet,
- * and falls back to browser download when file sharing is unsupported.
+ * and falls back to browser download when file sharing is unsupported or blocked.
  */
 export async function shareExportFile(
   file: File,
@@ -42,11 +42,15 @@ export async function shareExportFile(
 ): Promise<ShareExportResult> {
   const nav = navigator as ShareNavigator;
   const checkData: ShareData = { files: [file] };
-  if (
-    typeof nav.canShare === 'function' &&
-    nav.canShare(checkData) &&
-    typeof nav.share === 'function'
-  ) {
+  let canShare = false;
+  if (typeof nav.canShare === 'function') {
+    try {
+      canShare = nav.canShare(checkData);
+    } catch {
+      canShare = false;
+    }
+  }
+  if (canShare && typeof nav.share === 'function') {
     try {
       await nav.share({
         files: [file],
@@ -58,7 +62,7 @@ export async function shareExportFile(
       if (isAbortError(error)) {
         return 'aborted';
       }
-      throw error;
+      // Fall through to browser download when OS/Chrome rejects share (e.g. NotAllowedError).
     }
   }
   downloadFile(file);

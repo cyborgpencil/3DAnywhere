@@ -6,7 +6,7 @@ import {
   switchToPartAndWaitKernel,
 } from '../frame-check/scenarios/scenarioHelpers';
 
-type ShareMode = 'share' | 'abort' | 'unsupported';
+type ShareMode = 'share' | 'abort' | 'unsupported' | 'permission-denied';
 
 type RecordedShareCall = {
   readonly mode: ShareMode;
@@ -76,6 +76,9 @@ async function installShareMock(page: Page): Promise<void> {
         });
         if (state.mode === 'abort') {
           throw new DOMException('Share canceled', 'AbortError');
+        }
+        if (state.mode === 'permission-denied') {
+          throw new DOMException('Permission denied', 'NotAllowedError');
         }
       },
     });
@@ -292,6 +295,27 @@ test.describe('export Share… across all formats', () => {
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toMatch(/\.stl$/);
       await expect(page.getByTestId('toast-bar')).toContainText('Share unsupported — downloaded');
+
+      // Permission denied (NotAllowedError) from Settings > Share falls back cleanly to download.
+      await setShareMode(page, 'permission-denied');
+      await page.getByTestId('rail-settings').click();
+      await page.getByTestId('settings-share-stl').scrollIntoViewIfNeeded();
+      const deniedDownloadPromise = page.waitForEvent('download');
+      await page.getByTestId('settings-share-stl').click();
+      const deniedDownload = await deniedDownloadPromise;
+      expect(deniedDownload.suggestedFilename()).toMatch(/\.stl$/);
+      await expect(page.getByTestId('toast-bar')).toContainText('Share unsupported — downloaded');
+      await expect(page.getByTestId('toast-bar')).not.toContainText(/permission denied/i);
+
+      const shotDir = process.env.EXPORT_SHARE_SHOT_DIR;
+      if (shotDir) {
+        const fs = await import('node:fs/promises');
+        const path = await import('node:path');
+        await fs.mkdir(shotDir, { recursive: true });
+        await page.screenshot({
+          path: path.join(shotDir, isInner ? 'app-02-inner.png' : 'app-01-desktop.png'),
+        });
+      }
     } finally {
       await driver.dispose();
     }

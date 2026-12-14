@@ -12,7 +12,7 @@ import type { AppRuntime } from '../runtime';
 import { LazySvgTransferChrome } from './LazySvgTransferChrome';
 import type { ShowToast } from './projectFileActions';
 import type { ExportDraft, ImportDraft, SvgImportReportData } from './svgFeature';
-import { loadSvgFeature } from './svgLoader';
+import { getLoadedSvgFeature, loadSvgFeature } from './svgLoader';
 import { getSvgHover, setSvgActions, subscribeSvgHover } from './svgSession';
 
 type OpenHandle = { getFile: () => Promise<File> };
@@ -182,6 +182,11 @@ function useSvgActionTriggers(
     );
   }, [runtime, selectedRef, setExportDraft, showToast]);
   const beginShareSvg = useCallback(() => {
+    const loaded = getLoadedSvgFeature();
+    if (loaded) {
+      void loaded.shareQuickSketchSvg(runtime, selectedRef.current, showToast);
+      return;
+    }
     void loadSvgFeature().then(
       (mod) => {
         void mod.shareQuickSketchSvg(runtime, selectedRef.current, showToast);
