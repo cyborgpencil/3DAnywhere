@@ -7,6 +7,7 @@ import type {
   SpikeWorkerRequest,
   SpikeWorkerResponse,
 } from '../protocol/spikeTypes';
+import { createKernelWorker } from './createKernelWorker';
 
 export type OcctWorkerKernelOptions = {
   readonly timeoutMs?: number;
@@ -33,9 +34,7 @@ type PendingCall = {
 };
 
 function defaultCreateWorker(): Worker {
-  return new Worker(new URL('../occt-worker/worker.ts', import.meta.url), {
-    type: 'module',
-  });
+  return createKernelWorker();
 }
 
 function rejectAllPending(pending: Map<string, PendingCall>, reason: Error): void {

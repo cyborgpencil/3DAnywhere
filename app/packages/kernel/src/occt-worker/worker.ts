@@ -12,6 +12,37 @@ import type { KernelWorkerRequestMessage, KernelWorkerResponseMessage } from '..
 import { buildBenchmarkPart10, runStepRoundTrip } from './benchmarkPart';
 import { dispatchKernelMessage } from './kernelDispatch';
 import { fetchWasmBytes } from './fetchWasm';
+import { isLeanOcctWorker } from './leanOcctFlag';
+
+const LEAN_OCCT_JS = '/lean-occt/replicad_single.js';
+const LEAN_OCCT_WASM = '/lean-occt/replicad_single.wasm';
+
+type OcctEngineName = 'stock' | 'lean' | 'stock-fallback';
+
+let activeEngine: OcctEngineName = 'stock';
+
+function workerName(): string {
+  const scope = globalThis as { readonly name?: string };
+  return scope.name ?? '';
+}
+
+async function resolveOcctModule(): Promise<{
+  readonly init: typeof initOpenCascade;
+  readonly wasmUrl: string;
+  readonly engine: OcctEngineName;
+}> {
+  if (!isLeanOcctWorker(workerName())) {
+    return { init: initOpenCascade, wasmUrl: opencascadeWasmUrl, engine: 'stock' };
+  }
+  try {
+    const loaded = (await import(/* @vite-ignore */ LEAN_OCCT_JS)) as {
+      default: typeof initOpenCascade;
+    };
+    return { init: loaded.default, wasmUrl: LEAN_OCCT_WASM, engine: 'lean' };
+  } catch {
+    return { init: initOpenCascade, wasmUrl: opencascadeWasmUrl, engine: 'stock-fallback' };
+  }
+}
 
 type WorkerOutgoing = SpikeWorkerResponse | KernelWorkerResponseMessage;
 
@@ -77,13 +108,15 @@ function handleInit(): Promise<SpikeInitResult> {
 
 async function loadOcct(): Promise<SpikeInitResult> {
   if (initialized) {
-    return { totalMs: 0, fetchMs: 0, compileMs: 0, initMs: 0, wasmBytes: 0 };
+    return { totalMs: 0, fetchMs: 0, compileMs: 0, initMs: 0, wasmBytes: 0, engine: activeEngine };
   }
 
+  const binding = await resolveOcctModule();
+  activeEngine = binding.engine;
   const startTotal = performance.now();
 
   const startFetch = performance.now();
-  const wasmBytesBuffer = await fetchWasmBytes(opencascadeWasmUrl);
+  const wasmBytesBuffer = await fetchWasmBytes(binding.wasmUrl);
   const fetchMs = performance.now() - startFetch;
 
   const startCompile = performance.now();
@@ -98,7 +131,7 @@ async function loadOcct(): Promise<SpikeInitResult> {
   });
 
   const options: ExtendedInitOptions = {
-    locateFile: () => opencascadeWasmUrl,
+    locateFile: () => binding.wasmUrl,
     instantiateWasm: (imports, receiveInstance) => {
       void WebAssembly.instantiate(compiledModule, imports).then(
         (instance) => {
@@ -118,7 +151,7 @@ async function loadOcct(): Promise<SpikeInitResult> {
     },
   };
 
-  const oc = await Promise.race([initOpenCascade(options), instantiateFailure]);
+  const oc = await Promise.race([binding.init(options), instantiateFailure]);
   setOC(oc);
   const initMs = performance.now() - startInit;
   const totalMs = performance.now() - startTotal;
@@ -138,6 +171,7 @@ async function loadOcct(): Promise<SpikeInitResult> {
     compileMs,
     initMs,
     wasmBytes: wasmBytesBuffer.byteLength,
+    engine: activeEngine,
   };
 }
 

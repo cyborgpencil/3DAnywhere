@@ -6,6 +6,8 @@ export type SpikeInitResult = {
   readonly compileMs: number;
   readonly initMs: number;
   readonly wasmBytes: number;
+  /** Which OCCT build this worker loaded. Omitted by older callers. */
+  readonly engine?: 'stock' | 'lean' | 'stock-fallback' | undefined;
 };
 
 export type SpikeRebuild10Result = {

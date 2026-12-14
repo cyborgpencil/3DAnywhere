@@ -10,6 +10,7 @@ import type {
   SpikeWorkerRequest,
   SpikeWorkerResponse,
 } from '../protocol/spikeTypes';
+import { createKernelWorker } from './createKernelWorker';
 import { KernelError, type KernelCallOptions } from './types';
 import { createKernelRequestQueue, type KernelRequestQueue } from '../protocol/requestQueue';
 
@@ -40,9 +41,7 @@ export type ResultOf<Op extends KernelOpKind> = Extract<
 >;
 
 function defaultCreateWorker(): Worker {
-  return new Worker(new URL('../occt-worker/worker.ts', import.meta.url), {
-    type: 'module',
-  });
+  return createKernelWorker();
 }
 
 function rejectAll(pending: Map<string, PendingEntry>, reason: Error): void {

@@ -18,4 +18,6 @@ Technical reference documents for 3DAnywhere. Before researching, planning, or d
 | Plugins & feature editing      | Manifest/registry boundaries, element editing priorities, and edit-gap findings            | [plugins-and-editing/README.md](plugins-and-editing/README.md)           |
 | SVG features & outputs         | Shared 2D path model, Clipper2 offsets, CNC/laser/drag-knife outputs, 2.5D sim             | [svg-features/README.md](svg-features/README.md)                         |
 | Wasm Phase 0                   | Spike Wasm probe, COOP/COEP, `/spike` frame-time ledger, CPU hot-path ranking. Device frame times still open. | [wasm-phase0/README.md](wasm-phase0/README.md)            |
+| Wasm Phase 1                   | Pinned emscripten image, lean OCCT behind `?leanOcct=1` (off by default). Size gate not met (4.2% smaller). | [wasm-phase1/README.md](wasm-phase1/README.md)            |
+| Wasm Phase 2                   | Plan only: edge buffers, then CAM sim, then scan, using the Phase 0 ranking. No code. | [wasm-phase2/README.md](wasm-phase2/README.md)            |
 | xTool D1 Pro laser             | Machine profile, USB CH340 230400 baud, Wi-Fi HTTP :8080 / WS :8081, safety rules          | [xtool-d1/README.md](xtool-d1/README.md)                                 |
