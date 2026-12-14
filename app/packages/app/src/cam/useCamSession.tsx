@@ -273,6 +273,7 @@ function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: Ca
     active: s.active,
     panel: s.panel,
     camV2Enabled,
+    camThreadMillEnabled: isFeatureEnabled('camThreadMill'),
     meshIntake,
     projectName: s.doc.name,
     setupDraft: s.setupDraft,

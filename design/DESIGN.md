@@ -1269,3 +1269,7 @@ Owner asks of 2026-12-08, built across two batches (`CH-SKETCH-PART-BATCH` PR #2
 ### C37 GPU CAM Heightfield Worker (`design/cam-mode/` `CAM-G9`, Phase 1 RESOLVED 2026-12-14)
 
 - **Default-OFF `camSimWorker` + main-thread fallback (guess):** WebGL2 `OffscreenCanvas` depth-carve simulation (`camSimGpu.worker.ts`) is wired behind `camSimWorker: false` alongside `createRetainedCamHeightfieldLayer` in `retainedWorldScene.ts`, falling back cleanly to the CPU worker + main-thread GPU texture mirror (`main-thread-fallback`) when `OffscreenCanvas` or WebGL2-in-worker is missing. No Settings UI toggle is added in Phase 1 (`?flag-camSimWorker=1` opt-in).
+
+### CAM Helical Thread Milling (`design/cam-mode/` `cam-thread-mill-01..03`, `CAM-G10`, RESOLVED 2026-12-14)
+
+- **Phase 1 behind `camThreadMill: false` (off by default):** Adds a `Thread Mill` strategy inside CAM `2.5D Operations` (`CamThreadMillFields.tsx`, auto-selecting `T5` `6 mm 60° Single-Point Thread Mill`) supporting **Internal / External** threads, **Major Ø**, **Pitch**, **Depth**, **Start Z / End Z**, **Passes**, **Center X / Y**, and **Climb / Conventional** direction (`CAM_IR_MOVE.ARC_CW` / `ARC_CCW` bottom-up or top-down helical 180°+partial arcs with tangential semicircular lead-in/out). Arc-aware `CamToolpathIR` emits `G2`/`G3` (`I`/`J`/`Z`/`F`) directly through the Carvera Air post (`gcodeIrPost.ts`, `type=thread`, `Linter PASS`).

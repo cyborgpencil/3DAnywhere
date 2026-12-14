@@ -45,6 +45,7 @@ export type CamPanelsChromeProps = {
   readonly active: boolean;
   readonly panel: CamPanelKind;
   readonly camV2Enabled?: boolean | undefined;
+  readonly camThreadMillEnabled?: boolean | undefined;
   readonly meshIntake?: CamMeshIntakeAnalysis | null | undefined;
   readonly projectName?: string | undefined;
   readonly setupDraft: CamStockSetup | null;
@@ -121,6 +122,7 @@ function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactEl
         result={p.result}
         ncText={p.ncText}
         camV2Enabled={p.camV2Enabled}
+        camThreadMillEnabled={p.camThreadMillEnabled}
         onChange={p.onChange25d}
         onGenerate={p.onGenerate25d}
         onOpenPost={p.onOpenPost}

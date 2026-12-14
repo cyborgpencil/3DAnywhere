@@ -7,6 +7,8 @@ import type {
   Vec3Mm,
 } from '@3da/core';
 import type { CamDrillCycle } from './drilling';
+import { appendToolpathIrLines } from './gcodeIrPost';
+import type { CamToolpathIR } from './toolpathIr';
 
 export const CARVERA_AIR_MAX_RPM = 13_000;
 
@@ -26,6 +28,7 @@ export type MultiOpGcodeEntry = {
   readonly operation: CamOperation;
   readonly tool: CamTool;
   readonly segments: readonly CamToolpathSegment[];
+  readonly ir?: CamToolpathIR | undefined;
   readonly drillCycles?: readonly CamDrillCycle[] | undefined;
   readonly customBlocks?: readonly string[] | undefined;
 };
@@ -45,6 +48,7 @@ export type GenerateGcodeInput = {
   readonly operation: CamOperation;
   readonly stock: CamStockBox;
   readonly segments: readonly CamToolpathSegment[];
+  readonly ir?: CamToolpathIR | undefined;
   readonly drillCycles?: readonly CamDrillCycle[] | undefined;
   readonly units?: 'mm' | 'in' | undefined;
   readonly customBlocks?: readonly string[] | undefined;
@@ -349,41 +353,54 @@ function appendSegmentLines(
   }
 }
 
-/** Deterministic `.nc` G-code post-processor (`carvera-air`, `grbl`, `linuxcnc`) with safety sanitization. */
-export function generateCamGcode(input: GenerateGcodeInput): string {
-  if (input.units === 'in') {
-    throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
-  }
-  const { setup, tool, operation, stock, segments, drillCycles, customBlocks } = input;
-  const rawLines = buildHeader(setup, tool, operation, stock, input.maxSpindleRpm);
-
-  if (customBlocks && customBlocks.length > 0) {
-    for (const block of customBlocks) {
-      for (const line of block.split(/\r?\n/)) {
-        if (line.trim().length > 0) rawLines.push(line);
-      }
-    }
-  }
-
+function appendOpBodyMoves(
+  rawLines: string[],
+  args: {
+    readonly setup: CamStockSetup;
+    readonly tool: CamTool;
+    readonly operation: CamOperation;
+    readonly stock: CamStockBox;
+    readonly segments: readonly CamToolpathSegment[];
+    readonly ir?: CamToolpathIR | undefined;
+    readonly drillCycles?: readonly CamDrillCycle[] | undefined;
+  },
+): void {
+  const { setup, tool, operation, stock, segments, ir, drillCycles } = args;
   if (drillCycles && drillCycles.length > 0) {
-    if (setup.machine === 'linuxcnc') {
+    if (setup.machine === 'linuxcnc')
       appendLinuxCncDrillLines(rawLines, drillCycles, stock.wcsOriginMm);
-    } else {
-      for (const cycle of drillCycles) {
-        appendExpandedSingleDrill(rawLines, cycle, stock.wcsOriginMm, setup.safeZMm);
-      }
-    }
-  } else {
-    appendSegmentLines(rawLines, segments, tool, stock.wcsOriginMm, setup, operation);
+    else
+      for (const c of drillCycles)
+        appendExpandedSingleDrill(rawLines, c, stock.wcsOriginMm, setup.safeZMm);
+    return;
   }
+  if (ir && ir.moveCount > 0) {
+    appendToolpathIrLines(rawLines, ir, tool, stock.wcsOriginMm, setup, operation);
+    return;
+  }
+  if (segments.length > 0)
+    appendSegmentLines(rawLines, segments, tool, stock.wcsOriginMm, setup, operation);
+}
 
-  rawLines.push(`G0 Z${fmt(setup.safeZMm)}`, 'M5', 'M30', '%');
+function finalizeSanitizedProgram(rawLines: readonly string[]): string {
   const sanitized: string[] = [];
   for (const line of rawLines) {
     const clean = sanitizeLine(line);
     if (clean !== null) sanitized.push(clean);
   }
   return `${sanitized.join('\n')}\n`;
+}
+
+/** Deterministic `.nc` G-code post-processor (`carvera-air`, `grbl`, `linuxcnc`) with safety sanitization. */
+export function generateCamGcode(input: GenerateGcodeInput): string {
+  if (input.units === 'in')
+    throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
+  const { setup, tool, operation, stock } = input;
+  const rawLines = buildHeader(setup, tool, operation, stock, input.maxSpindleRpm);
+  appendCustomLines(rawLines, input.customBlocks);
+  appendOpBodyMoves(rawLines, input);
+  rawLines.push(`G0 Z${fmt(setup.safeZMm)}`, 'M5', 'M30', '%');
+  return finalizeSanitizedProgram(rawLines);
 }
 
 function buildMultiOpMkrToolHeader(tool: CamTool): string {
@@ -501,32 +518,10 @@ export function generateMultiOpCamGcode(input: MultiOpGcodeInput): string {
     const customBlocks =
       entry.customBlocks ?? (operation.customGcode ? [operation.customGcode] : undefined);
     appendCustomLines(rawLines, customBlocks);
-    if (entry.drillCycles && entry.drillCycles.length > 0) {
-      if (input.setup.machine === 'linuxcnc') {
-        appendLinuxCncDrillLines(rawLines, entry.drillCycles, input.stock.wcsOriginMm);
-      } else {
-        for (const c of entry.drillCycles) {
-          appendExpandedSingleDrill(rawLines, c, input.stock.wcsOriginMm, input.setup.safeZMm);
-        }
-      }
-    } else if (entry.segments.length > 0) {
-      appendSegmentLines(
-        rawLines,
-        entry.segments,
-        tool,
-        input.stock.wcsOriginMm,
-        input.setup,
-        operation,
-      );
-    }
+    appendOpBodyMoves(rawLines, { setup: input.setup, stock: input.stock, ...entry });
     rawLines.push(`G0 Z${fmt(input.setup.safeZMm)}`);
   }
 
   rawLines.push('M5', 'M30', '%');
-  const sanitized: string[] = [];
-  for (const line of rawLines) {
-    const clean = sanitizeLine(line);
-    if (clean !== null) sanitized.push(clean);
-  }
-  return `${sanitized.join('\n')}\n`;
+  return finalizeSanitizedProgram(rawLines);
 }

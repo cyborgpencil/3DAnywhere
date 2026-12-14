@@ -120,6 +120,7 @@ export type CamOperationKind =
   | 'probe-macro'
   | 'laser-vector'
   | 'laser-image'
+  | 'thread-mill'
   | 'custom-gcode';
 
 export type CamProbeMacroKind =
@@ -180,6 +181,14 @@ export type CamOperation = {
   readonly laserDpi?: number | undefined;
   readonly laserDither?: 'floyd-steinberg' | 'bayer' | undefined;
   readonly laserPowerMode?: 'm4' | 'm3' | undefined;
+  readonly threadKind?: 'internal' | 'external' | undefined;
+  readonly threadMajorDiaMm?: number | undefined;
+  readonly threadPitchMm?: number | undefined;
+  readonly threadDepthMm?: number | undefined;
+  readonly threadEndZMm?: number | undefined;
+  readonly threadPasses?: number | undefined;
+  readonly threadCenterXMm?: number | undefined;
+  readonly threadCenterYMm?: number | undefined;
   readonly geometryHash?: string | undefined;
 };
 

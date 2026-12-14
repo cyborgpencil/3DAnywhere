@@ -444,7 +444,8 @@ Mockups come first for each topic batch; partial implementations ship behind fea
 | **v3 (built)** | 4    | **CAM-3D-B**                                  | Waterline (real slice loops + Clipper2 offset), scallop/constant stepover, pencil, steep/shallow split (pure TS, no GPL/LGPL copy)                                                 | v3 (built)                         |
 | **v3 (built)** | 4    | **CAM-4AXIS**                                 | Bounded rotary IR + 3+1 indexing, wrap with `G93` + `G92.4 A0 S0`, GRBL guard, cylindrical radial heightmap `R(θ, X)` sim (behind `cam4Axis`)                                      | v3 (built)                         |
 | **v3 (built)** | 4    | **CAM-PROBE-SEND**                            | Probing macro helpers (`M460–M469.1`, `M495 R`, `G38.2`), offline `.nc` + CRC16 XMODEM-8K Web Serial path (`camDirectSend: false` default)                                         | v3 (built)                         |
-| later          | –  | **CAM-LASER**, thread milling, morph/flowline | –                                                                                                                                                                                | –                                |
+| later (Phase 1 built behind `camThreadMill: false`) | – | **CAM-THREAD-MILL** (`camThreadMill: false`): single-point 60° helical internal/external thread milling, multi-pass radial step-over, Climb/Conv `G2`/`G3` IR post (`gcodeIrPost.ts`) | Phase 1 built (`camThreadMill: false`) |
+| later          | –  | **CAM-LASER** (`camLaser: true`), morph/flowline | –                                                                                                                                                                                | –                                |
 
 Differences from Engineer Bot's order, and why:
 

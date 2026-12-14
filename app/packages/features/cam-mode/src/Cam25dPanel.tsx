@@ -2,6 +2,8 @@ import { useRef, type ReactElement } from 'react';
 import type { CamTool } from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import type { Cam25dKind } from './cam25dOps';
+import type { CamThreadKind } from './camThreadMill';
+import { CamThreadMillFields } from './CamThreadMillFields';
 import type { CamToolpathResult } from './dropCutter';
 import './camMode.css';
 
@@ -25,6 +27,14 @@ export type Cam25dDraft = {
   readonly restPriorToolDiaMm?: number | undefined;
   readonly chamferWidthMm?: number | undefined;
   readonly chamferBottomClearanceMm?: number | undefined;
+  readonly threadKind?: CamThreadKind | undefined;
+  readonly threadMajorDiaMm?: number | undefined;
+  readonly threadPitchMm?: number | undefined;
+  readonly threadDepthMm?: number | undefined;
+  readonly threadEndZMm?: number | undefined;
+  readonly threadPasses?: number | undefined;
+  readonly threadCenterXMm?: number | undefined;
+  readonly threadCenterYMm?: number | undefined;
   readonly customGcode: string;
 };
 
@@ -281,52 +291,13 @@ function Cam25dStrategyFields(props: {
   return <ChamferAndRestFields draft={draft} onChange={onChange} />;
 }
 
-function Cam25dBody(props: {
+function Cam25dStandardFields(props: {
   readonly draft: Cam25dDraft;
-  readonly tools: readonly CamTool[];
-  readonly camV2Enabled: boolean;
   readonly onChange: (patch: Partial<Cam25dDraft>) => void;
 }): ReactElement {
   const { draft, onChange } = props;
-  const kinds = props.camV2Enabled ? KINDS_25D_V2 : KINDS_25D_V1;
   return (
     <>
-      <div className="cam-sec-hdr">
-        <span>2.5D Operations</span>
-        <span className="cam-tag">{draft.kind}</span>
-      </div>
-      <div className="cam-pill-grid" data-testid="cam-25d-kinds">
-        {kinds.map((k) => (
-          <button
-            key={k.id}
-            type="button"
-            className={`cam-wcs-pt ${draft.kind === k.id ? 'cam-wcs-pt--on' : ''}`}
-            data-testid={`cam-25d-kind-${k.id}`}
-            onClick={() => {
-              onChange({ kind: k.id });
-            }}
-          >
-            {k.label}
-          </button>
-        ))}
-      </div>
-      <div className="dlg-row">
-        <span className="dlg-row__label">Cutter</span>
-        <select
-          className="cam-sel"
-          data-testid="cam-25d-tool"
-          value={draft.toolId}
-          onChange={(e) => {
-            onChange({ toolId: e.target.value });
-          }}
-        >
-          {props.tools.map((t) => (
-            <option key={t.id} value={t.id}>
-              T{t.toolNumber} {t.name}
-            </option>
-          ))}
-        </select>
-      </div>
       <Cam25dNumericGrid draft={draft} onChange={onChange} />
       <Cam25dStrategyFields draft={draft} onChange={onChange} />
       <div className="cam-checkbox-row">
@@ -357,7 +328,72 @@ function Cam25dBody(props: {
   );
 }
 
-/** 2.5D Operations dialog (`cam-v1-02`, `cam-v2-03`): Facing, Contour, Pocket, Adaptive, Rest, Chamfer, Engrave, V-Carve. */
+function Cam25dBody(props: {
+  readonly draft: Cam25dDraft;
+  readonly tools: readonly CamTool[];
+  readonly camV2Enabled: boolean;
+  readonly camThreadMillEnabled: boolean;
+  readonly onChange: (patch: Partial<Cam25dDraft>) => void;
+}): ReactElement {
+  const { draft, onChange } = props;
+  const baseKinds = props.camV2Enabled ? KINDS_25D_V2 : KINDS_25D_V1;
+  const kinds = props.camThreadMillEnabled
+    ? [...baseKinds, { id: 'thread-mill' as const, label: 'Thread Mill' }]
+    : baseKinds;
+  const selectedTool = props.tools.find((t) => t.id === draft.toolId);
+  const selectKind = (nextKind: Cam25dKind): void => {
+    const threadTool =
+      nextKind === 'thread-mill' ? props.tools.find((t) => t.kind === 'thread') : undefined;
+    onChange({ kind: nextKind, ...(threadTool ? { toolId: threadTool.id } : {}) });
+  };
+  return (
+    <>
+      <div className="cam-sec-hdr">
+        <span>2.5D Operations</span>
+        <span className="cam-tag">{draft.kind}</span>
+      </div>
+      <div className="cam-pill-grid" data-testid="cam-25d-kinds">
+        {kinds.map((k) => (
+          <button
+            key={k.id}
+            type="button"
+            className={`cam-wcs-pt ${draft.kind === k.id ? 'cam-wcs-pt--on' : ''}`}
+            data-testid={`cam-25d-kind-${k.id}`}
+            onClick={() => {
+              selectKind(k.id);
+            }}
+          >
+            {k.label}
+          </button>
+        ))}
+      </div>
+      <div className="dlg-row">
+        <span className="dlg-row__label">Cutter</span>
+        <select
+          className="cam-sel"
+          data-testid="cam-25d-tool"
+          value={draft.toolId}
+          onChange={(e) => {
+            onChange({ toolId: e.target.value });
+          }}
+        >
+          {props.tools.map((t) => (
+            <option key={t.id} value={t.id}>
+              T{t.toolNumber} {t.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {draft.kind === 'thread-mill' ? (
+        <CamThreadMillFields draft={draft} selectedTool={selectedTool} onChange={onChange} />
+      ) : (
+        <Cam25dStandardFields draft={draft} onChange={onChange} />
+      )}
+    </>
+  );
+}
+
+/** 2.5D Operations dialog (`cam-v1-02`, `cam-v2-03`): Facing, Contour, Pocket, Adaptive, Rest, Chamfer, Engrave, V-Carve, Thread Mill. */
 export function Cam25dPanel(props: {
   readonly draft: Cam25dDraft;
   readonly tools: readonly CamTool[];
@@ -366,6 +402,7 @@ export function Cam25dPanel(props: {
   readonly result: CamToolpathResult | null;
   readonly ncText: string | null;
   readonly camV2Enabled?: boolean | undefined;
+  readonly camThreadMillEnabled?: boolean | undefined;
   readonly onChange: (patch: Partial<Cam25dDraft>) => void;
   readonly onGenerate: () => void;
   readonly onOpenPost: () => void;
@@ -390,6 +427,7 @@ export function Cam25dPanel(props: {
         draft={props.draft}
         tools={props.tools}
         camV2Enabled={Boolean(props.camV2Enabled)}
+        camThreadMillEnabled={Boolean(props.camThreadMillEnabled)}
         onChange={props.onChange}
       />
       {props.result ? (

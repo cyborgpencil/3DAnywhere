@@ -1,0 +1,145 @@
+{
+  "chunk": "cam-thread-mill",
+  "feature": "CAM Thread Milling (camThreadMill)",
+  "guesses": [
+    "camThreadMill feature flag defaults to false in Phase 1; Thread Mill pill appends to the 2.5D Operations panel when enabled.",
+    "Single-point ISO 60-degree thread radial cut height uses 0.61343 * pitch across N radial step-in passes (default 2).",
+    "Helical passes emit 180-degree G2/G3 arcs with tangential semicircular lead-in/out in the Carvera Air .nc post."
+  ],
+  "frames": [
+    {
+      "name": "cam-thread-mill-01-desktop",
+      "layout": "desktop",
+      "title": "CAM Mode 2.5D — Thread Mill (Desktop)",
+      "caption": "Desktop 1280x720 B&W wireframe: CAM Mode LeftRail 2.5D active, 2.5D Operations Thread Mill panel, and helical bore toolpath preview.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) — Thread Milling (camThreadMill)",
+        "right_label": "Phase 1 flag-gated UI",
+        "mode": "CAM",
+        "active_left": "2.5D",
+        "outliner_items": ["Body 1", "Op: Thread Mill"],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Setup", "2.5D Thread"]
+      },
+      "elements": [
+        { "type": "oblique_box", "x": 150, "y": 210, "w": 220, "h": 170, "label": "Stock + Bore" },
+        { "type": "ellipse", "cx": 260, "cy": 270, "rx": 42, "ry": 20 },
+        { "type": "ellipse", "cx": 260, "cy": 295, "rx": 42, "ry": 20, "dash": "5,4" },
+        { "type": "ellipse", "cx": 260, "cy": 320, "rx": 42, "ry": 20, "dash": "5,4" },
+        { "type": "line", "x1": 260, "y1": 235, "x2": 260, "y2": 320, "dash": "4,3" },
+        {
+          "type": "panel",
+          "x": 690,
+          "y": 54,
+          "w": 310,
+          "title": "2.5D Operations",
+          "rows": [
+            { "kind": "pills", "label": "Op:", "options": ["Contour", "Pocket", "Thread Mill"], "active": "Thread Mill" },
+            { "kind": "pills", "label": "Thread:", "options": ["Internal", "External"], "active": "Internal" },
+            { "kind": "field", "label": "Cutter", "value": "T5 6 mm Thread Mill" },
+            { "kind": "field", "label": "Major dia / Pitch", "value": "10 mm / 1.5 mm" },
+            { "kind": "field", "label": "Depth (Start/End Z)", "value": "9 mm (0 / -9)" },
+            { "kind": "field", "label": "Passes / Center XY", "value": "2 / 0, 0" },
+            { "kind": "checkbox", "label": "Climb cut (G3 bottom-up)", "checked": true }
+          ],
+          "buttons": ["Close", "Post .nc", "Generate 2.5D"],
+          "active_button": "Generate 2.5D"
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 540,
+          "w": 460,
+          "h": 92,
+          "title": "Internal Climb Helical Thread",
+          "lines": [
+            "Plunge at bore center -> semicircular lead-in",
+            "G3 bottom-up helix (P=1.5 mm, 2 radial passes) -> center retract"
+          ]
+        },
+        { "type": "arrow", "x1": 280, "y1": 540, "x2": 265, "y2": 348 }
+      ]
+    },
+    {
+      "name": "cam-thread-mill-02-inner",
+      "layout": "inner",
+      "title": "2.5D Thread Mill",
+      "caption": "Inner screen 752x835 B&W wireframe: crease-safe Thread Mill panel strictly left of x=376 fold with >=44px targets and bore preview on right.",
+      "chrome": {
+        "mode": "CAM",
+        "active_left": "2.5D",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "title": "2.5D Operations",
+          "rows": [
+            { "kind": "pills", "label": "Op:", "options": ["Pocket", "Thread Mill"], "active": "Thread Mill" },
+            { "kind": "pills", "label": "Type:", "options": ["Internal", "External"], "active": "Internal" },
+            { "kind": "field", "label": "Cutter", "value": "T5 Thread Mill" },
+            { "kind": "field", "label": "Major / Pitch", "value": "10 / 1.5 mm" },
+            { "kind": "field", "label": "Start / End Z", "value": "0 / -9 mm" },
+            { "kind": "field", "label": "Passes / Cut", "value": "2 / Climb" }
+          ],
+          "buttons": ["Close", "Post", "Generate"],
+          "active_button": "Generate"
+        },
+        { "type": "oblique_box", "x": 430, "y": 190, "w": 220, "h": 170, "label": "Helix Preview" },
+        { "type": "ellipse", "cx": 540, "cy": 255, "rx": 40, "ry": 18 },
+        { "type": "ellipse", "cx": 540, "cy": 280, "rx": 40, "ry": 18, "dash": "5,4" },
+        { "type": "ellipse", "cx": 540, "cy": 305, "rx": 40, "ry": 18, "dash": "5,4" },
+        {
+          "type": "callout",
+          "x": 88,
+          "y": 640,
+          "w": 276,
+          "h": 92,
+          "title": "Crease-safe >=44px controls",
+          "lines": ["Panel stays left of x=376 fold"]
+        }
+      ]
+    },
+    {
+      "name": "cam-thread-mill-03-preview",
+      "layout": "desktop",
+      "title": "Thread Mill Preview & Carvera Air G-Code",
+      "caption": "Desktop 1280x720 B&W wireframe comparing Internal G3 bottom-up vs External G2 top-down helical passes and Carvera Air .nc output.",
+      "chrome": {
+        "subtitle": "CAM Thread Mill — Toolpath & G-Code Preview",
+        "right_label": "G2 / G3 Helical Arcs",
+        "mode": "CAM",
+        "active_left": "Post .nc",
+        "timeline_items": ["Thread Mill"]
+      },
+      "elements": [
+        { "type": "oblique_cylinder", "cx": 220, "y_top": 190, "rx": 58, "ry": 18, "height": 180, "label": "Internal (G3 +Z)" },
+        { "type": "ellipse", "cx": 220, "cy": 230, "rx": 36, "ry": 15, "dash": "5,4" },
+        { "type": "ellipse", "cx": 220, "cy": 265, "rx": 36, "ry": 15, "dash": "5,4" },
+        { "type": "ellipse", "cx": 220, "cy": 300, "rx": 36, "ry": 15 },
+        { "type": "oblique_cylinder", "cx": 490, "y_top": 190, "rx": 58, "ry": 18, "height": 180, "label": "External (G2 -Z)" },
+        { "type": "ellipse", "cx": 490, "cy": 225, "rx": 74, "ry": 22 },
+        { "type": "ellipse", "cx": 490, "cy": 260, "rx": 74, "ry": 22, "dash": "5,4" },
+        { "type": "ellipse", "cx": 490, "cy": 295, "rx": 74, "ry": 22, "dash": "5,4" },
+        {
+          "type": "callout",
+          "x": 700,
+          "y": 130,
+          "w": 460,
+          "h": 270,
+          "title": "Carvera Air .nc Snapshot",
+          "lines": [
+            ";@MKR|TOOL|number=5|...|type=thread|...",
+            "G21 G90 G17 G94 / G54 / T5 M6 / M3 S10000",
+            "Internal Climb: G3 I/J lead-in -> 180deg G3 +Z helix",
+            "External Climb: outer G2 lead-in -> 180deg G2 -Z helix",
+            "Linter PASS (no G20, no G28.1, modal post-M6)"
+          ]
+        }
+      ]
+    }
+  ]
+}

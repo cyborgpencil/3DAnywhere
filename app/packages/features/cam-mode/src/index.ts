@@ -348,3 +348,14 @@ export {
 } from './carveraTransport';
 export { CarveraJogSpindleTab, CarveraProbeSettingsTab } from './CamCarveraControlTabs';
 export { CamCarveraControllerPanel, type CarveraControllerTab } from './CamCarveraControllerPanel';
+export {
+  ISO_THREAD_DEPTH_FACTOR,
+  buildThreadMillToolpath,
+  computeThreadMillPlan,
+  generateThreadMill25d,
+  resolveThreadMillParams,
+  type CamThreadHelixPlan,
+  type CamThreadKind,
+  type CamThreadMillParams,
+} from './camThreadMill';
+export { appendToolpathIrLines } from './gcodeIrPost';

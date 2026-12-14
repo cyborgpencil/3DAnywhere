@@ -23,6 +23,7 @@ export type Cam25dKind =
   | 'chamfer-2d'
   | 'engrave'
   | 'v-carve'
+  | 'thread-mill'
   | 'custom-gcode';
 
 export type Cam25dInput = {
@@ -48,6 +49,14 @@ export type Cam25dInput = {
   readonly restPriorToolDiaMm?: number | undefined;
   readonly chamferWidthMm?: number | undefined;
   readonly chamferBottomClearanceMm?: number | undefined;
+  readonly threadKind?: 'internal' | 'external' | undefined;
+  readonly threadMajorDiaMm?: number | undefined;
+  readonly threadPitchMm?: number | undefined;
+  readonly threadDepthMm?: number | undefined;
+  readonly threadEndZMm?: number | undefined;
+  readonly threadPasses?: number | undefined;
+  readonly threadCenterXMm?: number | undefined;
+  readonly threadCenterYMm?: number | undefined;
   readonly customGcode?: string | undefined;
 };
 

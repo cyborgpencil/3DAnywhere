@@ -30,6 +30,7 @@ export const CAM_TOOL_KINDS: readonly { readonly id: CamToolKind; readonly label
   { id: 'engrave', label: 'Engrave' },
   { id: 'bull', label: 'Bull Nose' },
   { id: 'chamfer', label: 'Chamfer' },
+  { id: 'thread', label: 'Thread Mill' },
 ];
 
 export const DEFAULT_STICK_OUT_MM = 25;

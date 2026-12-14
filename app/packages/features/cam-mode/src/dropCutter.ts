@@ -1,6 +1,7 @@
 import type { CamStockBox, CamTool, CamToolpathSegment, Vec3Mm } from '@3da/core';
 import type { IndexedMeshData } from './camDefaults';
 import { buildBvhDropCutter, queryBvhDropCutterZ } from './bvhDropCutter';
+import type { CamToolpathIR } from './toolpathIr';
 
 export type DropTriangle = {
   readonly ax: number;
@@ -44,6 +45,7 @@ export type CamToolpathResult = {
   readonly rapidLengthMm: number;
   readonly estMinutes: number;
   readonly passCount: number;
+  readonly ir?: CamToolpathIR | undefined;
 };
 
 /** Extracts indexed triangle records with precomputed XY AABBs for fast drop-cutter queries. */

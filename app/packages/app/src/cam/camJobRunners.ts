@@ -89,7 +89,7 @@ export function default25dDraft(mod: CamFeatureModule): Cam25dDraft {
     kind: 'contour-2d',
     toolId: mod.DEFAULT_CAM_TOOLS[0]?.id ?? 'tool-flat-6',
     cutDepthMm: 3,
-    startZMm: 6,
+    startZMm: 0,
     stepdownMm: 1.5,
     stepoverMm: 2,
     side: 'outside',
@@ -101,6 +101,14 @@ export function default25dDraft(mod: CamFeatureModule): Cam25dDraft {
     tabCount: 4,
     tabWidthMm: 4,
     tabHeightMm: 1.5,
+    threadKind: 'internal',
+    threadMajorDiaMm: 10,
+    threadPitchMm: 1.5,
+    threadDepthMm: 9,
+    threadEndZMm: -9,
+    threadPasses: 2,
+    threadCenterXMm: 0,
+    threadCenterYMm: 0,
     customGcode: '(Custom G-code)',
   };
 }
@@ -131,6 +139,7 @@ export function buildMultiOpGcodeForDoc(args: {
       operation: op,
       tool,
       segments: res?.segments ?? [],
+      ir: res?.ir,
     });
   }
   if (entries.length === 0) return '';
@@ -387,6 +396,33 @@ export async function runDrillingJob(args: {
   return { computed, gcode, tool };
 }
 
+function shared25dFields(d: Cam25dDraft) {
+  return {
+    side: d.side,
+    climb: d.climb,
+    pocketStrategy: d.pocketStrategy,
+    leadInArcMm: d.leadInArcMm,
+    rampAngleDeg: d.rampAngleDeg,
+    tabsEnabled: d.tabsEnabled,
+    tabCount: d.tabCount,
+    tabWidthMm: d.tabWidthMm,
+    tabHeightMm: d.tabHeightMm,
+    optimalLoadPct: d.optimalLoadPct,
+    restPriorToolDiaMm: d.restPriorToolDiaMm,
+    chamferWidthMm: d.chamferWidthMm,
+    chamferBottomClearanceMm: d.chamferBottomClearanceMm,
+    threadKind: d.threadKind,
+    threadMajorDiaMm: d.threadMajorDiaMm,
+    threadPitchMm: d.threadPitchMm,
+    threadDepthMm: d.threadDepthMm,
+    threadEndZMm: d.threadEndZMm,
+    threadPasses: d.threadPasses,
+    threadCenterXMm: d.threadCenterXMm,
+    threadCenterYMm: d.threadCenterYMm,
+    customGcode: d.customGcode,
+  };
+}
+
 function build25dOpPayload(args: {
   readonly mod: CamFeatureModule;
   readonly doc: ProjectDocument;
@@ -406,22 +442,9 @@ function build25dOpPayload(args: {
     stepoverMm: d.stepoverMm,
     stepdownMm: d.stepdownMm,
     stockToLeaveMm: 0,
-    climb: d.climb,
     rampLeadIn: d.rampAngleDeg > 0,
-    side: d.side,
     cutDepthMm: d.cutDepthMm,
-    tabsEnabled: d.tabsEnabled,
-    tabCount: d.tabCount,
-    tabWidthMm: d.tabWidthMm,
-    tabHeightMm: d.tabHeightMm,
-    pocketStrategy: d.pocketStrategy,
-    leadInArcMm: d.leadInArcMm,
-    rampAngleDeg: d.rampAngleDeg,
-    optimalLoadPct: d.optimalLoadPct,
-    restPriorToolDiaMm: d.restPriorToolDiaMm,
-    chamferWidthMm: d.chamferWidthMm,
-    chamferBottomClearanceMm: d.chamferBottomClearanceMm,
-    customGcode: d.customGcode,
+    ...shared25dFields(d),
     geometryHash: mod.computeCamGeometryHash(doc, setup),
   };
 }
@@ -454,24 +477,11 @@ export async function run25dJob(args: {
     loops,
     stock,
     tool,
-    cutDepthMm: d.cutDepthMm,
-    startZMm: stock.max.z,
+    cutDepthMm: d.kind === 'thread-mill' ? (d.threadDepthMm ?? d.cutDepthMm) : d.cutDepthMm,
+    startZMm: d.kind === 'thread-mill' ? d.startZMm : stock.max.z,
     stepdownMm: d.stepdownMm,
     stepoverMm: d.stepoverMm,
-    side: d.side,
-    climb: d.climb,
-    pocketStrategy: d.pocketStrategy,
-    leadInArcMm: d.leadInArcMm,
-    rampAngleDeg: d.rampAngleDeg,
-    tabsEnabled: d.tabsEnabled,
-    tabCount: d.tabCount,
-    tabWidthMm: d.tabWidthMm,
-    tabHeightMm: d.tabHeightMm,
-    optimalLoadPct: d.optimalLoadPct,
-    restPriorToolDiaMm: d.restPriorToolDiaMm,
-    chamferWidthMm: d.chamferWidthMm,
-    chamferBottomClearanceMm: d.chamferBottomClearanceMm,
-    customGcode: d.customGcode,
+    ...shared25dFields(d),
   };
   const computed = await runCamWorkerJob<CamToolpathResult>(
     mod,

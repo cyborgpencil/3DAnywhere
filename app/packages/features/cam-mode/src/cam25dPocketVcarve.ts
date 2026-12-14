@@ -21,6 +21,7 @@ import {
   type Cam25dInput,
 } from './cam25dOps';
 import { generateAdaptive25d, generateChamfer25d, generateRest25d } from './cam25dAdvanced';
+import { generateThreadMill25d } from './camThreadMill';
 import type { CamEngineHooks } from './computeEngine';
 import { summarizeCamSegments, type CamToolpathResult } from './dropCutter';
 
@@ -321,5 +322,6 @@ export function generateCam25dToolpath(
   if (input.kind === 'chamfer-2d') return generateChamfer25d(input, hooks);
   if (input.kind === 'engrave') return generateEngrave25d(input, hooks);
   if (input.kind === 'v-carve') return generateVCarve25d(input, hooks);
+  if (input.kind === 'thread-mill') return generateThreadMill25d(input, hooks);
   return generateCustomGcode25d(input);
 }

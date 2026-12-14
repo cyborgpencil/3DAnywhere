@@ -60,6 +60,7 @@ const OP_KINDS = new Set([
   'probe-macro',
   'laser-vector',
   'laser-image',
+  'thread-mill',
   'custom-gcode',
 ]);
 const MATERIAL_CATS = new Set(['wood', 'plastic', 'aluminum', 'steel']);
@@ -161,6 +162,32 @@ function validateOperation(raw: unknown): void {
   }
   if (op.steepShallowDeg !== undefined) nonNegNum(op.steepShallowDeg, 'steepShallowDeg');
   if (op.scallopCuspMm !== undefined) posNum(op.scallopCuspMm, 'scallopCuspMm');
+  const threadKind: unknown = op.threadKind;
+  if (threadKind !== undefined && threadKind !== 'internal' && threadKind !== 'external') {
+    fail('Invalid CAM operation threadKind.');
+  }
+  if (op.threadMajorDiaMm !== undefined) posNum(op.threadMajorDiaMm, 'threadMajorDiaMm');
+  if (op.threadPitchMm !== undefined) posNum(op.threadPitchMm, 'threadPitchMm');
+  if (op.threadDepthMm !== undefined) posNum(op.threadDepthMm, 'threadDepthMm');
+  if (op.threadPasses !== undefined) posNum(op.threadPasses, 'threadPasses');
+  if (
+    op.threadEndZMm !== undefined &&
+    (typeof op.threadEndZMm !== 'number' || !Number.isFinite(op.threadEndZMm))
+  ) {
+    fail('CAM threadEndZMm must be a finite number.');
+  }
+  if (
+    op.threadCenterXMm !== undefined &&
+    (typeof op.threadCenterXMm !== 'number' || !Number.isFinite(op.threadCenterXMm))
+  ) {
+    fail('CAM threadCenterXMm must be a finite number.');
+  }
+  if (
+    op.threadCenterYMm !== undefined &&
+    (typeof op.threadCenterYMm !== 'number' || !Number.isFinite(op.threadCenterYMm))
+  ) {
+    fail('CAM threadCenterYMm must be a finite number.');
+  }
   const rotaryMode: unknown = op.rotaryMode;
   if (rotaryMode !== undefined && rotaryMode !== '3plus1' && rotaryMode !== 'wrap-g93') {
     fail('Invalid CAM operation rotaryMode.');

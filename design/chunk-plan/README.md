@@ -72,7 +72,7 @@ Last updated: 2026-12-14
   - `C18` · `CH-CAM-1` (**Landed**, Schema 8): Lazy `features/cam-mode/` (`Alt+6`), stock and tool library, 3D finishing, `.nc` export.
   - `C19` · `CH-CAM-2` (**Landed**): 3D roughing and contour.
   - `C20` · `CH-CAM-3` (**Landed**): Drilling and post.
-  - `C21` · `CH-CAM-4` (**Landed**): Stock simulation panel.
+  - `C21` · `CH-CAM-4` (**Landed**): Stock simulation panel, plus `camV1`–`camV4`, `camLaser`, and Phase 1 helical **Thread Milling** (`camThreadMill: false`, default off).
 - **Motion Mode (Landed, `Alt+7`):**
   - `C22` · `CH-MOT-DES` (**Landed**): `design/motion/` as the `Alt+7` mode.
   - `C23` · `CH-MOT-1` (**Landed**): Lazy `features/motion-mode/` (`Alt+7`), joint tool and live pose.

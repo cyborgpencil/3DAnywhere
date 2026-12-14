@@ -97,6 +97,23 @@ export const DEFAULT_CAM_TOOLS: readonly CamTool[] = [
     feedMmMin: 250,
     plungeMmMin: 150,
   },
+  {
+    id: 'tool-thread-m6',
+    name: '6 mm Single-Point Thread Mill',
+    kind: 'thread',
+    toolNumber: 5,
+    diameterMm: 6,
+    tipAngleDeg: 60,
+    fluteLengthMm: 16,
+    flutes: 3,
+    stickOutMm: 25,
+    holder: { type: 'collet', colletMm: 6 },
+    group: 'Drilling',
+    enabled: true,
+    spindleRpm: 10000,
+    feedMmMin: 350,
+    plungeMmMin: 150,
+  },
 ];
 
 export const DEFAULT_FINISHING_OP: CamOperation = {

@@ -24,7 +24,8 @@ export type FeatureFlagKey =
   | 'paramAddon'
   | 'enclosureAdvancedOutputs'
   | 'nonUniformBrepScale'
-  | 'sketch3d';
+  | 'sketch3d'
+  | 'camThreadMill';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -52,6 +53,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   enclosureAdvancedOutputs: false,
   nonUniformBrepScale: false,
   sketch3d: true,
+  camThreadMill: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();
