@@ -182,6 +182,8 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onOpenStrokeOutline={props.onOpenStrokeOutline}
         combineRegionsOpen={props.combineRegionsOpen}
         onOpenCombineRegions={props.onOpenCombineRegions}
+        sendSketchOpen={props.sendSketchOpen}
+        onOpenSendSketch={props.onOpenSendSketch}
         onToggleFeatures={props.onToggleFeaturesPanel}
         onButtonHint={props.onButtonHint}
       />

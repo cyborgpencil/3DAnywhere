@@ -65,6 +65,8 @@ export type AssembleSketchScreenDeps = {
   readonly toast: ReturnType<typeof useToastNotifier>['toast'];
   readonly clearToast?: (() => void) | undefined;
   readonly openSketchById?: ((sketchId: NodeId) => void) | undefined;
+  readonly sendSketchOpen?: boolean | undefined;
+  readonly onOpenSendSketch?: (() => void) | undefined;
   readonly outlinerSelectedSketchId?: NodeId | null | undefined;
   readonly activeTool: Tool | null;
   readonly numericFieldKeys: readonly string[];
@@ -180,6 +182,13 @@ function canvasContextBindings(
           : undefined,
       selectOther: deps.selectOtherContext,
       breakLink: buildBreakLinkAction(desktop),
+      sendSketch:
+        deps.uiMode === 'sketch' &&
+        deps.rt.doc.activeSketchId !== null &&
+        deps.rt.sketchSelection.entityIds.length > 0 &&
+        deps.onOpenSendSketch
+          ? { onSendSketch: deps.onOpenSendSketch }
+          : undefined,
       editSketch:
         editableSketchId && deps.openSketchById
           ? {
@@ -262,6 +271,8 @@ function buildModifyRailProps(deps: AssembleSketchScreenDeps) {
     splineActive,
     splineHint: splineActive ? deps.rt.toolSnapshot.preview?.label : undefined,
     ellipseHint: ellipseActive ? deps.rt.toolSnapshot.preview?.label : undefined,
+    sendSketchOpen: deps.sendSketchOpen,
+    onOpenSendSketch: deps.uiMode === 'sketch' ? deps.onOpenSendSketch : undefined,
     onSpline:
       deps.uiMode === 'sketch'
         ? () => {

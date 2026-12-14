@@ -436,6 +436,7 @@ describe('RailFlyout and ModifyFlyout (R2)', () => {
     const onHatch = vi.fn();
     const onTrim = vi.fn();
     const onMirror = vi.fn();
+    const onSendSketch = vi.fn();
     const el = mount(
       <ModifyFlyout
         hatchOpen
@@ -444,6 +445,7 @@ describe('RailFlyout and ModifyFlyout (R2)', () => {
         onSelectOffset={noop}
         onSelectTrim={onTrim}
         onSelectMirror={onMirror}
+        onSelectSendSketch={onSendSketch}
       />,
     );
     const trigger = queryByTestId(el, 'rail-modify') as HTMLButtonElement;
@@ -456,6 +458,14 @@ describe('RailFlyout and ModifyFlyout (R2)', () => {
     expect(queryByTestId(el, 'modify-trim')).not.toBeNull();
     expect(queryByTestId(el, 'modify-mirror')).not.toBeNull();
     expect(queryByTestId(el, 'modify-hatch')).not.toBeNull();
+    expect(queryByTestId(el, 'modify-send-sketch')).not.toBeNull();
+    act(() => {
+      (queryByTestId(el, 'modify-send-sketch') as HTMLButtonElement).click();
+    });
+    expect(onSendSketch).toHaveBeenCalledTimes(1);
+    act(() => {
+      trigger.click();
+    });
     act(() => {
       (queryByTestId(el, 'modify-trim') as HTMLButtonElement).click();
     });

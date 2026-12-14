@@ -209,6 +209,7 @@ function useAuxCommandRunner(
   runtime: AppRuntime,
   startConstruct: () => void,
   startMeasure: () => void,
+  onSendSketch?: () => void,
 ) {
   const [recentIds, setRecentIds] = useState<readonly string[]>([]);
   const recordRecent = useCallback((id: string) => {
@@ -219,15 +220,16 @@ function useAuxCommandRunner(
       recordRecent(id);
       if (id === 'sketch.construct') startConstruct();
       else if (id === 'tool.measure') startMeasure();
+      else if (id === 'sketch.send') onSendSketch?.();
       else runtime.runAction(id as AppActionId);
     },
-    [recordRecent, runtime, startConstruct, startMeasure],
+    [onSendSketch, recordRecent, runtime, startConstruct, startMeasure],
   );
   return { runCommand, recentIds };
 }
 
 /** Measure (two sketch-plane clicks) and construction toggle, armed from the rails or command search. */
-export function useSketchAuxTools(runtime: AppRuntime) {
+export function useSketchAuxTools(runtime: AppRuntime, onSendSketch?: () => void) {
   const measureRef = useRef<MeasureArm | null>(null);
   const constructRef = useRef(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -283,7 +285,12 @@ export function useSketchAuxTools(runtime: AppRuntime) {
   const measurePointTap = (position: Point2D): void => {
     applyMeasurePointAt(runtime, position, refs);
   };
-  const { runCommand, recentIds } = useAuxCommandRunner(runtime, startConstruct, startMeasure);
+  const { runCommand, recentIds } = useAuxCommandRunner(
+    runtime,
+    startConstruct,
+    startMeasure,
+    onSendSketch,
+  );
 
   return {
     hint,

@@ -255,6 +255,8 @@ export type SketchScreenProps = Omit<
   readonly onOpenHatch?: (() => void) | undefined;
   readonly onOpenStrokeOutline?: (() => void) | undefined;
   readonly onOpenCombineRegions?: (() => void) | undefined;
+  readonly sendSketchOpen?: boolean | undefined;
+  readonly onOpenSendSketch?: (() => void) | undefined;
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
   readonly measureTooltip?: string | undefined;

@@ -187,6 +187,21 @@ function buildSketchRowActions(
   return actions;
 }
 
+function buildAddHereAction(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): OutlinerMenuAction | null {
+  if (!panel.onAddHere || !panel.canAddHere?.(row)) return null;
+  return {
+    key: 'add-here',
+    label: 'Add here',
+    testId: `outliner-menu-add-here-${row.id}`,
+    run: () => {
+      panel.onAddHere?.(row.id);
+    },
+  };
+}
+
 /** Builds all Outliner row context-menu actions in display order. */
 export function buildRowMenuActions(
   row: OutlinerRow,
@@ -200,11 +215,17 @@ export function buildRowMenuActions(
       panel.onToggleVisible(row.id);
     },
   };
+  const addHereAction = buildAddHereAction(row, panel);
   if (row.menuActions) {
-    return [visibilityAction, ...row.menuActions];
+    return addHereAction
+      ? [visibilityAction, addHereAction, ...row.menuActions]
+      : [visibilityAction, ...row.menuActions];
   }
   if (row.kind === 'parametric' || row.booleanFeatureId || row.id.startsWith('param-body:')) {
-    return buildSyntheticComboMenuActions(row, panel, visibilityAction);
+    const [first, ...rest] = buildSyntheticComboMenuActions(row, panel, visibilityAction);
+    return addHereAction && first
+      ? [first, addHereAction, ...rest]
+      : [first, ...rest].filter((x): x is OutlinerMenuAction => Boolean(x));
   }
   const canLock = row.kind !== 'assembly' && row.role !== 'images' && row.kind !== 'image';
   const lockAction: OutlinerMenuAction = {
@@ -217,6 +238,7 @@ export function buildRowMenuActions(
   };
   return [
     visibilityAction,
+    ...(addHereAction ? [addHereAction] : []),
     ...(canLock ? [lockAction] : []),
     ...buildComponentMenuActions(row, panel),
     ...buildSketchRowActions(row, panel),

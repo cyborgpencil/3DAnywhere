@@ -65,6 +65,8 @@ export type LeftRailProps = {
   readonly onOpenStrokeOutline?: (() => void) | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
   readonly onOpenCombineRegions?: (() => void) | undefined;
+  readonly sendSketchOpen?: boolean | undefined;
+  readonly onOpenSendSketch?: (() => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -191,7 +193,8 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
       props.onOpenMirror ||
       props.onOpenHatch ||
       props.onOpenStrokeOutline ||
-      props.onOpenCombineRegions ? (
+      props.onOpenCombineRegions ||
+      props.onOpenSendSketch ? (
         <ModifyFlyout
           offsetOpen={Boolean(props.offsetOpen)}
           trimOpen={Boolean(props.trimOpen)}
@@ -199,12 +202,14 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
           hatchOpen={Boolean(props.hatchOpen)}
           strokeOutlineOpen={Boolean(props.strokeOutlineOpen)}
           combineRegionsOpen={Boolean(props.combineRegionsOpen)}
+          sendSketchOpen={Boolean(props.sendSketchOpen)}
           onSelectOffset={props.onOpenOffset}
           onSelectTrim={props.onOpenTrim}
           onSelectMirror={props.onOpenMirror}
           onSelectHatch={props.onOpenHatch}
           onSelectStrokeOutline={props.onOpenStrokeOutline}
           onSelectCombineRegions={props.onOpenCombineRegions}
+          onSelectSendSketch={props.onOpenSendSketch}
           onButtonHint={props.onButtonHint}
         />
       ) : null}

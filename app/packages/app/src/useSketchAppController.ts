@@ -46,6 +46,7 @@ import {
   type BaseScreenPropsDeps,
 } from './useSketchAppControllerBase';
 import { useWiredSketch3DSession } from './sketch3d/useSketch3DSession';
+import { useSendSketchSession } from './sendSketch/useSendSketchSession';
 import { useGlobalUndoCoordinator } from './globalUndoCoordinator';
 import { useStep2Controller } from './useStep2Controller';
 import {
@@ -171,6 +172,11 @@ function composeScreenModelProps(
       onCreate3DSketch: () => {
         deps.sketch3d.start3DSketch();
       },
+      onOpenNewSketch: () => {
+        ui.setOpenMenu('new-sketch');
+      },
+      onOpenSendSketch: deps.sendSketch.openSendSketch,
+      sendSketchChrome: deps.sendSketch.panelChrome,
     }),
     ws.solidTools,
   );
@@ -375,9 +381,16 @@ function useWiredControllerModes(
     showToast,
     clearToast,
   });
+  const sendSketch = useSendSketchSession({
+    runtime,
+    doc: rt.doc,
+    selectedCount: rt.sketchSelection.entityIds.length,
+    showToast,
+  });
+  refs.sendSketchRef.current = sendSketch.openSendSketch;
   refs.globalUndoRef.current = globalUndo.performGlobalUndo;
   refs.globalRedoRef.current = globalUndo.performGlobalRedo;
-  return { sketchOnFace, sketch3d, ...modes };
+  return { sketchOnFace, sketch3d, sendSketch, ...modes };
 }
 
 export function useSketchAppController(
@@ -425,6 +438,7 @@ export function useSketchAppController(
   const {
     sketchOnFace,
     sketch3d,
+    sendSketch,
     cam,
     materials,
     meshMode,
@@ -448,6 +462,7 @@ export function useSketchAppController(
     modeHandlers,
     sketchOnFace,
     sketch3d,
+    sendSketch,
     deleteSelectedFeatureRef: refs.deleteSelectedFeatureRef,
     cam,
     materials,

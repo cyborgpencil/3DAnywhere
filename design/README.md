@@ -448,6 +448,10 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 | `global-rail\mockups\global-rail-06-3d-sketch-inner.png` | Inner screen (`752 × 835` at 3x): 3D Sketch rail, Align live, buttons `>= 44 px`, clear of the fold. | built (`global-rail.spec.ts`) | `RightRail.tsx` |
 | `sketch-face-move\mockups\sketch-face-move-01-extrude-moved.png` | Desktop (`1280 × 720`): face-picked sketch moved freely off bracket face; Extrude preview & depth handle follow at moved spot with zero ghost on face. | built (`sketch-face-move.spec.ts`) | `planners.ts`, `sketchProjection.ts`, `buildKernelProfiles.ts`, `rebuildController.ts` |
 | `sketch-face-move\mockups\sketch-face-move-02-inner.png` | Inner screen (`752 × 835` at 3x): crease-safe Extrude card left of fold, moved Extrude preview & handle. | built (`sketch-face-move.spec.ts`) | `planners.ts`, `extrudeHandle.ts`, `rebuildController.ts` |
+| `sketch-menu-outliner\mockups\sketch-menu-01-part-flyout.png` | Desktop (`1280 × 720`): Part `Sketch` flyout with `New sketch` at top and `Send sketch…` action. | built (`sketch-menu-outliner.spec.ts`) | `partSketchFlyoutItems.ts`, `sketchSubToolWorkspaces.ts` |
+| `sketch-menu-outliner\mockups\sketch-menu-02-send-popup.png` | Desktop (`1280 × 720`): `Send sketch` modal picker listing `+ New sketch` and Outliner targets. | built (`sketch-menu-outliner.spec.ts`) | `SendSketchPopup.tsx`, `sendSketchEntities.ts`, `useSendSketchSession.tsx` |
+| `sketch-menu-outliner\mockups\sketch-menu-03-outliner-add-here.png` | Desktop (`1280 × 720`): Outliner hold/context menu keeping selected scene item active and showing `Add here`. | built (`sketch-menu-outliner.spec.ts`) | `OutlinerRowView.tsx`, `outlinerRowMenuModel.ts`, `OutlinerWorkspacePanel.tsx`, `outlinerActions.ts` |
+| `sketch-menu-outliner\mockups\sketch-menu-04-inner.png` | Inner screen (`752 × 835` at 3x): crease-safe Outliner left of `376 px` fold, `Add here` menu right of fold with `>= 44 px` touch targets. | built (`sketch-menu-outliner.spec.ts`) | `SendSketchPopup.tsx`, `OutlinerRowView.tsx`, `OutlinerWorkspacePanel.tsx` |
 
 ## Frames to redraw
 

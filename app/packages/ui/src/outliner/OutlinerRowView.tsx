@@ -373,7 +373,6 @@ export function OutlinerRowView(props: {
   useRowScrollIntoView(rowRef, panel, row.id);
   const drop = useRowDropBindings(row, panel);
   const touch = useTouchLongPress(() => {
-    panel.onSelect(row.id);
     panel.onToggleMenu(row.id);
   }, isTouchLongPressTarget);
   const dropCls = drop.dropZone ? ` outliner-row--drop-${drop.dropZone}` : '';

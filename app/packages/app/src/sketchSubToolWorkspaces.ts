@@ -9,13 +9,8 @@ import {
 } from 'react';
 import type { ModeId, MotionProjectData, NodeId, ToolEvent } from '@3da/core';
 import { setGridShown } from '@3da/sketch';
-import type {
-  ContextMenuAnchor,
-  OpenMenuKind,
-  RailFlyoutItem,
-  SelectModifierOp,
-  SelectToolKind,
-} from '@3da/ui';
+import type { ContextMenuAnchor, OpenMenuKind, SelectModifierOp, SelectToolKind } from '@3da/ui';
+import { buildPartSketchItems } from './partSketchFlyoutItems';
 import type { SolidToolsSession } from './solid-tools/useSolidToolsSession';
 import type { ParamAddonSession } from './paramAddon/useParamAddonSession';
 import type { useConstructSession } from './construct/useConstructSession';
@@ -313,6 +308,7 @@ export function useControllerActionRefs() {
   );
   const startSketchAnywhereToolRef = useRef<(toolId: string) => void>(() => undefined);
   const start3DSketchRef = useRef<() => void>(() => undefined);
+  const sendSketchRef = useRef<() => void>(() => undefined);
   const sketch3dPadBridgeRef = useRef<CustomNumberPadBridge | null>(null);
   const startChangePlaneRef = useRef<() => void>(() => undefined);
   const ensureDefaultPlaneRef = useRef<() => void>(() => undefined);
@@ -332,6 +328,7 @@ export function useControllerActionRefs() {
     sketchOnFaceShortcutRef,
     startSketchAnywhereToolRef,
     start3DSketchRef,
+    sendSketchRef,
     sketch3dPadBridgeRef,
     startChangePlaneRef,
     ensureDefaultPlaneRef,
@@ -343,57 +340,6 @@ export function useControllerActionRefs() {
     globalUndoRef,
     globalRedoRef,
   };
-}
-
-function buildPartSketchItems(
-  activeToolId: string | null,
-  onStartSketchAnywhereTool: ((toolId: string) => void) | undefined,
-  onCreate3DSketch: (() => void) | undefined,
-): readonly RailFlyoutItem[] | undefined {
-  if (!onStartSketchAnywhereTool) return undefined;
-  const item = (
-    id: string,
-    label: string,
-    icon: RailFlyoutItem['icon'],
-    testId: string,
-    shortcut?: string,
-  ): RailFlyoutItem => ({
-    id,
-    label,
-    icon,
-    shortcut,
-    testId,
-    active: activeToolId === id,
-    tooltip: shortcut
-      ? `${label} (${shortcut}) — sketch on any surface`
-      : `${label} — sketch on any surface`,
-    onChoose: () => {
-      onStartSketchAnywhereTool(id);
-    },
-  });
-  return [
-    item('sketch.line', 'Line', 'line', 'part-sketch-line', 'L'),
-    item('sketch.rect', 'Rectangle', 'rect', 'part-sketch-rect', 'R'),
-    item('sketch.circle', 'Circle', 'circle', 'part-sketch-circle', 'C'),
-    item('sketch.arc', 'Arc', 'arc', 'part-sketch-arc', 'A'),
-    item('sketch.node', 'Node', 'node', 'part-sketch-node', 'N'),
-    item('sketch.polygon', 'Polygon', 'polygon', 'part-sketch-polygon'),
-    item('sketch.ellipse', 'Ellipse', 'ellipse', 'part-sketch-ellipse'),
-    item('sketch.spline', 'Spline', 'spline', 'part-sketch-spline', 'S'),
-    ...(onCreate3DSketch
-      ? [
-          {
-            id: 'sketch.new3d',
-            label: '3D Sketch',
-            icon: 'spline' as const,
-            testId: 'part-sketch-3d',
-            active: false,
-            tooltip: '3D Sketch — draw lines, arcs, and splines freely in 3D space',
-            onChoose: onCreate3DSketch,
-          },
-        ]
-      : []),
-  ];
 }
 
 type ControllerExtraFlagsDeps = {
@@ -428,6 +374,9 @@ type ControllerExtraFlagsDeps = {
     readonly startSketchAnywhereTool?: ((toolId: string) => void) | undefined;
   };
   readonly onCreate3DSketch?: (() => void) | undefined;
+  readonly onOpenNewSketch?: (() => void) | undefined;
+  readonly onOpenSendSketch?: (() => void) | undefined;
+  readonly sendSketchChrome?: ReactNode | undefined;
 };
 
 export function buildControllerExtraFlags(deps: ControllerExtraFlagsDeps) {
@@ -455,6 +404,7 @@ export function buildControllerExtraFlags(deps: ControllerExtraFlagsDeps) {
       null,
       ws.construct.panelChrome,
       ws.paramAddon.panelChrome,
+      deps.sendSketchChrome ?? null,
     ),
     solidToolsChrome: ws.solidTools.panelChrome,
     solidToolsOpen: ws.solidTools.open,
@@ -462,6 +412,8 @@ export function buildControllerExtraFlags(deps: ControllerExtraFlagsDeps) {
       rt.toolSnapshot.activeToolId,
       deps.modeHandlers.startSketchAnywhereTool,
       deps.onCreate3DSketch,
+      deps.onOpenNewSketch,
+      deps.onOpenSendSketch,
     ),
     partMoreItems: [
       ...ws.solidTools.partMoreItems,

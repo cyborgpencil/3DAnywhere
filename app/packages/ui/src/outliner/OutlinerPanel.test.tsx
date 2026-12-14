@@ -204,6 +204,25 @@ describe('OutlinerPanel options & menu', () => {
       vi.advanceTimersByTime(460);
     });
     expect(props.onToggleMenu).toHaveBeenCalledWith('body-1');
+    expect(props.onSelect).not.toHaveBeenCalled();
+  });
+
+  it('shows Add here menu action when canAddHere returns true and invokes onAddHere without clearing selection', () => {
+    const onAddHere = vi.fn();
+    const props = makeProps({
+      menuId: 'comp-1',
+      selectedId: 'body-1',
+      canAddHere: (row) => row.id === 'comp-1',
+      onAddHere,
+    });
+    renderPanel(props);
+    const addHere = findByTestId(document.body, 'outliner-menu-add-here-comp-1');
+    expect(addHere).not.toBeNull();
+    expect(addHere?.textContent).toBe('Add here');
+    act(() => {
+      addHere?.click();
+    });
+    expect(onAddHere).toHaveBeenCalledWith('comp-1');
   });
 
   it('offers Edit… menu item and double-click editing on editable construction rows', () => {

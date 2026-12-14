@@ -19,7 +19,13 @@ import {
   showAllNodes,
 } from '../../../features/3d-view/src/outliner';
 import type { AppRuntime } from '../runtime';
-import { buildOutlinerActions, deleteOutlinerNode, reorderOutlinerNode } from './outlinerActions';
+import {
+  addNodesHere,
+  buildOutlinerActions,
+  canAddNodesHere,
+  deleteOutlinerNode,
+  reorderOutlinerNode,
+} from './outlinerActions';
 
 function makeRuntime() {
   const store = createDocumentStore(createDocument({ name: 'OutlinerActionsTest' }));
@@ -370,5 +376,54 @@ describe('outlinerActions', () => {
     actions.onToggleVisible('bool:bool-1');
     expect(store.getDocument().nodes['b-t']?.visible).toBe(true);
     expect(store.getDocument().nodes['b-u']?.visible).toBe(true);
+  });
+
+  it('re-parents selected objects into containers and after siblings via Add here with 1-step Undo', () => {
+    const { store, runtime } = makeRuntime();
+    const compId = store.getDocument().activeComponentId;
+    const fldId = addFolder(store, compId, runtime.nextId);
+    const fld2Id = addFolder(store, fldId, runtime.nextId);
+    store.dispatchBatch('Seed add-here nodes', [
+      addNodeCommand({
+        id: 'b-move',
+        kind: 'body',
+        name: 'Disc',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: null,
+      }),
+      addNodeCommand({
+        id: 'b-anchor',
+        kind: 'body',
+        name: 'Anchor',
+        parentId: fldId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: null,
+      }),
+    ]);
+
+    expect(canAddNodesHere(store.getDocument(), ['b-move'], fldId)).toBe(true);
+    expect(canAddNodesHere(store.getDocument(), ['b-move'], 'b-move')).toBe(false);
+    // Reject moving a folder into its own descendant
+    expect(addNodesHere(runtime, [fldId], fld2Id).movedCount).toBe(0);
+    expect(canAddNodesHere(store.getDocument(), [fldId], fldId)).toBe(false);
+
+    // Move body into Bracket Group container
+    const intoRes = addNodesHere(runtime, ['b-move'], fldId);
+    expect(intoRes.movedCount).toBe(1);
+    expect(intoRes.intoContainer).toBe(true);
+    expect(store.getDocument().nodes['b-move']?.parentId).toBe(fldId);
+
+    // 1-step Undo returns body to compId
+    expect(store.undo()).toBe('document');
+    expect(store.getDocument().nodes['b-move']?.parentId).toBe(compId);
+
+    // Move body beside a sibling inside Bracket Group
+    const besideRes = addNodesHere(runtime, ['b-move'], 'b-anchor');
+    expect(besideRes.movedCount).toBe(1);
+    expect(besideRes.intoContainer).toBe(false);
+    expect(store.getDocument().nodes['b-move']?.parentId).toBe(fldId);
   });
 });

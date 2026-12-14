@@ -33,7 +33,8 @@ import {
 import type { AppRuntime } from '../runtime';
 import { isEditableConstructNode } from '../construct/constructEditHelpers';
 import { useModeView } from '../modeView/useModeView';
-import { buildOutlinerActions } from './outlinerActions';
+import { loadSendSketchFeature } from '../sendSketch/sendSketchLoader';
+import { addNodesHere, buildOutlinerActions, canAddNodesHere } from './outlinerActions';
 
 export type OutlinerWorkspacePanelProps = {
   readonly runtime: AppRuntime;
@@ -357,15 +358,81 @@ function useOutlinerRows(
   ]);
 }
 
+function useAddHereHandlers(
+  props: OutlinerWorkspacePanelProps,
+  sketchEntityIds: readonly string[],
+) {
+  const selectedSceneNodeIds = useMemo(() => {
+    const out: NodeId[] = [];
+    const seen = new Set<NodeId>();
+    const push = (id: NodeId | null | undefined): void => {
+      if (!id || seen.has(id) || !props.doc.nodes[id]) return;
+      seen.add(id);
+      out.push(id);
+    };
+    props.viewportSelectedIds?.forEach(push);
+    props.selectedIds?.forEach(push);
+    push(props.selectedId);
+    return out;
+  }, [props.doc.nodes, props.selectedId, props.selectedIds, props.viewportSelectedIds]);
+
+  const canAddHere = (row: OutlinerRow): boolean => {
+    if (
+      sketchEntityIds.length > 0 &&
+      props.doc.activeSketchId !== null &&
+      row.id !== props.doc.activeSketchId &&
+      Boolean(props.doc.nodes[row.id])
+    ) {
+      return true;
+    }
+    return canAddNodesHere(props.doc, selectedSceneNodeIds, row.id);
+  };
+
+  const onAddHere = (targetRowId: NodeId): void => {
+    props.setMenuId(null);
+    if (sketchEntityIds.length > 0 && props.doc.activeSketchId !== null) {
+      void loadSendSketchFeature()
+        .then((mod) => {
+          mod.executeSendSketch(
+            props.runtime,
+            { kind: 'node', nodeId: targetRowId },
+            props.showToast,
+          );
+        })
+        .catch(() => {
+          props.showToast?.('Send sketch could not be loaded.', 'warn');
+        });
+      return;
+    }
+    const result = addNodesHere(props.runtime, selectedSceneNodeIds, targetRowId);
+    if (result.movedCount > 0) {
+      if (result.intoContainer && props.collapsedIds.has(targetRowId)) {
+        props.onToggleCollapse(targetRowId);
+      }
+      const noun = result.movedCount === 1 ? 'item' : 'items';
+      props.showToast?.(`Added ${String(result.movedCount)} ${noun} to ${result.targetName}`);
+      return;
+    }
+    props.showToast?.('Select an object or sketch part first, or pick a valid target.', 'warn');
+  };
+
+  return { canAddHere, onAddHere };
+}
+
 /** Lazy-loaded Outliner panel wired to document tree rows and actions. */
 export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): ReactElement {
   const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
+  const sketchSelection = useSyncExternalStore(
+    props.runtime.sketchSelection.subscribe,
+    props.runtime.sketchSelection.getSnapshot,
+  );
   const imagesMod = useOutlinerImageFeature();
   const [removeImageId, setRemoveImageId] = useState<NodeId | null>(null);
   const [newCompParentId, setNewCompParentId] = useState<NodeId | null>(null);
   const rows = useOutlinerRows(props, imagesMod, imageEntries, setRemoveImageId);
   const actions = buildWorkspaceOutlinerActions(props, setNewCompParentId);
   const docHasHidden = useMemo(() => hasHiddenNodes(props.doc), [props.doc]);
+  const addHere = useAddHereHandlers(props, sketchSelection.entityIds);
   return (
     <>
       <OutlinerPanel
@@ -390,6 +457,8 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         onEditSketch={props.onEditSketch}
         onChangeSketchPlane={props.onChangeSketchPlane}
         onEditConstructNode={props.onEditConstructNode}
+        canAddHere={addHere.canAddHere}
+        onAddHere={addHere.onAddHere}
         {...actions}
       />
       <OutlinerExtraDialogs

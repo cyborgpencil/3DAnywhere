@@ -10,6 +10,7 @@ import type { ScanModeSession } from './scanMode/useScanModeSession';
 import type { SelectOtherWiring } from './selectOther/useSelectOther';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
 import type { Sketch3DSession } from './sketch3d/useSketch3DSession';
+import type { useSendSketchSession } from './sendSketch/useSendSketchSession';
 import {
   buildBottomTabItems,
   type useRuntimeSubscriptions,
@@ -51,6 +52,7 @@ export type BaseScreenPropsDeps<TWs> = {
   readonly scanMode: ScanModeSession;
   readonly motionMode: MotionModeSession;
   readonly sketch3d: Sketch3DSession;
+  readonly sendSketch: ReturnType<typeof useSendSketchSession>;
 };
 
 /** Assembles base SketchScreen props for the root app controller. */
@@ -94,6 +96,8 @@ export function assembleBaseScreenForController<
     ...desktopAssembleFields(modelUi, deps.showToast),
     sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
     onStartChangePlane: deps.sketchOnFace.onStartChangePlane,
+    sendSketchOpen: deps.sendSketch.open,
+    onOpenSendSketch: deps.sendSketch.openSendSketch,
     selectOtherContext: deps.selectOther.contextOption,
     sketchLayers: buildSketchLayersProps(runtime, rt),
   });

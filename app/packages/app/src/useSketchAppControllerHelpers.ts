@@ -80,6 +80,9 @@ export function buildControllerRefCallbacks(refs: ReturnType<typeof useControlle
     onCreate3DSketch: () => {
       refs.start3DSketchRef.current();
     },
+    onSendSketch: () => {
+      refs.sendSketchRef.current();
+    },
     onStartChangePlane: () => {
       refs.startChangePlaneRef.current();
     },
@@ -138,6 +141,7 @@ export type UiOverlayWiringDeps = {
   readonly onSketchOnFace: (opts?: { readonly silentIfNone?: boolean }) => boolean;
   readonly onStartSketchAnywhereTool?: ((toolId: string) => void) | undefined;
   readonly onCreate3DSketch?: (() => void) | undefined;
+  readonly onSendSketch?: (() => void) | undefined;
   readonly sketch3dPadBridge?: CustomNumberPadBridge | undefined;
   readonly onStartChangePlane?: (() => void) | undefined;
   readonly ensureDefaultPlaneForTypedApply?: (() => void) | undefined;
@@ -197,7 +201,7 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
     onUndoOverride: deps.onUndoOverride,
     onRedoOverride: deps.onRedoOverride,
   });
-  const aux = useSketchAuxTools(deps.runtime);
+  const aux = useSketchAuxTools(deps.runtime, deps.onSendSketch);
   const partMeasure = usePartMeasureForController({
     runtime: deps.runtime,
     modelUi: deps.modelUi,

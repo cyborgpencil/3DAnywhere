@@ -353,3 +353,118 @@ export function buildOutlinerActions(state: OutlinerActionState): OutlinerAction
     onHeaderPointerDown: state.onHeaderPointerDown,
   };
 }
+
+function isDescendantOfNode(
+  doc: ProjectDocument,
+  candidateId: NodeId,
+  ancestorId: NodeId,
+): boolean {
+  let current = doc.nodes[candidateId]?.parentId ?? null;
+  const seen = new Set<NodeId>();
+  while (current && !seen.has(current)) {
+    if (current === ancestorId) return true;
+    seen.add(current);
+    current = doc.nodes[current]?.parentId ?? null;
+  }
+  return false;
+}
+
+function resolveAddHereTarget(
+  doc: ProjectDocument,
+  targetRowId: NodeId,
+): {
+  readonly parentId: NodeId;
+  readonly toIndex?: number | undefined;
+  readonly intoContainer: boolean;
+} | null {
+  const target = doc.nodes[targetRowId];
+  if (!target) return null;
+  if (isContainerNode(target)) {
+    if (target.kind === 'folder' && target.role === 'images') return null;
+    return { parentId: target.id, intoContainer: true };
+  }
+  if (!target.parentId) return null;
+  const parent = doc.nodes[target.parentId];
+  if (!parent || !isContainerNode(parent)) return null;
+  const idx = parent.childIds.indexOf(targetRowId);
+  return {
+    parentId: parent.id,
+    toIndex: idx >= 0 ? idx + 1 : undefined,
+    intoContainer: false,
+  };
+}
+
+function canReparentKindInto(
+  node: NonNullable<ProjectDocument['nodes'][NodeId]>,
+  parent: NonNullable<ProjectDocument['nodes'][NodeId]>,
+): boolean {
+  if (!isContainerNode(parent) || node.parentId === null) return false;
+  if (node.kind === 'plane' && node.source.kind === 'base') return false;
+  if (node.kind === 'folder') return parent.kind !== 'folder' || parent.role !== 'images';
+  if (node.kind === 'component') return parent.kind === 'assembly' || parent.kind === 'component';
+  return (
+    (node.kind === 'body' ||
+      node.kind === 'sketch' ||
+      node.kind === 'plane' ||
+      node.kind === 'axis' ||
+      node.kind === 'point') &&
+    (parent.kind === 'component' || (parent.kind === 'folder' && parent.role !== 'images'))
+  );
+}
+
+/** Returns true when at least one selected scene node can be moved into/beside `targetRowId`. */
+export function canAddNodesHere(
+  doc: ProjectDocument,
+  sourceIds: readonly NodeId[],
+  targetRowId: NodeId,
+): boolean {
+  const placement = resolveAddHereTarget(doc, targetRowId);
+  if (!placement) return false;
+  const parent = doc.nodes[placement.parentId];
+  if (!parent) return false;
+  for (const id of sourceIds) {
+    if (id === targetRowId || id === placement.parentId) continue;
+    const node = doc.nodes[id];
+    if (!node) continue;
+    if (placement.intoContainer && node.parentId === placement.parentId) continue;
+    if (isDescendantOfNode(doc, placement.parentId, id)) continue;
+    if (canReparentKindInto(node, parent)) return true;
+  }
+  return false;
+}
+
+/** Moves valid selected scene nodes into `targetRowId` (or after it in its parent) in one undoable batch. */
+export function addNodesHere(
+  runtime: AppRuntime,
+  sourceIds: readonly NodeId[],
+  targetRowId: NodeId,
+): { readonly movedCount: number; readonly targetName: string; readonly intoContainer: boolean } {
+  const doc = runtime.store.getDocument();
+  const placement = resolveAddHereTarget(doc, targetRowId);
+  if (!placement) return { movedCount: 0, targetName: '', intoContainer: false };
+  const parent = doc.nodes[placement.parentId];
+  if (!parent) return { movedCount: 0, targetName: '', intoContainer: false };
+
+  const cmds: Command[] = [];
+  let offset = 0;
+  for (const id of sourceIds) {
+    if (id === targetRowId || id === placement.parentId) continue;
+    const node = doc.nodes[id];
+    if (!node) continue;
+    if (placement.intoContainer && node.parentId === placement.parentId) continue;
+    if (isDescendantOfNode(doc, placement.parentId, id)) continue;
+    if (!canReparentKindInto(node, parent)) continue;
+    const toIndex = placement.toIndex !== undefined ? placement.toIndex + offset : undefined;
+    cmds.push(reparentNodeCommand(id, placement.parentId, toIndex));
+    offset += 1;
+  }
+  if (cmds.length === 0) {
+    return { movedCount: 0, targetName: '', intoContainer: placement.intoContainer };
+  }
+  runtime.store.dispatchBatch('Add here', cmds);
+  return {
+    movedCount: cmds.length,
+    targetName: doc.nodes[targetRowId]?.name ?? parent.name,
+    intoContainer: placement.intoContainer,
+  };
+}

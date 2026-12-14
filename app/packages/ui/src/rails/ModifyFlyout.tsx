@@ -8,12 +8,14 @@ export type ModifyFlyoutProps = {
   readonly hatchOpen?: boolean | undefined;
   readonly strokeOutlineOpen?: boolean | undefined;
   readonly combineRegionsOpen?: boolean | undefined;
+  readonly sendSketchOpen?: boolean | undefined;
   readonly onSelectOffset?: (() => void) | undefined;
   readonly onSelectTrim?: (() => void) | undefined;
   readonly onSelectMirror?: (() => void) | undefined;
   readonly onSelectHatch?: (() => void) | undefined;
   readonly onSelectStrokeOutline?: (() => void) | undefined;
   readonly onSelectCombineRegions?: (() => void) | undefined;
+  readonly onSelectSendSketch?: (() => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -78,6 +80,16 @@ function buildModifyItems(props: ModifyFlyoutProps): RailFlyoutItem[] {
       testId: 'modify-combine-regions',
       active: Boolean(props.combineRegionsOpen),
       onChoose: props.onSelectCombineRegions,
+    });
+  }
+  if (props.onSelectSendSketch) {
+    items.push({
+      id: 'send-sketch',
+      label: 'Send sketch…',
+      icon: 'move',
+      testId: 'modify-send-sketch',
+      active: Boolean(props.sendSketchOpen),
+      onChoose: props.onSelectSendSketch,
     });
   }
   return items;
