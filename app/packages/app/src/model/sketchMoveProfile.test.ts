@@ -10,7 +10,11 @@ import {
 } from '@3da/core';
 import { initPlanegcsSolver, type PlanegcsSketchSolver } from '@3da/sketch';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EMPTY_MOVE_SELECTION, applyMoveDelta, type MoveEnv } from '../../../features/move/src/index';
+import {
+  EMPTY_MOVE_SELECTION,
+  applyMoveDelta,
+  type MoveEnv,
+} from '../../../features/move/src/index';
 import { getSketchKernelProfiles } from './buildKernelProfiles';
 
 function seqIds(prefix: string): IdGenerator {
@@ -68,7 +72,8 @@ describe('sketch Move writes the coordinates Extrude profiles read', () => {
     expect(sketch.entities['c']).toMatchObject({ xMm: 20, yMm: 0 });
     expect(centerX('sk', doc)).toBeCloseTo(20, 5);
     const comp = doc.nodes[doc.activeComponentId];
-    const move = comp?.kind === 'component' ? comp.features.find((f) => f.kind === 'move') : undefined;
+    const move =
+      comp?.kind === 'component' ? comp.features.find((f) => f.kind === 'move') : undefined;
     expect(move?.name).toContain('Circle 1');
     expect(store.undo()).toBe('document');
     const restored = store.getDocument().nodes['sk'];
