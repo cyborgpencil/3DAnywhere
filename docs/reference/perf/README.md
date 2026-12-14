@@ -1,11 +1,12 @@
-# Performance Harness & Phase 1 Measurements
+# Performance Harness & Phase 2 Ratchet Policy
 
-Recorded 2026-12-14 for the Phase 1 perf reporting pipeline (`C35`).
+Recorded 2026-12-14 for the CI perf reporting pipeline (`C35`).
 
-## 1. Phase 1 non-blocking policy
+## 1. Non-blocking ratchet policy (report-only, >10% threshold)
 
 - **Non-blocking CI workflow:** `.github/workflows/perf-report.yml` runs on `workflow_run` after `CI` succeeds on `main` (and on `workflow_dispatch`). It runs `sceneCost.perf.test.ts`, `solverTime.perf.test.ts`, `frameTime.perf.spec.ts`, and `npm run perf:report`, uploading `app/perf-results` (`perf-report.md`, `perf-report.json`, and the raw JSONs) as a workflow artifact and writing the summary to `GITHUB_STEP_SUMMARY`.
-- **No merge gate and no ratchet in Phase 1:** perf jobs use `continue-on-error: true` and are intentionally separate from `.github/workflows/ci.yml` so perf never slows or blocks branch or `main` pushes. Blocking gates and baseline ratchets are deferred to Phase 2 (`ARCHITECTURE.md` §16, §19).
+- **Report-only baseline ratchet (`app/e2e/perf/baseline.json`):** `app/tools/perf-report.ts` compares every measured **median** and **p95** metric (frame time, scene rebuild, BVH pick, box select, `projectionSync200`, `displayScene100Ticks`, and `planegcs` 10–500-entity solver paths) against `app/e2e/perf/baseline.json`. Any metric slower by more than **10%** (`> 10%`) is flagged under `## 0. Baseline Ratchet (>10% Regression Check — Report Only)` in `perf-report.md` and `ratchet.regressions` in `perf-report.json` (`blocking: false`).
+- **Never blocks merges (lean loop rule):** Perf jobs keep `continue-on-error: true`, `npm run perf:report` always exits `0`, and `.github/workflows/perf-report.yml` stays separate from `.github/workflows/ci.yml` so perf measurements warn without blocking pushes or merges.
 
 ## 2. Recorded baseline numbers (2026-12-14)
 
@@ -78,9 +79,16 @@ Run inside `app/`:
 
 - `npm run perf:fixtures` — runs `sceneCost.perf.test.ts` and `solverTime.perf.test.ts`, writing `perf-results/fixtures.json` and `perf-results/solver-time.json`
 - `npm run perf:frame` — runs `frameTime.perf.spec.ts` against a production test preview, writing `perf-results/frame-time.json`
-- `npm run perf:report` — generates `perf-results/perf-report.md` and `perf-results/perf-report.json` from any available files in `perf-results/` (always exits `0`)
+- `npm run perf:report` — compares `perf-results/*.json` against `e2e/perf/baseline.json` (`> 10%` report-only ratchet) and generates `perf-results/perf-report.md` and `perf-results/perf-report.json` (always exits `0`)
+- `npm run perf:baseline:update` — refreshes `e2e/perf/baseline.json` from any JSON files present in `perf-results/` (preserves uncollected sections when only `perf:fixtures` or `perf:frame` ran)
 - `npm run perf:ledger` — full `/spike` gesture ledger (`perf-results/frame-ledger.json`)
 - `npm run perf:hotpaths` — CPU hot-path ranking (`perf-results/hot-paths.json`)
+
+### How to refresh the baseline
+
+1. Run `npm run perf:fixtures` and (when updating GPU/SwiftShader frame numbers on CI-equivalent Chromium) `npm run perf:frame` inside `app/`.
+2. Run `npm run perf:baseline:update` inside `app/` to update `app/e2e/perf/baseline.json` from `app/perf-results/` (only raise or relax thresholds after a genuine hardware/runner shift, or ratchet down after sustained wins).
+3. Inspect `git diff app/e2e/perf/baseline.json`, update the recorded tables in §2 above to match, and run `npm test -- tools/perf-report.test.ts`.
 
 ## 5. Sources
 

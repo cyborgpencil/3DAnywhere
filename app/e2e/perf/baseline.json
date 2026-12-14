@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-14",
+  "regressionThresholdPct": 10,
+  "note": "Recorded Phase 1 perf baseline on headless Chromium SwiftShader (frame) and Node/jsdom CPU fixtures + planegcs WASM (docs/reference/perf/README.md). Refresh with npm run perf:baseline:update in app/.",
+  "frame": {
+    "rows": [
+      {
+        "triangles": 10000,
+        "medianMs": 33.33,
+        "p95Ms": 50
+      },
+      {
+        "triangles": 99856,
+        "medianMs": 66.66,
+        "p95Ms": 83.34
+      },
+      {
+        "triangles": 501264,
+        "medianMs": 216.66,
+        "p95Ms": 233.33
+      }
+    ]
+  },
+  "fixtures": {
+    "rows": [
+      {
+        "triangles": 10000,
+        "sceneRebuildCpuMs": 32.62,
+        "sceneRebuildCpuP95Ms": 43.66,
+        "pickMs": 0.15,
+        "pickP95Ms": 0.27,
+        "boxSelectMs": 0.21,
+        "boxSelectP95Ms": 0.27
+      },
+      {
+        "triangles": 99856,
+        "sceneRebuildCpuMs": 380.16,
+        "sceneRebuildCpuP95Ms": 467.7,
+        "pickMs": 0.12,
+        "pickP95Ms": 0.34,
+        "boxSelectMs": 0.38,
+        "boxSelectP95Ms": 0.92
+      },
+      {
+        "triangles": 501264,
+        "sceneRebuildCpuMs": 2236.92,
+        "sceneRebuildCpuP95Ms": 2243.2,
+        "pickMs": 0.08,
+        "pickP95Ms": 0.18,
+        "boxSelectMs": 1.47,
+        "boxSelectP95Ms": 1.99
+      }
+    ],
+    "projectionSync200Ms": 0.68,
+    "projectionSync200P95Ms": 1.6,
+    "displayScene100TicksMs": 0.19,
+    "displayScene100TicksP95Ms": 0.26
+  },
+  "solver": {
+    "rows": [
+      {
+        "targetEntities": 10,
+        "plain": { "medianMs": 0.37, "p95Ms": 0.71 },
+        "drag": { "medianMs": 0.36, "p95Ms": 0.7 },
+        "blockedDrag": { "medianMs": 1.33, "p95Ms": 3.99 },
+        "liveBlockedDrag": { "medianMs": 0.38, "p95Ms": 1.79 }
+      },
+      {
+        "targetEntities": 40,
+        "plain": { "medianMs": 0.58, "p95Ms": 1.44 },
+        "drag": { "medianMs": 0.5, "p95Ms": 0.72 },
+        "blockedDrag": { "medianMs": 3.74, "p95Ms": 4.41 },
+        "liveBlockedDrag": { "medianMs": 0.57, "p95Ms": 3.37 }
+      },
+      {
+        "targetEntities": 100,
+        "plain": { "medianMs": 0.89, "p95Ms": 1.69 },
+        "drag": { "medianMs": 0.89, "p95Ms": 1.4 },
+        "blockedDrag": { "medianMs": 7.37, "p95Ms": 8.95 },
+        "liveBlockedDrag": { "medianMs": 1.35, "p95Ms": 9.06 }
+      },
+      {
+        "targetEntities": 250,
+        "plain": { "medianMs": 2.72, "p95Ms": 3.95 },
+        "drag": { "medianMs": 2.95, "p95Ms": 3.43 },
+        "blockedDrag": { "medianMs": 20.7, "p95Ms": 23.5 },
+        "liveBlockedDrag": { "medianMs": 3.23, "p95Ms": 22.47 }
+      },
+      {
+        "targetEntities": 500,
+        "plain": { "medianMs": 11.19, "p95Ms": 13.36 },
+        "drag": { "medianMs": 11.08, "p95Ms": 12.48 },
+        "blockedDrag": { "medianMs": 75.05, "p95Ms": 77.94 },
+        "liveBlockedDrag": { "medianMs": 11.44, "p95Ms": 79.25 }
+      }
+    ]
+  }
+}

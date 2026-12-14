@@ -91,7 +91,7 @@ Last updated: 2026-12-14
 - `C32` · `CH-CAD-DIRECT` (**Landed**): Direct edit (`DirectEditPanel`). The planned schema bump to 15 did not happen; schema is 14.
 - `C33` · `CH-UI-ERRORS` (**Landed**): Errors and recovery (`features/errors`).
 - `C34` · `CH-UI-SETTINGS` (**Landed**): Settings (`features/settings`).
-- `C35` · `CH-PERF-CI` (**Phase 1 landed**, Phase 2 gating/ratchet open): Non-blocking background CI report (`.github/workflows/perf-report.yml`, `npm run perf:report`), median & p95 harness stats (`sceneCost.perf.test.ts`, `frameTime.perf.spec.ts`), 10–500-entity solver cases (`solverTime.perf.test.ts`), and `docs/reference/perf/README.md` are landed; Phase-2 blocking gating and the baseline ratchet remain unshipped.
+- `C35` · `CH-PERF-CI` (**Landed**, Phase 1 CI report + Phase 2 report-only ratchet): Non-blocking background CI report (`.github/workflows/perf-report.yml`, `npm run perf:report`, `npm run perf:baseline:update`), committed baseline (`app/e2e/perf/baseline.json`) comparing median & p95 frame, rebuild, pick, box-select, helper, and 10–500-entity solver stats with `>10%` regression warnings (`blocking: false`, never fails merges per lean loop rule), and `docs/reference/perf/README.md`.
 - `C36` · `CH-SPEED-SOLVER` (**Phase 2 shipped**, `solverWorker: false`): Off-main-thread `planegcsSolver.worker.ts`, `AsyncSketchSolver` (`createAsyncSketchSolver`), latest-wins drag coalescing (`SketchSolveSupersededError`), automatic main-thread fallback, `runtimeSolver.ts` + `close-gap` live drag adapter rollout, parity tests, and `solverWorker` OFF vs ON `250`/`500`-entity perf benchmarks (`docs/reference/perf/README.md`).
 - `C37` · `CH-SPEED-GPU` (**Landed**, `camSimWorker: true`): WebGL2 `OffscreenCanvas` heightfield simulation worker (`camSimGpu.worker.ts`) paired with retained `camHeightfieldLayer`, WebGL2 context-loss recovery and automatic fallback to the main-thread GPU texture mirror when `OffscreenCanvas` or WebGL2-in-worker is absent, and CPU parity tests.
 
@@ -103,5 +103,5 @@ Last updated: 2026-12-14
 ---
 
 - **Queue:** bugs found while testing the live app go to the front of the queue. A broader architectural or data-model rewrite stops for owner go-ahead (`REWRITE SCOPE`).
-- **Shipped path:** `C01`–`C26`, `C28`–`C34` (mode framework through settings), including Mesh, SVG, Scan, CAM, and Motion, plus `C36` (`solverWorker: false`) and `C37` (`camSimWorker: true`). `C27` and `C35` Phase 2 ratchet are the rows above that remain unshipped.
+- **Shipped path:** `C01`–`C26`, `C28`–`C35` (mode framework through settings and `C35` report-only perf ratchet), including Mesh, SVG, Scan, CAM, and Motion, plus `C36` (`solverWorker: false`) and `C37` (`camSimWorker: true`). `C27` is the only row above not marked shipped.
 - **`C38`–`C52`:** one-off doc and fix tasks from the 2026-12-07 queue. This file no longer tracks them as upcoming waves.

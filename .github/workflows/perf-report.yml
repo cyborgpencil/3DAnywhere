@@ -50,7 +50,7 @@ jobs:
       - name: Run frame-time probe (10k, 100k, 500k orbit)
         continue-on-error: true
         run: npx playwright test --config playwright.perf.config.ts e2e/perf/frameTime.perf.spec.ts
-      - name: Generate non-blocking perf report
+      - name: Generate non-blocking perf report (>10% baseline ratchet)
         if: always()
         run: npm run perf:report
       - uses: actions/upload-artifact@v4
