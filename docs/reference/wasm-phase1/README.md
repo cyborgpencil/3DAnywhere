@@ -50,7 +50,7 @@ The script clones replicad tag `v1.2.1` (the binding YAML and wrappers; LGPL-2.1
 
 The link also writes `replicad_single.d.ts` next to the YAML. The script does not copy that into the app.
 
-Normal CI and Vercel builds do not run this. They use the committed js and wasm.
+Normal CI and Vercel builds do not run this. They use the committed js and wasm. To save Vercel deployment storage, `app/public/lean-occt/` is excluded from Vercel production uploads via `.vercelignore` (it remains in git for local `npm run test:lean-occt` and `leanOcctGate.test.ts`; visiting `?leanOcct=1` on production falls back cleanly to `stock-fallback`).
 
 The image tag is `ghcr.io/taucad/opencascade.js:3.1.0-single-threaded`. The script pins the digest above so a moved tag does not change the link.
 

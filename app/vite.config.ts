@@ -55,7 +55,8 @@ export default defineConfig({
   preview: { headers: ISOLATION_HEADERS },
   build: {
     target: 'es2023',
-    sourcemap: true,
+    // Omit .js.map files from production builds to keep deployment storage small; opt in via BUILD_SOURCEMAP=1.
+    sourcemap: process.env.BUILD_SOURCEMAP === '1',
     rolldownOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),

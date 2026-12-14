@@ -1,0 +1,29 @@
+# Exclude non-app repo directories and docs from Vercel uploads
+.github
+_superseded
+design
+docs
+licenses
+native
+spike-results
+AGENTS.md
+AGENTS.local.md
+ARCHITECTURE.md
+TESTING.md
+TEST-COVERAGE.md
+.gitattributes
+*.log
+
+# Exclude local build outputs, test artifacts, and duplicate off-by-default WASM inside app/
+app/dist
+app/node_modules
+app/coverage
+app/frame-check-results
+app/playwright-report
+app/test-results
+app/perf-results
+app/blob-report
+app/e2e/**/*.png
+app/public/lean-occt
+app/.vercel
+app/*.log
