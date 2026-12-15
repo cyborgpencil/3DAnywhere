@@ -90,6 +90,7 @@ function measureDistanceKinds(
   e0: SketchEntity,
   e1: SketchEntity | undefined,
   positions?: Readonly<Record<NodeId, Vec2Mm>>,
+  circleDiameters?: Readonly<Record<NodeId, number>>,
 ): number | null {
   if (kind === 'distance' && e1) {
     if (e0.kind === 'point' && e1.kind === 'point') {
@@ -120,6 +121,14 @@ function measureDistanceKinds(
       const a = resolvePoint(sketch.entities, ln.startPointId, positions);
       const b = resolvePoint(sketch.entities, ln.endPointId, positions);
       return p && a && b ? roundCoordMm(pointToLineDistanceMm(p, a, b)) : null;
+    }
+    const cir = e0.kind === 'circle' ? e0 : e1.kind === 'circle' ? e1 : null;
+    if (pt && cir && pt.id !== cir.centerPointId) {
+      const p = resolvePoint(sketch.entities, pt.id, positions);
+      const c = resolvePoint(sketch.entities, cir.centerPointId, positions);
+      if (!p || !c) return null;
+      const r = (circleDiameters?.[cir.id] ?? cir.diameterMm) / 2;
+      return roundCoordMm(Math.abs(distanceMm(p, c) - r));
     }
     return null;
   }
@@ -157,7 +166,7 @@ export function measureDimensionValue(
     return measureArcOrAngle(sketch, dim.kind, e0, e1, positions, circleDiameters);
   }
   if (dim.kind === 'distance' || dim.kind === 'distance-x' || dim.kind === 'distance-y') {
-    return measureDistanceKinds(sketch, dim.kind, e0, e1, positions);
+    return measureDistanceKinds(sketch, dim.kind, e0, e1, positions, circleDiameters);
   }
   return null;
 }

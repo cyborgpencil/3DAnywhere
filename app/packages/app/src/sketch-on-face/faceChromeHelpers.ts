@@ -97,15 +97,21 @@ function computeReferenceChip(args: {
   if (refPoints.length === 0) return null;
   let minX = Infinity;
   let minY = Infinity;
-  for (const pt of refPoints) {
-    const p = projectSketchToCanvas(
-      { x: pt.xMm, y: pt.yMm },
-      args.viewport,
-      args.camera,
-      args.frame,
-    );
+  const includeSketchPt = (ptMm: { readonly x: number; readonly y: number }) => {
+    const p = projectSketchToCanvas(ptMm, args.viewport, args.camera, args.frame);
     if (p.x < minX) minX = p.x;
     if (p.y < minY) minY = p.y;
+  };
+  for (const pt of refPoints) {
+    includeSketchPt({ x: pt.xMm, y: pt.yMm });
+  }
+  for (const ent of Object.values(args.sketch.entities)) {
+    if (ent.kind !== 'circle' || !isFaceOutlineReference(ent)) continue;
+    const center = args.sketch.entities[ent.centerPointId];
+    if (center?.kind !== 'point') continue;
+    const r = ent.diameterMm / 2;
+    includeSketchPt({ x: center.xMm - r, y: center.yMm + r });
+    includeSketchPt({ x: center.xMm + r, y: center.yMm - r });
   }
   if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
   const x = Math.max(88, Math.min(args.viewport.width - 360, minX));

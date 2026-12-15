@@ -145,11 +145,14 @@ export function resolveDimensionTarget(
   const isP2P = e1.kind === 'point' && e2.kind === 'point';
   const isP2L =
     (e1.kind === 'point' && e2.kind === 'line') || (e1.kind === 'line' && e2.kind === 'point');
+  const isP2C =
+    (e1.kind === 'point' && e2.kind === 'circle' && e1.id !== e2.centerPointId) ||
+    (e1.kind === 'circle' && e2.kind === 'point' && e2.id !== e1.centerPointId);
   const isL2L = isReferenceDimensionPair(e1, e2);
-  if (!isP2P && !isP2L && !isL2L) return null;
+  if (!isP2P && !isP2L && !isP2C && !isL2L) return null;
   const entityIds = isL2L
     ? normalizeReferencePickOrder(e1, e2)
-    : e1.kind === 'line' && e2.kind === 'point'
+    : (e1.kind === 'line' || e1.kind === 'circle') && e2.kind === 'point'
       ? [e2.id, e1.id]
       : [e1.id, e2.id];
   const val = measureDimensionValue(sketch, { kind: 'distance', entityIds });
@@ -183,7 +186,12 @@ export function applyDimensionPick(
   const existingFirst = state.pick1Id ? sketch.entities[state.pick1Id] : undefined;
   const bothReference = existingFirst?.reference === true && picked.reference === true;
   if (existingFirst && !state.pick2Id && !bothReference && entityId !== state.pick1Id) {
-    if (existingFirst.kind === 'point' && (picked.kind === 'point' || picked.kind === 'line')) {
+    if (
+      existingFirst.kind === 'point' &&
+      (picked.kind === 'point' ||
+        picked.kind === 'line' ||
+        (picked.kind === 'circle' && existingFirst.id !== picked.centerPointId))
+    ) {
       return {
         ...state,
         pick2Id: entityId,
@@ -193,7 +201,12 @@ export function applyDimensionPick(
         labelPlaced: false,
       };
     }
-    if (existingFirst.kind === 'line' && !state.labelPlaced && picked.kind === 'point') {
+    if (
+      (existingFirst.kind === 'line' ||
+        (existingFirst.kind === 'circle' && entityId !== existingFirst.centerPointId)) &&
+      !state.labelPlaced &&
+      picked.kind === 'point'
+    ) {
       return {
         ...state,
         pick1Id: entityId,

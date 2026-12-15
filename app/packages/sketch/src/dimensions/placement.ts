@@ -304,6 +304,21 @@ function computeDistanceGeometry(
     const b = getPointPos(sketch.entities, line.endPointId);
     return p && a && b ? buildPointToLineGeometry(p, a, b, dim.labelOffsetMm) : null;
   }
+  const circle = e0.kind === 'circle' ? e0 : e1.kind === 'circle' ? e1 : null;
+  if (pt && circle && pt.id !== circle.centerPointId && circle.diameterMm > 0) {
+    const p = getPointPos(sketch.entities, pt.id);
+    const c = getPointPos(sketch.entities, circle.centerPointId);
+    if (!p || !c) return null;
+    const r = circle.diameterMm / 2;
+    const dx = p.x - c.x;
+    const dy = p.y - c.y;
+    const dist = Math.hypot(dx, dy);
+    const rim: Vec2Mm =
+      dist > 1e-6
+        ? { x: roundCoordMm(c.x + (dx / dist) * r), y: roundCoordMm(c.y + (dy / dist) * r) }
+        : { x: roundCoordMm(c.x + r), y: c.y };
+    return buildLinearGeometry(p, rim, dim.labelOffsetMm, 1);
+  }
   return null;
 }
 

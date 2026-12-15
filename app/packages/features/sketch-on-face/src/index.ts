@@ -45,9 +45,11 @@ export {
   matchReferenceEntitiesInPlace,
   projectWorldToFacePlane,
   type CanonicalOutline2D,
+  type CanonicalOutlineCircle,
   type CanonicalOutlineEdge,
   type MatchedReferenceEntities,
 } from './outlineReferences';
+export { detectFullCircleLoop2D } from './circleOutlineFit';
 export {
   planSyncSketchFaceReferences,
   type FaceReferenceStatus,

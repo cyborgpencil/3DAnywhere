@@ -10,6 +10,7 @@ import {
   type NodeId,
   type PlaneNode,
   type ProjectDocument,
+  type SketchCircleEntity,
   type SketchEntity,
   type SketchLineEntity,
   type SketchNode,
@@ -257,22 +258,31 @@ export function planChangeSketchPlane(input: {
 
   let nextRefPoints: readonly SketchPointEntity[] = [];
   let nextRefLines: readonly SketchLineEntity[] = [];
+  let nextRefCircles: readonly SketchCircleEntity[] = [];
   if (resolved.worldSegs.length > 0) {
     const outline = buildCanonicalFaceOutline2D(resolved.worldSegs, resolved.targetPlaneFrame);
     const matched = matchReferenceEntitiesInPlace(sketch, outline, nextId);
     nextRefPoints = matched.points;
     nextRefLines = matched.lines;
+    nextRefCircles = matched.circles;
   }
 
-  let trialSketch = applySyncToTrialSketch(sketch, nextRefPoints, nextRefLines);
+  let trialSketch = applySyncToTrialSketch(sketch, nextRefPoints, nextRefLines, nextRefCircles);
   const projSync = planProjectionSync(trialSketch, solids, resolved.targetPlaneFrame);
   trialSketch = applyProjectionSyncToTrial(trialSketch, projSync);
 
   const commands: Command[] = [];
   if (resolved.newPlaneNode) commands.push(addNodeCommand(resolved.newPlaneNode));
   commands.push(setSketchPlaneCommand(sketch.id, resolved.targetPlaneId));
-  if (nextRefPoints.length > 0 || nextRefLines.length > 0 || hasAnyFaceOutlineRef(sketch)) {
-    commands.push(syncSketchReferencesCommand(sketch.id, nextRefPoints, nextRefLines));
+  if (
+    nextRefPoints.length > 0 ||
+    nextRefLines.length > 0 ||
+    nextRefCircles.length > 0 ||
+    hasAnyFaceOutlineRef(sketch)
+  ) {
+    commands.push(
+      syncSketchReferencesCommand(sketch.id, nextRefPoints, nextRefLines, nextRefCircles),
+    );
   }
   if (projSync && (projSync.moves.length > 0 || projSync.flags.length > 0)) {
     commands.push(syncSketchProjectionsCommand(sketch.id, projSync.moves, projSync.flags));

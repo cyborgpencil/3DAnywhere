@@ -205,22 +205,43 @@ function formatReferenceLineEdgeName(
   return 'Ref · edge 1';
 }
 
+function formatReferencePointName(sketch: SketchNode, targetId: NodeId): string {
+  const refCircles = Object.values(sketch.entities).filter(
+    (ent) => ent.kind === 'circle' && ent.reference === true,
+  );
+  const circleIdx = refCircles.findIndex(
+    (ent) => ent.kind === 'circle' && ent.centerPointId === targetId,
+  );
+  if (circleIdx >= 0) {
+    return refCircles.length === 1 ? 'Ref · center' : `Ref · center ${String(circleIdx + 1)}`;
+  }
+  let idx = 0;
+  for (const ent of Object.values(sketch.entities)) {
+    if (ent.kind === 'point' && ent.reference === true) {
+      idx += 1;
+      if (ent.id === targetId) return `Ref · corner ${String(idx)}`;
+    }
+  }
+  return 'Ref · corner 1';
+}
+
 function formatReferenceEntityName(sketch: SketchNode, target: SketchEntity): string {
   if (target.kind === 'line') {
     return formatReferenceLineEdgeName(sketch, target);
+  }
+  if (target.kind === 'point') {
+    return formatReferencePointName(sketch, target.id);
   }
   let idx = 0;
   for (const ent of Object.values(sketch.entities)) {
     if (ent.kind === target.kind && ent.reference === true) {
       idx += 1;
       if (ent.id === target.id) {
-        return target.kind === 'point'
-          ? `Ref · corner ${String(idx)}`
-          : `Ref · ${KIND_LABELS[target.kind]} ${String(idx)}`;
+        return `Ref · ${KIND_LABELS[target.kind]} ${String(idx)}`;
       }
     }
   }
-  return target.kind === 'point' ? 'Ref · corner 1' : `Ref · ${KIND_LABELS[target.kind]} 1`;
+  return `Ref · ${KIND_LABELS[target.kind]} 1`;
 }
 
 /** Returns a deterministic human-readable label for a sketch entity (e.g. "Line 3", "Node 1"). */

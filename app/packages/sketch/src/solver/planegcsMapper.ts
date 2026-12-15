@@ -217,6 +217,11 @@ function mapDistanceDimension(
       push({ id: baseId, type: 'p2l_distance', p_id: pt.id, l_id: ln.id, distance: dim.value });
       return true;
     }
+    const cir = e0.kind === 'circle' ? e0 : e1?.kind === 'circle' ? e1 : null;
+    if (pt && cir && pt.id !== cir.centerPointId) {
+      push({ id: baseId, type: 'p2cdistance', p_id: pt.id, c_id: cir.id, distance: dim.value });
+      return true;
+    }
     return false;
   }
   const prop = dim.kind === 'distance-x' ? 'x' : 'y';
@@ -400,6 +405,14 @@ function pushGeometryPrimitives(input: SketchSolveInput, primitives: SketchPrimi
         c_id: entity.centerPointId,
         radius: entity.diameterMm / 2,
       });
+      if (entity.reference === true) {
+        primitives.push({
+          id: `__ref_cir_r_${entity.id}`,
+          type: 'circle_radius',
+          c_id: entity.id,
+          radius: entity.diameterMm / 2,
+        });
+      }
     } else if (entity.kind === 'arc') {
       const meta = buildArcPrimitives(entity, input.entities, externalRefs, primitives);
       if (meta) {

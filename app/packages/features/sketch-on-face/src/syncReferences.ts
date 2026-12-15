@@ -6,6 +6,7 @@ import {
   type IdGenerator,
   type NodeId,
   type ProjectDocument,
+  type SketchCircleEntity,
   type SketchEntity,
   type SketchLineEntity,
   type SketchNode,
@@ -43,8 +44,13 @@ export function applySyncToTrialSketch(
   sketch: SketchNode,
   points: readonly SketchPointEntity[],
   lines: readonly SketchLineEntity[],
+  circles: readonly SketchCircleEntity[] = [],
 ): SketchNode {
-  const nextIds = new Set<NodeId>([...points.map((p) => p.id), ...lines.map((l) => l.id)]);
+  const nextIds = new Set<NodeId>([
+    ...points.map((p) => p.id),
+    ...lines.map((l) => l.id),
+    ...circles.map((c) => c.id),
+  ]);
   const removedIds = new Set<NodeId>();
   const entities: Record<NodeId, SketchEntity> = {};
   for (const [id, ent] of Object.entries(sketch.entities)) {
@@ -59,6 +65,9 @@ export function applySyncToTrialSketch(
   }
   for (const ln of lines) {
     entities[ln.id] = { ...ln, construction: false, reference: true };
+  }
+  for (const cir of circles) {
+    entities[cir.id] = { ...cir, construction: false, reference: true };
   }
   if (removedIds.size === 0) {
     return { ...sketch, entities };
@@ -88,11 +97,12 @@ function buildSyncCommands(
   sketch: SketchNode,
   points: readonly SketchPointEntity[],
   lines: readonly SketchLineEntity[],
+  circles: readonly SketchCircleEntity[],
   solver?: SketchSolver,
 ): Command[] {
-  const commands: Command[] = [syncSketchReferencesCommand(sketch.id, points, lines)];
+  const commands: Command[] = [syncSketchReferencesCommand(sketch.id, points, lines, circles)];
   if (solver && hasNonReferenceConstraints(sketch)) {
-    const trialSketch = applySyncToTrialSketch(sketch, points, lines);
+    const trialSketch = applySyncToTrialSketch(sketch, points, lines, circles);
     const solved = solver.solve(trialSketch);
     if (solved.ok) {
       commands.push(...buildApplySolveCommands(trialSketch, solved));
@@ -169,7 +179,13 @@ export function planSyncSketchFaceReferences(input: {
     };
   }
 
-  const commands = buildSyncCommands(sketch, matched.points, matched.lines, solver);
+  const commands = buildSyncCommands(
+    sketch,
+    matched.points,
+    matched.lines,
+    matched.circles,
+    solver,
+  );
   return {
     status: 'linked',
     commands,

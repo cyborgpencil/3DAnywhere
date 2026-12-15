@@ -54,6 +54,7 @@ export function buildCreateSketchOnFaceCommands(
     const matched = matchReferenceEntitiesInPlace(null, outline, nextId);
     for (const pt of matched.points) commands.push(addSketchEntityCommand(sketchId, pt));
     for (const ln of matched.lines) commands.push(addSketchEntityCommand(sketchId, ln));
+    for (const cir of matched.circles) commands.push(addSketchEntityCommand(sketchId, cir));
   }
   return {
     planeId,

@@ -1,6 +1,7 @@
 import type {
   IdGenerator,
   NodeId,
+  SketchCircleEntity,
   SketchLineEntity,
   SketchNode,
   SketchPointEntity,
@@ -8,9 +9,12 @@ import type {
   Vec3,
 } from '@3da/core';
 import { roundCoordMm } from '@3da/sketch';
+import { detectFullCircleLoop2D, type CanonicalOutlineCircle } from './circleOutlineFit';
 import type { WorldBoundarySegment } from './outline';
 import { crossVec3, dotVec3, normalizeVec3, subVec3 } from './planeMath';
 import type { FacePlane } from './types';
+
+export type { CanonicalOutlineCircle };
 
 export type CanonicalOutlineEdge = {
   readonly startIdx: number;
@@ -20,11 +24,13 @@ export type CanonicalOutlineEdge = {
 export type CanonicalOutline2D = {
   readonly points: readonly Vec2Mm[];
   readonly edges: readonly CanonicalOutlineEdge[];
+  readonly circles: readonly CanonicalOutlineCircle[];
 };
 
 export type MatchedReferenceEntities = {
   readonly points: readonly SketchPointEntity[];
   readonly lines: readonly SketchLineEntity[];
+  readonly circles: readonly SketchCircleEntity[];
   readonly changed: boolean;
 };
 
@@ -218,6 +224,7 @@ export function buildCanonicalFaceOutline2D(
   const chains = extractOrderedChains(vertices, adj);
   const points: Vec2Mm[] = [];
   const edges: CanonicalOutlineEdge[] = [];
+  const circles: CanonicalOutlineCircle[] = [];
   const remap = new Map<number, number>();
   const ensureOutIdx = (origIdx: number): number => {
     const existing = remap.get(origIdx);
@@ -231,6 +238,14 @@ export function buildCanonicalFaceOutline2D(
   const emittedEdges = new Set<string>();
   for (const { chain, closed } of chains) {
     if (chain.length < 2) continue;
+    if (closed) {
+      const chainPts = chain.map((idx) => vertices[idx] ?? { x: 0, y: 0 });
+      const detectedCircle = detectFullCircleLoop2D(chainPts);
+      if (detectedCircle) {
+        circles.push(detectedCircle);
+        continue;
+      }
+    }
     const count = closed ? chain.length : chain.length - 1;
     for (let i = 0; i < count; i += 1) {
       const aOrig = chain[i];
@@ -245,7 +260,8 @@ export function buildCanonicalFaceOutline2D(
       }
     }
   }
-  return { points, edges };
+  circles.sort((a, b) => comparePoints(a.center, b.center) || a.diameterMm - b.diameterMm);
+  return { points, edges, circles };
 }
 
 function assignPointIds(
@@ -320,13 +336,65 @@ function assignLineIds(
   });
 }
 
+function assignCirclePairs(
+  oldCircles: readonly SketchCircleEntity[],
+  oldPointMap: ReadonlyMap<NodeId, SketchPointEntity>,
+  newCircles: readonly CanonicalOutlineCircle[],
+  nextId: IdGenerator,
+): { readonly circleId: NodeId; readonly centerPointId: NodeId }[] {
+  if (oldCircles.length === newCircles.length && oldCircles.length > 0) {
+    return oldCircles.map((c) => ({ circleId: c.id, centerPointId: c.centerPointId }));
+  }
+  const assigned: ({ readonly circleId: NodeId; readonly centerPointId: NodeId } | undefined)[] =
+    Array.from({ length: newCircles.length });
+  const usedOld = new Set<NodeId>();
+  for (let i = 0; i < newCircles.length; i += 1) {
+    const target = newCircles[i];
+    if (!target) continue;
+    let best: SketchCircleEntity | undefined;
+    let bestDist = 1e-2;
+    for (const old of oldCircles) {
+      if (usedOld.has(old.id)) continue;
+      const center = oldPointMap.get(old.centerPointId);
+      if (!center) continue;
+      const d = Math.hypot(center.xMm - target.center.x, center.yMm - target.center.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = old;
+      }
+    }
+    if (best) {
+      assigned[i] = { circleId: best.id, centerPointId: best.centerPointId };
+      usedOld.add(best.id);
+    }
+  }
+  const unusedOld = oldCircles.filter((c) => !usedOld.has(c.id));
+  let poolIdx = 0;
+  return assigned.map((pair) => {
+    if (pair) return pair;
+    const reused = unusedOld[poolIdx];
+    poolIdx += 1;
+    return reused
+      ? { circleId: reused.id, centerPointId: reused.centerPointId }
+      : { circleId: nextId(), centerPointId: nextId() };
+  });
+}
+
 function didReferencesChange(
   oldPoints: readonly SketchPointEntity[],
   oldLines: readonly SketchLineEntity[],
+  oldCircles: readonly SketchCircleEntity[],
   points: readonly SketchPointEntity[],
   lines: readonly SketchLineEntity[],
+  circles: readonly SketchCircleEntity[],
 ): boolean {
-  if (oldPoints.length !== points.length || oldLines.length !== lines.length) return true;
+  if (
+    oldPoints.length !== points.length ||
+    oldLines.length !== lines.length ||
+    oldCircles.length !== circles.length
+  ) {
+    return true;
+  }
   const oldPtMap = new Map(oldPoints.map((p) => [p.id, p]));
   for (const pt of points) {
     const old = oldPtMap.get(pt.id);
@@ -341,6 +409,17 @@ function didReferencesChange(
       return true;
     }
   }
+  const oldCirMap = new Map(oldCircles.map((c) => [c.id, c]));
+  for (const cir of circles) {
+    const old = oldCirMap.get(cir.id);
+    if (
+      !old ||
+      old.centerPointId !== cir.centerPointId ||
+      Math.abs(old.diameterMm - cir.diameterMm) > 1e-4
+    ) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -351,10 +430,13 @@ export function matchReferenceEntitiesInPlace(
   nextId: IdGenerator,
 ): MatchedReferenceEntities {
   const existing = Object.values(sketch?.entities ?? {}).filter((e) => e.reference === true);
-  const oldPoints = existing.filter((e): e is SketchPointEntity => e.kind === 'point');
+  const oldCircles = existing.filter((e): e is SketchCircleEntity => e.kind === 'circle');
+  const oldCircleCenterIds = new Set(oldCircles.map((c) => c.centerPointId));
+  const allOldPoints = existing.filter((e): e is SketchPointEntity => e.kind === 'point');
+  const oldPolyPoints = allOldPoints.filter((pt) => !oldCircleCenterIds.has(pt.id));
   const oldLines = existing.filter((e): e is SketchLineEntity => e.kind === 'line');
-  const pointIds = assignPointIds(oldPoints, outline.points, nextId);
-  const points: SketchPointEntity[] = outline.points.map((pt, i) => ({
+  const pointIds = assignPointIds(oldPolyPoints, outline.points, nextId);
+  const polyPoints: SketchPointEntity[] = outline.points.map((pt, i) => ({
     id: pointIds[i] ?? nextId(),
     kind: 'point',
     xMm: pt.x,
@@ -371,9 +453,33 @@ export function matchReferenceEntitiesInPlace(
     construction: false,
     reference: true,
   }));
+  const circlePairs = assignCirclePairs(
+    oldCircles,
+    new Map(allOldPoints.map((pt) => [pt.id, pt])),
+    outline.circles,
+    nextId,
+  );
+  const circleCenterPoints: SketchPointEntity[] = outline.circles.map((cir, i) => ({
+    id: circlePairs[i]?.centerPointId ?? nextId(),
+    kind: 'point',
+    xMm: cir.center.x,
+    yMm: cir.center.y,
+    construction: false,
+    reference: true,
+  }));
+  const circles: SketchCircleEntity[] = outline.circles.map((cir, i) => ({
+    id: circlePairs[i]?.circleId ?? nextId(),
+    kind: 'circle',
+    centerPointId: circleCenterPoints[i]?.id ?? '',
+    diameterMm: cir.diameterMm,
+    construction: false,
+    reference: true,
+  }));
+  const points = [...polyPoints, ...circleCenterPoints];
   return {
     points,
     lines,
-    changed: didReferencesChange(oldPoints, oldLines, points, lines),
+    circles,
+    changed: didReferencesChange(allOldPoints, oldLines, oldCircles, points, lines, circles),
   };
 }

@@ -351,4 +351,93 @@ describe('Offset Approach C: Dimension to reference line or point', () => {
       solver.dispose();
     }
   });
+
+  it('supports point-to-circle rim distance (inside & outside, both pick orders, locked ref diameter, edit value)', async () => {
+    const solver = await initPlanegcsSolver({ useDefaultLocateFile: true });
+    try {
+      const h = setupReferenceHarness(solver);
+      // Add Ø30 mm reference disc centered at (30, 20) plus an interior hole center at (37, 20)
+      h.store.dispatchBatch('Add reference circle + hole center', [
+        addSketchEntityCommand('sk-ref', {
+          id: 'rc-center',
+          kind: 'point',
+          xMm: 30,
+          yMm: 20,
+          construction: false,
+          reference: true,
+        }),
+        addSketchEntityCommand('sk-ref', {
+          id: 'rc-disc',
+          kind: 'circle',
+          centerPointId: 'rc-center',
+          diameterMm: 30,
+          construction: false,
+          reference: true,
+        }),
+        addSketchEntityCommand('sk-ref', {
+          id: 'hole-pt',
+          kind: 'point',
+          xMm: 37,
+          yMm: 20,
+          construction: false,
+        }),
+      ]);
+
+      // Pick center of ref circle: label says Ref · center
+      h.manager.activate(DIMENSION_TOOL_ID);
+      h.manager.handleInput(tap(30, 20, 1));
+      expect(h.manager.getSnapshot().paramValues.toPick?.value).toBe('🔒 Ref · center');
+
+      // Reset picks, then pick hole-pt -> ref circle rim (circle selected at (45, 20))
+      h.manager.cancel();
+      h.manager.activate(DIMENSION_TOOL_ID);
+      h.manager.handleInput(tap(37, 20, 2));
+      h.manager.handleInput(tap(45, 20, 3));
+      expect(h.manager.getSnapshot().paramValues.value?.value).toBeCloseTo(8, 2);
+      expect(h.manager.getSnapshot().paramValues.toPick?.value).toBe('🔒 Ref · Circle 1');
+      h.manager.setParam('value', 6);
+      expect(h.manager.apply()).toBe(true);
+
+      const skAfter = getSketchNode(h.store.getDocument(), 'sk-ref');
+      const dim = Object.values(skAfter?.dimensions ?? {})[0];
+      expect(dim).toMatchObject({
+        kind: 'distance',
+        entityIds: ['hole-pt', 'rc-disc'],
+        value: 6,
+        locked: true,
+      });
+      const solvedPt = skAfter?.entities['hole-pt'];
+      expect(solvedPt).toMatchObject({ kind: 'point', xMm: 39, yMm: 20 });
+      expect(skAfter?.entities['rc-disc']).toMatchObject({ diameterMm: 30 });
+      expect(skAfter?.entities['rc-center']).toMatchObject({ xMm: 30, yMm: 20 });
+
+      // Reverse pick order: ref circle first, outside point second at (50, 20) -> measures 5 mm, drives to 9 mm -> (54, 20)
+      h.store.dispatchBatch('Add exterior point', [
+        addSketchEntityCommand('sk-ref', {
+          id: 'out-pt',
+          kind: 'point',
+          xMm: 50,
+          yMm: 20,
+          construction: false,
+        }),
+      ]);
+      h.manager.activate(DIMENSION_TOOL_ID);
+      h.manager.handleInput(tap(45, 20, 4));
+      h.manager.handleInput(tap(50, 20, 5));
+      expect(h.manager.getSnapshot().paramValues.value?.value).toBeCloseTo(5, 2);
+      h.manager.setParam('value', 9);
+      expect(h.manager.apply()).toBe(true);
+      const skOut = getSketchNode(h.store.getDocument(), 'sk-ref');
+      expect(skOut?.entities['out-pt']).toMatchObject({ kind: 'point', xMm: 54, yMm: 20 });
+
+      // Cannot dimension a circle to its own center point
+      h.manager.cancel();
+      h.manager.activate(DIMENSION_TOOL_ID);
+      h.manager.handleInput(tap(45, 20, 6));
+      h.manager.handleInput(tap(30, 20, 7));
+      expect(h.manager.getSnapshot().paramValues.mode?.value).toBe('none');
+    } finally {
+      solver.dispose();
+    }
+  });
 });
