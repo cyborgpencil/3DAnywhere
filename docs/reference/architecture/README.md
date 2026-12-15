@@ -1,7 +1,7 @@
 # 3D Anywhere architecture review and fix plan (2026-12-14)
 
 Reviewed commit: `c56692f` on main (2026-12-14, "harden C36 solver worker and enable solverWorker by default").
-Status update: `P1-A` (`frameScheduler`) landed on `main` (`39f685c1`), and `P1-E` (start-up bundle trim, **`457,819 B`** initial-load gzip JS + `bundle-report.ts` CI treemap) is built (2026-12-14).
+Status update: `P1-A` (`frameScheduler`), `P1-B` (`adaptiveDpr`), `P1-C` (`bvhWorker`), and `P1-E` (start-up bundle trim, **`457,819 B`** initial-load gzip JS + `bundle-report.ts` CI treemap) are built (2026-12-14).
 Method: read-only shallow clone, code reading with grep and file reads, local production build (`vite build`, 11 s including `npm ci`), budget script, source-map breakdown of the entry chunk, and the recorded perf numbers in [`docs/reference/perf/README.md`](../perf/README.md).
 
 ## 1. Executive summary
@@ -169,7 +169,7 @@ Source links:
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------- | ----------------------------------------------------------------------------------------------- |
 | P1-A Frame scheduler        | rAF-coalesced `invalidate()`, camera notify once per frame, flag `frameScheduler`                                                            | render, app runtime    | No      | <=1 draw per vsync in perf ledger; orbit frame median at 100k improves >=15 % vs baseline       |
 | P1-B Adaptive quality       | lower DPR while moving, restore at rest, skip draws when hidden, flag `adaptiveDpr`                                                          | render, input          | No      | 500k orbit p95 improves; still frame unchanged                                                  |
-| P1-C BVH in a worker        | GenerateMeshBVHWorker/Parallel after tessellation, box-pick fallback until ready, flag `bvhWorker`                                           | render, compute        | No      | first pick on 500k <16 ms main thread                                                           |
+| P1-C BVH in a worker        | `bvhPick.worker.ts` + `bvhWorkerClient.ts` after tessellation, `solidPickMetadata` bbox fallback until ready, flag `bvhWorker` (`true`)      | render                 | No      | **Built 2026-12-14:** 500k first pick `171.09 -> 0.18 ms` (`2.36 ms` incl. dispatch, `< 16 ms`) |
 | P1-D Crash containment      | error boundaries per mode workspace and panel group with "Reload this panel"; local crash log (last 50) with "Copy error report" in Settings | app shell, ui, io      | **Yes** | forced throw in a panel leaves the app usable and autosave runs                                 |
 | P1-E Bundle trim            | fix ineffective dynamic import, lazy fflate/exporters/mode workspaces, no planegcs preload with `solverWorker`, bundle report artifact       | app, io, vite config   | No      | **Built 2026-12-14:** initial gzip JS **457,819 B** (`<= 460 KB`), `bundle-treemap` CI artifact |
 | P1-F Memory and flag guards | undo cap 200 + size cap; flags snapshot at start                                                                                             | core store, core flags | No      | 1,000-command session memory flat; tests pass                                                   |

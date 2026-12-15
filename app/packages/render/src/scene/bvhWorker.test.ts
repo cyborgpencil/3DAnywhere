@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { resetFeatureFlags, setFeatureFlagOverride, type CameraState } from '@3da/core';
+import {
+  isFeatureEnabled,
+  resetFeatureFlags,
+  setFeatureFlagOverride,
+  type CameraState,
+} from '@3da/core';
 import { pickSolidElement, pickSolidStack } from './solidElementPick';
 import {
   isSolidPickBvhReady,
@@ -157,7 +162,9 @@ afterEach(() => {
 });
 
 describe('P1-C bvhWorker', () => {
-  it('defaults bvhWorker to false and builds BVH synchronously when disabled', () => {
+  it('defaults bvhWorker to true and builds BVH synchronously only when disabled', () => {
+    expect(isFeatureEnabled('bvhWorker')).toBe(true);
+    setFeatureFlagOverride('bvhWorker', false);
     const solid = makeCubeSolid();
     expect(getBvhWorkerStats(false).mode).toBe('main-thread');
     const idx = tryGetSolidPickIndex(solid.mesh);

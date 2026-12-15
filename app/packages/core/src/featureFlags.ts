@@ -65,7 +65,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   /** P1-B: lower DPR during orbit/drag/gizmo interaction, restore at rest, skip draws while hidden. */
   adaptiveDpr: true,
   /** P1-C: build solid pick BVH asynchronously in a Web Worker with bbox fallback until ready. */
-  bvhWorker: false,
+  bvhWorker: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

@@ -15,17 +15,17 @@ function attachErrorCollector(page: Page): () => void {
   };
 }
 
-test.describe('P1-C BVH worker (bvhWorker Phase A flag OFF by default, opt-in via ?flag-bvhWorker=1)', () => {
+test.describe('P1-C BVH worker (bvhWorker default ON, opt-out via ?flag-bvhWorker=0)', () => {
   test.use({ actionTimeout: 15_000 });
 
-  test('stays main-thread by default when bvhWorker is off', async ({ page }) => {
+  test('stays main-thread when ?flag-bvhWorker=0 opts out', async ({ page }) => {
     const assertClean = attachErrorCollector(page);
     const harness = createHarnessClient(page);
-    await gotoApp(page, '/?3da-test=1');
+    await gotoApp(page, '/?3da-test=1&flag-bvhWorker=0');
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
 
     await page.getByTestId('file-open-input').setInputFiles({
-      name: 'bvh-default.stl',
+      name: 'bvh-optout.stl',
       mimeType: 'model/stl',
       buffer: Buffer.from(toBinaryStl(makeSphereMesh(2_000))),
     });
@@ -40,12 +40,12 @@ test.describe('P1-C BVH worker (bvhWorker Phase A flag OFF by default, opt-in vi
     assertClean();
   });
 
-  test('builds BVH off the main thread under ?flag-bvhWorker=1 and keeps first pick under 16ms', async ({
+  test('builds BVH off the main thread by default and keeps first pick under 16ms', async ({
     page,
   }) => {
     const assertClean = attachErrorCollector(page);
     const harness = createHarnessClient(page);
-    await gotoApp(page, '/?3da-test=1&flag-bvhWorker=1');
+    await gotoApp(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
 
     // Load a 200k-triangle sphere STL and enter Part mode to trigger tessellation + BVH worker.

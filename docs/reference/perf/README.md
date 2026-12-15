@@ -97,6 +97,19 @@ Run command: `PERF_DPR=2 npx playwright test --config playwright.perf.config.ts 
 
 Lowering interactive DPR from `2.0` to `1.25` cuts shaded framebuffer pixels by **60.9%** (`3.69M -> 1.44M` px on `1280 × 720` `2×` desktop; `2.51M -> 0.98M` px on `752 × 835` `3× -> 2×` inner screen), reducing `10k` HiDPI long-task time by **67.4%** and `100k` HiDPI median/p95 by **44.4% / 27.3%**. At `501,264` triangles under CPU SwiftShader, geometry is sub-pixel vertex-transform bound (~98% of frame cost in both `adaptiveDpr` and the fixed `1.25×` control). Resting frames restore to full `min(dpr, 2)` and match `?flag-adaptiveDpr=0` pixel-for-pixel (`e2e/journeys/adaptive-dpr.spec.ts`), while standard `1×` orbit median stays identical (`16.67 / 49.99 / 166.66 ms`).
 
+### 2.7 BVH pick worker (`bvhWorker` OFF vs ON, first-pick main-thread latency)
+
+Measured in Vitest against `makeSphereMesh(triangles)` (`pickSolidElement` with `{ body: true, face: true, edge: false }`) comparing synchronous `MeshBVH` build on first pick (`bvhWorker: false`) vs background `bvhPick.worker.ts` scheduling + bounding-box fallback (`bvhWorker: true`, now default ON, `?flag-bvhWorker=0` opt-out):
+
+| Triangles | Mode               | First pick main-thread ms median / p95 | Schedule + first pick ms median / p95 |
+| --------: | ------------------ | -------------------------------------: | ------------------------------------: |
+|    99,856 | `bvhWorker: false` |                          32.52 / 51.99 |                                     — |
+|    99,856 | `bvhWorker: true`  |           **0.28 / 0.78** (**-99.1%**) |          **0.80 / 1.38** (**-97.5%**) |
+|   501,264 | `bvhWorker: false` |                        171.09 / 176.23 |                                     — |
+|   501,264 | `bvhWorker: true`  |           **0.18 / 0.27** (**-99.9%**) |          **2.36 / 2.65** (**-98.6%**) |
+
+`bvhPick.worker.ts` builds `{ indirect: true }` `MeshBVH` in a FIFO persistent Web Worker right after each tessellation (`retainedSolids.ts`), copying buffers into `SharedArrayBuffer` when `crossOriginIsolated` (or cloned transferables otherwise) so retained `WorldSolidMeshData` buffers are never detached, and falls back to synchronous main-thread build on worker error. While pending, `solidPickMetadata` supplies cached bounding boxes (`fallbackBoxPickCount`) without stalling the main thread (`0.18 ms` first pick / `2.36 ms` incl. worker dispatch at 500k triangles, well under `16 ms`); once ready, exact face/body/stack picks match synchronously built BVH results (`0.08–0.15 ms` warm median).
+
 ## 3. How to read these numbers & Phase 2 C36 solver-worker decision
 
 1. **Frame times (`frame-time.json`):** Headless Chromium uses SwiftShader (software WebGL), so the absolute frame times (`83.34 ms` p95 at 100k triangles) reflect software rasterization rather than a real GPU. Use them only to catch relative regressions across runs; use `/spike` on a desktop GPU (`<= 16.7 ms` p95 at 100k) and the phone inner screen (`<= 33.3 ms` p95 guess at 50k; `docs/reference/wasm-phase0/README.md`) to evaluate real frame rate.
