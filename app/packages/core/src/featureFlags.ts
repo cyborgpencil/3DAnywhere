@@ -9,7 +9,8 @@ export type FeatureFlagKey =
   | 'textEmboss'
   | 'parametricDagTopo'
   | 'paramHooks'
-  | 'featureHostApi';
+  | 'featureHostApi'
+  | 'renderBackend';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -69,6 +70,12 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     expiresOn: '2027-01-31',
     reason: 'P3-B Feature Host API ports in core and feature-owned session hooks.',
   },
+  renderBackend: {
+    defaultEnabled: false,
+    expiresOn: '2027-02-28',
+    reason:
+      'P3-C render backend abstraction, capability probe, and Figma-style WebGL2 mid-session fallback.',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -82,6 +89,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   parametricDagTopo: FEATURE_FLAG_METADATA.parametricDagTopo.defaultEnabled,
   paramHooks: FEATURE_FLAG_METADATA.paramHooks.defaultEnabled,
   featureHostApi: FEATURE_FLAG_METADATA.featureHostApi.defaultEnabled,
+  renderBackend: FEATURE_FLAG_METADATA.renderBackend.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

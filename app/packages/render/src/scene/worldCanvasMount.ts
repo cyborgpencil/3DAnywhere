@@ -1,5 +1,5 @@
 import { type RefObject } from 'react';
-import { type CameraState } from '@3da/core';
+import { isFeatureEnabled, type CameraState } from '@3da/core';
 import { Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera } from '../camera/syncThreeCamera';
 import {
@@ -20,6 +20,12 @@ import {
   type GpuQualityMode,
   type GpuQualityProfile,
 } from './gpuContextState';
+import {
+  createWorldRenderBackend,
+  probeRenderBackendCapabilities,
+  type RenderBackendController,
+  type RenderBackendKind,
+} from './renderBackend';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
 import {
   configureWorldRenderer,
@@ -36,6 +42,13 @@ export type WorldCanvasRenderStats = FrameSchedulerStats & {
   readonly antialias: boolean;
   readonly contextLost: boolean;
   readonly lossCount: number;
+  readonly backend: RenderBackendKind;
+  readonly requestedBackend: RenderBackendKind;
+  readonly backendFallbackReason: string | null;
+  readonly backendFallbackCount: number;
+  readonly webgpuAvailable: boolean;
+  readonly offscreenCanvasAvailable: boolean;
+  readonly simulateBackendFallback: (reason?: string) => boolean;
   readonly reset: () => void;
 };
 
@@ -51,6 +64,7 @@ export type WorldRendererStore = {
   scheduler: FrameScheduler;
   adaptiveQuality: AdaptiveQualityController;
   qualityProfile: GpuQualityProfile;
+  backendController: RenderBackendController | null;
   contextLost: boolean;
 };
 
@@ -101,6 +115,7 @@ function attachCanvasStats(
   store: WorldRendererStore,
   gpuController: GpuContextController,
 ): void {
+  const staticCaps = probeRenderBackendCapabilities(canvas);
   canvas.renderStats = {
     get drawCount() {
       return store.scheduler.getStats().drawCount;
@@ -135,6 +150,29 @@ function attachCanvasStats(
     get lossCount() {
       return gpuController.getSnapshot().lossCount;
     },
+    get backend() {
+      return store.backendController?.getState().active ?? 'webgl2';
+    },
+    get requestedBackend() {
+      return store.backendController?.getState().requested ?? 'webgl2';
+    },
+    get backendFallbackReason() {
+      return store.backendController?.getState().fallbackReason ?? null;
+    },
+    get backendFallbackCount() {
+      return store.backendController?.getState().fallbackCount ?? 0;
+    },
+    get webgpuAvailable() {
+      return store.backendController?.getState().capabilities.webgpu ?? staticCaps.webgpu;
+    },
+    get offscreenCanvasAvailable() {
+      return (
+        store.backendController?.getState().capabilities.offscreenCanvas ??
+        staticCaps.offscreenCanvas
+      );
+    },
+    simulateBackendFallback: (reason?: string) =>
+      store.backendController ? store.backendController.triggerFallback(reason) : false,
     reset: () => {
       store.scheduler.resetStats();
     },
@@ -215,6 +253,34 @@ function createRendererForCanvas(
   }
 }
 
+function initCanvasBackend(args: {
+  readonly canvas: WorldCanvasElement;
+  readonly qualityProfile: ReturnType<typeof gpuQualityProfile>;
+  readonly gpuController: GpuContextController;
+  readonly requestRemount: () => void;
+}): {
+  readonly renderer: WebGLRenderer;
+  readonly backendController: RenderBackendController | null;
+} | null {
+  if (isFeatureEnabled('renderBackend')) {
+    const mounted = createWorldRenderBackend({
+      canvas: args.canvas,
+      qualityProfile: args.qualityProfile,
+      gpuController: args.gpuController,
+      onFallback: () => {
+        args.requestRemount();
+      },
+    });
+    if (!mounted) return null;
+    args.canvas.dataset.renderBackend = mounted.controller.getState().active;
+    return { renderer: mounted.adapter.renderer, backendController: mounted.controller };
+  }
+  const renderer = createRendererForCanvas(args.canvas, args.qualityProfile, args.gpuController);
+  if (!renderer) return null;
+  args.canvas.dataset.renderBackend = 'webgl2';
+  return { renderer, backendController: null };
+}
+
 export function mountWorldCanvas(args: {
   readonly canvas: WorldCanvasElement;
   readonly initialCamera: CameraState;
@@ -228,8 +294,14 @@ export function mountWorldCanvas(args: {
   const qualityProfile = isAntialiasDisabledByUrl()
     ? { ...baseProfile, antialias: false }
     : baseProfile;
-  const renderer = createRendererForCanvas(canvas, qualityProfile, gpuController);
-  if (!renderer) return undefined;
+  const mountedBackend = initCanvasBackend({
+    canvas,
+    qualityProfile,
+    gpuController,
+    requestRemount,
+  });
+  if (!mountedBackend) return undefined;
+  const { renderer, backendController } = mountedBackend;
   configureWorldRenderer(renderer, readWindowDpr(), qualityProfile.maxPixelRatio);
   refreshWorldLookTextures();
   const scene = new Scene();
@@ -259,6 +331,7 @@ export function mountWorldCanvas(args: {
     scheduler,
     adaptiveQuality,
     qualityProfile,
+    backendController,
     contextLost: false,
   };
   storeRef.current = store;

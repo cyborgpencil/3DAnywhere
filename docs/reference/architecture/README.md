@@ -192,7 +192,7 @@ Source links:
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------ | ------ | ----------------------------------------------------------- |
 | P3-A Imperative camera and overlays | camera and HTML overlays projected outside React in one rAF pass                                                | render, app, ui overlays | No     | touches 127 store subscriptions and 11 camera-writing files |
 | P3-B Feature host API               | ports in core for viewport/picking/kernel jobs; move sessions from packages/app into features; lazy per mode    | core, app, all features  | No     | moves ~34 session hooks and changes package rules           |
-| P3-C Render backend spike           | three.js WebGPURenderer with WebGL2 fallback (Figma-style dynamic fallback), optional OffscreenCanvas main view | render                   | No     | new renderer path; spike first, adopt only on measured win  |
+| P3-C Render backend spike           | three.js WebGPURenderer with WebGL2 fallback (Figma-style dynamic fallback), optional OffscreenCanvas main view | render                   | No     | **Built 2026-12-15:** kept `WebGL2` per measured spike (`three.webgpu.js` `+266 KB` gz over precache budget, `forceWebGL` `3.8–6.4×` slower, `onBeforeCompile` ignored; native WebGPU `16.5–16.7 ms` at `100k–500k` tris recorded in `docs/reference/perf/README.md` §2.9); shipped `renderBackend.ts` seam & mid-session fallback behind `renderBackend` |
 
 ## 7. Architecture diagram (current vs target)
 

@@ -125,6 +125,31 @@ Moving seam splitting, per-vertex `vertexFaceIds`, and normal validation/computa
 |   501,264 | Before `P2-C` (`e5e3230e`) |       2,002.58 / 2,051.86 |          0.12 / 0.24 |                2.40 / 2.60 |
 |   501,264 | After `P2-C`               | **0.95 / 1.02 (-99.95%)** |          0.08 / 0.18 |                1.51 / 1.91 |
 
+### 2.9 P3-C Render Backend Spike (`WebGPURenderer` & `OffscreenCanvas` vs `WebGL2`)
+
+Measured locally on Three.js `0.187.0` (`1280 × 720`, `1×` DPR, 45-frame sphere orbit, `MeshStandardMaterial` + `onBeforeCompile` hook) comparing existing `WebGLRenderer` (`WebGL2`), `WebGPURenderer` (`three/webgpu`) with `forceWebGL: true`, and `WebGPURenderer` native WebGPU (headless Chromium with `--enable-unsafe-webgpu`, since default headless Chromium reports `navigator.gpu` present without an adapter):
+
+- **Artifact bundle sizes (`three@0.187.0`):**
+  - `three.module.js`: `658,900 B` raw / `130,086 B` gz (`three.core.js`: `1,474,799 B` raw / `291,505 B` gz)
+  - `three.webgpu.js`: **`1,350,894 B` raw / `266,022 B` gz** (`three.tsl.js`: `1,065,544 B` raw / `212,005 B` gz; `three.webgpu.nodes.js`: `2,390,925 B` raw / `471,709 B` gz)
+  - With total precached JS at `1,447,386 / 1,450,000 B` gz (`~2.6 KB` headroom), adding `three.webgpu.js` would blow past the precache cap by **> 260 KB gz**.
+- **Frame timing & shader compatibility (`45`-frame orbit, `1280 × 720`):**
+
+| Triangles | Backend | Init ms | First frame ms | Orbit median / p95 ms | `onBeforeCompile` called? |
+| --------: | ------- | ------: | -------------: | --------------------: | ------------------------- |
+| 9,940 | `WebGLRenderer` (`WebGL2`) | `15.9` | `27.8` | `16.7 / 17.9` | **Yes** |
+| 9,940 | `WebGPURenderer` (`forceWebGL: true`) | `10.6` | `61.0` | `107.2 / 121.8` | **No (ignored)** |
+| 9,940 | `WebGPURenderer` (native WebGPU) | `4.4` | `19.3` | `16.6 / 18.1` | **No (ignored)** |
+| 99,904 | `WebGLRenderer` (`WebGL2`) | `8.9` | `12.6` | `34.5 / 38.9` | **Yes** |
+| 99,904 | `WebGPURenderer` (`forceWebGL: true`) | `10.6` | `34.1` | `131.4 / 152.6` | **No (ignored)** |
+| 99,904 | `WebGPURenderer` (native WebGPU) | `45.4` | `13.9` | `16.7 / 18.4` | **No (ignored)** |
+| 499,000 | `WebGLRenderer` (`WebGL2`) | `34.9` | `42.4` | `136.4 / 147.4` | **Yes** |
+| 499,000 | `WebGPURenderer` (`forceWebGL: true`) | `13.1` | `74.5` | `233.9 / 259.8` | **No (ignored)** |
+| 499,000 | `WebGPURenderer` (native WebGPU) | `161.7` | `53.4` | `16.5 / 17.7` | **No (ignored)** |
+
+- **`OffscreenCanvas` capability:** `transferControlToOffscreen` is supported (`true`), and CAM heightfield sim already runs in a WebGL2 `OffscreenCanvas` worker (`C37`). Moving the main interactive viewport off-thread was not adopted because Three.js `OrbitControls`/DOM pointer gizmos, `readPixels`/visual capture, and `faceHighlightShader.ts` GLSL hooks (`onBeforeCompile`) remain tightly coupled to the main canvas; the lightweight `renderBackend.ts` seam leaves that path clean for a future `NodeMaterial`/TSL migration.
+- **Decision (`P3-C`):** **Keep `WebGL2` (`WebGLRenderer`)** in production. While native WebGPU cuts `100k–500k` triangle rasterization down to `16.5–16.7 ms` median when a WebGPU adapter exists, `WebGPURenderer`'s `forceWebGL` fallback is **3.8×–6.4× slower** (`107–131 ms` vs `16.7–34.5 ms`) when WebGPU adapters are unavailable, `WebGPURenderer` ignores `faceHighlightShader.ts`'s `onBeforeCompile` GLSL shader hook (`false`), and `three.webgpu.js` (`266,022 B` gz) exceeds the `1,450,000 B` precached JS budget. Shipped the lean `renderBackend.ts` backend abstraction, capability probe, and Figma-style mid-session WebGL2 fallback seam (`worldCanvasMount.ts`) behind `renderBackend` with zero Three.js WebGPU bundle weight.
+
 ## 3. How to read these numbers & Phase 2 C36 solver-worker decision
 
 1. **Frame times (`frame-time.json`):** Headless Chromium uses SwiftShader (software WebGL), so the absolute frame times (`83.34 ms` p95 at 100k triangles) reflect software rasterization rather than a real GPU. Use them only to catch relative regressions across runs; use `/spike` on a desktop GPU (`<= 16.7 ms` p95 at 100k) and the phone inner screen (`<= 33.3 ms` p95 guess at 50k; `docs/reference/wasm-phase0/README.md`) to evaluate real frame rate.

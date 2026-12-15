@@ -23,6 +23,17 @@ export {
   type GpuQualityProfile,
 } from './scene/gpuContextState';
 export {
+  createRenderBackendController,
+  createWorldRenderBackend,
+  probeRenderBackendCapabilities,
+  readRequestedRenderBackend,
+  type RenderBackendCapabilities,
+  type RenderBackendController,
+  type RenderBackendKind,
+  type RenderBackendState,
+  type WorldRenderBackendAdapter,
+} from './scene/renderBackend';
+export {
   createFrameScheduler,
   type FrameScheduler,
   type FrameSchedulerOptions,
