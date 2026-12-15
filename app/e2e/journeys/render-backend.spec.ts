@@ -89,12 +89,12 @@ async function sampleNonBlankCanvasPixels(canvas: Locator): Promise<number> {
 test.describe('P3-C render backend seam & WebGL2 fallback', () => {
   test.use({ actionTimeout: 15_000 });
 
-  test('stays on webgl2 by default when renderBackend flag is off', async ({ page }, testInfo) => {
+  test('supports opt-out when renderBackend flag is disabled', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by mouse & inner touch.');
     const assertClean = attachErrorCollector(page);
 
-    await gotoApp(page, '/?3da-test=1');
-    const canvas = await loadPartSphere(page, 'render-backend-default.stl');
+    await gotoApp(page, '/?3da-test=1&flag-renderBackend=0&renderBackend=webgpu');
+    const canvas = await loadPartSphere(page, 'render-backend-optout.stl');
     await expect(canvas).toHaveAttribute('data-render-backend', 'webgl2');
     const stats = await readBackendStats(canvas);
     expect(stats.backend).toBe('webgl2');
@@ -105,13 +105,13 @@ test.describe('P3-C render backend seam & WebGL2 fallback', () => {
     assertClean();
   });
 
-  test('falls back cleanly to webgl2 when webgpu is requested and survives mid-session fallback remount', async ({
+  test('falls back cleanly to webgl2 when webgpu is requested by default and survives mid-session fallback remount', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by mouse & inner touch.');
     const assertClean = attachErrorCollector(page);
 
-    await gotoApp(page, '/?3da-test=1&flag-renderBackend=1&renderBackend=webgpu');
+    await gotoApp(page, '/?3da-test=1&renderBackend=webgpu');
     const canvas = await loadPartSphere(page, 'render-backend-fallback.stl');
     await expect(canvas).toHaveAttribute('data-render-backend', 'webgl2');
     await expect

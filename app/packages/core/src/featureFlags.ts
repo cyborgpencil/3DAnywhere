@@ -71,7 +71,7 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason: 'P3-B Feature Host API ports in core and feature-owned session hooks.',
   },
   renderBackend: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-02-28',
     reason:
       'P3-C render backend abstraction, capability probe, and Figma-style WebGL2 mid-session fallback.',
