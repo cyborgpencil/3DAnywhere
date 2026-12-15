@@ -66,26 +66,27 @@ function urlWithFeatureHostFlag(enabled: boolean): string {
 }
 
 test.describe('P3-B Feature Host API', () => {
-  test('registers feature-owned sessions and lazily mounts mode hosts with flag ON', async ({
+  test('registers feature-owned sessions and lazily mounts mode hosts by default with opt-out', async ({
     page,
   }, testInfo) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
-    // 1. Default load (flag OFF in Slice 2c): registry reports enabled=false & all 31 registered.
-    await gotoApp(page);
     const harness = createHarnessClient(page);
-    const defaultStats = await harness.readFeatureHostState();
-    expect(defaultStats.enabled).toBe(false);
+
+    // 1. Explicit opt-out load (?flag-featureHostApi=0): registry reports enabled=false & all 31 registered.
+    await gotoApp(page, urlWithFeatureHostFlag(false));
+    const optOutStats = await harness.readFeatureHostState();
+    expect(optOutStats.enabled).toBe(false);
     for (const id of EXPECTED_SESSIONS) {
-      expect(defaultStats.registeredSessions).toContain(id);
+      expect(optOutStats.registeredSessions).toContain(id);
     }
     for (const id of EXPECTED_LAZY_SESSIONS) {
-      expect(defaultStats.lazySessions).toContain(id);
+      expect(optOutStats.lazySessions).toContain(id);
     }
 
-    // 2. Flag-ON load: verify Extrude, lazy Materials, and lazy CAM run cleanly via FeatureHostContext.
-    await gotoApp(page, urlWithFeatureHostFlag(true));
+    // 2. Default load (flag ON): verify Extrude, Solid Tools, lazy Parametric objects, Materials, and CAM run cleanly via FeatureHostContext.
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     const enabledStats = await harness.readFeatureHostState();
     expect(enabledStats.enabled).toBe(true);

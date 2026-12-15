@@ -66,7 +66,7 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason: 'Staged rollout for the Parametric Hook flat-stock generator.',
   },
   featureHostApi: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-01-31',
     reason: 'P3-B Feature Host API ports in core and feature-owned session hooks.',
   },
