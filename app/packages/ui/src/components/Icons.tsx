@@ -75,7 +75,8 @@ export type UiIconName =
   | 'trash'
   | 'lasso'
   | 'trace'
-  | 'machine';
+  | 'machine'
+  | 'text';
 
 const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   construct: 'M5 19l3-3M10.5 13.5l3-3M16 8l3-3',
@@ -161,6 +162,7 @@ const ICON_PATHS: Readonly<Record<UiIconName, string>> = {
   trace:
     'M3.5 5.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM7 16c2-7 4-7 5-3s3 3 5-4',
   machine: 'M12 3v10M8 13h8v4H8zM4 20h16',
+  text: 'M5 6h14M12 6v13M9 19h6',
 };
 
 export type UiIconProps = {

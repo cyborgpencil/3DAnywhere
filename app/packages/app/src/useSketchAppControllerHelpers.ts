@@ -1,4 +1,5 @@
-import type { TimelineStripProps } from '@3da/ui';
+import type { ReactNode } from 'react';
+import type { RailFlyoutItem, TimelineStripProps } from '@3da/ui';
 import type { Tool, ToolEvent } from '@3da/core';
 import type { AppRuntime } from './runtime';
 import type { useStep2Controller } from './useStep2Controller';
@@ -36,6 +37,9 @@ import {
   useUiOverlayState,
 } from './sketchSubToolWorkspaces';
 import type { useControllerActionRefs } from './sketchSubToolWorkspaces';
+import { useArraySession, withArrayScreenProps } from './array/useArraySession';
+import { arrayDepsFor } from './useRailChromeFor';
+import { useWithTextEmbossScreenProps } from './textEmboss/useTextEmbossSession';
 import type { CustomNumberPadBridge } from './useSketchNumberPad';
 import { useRuntimeActionHooks } from './useSketchNumberPad';
 
@@ -331,4 +335,49 @@ export function finalizeControllerScreen<
     featurePopup: featurePopupCtrl.featurePopup,
     deleteFeaturePrompt: featurePopupCtrl.deleteFeaturePrompt,
   };
+}
+
+/** Attaches Array + lazy 3D Text / Emboss props around the base controller screen. */
+export function useWithArrayAndTextEmbossScreen<
+  T extends {
+    readonly shapesItems?: readonly RailFlyoutItem[] | undefined;
+    readonly partMoreItems?: readonly RailFlyoutItem[] | undefined;
+    readonly viewChrome: ReactNode;
+    readonly canvasUnderlay?: ReactNode | undefined;
+  },
+>(
+  deps: {
+    readonly runtime: AppRuntime;
+    readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+    readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+    readonly ws: {
+      readonly uiMode: string;
+      readonly solidTools: SolidToolsSession;
+      readonly move: MoveSession;
+      readonly split: SplitSession;
+      readonly pattern: PatternSession;
+      readonly modelUi: ModelWorkspace;
+    };
+  },
+  screen: T,
+) {
+  const arraySession = useArraySession(arrayDepsFor(deps as Parameters<typeof arrayDepsFor>[0]));
+  const withArray = withArrayScreenProps(screen, arraySession, deps.ws.uiMode);
+  return useWithTextEmbossScreenProps({
+    runtime: deps.runtime,
+    doc: deps.rt.doc,
+    camera: deps.rt.camera,
+    viewport: deps.rt.viewport,
+    uiMode: deps.ws.uiMode,
+    showToast: deps.showToast,
+    modelUi: deps.ws.modelUi,
+    cancelOthers: [
+      arraySession.cancelArray,
+      deps.ws.solidTools.cancel,
+      deps.ws.move.cancel,
+      deps.ws.split.cancelSplit,
+      deps.ws.pattern.cancelPattern,
+    ],
+    screen: withArray,
+  });
 }

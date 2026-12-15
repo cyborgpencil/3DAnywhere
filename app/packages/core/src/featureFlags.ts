@@ -32,7 +32,8 @@ export type FeatureFlagKey =
   | 'adaptiveDpr'
   | 'bvhWorker'
   | 'preservePrintAssembly'
-  | 'printabilityCheck';
+  | 'printabilityCheck'
+  | 'textEmboss';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -72,6 +73,8 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   preservePrintAssembly: false,
   /** Show pre-export 3D Printability Check overlay in Files/Settings export menus and viewport. */
   printabilityCheck: false,
+  /** Show 3D Text / Emboss & Deboss tool in Sketch Shapes & Part More. */
+  textEmboss: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

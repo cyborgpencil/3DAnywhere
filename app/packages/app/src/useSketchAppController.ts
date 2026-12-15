@@ -14,7 +14,7 @@ import {
   useRailChromeFor,
   useViewportModelFor,
 } from './sketchControllerWiring';
-import { arrayDepsFor, outlinerWorkspaceCallbacks } from './useRailChromeFor';
+import { outlinerWorkspaceCallbacks } from './useRailChromeFor';
 import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
 import { useSplitAndPatternFor } from './pattern/patternControllerHelpers';
 import { useModelWorkspace } from './model/useModelWorkspace';
@@ -40,7 +40,6 @@ import {
   useSketchOnFaceFor,
   useSubToolWorkspaces,
 } from './sketchSubToolWorkspaces';
-import { useArraySession, withArrayScreenProps } from './array/useArraySession';
 import {
   assembleBaseScreenForController,
   type BaseScreenPropsDeps,
@@ -54,6 +53,7 @@ import {
   buildControllerRefCallbacks,
   finalizeControllerScreen,
   useUiOverlayWiring,
+  useWithArrayAndTextEmbossScreen,
 } from './useSketchAppControllerHelpers';
 import { useWorkspacePersistence } from './workspaceState/useWorkspacePersistence';
 
@@ -188,7 +188,8 @@ function useControllerScreenProps(
 ) {
   const { rt, ui, ws } = deps;
   const selectOther = useSelectOtherFor(deps.runtime, rt, ws, deps.showToast);
-  const baseScreen = withArrayScreenProps(
+  const baseScreen = useWithArrayAndTextEmbossScreen(
+    deps,
     withProjectImagesScreenProps(
       withArtworkScreenProps(
         composeScreenModelProps(deps, useBaseScreenProps({ ...deps, selectOther }), selectOther),
@@ -199,8 +200,6 @@ function useControllerScreenProps(
       ui.pad,
       rt.lastInputDevice === 'mouse',
     ),
-    useArraySession(arrayDepsFor(deps)),
-    ws.uiMode,
   );
   const screenWithContext = useWithEditContextScreenProps(
     deps.runtime,

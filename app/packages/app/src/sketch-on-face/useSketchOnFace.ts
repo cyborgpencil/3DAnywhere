@@ -74,6 +74,7 @@ function useSyncFaceReferences(
       const plane = doc.nodes[node.planeId];
       if (plane?.kind !== 'plane' || plane.source.kind !== 'face') continue;
       const hadExistingRefs = Object.values(node.entities).some((e) => isFaceOutlineReference(e));
+      if (!hadExistingRefs && node.id !== doc.activeSketchId) continue;
       const plan = planSyncSketchFaceReferences({
         doc,
         sketchId: node.id,
