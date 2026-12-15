@@ -18,6 +18,7 @@ export type ModeSessionHost = {
   readonly captureSlotStates: (modeId: ModeId) => void;
   readonly restoreModeStates: (states: Readonly<Record<string, WorkspaceJson>> | undefined) => void;
   readonly snapshotModeStates: () => Readonly<Record<string, WorkspaceJson>> | undefined;
+  readonly resetMode: (modeId: ModeId) => void;
   readonly reset: () => void;
 };
 
@@ -74,6 +75,14 @@ export function createModeSessionHost(): ModeSessionHost {
         out[key] = value;
       }
       return out;
+    },
+    resetMode: (modeId) => {
+      modeStates.delete(modeId);
+      for (const slot of slots.values()) {
+        if (slot.modeId === modeId && slot.isActive()) {
+          slot.cancel();
+        }
+      }
     },
     reset: () => {
       modeStates.clear();

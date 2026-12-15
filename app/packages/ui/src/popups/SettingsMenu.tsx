@@ -216,6 +216,8 @@ function SettingsFooterActions({
   storageUsageTag,
   onCommandSearch,
   onDiagnostics,
+  onCopyErrorReport,
+  errorReportTag,
   onAbout,
 }: {
   readonly appVersion: string;
@@ -224,6 +226,8 @@ function SettingsFooterActions({
   readonly storageUsageTag?: string | undefined;
   readonly onCommandSearch?: (() => void) | undefined;
   readonly onDiagnostics?: (() => void) | undefined;
+  readonly onCopyErrorReport?: (() => void) | undefined;
+  readonly errorReportTag?: string | undefined;
   readonly onAbout?: (() => void) | undefined;
 }): ReactElement {
   return (
@@ -250,6 +254,15 @@ function SettingsFooterActions({
           label="Diagnostics…"
           tooltip="Local diagnostics log and canvas-only screenshot"
           onClick={closeThen(onClose, onDiagnostics)}
+        />
+      ) : null}
+      {isFeatureEnabled('crashContainment') && onCopyErrorReport ? (
+        <MenuActionItem
+          testId="settings-copy-error-report"
+          label="Copy error report"
+          tag={errorReportTag}
+          tooltip="Copy scrubbed local crash log (last 50) to clipboard"
+          onClick={closeThen(onClose, onCopyErrorReport)}
         />
       ) : null}
       <MenuActionItem
@@ -282,6 +295,77 @@ function renderNavigationPanel(
       onChange={onChangeNavigationPrefs}
       onClose={onCloseNav}
     />
+  );
+}
+
+function SettingsAppSection({
+  props,
+  menuTransparency,
+  onChangeMenuTransparency,
+  navigationPrefs,
+  hasNavHandler,
+  onToggleNav,
+}: {
+  readonly props: Pick<
+    SettingsMenuProps,
+    | 'displayUnit'
+    | 'onToggleUnits'
+    | 'showLockedViewGrid'
+    | 'onToggleLockedViewGrid'
+    | 'onStorageDiagnostics'
+    | 'storageUsageTag'
+    | 'onCommandSearch'
+    | 'onDiagnostics'
+    | 'onCopyErrorReport'
+    | 'errorReportTag'
+    | 'onAbout'
+    | 'onClose'
+  > & { readonly appVersion: string };
+  readonly menuTransparency: SettingsMenuProps['menuTransparency'];
+  readonly onChangeMenuTransparency: SettingsMenuProps['onChangeMenuTransparency'];
+  readonly navigationPrefs: WorkspaceNavigation | undefined;
+  readonly hasNavHandler: boolean;
+  readonly onToggleNav: () => void;
+}): ReactElement {
+  return (
+    <>
+      {props.onToggleUnits ? (
+        <MenuActionItem
+          testId="settings-units"
+          label={`Units: ${props.displayUnit === 'in' ? 'in' : 'mm'}`}
+          tag="toggle"
+          tooltip="Toggle millimetres and inches"
+          onClick={props.onToggleUnits}
+        />
+      ) : null}
+      <div className="morem__hd">APP</div>
+      {props.onToggleLockedViewGrid ? (
+        <MenuActionItem
+          testId="settings-locked-view-grid"
+          label="Show grid"
+          tag={props.showLockedViewGrid ? 'ON' : 'OFF'}
+          tooltip="Toggle ground and sketch grid (Shift+G)"
+          onClick={props.onToggleLockedViewGrid}
+        />
+      ) : null}
+      <SettingsAppearanceRow transparency={menuTransparency} onChange={onChangeMenuTransparency} />
+      <SettingsNavigationSection
+        navigationPrefs={navigationPrefs}
+        hasChangeHandler={hasNavHandler}
+        onToggleNav={onToggleNav}
+      />
+      <SettingsFooterActions
+        appVersion={props.appVersion}
+        onClose={props.onClose}
+        onStorageDiagnostics={props.onStorageDiagnostics}
+        storageUsageTag={props.storageUsageTag}
+        onCommandSearch={props.onCommandSearch}
+        onDiagnostics={props.onDiagnostics}
+        onCopyErrorReport={props.onCopyErrorReport}
+        errorReportTag={props.errorReportTag}
+        onAbout={props.onAbout}
+      />
+    </>
   );
 }
 
@@ -319,44 +403,15 @@ export function SettingsMenu({
         <SettingsMenuHeader onClose={onClose} />
         <ProjectMenuItems {...props} onClose={onClose} />
         <RecentProjectsSection {...props} onClose={onClose} />
-        {props.onToggleUnits ? (
-          <MenuActionItem
-            testId="settings-units"
-            label={`Units: ${props.displayUnit === 'in' ? 'in' : 'mm'}`}
-            tag="toggle"
-            tooltip="Toggle millimetres and inches"
-            onClick={props.onToggleUnits}
-          />
-        ) : null}
-        <div className="morem__hd">APP</div>
-        {props.onToggleLockedViewGrid ? (
-          <MenuActionItem
-            testId="settings-locked-view-grid"
-            label="Show grid"
-            tag={props.showLockedViewGrid ? 'ON' : 'OFF'}
-            tooltip="Toggle ground and sketch grid (Shift+G)"
-            onClick={props.onToggleLockedViewGrid}
-          />
-        ) : null}
-        <SettingsAppearanceRow
-          transparency={menuTransparency}
-          onChange={onChangeMenuTransparency}
-        />
-        <SettingsNavigationSection
+        <SettingsAppSection
+          props={{ ...props, appVersion, onClose }}
+          menuTransparency={menuTransparency}
+          onChangeMenuTransparency={onChangeMenuTransparency}
           navigationPrefs={navigationPrefs}
-          hasChangeHandler={Boolean(onChangeNavigationPrefs)}
+          hasNavHandler={Boolean(onChangeNavigationPrefs)}
           onToggleNav={() => {
             setNavOpen((open) => !open);
           }}
-        />
-        <SettingsFooterActions
-          appVersion={appVersion}
-          onClose={onClose}
-          onStorageDiagnostics={props.onStorageDiagnostics}
-          storageUsageTag={props.storageUsageTag}
-          onCommandSearch={props.onCommandSearch}
-          onDiagnostics={props.onDiagnostics}
-          onAbout={props.onAbout}
         />
       </section>
       {renderNavigationPanel(navOpen, navigationPrefs, onChangeNavigationPrefs, () => {

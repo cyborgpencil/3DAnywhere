@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import type { CameraState, ModeId, ProjectDocument } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import { type LeftRailPartAction } from '@3da/ui';
+import { resetRegisteredMode } from '../errors/crashLogService';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import { withCamScreenProps, type CamSession } from '../cam/useCamSession';
 import { withMaterialsScreenProps, type MaterialsSession } from '../materials/useMaterialsSession';
 import type { MotionModeSession } from '../motion/useMotionModeSession';
@@ -136,7 +138,17 @@ export function withMeshModeScreenProps<T extends MeshAdaptableScreen>(
           onToggleXray={modelUi.onToggleXray}
           onToggleMulti={modelUi.onToggleMulti}
         />
-        {meshMode.renderChrome()}
+        <PanelErrorBoundary
+          boundaryId="mesh-workspace"
+          panelLabel="Mesh workspace"
+          placement="workspace"
+          modeLabel="mesh"
+          onResetPanel={() => {
+            resetRegisteredMode('mesh');
+          }}
+        >
+          {meshMode.renderChrome()}
+        </PanelErrorBoundary>
       </>
     ),
   };

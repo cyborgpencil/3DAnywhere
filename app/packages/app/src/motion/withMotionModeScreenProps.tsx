@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import type { LeftRailPartAction } from '@3da/ui';
+import { resetRegisteredMode } from '../errors/crashLogService';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 
 /** Adapts screen props when Motion Mode (Alt+7) is active: Motion rail, pill context and chrome. */
 export function withMotionModeScreenProps<
@@ -50,7 +52,17 @@ export function withMotionModeScreenProps<
     viewChrome: chrome ? (
       <>
         {screenProps.viewChrome}
-        {chrome}
+        <PanelErrorBoundary
+          boundaryId="motion-workspace"
+          panelLabel="Motion workspace"
+          placement="workspace"
+          modeLabel="motion"
+          onResetPanel={() => {
+            resetRegisteredMode('motion');
+          }}
+        >
+          {chrome}
+        </PanelErrorBoundary>
       </>
     ) : (
       screenProps.viewChrome

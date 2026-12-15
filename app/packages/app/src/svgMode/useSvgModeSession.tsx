@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSketchNode, isFeatureEnabled, type NodeId, type ProjectDocument } from '@3da/core';
 import type { LeftRailPartAction, OpenMenuKind, SketchLayersSectionProps } from '@3da/ui';
+import { resetRegisteredMode } from '../errors/crashLogService';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import type { ShowToast } from '../files/projectFileActions';
 import type { ArtworkSessions } from '../machine/artworkSessions';
 import type { MachineExportSession } from '../machine/useMachineExport';
@@ -287,7 +289,17 @@ export function withSvgModeScreenProps<
     viewChrome: traceChrome ? (
       <>
         {screenProps.viewChrome}
-        {traceChrome}
+        <PanelErrorBoundary
+          boundaryId="svg-workspace"
+          panelLabel="SVG workspace"
+          placement="workspace"
+          modeLabel="svg"
+          onResetPanel={() => {
+            resetRegisteredMode('svg');
+          }}
+        >
+          {traceChrome}
+        </PanelErrorBoundary>
       </>
     ) : (
       screenProps.viewChrome

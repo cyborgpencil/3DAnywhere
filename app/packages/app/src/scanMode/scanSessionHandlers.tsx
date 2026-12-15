@@ -7,6 +7,8 @@ import {
   type ScanNode,
 } from '@3da/core';
 import type { LeftRailPartAction } from '@3da/ui';
+import { resetRegisteredMode } from '../errors/crashLogService';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import type { ShowToast } from '../files/projectFileActions';
 import type { AppRuntime } from '../runtime';
 import { activateSketchView } from '../sketchControllerHelpers';
@@ -173,7 +175,17 @@ export function withScanModeScreenProps<
     viewChrome: chrome ? (
       <>
         {screenProps.viewChrome}
-        {chrome}
+        <PanelErrorBoundary
+          boundaryId="scan-workspace"
+          panelLabel="Scan workspace"
+          placement="workspace"
+          modeLabel="scan"
+          onResetPanel={() => {
+            resetRegisteredMode('scan');
+          }}
+        >
+          {chrome}
+        </PanelErrorBoundary>
       </>
     ) : (
       screenProps.viewChrome

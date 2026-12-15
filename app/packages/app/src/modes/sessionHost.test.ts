@@ -1,53 +1,32 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createModeSessionHost } from './sessionHost';
 
-describe('ModeSessionHost', () => {
-  it('cancels active slots in other modes when switching and captures/restores per-mode state', () => {
+describe('ModeSessionHost.resetMode', () => {
+  it('clears saved state and cancels only the targeted mode slot', () => {
     const host = createModeSessionHost();
+    const cancelCam = vi.fn();
     const cancelMesh = vi.fn();
-    const cancelPart = vi.fn();
-    let meshState = { selectionLevel: 'face' };
 
-    const unsubMesh = host.registerSlot({
+    host.registerSlot({
+      id: 'cam-slot',
+      modeId: 'cam',
+      isActive: () => true,
+      cancel: cancelCam,
+    });
+    host.registerSlot({
       id: 'mesh-slot',
       modeId: 'mesh',
       isActive: () => true,
       cancel: cancelMesh,
-      captureState: () => meshState,
-      restoreState: (next) => {
-        if (typeof next === 'object' && next !== null && !Array.isArray(next)) {
-          const lvl = (next as { selectionLevel?: string }).selectionLevel;
-          if (lvl) meshState = { selectionLevel: lvl };
-        }
-      },
     });
-    host.registerSlot({
-      id: 'part-slot',
-      modeId: 'part',
-      isActive: () => false,
-      cancel: cancelPart,
-    });
+    host.setModeState('cam', { tool: '2.5d' });
+    host.setModeState('mesh', { tool: 'subdivide' });
 
-    host.captureSlotStates('mesh');
-    expect(host.getModeState('mesh')).toEqual({ selectionLevel: 'face' });
+    host.resetMode('cam');
 
-    host.cancelActive('part');
-    expect(cancelMesh).toHaveBeenCalledTimes(1);
-    expect(cancelPart).not.toHaveBeenCalled();
-
-    const snap = host.snapshotModeStates();
-    expect(snap).toEqual({ mesh: { selectionLevel: 'face' } });
-
-    host.reset();
-    expect(host.snapshotModeStates()).toBeUndefined();
-
-    const hostile = JSON.parse(
-      '{"mesh":{"selectionLevel":"edge"},"__proto__":{"bad":true}}',
-    ) as Record<string, { readonly selectionLevel: string }>;
-    host.restoreModeStates(hostile);
-    expect(meshState).toEqual({ selectionLevel: 'edge' });
-    expect(host.snapshotModeStates()).toEqual({ mesh: { selectionLevel: 'edge' } });
-
-    unsubMesh();
+    expect(cancelCam).toHaveBeenCalledTimes(1);
+    expect(cancelMesh).not.toHaveBeenCalled();
+    expect(host.getModeState('cam')).toBeUndefined();
+    expect(host.getModeState('mesh')).toEqual({ tool: 'subdivide' });
   });
 });

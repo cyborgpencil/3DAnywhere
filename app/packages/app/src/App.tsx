@@ -28,6 +28,13 @@ import { schedulePanelsPreload } from './panels/panelsLoader';
 import { SketchScreenPanels } from './panels/SketchScreenPanels';
 import { AppErrorsOverlay } from './errors/AppErrorsOverlay';
 import {
+  attachGlobalCrashListeners,
+  flushRuntimeAutosave,
+  registerCrashAutosaveHandler,
+  registerModeResetHandler,
+} from './errors/crashLogService';
+import { PanelErrorBoundary } from './errors/PanelErrorBoundary';
+import {
   dismissSimulatedStorageFull,
   getErrorsUiState,
   openDiagnosticsModal,
@@ -245,6 +252,75 @@ function buildStorageFullProps(
   };
 }
 
+function useAppPreloads(): void {
+  useEffect(() => schedulePanelsPreload(), []);
+  useEffect(() => scheduleMoveFeaturePreload(), []);
+  useEffect(() => scheduleBooleanFeaturePreload(), []);
+  useEffect(() => scheduleRevolveFeaturePreload(), []);
+  useEffect(() => scheduleModelEnginePreload(), []);
+  useEffect(() => scheduleHoleFeaturePreload(), []);
+  useEffect(() => scheduleFilletFeaturePreload(), []);
+  useEffect(() => scheduleSketchToolsPreload(), []);
+  useEffect(() => scheduleSplitFeaturePreload(), []);
+  useEffect(() => schedulePatternFeaturePreload(), []);
+  useEffect(() => scheduleProjectImagesPreload(), []);
+}
+
+function renderAppExtraChildren(args: {
+  readonly viewChrome: ReturnType<typeof useSketchAppController>['viewChrome'];
+  readonly activeRuntime: AppRuntime;
+  readonly fileMenu: ReturnType<typeof useSketchAppController>['fileMenu'];
+  readonly canvasRef: RefObject<HTMLDivElement | null>;
+  readonly openSnapshotsMenu: () => void;
+  readonly openFeaturesPanel: () => void;
+  readonly flushAutosave: () => Promise<void>;
+  readonly enableTestHarness?: boolean | undefined;
+}): ReactElement {
+  return (
+    <>
+      <PanelErrorBoundary
+        boundaryId="view-chrome"
+        panelLabel="Viewport controls"
+        placement="overlay"
+        onFlushAutosave={args.flushAutosave}
+      >
+        {args.viewChrome}
+      </PanelErrorBoundary>
+      <PanelErrorBoundary
+        boundaryId="errors-overlay"
+        panelLabel="Diagnostics"
+        placement="overlay"
+        onFlushAutosave={args.flushAutosave}
+      >
+        <AppErrorsOverlay
+          runtime={args.activeRuntime}
+          fileMenu={args.fileMenu}
+          canvasContainerRef={args.canvasRef}
+          onOpenSnapshots={args.openSnapshotsMenu}
+          onEditFeature={args.openFeaturesPanel}
+        />
+      </PanelErrorBoundary>
+      <PanelErrorBoundary
+        boundaryId="settings-overlay"
+        panelLabel="Settings"
+        placement="overlay"
+        onFlushAutosave={args.flushAutosave}
+      >
+        <AppSettingsOverlay runtime={args.activeRuntime} onOpenSnapshots={args.openSnapshotsMenu} />
+      </PanelErrorBoundary>
+      <PanelErrorBoundary
+        boundaryId="project-screen"
+        panelLabel="Projects"
+        placement="overlay"
+        onFlushAutosave={args.flushAutosave}
+      >
+        <AppProjectScreenOverlay runtime={args.activeRuntime} />
+      </PanelErrorBoundary>
+      {args.enableTestHarness ? <LazyTestHarnessBridge runtime={args.activeRuntime} /> : null}
+    </>
+  );
+}
+
 export function App({ controller, runtime, enableTestHarness }: AppProps): ReactElement {
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -262,31 +338,16 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   const { longPressFeedback, handlers: longPressHandlers } =
     useLongPressCanvasHandlers(sketchUiProps);
   const openSnapshotsMenu = (): void => {
-    if (sketchUiProps.openMenu !== 'files') {
-      sketchUiProps.onToggleFilesMenu();
-    }
+    if (sketchUiProps.openMenu !== 'files') sketchUiProps.onToggleFilesMenu();
   };
   const openFeaturesPanel = (): void => {
-    if (sketchUiProps.openMenu !== 'features') {
-      sketchUiProps.onToggleFeaturesPanel();
-    }
+    if (sketchUiProps.openMenu !== 'features') sketchUiProps.onToggleFeaturesPanel();
   };
 
   useEffect(() => {
     controller.start();
   }, [controller]);
-
-  useEffect(() => schedulePanelsPreload(), []);
-  useEffect(() => scheduleMoveFeaturePreload(), []);
-  useEffect(() => scheduleBooleanFeaturePreload(), []);
-  useEffect(() => scheduleRevolveFeaturePreload(), []);
-  useEffect(() => scheduleModelEnginePreload(), []);
-  useEffect(() => scheduleHoleFeaturePreload(), []);
-  useEffect(() => scheduleFilletFeaturePreload(), []);
-  useEffect(() => scheduleSketchToolsPreload(), []);
-  useEffect(() => scheduleSplitFeaturePreload(), []);
-  useEffect(() => schedulePatternFeaturePreload(), []);
-  useEffect(() => scheduleProjectImagesPreload(), []);
+  useAppPreloads();
 
   useEffect(() => {
     activeRuntime.launch.connect();
@@ -295,7 +356,19 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     };
   }, [activeRuntime]);
 
+  useEffect(() => {
+    registerCrashAutosaveHandler(() => flushRuntimeAutosave(activeRuntime));
+    registerModeResetHandler((modeId) => {
+      activeRuntime.modeHost.resetMode(
+        modeId as Parameters<typeof activeRuntime.modeHost.resetMode>[0],
+      );
+    });
+    return attachGlobalCrashListeners();
+  }, [activeRuntime]);
+
   useCanvasWiring(canvasRef, activeRuntime, longPressHandlers);
+
+  const flushAutosave = () => flushRuntimeAutosave(activeRuntime);
 
   return (
     <SketchScreen
@@ -311,22 +384,17 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
       )}
       recoveryPrompt={buildRecoveryPromptProps(activeRuntime)}
       updatePrompt={buildUpdatePromptProps(controller, state, settingsUi.simulatedUpdateAvailable)}
-      panelOverlays={<SketchScreenPanels {...sketchUiProps} />}
-      extraChildren={
-        <>
-          {viewChrome}
-          <AppErrorsOverlay
-            runtime={activeRuntime}
-            fileMenu={sketchUiProps.fileMenu}
-            canvasContainerRef={canvasRef}
-            onOpenSnapshots={openSnapshotsMenu}
-            onEditFeature={openFeaturesPanel}
-          />
-          <AppSettingsOverlay runtime={activeRuntime} onOpenSnapshots={openSnapshotsMenu} />
-          <AppProjectScreenOverlay runtime={activeRuntime} />
-          {enableTestHarness ? <LazyTestHarnessBridge runtime={activeRuntime} /> : null}
-        </>
-      }
+      panelOverlays={<SketchScreenPanels {...sketchUiProps} onFlushAutosave={flushAutosave} />}
+      extraChildren={renderAppExtraChildren({
+        viewChrome,
+        activeRuntime,
+        fileMenu: sketchUiProps.fileMenu,
+        canvasRef,
+        openSnapshotsMenu,
+        openFeaturesPanel,
+        flushAutosave,
+        enableTestHarness,
+      })}
     />
   );
 }

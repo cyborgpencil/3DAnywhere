@@ -8,13 +8,18 @@ import {
   type LeaveToolForce,
   type ProjectDocument,
 } from '@3da/core';
-import { getAppDiagnosticsLogger, type SnapshotReason } from '@3da/io';
+import { getAppCrashLog, getAppDiagnosticsLogger, type SnapshotReason } from '@3da/io';
 import { getImportedBodies } from './files/importRegistry';
 import { toWorldSolids } from './model/partSketchInput';
 import { loadRefSnapFeature } from './snap/refSnapLoader';
 import { getRefSnapMatch } from './snap/refSnapStore';
 import { getLoadedWorldView, loadWorldView } from './world/worldViewLoader';
 import { isCameraAnimating, subscribeCameraAnimation } from './cameraAnimation';
+import {
+  getCrashDiagnosticsState,
+  resetCrashDiagnosticsStateForTest,
+} from './errors/crashLogService';
+import { clearAllForcedPanelCrashes, triggerPanelCrash } from './errors/panelCrashTrigger';
 import { setSimulatedError, type SimulatedErrorKind } from './errors/errorsBus';
 import { setSimulatedUpdateAvailable } from './settings/settingsBus';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
@@ -95,6 +100,7 @@ export type TestHarnessCommand =
   | { readonly type: 'startKernel' }
   | { readonly type: 'refreshUniversalSnapTargets' }
   | { readonly type: 'refreshBvhStats' }
+  | { readonly type: 'refreshCrashContainmentState' }
   | {
       readonly type: 'simulateError';
       readonly kind: SimulatedErrorKind | 'clear';
@@ -102,7 +108,13 @@ export type TestHarnessCommand =
       readonly fileName?: string | undefined;
       readonly featureLabel?: string | undefined;
     }
-  | { readonly type: 'simulateUpdate'; readonly visible: boolean };
+  | { readonly type: 'simulateUpdate'; readonly visible: boolean }
+  | {
+      readonly type: 'forcePanelCrash';
+      readonly boundaryId: string;
+      readonly message?: string | undefined;
+    }
+  | { readonly type: 'clearCrashLog' };
 
 export type TestHarnessBridgeProps = {
   readonly runtime: AppRuntime;
@@ -159,6 +171,14 @@ function executeCommand(
       break;
     case 'simulateUpdate':
       setSimulatedUpdateAvailable(cmd.visible);
+      break;
+    case 'forcePanelCrash':
+      triggerPanelCrash(cmd.boundaryId, cmd.message);
+      break;
+    case 'clearCrashLog':
+      clearAllForcedPanelCrashes();
+      resetCrashDiagnosticsStateForTest();
+      void getAppCrashLog().clear();
       break;
   }
 }
@@ -232,6 +252,7 @@ function useLiveTestHook(
   onStorageActionDone: () => void,
   onRefreshSnapTargets: () => void,
   onRefreshBvhStats: () => void,
+  onRefreshCrashState: () => void,
 ): void {
   useEffect(() => {
     const handle: LiveTestHookHandle = Object.freeze({
@@ -273,6 +294,10 @@ function useLiveTestHook(
           onRefreshBvhStats();
           return;
         }
+        if (detail.type === 'refreshCrashContainmentState') {
+          onRefreshCrashState();
+          return;
+        }
         executeCommand(runtime, detail, onStorageActionDone);
       }
     };
@@ -280,7 +305,7 @@ function useLiveTestHook(
     return () => {
       window.removeEventListener(TEST_COMMAND_EVENT, onCommand);
     };
-  }, [runtime, onStorageActionDone, onRefreshSnapTargets, onRefreshBvhStats]);
+  }, [runtime, onStorageActionDone, onRefreshSnapTargets, onRefreshBvhStats, onRefreshCrashState]);
 }
 
 function summarizeModelRebuild(
@@ -298,6 +323,50 @@ function summarizeModelRebuild(
       boundingBoxMm: sh.boundingBoxMm,
       faceCount: sh.faceCount,
     })),
+  };
+}
+
+function useTestBridgeAsyncState(runtime: AppRuntime) {
+  const [storageActionCount, setStorageActionCount] = useState(0);
+  const [snapTargets, setSnapTargets] = useState<readonly TestUniversalSnapTargetSnapshot[]>([]);
+  const [snapTargetsSeq, setSnapTargetsSeq] = useState(0);
+  const [bvhStatsSeq, setBvhStatsSeq] = useState(0);
+  const [crashState, setCrashState] = useState<Awaited<
+    ReturnType<typeof getCrashDiagnosticsState>
+  > | null>(null);
+  const [crashStateSeq, setCrashStateSeq] = useState(0);
+  const bumpStorageCount = useCallback(() => {
+    setStorageActionCount((prev) => prev + 1);
+  }, []);
+  const refreshSnapTargets = useCallback(() => {
+    void collectSnapTargetSnapshots(runtime).then((items) => {
+      setSnapTargets(items);
+      setSnapTargetsSeq((prev) => prev + 1);
+    });
+  }, [runtime]);
+  const refreshBvhStats = useCallback(() => {
+    setBvhStatsSeq((prev) => prev + 1);
+  }, []);
+  const refreshCrashState = useCallback(() => {
+    void getCrashDiagnosticsState().then((next) => {
+      setCrashState(next);
+      setCrashStateSeq((prev) => prev + 1);
+    });
+  }, []);
+  useLiveTestHook(
+    runtime,
+    bumpStorageCount,
+    refreshSnapTargets,
+    refreshBvhStats,
+    refreshCrashState,
+  );
+  return {
+    storageActionCount,
+    snapTargets,
+    snapTargetsSeq,
+    bvhStatsSeq,
+    crashState,
+    crashStateSeq,
   };
 }
 
@@ -323,23 +392,7 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
     runtime.sketchSelection.subscribe,
     runtime.sketchSelection.getSnapshot,
   );
-  const [storageActionCount, setStorageActionCount] = useState(0);
-  const [snapTargets, setSnapTargets] = useState<readonly TestUniversalSnapTargetSnapshot[]>([]);
-  const [snapTargetsSeq, setSnapTargetsSeq] = useState(0);
-  const [bvhStatsSeq, setBvhStatsSeq] = useState(0);
-  const bumpStorageCount = useCallback(() => {
-    setStorageActionCount((prev) => prev + 1);
-  }, []);
-  const refreshSnapTargets = useCallback(() => {
-    void collectSnapTargetSnapshots(runtime).then((items) => {
-      setSnapTargets(items);
-      setSnapTargetsSeq((prev) => prev + 1);
-    });
-  }, [runtime]);
-  const refreshBvhStats = useCallback(() => {
-    setBvhStatsSeq((prev) => prev + 1);
-  }, []);
-  useLiveTestHook(runtime, bumpStorageCount, refreshSnapTargets, refreshBvhStats);
+  const asyncState = useTestBridgeAsyncState(runtime);
 
   const launchSummary = summarizeLaunch(launchState);
   const bvhStats = getLoadedWorldView()?.getBvhWorkerStats(isFeatureEnabled('bvhWorker')) ?? null;
@@ -347,11 +400,14 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
   return (
     <div hidden>
       <pre data-testid="test-document-state">{JSON.stringify(doc)}</pre>
-      <pre data-testid="test-universal-snap-targets" data-seq={snapTargetsSeq}>
-        {JSON.stringify(snapTargets)}
+      <pre data-testid="test-universal-snap-targets" data-seq={asyncState.snapTargetsSeq}>
+        {JSON.stringify(asyncState.snapTargets)}
       </pre>
-      <pre data-testid="test-bvh-worker-stats" data-seq={bvhStatsSeq}>
+      <pre data-testid="test-bvh-worker-stats" data-seq={asyncState.bvhStatsSeq}>
         {JSON.stringify(bvhStats)}
+      </pre>
+      <pre data-testid="test-crash-containment-state" data-seq={asyncState.crashStateSeq}>
+        {JSON.stringify(asyncState.crashState)}
       </pre>
       <pre data-testid="test-harness-state">
         {JSON.stringify({
@@ -368,7 +424,7 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
           model: summarizeModelRebuild(lastRebuild),
           history: runtime.store.getHistorySnapshot(),
           flagsFrozen: Object.isFrozen(getFeatureFlagSnapshot()),
-          storageActionCount,
+          storageActionCount: asyncState.storageActionCount,
         })}
       </pre>
     </div>

@@ -9,7 +9,13 @@ import {
 import { CURRENT_SCHEMA_VERSION, isFeatureEnabled } from '@3da/core';
 import type { FileActionsMenuProps, FileMenuProject, FileMenuSnapshot } from '@3da/ui';
 import type { PrintabilityOverlayVisual } from '@3da/render';
-import { getAppDiagnosticsLogger, type ProjectIndexEntry, type SnapshotMeta } from '@3da/io';
+import {
+  getAppCrashLog,
+  getAppDiagnosticsLogger,
+  type ProjectIndexEntry,
+  type SnapshotMeta,
+} from '@3da/io';
+import { copyCrashErrorReport } from '../errors/crashLogService';
 import { openDiagnosticsModal, reportCorruptFileError } from '../errors/errorsBus';
 import { openStorageDiagnosticsModal } from '../settings/settingsBus';
 import { importImageBytes } from '../images/imageTransfer';
@@ -345,6 +351,43 @@ function buildMenuPickerHandlers(args: {
   };
 }
 
+function useCrashErrorReportCount(enabled: boolean, refreshTick: number): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    void getAppCrashLog()
+      .count()
+      .then((n) => {
+        if (!cancelled) setCount(n);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, refreshTick]);
+  return count;
+}
+
+function buildErrorReportMenuProps(
+  runtime: AppRuntime,
+  enabled: boolean,
+  errorCount: number,
+  showToast: ShowToast,
+) {
+  return {
+    onCopyErrorReport: enabled
+      ? () => {
+          void copyCrashErrorReport({
+            mode: runtime.modeView.getSnapshot().mode,
+            showToast,
+          });
+        }
+      : undefined,
+    errorReportTag: enabled && errorCount > 0 ? String(errorCount) : undefined,
+  };
+}
+
 /** Owns the Settings/Files menu file commands, hidden file input, and confirm dialogs. */
 export function useProjectFiles(
   runtime: AppRuntime,
@@ -355,6 +398,8 @@ export function useProjectFiles(
   const imageInputRef = useRef<HTMLInputElement>(null);
   const modal = useProjectModalState();
   const [listVersion, setListVersion] = useState(0);
+  const crashContainmentEnabled = isFeatureEnabled('crashContainment');
+  const errorReportCount = useCrashErrorReportCount(crashContainmentEnabled, listVersion);
   const bumpListVersion = (): void => {
     setListVersion((v) => v + 1);
   };
@@ -393,6 +438,7 @@ export function useProjectFiles(
     }),
     onMenuOpen: bumpListVersion,
     onDiagnostics: openDiagnosticsModal,
+    ...buildErrorReportMenuProps(runtime, crashContainmentEnabled, errorReportCount, showToast),
     onStorageDiagnostics: openStorageDiagnosticsModal,
     storageUsageTag,
     schemaWarning,

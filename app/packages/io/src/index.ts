@@ -184,6 +184,20 @@ export {
 } from './storage/diagnosticsLog';
 
 export {
+  CRASH_LOG_DB_NAME,
+  CRASH_LOG_MAX_ENTRIES,
+  createCrashLogStore,
+  getAppCrashLog,
+  scrubCrashText,
+  type CrashErrorSource,
+  type CrashLogEntry,
+  type CrashLogInput,
+  type CrashLogStore,
+  type CrashLogStoreOptions,
+  type CrashReportMeta,
+} from './storage/crashLog';
+
+export {
   downloadFile,
   formatShareExportToast,
   isAbortError,

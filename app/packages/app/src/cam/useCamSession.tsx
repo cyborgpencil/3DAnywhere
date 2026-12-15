@@ -8,6 +8,8 @@ import {
 } from '@3da/core';
 import type { CamOverlaySpec, ModelSelectionRef } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
+import { resetRegisteredMode } from '../errors/crashLogService';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type {
@@ -496,7 +498,17 @@ export function withCamScreenProps<
     viewChrome: (
       <>
         {screenProps.viewChrome}
-        {cam.panelChrome}
+        <PanelErrorBoundary
+          boundaryId="cam-workspace"
+          panelLabel="CAM workspace"
+          placement="workspace"
+          modeLabel="cam"
+          onResetPanel={() => {
+            resetRegisteredMode('cam');
+          }}
+        >
+          {cam.panelChrome}
+        </PanelErrorBoundary>
       </>
     ),
   };

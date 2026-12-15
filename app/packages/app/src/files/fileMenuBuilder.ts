@@ -28,6 +28,8 @@ export type FileMenuDraft = {
   readonly onRestoreSnapshot: (id: string) => void;
   readonly onAbout: () => void;
   readonly onDiagnostics?: (() => void) | undefined;
+  readonly onCopyErrorReport?: (() => void) | undefined;
+  readonly errorReportTag?: string | undefined;
   readonly onStorageDiagnostics?: (() => void) | undefined;
   readonly storageUsageTag?: string | undefined;
   readonly schemaWarning?: string | undefined;
@@ -136,6 +138,8 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     onRestoreSnapshot: draft.onRestoreSnapshot,
     onAbout: draft.onAbout,
     onDiagnostics: draft.onDiagnostics,
+    onCopyErrorReport: draft.onCopyErrorReport,
+    errorReportTag: draft.errorReportTag,
     onStorageDiagnostics: draft.onStorageDiagnostics,
     storageUsageTag: draft.storageUsageTag,
     displayUnit: runtime.store.getDocument().units.displayUnit,

@@ -189,6 +189,13 @@ export type HarnessClient = {
   readonly readHarnessState: () => Promise<HarnessSnapshot>;
   readonly queryUniversalSnapTargets: () => Promise<readonly HarnessUniversalSnapTarget[]>;
   readonly readBvhWorkerStats: () => Promise<HarnessBvhWorkerStats | null>;
+  readonly forcePanelCrash: (boundaryId: string, message?: string) => Promise<void>;
+  readonly clearCrashLog: () => Promise<void>;
+  readonly readCrashContainmentState: () => Promise<{
+    readonly count: number;
+    readonly lastAutosaveFlushAt: number | null;
+    readonly lastCopiedReport: string | null;
+  }>;
 };
 
 async function readSequencedTestPayload<T>(
@@ -302,6 +309,21 @@ export function createHarnessClient(page: Page): HarnessClient {
         'test-bvh-worker-stats',
         'refreshBvhStats',
         'null',
+      ),
+    forcePanelCrash: (boundaryId, message) =>
+      sendCommand({ type: 'forcePanelCrash', boundaryId, ...(message ? { message } : {}) }),
+    clearCrashLog: () => sendCommand({ type: 'clearCrashLog' }),
+    readCrashContainmentState: () =>
+      readSequencedTestPayload<{
+        readonly count: number;
+        readonly lastAutosaveFlushAt: number | null;
+        readonly lastCopiedReport: string | null;
+      }>(
+        page,
+        sendCommand,
+        'test-crash-containment-state',
+        'refreshCrashContainmentState',
+        '{"count":0,"lastAutosaveFlushAt":null,"lastCopiedReport":null}',
       ),
   };
 }

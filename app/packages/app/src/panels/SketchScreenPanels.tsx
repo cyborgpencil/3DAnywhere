@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { ActiveToolPanelProps, SketchScreenProps } from '@3da/ui';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import { LazyFeatureActionPopup } from '../model/featurePopup/featurePopupLoader';
 import {
   LazyBlockedMovePrompt,
@@ -26,7 +27,9 @@ export type SketchScreenPanelsProps = Omit<
   | 'storageFullBanner'
   | 'extraChildren'
   | 'panelOverlays'
->;
+> & {
+  readonly onFlushAutosave?: (() => Promise<void> | void) | undefined;
+};
 
 function renderActivePopup(
   panel: ActiveToolPanelProps | null,
@@ -213,27 +216,67 @@ function renderOpenMenuPanel(props: SketchScreenPanelsProps): ReactElement | nul
 
 /** Lazy-loaded overlays for SketchScreen menus, tool popups, number pad, and confirm dialogs. */
 export function SketchScreenPanels(props: SketchScreenPanelsProps): ReactElement {
+  const flush = props.onFlushAutosave;
+  const openMenuNode = renderOpenMenuPanel(props);
   return (
     <>
-      {renderOpenMenuPanel(props)}
+      {props.openMenu !== 'none' && openMenuNode ? (
+        <PanelErrorBoundary
+          boundaryId="menu-panel"
+          panelLabel="Menu panel"
+          placement="panel"
+          modeLabel={props.uiMode}
+          onFlushAutosave={flush}
+          onResetPanel={props.onCloseFeaturesPanel}
+        >
+          {openMenuNode}
+        </PanelErrorBoundary>
+      ) : (
+        <PanelErrorBoundary
+          boundaryId="tool-popup"
+          panelLabel="Tool panel"
+          placement="panel"
+          modeLabel={props.uiMode}
+          onFlushAutosave={flush}
+        >
+          {openMenuNode}
+        </PanelErrorBoundary>
+      )}
       {props.numberPad.state && props.numberPad.visible ? (
-        <LazyNumberPad
-          state={props.numberPad.state}
-          hasNextField={props.numberPad.hasNextField}
-          onKey={props.numberPad.onKey}
-          onNext={props.numberPad.onNext}
-          onDone={props.numberPad.onDone}
-        />
+        <PanelErrorBoundary
+          boundaryId="number-pad"
+          panelLabel="Number pad"
+          placement="panel"
+          modeLabel={props.uiMode}
+          onFlushAutosave={flush}
+          onResetPanel={props.numberPad.onDone}
+        >
+          <LazyNumberPad
+            state={props.numberPad.state}
+            hasNextField={props.numberPad.hasNextField}
+            onKey={props.numberPad.onKey}
+            onNext={props.numberPad.onNext}
+            onDone={props.numberPad.onDone}
+          />
+        </PanelErrorBoundary>
       ) : null}
-      {props.blockedMovePrompt?.visible ? (
-        <LazyBlockedMovePrompt {...props.blockedMovePrompt} />
-      ) : null}
-      {props.leaveToolPrompt.visible ? <LazyLeaveToolDialog {...props.leaveToolPrompt} /> : null}
-      {props.leaveAppPrompt.visible ? <LazyLeaveAppDialog {...props.leaveAppPrompt} /> : null}
-      {props.featurePopup ? <LazyFeatureActionPopup {...props.featurePopup} /> : null}
-      {props.deleteFeaturePrompt?.visible ? (
-        <LazyConfirmFileDialog {...props.deleteFeaturePrompt} />
-      ) : null}
+      <PanelErrorBoundary
+        boundaryId="dialogs-panel"
+        panelLabel="Dialogs"
+        placement="overlay"
+        modeLabel={props.uiMode}
+        onFlushAutosave={flush}
+      >
+        {props.blockedMovePrompt?.visible ? (
+          <LazyBlockedMovePrompt {...props.blockedMovePrompt} />
+        ) : null}
+        {props.leaveToolPrompt.visible ? <LazyLeaveToolDialog {...props.leaveToolPrompt} /> : null}
+        {props.leaveAppPrompt.visible ? <LazyLeaveAppDialog {...props.leaveAppPrompt} /> : null}
+        {props.featurePopup ? <LazyFeatureActionPopup {...props.featurePopup} /> : null}
+        {props.deleteFeaturePrompt?.visible ? (
+          <LazyConfirmFileDialog {...props.deleteFeaturePrompt} />
+        ) : null}
+      </PanelErrorBoundary>
     </>
   );
 }

@@ -15,6 +15,8 @@ import {
   type OutlinerFilter,
 } from '../../../features/3d-view/src/outliner';
 import { SYNTHETIC_IMAGES_FOLDER_ID } from '../images/imageConstants';
+import { flushRuntimeAutosave } from '../errors/crashLogService';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import { LazyOutlinerWorkspacePanel } from '../panels/LazyPanels';
 import { loadLazyPanels } from '../panels/panelsLoader';
 import type { AppRuntime } from '../runtime';
@@ -289,7 +291,20 @@ export function useOutliner(
     close: () => {
       st.setOpen(false);
     },
-    panel: renderOutlinerPanel({ runtime, doc, st, sync, onBodyPick, onEditSketch, extra }),
+    panel: st.open ? (
+      <PanelErrorBoundary
+        boundaryId="outliner"
+        panelLabel="Outliner"
+        placement="panel"
+        onFlushAutosave={() => flushRuntimeAutosave(runtime)}
+        onResetPanel={() => {
+          st.setMenuId(null);
+          st.setRenamingId(null);
+        }}
+      >
+        {renderOutlinerPanel({ runtime, doc, st, sync, onBodyPick, onEditSketch, extra })}
+      </PanelErrorBoundary>
+    ) : null,
     docked: st.docked,
     restore: (state) => {
       st.setDocked(state.docked);

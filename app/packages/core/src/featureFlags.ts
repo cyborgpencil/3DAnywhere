@@ -34,7 +34,8 @@ export type FeatureFlagKey =
   | 'preservePrintAssembly'
   | 'printabilityCheck'
   | 'textEmboss'
-  | 'memoryFlagGuards';
+  | 'memoryFlagGuards'
+  | 'crashContainment';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -77,7 +78,10 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   /** Show 3D Text / Emboss & Deboss tool in Sketch Shapes & Part More. */
   textEmboss: false,
   /** P1-F: default 200-entry + patch-size undo cap and frozen start-up feature-flag snapshot. */
+  /** P1-F: default 200-entry + patch-size undo cap and frozen start-up feature-flag snapshot. */
   memoryFlagGuards: true,
+  /** P1-D: React error boundaries per workspace/panel group + local IndexedDB crash log. */
+  crashContainment: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

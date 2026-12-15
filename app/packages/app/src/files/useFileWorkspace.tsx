@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
 import type { NodeId } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
+import { flushRuntimeAutosave } from '../errors/crashLogService';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import type { AppRuntime } from '../runtime';
 import type { ShowToast } from './projectFileActions';
 import { syncSvgContext } from './svgSession';
@@ -42,10 +44,15 @@ export function useFileWorkspace(
       : {}),
   };
   const chrome: ReactElement = (
-    <>
+    <PanelErrorBoundary
+      boundaryId="files-dialogs"
+      panelLabel="Files"
+      placement="overlay"
+      onFlushAutosave={() => flushRuntimeAutosave(runtime)}
+    >
       {files.chrome}
       {svg.chrome}
-    </>
+    </PanelErrorBoundary>
   );
   return { fileMenu, chrome, printabilityOverlay: printability.overlay };
 }

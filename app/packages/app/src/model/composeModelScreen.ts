@@ -33,6 +33,7 @@ import {
   revolveHasSecondField,
 } from '../revolve/revolveScreenHelpers';
 import { buildModelPartActions } from './modelPartActions';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import type { GhostPickBinding } from './ghostPick';
 import type { ModelWorkspace } from './useModelWorkspace';
 
@@ -173,6 +174,29 @@ export function hasModelDialogOpen(
   );
 }
 
+function wrapModelPanelsGroup(...nodes: ReactNode[]): ReactElement {
+  return createElement(
+    PanelErrorBoundary,
+    {
+      boundaryId: 'model-panels',
+      panelLabel: 'Model tools',
+      placement: 'panel',
+      modeLabel: 'part',
+      children: null,
+    },
+    ...nodes,
+  );
+}
+
+function wrapMachinePanelsGroup(machineChrome: ReactNode): ReactElement {
+  return createElement(PanelErrorBoundary, {
+    boundaryId: 'machine-panels',
+    panelLabel: 'Machine tools',
+    placement: 'panel',
+    children: machineChrome,
+  });
+}
+
 function buildChromeAndPadFlags(
   baseViewChrome: ReactNode,
   modelUi: ModelWorkspace,
@@ -232,21 +256,23 @@ function buildChromeAndPadFlags(
       baseViewChrome,
       camActive || meshActive ? null : modelUi.selectionBar,
       faceChrome,
-      extrudeChrome,
-      revolveChrome,
-      modelUi.booleanSession.renderPanel(),
-      holeChrome,
-      bridgeChrome,
-      filletChrome,
-      moveChrome,
-      move.renderPanel(pad, showToggleButton),
-      split.renderPanel(pad, showKeypadButtonOrToggle(showToggleButton)),
-      pattern?.renderPanel(pad, showToggleButton) ?? null,
+      wrapModelPanelsGroup(
+        extrudeChrome,
+        revolveChrome,
+        modelUi.booleanSession.renderPanel(),
+        holeChrome,
+        bridgeChrome,
+        filletChrome,
+        moveChrome,
+        move.renderPanel(pad, showToggleButton),
+        split.renderPanel(pad, showKeypadButtonOrToggle(showToggleButton)),
+        pattern?.renderPanel(pad, showToggleButton) ?? null,
+        constructChrome ?? null,
+        solidToolsChrome ?? null,
+      ),
       outliner.panel,
       files.chrome,
-      machineChrome,
-      constructChrome ?? null,
-      solidToolsChrome ?? null,
+      wrapMachinePanelsGroup(machineChrome),
     ),
   };
 }

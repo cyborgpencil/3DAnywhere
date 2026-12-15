@@ -9,6 +9,8 @@ import {
 } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
+import { resetRegisteredMode } from '../errors/crashLogService';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import type { AppRuntime } from '../runtime';
 import {
   getLoadedMaterialsFeature,
@@ -157,7 +159,17 @@ export function withMaterialsScreenProps<
     viewChrome: (
       <>
         {screenProps.viewChrome}
-        {materials.panelChrome}
+        <PanelErrorBoundary
+          boundaryId="materials-workspace"
+          panelLabel="Materials workspace"
+          placement="workspace"
+          modeLabel="materials"
+          onResetPanel={() => {
+            resetRegisteredMode('materials');
+          }}
+        >
+          {materials.panelChrome}
+        </PanelErrorBoundary>
       </>
     ),
   };
