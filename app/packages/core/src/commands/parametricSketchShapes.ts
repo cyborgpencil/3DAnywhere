@@ -38,6 +38,7 @@ export type ParametricChamferedRectBuildSpec = {
 export type ParametricContourPoint = {
   readonly x: number;
   readonly y: number;
+  readonly z?: number | undefined;
 };
 
 export type ParametricContourSegment =
@@ -56,8 +57,23 @@ export type ParametricContourBuildSpec = {
 
 type Entities = Record<NodeId, SketchEntity>;
 
-function addPoint(entities: Entities, id: string, xMm: number, yMm: number, layerId: NodeId): void {
-  entities[id] = { id, kind: 'point', xMm, yMm, construction: false, layerId };
+function addPoint(
+  entities: Entities,
+  id: string,
+  xMm: number,
+  yMm: number,
+  layerId: NodeId,
+  zMm?: number,
+): void {
+  entities[id] = {
+    id,
+    kind: 'point',
+    xMm,
+    yMm,
+    ...(zMm !== undefined ? { zMm } : {}),
+    construction: false,
+    layerId,
+  };
 }
 
 function addLine(entities: Entities, id: string, a: string, b: string, layerId: NodeId): void {
@@ -212,19 +228,23 @@ export function addContourToSketch(
   const isOpen = contour.open === true;
   if (contour.segments.length < (isOpen ? 1 : 2)) return;
   const startId = `${seed}-p0`;
-  addPoint(entities, startId, contour.start.x, contour.start.y, layerId);
+  addPoint(entities, startId, contour.start.x, contour.start.y, layerId, contour.start.z);
   let curId = startId;
   contour.segments.forEach((seg, idx) => {
     const isLast = idx === contour.segments.length - 1;
     const closesToStart =
       !isOpen &&
       isLast &&
-      Math.hypot(seg.to.x - contour.start.x, seg.to.y - contour.start.y) < 1e-4;
+      Math.hypot(
+        seg.to.x - contour.start.x,
+        seg.to.y - contour.start.y,
+        (seg.to.z ?? 0) - (contour.start.z ?? 0),
+      ) < 1e-4;
     const endId = closesToStart ? startId : `${seed}-p${String(idx + 1)}`;
-    if (!closesToStart) addPoint(entities, endId, seg.to.x, seg.to.y, layerId);
+    if (!closesToStart) addPoint(entities, endId, seg.to.x, seg.to.y, layerId, seg.to.z);
     if (seg.kind === 'arc') {
       const midId = `${seed}-m${String(idx)}`;
-      addPoint(entities, midId, seg.mid.x, seg.mid.y, layerId);
+      addPoint(entities, midId, seg.mid.x, seg.mid.y, layerId, seg.mid.z);
       entities[`${seed}-s${String(idx)}`] = {
         id: `${seed}-s${String(idx)}`,
         kind: 'arc',

@@ -104,58 +104,56 @@ function ParamAddonLengthInput(props: {
   );
 }
 
-function ParamAddonChoiceControl(props: {
+function ParamAddonSliderNumberInput({
+  inputId,
+  field,
+  val,
+  disabled,
+  onChangeField,
+}: {
+  readonly inputId: string;
   readonly field: ParamFieldSpec;
-  readonly val: string;
-  readonly labelText: string;
-  readonly cls: string;
+  readonly val: number | string | boolean;
   readonly disabled: boolean;
-  readonly helpText: string;
-  readonly title: string;
-  readonly helpActive: boolean;
-  readonly onToggleHelp: () => void;
-  readonly bindLongPress: ReturnType<typeof useLongPressHelp>['bindLongPress'];
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
-  const inputId = `param-addon-input-${props.field.key}`;
-  return (
-    <div
-      className={props.cls}
-      title={props.title}
-      data-tooltip={props.title}
-      {...props.bindLongPress({
-        key: props.field.key,
-        title: props.labelText,
-        text: props.helpText,
-      })}
-    >
-      <div className="paddon-field__top">
-        <label htmlFor={inputId}>{props.labelText}</label>
-        <OptionHelpBadge
-          label={props.labelText}
-          helpText={props.helpText}
-          active={props.helpActive}
-          testId={`param-help-${props.field.key}`}
-          onToggle={props.onToggleHelp}
-        />
-      </div>
-      <select
-        id={inputId}
-        data-testid={`param-addon-field-${props.field.key}`}
-        disabled={props.disabled}
-        value={props.val}
-        onChange={(e) => {
-          props.onChangeField(props.field.key, e.target.value);
-        }}
-      >
-        {(props.field.options ?? []).map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-    </div>
+  const step = field.step ?? (field.kind === 'integer' ? 1 : 0.2);
+  const shared = {
+    step,
+    min: field.min,
+    max: field.max,
+    disabled,
+    onChange: (e: { target: { value: string } }) => {
+      const num = Number(e.target.value);
+      if (Number.isFinite(num)) {
+        onChangeField(field.key, field.kind === 'integer' ? Math.round(num) : num);
+      }
+    },
+  };
+  const numEl = (
+    <input
+      id={inputId}
+      type="number"
+      data-testid={`param-addon-field-${field.key}`}
+      value={String(val)}
+      {...shared}
+    />
   );
+  if (field.slider && field.min !== undefined && field.max !== undefined) {
+    return (
+      <div className="paddon-slider-row">
+        <input
+          type="range"
+          aria-label={field.label}
+          data-testid={`param-addon-slider-${field.key}`}
+          value={typeof val === 'number' && Number.isFinite(val) ? val : field.min}
+          {...shared}
+        />
+        {numEl}
+      </div>
+    );
+  }
+  return numEl;
 }
 
 function ParamAddonInputControl({
@@ -173,6 +171,25 @@ function ParamAddonInputControl({
   readonly disabled: boolean;
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
+  if (field.kind === 'choice') {
+    return (
+      <select
+        id={inputId}
+        data-testid={`param-addon-field-${field.key}`}
+        disabled={disabled}
+        value={String(val)}
+        onChange={(e) => {
+          onChangeField(field.key, e.target.value);
+        }}
+      >
+        {(field.options ?? []).map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    );
+  }
   if (field.kind === 'boolean') {
     return (
       <input
@@ -200,21 +217,12 @@ function ParamAddonInputControl({
     );
   }
   return (
-    <input
-      id={inputId}
-      type="number"
-      step={field.step ?? (field.kind === 'integer' ? 1 : 0.2)}
-      min={field.min}
-      max={field.max}
-      data-testid={`param-addon-field-${field.key}`}
+    <ParamAddonSliderNumberInput
+      inputId={inputId}
+      field={field}
+      val={val}
       disabled={disabled}
-      value={String(val)}
-      onChange={(e) => {
-        const num = Number(e.target.value);
-        if (Number.isFinite(num)) {
-          onChangeField(field.key, field.kind === 'integer' ? Math.round(num) : num);
-        }
-      }}
+      onChangeField={onChangeField}
     />
   );
 }
@@ -235,27 +243,6 @@ function ParamAddonFieldControl(props: {
   const labelText = formatParamFieldLabel(field, displayUnit);
   const helpText = resolveParamFieldHelp(field, displayUnit);
   const tooltipText = disabledReason ? `${disabledReason} · ${helpText}` : helpText;
-  const helpActive = props.helpActiveKey === field.key;
-  const onToggleHelp = () => {
-    props.onToggleHelpKey(field.key);
-  };
-  if (field.kind === 'choice') {
-    return (
-      <ParamAddonChoiceControl
-        field={field}
-        val={String(val)}
-        labelText={labelText}
-        cls={cls}
-        disabled={disabled}
-        helpText={helpText}
-        title={tooltipText}
-        helpActive={helpActive}
-        onToggleHelp={onToggleHelp}
-        bindLongPress={props.bindLongPress}
-        onChangeField={onChangeField}
-      />
-    );
-  }
   const inputId = `param-addon-input-${field.key}`;
   return (
     <div
@@ -269,9 +256,11 @@ function ParamAddonFieldControl(props: {
         <OptionHelpBadge
           label={labelText}
           helpText={helpText}
-          active={helpActive}
+          active={props.helpActiveKey === field.key}
           testId={`param-help-${field.key}`}
-          onToggle={onToggleHelp}
+          onToggle={() => {
+            props.onToggleHelpKey(field.key);
+          }}
         />
       </div>
       <ParamAddonInputControl

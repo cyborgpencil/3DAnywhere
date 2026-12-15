@@ -26,6 +26,22 @@ function norm3(v: Vec3): Vec3 {
   return len > 1e-8 ? { x: v.x / len, y: v.y / len, z: v.z / len } : { x: 0, y: 0, z: 1 };
 }
 
+function sub3(a: Vec3, b: Vec3): Vec3 {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+}
+
+function dot3(a: Vec3, b: Vec3): number {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function lin3(o: Vec3, a: Vec3, sa: number, b: Vec3, sb: number): Vec3 {
+  return {
+    x: o.x + a.x * sa + b.x * sb,
+    y: o.y + a.y * sa + b.y * sb,
+    z: o.z + a.z * sa + b.z * sb,
+  };
+}
+
 function cross3(a: Vec3, b: Vec3): Vec3 {
   return {
     x: a.y * b.z - a.z * b.y,
@@ -58,16 +74,10 @@ export function resolveCustomPlaneFrame(
   };
 }
 
-function pushTri(acc: GhostMeshAcc, a: Vec3, b: Vec3, c: Vec3, flip: boolean): void {
+export function pushTri(acc: GhostMeshAcc, a: Vec3, b: Vec3, c: Vec3, flip: boolean): void {
   const p1 = flip ? c : b;
   const p2 = flip ? b : c;
-  const ux = p1.x - a.x;
-  const uy = p1.y - a.y;
-  const uz = p1.z - a.z;
-  const vx = p2.x - a.x;
-  const vy = p2.y - a.y;
-  const vz = p2.z - a.z;
-  const n = norm3({ x: uy * vz - uz * vy, y: uz * vx - ux * vz, z: ux * vy - uy * vx });
+  const n = norm3(cross3(sub3(p1, a), sub3(p2, a)));
   const baseIdx = acc.positions.length / 3;
   for (const pt of [a, p1, p2]) {
     acc.positions.push(pt.x, pt.y, pt.z);
@@ -76,15 +86,12 @@ function pushTri(acc: GhostMeshAcc, a: Vec3, b: Vec3, c: Vec3, flip: boolean): v
   acc.indices.push(baseIdx, baseIdx + 1, baseIdx + 2);
 }
 
-function to3D(fr: GhostFrame3D, pt: Vec2Mm): Vec3 {
-  return {
-    x: fr.origin.x + fr.xAxis.x * pt.x + fr.yAxis.x * pt.y,
-    y: fr.origin.y + fr.xAxis.y * pt.x + fr.yAxis.y * pt.y,
-    z: fr.origin.z + fr.xAxis.z * pt.x + fr.yAxis.z * pt.y,
-  };
+export function to3D(fr: GhostFrame3D, pt: Vec2Mm, offsetAlongNormal = 0): Vec3 {
+  const p = lin3(fr.origin, fr.xAxis, pt.x, fr.yAxis, pt.y);
+  return offsetAlongNormal ? lin3(p, fr.normal, offsetAlongNormal, fr.normal, 0) : p;
 }
 
-function sampleArc3Pt(
+export function sampleArc3Pt(
   a: ParametricContourPoint,
   mid: ParametricContourPoint,
   b: ParametricContourPoint,
@@ -115,25 +122,77 @@ function sampleArc3Pt(
   return out;
 }
 
+function sampleArc3Pt3D(a: Vec3, mid: Vec3, b: Vec3, steps = 6): Vec3[] {
+  const u = sub3(mid, a);
+  const v = sub3(b, a);
+  const n = norm3(cross3(u, v));
+  if (Math.hypot(u.x, u.y, u.z) < 1e-5 || Math.hypot(v.x, v.y, v.z) < 1e-5) return [b];
+  const e1 = norm3(u);
+  const e2 = norm3(cross3(n, e1));
+  const proj = (p: Vec3): Vec2Mm => {
+    const r = sub3(p, a);
+    return { x: dot3(r, e1), y: dot3(r, e2) };
+  };
+  return sampleArc3Pt({ x: 0, y: 0 }, proj(mid), proj(b), steps).map((p2) =>
+    lin3(a, e1, p2.x, e2, p2.y),
+  );
+}
+
 function buildSweepSpine3D(sk: ParametricSketchBuildSpec, fr: GhostFrame3D): Vec3[] {
   const contour = sk.contours?.[0];
   if (!contour) return [];
-  const pts2: Vec2Mm[] = [{ x: contour.start.x, y: contour.start.y }];
-  let cur: ParametricContourPoint = contour.start;
+  const is3d = sk.space === '3d' || contour.start.z !== undefined;
+  const resolvePt = (p: ParametricContourPoint): Vec3 =>
+    is3d ? { x: p.x, y: p.y, z: p.z ?? 0 } : to3D(fr, p);
+  const pts3: Vec3[] = [resolvePt(contour.start)];
+  let cur = resolvePt(contour.start);
   for (const seg of contour.segments) {
-    if (seg.kind === 'arc') pts2.push(...sampleArc3Pt(cur, seg.mid, seg.to, 6));
-    else pts2.push({ x: seg.to.x, y: seg.to.y });
-    cur = seg.to;
+    const next = resolvePt(seg.to);
+    if (seg.kind === 'arc') pts3.push(...sampleArc3Pt3D(cur, resolvePt(seg.mid), next, 6));
+    else pts3.push(next);
+    cur = next;
   }
   const out: Vec3[] = [];
-  for (const pt2 of pts2) {
-    const pt3 = to3D(fr, pt2);
+  for (const pt3 of pts3) {
     const prev = out[out.length - 1];
     if (!prev || Math.hypot(pt3.x - prev.x, pt3.y - prev.y, pt3.z - prev.z) > 1e-4) {
       out.push(pt3);
     }
   }
   return out;
+}
+
+function buildSweepRings(spine: readonly Vec3[], upRef: Vec3, r: number, sides: number): Vec3[][] {
+  const rings: Vec3[][] = [];
+  let prevB: Vec3 | null = null;
+  for (let i = 0; i < spine.length; i += 1) {
+    const pPrev = spine[Math.max(0, i - 1)] ?? spine[0];
+    const pNext = spine[Math.min(spine.length - 1, i + 1)] ?? spine[spine.length - 1];
+    const pCur = spine[i];
+    if (!pPrev || !pNext || !pCur) continue;
+    const t = norm3(sub3(pNext, pPrev));
+    let b: Vec3;
+    if (prevB) {
+      const cand = lin3(prevB, t, -dot3(prevB, t), t, 0);
+      b = Math.hypot(cand.x, cand.y, cand.z) > 1e-5 ? norm3(cand) : prevB;
+    } else {
+      const ref = Math.abs(t.z) < 0.9 ? upRef : { x: 1, y: 0, z: 0 };
+      const rawB = cross3(t, ref);
+      b =
+        Math.hypot(rawB.x, rawB.y, rawB.z) > 1e-5
+          ? norm3(rawB)
+          : norm3(cross3(t, { x: 1, y: 0, z: 0 }));
+    }
+    prevB = b;
+    const n = norm3(cross3(b, t));
+    const ring: Vec3[] = [];
+    for (let s = 0; s < sides; s += 1) {
+      const ang = (s * 2 * Math.PI) / sides;
+      ring.push(lin3(pCur, b, Math.cos(ang) * r, n, Math.sin(ang) * r));
+    }
+    rings.push(ring);
+  }
+  return rings;
 }
 
 /** Appends a low-poly tubular sweep preview mesh for round parametric hook wires. */
@@ -156,31 +215,7 @@ export function appendSweepFeature(
   if (spine.length < 2) return;
 
   const sides = 12;
-  const upRef = pathFr.normal;
-  const rings: Vec3[][] = [];
-  for (let i = 0; i < spine.length; i += 1) {
-    const pPrev = spine[Math.max(0, i - 1)] ?? spine[0];
-    const pNext = spine[Math.min(spine.length - 1, i + 1)] ?? spine[spine.length - 1];
-    const pCur = spine[i];
-    if (!pPrev || !pNext || !pCur) continue;
-    const t = norm3({ x: pNext.x - pPrev.x, y: pNext.y - pPrev.y, z: pNext.z - pPrev.z });
-    const rawB = cross3(t, upRef);
-    const bLen = Math.hypot(rawB.x, rawB.y, rawB.z);
-    const b = bLen > 1e-5 ? norm3(rawB) : norm3(cross3(t, { x: 1, y: 0, z: 0 }));
-    const n = norm3(cross3(b, t));
-    const ring: Vec3[] = [];
-    for (let s = 0; s < sides; s += 1) {
-      const ang = (s * 2 * Math.PI) / sides;
-      const ca = Math.cos(ang) * r;
-      const sa = Math.sin(ang) * r;
-      ring.push({
-        x: pCur.x + b.x * ca + n.x * sa,
-        y: pCur.y + b.y * ca + n.y * sa,
-        z: pCur.z + b.z * ca + n.z * sa,
-      });
-    }
-    rings.push(ring);
-  }
+  const rings = buildSweepRings(spine, pathFr.normal, r, sides);
   for (let i = 0; i + 1 < rings.length; i += 1) {
     const a = rings[i];
     const b = rings[i + 1];

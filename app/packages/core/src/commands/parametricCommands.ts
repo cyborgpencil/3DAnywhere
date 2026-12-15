@@ -77,6 +77,7 @@ export type ParametricSketchBuildSpec = {
   /** Generated plane to sketch on; null sketches on the `base` plane. */
   readonly planeId: NodeId | null;
   readonly base?: ParametricBasePlane | undefined;
+  readonly space?: '2d' | '3d' | undefined;
   readonly rects: readonly ParametricRectBuildSpec[];
   readonly circles?: readonly ParametricCircleBuildSpec[] | undefined;
   readonly polygons?: readonly ParametricPolygonBuildSpec[] | undefined;
@@ -280,6 +281,7 @@ function createSketchNode(
     visible: false,
     locked: false,
     planeId: spec.planeId ?? baseIds[spec.base ?? 'XY'],
+    ...(spec.space ? { space: spec.space } : {}),
     layers: [layer],
     activeLayerId: layer.id,
     entities,

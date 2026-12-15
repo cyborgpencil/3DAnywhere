@@ -77,6 +77,20 @@ describe('buildParametricGhostMeshes', () => {
         id: 'hook',
         overrides: { endARadius: 16, endBRadius: 8, endBSweepDeg: 90, endBTipStyle: 'flat' },
       },
+      {
+        id: 'hook',
+        overrides: { endADirection: 'left', endBDirection: 'left', endBAngleDeg: 90 },
+      },
+      {
+        id: 'hook',
+        overrides: {
+          stockShape: 'round',
+          endADirection: 'left',
+          endBDirection: 'left',
+          endAAngleDeg: 30,
+          endBAngleDeg: 120,
+        },
+      },
       { id: 'parametric-enclosure', overrides: { doorStyle: 'Single' } },
       { id: 'parametric-enclosure', overrides: { doorStyle: 'Sliding' } },
     ];

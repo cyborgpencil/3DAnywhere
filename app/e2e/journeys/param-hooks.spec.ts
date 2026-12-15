@@ -41,7 +41,7 @@ async function expectOkShapes(harness: HarnessClient, count: number): Promise<vo
 
 test.use({ actionTimeout: 15_000 });
 
-test.describe('Parametric Hook Phase 1A + 1B journey', () => {
+test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
   test('desktop: hidden by default behind paramHooks flag, generates asymmetric flat & round-wire hooks when enabled', async ({
     page,
   }, testInfo) => {
@@ -78,11 +78,30 @@ test.describe('Parametric Hook Phase 1A + 1B journey', () => {
 
     await page.getByTestId('param-addon-def-hook').click();
     await page.getByTestId('param-addon-configure').click();
-    await page.getByTestId('param-addon-preset-round-s-hook').click();
-    await expect(page.getByTestId('param-addon-summary')).toContainText('round wire');
+    await page.getByTestId('param-addon-preset-c-hook').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('C-style');
+    await page.getByTestId('param-addon-field-endBAngleDeg').fill('90');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('twisted');
     await expect(page.getByTestId('param-addon-preset-s-hook')).toBeVisible();
+    await expect(page.getByTestId('param-addon-preset-c-hook')).toBeVisible();
     await expect(page.getByTestId('param-addon-preset-j-hook')).toBeVisible();
+    await expect(page.getByTestId('param-addon-preset-double-j')).toBeVisible();
     await expect(page.getByTestId('param-addon-preset-round-s-hook')).toBeVisible();
+
+    // Test C-Hook preset and Double J-Hook preset
+    await page.getByTestId('param-addon-preset-c-hook').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('C-style');
+    await expect(page.getByTestId('param-addon-field-endADirection')).toHaveValue('left');
+    await expect(page.getByTestId('param-addon-field-endBDirection')).toHaveValue('left');
+    await expect(page.getByTestId('param-addon-slider-endBAngleDeg')).toBeVisible();
+
+    await page.getByTestId('param-addon-preset-double-j').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Double J-style');
+
+    // Test independent End B angle (90 deg) + Left direction -> twisted solid
+    await page.getByTestId('param-addon-preset-c-hook').click();
+    await page.getByTestId('param-addon-field-endBAngleDeg').fill('90');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('twisted');
 
     // Test switching to J-Hook preset then Round Wire S-Hook preset
     await page.getByTestId('param-addon-preset-j-hook').click();
@@ -96,6 +115,9 @@ test.describe('Parametric Hook Phase 1A + 1B journey', () => {
     await expect(page.getByTestId('param-addon-field-stockWidth')).toBeDisabled();
     await expect(page.getByTestId('param-addon-field-edgeFillet')).toBeDisabled();
 
+    await page.getByTestId('param-addon-field-endADirection').selectOption('left');
+    await page.getByTestId('param-addon-field-endBDirection').selectOption('left');
+    await page.getByTestId('param-addon-field-endBAngleDeg').fill('90');
     await page.getByTestId('param-addon-field-endARadius').fill('16');
     await page.getByTestId('param-addon-field-endBRadius').fill('9');
     await page.getByTestId('param-addon-generate').click();
@@ -132,8 +154,10 @@ test.describe('Parametric Hook Phase 1A + 1B journey', () => {
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-def-hook').click();
     await page.getByTestId('param-addon-configure').click();
-    await page.getByTestId('param-addon-preset-round-s-hook').click();
-    await expect(page.getByTestId('param-addon-summary')).toContainText('round wire');
+    await page.getByTestId('param-addon-preset-c-hook').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('C-style');
+    await page.getByTestId('param-addon-field-endBAngleDeg').fill('90');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('twisted');
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();

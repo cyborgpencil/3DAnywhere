@@ -5,6 +5,7 @@ import {
   buildHookContour,
   buildHookPlan,
   buildHookSpineContour,
+  effectiveEndAngleDeg,
   readHookDims,
   resolveDefinitionValues,
   validateHookDims,
@@ -52,6 +53,10 @@ describe('hookPlan', () => {
     expect(defaults.stockThickness).toBe(6);
     expect(defaults.stockWidth).toBe(12);
     expect(defaults.centerLength).toBe(80);
+    expect(defaults.endA.direction).toBe('left');
+    expect(defaults.endA.angleDeg).toBe(0);
+    expect(defaults.endB.direction).toBe('right');
+    expect(defaults.endB.angleDeg).toBe(0);
     expect(validateHookDims(defaults)).toEqual([]);
 
     const bad = validateHookDims({
@@ -59,9 +64,21 @@ describe('hookPlan', () => {
       stockThickness: 1,
       stockWidth: 2,
       centerLength: 10,
-      endA: { ...defaults.endA, radius: 1, opening: 0.5, sweepDeg: 300, tipLength: -1 },
+      endA: {
+        ...defaults.endA,
+        angleDeg: 380,
+        radius: 1,
+        opening: 0.5,
+        sweepDeg: 300,
+        tipLength: -1,
+      },
+      endB: {
+        ...defaults.endB,
+        angleDeg: -10,
+        sweepDeg: 10,
+      },
     });
-    expect(bad.length).toBeGreaterThanOrEqual(6);
+    expect(bad.length).toBeGreaterThanOrEqual(8);
   });
 
   it('builds a closed CCW contour with all sub-arcs <= 90 degrees', () => {
@@ -168,5 +185,83 @@ describe('hookPlan', () => {
     expect(flatTipPlan.valid).toBe(true);
     expect(flatTipPlan.summaryLines[0]).toContain('J-style');
     expect(flatTipPlan.input?.features).toHaveLength(2);
+  });
+
+  it('supports C-Hook, Double J-Hook, 20..270 deg sweeps, and independent 0..360 deg end plane angles', () => {
+    const cPreset = HOOK_DEFINITION.presets?.find((p) => p.id === 'c-hook');
+    expect(cPreset).toBeDefined();
+    const cValues = resolveDefinitionValues(HOOK_DEFINITION, cPreset?.values);
+    const cDims = readHookDims(cValues);
+    expect(effectiveEndAngleDeg(cDims.endA)).toBe(0);
+    expect(effectiveEndAngleDeg(cDims.endB)).toBe(0);
+    expect(contourSignedArea(buildHookContour(cDims))).toBeGreaterThan(200);
+
+    const cPlan = buildHookPlan(cValues, {
+      instanceId: createId(),
+      definitionId: HOOK_DEFINITION.id,
+      name: HOOK_DEFINITION.name,
+      componentId: createId(),
+      values: cValues,
+      idGen: createId,
+    });
+    expect(cPlan.valid).toBe(true);
+    expect(cPlan.summaryLines[0]).toContain('C-style');
+    expect(cPlan.input?.features).toHaveLength(1);
+
+    const djPreset = HOOK_DEFINITION.presets?.find((p) => p.id === 'double-j');
+    expect(djPreset).toBeDefined();
+    const djValues = resolveDefinitionValues(HOOK_DEFINITION, djPreset?.values);
+    const djPlan = buildHookPlan(djValues, {
+      instanceId: createId(),
+      definitionId: HOOK_DEFINITION.id,
+      name: HOOK_DEFINITION.name,
+      componentId: createId(),
+      values: djValues,
+      idGen: createId,
+    });
+    expect(djPlan.valid).toBe(true);
+    expect(djPlan.summaryLines[0]).toContain('Double J-style');
+
+    const sweepBounds = resolveDefinitionValues(HOOK_DEFINITION, {
+      endASweepDeg: 20,
+      endBSweepDeg: 270,
+    });
+    expect(validateHookDims(readHookDims(sweepBounds))).toEqual([]);
+
+    const flatTwisted = resolveDefinitionValues(HOOK_DEFINITION, {
+      endAAngleDeg: 0,
+      endBAngleDeg: 90,
+      endBDirection: 'left',
+    });
+    const flatTwistedPlan = buildHookPlan(flatTwisted, {
+      instanceId: createId(),
+      definitionId: HOOK_DEFINITION.id,
+      name: HOOK_DEFINITION.name,
+      componentId: createId(),
+      values: flatTwisted,
+      idGen: createId,
+    });
+    expect(flatTwistedPlan.valid).toBe(true);
+    expect(flatTwistedPlan.summaryLines[0]).toContain('twisted');
+    expect(flatTwistedPlan.input?.features[0]?.kind).toBe('loft');
+    expect(flatTwistedPlan.input?.features).toHaveLength(3);
+
+    const roundTwisted = resolveDefinitionValues(HOOK_DEFINITION, {
+      stockShape: 'round',
+      endAAngleDeg: 35,
+      endBAngleDeg: 125,
+      endBDirection: 'left',
+    });
+    const roundTwistedPlan = buildHookPlan(roundTwisted, {
+      instanceId: createId(),
+      definitionId: HOOK_DEFINITION.id,
+      name: HOOK_DEFINITION.name,
+      componentId: createId(),
+      values: roundTwisted,
+      idGen: createId,
+    });
+    expect(roundTwistedPlan.valid).toBe(true);
+    expect(roundTwistedPlan.summaryLines[0]).toContain('twisted');
+    expect(roundTwistedPlan.input?.sketches.some((s) => s.space === '3d')).toBe(true);
   });
 });

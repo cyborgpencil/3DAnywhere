@@ -58,7 +58,13 @@ export { buildHoseConnectorPlan } from './hoseConnectorPlan';
 export { buildLBracketPlan, readLBracketDims, type LBracketDims } from './lBracketPlan';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
 export { buildTrackSlidesPlan } from './trackSlidesPlan';
-export { buildHookContour, buildHookPlan, readHookDims, validateHookDims } from './hookPlan';
+export {
+  buildHookContour,
+  buildHookPlan,
+  effectiveEndAngleDeg,
+  readHookDims,
+  validateHookDims,
+} from './hookPlan';
 export { buildHookSpineContour, buildRoundHookPlan } from './hookRoundPlan';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
 export { resolveDefinitionTooltip, resolveParamFieldHelp } from './paramFieldHelp';
