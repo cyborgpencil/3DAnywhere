@@ -1,5 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { createHarnessClient, createInputDriver, gotoApp, setExtrudeDepth } from '../drivers';
+import {
+  createHarnessClient,
+  createInputDriver,
+  enterNumericValue,
+  gotoApp,
+  setExtrudeDepth,
+  type InputKind,
+} from '../drivers';
 import {
   drawCenteredRect,
   resetSketchScene,
@@ -484,6 +491,151 @@ test.describe('export Share… across all formats', () => {
         'data-printability-overlay',
         'off',
       );
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('lays an L-bracket with an offset underside disc flat onto its 40 mm side in STL export', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by desktop & touch.');
+    test.setTimeout(KERNEL_WAIT_MS + 90_000);
+
+    await installShareMock(page);
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    const fillPopupField = async (key: string, value: number, inputKind: InputKind) => {
+      const field = page.getByTestId(`popup-field-${key}`);
+      if (inputKind === 'touch') {
+        await field.tap();
+      } else {
+        await field.click();
+      }
+      await enterNumericValue(page, inputKind, value, inputKind === 'mouse' ? 'none' : 'done');
+    };
+
+    try {
+      await resetSketchScene(harness);
+
+      // Base leg (60 x 40 x 5 mm) on XY.
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await fillPopupField('startX', 0, driver.kind);
+      await fillPopupField('startY', 0, driver.kind);
+      await fillPopupField('width', 60, driver.kind);
+      await fillPopupField('height', 40, driver.kind);
+      await page.getByTestId('tool-popup-apply').click();
+
+      await switchToPartAndWaitKernel(page, harness);
+      await page.getByTestId('rail-part-extrude').click();
+      await setExtrudeDepth(page, 5, driver.kind);
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
+          timeout: 60_000,
+        })
+        .toBe(1);
+
+      // Upright leg (5 x 40 x 50 mm) on XY, joined to base leg.
+      await page.getByTestId('bottom-tab-add').click();
+      await page.getByTestId('new-sketch-plane-xy').click();
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await fillPopupField('startX', 0, driver.kind);
+      await fillPopupField('startY', 0, driver.kind);
+      await fillPopupField('width', 5, driver.kind);
+      await fillPopupField('height', 40, driver.kind);
+      await page.getByTestId('tool-popup-apply').click();
+
+      await switchToPartAndWaitKernel(page, harness);
+      await page.getByTestId('rail-part-extrude').click();
+      await page.getByTestId('extrude-op-add').click();
+      await setExtrudeDepth(page, 50, driver.kind);
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expect
+        .poll(
+          async () => (await harness.readHarnessState()).model?.shapes[0]?.boundingBoxMm.max.z ?? 0,
+          {
+            timeout: 60_000,
+          },
+        )
+        .toBeGreaterThanOrEqual(48);
+
+      // Underside cylindrical boss (dia 30 mm at X=41, Y=25, tangent to Y=40, depth -8..0 mm), joined.
+      await page.getByTestId('bottom-tab-add').click();
+      await page.getByTestId('new-sketch-plane-xy').click();
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+      await page.getByTestId('rail-tool-sketch.circle').click();
+      await fillPopupField('diameter', 30, driver.kind);
+      await fillPopupField('centerX', 41, driver.kind);
+      await fillPopupField('centerY', 25, driver.kind);
+      await page.getByTestId('tool-popup-apply').click();
+
+      await switchToPartAndWaitKernel(page, harness);
+      await page.getByTestId('rail-part-extrude').click();
+      await page.getByTestId('extrude-op-add').click();
+      await page.getByTestId('extrude-direction-flip').click();
+      await setExtrudeDepth(page, 8, driver.kind);
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
+          timeout: 60_000,
+        })
+        .toBe(1);
+      const discMinZ =
+        (await harness.readHarnessState()).model?.shapes[0]?.boundingBoxMm.min.z ?? 0;
+      if (discMinZ > -5) {
+        await page.keyboard.press('Control+z');
+        await page.getByTestId('rail-part-extrude').click();
+        await page.getByTestId('extrude-op-add').click();
+        await setExtrudeDepth(page, 8, driver.kind);
+        await page.getByTestId('extrude-apply').click();
+        await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      }
+      await expect
+        .poll(
+          async () => (await harness.readHarnessState()).model?.shapes[0]?.boundingBoxMm.min.z ?? 0,
+          {
+            timeout: 60_000,
+          },
+        )
+        .toBeLessThanOrEqual(-7);
+
+      // Lay flat ON: lies on Y=40 side (40 mm Z extent, not standing 58-60 mm tall).
+      await ensureFilesOpen(page);
+      await expect(page.getByTestId('files-export-lay-flat')).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      await page.getByTestId('files-share-stl').click();
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+        .toBe(1);
+      const flatStl = (await readShareCalls(page)).at(-1);
+      expect(flatStl?.stlZSpan ?? 999).toBeGreaterThanOrEqual(38);
+      expect(flatStl?.stlZSpan ?? 999).toBeLessThanOrEqual(42);
+      await expect(page.getByTestId('toast-bar')).toContainText('(laid flat)');
+
+      // Lay flat OFF: retains original ~58 mm upright height.
+      await ensureFilesOpen(page);
+      await page.getByTestId('files-export-lay-flat').click();
+      await expect(page.getByTestId('files-export-lay-flat')).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
+      await page.getByTestId('files-share-stl').click();
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+        .toBe(2);
+      const uprightStl = (await readShareCalls(page)).at(-1);
+      expect(uprightStl?.stlZSpan ?? 0).toBeGreaterThanOrEqual(56);
+
+      await ensureFilesOpen(page);
+      await page.getByTestId('files-export-lay-flat').click();
     } finally {
       await driver.dispose();
     }

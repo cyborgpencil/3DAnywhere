@@ -97,6 +97,39 @@ function mergeBoxes(parts: readonly ImportedMesh[]): ImportedMesh {
   return { positionsMm, indices, triangleCount: iCount / 3, unitsAssumed: 'mm' };
 }
 
+/** Builds a watertight cylinder along Z covering [z0..z1] with outward normals. */
+function makeCylinderZ(
+  cx: number,
+  cy: number,
+  z0: number,
+  z1: number,
+  radius: number,
+  segments = 24,
+): ImportedMesh {
+  const pos: number[] = [cx, cy, z0, cx, cy, z1];
+  for (let i = 0; i < segments; i += 1) {
+    const angle = (2 * Math.PI * i) / segments;
+    const x = cx + radius * Math.cos(angle);
+    const y = cy + radius * Math.sin(angle);
+    pos.push(x, y, z0, x, y, z1);
+  }
+  const idx: number[] = [];
+  for (let i = 0; i < segments; i += 1) {
+    const next = (i + 1) % segments;
+    const b0 = 2 + i * 2;
+    const t0 = b0 + 1;
+    const b1 = 2 + next * 2;
+    const t1 = b1 + 1;
+    idx.push(0, b1, b0, 1, t0, t1, b0, b1, t1, b0, t1, t0);
+  }
+  return {
+    positionsMm: new Float32Array(pos),
+    indices: new Uint32Array(idx),
+    triangleCount: Math.floor(idx.length / 3),
+    unitsAssumed: 'mm',
+  };
+}
+
 function bboxOf(mesh: ImportedMesh) {
   let minX = Infinity;
   let maxX = -Infinity;
@@ -316,5 +349,85 @@ describe('layFlatForPrint', () => {
     expect(b1.minZ).toBeCloseTo(5.4, 3);
     expect(b1.minX - b0.minX).toBeCloseTo(5, 3);
     expect(b1.minY - b0.minY).toBeCloseTo(5, 3);
+  });
+
+  it('lays an L-bracket with an offset underside disc flat onto its 40 mm side in both original and upright orientations', () => {
+    const discBracket = mergeBoxes([
+      makeBox(0, 0, 0, 60, 40, 5), // base leg
+      makeBox(0, 0, 5, 5, 40, 50), // upright leg
+      makeCylinderZ(41, 25, -8, 0, 15, 24), // offset underside disc tangent to Y=40
+    ]);
+
+    const res = layFlatForPrint([{ mesh: discBracket, name: 'L-Bracket with Disc' }]);
+    expect(res.orientations).toEqual(['+y']);
+    const flatOut = res.meshes[0];
+    expect(flatOut).toBeDefined();
+    if (!flatOut) return;
+    const flatBox = bboxOf(flatOut);
+    expect(flatBox.minZ).toBeCloseTo(0, 5);
+    expect(flatBox.maxZ - flatBox.minZ).toBeCloseTo(40, 2);
+    expect(signedVolume(flatOut)).toBeCloseTo(signedVolume(discBracket), 1);
+
+    // Pre-rotate onto the X=0 upright leg (58 x 40 x 60 mm standing orientation) and confirm re-orienting still lies flat at 40 mm.
+    const uprightPos = new Float32Array(discBracket.positionsMm.length);
+    for (let i = 0; i + 2 < discBracket.positionsMm.length; i += 3) {
+      const x = discBracket.positionsMm[i] ?? 0;
+      const y = discBracket.positionsMm[i + 1] ?? 0;
+      const z = discBracket.positionsMm[i + 2] ?? 0;
+      uprightPos[i] = -z;
+      uprightPos[i + 1] = y;
+      uprightPos[i + 2] = x;
+    }
+    const uprightBracket: ImportedMesh = {
+      positionsMm: uprightPos,
+      indices: discBracket.indices,
+      triangleCount: discBracket.triangleCount,
+      unitsAssumed: 'mm',
+    };
+    const standingBox = bboxOf(uprightBracket);
+    expect(standingBox.maxZ - standingBox.minZ).toBeCloseTo(60, 2);
+
+    const resUpright = layFlatForPrint([{ mesh: uprightBracket, name: 'Standing L-Bracket' }]);
+    const laidFromStanding = resUpright.meshes[0];
+    expect(laidFromStanding).toBeDefined();
+    if (!laidFromStanding) return;
+    const laidBox = bboxOf(laidFromStanding);
+    expect(laidBox.minZ).toBeCloseTo(0, 5);
+    expect(laidBox.maxZ - laidBox.minZ).toBeCloseTo(40, 2);
+    expect(signedVolume(laidFromStanding)).toBeCloseTo(signedVolume(discBracket), 1);
+  });
+
+  it('keeps a plain L-bracket without an underside disc flat on its wider base leg', () => {
+    const plainBracket = mergeBoxes([makeBox(0, 0, 0, 60, 40, 5), makeBox(0, 0, 5, 5, 40, 50)]);
+    const res = layFlatForPrint([{ mesh: plainBracket, name: 'Plain L-Bracket' }]);
+    expect(res.orientations).toEqual(['-z']);
+    const out = res.meshes[0];
+    expect(out).toBeDefined();
+    if (!out) return;
+    const box = bboxOf(out);
+    expect(box.minZ).toBeCloseTo(0, 5);
+    expect(box.maxZ - box.minZ).toBeCloseTo(50, 2);
+  });
+
+  it('maps -y and +y orientations cleanly onto their corresponding cardinal bed faces', () => {
+    const bossOnPosY = mergeBoxes([makeBox(0, 0, 0, 100, 6, 80), makeBox(20, 6, 20, 40, 10, 40)]);
+    const resNegY = layFlatForPrint([{ mesh: bossOnPosY, name: 'Plate -Y Down' }]);
+    expect(resNegY.orientations).toEqual(['-y']);
+    const mNegY = resNegY.meshes[0];
+    expect(mNegY).toBeDefined();
+    if (!mNegY) return;
+    expect(bboxOf(mNegY).minZ).toBeCloseTo(0, 5);
+    expect(bboxOf(mNegY).maxZ).toBeCloseTo(10, 3);
+    expect(signedVolume(mNegY)).toBeCloseTo(signedVolume(bossOnPosY), 1);
+
+    const bossOnNegY = mergeBoxes([makeBox(0, 0, 0, 100, 6, 80), makeBox(20, -4, 20, 40, 0, 40)]);
+    const resPosY = layFlatForPrint([{ mesh: bossOnNegY, name: 'Plate +Y Down' }]);
+    expect(resPosY.orientations).toEqual(['+y']);
+    const mPosY = resPosY.meshes[0];
+    expect(mPosY).toBeDefined();
+    if (!mPosY) return;
+    expect(bboxOf(mPosY).minZ).toBeCloseTo(0, 5);
+    expect(bboxOf(mPosY).maxZ).toBeCloseTo(10, 3);
+    expect(signedVolume(mPosY)).toBeCloseTo(signedVolume(bossOnNegY), 1);
   });
 });

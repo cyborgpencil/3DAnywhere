@@ -35,6 +35,9 @@ const LATCH_NAME_RE = /latch\s*arm/i;
 const BED_EPS_MM = 0.45;
 const NEAR_BED_EPS_MM = 1.25;
 const CANTILEVER_HEIGHT_MM = 2.0;
+const CANTILEVER_COS_THRESHOLD = -0.707;
+const CANTILEVER_WEIGHT = 2.2;
+const CANTILEVER_HEIGHT_CAP = 2.5;
 
 /** Maps a vertex by a det=+1 90-degree rotation so the chosen cardinal direction points to -Z. */
 function rotatePoint(
@@ -53,9 +56,9 @@ function rotatePoint(
     case '+x':
       return [z, y, -x];
     case '-y':
-      return [x, z, -y];
-    case '+y':
       return [x, -z, y];
+    case '+y':
+      return [x, z, -y];
   }
 }
 
@@ -92,7 +95,8 @@ function collectSupportFootprint(
     const az = pos[ia + 2] ?? 0;
     const bz = pos[ib + 2] ?? 0;
     const cz = pos[ic + 2] ?? 0;
-    if (Math.min(az, bz, cz) > minZ + BED_EPS_MM + 0.05) continue;
+    const centZ = (az + bz + cz) / 3;
+    if (centZ > minZ + NEAR_BED_EPS_MM) continue;
     for (const base of [ia, ib, ic]) {
       const px = pos[base] ?? 0;
       const py = pos[base + 1] ?? 0;
@@ -140,7 +144,7 @@ function scoreOrientation(pos: Float32Array, idx: Uint32Array, orient: Orientati
       contactArea += area * 0.5;
     } else if (uz < -0.5 && heightAboveBed > BED_EPS_MM) {
       overhangArea += area * -uz;
-      if (uz < -0.85 && heightAboveBed > CANTILEVER_HEIGHT_MM) {
+      if (uz < CANTILEVER_COS_THRESHOLD && heightAboveBed > CANTILEVER_HEIGHT_MM) {
         const centX = (ax + bx + cx) / 3;
         const centY = (ay + by + cy) / 3;
         const outsideSupport =
@@ -150,7 +154,8 @@ function scoreOrientation(pos: Float32Array, idx: Uint32Array, orient: Orientati
           centY < support.minY - 1 ||
           centY > support.maxY + 1;
         if (outsideSupport) {
-          cantileverPenalty += area * -uz * 0.9;
+          const heightFactor = 1 + Math.min(CANTILEVER_HEIGHT_CAP, heightAboveBed / 10);
+          cantileverPenalty += area * -uz * CANTILEVER_WEIGHT * heightFactor;
         }
       }
     }
@@ -159,8 +164,8 @@ function scoreOrientation(pos: Float32Array, idx: Uint32Array, orient: Orientati
   const spanX = bounds.maxX - bounds.minX;
   const spanY = bounds.maxY - bounds.minY;
   const spanZ = bounds.maxZ - bounds.minZ;
-  const baseMax = Math.max(0.1, Math.max(spanX, spanY));
-  const rawStability = spanZ > baseMax * 1.35 ? (spanZ / baseMax - 1.35) * contactArea * 0.3 : 0;
+  const baseRef = Math.max(0.1, Math.sqrt(spanX * spanY));
+  const rawStability = spanZ > baseRef * 1.15 ? (spanZ / baseRef - 1.15) * contactArea * 0.45 : 0;
   const stabilityPenalty = Math.min(contactArea * 0.55, rawStability);
   const baseScore = contactArea - 0.8 * overhangArea - cantileverPenalty - stabilityPenalty;
   return orient === '-z' ? baseScore + 1e-3 + Math.abs(baseScore) * 0.01 : baseScore;
