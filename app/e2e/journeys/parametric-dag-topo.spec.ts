@@ -12,11 +12,13 @@ import {
 
 const KERNEL_WAIT_MS = 480_000;
 
-function urlWithFlag(flagValue: '0' | '1'): string {
+function urlWithFlag(flagValue?: '0' | '1'): string {
   const base = resolveAppEntryPath();
   const parsed = new URL(base, 'https://placeholder.local');
   parsed.searchParams.set('3da-test', '1');
-  parsed.searchParams.set('flag-parametricDagTopo', flagValue);
+  if (flagValue !== undefined) {
+    parsed.searchParams.set('flag-parametricDagTopo', flagValue);
+  }
   return `${parsed.pathname}${parsed.search}`;
 }
 
@@ -100,7 +102,7 @@ test.describe('Parametric DAG and TopoNaming', () => {
     test.skip(testInfo.project.name === 'inner-screen-pen', 'Desktop mouse & touch journey.');
     test.setTimeout(540_000);
 
-    await gotoApp(page, urlWithFlag('1'));
+    await gotoApp(page, urlWithFlag());
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await harness.startKernel();

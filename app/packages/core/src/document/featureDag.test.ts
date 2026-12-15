@@ -152,7 +152,7 @@ describe('featureDag', () => {
     expect(buildDagParentMap(dag)['ex-2']).toEqual([]);
   });
 
-  it('validates feature reordering and blocks cyclic moves only when parametricDagTopo is ON', () => {
+  it('validates feature reordering and blocks cyclic moves by default with flag-off opt-out', () => {
     resetFeatureFlags();
     try {
       const doc = createDagTestDoc();
@@ -163,19 +163,19 @@ describe('featureDag', () => {
       const bad = canReorderFeature(dag, 'hol-1', 0);
       expect(bad.ok).toBe(false);
 
-      // Flag OFF keeps legacy behavior.
-      expect(() =>
-        createDocumentStore(doc).dispatch(reorderFeatureCommand(doc.activeComponentId, 'hol-1', 0)),
-      ).not.toThrow();
-
-      // Flag ON rejects invalid dependency-breaking reorder with clear error.
-      setFeatureFlagOverride('parametricDagTopo', true);
+      // Default ON rejects invalid dependency-breaking reorder with clear error.
       expect(() =>
         createDocumentStore(doc).dispatch(reorderFeatureCommand(doc.activeComponentId, 'hol-1', 0)),
       ).toThrow(/Cannot move before upstream dependency/);
       // Independent move succeeds.
       expect(() =>
         createDocumentStore(doc).dispatch(reorderFeatureCommand(doc.activeComponentId, 'ex-2', 0)),
+      ).not.toThrow();
+
+      // Explicit flag OFF preserves legacy behavior.
+      setFeatureFlagOverride('parametricDagTopo', false);
+      expect(() =>
+        createDocumentStore(doc).dispatch(reorderFeatureCommand(doc.activeComponentId, 'hol-1', 0)),
       ).not.toThrow();
     } finally {
       resetFeatureFlags();

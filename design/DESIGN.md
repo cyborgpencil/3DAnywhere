@@ -337,6 +337,7 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 - **Rollback:** a marker, or a tap on a feature, rolls the model back to that point; later features are dimmed and not applied. Moving the marker forward reapplies them.
 - **Place (v2):** inside the **Features** slide-out panel on the left (`FeaturesPanel`), opened from the **Features** button at the foot of the left rail or the left pull tab, closed by default; also holds the **Outliner** entry button.
 - **Row names (built 2026-12-04):** a row name keeps at least 96 px and ends with an ellipsis when still too long; the Edit / Suppress / Rollback / Up / Down buttons sit in their own group and wrap below the name; hovering the name shows the full name (and the failure message on a failed row) in the desktop tooltip.
+- **Parametric DAG & broken-ref indicators (`parametricDagTopo: true`, built 2026-12-15):** each timeline row shows a compact downstream dependency count pill (`N dep(s)`) when dependents exist; selecting a feature highlights its upstream (`cyan` border) and downstream (`orange` border) rows; Up/Down reorder buttons disable with an explanatory tooltip whenever a move would violate DAG order; and missing references render a `Broken <kind>` badge beside a `Re-pick` action button (`>= 44 px` touch height and strictly left of `x = 376 px` fold on inner screen).
 - Design folder: `design\timeline\` (frame `timeline-01`).
 
 ## 12. Model selection (frames: `design/selection`)

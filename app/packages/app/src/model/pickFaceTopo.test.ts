@@ -73,7 +73,7 @@ function buildDagStatusDoc() {
 }
 
 describe('pickFaceTopo and buildFeatureStatusMap', () => {
-  it('attaches TopoSignature to FacePlaneSource only when parametricDagTopo is enabled', () => {
+  it('attaches TopoSignature to FacePlaneSource by default and skips when parametricDagTopo is OFF', () => {
     resetFeatureFlags();
     try {
       const face: FacePlaneSource = { kind: 'face', featureId: 'ex-1', role: 'cap:end' };
@@ -108,13 +108,13 @@ describe('pickFaceTopo and buildFeatureStatusMap', () => {
         ],
       };
 
-      expect(attachFaceTopoSignature(face, rebuild, 'ex-1', 42).topo).toBeUndefined();
-
-      setFeatureFlagOverride('parametricDagTopo', true);
       const tagged = attachFaceTopoSignature(face, rebuild, 'ex-1', 42);
       expect(tagged.topo?.version).toBe(1);
       expect(tagged.topo?.geomType).toBe('plane');
       expect(tagged.topo?.normalizedCentroid).toEqual({ x: 0.5, y: 0.5, z: 1 });
+
+      setFeatureFlagOverride('parametricDagTopo', false);
+      expect(attachFaceTopoSignature(face, rebuild, 'ex-1', 42).topo).toBeUndefined();
     } finally {
       resetFeatureFlags();
     }
@@ -150,17 +150,17 @@ describe('pickFaceTopo and buildFeatureStatusMap', () => {
         ],
       };
 
-      const offMap = buildFeatureStatusMap(rebuild, doc);
-      expect(offMap['ex-1']?.downstreamCount).toBeUndefined();
-      expect(offMap['hol-1']?.brokenRefKind).toBeUndefined();
-
-      setFeatureFlagOverride('parametricDagTopo', true);
       const onMap = buildFeatureStatusMap(rebuild, doc);
       expect(onMap['ex-1']?.downstreamCount).toBe(1);
       expect(onMap['ex-1']?.downstreamIds).toEqual(['fil-1']);
       expect(onMap['fil-1']?.canMoveUp).toBe(false);
       expect(onMap['fil-1']?.moveUpBlockedReason).toMatch(/upstream dependency/i);
       expect(onMap['hol-1']?.brokenRefKind).toBe('face');
+
+      setFeatureFlagOverride('parametricDagTopo', false);
+      const offMap = buildFeatureStatusMap(rebuild, doc);
+      expect(offMap['ex-1']?.downstreamCount).toBeUndefined();
+      expect(offMap['hol-1']?.brokenRefKind).toBeUndefined();
     } finally {
       resetFeatureFlags();
     }

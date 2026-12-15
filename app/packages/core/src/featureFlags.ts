@@ -86,8 +86,8 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   crashContainment: true,
   /** P2-A: respawn OCCT worker on crash/timeout with document replay and heap-threshold recycle. */
   kernelSupervisor: true,
-  /** Q-218 Option C: parametric feature DAG dependency ordering, stable topological naming, and DAG-scoped caching. */
-  parametricDagTopo: false,
+  /** Parametric feature DAG dependency ordering, stable topological naming, and DAG-scoped caching. */
+  parametricDagTopo: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();
