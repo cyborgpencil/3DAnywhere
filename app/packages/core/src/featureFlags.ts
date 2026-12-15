@@ -29,7 +29,8 @@ export type FeatureFlagKey =
   | 'camThreadMill'
   | 'solverWorker'
   | 'frameScheduler'
-  | 'adaptiveDpr';
+  | 'adaptiveDpr'
+  | 'bvhWorker';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -63,6 +64,8 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   frameScheduler: true,
   /** P1-B: lower DPR during orbit/drag/gizmo interaction, restore at rest, skip draws while hidden. */
   adaptiveDpr: true,
+  /** P1-C: build solid pick BVH asynchronously in a Web Worker with bbox fallback until ready. */
+  bvhWorker: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

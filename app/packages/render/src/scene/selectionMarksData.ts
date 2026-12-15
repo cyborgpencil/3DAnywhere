@@ -4,7 +4,7 @@ import {
   Float32BufferAttribute,
   Uint32BufferAttribute,
 } from 'three';
-import { solidPickIndex } from './solidPickIndex';
+import { solidPickMetadata } from './solidPickIndex';
 import { EDGE_THRESHOLD_DEG } from './worldLook';
 import type { ModelSelectionRef, WorldSolidMesh, WorldSolidMeshData } from './worldSolids';
 
@@ -171,7 +171,7 @@ export function bodySelectionMarks(
     mode === 'vertex' ||
     selected.some((r) => r.handleId === h && r.kind === 'vertex') ||
     hovered.some((r) => r.handleId === h && r.kind === 'vertex');
-  const verts = needVerts && !solid.preview ? solidPickIndex(solid.mesh).verticesMm : EMPTY;
+  const verts = needVerts && !solid.preview ? solidPickMetadata(solid.mesh).verticesMm : EMPTY;
   const selEdgeIds = ids(pickRefs(selected, h, 'edge'), 'edgeId');
   const selFaceIds = ids(pickRefs(selected, h, 'face'), 'faceId');
   const hovEdgeIds = ids(pickRefs(hovered, h, 'edge'), 'edgeId').filter(

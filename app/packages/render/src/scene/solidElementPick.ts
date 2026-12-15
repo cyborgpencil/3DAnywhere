@@ -1,7 +1,8 @@
-import { DoubleSide, Raycaster, Vector2, Vector3, type Camera } from 'three';
+import { DoubleSide, Raycaster, Vector2, Vector3, type Camera, type Ray } from 'three';
 import type { CameraState, Vec3 } from '@3da/core';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
-import { faceIdForTriangle, solidPickIndex } from './solidPickIndex';
+import { recordFallbackBoxPick } from './bvhWorkerClient';
+import { faceIdForTriangle, solidPickMetadata, tryGetSolidPickIndex } from './solidPickIndex';
 import type { WorldSolidMesh } from './worldSolids';
 
 export type SolidElementKind = 'body' | 'face' | 'edge' | 'vertex';
@@ -125,11 +126,29 @@ function nearestEdge(
   return best ? best.edgeId : null;
 }
 
+function raycastSolid(
+  solid: WorldSolidMesh,
+  ray: Ray,
+): { readonly point: Vector3; readonly distance: number; readonly tri: number } | null {
+  const index = tryGetSolidPickIndex(solid.mesh);
+  if (index) {
+    const hit = index.bvh.raycastFirst(ray, DoubleSide);
+    if (!hit) return null;
+    return { point: hit.point, distance: hit.distance, tri: hit.faceIndex ?? 0 };
+  }
+  const box = solidPickMetadata(solid.mesh).boundingBox;
+  if (box.isEmpty()) return null;
+  const point = new Vector3();
+  if (!ray.intersectBox(box, point)) return null;
+  recordFallbackBoxPick();
+  return { point, distance: ray.origin.distanceTo(point), tri: -1 };
+}
+
 /**
  * Resolves the body, face, edge or vertex under a canvas pointer. The ray hit uses each
- * body's BVH (`three-mesh-bvh`, built once per tessellation); vertices and edges of the hit
- * body are then matched in screen space within `tolerancePx`, skipping ones hidden behind
- * the surface under the pointer.
+ * body's BVH (`three-mesh-bvh`, built once per tessellation or off-thread when `bvhWorker`
+ * is active, with bounding-box fallback until ready); vertices and edges of the hit body are
+ * then matched in screen space within `tolerancePx`, skipping hidden ones.
  */
 export function pickSolidElement(args: {
   readonly camera: CameraState;
@@ -154,9 +173,9 @@ export function pickSolidElement(args: {
   let nearest: { solid: WorldSolidMesh; point: Vector3; distance: number; tri: number } | null =
     null;
   for (const solid of args.solids) {
-    const hit = solidPickIndex(solid.mesh).bvh.raycastFirst(raycaster.ray, DoubleSide);
+    const hit = raycastSolid(solid, raycaster.ray);
     if (hit && (!nearest || hit.distance < nearest.distance)) {
-      nearest = { solid, point: hit.point, distance: hit.distance, tri: hit.faceIndex ?? 0 };
+      nearest = { solid, point: hit.point, distance: hit.distance, tri: hit.tri };
     }
   }
   if (!nearest) return null;
@@ -166,14 +185,9 @@ export function pickSolidElement(args: {
   const tolerance = args.tolerancePx ?? ELEMENT_PICK_TOLERANCE_PX;
   const project = projector(camera, viewport, raycaster);
   const depthLimit = args.xray ? Number.POSITIVE_INFINITY : distance;
+  const meta = solidPickMetadata(solid.mesh);
   if (filters.vertex) {
-    const v = nearestVertex(
-      solidPickIndex(solid.mesh).verticesMm,
-      project,
-      pointerPx,
-      depthLimit,
-      tolerance,
-    );
+    const v = nearestVertex(meta.verticesMm, project, pointerPx, depthLimit, tolerance);
     if (v) return { ...base, kind: 'vertex', vertexId: v.index, pointMm: v.point };
   }
   if (filters.edge) {
@@ -181,7 +195,7 @@ export function pickSolidElement(args: {
     if (edgeId !== null) return { ...base, kind: 'edge', edgeId };
   }
   if (filters.face) {
-    const faceId = faceIdForTriangle(solidPickIndex(solid.mesh).faceGroups, tri);
+    const faceId = faceIdForTriangle(meta.faceGroups, tri);
     return { ...base, kind: 'face', faceId };
   }
   return filters.body ? { ...base, kind: 'body' } : null;
@@ -196,9 +210,9 @@ function nearestHits(
 ): { solid: WorldSolidMesh; distance: number; tri: number; point: Vector3 }[] {
   const out: { solid: WorldSolidMesh; distance: number; tri: number; point: Vector3 }[] = [];
   for (const solid of solids) {
-    const hit = solidPickIndex(solid.mesh).bvh.raycastFirst(ray, DoubleSide);
+    const hit = raycastSolid(solid, ray);
     if (hit) {
-      out.push({ solid, distance: hit.distance, tri: hit.faceIndex ?? 0, point: hit.point });
+      out.push({ solid, distance: hit.distance, tri: hit.tri, point: hit.point });
     }
   }
   return out.sort((a, b) => a.distance - b.distance);
@@ -236,8 +250,8 @@ export function pickSolidStack(args: {
     const pointMm = { x: point.x, y: point.y, z: point.z };
     const base = { handleId: solid.handleId, distance, triangleIndex: tri, pointMm };
     const depthLimit = args.xray ? Number.POSITIVE_INFINITY : distance;
-    const index = solidPickIndex(solid.mesh);
-    const vertex = nearestVertex(index.verticesMm, project, pointerPx, depthLimit, tolerance);
+    const meta = solidPickMetadata(solid.mesh);
+    const vertex = nearestVertex(meta.verticesMm, project, pointerPx, depthLimit, tolerance);
     if (vertex) {
       out.push({ ...base, kind: 'vertex', vertexId: vertex.index, pointMm: vertex.point });
     }
@@ -246,7 +260,7 @@ export function pickSolidStack(args: {
     out.push({
       ...base,
       kind: 'face',
-      faceId: faceIdForTriangle(index.faceGroups, tri),
+      faceId: faceIdForTriangle(meta.faceGroups, tri),
     });
     out.push({ ...base, kind: 'body' });
   }

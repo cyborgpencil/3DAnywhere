@@ -149,6 +149,14 @@ export type HarnessUniversalSnapTarget = {
   readonly screen: { readonly x: number; readonly y: number; readonly visible: boolean };
 };
 
+export type HarnessBvhWorkerStats = {
+  readonly enabled: boolean;
+  readonly mode: 'worker-sab' | 'worker-transfer' | 'main-thread';
+  readonly readyCount: number;
+  readonly pendingCount: number;
+  readonly fallbackBoxPicks: number;
+};
+
 export type HarnessClient = {
   readonly reset: (options?: {
     readonly deterministicIds?: boolean;
@@ -177,7 +185,29 @@ export type HarnessClient = {
   readonly readDocument: () => Promise<ProjectDocument>;
   readonly readHarnessState: () => Promise<HarnessSnapshot>;
   readonly queryUniversalSnapTargets: () => Promise<readonly HarnessUniversalSnapTarget[]>;
+  readonly readBvhWorkerStats: () => Promise<HarnessBvhWorkerStats | null>;
 };
+
+async function readSequencedTestPayload<T>(
+  page: Page,
+  sendCommand: (detail: Record<string, unknown>) => Promise<void>,
+  testId: string,
+  commandType: string,
+  fallbackJson: string,
+): Promise<T> {
+  const el = page.getByTestId(testId);
+  const before = (await el.getAttribute('data-seq')) ?? '0';
+  await sendCommand({ type: commandType });
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const current = (await el.getAttribute('data-seq')) ?? '0';
+    if (current !== before) {
+      const text = await el.textContent();
+      return JSON.parse(text ?? fallbackJson) as T;
+    }
+    await page.waitForTimeout(20);
+  }
+  throw new Error(`Timed out waiting for sequenced payload ${testId}`);
+}
 
 /** Selects the matching input driver (mouse, touch, or pen) for the active Playwright project. */
 export async function createInputDriver(page: Page, testInfo: TestInfo): Promise<InputDriver> {
@@ -254,19 +284,21 @@ export function createHarnessClient(page: Page): HarnessClient {
       return JSON.parse(text ?? '{}') as ProjectDocument;
     },
     readHarnessState,
-    queryUniversalSnapTargets: async () => {
-      const el = page.getByTestId('test-universal-snap-targets');
-      const before = (await el.getAttribute('data-seq')) ?? '0';
-      await sendCommand({ type: 'refreshUniversalSnapTargets' });
-      for (let attempt = 0; attempt < 50; attempt += 1) {
-        const current = (await el.getAttribute('data-seq')) ?? '0';
-        if (current !== before) {
-          const text = await el.textContent();
-          return JSON.parse(text ?? '[]') as readonly HarnessUniversalSnapTarget[];
-        }
-        await page.waitForTimeout(20);
-      }
-      throw new Error('Timed out waiting for universal snap target snapshot');
-    },
+    queryUniversalSnapTargets: () =>
+      readSequencedTestPayload<readonly HarnessUniversalSnapTarget[]>(
+        page,
+        sendCommand,
+        'test-universal-snap-targets',
+        'refreshUniversalSnapTargets',
+        '[]',
+      ),
+    readBvhWorkerStats: () =>
+      readSequencedTestPayload<HarnessBvhWorkerStats | null>(
+        page,
+        sendCommand,
+        'test-bvh-worker-stats',
+        'refreshBvhStats',
+        'null',
+      ),
   };
 }

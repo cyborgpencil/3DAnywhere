@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
 import {
+  isFeatureEnabled,
   setDisplayUnitCommand,
   type DisplayUnit,
   type LeaveToolForce,
@@ -10,7 +11,7 @@ import { getImportedBodies } from './files/importRegistry';
 import { toWorldSolids } from './model/partSketchInput';
 import { loadRefSnapFeature } from './snap/refSnapLoader';
 import { getRefSnapMatch } from './snap/refSnapStore';
-import { loadWorldView } from './world/worldViewLoader';
+import { getLoadedWorldView, loadWorldView } from './world/worldViewLoader';
 import { isCameraAnimating, subscribeCameraAnimation } from './cameraAnimation';
 import { setSimulatedError, type SimulatedErrorKind } from './errors/errorsBus';
 import { setSimulatedUpdateAvailable } from './settings/settingsBus';
@@ -61,6 +62,10 @@ export type LiveTestHookHandle = {
       readonly persisted: boolean | null;
     };
     readonly solver: ReturnType<AppRuntime['getSolverState']>;
+    readonly bvhWorker?:
+      | ReturnType<NonNullable<ReturnType<typeof getLoadedWorldView>>['getBvhWorkerStats']>
+      | null
+      | undefined;
   };
 };
 
@@ -85,6 +90,7 @@ export type TestHarnessCommand =
   | { readonly type: 'flushSnapshot'; readonly reason?: SnapshotReason }
   | { readonly type: 'startKernel' }
   | { readonly type: 'refreshUniversalSnapTargets' }
+  | { readonly type: 'refreshBvhStats' }
   | {
       readonly type: 'simulateError';
       readonly kind: SimulatedErrorKind | 'clear';
@@ -221,6 +227,7 @@ function useLiveTestHook(
   runtime: AppRuntime,
   onStorageActionDone: () => void,
   onRefreshSnapTargets: () => void,
+  onRefreshBvhStats: () => void,
 ): void {
   useEffect(() => {
     const handle: LiveTestHookHandle = Object.freeze({
@@ -237,6 +244,7 @@ function useLiveTestHook(
           tool: runtime.toolManager.getSnapshot(),
           launch: Object.freeze(summarizeLaunch(runtime.launch.getSnapshot())),
           solver: runtime.getSolverState(),
+          bvhWorker: getLoadedWorldView()?.getBvhWorkerStats(isFeatureEnabled('bvhWorker')) ?? null,
         }),
     });
     window.__3DA_TEST__ = handle;
@@ -255,6 +263,10 @@ function useLiveTestHook(
           onRefreshSnapTargets();
           return;
         }
+        if (detail.type === 'refreshBvhStats') {
+          onRefreshBvhStats();
+          return;
+        }
         executeCommand(runtime, detail, onStorageActionDone);
       }
     };
@@ -262,7 +274,25 @@ function useLiveTestHook(
     return () => {
       window.removeEventListener(TEST_COMMAND_EVENT, onCommand);
     };
-  }, [runtime, onStorageActionDone, onRefreshSnapTargets]);
+  }, [runtime, onStorageActionDone, onRefreshSnapTargets, onRefreshBvhStats]);
+}
+
+function summarizeModelRebuild(
+  lastRebuild: ReturnType<AppRuntime['model']['rebuild']['getLastResult']>,
+) {
+  if (!lastRebuild) {
+    return null;
+  }
+  return {
+    status: lastRebuild.status,
+    error: lastRebuild.error?.message ?? null,
+    shapes: lastRebuild.shapes.map((sh) => ({
+      featureId: sh.featureId,
+      volumeMm3: sh.volumeMm3,
+      boundingBoxMm: sh.boundingBoxMm,
+      faceCount: sh.faceCount,
+    })),
+  };
 }
 
 /** Lazy dev/test-only bridge exposing read-only state and command events (`?3da-test=1` on live). */
@@ -290,6 +320,7 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
   const [storageActionCount, setStorageActionCount] = useState(0);
   const [snapTargets, setSnapTargets] = useState<readonly TestUniversalSnapTargetSnapshot[]>([]);
   const [snapTargetsSeq, setSnapTargetsSeq] = useState(0);
+  const [bvhStatsSeq, setBvhStatsSeq] = useState(0);
   const bumpStorageCount = useCallback(() => {
     setStorageActionCount((prev) => prev + 1);
   }, []);
@@ -299,15 +330,22 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
       setSnapTargetsSeq((prev) => prev + 1);
     });
   }, [runtime]);
-  useLiveTestHook(runtime, bumpStorageCount, refreshSnapTargets);
+  const refreshBvhStats = useCallback(() => {
+    setBvhStatsSeq((prev) => prev + 1);
+  }, []);
+  useLiveTestHook(runtime, bumpStorageCount, refreshSnapTargets, refreshBvhStats);
 
   const launchSummary = summarizeLaunch(launchState);
+  const bvhStats = getLoadedWorldView()?.getBvhWorkerStats(isFeatureEnabled('bvhWorker')) ?? null;
 
   return (
     <div hidden>
       <pre data-testid="test-document-state">{JSON.stringify(doc)}</pre>
       <pre data-testid="test-universal-snap-targets" data-seq={snapTargetsSeq}>
         {JSON.stringify(snapTargets)}
+      </pre>
+      <pre data-testid="test-bvh-worker-stats" data-seq={bvhStatsSeq}>
+        {JSON.stringify(bvhStats)}
       </pre>
       <pre data-testid="test-harness-state">
         {JSON.stringify({
@@ -321,18 +359,7 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
           overlays: buildHarnessOverlayAnchors(doc, camera, viewport, idleNode.selectedPointId),
           idleDrag: summarizeIdleDrag(idleNode),
           sketchSelection: { entityIds: sketchSelection.entityIds },
-          model: lastRebuild
-            ? {
-                status: lastRebuild.status,
-                error: lastRebuild.error?.message ?? null,
-                shapes: lastRebuild.shapes.map((sh) => ({
-                  featureId: sh.featureId,
-                  volumeMm3: sh.volumeMm3,
-                  boundingBoxMm: sh.boundingBoxMm,
-                  faceCount: sh.faceCount,
-                })),
-              }
-            : null,
+          model: summarizeModelRebuild(lastRebuild),
           storageActionCount,
         })}
       </pre>

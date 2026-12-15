@@ -6,6 +6,7 @@ import {
   updateFaceHighlightUniforms,
   type FaceHighlightUniforms,
 } from './faceHighlightShader';
+import { scheduleSolidPickBvh } from './solidPickIndex';
 import {
   addNominalRig,
   addStudioRig,
@@ -75,6 +76,7 @@ function createBody(solid: WorldSolidMesh, input: RetainedSolidsInput): BodyEntr
     : createSolidMaterial(Boolean(solid.preview), false);
   if (!ghost && !solid.preview) applySolidMaterialStyle(material, solid.style);
   const geom = buildIndexedSolidGeometry(solid.mesh);
+  if (!solid.preview) scheduleSolidPickBvh(solid.mesh);
   const hi = resolveFaceHighlightInput(solid, input.selected, input.hovered);
   const uniforms = attachFaceHighlightShader(material, hi.baseColorHex);
   updateFaceHighlightUniforms(uniforms, hi);

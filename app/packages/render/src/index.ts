@@ -118,6 +118,20 @@ export {
   type SolidElementHit,
   type SolidElementKind,
 } from './scene/solidElementPick';
+export {
+  isSolidPickBvhReady,
+  scheduleSolidPickBvh,
+  solidPickMetadata,
+  tryGetSolidPickIndex,
+  type SolidPickMetadata,
+} from './scene/solidPickIndex';
+export {
+  getBvhWorkerStats,
+  resetBvhWorkerStats,
+  waitForPendingBvhBuilds,
+  type BvhWorkerMode,
+  type BvhWorkerStats,
+} from './scene/bvhWorkerClient';
 export { pickGhostLines, type GhostLineHit } from './scene/ghostLinePick';
 export { type SelectMode } from './scene/selectionMarksData';
 export {
