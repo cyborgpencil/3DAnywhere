@@ -87,6 +87,7 @@ export function getScanPreviewOverlay(): ScanPreviewOverlay | null {
 }
 
 export function setScanPreviewOverlay(next: Omit<ScanPreviewOverlay, 'revision'> | null): void {
+  if (next === null && previewOverlay === null) return;
   previewRevision += 1;
   previewOverlay = next ? { ...next, revision: previewRevision } : null;
   notify();

@@ -1,4 +1,4 @@
-import { createElement, useCallback, useMemo } from 'react';
+import { createElement, useCallback, useMemo, useRef } from 'react';
 import {
   useScanModeSession as useFeatureScanModeSession,
   useScanSessionState,
@@ -39,11 +39,18 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
     () => ({ current: getLoadedScanModeFeature() }),
     [],
   );
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+  const onExitToSketchRef = useRef(onExitToSketch);
+  onExitToSketchRef.current = onExitToSketch;
+
+  const loadFeature = useCallback(() => resolveLoadedScanFeature(loadedRef), [loadedRef]);
+  const getLoadedFeature = useCallback(() => getLoadedScanModeFeature(), []);
 
   const state = useScanSessionState({
     doc,
-    loadFeature: () => resolveLoadedScanFeature(loadedRef),
-    getLoadedFeature: () => getLoadedScanModeFeature(),
+    loadFeature,
+    getLoadedFeature,
   });
   const worldClouds = useScanWorldClouds(doc);
   const runner = useScanWorkerRunner(
@@ -70,7 +77,7 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
           loadedRef.current ?? getLoadedScanModeFeature(),
           'Scan Mode',
         );
-        applyScanCloudUpdate(runtime, full, scan, cloud, patch, label, toast, showToast);
+        applyScanCloudUpdate(runtime, full, scan, cloud, patch, label, toast, showToastRef.current);
       },
       exportScanAsMeshFile: async (cloud, scanName, fmt) => {
         const { exportScanAsMeshFile } = await import('./scanExport');
@@ -78,11 +85,10 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
       },
       exitToSketch: (sketchId) => {
         activateSketchView(runtime, sketchId);
-        onExitToSketch(sketchId);
+        onExitToSketchRef.current(sketchId);
       },
-      worldClouds,
     }),
-    [loadedRef, onExitToSketch, runtime, showToast, worldClouds],
+    [loadedRef, runtime],
   );
 
   const core = useFeatureScanModeSession({ host, state, runner, bridge });
@@ -100,7 +106,7 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
     [core.chromeProps],
   );
 
-  return { ...core, renderChrome };
+  return { ...core, worldClouds, renderChrome };
 }
 
 export type ScanModeSession = ReturnType<typeof useScanModeSession>;

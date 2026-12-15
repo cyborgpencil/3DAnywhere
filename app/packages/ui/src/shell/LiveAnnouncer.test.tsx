@@ -70,7 +70,11 @@ describe('LiveAnnouncer', () => {
     const politeEl = host.firstElementChild;
     const alertEl = host.lastElementChild;
     expect(politeEl?.getAttribute('data-testid')).toBe('a11y-live-status');
+    expect(politeEl?.getAttribute('role')).toBe('status');
+    expect(politeEl?.getAttribute('aria-label')).toBe('Screen-reader status announcements');
     expect(alertEl?.getAttribute('data-testid')).toBe('a11y-live-alert');
+    expect(alertEl?.getAttribute('role')).toBe('alert');
+    expect(alertEl?.getAttribute('aria-label')).toBe('Screen-reader alert announcements');
     expect(politeEl?.getAttribute('aria-live')).toBe('polite');
     expect(politeEl?.textContent).toBe('Part mode, no selection');
     expect(alertEl?.getAttribute('aria-live')).toBe('assertive');

@@ -70,8 +70,12 @@ const panelProps: ExtrudePanelProps = {
 };
 
 describe('StatusPill 3D engine states', () => {
-  it('says the 3D engine is starting while it loads', () => {
+  it('shows the 3D engine is starting while it loads and uses non-live region semantics', () => {
     const el = mount(<StatusPill {...pillProps} kernelStatus="loading" />);
+    const pill = byTestId(el, 'status-pill');
+    expect(pill?.getAttribute('role')).toBe('region');
+    expect(pill?.getAttribute('aria-label')).toBe('Workspace status');
+    expect(pill?.getAttribute('aria-live')).toBeNull();
     expect(byTestId(el, 'kernel-loading')?.textContent).toBe('Starting 3D engine…');
   });
 

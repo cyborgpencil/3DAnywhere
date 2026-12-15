@@ -49,6 +49,7 @@ export function LiveAnnouncer(props: LiveAnnouncerProps): ReactElement {
         className="sr-only"
         data-testid="a11y-live-status"
         role="status"
+        aria-label="Screen-reader status announcements"
         aria-live="polite"
         aria-atomic="true"
       >
@@ -58,6 +59,7 @@ export function LiveAnnouncer(props: LiveAnnouncerProps): ReactElement {
         className="sr-only"
         data-testid="a11y-live-alert"
         role="alert"
+        aria-label="Screen-reader alert announcements"
         aria-live="assertive"
         aria-atomic="true"
       >

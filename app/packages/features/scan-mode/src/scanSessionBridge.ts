@@ -1,4 +1,4 @@
-import type { NodeId, ScanCropBoxMm, ScanNode, ScanUnit, WorldScanCloud } from '@3da/core';
+import type { NodeId, ScanCropBoxMm, ScanNode, ScanUnit } from '@3da/core';
 import type * as ScanModeApi from './index';
 import type { ScanToolId } from './scanModeTools';
 import type {
@@ -102,7 +102,6 @@ export type ScanSessionBridge = {
     readonly mesh: ScanMeshData;
   }>;
   readonly exitToSketch: (sketchId: NodeId) => void;
-  readonly worldClouds: readonly WorldScanCloud[];
 };
 
 export type ScanSessionUiState = {

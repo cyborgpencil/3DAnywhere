@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getScanNodes,
   type FeatureHostContext,
@@ -101,22 +101,25 @@ function useScanOverlayAndSlice(
   s: ScanSessionUiState,
   exit: () => void,
 ) {
+  const bridgeRef = useRef(bridge);
+  bridgeRef.current = bridge;
+
   const sliceResult: ScanSliceResult | null = useMemo(() => {
     if (!s.active || s.activeTool !== 'slice' || !s.activeScan || !s.feature) return null;
-    const rec = bridge.getScanRecord(s.activeScan);
+    const rec = bridgeRef.current.getScanRecord(s.activeScan);
     if (!rec) return null;
     return s.feature.computeSectionSlice(rec.cloud, s.sliceOpts);
-  }, [bridge, s.active, s.activeScan, s.activeTool, s.feature, s.sliceOpts]);
+  }, [s.active, s.activeScan, s.activeTool, s.feature, s.sliceOpts]);
 
   useEffect(() => {
     if (!s.active || !s.activeScan) return;
     if (s.activeTool === 'crop') {
-      bridge.setPreviewOverlay({
+      bridgeRef.current.setPreviewOverlay({
         scanId: s.activeScan.id,
         cropBox: s.cropBox ?? s.activeScan.boundsMm,
       });
     } else if (s.activeTool === 'slice' && sliceResult) {
-      bridge.setPreviewOverlay({
+      bridgeRef.current.setPreviewOverlay({
         scanId: s.activeScan.id,
         sectionSlice: {
           plane: sliceResult.plane,
@@ -126,9 +129,9 @@ function useScanOverlayAndSlice(
         },
       });
     } else {
-      bridge.setPreviewOverlay(null);
+      bridgeRef.current.setPreviewOverlay(null);
     }
-  }, [bridge, s.active, s.activeScan, s.activeTool, s.cropBox, sliceResult]);
+  }, [s.active, s.activeScan, s.activeTool, s.cropBox, sliceResult]);
 
   const sendSliceToSketch = useCallback(() => {
     if (!s.feature || !sliceResult || sliceResult.loops2D.length === 0) return;
@@ -139,9 +142,9 @@ function useScanOverlayAndSlice(
     );
     host.document.store.dispatchBatch('Slice scan to sketch', commands);
     exit();
-    bridge.exitToSketch(sketchId);
+    bridgeRef.current.exitToSketch(sketchId);
     host.toast.show(`Created sketch with ${String(sliceResult.loops2D.length)} closed loop(s)`);
-  }, [bridge, exit, host.document, host.toast, s.feature, sliceResult]);
+  }, [exit, host.document, host.toast, s.feature, sliceResult]);
 
   return { sliceResult, sendSliceToSketch };
 }
@@ -519,7 +522,6 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     active: s.active,
     activeTool: s.activeTool,
     activeScan: s.activeScan,
-    worldClouds: bridge.worldClouds,
     railActions,
     enter,
     exit,

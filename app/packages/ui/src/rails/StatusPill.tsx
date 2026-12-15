@@ -403,8 +403,8 @@ export function StatusPill(props: StatusPillProps): ReactElement {
   return (
     <div
       className={`status-pill${modClass}${props.editContext ? ' status-pill--edit-ctx' : ''}`}
-      role="status"
-      aria-live="polite"
+      role="region"
+      aria-label="Workspace status"
       data-testid="status-pill"
       data-view={props.viewLabel}
       data-mode={dataMode}

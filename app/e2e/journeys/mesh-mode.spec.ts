@@ -105,7 +105,8 @@ async function verifyMeshExportsAndRoundTrip(
 
   await ensureFilesMenuOpen(page);
   await page.getByTestId('files-export-step').click();
-  await expect(page.locator('[role="status"], .toast')).toContainText(/step/i);
+  await expect(page.getByTestId('toast-bar')).toContainText(/step/i);
+  await expect(page.getByTestId('a11y-live-alert')).toContainText(/step/i);
 
   if (await page.getByTestId('files-menu').isVisible()) {
     await page.keyboard.press('Escape');
