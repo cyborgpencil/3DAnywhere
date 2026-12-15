@@ -11,6 +11,7 @@ import {
 } from '@3da/core';
 import { pickSketchEntity } from '@3da/sketch';
 import { computeLineAngle2D, type MeasuredLine2D } from './measure/measureAngle';
+import { openDrawLayersPanel } from './draw/drawLayersState';
 import { measureAngleDeg, type MeasureView } from './measure/measureGeometry';
 import type { AppRuntime } from './runtime';
 import { CANVAS_PX_PER_MM } from './sketchProjection';
@@ -221,6 +222,7 @@ function useAuxCommandRunner(
       if (id === 'sketch.construct') startConstruct();
       else if (id === 'tool.measure') startMeasure();
       else if (id === 'sketch.send') onSendSketch?.();
+      else if (id === 'draw.layers') openDrawLayersPanel();
       else runtime.runAction(id as AppActionId);
     },
     [onSendSketch, recordRecent, runtime, startConstruct, startMeasure],

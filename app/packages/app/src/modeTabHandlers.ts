@@ -10,6 +10,7 @@ import type { ModelWorkspace } from './model/useModelWorkspace';
 import { loadModeModule } from './modes/registry';
 import type { OutlinerWorkspace } from './outliner/useOutliner';
 import type { AppRuntime } from './runtime';
+import { autoSendFinishedSketchTo2D } from './draw/drawLayersState';
 import { activatePartMode, activateSketchView } from './sketchControllerHelpers';
 import type { useStep2Controller } from './useStep2Controller';
 import { loadWorldView } from './world/worldViewLoader';
@@ -122,6 +123,23 @@ function applyBottomTabSelection(
   onSelectModePart();
 }
 
+function enterSketchAnywhereTool(
+  runtime: AppRuntime,
+  modelUi: ModelWorkspace,
+  ui: ModeUi,
+  clearAll: () => void,
+  toolId: string,
+): void {
+  prepareSketchEntry(runtime, modelUi, ui, clearAll);
+  void loadWorldView().catch(() => undefined);
+  autoSendFinishedSketchTo2D(runtime);
+  if (runtime.store.getDocument().activeSketchId !== null) {
+    runtime.store.applyTransient(setActiveSketchCommand(null));
+  }
+  modelUi.setAppMode('sketch');
+  ui.handlers.requestLeaveOrSwitch(toolId);
+}
+
 /** Sketch / Part mode switches and the bottom-tab handler. */
 export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
   const { runtime, modelUi, step2, ui, cancelMove, onEnterMode } = deps;
@@ -165,13 +183,7 @@ export function useModeAndTabHandlers(deps: ModeAndTabDeps) {
 
   const startSketchAnywhereTool = useCallback(
     (toolId: string) => {
-      prepareSketchEntry(runtime, modelUi, ui, clearAll);
-      void loadWorldView().catch(() => undefined);
-      if (runtime.store.getDocument().activeSketchId !== null) {
-        runtime.store.applyTransient(setActiveSketchCommand(null));
-      }
-      modelUi.setAppMode('sketch');
-      ui.handlers.requestLeaveOrSwitch(toolId);
+      enterSketchAnywhereTool(runtime, modelUi, ui, clearAll, toolId);
     },
     [clearAll, modelUi, runtime, ui],
   );

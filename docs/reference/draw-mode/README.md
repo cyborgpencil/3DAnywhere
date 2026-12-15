@@ -33,8 +33,8 @@ Technical specification and consolidation plan for merging **Sketch** and **SVG*
 
 ## 4. Phased Delivery & Parity Checklist
 
-1. **Phase 1 — Core Schema 16, `2D` folder/layer/Document commands & `drawMode: false` flag.**
-2. **Phase 2 — Outliner `2D` folder, Layer controls (add/remove/rename/reorder/hide/lock/move) & auto-send on sketch finish.**
+1. **Phase 1 — Core Schema 16, `2D` folder/layer/Document commands & `drawMode: false` flag** (built behind `drawMode: false`).
+2. **Phase 2 — Outliner `2D` folder, Layer controls (add/remove/rename/reorder/hide/lock/move) & auto-send on sketch finish** (built behind `drawMode: false`).
 3. **Phase 3 — `SvgDocumentNode` artboard rendering, Document Settings panel & SVG import/export binding.**
 4. **Phase 4 — Unified lazy `features/draw-mode/` rail (Sketch + SVG + `Trace` + `To Mesh` conversion) under `?flag-drawMode=1`.**
 5. **Phase 5 — Flip `drawMode: true` default-ON (`?flag-drawMode=0` opt-out) with full Sketch + SVG Playwright parity.**

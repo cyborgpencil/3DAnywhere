@@ -19,6 +19,7 @@ export type Sketch3DHudProps = {
   readonly onApplyConstraint: (kind: Sketch3DConstraintKind | 'fix' | 'perpendicular') => void;
   readonly onPlacePoint: () => void;
   readonly onFinishChain: () => void;
+  readonly onFinishSketch?: (() => void) | undefined;
 };
 
 const PLANES: readonly WorkPlaneOrientation[] = ['XY', 'XZ', 'YZ'];
@@ -141,6 +142,7 @@ function HudHeaderRow(props: {
   readonly onSetWorkPlane: (plane: WorkPlaneOrientation) => void;
   readonly onSetAxisLock: (axis: AxisLock) => void;
   readonly onStepDepth: (deltaMm: number) => void;
+  readonly onFinishSketch?: (() => void) | undefined;
 }): ReactElement {
   const depthText = `${props.depthMm >= 0 ? `+${String(props.depthMm)}` : String(props.depthMm)} mm`;
   return (
@@ -178,6 +180,17 @@ function HudHeaderRow(props: {
           +
         </button>
       </div>
+      {props.onFinishSketch ? (
+        <button
+          type="button"
+          className="s3d-btn s3d-btn--primary"
+          data-testid="sketch-finish-btn"
+          data-tooltip="Finish 3D sketch & send to 2D folder"
+          onClick={props.onFinishSketch}
+        >
+          Finish
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -283,6 +296,7 @@ export function Sketch3DHud(props: Sketch3DHudProps): ReactElement {
         onSetWorkPlane={props.onSetWorkPlane}
         onSetAxisLock={props.onSetAxisLock}
         onStepDepth={props.onStepDepth}
+        onFinishSketch={props.onFinishSketch}
       />
       <HudCoordsRow
         coordsMm={props.coordsMm}

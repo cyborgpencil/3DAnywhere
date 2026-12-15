@@ -1,5 +1,6 @@
 import {
   isContainerNode,
+  isDrawNodeEffectivelyLocked,
   is3DSketch,
   type DocumentNode,
   type NodeId,
@@ -53,10 +54,37 @@ function isDescendantContainer(
   return false;
 }
 
+export function drawNodeStatusTag(
+  doc: ProjectDocument,
+  node: DocumentNode,
+  hiddenByParent: boolean,
+): OutlinerRow['statusTag'] {
+  if (hiddenByParent) return { text: 'overridden', tone: 'muted' };
+  if (node.kind === 'draw-layer') return { text: node.intent, tone: 'muted' };
+  if (!node.locked && isDrawNodeEffectivelyLocked(doc, node.id)) {
+    return { text: 'layer locked', tone: 'muted' };
+  }
+  return undefined;
+}
+
 export function canReparentKind(
   kind: DocumentNode['kind'],
   parentKind: DocumentNode['kind'],
+  parentRole?: 'images' | '2d',
 ): boolean {
+  if (parentKind === 'folder' && parentRole === 'images') {
+    return false;
+  }
+  if (
+    parentKind === 'draw-layer' ||
+    parentKind === 'svg-document' ||
+    (parentKind === 'folder' && parentRole === '2d')
+  ) {
+    return (
+      kind === 'sketch' ||
+      (parentRole === '2d' && (kind === 'draw-layer' || kind === 'svg-document'))
+    );
+  }
   if (kind === 'folder') {
     return parentKind === 'assembly' || parentKind === 'component' || parentKind === 'folder';
   }
@@ -83,9 +111,11 @@ export function listMoveTargetContainers(
   const targets: { readonly id: NodeId; readonly name: string }[] = [];
   for (const candidate of Object.values(doc.nodes)) {
     if (!isContainerNode(candidate)) continue;
-    if (candidate.kind === 'folder' && candidate.role === 'images') continue;
+    const candidateRole = candidate.kind === 'folder' ? candidate.role : undefined;
+    if (candidateRole === 'images') continue;
+    if (isDrawNodeEffectivelyLocked(doc, candidate.id)) continue;
     if (candidate.id === node.id || candidate.id === node.parentId) continue;
-    if (!canReparentKind(node.kind, candidate.kind)) continue;
+    if (!canReparentKind(node.kind, candidate.kind, candidateRole)) continue;
     if (isDescendantContainer(doc, candidate.id, node.id)) continue;
     targets.push({ id: candidate.id, name: candidate.name });
   }

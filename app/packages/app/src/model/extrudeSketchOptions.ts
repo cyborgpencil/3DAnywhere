@@ -8,6 +8,7 @@ import {
   type ProfileRegion,
 } from '@3da/sketch';
 import type { ExtrudePickedChip, ExtrudeSelectionFilterKind, ExtrudeSketchOption } from '@3da/ui';
+import { collectComponentAnd2DSketchIds } from '../draw/drawSketchQuery';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import { ALL_VISIBLE_SKETCHES_ID, type ExtrudeDraft } from '../../../features/extrude/src/index';
 import type { OpenCurvePickItem } from './extrudeRegionPick';
@@ -16,10 +17,8 @@ import type { useModelSubscriptions } from './useModelSubscriptions';
 
 /** Lists active-component sketches that contain at least one closed profile or open curve. */
 export function listExtrudableSketchOptions(doc: ProjectDocument): ExtrudeSketchOption[] {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return [];
   const options: ExtrudeSketchOption[] = [];
-  for (const id of comp.childIds) {
+  for (const id of collectComponentAnd2DSketchIds(doc)) {
     const node = doc.nodes[id];
     if (node?.kind !== 'sketch') continue;
     const shown = isNodeShown(doc, node.id);

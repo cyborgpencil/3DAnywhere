@@ -7,6 +7,7 @@ import {
   type Vec3Mm,
 } from '@3da/core';
 import type { BoundingBoxMm, RebuildResult } from '@3da/kernel';
+import { collectComponentAnd2DSketchIds } from '../draw/drawSketchQuery';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import type { BridgeSketchOption } from '../../../features/bridge-tool/src/index';
 import type { BodyMeshView } from '../model/rebuildController';
@@ -128,7 +129,7 @@ function collectSketchNodes(
   const excludeFeatureId = options?.excludeFeatureId ?? null;
   const pointInMesh = options?.pointInMesh;
   const out: ResolvedBridgeNode[] = [];
-  for (const childId of comp.childIds) {
+  for (const childId of collectComponentAnd2DSketchIds(doc)) {
     const node = doc.nodes[childId];
     if (node?.kind !== 'sketch') continue;
     if (visibleOnly && !isNodeShown(doc, node.id)) continue;

@@ -1,5 +1,6 @@
 import type { NodeId, ProjectDocument } from '@3da/core';
 import { detectOpenChainPolylinesMm, detectSketchProfiles } from '@3da/sketch';
+import { collectComponentAnd2DSketchIds } from '../draw/drawSketchQuery';
 import type { AppRuntime } from '../runtime';
 
 export function sketchHasClosedProfile(runtime: AppRuntime, sketchId: NodeId | null): boolean {
@@ -15,9 +16,7 @@ export function sketchHasClosedProfile(runtime: AppRuntime, sketchId: NodeId | n
 
 /** True when any sketch in the active component has at least one closed profile. */
 export function componentHasClosedSketch(doc: ProjectDocument): boolean {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return false;
-  for (const id of comp.childIds) {
+  for (const id of collectComponentAnd2DSketchIds(doc)) {
     const node = doc.nodes[id];
     if (node?.kind === 'sketch' && detectSketchProfiles(node).profiles.length > 0) {
       return true;

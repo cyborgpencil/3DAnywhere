@@ -73,6 +73,7 @@ const CORE_COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'svg.import', label: 'Import SVG…', shortcut: 'Ctrl+I' },
   { id: 'svg.export', label: 'Export sketch as SVG…', shortcut: 'Ctrl+Shift+E' },
   { id: 'sketch.send', label: 'Send sketch…' },
+  { id: 'draw.layers', label: '2D Layers' },
   { id: PROJECT_IMAGES_MANIFEST.actionId, label: PROJECT_IMAGES_MANIFEST.label },
 ];
 

@@ -7,6 +7,7 @@ import type {
   SolidExtraToolKind,
 } from '../../../features/solid-tools-plus/src/solidToolsMath';
 import type { BodyMeshView } from '../model/rebuildController';
+import { collectComponentAnd2DSketchIds } from '../draw/drawSketchQuery';
 import { resolveSelectedPartSketchId } from '../model/partSketchInput';
 import { resolveSplitFacePick } from '../split/splitSessionHelpers';
 import type { AnySolidToolsDraft, SolidExtraFeature } from './solidToolsDraftBuilders';
@@ -44,10 +45,8 @@ export function listSolidBodyOptions(
 }
 
 export function listSketchSelectOptions(doc: ProjectDocument): readonly SelectOptionItem[] {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return [];
   const out: SelectOptionItem[] = [];
-  for (const id of comp.childIds) {
+  for (const id of collectComponentAnd2DSketchIds(doc)) {
     const node = doc.nodes[id];
     if (node?.kind === 'sketch') {
       out.push({ id: node.id, label: node.space === '3d' ? `${node.name} (3D)` : node.name });

@@ -379,3 +379,9 @@ export {
   type PanelErrorPlacement,
   type StorageQuotaWarningNoticeProps,
 } from './errors';
+export {
+  DrawLayersPanel,
+  type DrawLayerRowItem,
+  type DrawLayerSketchItem,
+  type DrawLayersPanelProps,
+} from './draw/DrawLayersPanel';

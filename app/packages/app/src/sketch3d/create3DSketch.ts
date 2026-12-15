@@ -1,6 +1,7 @@
 import { createSketchCommand, is3DSketch, type CameraState, type NodeId } from '@3da/core';
 import { defaultIsoCamera, isExactXyTopOrtho } from '../../../features/view-cube/src/index';
 import { jumpCameraTo } from '../cameraAnimation';
+import { autoSendFinishedSketchTo2D } from '../draw/drawLayersState';
 import type { AppRuntime } from '../runtime';
 import { loadWorldView } from '../world/worldViewLoader';
 import { loadSketch3D } from './sketch3dLoader';
@@ -27,6 +28,7 @@ export function create3DSketch(
   runtime.sketchSelection.clear();
   runtime.idleNodeController.clearSelection();
   runtime.setLockedFace(null);
+  autoSendFinishedSketchTo2D(runtime);
   const sketchId = runtime.nextId();
   runtime.store.dispatch(createSketchCommand({ id: sketchId, space: '3d', activate: true }));
   ensure3DSketchOrbitCamera(runtime);

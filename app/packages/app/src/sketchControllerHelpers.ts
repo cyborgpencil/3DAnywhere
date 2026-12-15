@@ -30,7 +30,9 @@ export { useUiOverlayState } from './sketchSubToolWorkspaces';
 import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
 import { applyFitAll, createSketchOnBasePlane } from './sketchViewCubeHandlers';
+import { autoSendFinishedSketchTo2D } from './draw/drawLayersState';
 import { ensure3DSketchOrbitCamera } from './sketch3d/create3DSketch';
+import { registerLockedSketchToast } from './draw/drawLayersState';
 import { buildActiveToolPanelProps } from './sketchViewModel';
 import {
   buildBlockedMovePromptProps,
@@ -126,6 +128,13 @@ export function useToastNotifier() {
       setToast((curr) => (curr?.id === id ? null : curr));
     }, 3200);
   }, []);
+  useEffect(
+    () =>
+      registerLockedSketchToast(() => {
+        showToast('Layer is locked — unlock to edit', 'warn');
+      }),
+    [showToast],
+  );
   return { toast, showToast, clearToast };
 }
 
@@ -349,6 +358,7 @@ export function activatePartMode(runtime: AppRuntime): void {
   runtime.toolManager.deactivate({ force: 'discard' });
   runtime.sketchSelection.clear();
   runtime.idleNodeController.clearSelection();
+  autoSendFinishedSketchTo2D(runtime);
   if (runtime.store.getDocument().activeSketchId !== null) {
     runtime.store.applyTransient(setActiveSketchCommand(null));
   }

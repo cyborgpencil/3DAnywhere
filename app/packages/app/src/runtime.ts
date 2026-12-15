@@ -3,6 +3,7 @@ import { reloadProjectImages } from './images/imageTransfer';
 import { clearScanRegistry, reloadProjectScans } from './scanMode/scanRegistry';
 import { setImportedBodies } from './files/importRegistry';
 import { clearMeshRegistry, reloadProjectMeshes } from './meshMode/meshRegistry';
+import { resetDrawLayersUi } from './draw/drawLayersState';
 import { createWorkspaceBridge, type WorkspaceBridge } from './workspaceState/workspaceBridge';
 import {
   DEFAULT_MAX_UNDO_BYTES,
@@ -513,6 +514,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
       renders.resetAppRenderCount();
       imperativeCamera.resetStats();
       resetAuxStores(aux);
+      resetDrawLayersUi();
       resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
       imperativeCamera.flush();
     },

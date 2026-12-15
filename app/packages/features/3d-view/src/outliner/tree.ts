@@ -9,6 +9,7 @@ import {
 import { modeViewTag, type ModeView, type ModeViewTag } from './modeView';
 import {
   canReparentKind,
+  drawNodeStatusTag,
   listMoveTargetContainers,
   planeStatusTag,
   scanStatusTag,
@@ -140,25 +141,32 @@ function buildDocumentNodeRow(
 ): OutlinerRow {
   const { doc, view, autoExpand, collapsedIds } = ctx;
   const isImagesFolder = node.kind === 'folder' && node.role === 'images';
+  const is2DFolder = node.kind === 'folder' && node.role === '2d';
+  const isSpecialFolder = isImagesFolder || is2DFolder;
   const isImage = node.kind === 'image';
   const hiddenByParent = isParentHidden(doc, node.id);
   const visible = isNodeShown(doc, node.id);
-  const statusTag = hiddenByParent
-    ? { text: 'overridden', tone: 'muted' as const }
-    : node.kind === 'sketch' && !node.visible && isSketchConsumed(doc, node.id)
+  const statusTag =
+    drawNodeStatusTag(doc, node, hiddenByParent) ??
+    (node.kind === 'sketch' && !node.visible && isSketchConsumed(doc, node.id)
       ? { text: 'used · hidden', tone: 'muted' as const }
-      : (sketch3dStatusTag(node) ?? scanStatusTag(node) ?? planeStatusTag(doc, node));
+      : (sketch3dStatusTag(node) ?? scanStatusTag(node) ?? planeStatusTag(doc, node)));
   const canReparent =
-    allowReorder && !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
+    allowReorder &&
+    !node.locked &&
+    node.parentId !== null &&
+    !isSpecialFolder &&
+    !isImage &&
+    node.kind !== 'draw-layer';
   const canReorder =
-    allowReorder && !node.locked && node.parentId !== null && !isImagesFolder && !isImage;
+    allowReorder && !node.locked && node.parentId !== null && !isSpecialFolder && !isImage;
   const hasChildren = isContainerNode(node) && node.childIds.length > 0;
   const collapsed = hasChildren && !autoExpand && Boolean(collapsedIds?.has(node.id));
   return {
     id: node.id,
     name: node.name,
     kind: node.kind,
-    ...(isImagesFolder ? { role: 'images' as const } : {}),
+    ...(isImagesFolder ? { role: 'images' as const } : is2DFolder ? { role: '2d' as const } : {}),
     depth,
     visible,
     ownVisible: node.visible,
@@ -169,7 +177,7 @@ function buildDocumentNodeRow(
     collapsed,
     canMoveUp: canReorder && idx > 0,
     canMoveDown: canReorder && idx < siblingCount - 1,
-    canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked && !isImagesFolder,
+    canDuplicate: DUPLICATABLE.has(node.kind) && !node.locked && !isSpecialFolder,
     canDelete: allowReorder && canDeleteNode(doc, node),
     canReparent,
     ...(node.kind === 'component' ? { isActiveComponent: node.id === doc.activeComponentId } : {}),

@@ -70,4 +70,5 @@ export type OutlinerRow = {
       }
     | undefined;
   readonly menuActions?: readonly OutlinerMenuAction[] | undefined;
+  readonly extraMenuActions?: readonly OutlinerMenuAction[] | undefined;
 };

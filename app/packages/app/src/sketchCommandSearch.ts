@@ -1,3 +1,4 @@
+import { isFeatureEnabled } from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
 import { COMMAND_CATALOG } from './commandCatalog';
 
@@ -65,9 +66,13 @@ export function commandSearchFor(
           canBreakLink: true,
         }
       : desktopOrCtx;
-  const visible = ctx.desktop
+  const drawEnabled = isFeatureEnabled('drawMode');
+  const catalog = drawEnabled
     ? COMMAND_CATALOG
-    : COMMAND_CATALOG.filter((command) => !command.id.startsWith('svg.'));
+    : COMMAND_CATALOG.filter((command) => command.id !== 'draw.layers');
+  const visible = ctx.desktop
+    ? catalog
+    : catalog.filter((command) => !command.id.startsWith('svg.'));
   return {
     commands: visible.map((command) => {
       const reason = disabledReasonFor(command.id, ctx);

@@ -331,7 +331,12 @@ export function collectDefaultCollapsedComboIds(
       if (node.id !== doc.activeComponentId && node.childIds.length > 0) {
         collapsed.add(node.id);
       }
-    } else if (node.kind === 'folder' && node.role !== 'images' && node.childIds.length > 0) {
+    } else if (
+      node.kind === 'folder' &&
+      node.role !== 'images' &&
+      node.role !== '2d' &&
+      node.childIds.length > 0
+    ) {
       collapsed.add(node.id);
     } else if (
       node.kind === 'assembly' &&

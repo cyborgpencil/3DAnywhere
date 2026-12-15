@@ -4,6 +4,8 @@ import {
   createDocument,
   findBasePlaneId,
   getSketchNode,
+  isDrawNodeEffectivelyLocked,
+  isFeatureEnabled,
   deleteSketchConstraintCommand,
   removeSketchDimensionCommand,
   removeSketchEntityCommand,
@@ -18,6 +20,7 @@ import {
   type WorkspaceNavigation,
 } from '@3da/core';
 import { resolveNavigationConfig, type InputNormalizer, type KeyBinding } from '@3da/input';
+import { notifyLockedSketchEdit } from './draw/drawLayersState';
 
 export function createReactiveValue<T>(
   initial: T,
@@ -200,9 +203,18 @@ export function deleteSelectedIdleNode(
     clearSelection: () => void;
   },
 ): boolean {
+  const doc = store.getDocument();
+  if (
+    isFeatureEnabled('drawMode') &&
+    doc.activeSketchId !== null &&
+    isDrawNodeEffectivelyLocked(doc, doc.activeSketchId)
+  ) {
+    notifyLockedSketchEdit();
+    return false;
+  }
   const selectedId = idle.getSnapshot().selectedPointId;
   if (!selectedId) return false;
-  const commands = buildDeleteSelectedPointCommands(store.getDocument(), selectedId);
+  const commands = buildDeleteSelectedPointCommands(doc, selectedId);
   const committed = commands.length > 0 && store.dispatchBatch('Delete selected node', commands);
   if (committed) idle.clearSelection();
   return committed;

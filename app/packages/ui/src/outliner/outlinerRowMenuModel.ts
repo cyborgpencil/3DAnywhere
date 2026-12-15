@@ -266,6 +266,7 @@ export function buildRowMenuActions(
     ...(canLock ? [lockAction] : []),
     ...buildComponentMenuActions(row, panel),
     ...buildSketchRowActions(row, panel),
+    ...(row.extraMenuActions ?? []),
     ...(editFeatureAction ? [editFeatureAction] : []),
     ...(row.canEditConstruct && panel.onEditConstructNode
       ? [

@@ -51,6 +51,7 @@ import {
   type WorldBoundarySegment,
 } from '../../features/sketch-on-face/src/index';
 import type { AppRuntime } from './runtime';
+import { autoSendFinishedSketchTo2D } from './draw/drawLayersState';
 import { animateCameraTo, cancelCameraAnimation } from './cameraAnimation';
 import { CANVAS_PX_PER_MM, getActivePlaneFrame } from './sketchProjection';
 
@@ -109,6 +110,7 @@ export function lookAtActiveSketch(runtime: AppRuntime): void {
 export function finishActiveSketch(runtime: AppRuntime): void {
   runtime.clearSnapTempGrid();
   runtime.toolManager.deactivate({ force: 'discard' });
+  autoSendFinishedSketchTo2D(runtime);
   runtime.store.applyTransient(setActiveSketchCommand(null));
   setCam(runtime, defaultIsoCamera(runtime.store.getCamera()));
 }
@@ -123,6 +125,7 @@ export function createSketchOnBasePlane(
   plane: SketchBasePlaneChoice,
   options?: CreateSketchOptions,
 ): void {
+  autoSendFinishedSketchTo2D(runtime);
   const doc = runtime.store.getDocument();
   const id = runtime.nextId();
   if (isOppositeBasePlane(plane)) {
@@ -152,6 +155,7 @@ export function createSketchOnPlaneNode(
   planeId: NodeId,
   options?: CreateSketchOptions,
 ): void {
+  autoSendFinishedSketchTo2D(runtime);
   const plane = runtime.store.getDocument().nodes[planeId];
   if (plane?.kind !== 'plane') return;
   const id = runtime.nextId();
@@ -167,6 +171,7 @@ export function createSketchOnFace(
   worldSegments?: readonly WorldBoundarySegment[],
   options?: CreateSketchOptions,
 ): void {
+  autoSendFinishedSketchTo2D(runtime);
   const created = buildCreateSketchOnFaceCommands(
     runtime.store.getDocument(),
     evaluation,
@@ -183,6 +188,7 @@ export function createSketchOnViewPlane(
   runtime: AppRuntime,
   options?: CreateSketchOptions & { readonly origin?: Vec3Mm | undefined },
 ): void {
+  autoSendFinishedSketchTo2D(runtime);
   const doc = runtime.store.getDocument();
   const baseFrame = buildCameraViewPlaneFrame(runtime.store.getCamera());
   const frame = options?.origin ? { ...baseFrame, origin: options.origin } : baseFrame;
@@ -199,6 +205,7 @@ export function createSketchOnFreePlane(
   label: string,
   options?: CreateSketchOptions,
 ): void {
+  autoSendFinishedSketchTo2D(runtime);
   const doc = runtime.store.getDocument();
   const created = buildCreateSketchOnFreePlaneCommands(doc, frame, label, runtime.nextId);
   runtime.store.dispatchBatch(`Create sketch on ${label}`, [...created.commands]);

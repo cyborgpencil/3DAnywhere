@@ -78,6 +78,7 @@ export type OutlinerPanelProps = {
   readonly onEditConstructNode?: ((id: NodeId) => void) | undefined;
   readonly canAddHere?: ((row: OutlinerRow) => boolean) | undefined;
   readonly onAddHere?: ((id: NodeId) => void) | undefined;
+  readonly onOpenDrawLayers?: (() => void) | undefined;
   readonly onClose: () => void;
   readonly onToggleDock: () => void;
   readonly onHeaderPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
@@ -184,6 +185,16 @@ function OutlinerToolbar(
       >
         Show all
       </button>
+      {props.onOpenDrawLayers ? (
+        <button
+          type="button"
+          data-testid="outliner-draw-layers-btn"
+          data-tooltip="Manage 2D layers"
+          onClick={props.onOpenDrawLayers}
+        >
+          2D Layers
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -322,6 +333,9 @@ const OUTSIDE_CLOSE_EXCEPTIONS = [
   'image-remove-dialog',
   'model-select-layer',
   'model-selection-bar',
+  'draw-layers-panel',
+  'outliner-draw-layers-btn',
+  'outliner-open-draw-layers',
 ] as const;
 
 function OutlinerListSection(props: {

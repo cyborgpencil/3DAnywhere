@@ -1,6 +1,8 @@
 import { createElement, type ReactElement } from 'react';
 import {
   getSketchNode,
+  is3DSketch,
+  isFeatureEnabled,
   isFaceOutlineReference,
   type CameraState,
   type NodeId,
@@ -33,8 +35,8 @@ import type { BodyMeshView } from '../model/rebuildController';
 import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { LazySketchFaceChrome } from '../panels/LazyPanels';
 import type { AppRuntime } from '../runtime';
+import { finishActiveSketch, lookAtActiveSketch } from '../sketchViewCubeHandlers';
 import { projectSketchToCanvas } from '../sketchProjection';
-import { lookAtActiveSketch } from '../sketchViewCubeHandlers';
 
 export type ActiveFaceChromeState = {
   readonly sourceLabel: string | null;
@@ -212,9 +214,10 @@ export function computeActiveFaceChrome(deps: FaceChromeDeps): ActiveFaceChromeS
     };
   }
   const sketch = getSketchNode(deps.doc, deps.doc.activeSketchId);
-  if (!sketch) return null;
+  if (!sketch || is3DSketch(sketch)) return null;
   const plane = deps.doc.nodes[sketch.planeId];
-  if (plane?.kind !== 'plane' || plane.source.kind === 'base') return null;
+  if (plane?.kind !== 'plane') return null;
+  if (plane.source.kind === 'base' && !isFeatureEnabled('drawMode')) return null;
   return computeFaceLinkedChrome(deps, sketch, plane);
 }
 
@@ -303,6 +306,11 @@ export function buildFaceChromeElement(
       onCreate3DSketch,
     });
   }
+  const finishHandler = isFeatureEnabled('drawMode')
+    ? () => {
+        finishActiveSketch(runtime);
+      }
+    : undefined;
   return createElement(LazySketchFaceChrome, {
     sourceLabel: activeFaceChrome.sourceLabel,
     outlineSegments: activeFaceChrome.outlineSegments,
@@ -317,6 +325,7 @@ export function buildFaceChromeElement(
       lookAtActiveSketch(runtime);
     },
     onChangePlane,
+    onFinishSketch: finishHandler,
   });
 }
 
@@ -339,6 +348,11 @@ function LiveSketchFaceChrome(props: {
     updatedNotice: props.updatedNotice,
     referenceStatus: activeFaceChrome.referenceStatus,
   });
+  const finishHandler = isFeatureEnabled('drawMode')
+    ? () => {
+        finishActiveSketch(props.runtime);
+      }
+    : undefined;
   return createElement(LazySketchFaceChrome, {
     sourceLabel: activeFaceChrome.sourceLabel,
     outlineSegments: activeFaceChrome.outlineSegments,
@@ -353,5 +367,6 @@ function LiveSketchFaceChrome(props: {
       lookAtActiveSketch(props.runtime);
     },
     onChangePlane: props.onChangePlane,
+    onFinishSketch: finishHandler,
   });
 }

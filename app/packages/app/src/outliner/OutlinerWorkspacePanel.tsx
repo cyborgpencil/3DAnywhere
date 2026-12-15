@@ -1,19 +1,7 @@
-import {
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  type PointerEvent as ReactPointerEvent,
-  type ReactElement,
-} from 'react';
-import { removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { isFeatureEnabled, removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
-import {
-  OutlinerPanel,
-  getFoldCreaseZone,
-  type OutlinerRow,
-  type OutlinerSelectModifiers,
-} from '@3da/ui';
+import { OutlinerPanel, type OutlinerRow, type OutlinerSelectModifiers } from '@3da/ui';
 import {
   addComponent,
   buildOutlinerRows,
@@ -38,7 +26,14 @@ import { isEditableConstructNode } from '../construct/constructEditHelpers';
 import { ALL_EDITABLE_FEATURE_KINDS } from '../model/featureEditRegistry';
 import { useModeView } from '../modeView/useModeView';
 import { loadSendSketchFeature } from '../sendSketch/sendSketchLoader';
-import { addNodesHere, buildOutlinerActions, canAddNodesHere } from './outlinerActions';
+import {
+  getDrawLayersUiSnapshot,
+  openDrawLayersPanel,
+  subscribeDrawLayersUi,
+} from '../draw/drawLayersState';
+import { decorateDrawOutlinerRows } from '../draw/drawOutlinerHelpers';
+import { buildOutlinerActions } from './outlinerActions';
+import { addNodesHere, bindOutlinerHeaderDrag, canAddNodesHere } from './outlinerAddHere';
 
 export type OutlinerWorkspacePanelProps = {
   readonly runtime: AppRuntime;
@@ -90,58 +85,6 @@ export type OutlinerWorkspacePanelProps = {
   readonly setOpen: (value: boolean) => void;
 };
 
-function bindHeaderDrag(
-  runtime: AppRuntime,
-  docked: boolean,
-  floatLeft: number,
-  floatTop: number,
-  setDocked: (value: boolean | ((current: boolean) => boolean)) => void,
-  setFloatLeft: (value: number) => void,
-  setFloatTop: (value: number) => void,
-): (event: ReactPointerEvent<HTMLDivElement>) => void {
-  return (event) => {
-    if (event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const canvasSize = runtime.getCanvasSize();
-    const originLeft = docked ? Math.max(16, canvasSize.width - 86 - 276) : floatLeft;
-    const originTop = docked ? 56 : floatTop;
-    const cleanup = (): void => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-    const move = (ev: PointerEvent): void => {
-      setDocked(false);
-      setFloatLeft(Math.max(0, originLeft + ev.clientX - startX));
-      setFloatTop(Math.max(0, originTop + ev.clientY - startY));
-    };
-    const up = (ev: PointerEvent): void => {
-      cleanup();
-      const crease = getFoldCreaseZone(canvasSize);
-      const redockX = crease ? crease.right : canvasSize.width / 2;
-      if (ev.clientX > redockX) {
-        setDocked(true);
-      }
-    };
-    const onKeyDown = (ev: KeyboardEvent): void => {
-      if (ev.key !== 'Escape') return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      cleanup();
-      setDocked(docked);
-      setFloatLeft(floatLeft);
-      setFloatTop(floatTop);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('keydown', onKeyDown, true);
-  };
-}
-
 function useOutlinerImageFeature(): ProjectImagesFeatureModule | null {
   const [imagesMod, setImagesMod] = useState<ProjectImagesFeatureModule | null>(() =>
     getLoadedProjectImagesFeature(),
@@ -192,7 +135,7 @@ function buildWorkspaceOutlinerActions(
     onOpenAddAxis: props.onOpenAddAxis,
     onOpenAddPoint: props.onOpenAddPoint,
     showToast: props.showToast,
-    onHeaderPointerDown: bindHeaderDrag(
+    onHeaderPointerDown: bindOutlinerHeaderDrag(
       props.runtime,
       props.docked,
       props.floatLeft,
@@ -306,6 +249,7 @@ function useOutlinerRows(
   imagesMod: ProjectImagesFeatureModule | null,
   imageEntries: ReturnType<typeof getImageEntriesSnapshot>,
   setRemoveImageId: (id: NodeId | null) => void,
+  activeLayerId: NodeId | null,
 ): readonly OutlinerRow[] {
   const modeView = useModeView(props.runtime);
   const { setRenamingId, setRenameValue } = props;
@@ -326,10 +270,11 @@ function useOutlinerRows(
     [props.doc.nodes],
   );
   const styledRows = useMemo((): readonly OutlinerRow[] => {
-    return baseRows.map((row) =>
+    const decorated = decorateDrawOutlinerRows(props.doc, baseRows, activeLayerId, props.runtime);
+    return decorated.map((row) =>
       styleOutlinerRow(row, props.doc, editableFeatureIds, props.doc.bodyStyles),
     );
-  }, [baseRows, editableFeatureIds, props.doc]);
+  }, [activeLayerId, baseRows, editableFeatureIds, props.doc, props.runtime]);
   return useMemo((): readonly OutlinerRow[] => {
     if (!imagesMod) return styledRows;
     return imagesMod.buildProjectImageOutlinerRows(
@@ -431,6 +376,7 @@ function useAddHereHandlers(
 /** Lazy-loaded Outliner panel wired to document tree rows and actions. */
 export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): ReactElement {
   const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
+  const drawLayersUi = useSyncExternalStore(subscribeDrawLayersUi, getDrawLayersUiSnapshot);
   const sketchSelection = useSyncExternalStore(
     props.runtime.sketchSelection.subscribe,
     props.runtime.sketchSelection.getSnapshot,
@@ -438,10 +384,17 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
   const imagesMod = useOutlinerImageFeature();
   const [removeImageId, setRemoveImageId] = useState<NodeId | null>(null);
   const [newCompParentId, setNewCompParentId] = useState<NodeId | null>(null);
-  const rows = useOutlinerRows(props, imagesMod, imageEntries, setRemoveImageId);
+  const rows = useOutlinerRows(
+    props,
+    imagesMod,
+    imageEntries,
+    setRemoveImageId,
+    drawLayersUi.activeLayerId,
+  );
   const actions = buildWorkspaceOutlinerActions(props, setNewCompParentId);
   const docHasHidden = useMemo(() => hasHiddenNodes(props.doc), [props.doc]);
   const addHere = useAddHereHandlers(props, sketchSelection.entityIds);
+  const drawLayersTrigger = isFeatureEnabled('drawMode') ? openDrawLayersPanel : undefined;
   return (
     <>
       <OutlinerPanel
@@ -470,6 +423,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         onEditConstructNode={props.onEditConstructNode}
         canAddHere={addHere.canAddHere}
         onAddHere={addHere.onAddHere}
+        onOpenDrawLayers={drawLayersTrigger}
         {...actions}
       />
       <OutlinerExtraDialogs

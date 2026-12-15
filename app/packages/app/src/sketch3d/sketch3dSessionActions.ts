@@ -1,5 +1,13 @@
-import type { NodeId, Sketch3DConstraintKind, SketchNode, Vec3Mm } from '@3da/core';
+import {
+  isDrawNodeEffectivelyLocked,
+  isFeatureEnabled,
+  type NodeId,
+  type Sketch3DConstraintKind,
+  type SketchNode,
+  type Vec3Mm,
+} from '@3da/core';
 import type { Sketch3DToolDraft } from '../../../features/sketch-3d/src/index';
+import { notifyLockedSketchEdit } from '../draw/drawLayersState';
 import type { AppRuntime } from '../runtime';
 import type { Sketch3DFeatureModule } from './sketch3dLoader';
 
@@ -37,6 +45,11 @@ export function placePoint3DInSketch(args: {
   readonly snapPointId: NodeId | null;
 }): Sketch3DToolDraft {
   const { runtime, mod, sketch, activeToolId, draft, pos, snapPointId } = args;
+  const doc = runtime.store.getDocument();
+  if (isFeatureEnabled('drawMode') && isDrawNodeEffectivelyLocked(doc, sketch.id)) {
+    notifyLockedSketchEdit();
+    return draft;
+  }
   if (activeToolId === 'sketch.arc') {
     const nextPending = [...draft.pendingPoints, { id: snapPointId ?? undefined, pos }];
     if (nextPending.length < 3) {
@@ -109,6 +122,11 @@ export function applyConstraint3DInSketch(args: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 }): boolean {
   const { runtime, mod, sketch, kind, showToast } = args;
+  const doc = runtime.store.getDocument();
+  if (isFeatureEnabled('drawMode') && isDrawNodeEffectivelyLocked(doc, sketch.id)) {
+    showToast('Layer is locked — unlock to edit', 'warn');
+    return false;
+  }
   const points = Object.values(sketch.entities).filter((e) => e.kind === 'point');
   const lines = Object.values(sketch.entities).filter((e) => e.kind === 'line');
   let pointIds: NodeId[];

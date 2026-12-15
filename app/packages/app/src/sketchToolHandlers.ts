@@ -1,7 +1,14 @@
 import { useCallback } from 'react';
-import { createSketchCommand, findBasePlaneId, setActiveSketchCommand } from '@3da/core';
+import {
+  createSketchCommand,
+  findBasePlaneId,
+  isDrawNodeEffectivelyLocked,
+  isFeatureEnabled,
+  setActiveSketchCommand,
+} from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
 import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
+import { collectComponentAnd2DSketchIds } from './draw/drawSketchQuery';
 import type { AppRuntime } from './runtime';
 import { AUTO_PLANE_DRAW_TOOL_IDS } from './sketch-on-face/useAutoSketchPlane';
 import type { SketchToolHandlers } from './sketchControllerHelpers';
@@ -22,6 +29,15 @@ function commitSketchToolApply(
   setPopupCollapsed: (v: boolean) => void,
   ensureDefaultPlane?: () => void,
 ): void {
+  const preDoc = runtime.store.getDocument();
+  if (
+    isFeatureEnabled('drawMode') &&
+    preDoc.activeSketchId !== null &&
+    isDrawNodeEffectivelyLocked(preDoc, preDoc.activeSketchId)
+  ) {
+    showToast('Layer is locked — unlock to edit', 'warn');
+    return;
+  }
   pad.flushPad();
   const snap = runtime.toolManager.getSnapshot();
   if (snap.preview?.overConstraint) {
@@ -53,11 +69,7 @@ function ensureActiveSketchForSketchTool(runtime: AppRuntime, targetId: string |
   if (!targetId.startsWith('sketch.')) return;
   const doc = runtime.store.getDocument();
   if (doc.activeSketchId !== null) return;
-  const comp = doc.nodes[doc.activeComponentId];
-  const existingId =
-    comp?.kind === 'component'
-      ? [...comp.childIds].reverse().find((id) => doc.nodes[id]?.kind === 'sketch')
-      : undefined;
+  const existingId = [...collectComponentAnd2DSketchIds(doc)].reverse()[0];
   if (existingId) {
     runtime.store.applyTransient(setActiveSketchCommand(existingId));
     return;

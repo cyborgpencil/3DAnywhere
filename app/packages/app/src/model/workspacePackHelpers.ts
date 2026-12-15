@@ -11,6 +11,7 @@ import {
 import type { ModelSelectionRef, ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
 import type { MoveFieldKey } from '@3da/ui';
 export { buildFeatureStatusMap } from './pickFaceTopo';
+import { collectComponentAnd2DSketchIds } from '../draw/drawSketchQuery';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import { summarizeSketchRegions } from '../../../features/svg-outputs/src/index';
 import type { BooleanSession } from '../boolean/useBooleanSession';
@@ -89,9 +90,9 @@ export function collectVisibleExtrudableSketches(
   doc: ProjectDocument,
   checkSketch: (id: NodeId) => boolean,
 ): NodeId[] {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return [];
-  return comp.childIds.filter((id) => isNodeShown(doc, id) && checkSketch(id));
+  return collectComponentAnd2DSketchIds(doc).filter(
+    (id) => isNodeShown(doc, id) && checkSketch(id),
+  );
 }
 
 export function bindExtrudeHandle(

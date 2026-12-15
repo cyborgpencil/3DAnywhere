@@ -41,6 +41,7 @@ import {
   subscribeErrorsUi,
 } from './errors/errorsBus';
 import { AppProjectScreenOverlay } from './projectScreen/AppProjectScreenOverlay';
+import { AppDrawLayersOverlay } from './draw/AppDrawLayersOverlay';
 import { useProjectThumbnailAutosave } from './projectScreen/useProjectThumbnailAutosave';
 import { AppSettingsOverlay } from './settings/AppSettingsOverlay';
 import {
@@ -316,6 +317,14 @@ function renderAppExtraChildren(args: {
         onFlushAutosave={args.flushAutosave}
       >
         <AppProjectScreenOverlay runtime={args.activeRuntime} />
+      </PanelErrorBoundary>
+      <PanelErrorBoundary
+        boundaryId="draw-layers"
+        panelLabel="2D Layers"
+        placement="overlay"
+        onFlushAutosave={args.flushAutosave}
+      >
+        <AppDrawLayersOverlay runtime={args.activeRuntime} />
       </PanelErrorBoundary>
       {args.enableTestHarness ? <LazyTestHarnessBridge runtime={args.activeRuntime} /> : null}
     </>

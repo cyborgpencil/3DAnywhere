@@ -23,7 +23,7 @@ function RowLockOrFolder({
   readonly row: OutlinerRow;
   readonly panel: OutlinerPanelProps;
 }): ReactElement {
-  if (row.role === 'images') {
+  if (row.role === 'images' || row.role === '2d') {
     return (
       <span className="outliner-row__folder-icon" aria-hidden="true">
         <UiIcon name="folder" size={13} />
@@ -153,7 +153,11 @@ function resolveDropZone(
   panel: OutlinerPanelProps,
 ): DropZone | null {
   const isContainer =
-    (row.kind === 'assembly' || row.kind === 'component' || row.kind === 'folder') &&
+    (row.kind === 'assembly' ||
+      row.kind === 'component' ||
+      row.kind === 'folder' ||
+      row.kind === 'draw-layer' ||
+      row.kind === 'svg-document') &&
     row.role !== 'images';
   const canReorder = row.parentId !== null && Boolean(panel.onReorder);
   if (!canReorder && !(isContainer && panel.onReparent)) return null;

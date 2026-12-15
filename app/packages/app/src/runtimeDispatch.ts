@@ -1,5 +1,7 @@
 import {
   applyViewGestureToCamera,
+  isDrawNodeEffectivelyLocked,
+  isFeatureEnabled,
   type AppActionId,
   type DocumentStore,
   type NormalizedIntent,
@@ -12,6 +14,7 @@ import {
 import type { IdleNodeController } from '../../features/close-gap/src/index';
 import { panCameraInViewPlane, zoomCameraAtCursor } from '../../features/view-cube/src/index';
 import { cancelCameraAnimation } from './cameraAnimation';
+import { notifyLockedSketchEdit } from './draw/drawLayersState';
 import type { CanvasSize, HarnessCounts } from './runtime';
 import { CANVAS_PX_PER_MM } from './sketchProjection';
 import type { SketchSelection } from './sketchSelection';
@@ -93,8 +96,24 @@ function applyViewIntent(
   store.setCamera(applyViewGestureToCamera(cam, event), { batch: true });
 }
 
+function isLockedActiveSketchBlock(store: DocumentStore, event: ToolEvent): boolean {
+  if (!isFeatureEnabled('drawMode')) return false;
+  if (
+    event.kind !== 'tap' &&
+    event.kind !== 'doubleTap' &&
+    event.kind !== 'dragStart' &&
+    event.kind !== 'dragMove' &&
+    event.kind !== 'dragEnd'
+  ) {
+    return false;
+  }
+  const doc = store.getDocument();
+  return doc.activeSketchId !== null && isDrawNodeEffectivelyLocked(doc, doc.activeSketchId);
+}
+
 function dispatchToolEvent(
   deps: {
+    readonly store: DocumentStore;
     readonly toolManager: ToolManager;
     readonly idleNodeController: IdleNodeController;
     readonly sketchSelection: SketchSelection;
@@ -108,6 +127,12 @@ function dispatchToolEvent(
   },
   event: ToolEvent,
 ): boolean {
+  if (isLockedActiveSketchBlock(deps.store, event)) {
+    if (event.kind === 'tap' || event.kind === 'dragStart') {
+      notifyLockedSketchEdit();
+    }
+    return true;
+  }
   if (event.kind === 'tap' && deps.getTapInterceptor()?.(event)) {
     deps.tracker.recordToolEvent(undefined);
     return true;

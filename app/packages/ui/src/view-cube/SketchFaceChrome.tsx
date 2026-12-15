@@ -31,6 +31,7 @@ export type SketchFaceChromeProps = {
   readonly onCreate3DSketch?: (() => void) | undefined;
   readonly onLookAtPlane: () => void;
   readonly onChangePlane?: (() => void) | undefined;
+  readonly onFinishSketch?: (() => void) | undefined;
 };
 
 function renderAutoPlaneBar(props: SketchFaceChromeProps): ReactElement {
@@ -112,6 +113,18 @@ function renderSketchPlaneBar(props: SketchFaceChromeProps): ReactElement {
           Change…
         </button>
       </span>
+      {props.onFinishSketch ? (
+        <span className="btn-tip-slot" data-tooltip="Finish sketch & send to 2D folder">
+          <button
+            type="button"
+            className="sketch-plane-strip__btn"
+            data-testid="sketch-finish-btn"
+            onClick={props.onFinishSketch}
+          >
+            Finish
+          </button>
+        </span>
+      ) : null}
     </div>
   );
 }

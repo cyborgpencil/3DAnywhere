@@ -10,6 +10,7 @@ import type { BoundingBoxMm, RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef } from '@3da/render';
 import { detectSketchProfiles } from '@3da/sketch';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
+import { collectComponentAnd2DSketchIds } from '../draw/drawSketchQuery';
 import {
   collectHistoryTaggedFaces,
   formatFaceRoleLabel,
@@ -384,10 +385,8 @@ export type SplitBodyPickResult =
 
 /** Closed sketches in the active component eligible to split a body. */
 export function listSplittableSketches(doc: ProjectDocument): SplitBodyOption[] {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return [];
   const out: SplitBodyOption[] = [];
-  for (const id of comp.childIds) {
+  for (const id of collectComponentAnd2DSketchIds(doc)) {
     const node = doc.nodes[id];
     if (node?.kind === 'sketch' && detectSketchProfiles(node).profiles.length > 0) {
       out.push({ id: node.id, name: node.name });
