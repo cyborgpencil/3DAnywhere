@@ -8,7 +8,7 @@ python design/mockup-kit/render_v2.py --size 1280x720 --scale 1 design/settings/
 python design/mockup-kit/render_v2.py --size 752x835 --scale 3 design/settings/mockups/set-04-inner-screen.html design/settings/mockups/set-06-save-as-inner.html
 ```
 
-Covers the right-rail `Settings` menu (`SettingsMenu.tsx` with `Save` and `Save As…` overwrite, and `Snapshots` removed from Settings while kept on `Files`), `SaveAsProjectDialog` + overwrite confirmation, local storage status & diagnostics log export, the `About` version & licence dialog, and the PWA `Update available` prompt (`registerType: 'prompt'`). Rules and RESOLVED guesses (`ST1` to `ST7`): `design/DESIGN.md` §14 and §15.
+Covers the `Settings` menu (`SettingsMenu.tsx`, triggered from the far-right `Settings` gear in the bottom rail next to `Files`, with `Save` and `Save As…` overwrite, and `Snapshots` removed from Settings while kept on `Files`), `SaveAsProjectDialog` + overwrite confirmation, local storage status & diagnostics log export, the `About` version & licence dialog, and the PWA `Update available` prompt (`registerType: 'prompt'`). Rules and RESOLVED guesses (`ST1` to `ST7`): `design/DESIGN.md` §14 and §15.
 
 ## Frames
 

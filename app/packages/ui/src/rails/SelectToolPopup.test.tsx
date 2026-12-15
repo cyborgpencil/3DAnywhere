@@ -57,7 +57,6 @@ describe('RightRail SelectToolPopup (B3)', () => {
         snapEnabled
         snapMenuOpen={false}
         showMenuOpen={false}
-        settingsMenuOpen={false}
         canUndo={false}
         canRedo={false}
         selectToolKind="lasso"
@@ -68,7 +67,6 @@ describe('RightRail SelectToolPopup (B3)', () => {
         onToggleShowMenu={vi.fn()}
         onUndo={vi.fn()}
         onRedo={vi.fn()}
-        onToggleSettingsMenu={vi.fn()}
         onChangeSelectToolKind={onChangeKind}
         onChangeSelectModifierOp={onChangeOp}
       />,

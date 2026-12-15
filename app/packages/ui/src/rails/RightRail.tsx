@@ -16,7 +16,6 @@ export type RightRailProps = {
   readonly snapEnabled: boolean;
   readonly snapMenuOpen: boolean;
   readonly showMenuOpen: boolean;
-  readonly settingsMenuOpen: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly nextUndoLabel?: string | null | undefined;
@@ -27,7 +26,6 @@ export type RightRailProps = {
   readonly onToggleShowMenu: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
-  readonly onToggleSettingsMenu: () => void;
   readonly onMeasure?: (() => void) | undefined;
   readonly measureActive?: boolean | undefined;
   readonly measureTooltip?: string | undefined;
@@ -471,17 +469,6 @@ function RightRailBottomGroup(
         onClick={props.onRedo}
         onButtonHint={props.onButtonHint}
       />
-      <div className="rail-sep" />
-      <RailButton
-        testId="rail-settings"
-        icon="settings"
-        label="Settings"
-        tooltip="Settings"
-        active={props.settingsMenuOpen}
-        ariaExpanded={props.settingsMenuOpen}
-        onClick={props.onToggleSettingsMenu}
-        onButtonHint={props.onButtonHint}
-      />
     </>
   );
 }
@@ -490,7 +477,7 @@ function RightRailBottomGroup(
 export function RightRail(props: RightRailProps): ReactElement {
   const snapButtonRef = useSnapButtonAnchor(props.snapMenuOpen);
   return (
-    <nav className="rail rail--right" aria-label="Edit, view, and settings">
+    <nav className="rail rail--right" aria-label="Edit and view tools">
       <RightRailTopGroup {...props} />
       <div className="rail-sep" />
       <RightRailBottomGroup {...props} snapButtonRef={snapButtonRef} />

@@ -195,7 +195,6 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         snapEnabled={props.snapSettings.enabled}
         snapMenuOpen={props.openMenu === 'snap'}
         showMenuOpen={props.openMenu === 'show'}
-        settingsMenuOpen={props.openMenu === 'settings'}
         canUndo={props.canUndo}
         canRedo={props.canRedo}
         nextUndoLabel={props.nextUndoLabel}
@@ -206,7 +205,6 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         onToggleShowMenu={props.onToggleShowMenu}
         onUndo={props.onUndo}
         onRedo={props.onRedo}
-        onToggleSettingsMenu={props.onToggleSettingsMenu}
         {...rightRailExtraProps(props)}
         selectToolKind={props.selectToolKind}
         selectModifierOp={props.selectModifierOp}
@@ -238,10 +236,12 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         projectName={props.projectName}
         newSketchOpen={props.openMenu === 'new-sketch'}
         filesMenuOpen={props.openMenu === 'files'}
+        settingsMenuOpen={props.openMenu === 'settings'}
         timeline={props.bottomTimeline}
         onSelectTab={props.onSelectBottomTab}
         onAddSketch={props.onAddSketch}
         onToggleFilesMenu={props.onToggleFilesMenu}
+        onToggleSettingsMenu={props.onToggleSettingsMenu}
         onButtonHint={props.onButtonHint}
         cursorReadout={props.cursorReadout}
       />

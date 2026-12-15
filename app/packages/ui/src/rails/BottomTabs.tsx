@@ -21,10 +21,12 @@ export type BottomTabsProps = {
   readonly projectName: string;
   readonly newSketchOpen: boolean;
   readonly filesMenuOpen: boolean;
+  readonly settingsMenuOpen?: boolean | undefined;
   readonly timeline?: BottomTimelineData | undefined;
   readonly onSelectTab: (tab: BottomTabItem) => void;
   readonly onAddSketch: () => void;
   readonly onToggleFilesMenu: () => void;
+  readonly onToggleSettingsMenu?: (() => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
   readonly cursorReadout?: string | null | undefined;
 };
@@ -175,6 +177,35 @@ function StickyFilesButton(props: {
   );
 }
 
+function StickySettingsButton(props: {
+  readonly settingsMenuOpen: boolean;
+  readonly onToggleSettingsMenu: () => void;
+  readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className={`bottom-tabs__tab bottom-tabs__settings${props.settingsMenuOpen ? ' bottom-tabs__tab--sel' : ''}`}
+      aria-label="Settings"
+      aria-expanded={props.settingsMenuOpen}
+      data-tooltip="Settings"
+      onClick={() => {
+        props.onButtonHint?.(null);
+        props.onToggleSettingsMenu();
+      }}
+      onPointerEnter={() => {
+        props.onButtonHint?.('Settings');
+      }}
+      onPointerLeave={() => {
+        props.onButtonHint?.(null);
+      }}
+      data-testid="rail-settings"
+    >
+      <UiIcon name="settings" size={16} />
+    </button>
+  );
+}
+
 function BottomTimelineLeftPill(props: {
   readonly timeline: BottomTimelineData | undefined;
   readonly entries: readonly BottomTimelineEntry[];
@@ -260,7 +291,11 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
   const bodyCount = timeline?.bodyCount ?? 0;
 
   return (
-    <nav className="bottom-tabs" data-testid="bottom-tabs" aria-label="Feature timeline and files">
+    <nav
+      className="bottom-tabs"
+      data-testid="bottom-tabs"
+      aria-label="Feature timeline, files, and settings"
+    >
       <BottomTimelineLeftPill
         timeline={timeline}
         entries={entries}
@@ -305,6 +340,13 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
           onToggleFilesMenu={props.onToggleFilesMenu}
           onButtonHint={props.onButtonHint}
         />
+        {props.onToggleSettingsMenu ? (
+          <StickySettingsButton
+            settingsMenuOpen={Boolean(props.settingsMenuOpen)}
+            onToggleSettingsMenu={props.onToggleSettingsMenu}
+            onButtonHint={props.onButtonHint}
+          />
+        ) : null}
       </div>
     </nav>
   );

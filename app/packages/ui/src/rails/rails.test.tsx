@@ -59,7 +59,6 @@ const baseRightProps: RightRailProps = {
   snapEnabled: true,
   snapMenuOpen: false,
   showMenuOpen: false,
-  settingsMenuOpen: false,
   canUndo: true,
   canRedo: false,
   onSelectIdle: noop,
@@ -68,7 +67,6 @@ const baseRightProps: RightRailProps = {
   onToggleShowMenu: noop,
   onUndo: noop,
   onRedo: noop,
-  onToggleSettingsMenu: noop,
   onMove: noop,
   canMove: true,
   onMeasure: noop,
@@ -266,7 +264,6 @@ const GLOBAL_RIGHT_RAIL_IDS = [
   'rail-show',
   'rail-undo',
   'rail-redo',
-  'rail-settings',
 ] as const;
 
 function railButtonIds(el: Element): string[] {
@@ -310,6 +307,7 @@ describe('RightRail stays mounted in every mode', () => {
     const sketch = mount(
       <RightRail {...baseRightProps} uiMode="sketch" onSpline={noop} onArray={noop} />,
     );
+    expect(queryByTestId(sketch, 'rail-settings')).toBeNull();
     expect((queryByTestId(sketch, 'rail-spline') as HTMLButtonElement).disabled).toBe(false);
     expect((queryByTestId(sketch, 'rail-array') as HTMLButtonElement).disabled).toBe(false);
     expect((queryByTestId(sketch, 'rail-align') as HTMLButtonElement).disabled).toBe(true);

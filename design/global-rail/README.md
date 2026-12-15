@@ -25,7 +25,7 @@ PNGs are git-ignored.
 
 ## Guesses logged as open questions (`design/DESIGN.md` §15)
 
-- **Rail order.** The order stays as it is today: Select, Spline, Move, Rotate, Scale, Array, Align, Measure, Snap, Show, mm/in, Undo, Redo, Settings.
+- **Rail order.** The order stays consistent across all modes: Select, Spline, Move, Rotate, Scale, Array, Align, Measure, Snap, Show, mm/in, Undo, Redo (`Settings` moved to the far right end of the bottom rail next to `Files`).
 - **Stable slots.** Disabled tools keep their position so the rail does not jump between modes.
 
 Each tool keeps its existing behaviour. This change is mounting and visibility only. The rail stays on the right edge, in the right half of the inner screen, clear of the fold.

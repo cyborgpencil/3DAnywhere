@@ -16,7 +16,6 @@ const GLOBAL_RIGHT_RAIL_IDS = [
   'rail-units-toggle',
   'rail-undo',
   'rail-redo',
-  'rail-settings',
 ] as const;
 
 const MODE_IDS = ['sketch', 'part', 'materials', 'mesh', 'svg', 'scan', 'cam', 'motion'] as const;
@@ -47,6 +46,7 @@ async function expectGlobalRail(page: Page, mode: string): Promise<void> {
   const rail = page.locator('nav.rail--right');
   await expect(rail, mode).toBeVisible();
   expect(await railIds(page), mode).toEqual([...GLOBAL_RIGHT_RAIL_IDS]);
+  await expect(page.getByTestId('bottom-tabs').getByTestId('rail-settings'), mode).toBeVisible();
 }
 
 async function selectMode(page: Page, testInfo: TestInfo, mode: string): Promise<void> {
@@ -115,6 +115,14 @@ test.describe('global right rail', () => {
         expect(box.width, id).toBeGreaterThanOrEqual(44);
         expect(box.x, id).toBeGreaterThanOrEqual(384);
       }
+      const settingsBox = await page
+        .getByTestId('bottom-tabs')
+        .getByTestId('rail-settings')
+        .boundingBox();
+      if (!settingsBox) throw new Error('Missing box for bottom-rail rail-settings');
+      expect(settingsBox.height, 'rail-settings').toBeGreaterThanOrEqual(44);
+      expect(settingsBox.width, 'rail-settings').toBeGreaterThanOrEqual(44);
+      expect(settingsBox.x, 'rail-settings').toBeGreaterThanOrEqual(384);
     }
   });
 });

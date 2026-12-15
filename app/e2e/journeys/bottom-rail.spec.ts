@@ -79,18 +79,50 @@ test.describe('Bottom Rail Option A Hybrid Feature Timeline', () => {
     }));
     expect(navOverflow.scrollWidth).toBeLessThanOrEqual(navOverflow.clientWidth + 1);
 
-    // 2. Sticky Files button stays inside the 1280x720 viewport and opens Files menu cleanly.
+    // 2. Sticky Files + far-right Settings buttons stay inside the 1280x720 (and 1024x640) viewport,
+    // Settings is absent from the right rail, and both menus open cleanly without bottom-rail overflow.
+    await expect(page.locator('nav.rail--right [data-testid="rail-settings"]')).toHaveCount(0);
     const filesBtn = page.getByTestId('bottom-files');
+    const settingsBtn = page.getByTestId('bottom-timeline-right').getByTestId('rail-settings');
+    await expect(settingsBtn).toBeVisible();
+    const rightEndTestId = await page
+      .getByTestId('bottom-timeline-right')
+      .locator('button')
+      .evaluateAll((els) => els.at(-1)?.getAttribute('data-testid') ?? '');
+    expect(rightEndTestId).toBe('rail-settings');
+
     const filesBox = await filesBtn.boundingBox();
+    const settingsBox = await settingsBtn.boundingBox();
     expect(filesBox).not.toBeNull();
-    if (filesBox) {
+    expect(settingsBox).not.toBeNull();
+    if (filesBox && settingsBox) {
       expect(filesBox.x).toBeGreaterThanOrEqual(0);
-      expect(filesBox.x + filesBox.width).toBeLessThanOrEqual(1280);
+      expect(settingsBox.x).toBeGreaterThanOrEqual(filesBox.x + filesBox.width);
+      expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(1280);
     }
+
     await filesBtn.click();
     await expect(page.getByTestId('files-menu')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('files-menu')).toHaveCount(0);
+
+    await settingsBtn.click();
+    await expect(page.getByTestId('settings-menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-menu')).toHaveCount(0);
+
+    await page.setViewportSize({ width: 1024, height: 640 });
+    const minOverflow = await page.getByTestId('bottom-tabs').evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(minOverflow.scrollWidth).toBeLessThanOrEqual(minOverflow.clientWidth + 1);
+    const minSettingsBox = await settingsBtn.boundingBox();
+    expect(minSettingsBox).not.toBeNull();
+    if (minSettingsBox) {
+      expect(minSettingsBox.x + minSettingsBox.width).toBeLessThanOrEqual(1024);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     // 3. Contextual action defaults to Animate Box for Rugged Storage Box.
     await expect(page.getByTestId('bottom-ctx-action-0')).toContainText('Animate Box');
@@ -160,14 +192,27 @@ test.describe('Bottom Rail Option A Hybrid Feature Timeline', () => {
       expect(rightBox.x + rightBox.width).toBeLessThanOrEqual(752);
     }
 
+    await expect(page.locator('nav.rail--right [data-testid="rail-settings"]')).toHaveCount(0);
     const filesBox = await page.getByTestId('bottom-files').boundingBox();
+    const settingsBtn = page.getByTestId('bottom-timeline-right').getByTestId('rail-settings');
+    const settingsBox = await settingsBtn.boundingBox();
     expect(filesBox).not.toBeNull();
-    if (filesBox) {
+    expect(settingsBox).not.toBeNull();
+    if (filesBox && settingsBox) {
       expect(filesBox.x).toBeGreaterThanOrEqual(384);
       expect(filesBox.x + filesBox.width).toBeLessThanOrEqual(752);
       expect(filesBox.width).toBeGreaterThanOrEqual(44);
       expect(filesBox.height).toBeGreaterThanOrEqual(44);
+      expect(settingsBox.x).toBeGreaterThanOrEqual(filesBox.x + filesBox.width);
+      expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(752);
+      expect(settingsBox.width).toBeGreaterThanOrEqual(44);
+      expect(settingsBox.height).toBeGreaterThanOrEqual(44);
     }
+    const rightOverflow = await rightPill.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(rightOverflow.scrollWidth).toBeLessThanOrEqual(rightOverflow.clientWidth + 1);
 
     const buttonRects = await page
       .getByTestId('bottom-tabs')
@@ -191,6 +236,10 @@ test.describe('Bottom Rail Option A Hybrid Feature Timeline', () => {
     }
 
     await saveShot(page, 'live-option-a-inner-screen.png');
+    await settingsBtn.tap();
+    await expect(page.getByTestId('settings-menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-menu')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

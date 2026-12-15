@@ -46,6 +46,7 @@ describe('BottomTabs Option A hybrid timeline', () => {
     const onCtx = vi.fn();
     const onAddSketch = vi.fn();
     const onToggleFilesMenu = vi.fn();
+    const onToggleSettingsMenu = vi.fn();
     const boxIds = Array.from({ length: 34 }, (_, i) => `box-${String(i + 1)}`);
     const timeline: BottomTimelineData = {
       features: [
@@ -107,6 +108,8 @@ describe('BottomTabs Option A hybrid timeline', () => {
         onSelectTab={vi.fn()}
         onAddSketch={onAddSketch}
         onToggleFilesMenu={onToggleFilesMenu}
+        settingsMenuOpen={false}
+        onToggleSettingsMenu={onToggleSettingsMenu}
       />,
     );
 
@@ -143,13 +146,17 @@ describe('BottomTabs Option A hybrid timeline', () => {
     });
     expect(onSetRollback).toHaveBeenCalledTimes(3);
 
+    const rightRail = queryByTestId(el, 'bottom-timeline-right');
+    expect(rightRail?.lastElementChild?.getAttribute('data-testid')).toBe('rail-settings');
     act(() => {
       (queryByTestId(el, 'bottom-ctx-action-0') as HTMLButtonElement).click();
       (queryByTestId(el, 'bottom-tab-add') as HTMLButtonElement).click();
       (queryByTestId(el, 'bottom-files') as HTMLButtonElement).click();
+      (queryByTestId(el, 'rail-settings') as HTMLButtonElement).click();
     });
     expect(onCtx).toHaveBeenCalledTimes(1);
     expect(onAddSketch).toHaveBeenCalledTimes(1);
     expect(onToggleFilesMenu).toHaveBeenCalledTimes(1);
+    expect(onToggleSettingsMenu).toHaveBeenCalledTimes(1);
   });
 });

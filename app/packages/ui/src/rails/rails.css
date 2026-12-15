@@ -832,6 +832,22 @@
   color: var(--color-text);
 }
 
+.bottom-tabs__settings {
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+  justify-content: center;
+  background: var(--color-panel-2);
+  border: 1px solid var(--color-line);
+  color: var(--color-text);
+  flex-shrink: 0;
+}
+
+.bottom-tabs__settings:hover,
+.bottom-tabs__files:hover {
+  border-color: var(--color-accent);
+}
+
 .bottom-tabs__project {
   color: var(--color-text-muted);
   font-weight: 500;
@@ -1112,6 +1128,12 @@
     padding: 0 calc(10px * var(--shell-scale, 1));
     border-radius: calc(9px * var(--shell-scale, 1));
   }
+  .bottom-tabs__settings {
+    width: calc(30px * var(--shell-scale, 1));
+    min-width: calc(30px * var(--shell-scale, 1));
+    height: calc(30px * var(--shell-scale, 1));
+    padding: 0;
+  }
   .bottom-timeline__step,
   .bottom-timeline__chip,
   .bottom-timeline__ctx {
@@ -1247,11 +1269,18 @@
 
   .bottom-tabs__files {
     flex-shrink: 0;
-    max-width: 136px;
+    max-width: 112px;
+  }
+
+  .bottom-tabs__settings {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
   }
 
   .bottom-tabs__project {
-    max-width: 56px;
+    max-width: 44px;
   }
 }
 
@@ -1340,6 +1369,13 @@
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
+  }
+
+  .bottom-tabs__settings {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
   }
 
   .bottom-timeline__more {
