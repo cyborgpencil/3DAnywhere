@@ -1,7 +1,7 @@
 # 3D Anywhere architecture review and fix plan (2026-12-14)
 
 Reviewed commit: `c56692f` on main (2026-12-14, "harden C36 solver worker and enable solverWorker by default").
-Status update: `P1-A` (`frameScheduler`), `P1-B` (`adaptiveDpr`), `P1-C` (`bvhWorker`), `P1-D` (`crashContainment`), `P1-E` (start-up bundle trim, **`457,819 B`** initial-load gzip JS + `bundle-report.ts` CI treemap), `P1-F` (`memoryFlagGuards`), and `P2-B` (GPU context loss handling, repeat-loss `1x`/AA-off fallback, hidden-view WebGL release) are built (2026-12-14).
+Status update: `P1-A` (`frameScheduler`), `P1-B` (`adaptiveDpr`), `P1-C` (`bvhWorker`), `P1-D` (`crashContainment`), `P1-E` (start-up bundle trim, **`457,819 B`** initial-load gzip JS + `bundle-report.ts` CI treemap), `P1-F` (`memoryFlagGuards`), `P2-B` (GPU context loss handling, repeat-loss `1x`/AA-off fallback, hidden-view WebGL release), and `P2-D` (deterministic desktop + inner-screen viewport visual snapshot tests, report-only CI) are built (2026-12-14).
 Method: read-only shallow clone, code reading with grep and file reads, local production build (`vite build`, 11 s including `npm ci`), budget script, source-map breakdown of the entry chunk, and the recorded perf numbers in [`docs/reference/perf/README.md`](../perf/README.md).
 
 ## 1. Executive summary
@@ -176,15 +176,15 @@ Source links:
 
 ### Phase 2: hardening
 
-| Chunk                         | Scope                                                                                          | Areas                | Mockup                                    | Success check                                            |
-| ----------------------------- | ---------------------------------------------------------------------------------------------- | -------------------- | ----------------------------------------- | -------------------------------------------------------- |
-| P2-A Kernel supervisor        | respawn OCCT worker on crash/timeout, replay doc, heap watermark + recycle                     | kernel, app          | **Yes** (small "Engine restarted" notice) | killed worker recovers with no lost work                 |
-| P2-B GPU loss handling        | `webglcontextlost` notice with retry, lower quality fallback, release context when view hidden | render, app shell    | **Yes**                                   | forced context loss recovers                             |
-| P2-C Geometry prep in workers | normals, B-rep edges, seam split in kernel output, transferred                                 | kernel, render       | No                                        | rebuild CPU <=100 ms at 100k                             |
-| P2-D Viewport visual tests    | fixture snapshots desktop + inner screen, report-only                                          | e2e, CI              | No                                        | stable diffs across 3 runs                               |
-| P2-E Flag retirement          | remove flags on >=2 weeks, delete dead branches, add expiry dates                              | core flags + callers | No                                        | flag count <=8                                           |
-| P2-F Engine and storage       | lean vs stock OCCT parity, ship one; 80 % storage warning                                      | kernel, vite, io, ui | **Yes** (warning)                         | precache down by the unused build; warning shows at 80 % |
-| P2-G Canvas accessibility     | canvas role/label, aria-live results, Outliner keyboard path                                   | render, ui           | No                                        | screen reader announces mode and selection               |
+| Chunk                         | Scope                                                                                          | Areas                | Mockup                                    | Success check                                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- | -------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| P2-A Kernel supervisor        | respawn OCCT worker on crash/timeout, replay doc, heap watermark + recycle                     | kernel, app          | **Yes** (small "Engine restarted" notice) | killed worker recovers with no lost work                                                                   |
+| P2-B GPU loss handling        | `webglcontextlost` notice with retry, lower quality fallback, release context when view hidden | render, app shell    | **Yes**                                   | forced context loss recovers                                                                               |
+| P2-C Geometry prep in workers | normals, B-rep edges, seam split in kernel output, transferred                                 | kernel, render       | No                                        | rebuild CPU <=100 ms at 100k                                                                               |
+| P2-D Viewport visual tests    | fixture snapshots desktop + inner screen, report-only                                          | e2e, CI              | No                                        | **Built 2026-12-14:** 6 deterministic `antialias=0`/1x-DPR snapshots, `diffPx=0` across 3 consecutive runs |
+| P2-E Flag retirement          | remove flags on >=2 weeks, delete dead branches, add expiry dates                              | core flags + callers | No                                        | flag count <=8                                                                                             |
+| P2-F Engine and storage       | lean vs stock OCCT parity, ship one; 80 % storage warning                                      | kernel, vite, io, ui | **Yes** (warning)                         | precache down by the unused build; warning shows at 80 %                                                   |
+| P2-G Canvas accessibility     | canvas role/label, aria-live results, Outliner keyboard path                                   | render, ui           | No                                        | screen reader announces mode and selection                                                                 |
 
 ### Phase 3: structural (REWRITE SCOPE, needs the owner's OK)
 

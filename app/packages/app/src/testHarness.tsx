@@ -3,6 +3,7 @@ import {
   getFeatureFlagSnapshot,
   isFeatureEnabled,
   setDisplayUnitCommand,
+  type CameraState,
   type DisplayUnit,
   type HistorySnapshot,
   type LeaveToolForce,
@@ -15,7 +16,11 @@ import { toWorldSolids } from './model/partSketchInput';
 import { loadRefSnapFeature } from './snap/refSnapLoader';
 import { getRefSnapMatch } from './snap/refSnapStore';
 import { getLoadedWorldView, loadWorldView } from './world/worldViewLoader';
-import { isCameraAnimating, subscribeCameraAnimation } from './cameraAnimation';
+import {
+  cancelCameraAnimation,
+  isCameraAnimating,
+  subscribeCameraAnimation,
+} from './cameraAnimation';
 import {
   getCrashDiagnosticsState,
   resetCrashDiagnosticsStateForTest,
@@ -96,6 +101,7 @@ export type TestHarnessCommand =
   | { readonly type: 'cancelTool' }
   | { readonly type: 'undo' }
   | { readonly type: 'redo' }
+  | { readonly type: 'setCamera'; readonly camera: CameraState }
   | { readonly type: 'setDisplayUnit'; readonly unit: DisplayUnit; readonly precision?: number }
   | { readonly type: 'saveAcknowledged' }
   | { readonly type: 'flushSnapshot'; readonly reason?: SnapshotReason }
@@ -151,6 +157,13 @@ function executeCommand(
       break;
     case 'redo':
       runtime.toolManager.stepForward();
+      break;
+    case 'setCamera':
+      cancelCameraAnimation();
+      runtime.clearSnapTempGrid();
+      runtime.setLockedFace(null);
+      runtime.store.setCamera(cmd.camera);
+      runtime.store.flushCameraNotifications();
       break;
     case 'setDisplayUnit':
       runtime.store.dispatch(setDisplayUnitCommand(cmd.unit, cmd.precision));

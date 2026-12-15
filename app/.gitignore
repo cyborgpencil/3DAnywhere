@@ -26,3 +26,4 @@ Thumbs.db
 *.log
 perf-results/
 frame-check-results/
+visual-results/

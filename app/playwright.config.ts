@@ -17,7 +17,7 @@ const liveBaseUrl = liveUrl
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
-  testIgnore: '**/perf/**', // the perf harness has its own config (playwright.perf.config.ts)
+  testIgnore: ['**/perf/**', '**/visual/**'], // perf and viewport visual harnesses have their own configs
   snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

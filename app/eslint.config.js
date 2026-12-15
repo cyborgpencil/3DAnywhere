@@ -66,6 +66,7 @@ export default defineConfig([
     'coverage',
     'playwright-report',
     'test-results',
+    'visual-results',
     'node_modules',
     '**/*.wasm',
     'tools/fixtures/**',

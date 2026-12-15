@@ -62,6 +62,16 @@ export function isDocumentHidden(): boolean {
   return isFeatureEnabled('adaptiveDpr') && typeof document !== 'undefined' && document.hidden;
 }
 
+function isAntialiasDisabledByUrl(): boolean {
+  try {
+    if (typeof window === 'undefined' || typeof window.location.search !== 'string') return false;
+    const raw = new URLSearchParams(window.location.search).get('antialias');
+    return raw === '0' || raw === 'false';
+  } catch {
+    return false;
+  }
+}
+
 export function renderWorldStore(store: WorldRendererStore): void {
   if (store.contextLost) return;
   store.renderer.render(store.scene, store.camera);
@@ -203,19 +213,13 @@ function attachCanvasContextListeners(args: {
   };
 }
 
-export function mountWorldCanvas(args: {
-  readonly canvas: WorldCanvasElement;
-  readonly initialCamera: CameraState;
-  readonly storeRef: RefObject<WorldRendererStore | null>;
-  readonly gpuController: GpuContextController;
-  readonly isVisibleRef: RefObject<boolean>;
-  readonly requestRemount: () => void;
-}): (() => void) | undefined {
-  const { canvas, initialCamera, storeRef, gpuController, isVisibleRef, requestRemount } = args;
-  const qualityProfile = gpuQualityProfile(gpuController.getSnapshot().qualityMode);
-  let renderer: WebGLRenderer;
+function createRendererForCanvas(
+  canvas: WorldCanvasElement,
+  qualityProfile: ReturnType<typeof gpuQualityProfile>,
+  gpuController: GpuContextController,
+): WebGLRenderer | undefined {
   try {
-    renderer = new WebGLRenderer({
+    return new WebGLRenderer({
       canvas,
       antialias: qualityProfile.antialias,
       alpha: false,
@@ -225,6 +229,23 @@ export function mountWorldCanvas(args: {
     gpuController.recordContextLost('Could not create WebGL context');
     return undefined;
   }
+}
+
+export function mountWorldCanvas(args: {
+  readonly canvas: WorldCanvasElement;
+  readonly initialCamera: CameraState;
+  readonly storeRef: RefObject<WorldRendererStore | null>;
+  readonly gpuController: GpuContextController;
+  readonly isVisibleRef: RefObject<boolean>;
+  readonly requestRemount: () => void;
+}): (() => void) | undefined {
+  const { canvas, initialCamera, storeRef, gpuController, isVisibleRef, requestRemount } = args;
+  const baseProfile = gpuQualityProfile(gpuController.getSnapshot().qualityMode);
+  const qualityProfile = isAntialiasDisabledByUrl()
+    ? { ...baseProfile, antialias: false }
+    : baseProfile;
+  const renderer = createRendererForCanvas(canvas, qualityProfile, gpuController);
+  if (!renderer) return undefined;
   configureWorldRenderer(renderer, readWindowDpr(), qualityProfile.maxPixelRatio);
   refreshWorldLookTextures();
   const scene = new Scene();

@@ -171,6 +171,7 @@ export type HarnessClient = {
   readonly cancelTool: () => Promise<void>;
   readonly undo: () => Promise<void>;
   readonly redo: () => Promise<void>;
+  readonly setCamera: (camera: CameraState) => Promise<void>;
   readonly setDisplayUnit: (unit: DisplayUnit, precision?: number) => Promise<void>;
   readonly waitForSolverReady: () => Promise<void>;
   readonly saveAcknowledged: () => Promise<void>;
@@ -287,6 +288,7 @@ export function createHarnessClient(page: Page): HarnessClient {
     cancelTool: () => sendCommand({ type: 'cancelTool' }),
     undo: () => sendCommand({ type: 'undo' }),
     redo: () => sendCommand({ type: 'redo' }),
+    setCamera: (camera) => sendCommand({ type: 'setCamera', camera }),
     setDisplayUnit: (unit, precision) =>
       sendCommand({
         type: 'setDisplayUnit',
