@@ -5,8 +5,14 @@ import {
   SAE_BOLT_SIZES,
   SAE_STD_LENGTHS_IN,
 } from './boltTables';
+import {
+  makeCustomDetailFields,
+  makePowerThreadFields,
+  makeThreadLeadFields,
+} from './threadProfileFields';
+import { EXTENDED_METRIC_BOLT_SIZES, EXTENDED_SAE_BOLT_SIZES } from './threadProfiles';
 
-export function makeStandardFields(section: string): readonly ParamFieldSpec[] {
+function makeSystemSizeFields(section: string): readonly ParamFieldSpec[] {
   return [
     {
       key: 'system',
@@ -17,6 +23,9 @@ export function makeStandardFields(section: string): readonly ParamFieldSpec[] {
       options: [
         { value: 'metric', label: 'Metric (ISO)' },
         { value: 'sae', label: 'SAE (Inch / ASME)' },
+        { value: 'tr', label: 'Trapezoidal (Tr 30°)', featureFlag: 'paramThreadsPlus' },
+        { value: 'acme', label: 'ACME (29°)', featureFlag: 'paramThreadsPlus' },
+        { value: 'custom', label: 'Custom Helical', featureFlag: 'paramThreadsPlus' },
       ],
     },
     {
@@ -25,10 +34,17 @@ export function makeStandardFields(section: string): readonly ParamFieldSpec[] {
       kind: 'choice',
       section,
       defaultValue: 'M6',
-      options: METRIC_BOLT_SIZES.map((row) => ({
-        value: row.size,
-        label: `${row.size} (Ø ${String(row.dMm)} mm)`,
-      })),
+      options: [
+        ...METRIC_BOLT_SIZES.map((row) => ({
+          value: row.size,
+          label: `${row.size} (Ø ${String(row.dMm)} mm)`,
+        })),
+        ...EXTENDED_METRIC_BOLT_SIZES.map((row) => ({
+          value: row.size,
+          label: `${row.size} (Ø ${String(row.dMm)} mm)`,
+          featureFlag: 'paramThreadsPlus' as const,
+        })),
+      ],
       disabledWhen: {
         key: 'system',
         notEquals: 'metric',
@@ -41,27 +57,32 @@ export function makeStandardFields(section: string): readonly ParamFieldSpec[] {
       kind: 'choice',
       section,
       defaultValue: '1/4',
-      options: SAE_BOLT_SIZES.map((row) => ({
-        value: row.size,
-        label: `${row.size}${row.size.startsWith('#') ? '' : '"'} (${String(Math.round(row.dIn * 25.4 * 100) / 100)} mm)`,
-      })),
+      options: [
+        ...SAE_BOLT_SIZES.map((row) => ({
+          value: row.size,
+          label: `${row.size}${row.size.startsWith('#') ? '' : '"'} (${String(Math.round(row.dIn * 25.4 * 100) / 100)} mm)`,
+        })),
+        ...EXTENDED_SAE_BOLT_SIZES.map((row) => ({
+          value: row.size,
+          label: `${row.size}" (${String(Math.round(row.dIn * 25.4 * 100) / 100)} mm)`,
+          featureFlag: 'paramThreadsPlus' as const,
+        })),
+      ],
       disabledWhen: {
         key: 'system',
         notEquals: 'sae',
         reason: 'Switch Standard to SAE (Inch / ASME) to pick an inch size.',
       },
     },
-    {
-      key: 'threadSeries',
-      label: 'Thread series',
-      kind: 'choice',
-      section,
-      defaultValue: 'coarse',
-      options: [
-        { value: 'coarse', label: 'Coarse (ISO / UNC)' },
-        { value: 'fine', label: 'Fine (ISO Fine / UNF)' },
-      ],
-    },
+  ];
+}
+
+export function makeStandardFields(section: string): readonly ParamFieldSpec[] {
+  return [
+    ...makeSystemSizeFields(section),
+    ...makePowerThreadFields(section),
+    ...makeCustomDetailFields(section),
+    ...makeThreadLeadFields(section),
   ];
 }
 
@@ -155,7 +176,7 @@ function makeBoltLengthFields(
       })),
       disabledWhenAny: [
         ...nutGuard,
-        { key: 'system', notEquals: 'metric', reason: 'Metric standard only.' },
+        { key: 'system', equals: 'sae', reason: 'Standard inch lengths are for SAE.' },
         {
           key: 'lengthMode',
           notEquals: 'standard',

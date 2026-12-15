@@ -297,3 +297,136 @@ export function appendSweepFeature(
     }
   }
 }
+
+function extractToothPolygon(sk: ParametricSketchBuildSpec | undefined): Vec2Mm[] {
+  const contour = sk?.contours?.[0];
+  if (!contour) return [];
+  const raw: Vec2Mm[] = [
+    { x: contour.start.x, y: contour.start.y },
+    ...contour.segments.map((s) => ({ x: s.to.x, y: s.to.y })),
+  ];
+  const last = raw[raw.length - 1];
+  const first = raw[0];
+  if (raw.length > 3 && first && last && Math.hypot(last.x - first.x, last.y - first.y) < 1e-6) {
+    raw.pop();
+  }
+  return raw;
+}
+
+function appendHelixToothStart(
+  acc: GhostMeshAcc,
+  poly: readonly Vec2Mm[],
+  origin: Vec3,
+  axis: Vec3,
+  radX: Vec3,
+  radY: Vec3,
+  leadMm: number,
+  heightMm: number,
+  startPhi: number,
+  handSign: number,
+  steps: number,
+): void {
+  const rings: Vec3[][] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const axial = (heightMm * i) / steps;
+    const theta = startPhi + handSign * ((2 * Math.PI * axial) / leadMm);
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const radial = {
+      x: radX.x * cosT + radY.x * sinT,
+      y: radX.y * cosT + radY.y * sinT,
+      z: radX.z * cosT + radY.z * sinT,
+    };
+    const basePt = {
+      x: origin.x + axis.x * axial,
+      y: origin.y + axis.y * axial,
+      z: origin.z + axis.z * axial,
+    };
+    rings.push(poly.map((pt) => lin3(basePt, radial, pt.x, axis, pt.y)));
+  }
+  const m = poly.length;
+  for (let i = 0; i + 1 < rings.length; i += 1) {
+    const a = rings[i];
+    const b = rings[i + 1];
+    if (!a || !b) continue;
+    for (let k = 0; k < m; k += 1) {
+      const kNext = (k + 1) % m;
+      const a0 = a[k];
+      const a1 = a[kNext];
+      const b0 = b[k];
+      const b1 = b[kNext];
+      if (!a0 || !a1 || !b0 || !b1) continue;
+      pushTri(acc, a0, a1, b1, false);
+      pushTri(acc, a0, b1, b0, false);
+    }
+  }
+  const r0 = rings[0];
+  const rN = rings[rings.length - 1];
+  if (r0 && r0.length >= 3) {
+    const p0 = r0[0];
+    for (let k = 1; k + 1 < r0.length; k += 1) {
+      const pk = r0[k];
+      const pk1 = r0[k + 1];
+      if (p0 && pk && pk1) pushTri(acc, p0, pk, pk1, true);
+    }
+  }
+  if (rN && rN.length >= 3) {
+    const p0 = rN[0];
+    for (let k = 1; k + 1 < rN.length; k += 1) {
+      const pk = rN[k];
+      const pk1 = rN[k + 1];
+      if (p0 && pk && pk1) pushTri(acc, p0, pk, pk1, false);
+    }
+  }
+}
+
+/** Appends a fast helical tooth preview mesh for multi-start RH/LH thread sweeps. */
+export function appendHelixSweepFeature(
+  acc: GhostMeshAcc,
+  feat: ParametricFeatureBuildSpec,
+  sketches: ReadonlyMap<string, ParametricSketchBuildSpec>,
+  frames: ReadonlyMap<string, GhostFrame3D>,
+  baseFrames: Readonly<Record<ParametricBasePlane, GhostFrame3D>>,
+): void {
+  const helix = feat.helix;
+  if (!helix || !(helix.pitchMm > 0) || !(helix.heightMm > 0)) return;
+  const profSk = sketches.get(feat.sketchId);
+  const poly = extractToothPolygon(profSk);
+  if (poly.length < 3) return;
+  const profFr =
+    (profSk?.planeId ? frames.get(profSk.planeId) : undefined) ?? baseFrames[profSk?.base ?? 'XY'];
+  const axis = norm3(helix.axis);
+  const projDot = dot3(profFr.xAxis, axis);
+  const perp = {
+    x: profFr.xAxis.x - projDot * axis.x,
+    y: profFr.xAxis.y - projDot * axis.y,
+    z: profFr.xAxis.z - projDot * axis.z,
+  };
+  const radX =
+    Math.hypot(perp.x, perp.y, perp.z) > 1e-5
+      ? norm3(perp)
+      : Math.abs(axis.x) < 0.9
+        ? norm3(cross3({ x: 1, y: 0, z: 0 }, axis))
+        : norm3(cross3({ x: 0, y: 1, z: 0 }, axis));
+  const radY = norm3(cross3(axis, radX));
+  const starts = Math.max(1, Math.min(8, Math.round(helix.starts ?? 1)));
+  const handSign = helix.leftHand ? -1 : 1;
+  const turns = helix.heightMm / helix.pitchMm;
+  const steps = Math.max(8, Math.min(48, Math.ceil(turns * 10)));
+  for (let s = 0; s < starts; s += 1) {
+    const startPhi = (2 * Math.PI * s) / starts;
+    appendHelixToothStart(
+      acc,
+      poly,
+      helix.centerMm,
+      axis,
+      radX,
+      radY,
+      helix.pitchMm,
+      helix.heightMm,
+      startPhi,
+      handSign,
+      steps,
+    );
+  }
+}

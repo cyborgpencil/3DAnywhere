@@ -1,5 +1,10 @@
 import { useState, type ReactElement } from 'react';
-import type { DisplayUnit, ParametricObjectDefinition, ParametricValues } from '@3da/core';
+import {
+  isFeatureEnabled,
+  type DisplayUnit,
+  type ParametricObjectDefinition,
+  type ParametricValues,
+} from '@3da/core';
 import { OptionHelpPopover, useLongPressHelp, type OptionHelpEntry } from '@3da/ui';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import { EnclosureOutputsPanel } from './enclosure/EnclosureOutputsPanel';
@@ -33,10 +38,14 @@ function ParamAddonSummaryBox(props: { readonly plan: ParametricPlanResult }): R
 function ParamAddonPresetsBar(props: {
   readonly presets: NonNullable<ParametricObjectDefinition['presets']>;
   readonly onApplyPreset: (presetValues: ParametricValues) => void;
-}): ReactElement {
+}): ReactElement | null {
+  const visiblePresets = props.presets.filter(
+    (p) => !p.featureFlag || isFeatureEnabled(p.featureFlag),
+  );
+  if (visiblePresets.length === 0) return null;
   return (
     <div className="paddon-presets" role="group" aria-label="Presets">
-      {props.presets.map((preset) => (
+      {visiblePresets.map((preset) => (
         <button
           key={preset.id}
           type="button"

@@ -32,6 +32,7 @@ import {
   resolvePlane,
 } from './solidGeometry';
 import { wireFromCurve3D } from './solidCurve3d';
+import { applyHelixSweepOp, buildHelixSweepSolid, buildHelixSweepStarts } from './solidHelix';
 import {
   applyCircularPattern,
   applyMirrorBody,
@@ -235,6 +236,12 @@ export function buildSweepSolid(
   profiles: Readonly<Record<NodeId, KernelProfile2D>>,
 ): Shape3D {
   const prof = profiles[feature.profileSketchId];
+  if (feature.helix) {
+    if (!prof) {
+      throw new KernelError('not-found', 'Sweep profile sketch not found.', feature.id);
+    }
+    return buildHelixSweepSolid(feature, prof);
+  }
   const pathProf = profiles[feature.pathSketchId];
   if (!prof || !pathProf) {
     throw new KernelError('not-found', 'Sweep profile or path sketch not found.', feature.id);
@@ -297,6 +304,14 @@ function applySweep(
   built: KernelShapeSummary[],
   lineage: Map<NodeId, Set<NodeId>>,
 ): { readonly summary: KernelShapeSummary; readonly taggedFaces: readonly KernelTaggedFace[] } {
+  if (feature.helix) {
+    const prof = profiles[feature.profileSketchId];
+    if (!prof) {
+      throw new KernelError('not-found', 'Sweep profile sketch not found.', feature.id);
+    }
+    const starts = buildHelixSweepStarts(feature, prof);
+    return applyHelixSweepOp(session, built, lineage, feature, starts);
+  }
   const swept = buildSweepSolid(feature, profiles);
   const res = combineOp(session, built, lineage, feature, swept);
   if (feature.operation === 'new-body') built.push(res.summary);

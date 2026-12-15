@@ -13,6 +13,7 @@ import type {
   SketchEntity,
   SketchNode,
   SweepFeature,
+  SweepHelixSpec,
   Vec3Mm,
 } from '../document/types';
 import { createCommand } from './createCommand';
@@ -93,6 +94,7 @@ export type ParametricFeatureBuildSpec = {
   readonly op: 'new' | 'add' | 'cut';
   readonly sketchId: NodeId;
   readonly pathSketchId?: NodeId | undefined;
+  readonly helix?: SweepHelixSpec | undefined;
   readonly profileSketchIds?: readonly NodeId[] | undefined;
   readonly ruled?: boolean | undefined;
   readonly distanceMm: number;
@@ -292,14 +294,15 @@ function createSketchNode(
 
 function createParamFeature(spec: ParametricFeatureBuildSpec): Feature {
   const targets = spec.targetFeatureId ? [spec.targetFeatureId] : [];
-  if (spec.kind === 'sweep' && spec.pathSketchId) {
+  if (spec.kind === 'sweep' && (spec.pathSketchId || spec.helix)) {
     const feat: SweepFeature = {
       id: spec.id,
       name: spec.name,
       suppressed: false,
       kind: 'sweep',
       profileSketchId: spec.sketchId,
-      pathSketchId: spec.pathSketchId,
+      pathSketchId: spec.pathSketchId ?? spec.sketchId,
+      ...(spec.helix ? { helix: spec.helix } : {}),
       operation: spec.op === 'add' ? 'join' : spec.op === 'cut' ? 'cut' : 'new-body',
       ...(spec.op !== 'new' && targets.length > 0 ? { targetBodyIds: targets } : {}),
     };

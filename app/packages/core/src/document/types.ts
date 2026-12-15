@@ -328,6 +328,7 @@ export type {
   ShellFeature,
   SolidOpCombineMode,
   SweepFeature,
+  SweepHelixSpec,
 } from './solidExtraTypes';
 import type { BridgeFeature } from './bridgeTypes';
 

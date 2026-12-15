@@ -1,3 +1,4 @@
+import type { FeatureFlagKey } from '../featureFlags';
 import type { NodeId } from './ids';
 
 export const PARAM_MAX_INSTANCES = 100;
@@ -7,6 +8,7 @@ export type ParamFieldKind = 'length' | 'integer' | 'boolean' | 'choice';
 export type ParamChoiceOption = {
   readonly value: string;
   readonly label: string;
+  readonly featureFlag?: FeatureFlagKey | undefined;
 };
 
 export type ParamDisabledWhen = {
@@ -30,6 +32,7 @@ export type ParamFieldSpec = {
   readonly section?: string | undefined;
   readonly disabledWhen?: ParamDisabledWhen | undefined;
   readonly disabledWhenAny?: readonly ParamDisabledWhen[] | undefined;
+  readonly featureFlag?: FeatureFlagKey | undefined;
 };
 
 export type ParametricValues = Readonly<Record<string, number | string | boolean>>;
@@ -38,6 +41,7 @@ export type ParametricPreset = {
   readonly id: string;
   readonly label: string;
   readonly values: ParametricValues;
+  readonly featureFlag?: FeatureFlagKey | undefined;
 };
 
 export type ParametricRectExpr = {

@@ -192,7 +192,7 @@ export function emitBoltSolid(
 ): number {
   const headStyle = place.headStyle ?? spec.headStyle;
   const lengthMm = place.lengthMm ?? spec.lengthMm;
-  const { head, dMm, pitchMm } = spec;
+  const { head, dMm } = spec;
   const at = { x: place.u, y: place.v };
 
   emitHead(b, spec, place, headStyle);
@@ -204,7 +204,7 @@ export function emitBoltSolid(
     place.skipTipChamfer === true,
   );
   const tipStartZ = r3(totalZ - tipChamferH);
-  const minorD = r3(Math.max(dMm * 0.72, dMm - 1.0825 * pitchMm));
+  const minorD = r3(spec.threadProfile.screwMinorDiaMm);
 
   emitShank(b, spec, place, headStyle, lengthMm, tipStartZ, minorD);
   if (tipChamferH > 0.05) {

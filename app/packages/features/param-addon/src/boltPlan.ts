@@ -17,8 +17,24 @@ const NUT_STYLE_LABELS: Readonly<Record<NutStyle, string>> = {
   cap: 'Cap Nut',
 };
 
-function validateBoltSpec(spec: ResolvedBoltSpec): string[] {
+function validateBoltSpec(spec: ResolvedBoltSpec, values: ParametricValues): string[] {
   const errors: string[] = [];
+  if (spec.system === 'custom') {
+    if (!Number.isFinite(spec.dMm) || spec.dMm < 2 || spec.dMm > 250) {
+      errors.push('Custom thread major diameter must be between 2 mm and 250 mm.');
+    }
+    if (!Number.isFinite(spec.pitchMm) || spec.pitchMm < 0.4 || spec.pitchMm > 25) {
+      errors.push('Custom thread pitch must be between 0.4 mm and 25 mm.');
+    }
+    const rawAng = Number(values.customFlankAngleDeg ?? 60);
+    if (!Number.isFinite(rawAng) || rawAng < 10 || rawAng > 90) {
+      errors.push('Custom thread flank angle must be between 10° and 90°.');
+    }
+  }
+  const rawStarts = Number(values.threadStarts ?? 1);
+  if (!Number.isFinite(rawStarts) || rawStarts < 1 || rawStarts > 8) {
+    errors.push('Thread starts must be between 1 and 8.');
+  }
   if (spec.partMode !== 'nut-only') {
     if (!Number.isFinite(spec.lengthMm) || spec.lengthMm < 3 || spec.lengthMm > 300) {
       errors.push('Bolt length must be between 3 mm and 300 mm.');
@@ -73,7 +89,11 @@ function formatBoltSummaryLines(
       : spec.partMode === 'nut-only'
         ? `1 body (${NUT_STYLE_LABELS[spec.nutStyle]})`
         : '1 body (Bolt)';
-  const threadTag = spec.modelThreads ? 'Modeled threads' : 'Plain shank/bore';
+  const threadTag = spec.modelThreads
+    ? spec.usesHelicalEngine
+      ? `Helical ${String(spec.threadProfile.starts)}-start ${spec.threadProfile.hand === 'left' ? 'LH' : 'RH'} (${String(spec.threadProfile.flankAngleDeg)}°)`
+      : 'Modeled threads'
+    : 'Plain shank/bore';
   const chamferTag = spec.enableChamfer
     ? `Chamfer ${len(spec.chamferSizeMm)} × ${String(spec.chamferAngleDeg)}° (${spec.chamferMode === 'custom' ? 'Custom' : 'Std'})`
     : 'Chamfer Off';
@@ -93,14 +113,14 @@ function formatBoltSummaryLines(
       ];
 }
 
-/** Validates bolt/nut specs and builds native 3DA features for Metric ISO & SAE ASME fasteners. */
+/** Validates bolt/nut specs and builds native 3DA features for Metric/SAE/Tr/ACME/Custom fasteners. */
 export function buildBoltPlan(
   values: ParametricValues,
   meta: PlanMeta,
   displayUnit: DisplayUnit = 'mm',
 ): ParametricPlanResult {
   const spec = resolveBoltSpec(values);
-  const errors = validateBoltSpec(spec);
+  const errors = validateBoltSpec(spec, values);
   if (errors.length > 0) {
     return { valid: false, errors, warnings: [], summaryLines: [], input: null };
   }

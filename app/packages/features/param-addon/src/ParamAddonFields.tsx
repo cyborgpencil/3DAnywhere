@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import type { DisplayUnit, ParamFieldSpec } from '@3da/core';
+import { isFeatureEnabled, type DisplayUnit, type ParamFieldSpec } from '@3da/core';
 import { OptionHelpBadge, type useLongPressHelp } from '@3da/ui';
 import { resolveParamFieldHelp } from './paramFieldHelp';
 import {
@@ -184,11 +184,13 @@ function ParamAddonInputControl({
           onChangeField(field.key, e.target.value);
         }}
       >
-        {(field.options ?? []).map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
+        {(field.options ?? [])
+          .filter((opt) => !opt.featureFlag || isFeatureEnabled(opt.featureFlag))
+          .map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
       </select>
     );
   }
@@ -294,10 +296,13 @@ export function ParamAddonFieldsGrid(props: {
   readonly bindLongPress: ReturnType<typeof useLongPressHelp>['bindLongPress'];
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
+  const visibleFields = props.fields.filter(
+    (f) => !f.featureFlag || isFeatureEnabled(f.featureFlag),
+  );
   let prevSection: string | undefined;
   return (
     <div className="paddon-fields-grid">
-      {props.fields.map((field) => {
+      {visibleFields.map((field) => {
         const showSection = field.section !== undefined && field.section !== prevSection;
         if (field.section !== undefined) prevSection = field.section;
         const sectionAction =

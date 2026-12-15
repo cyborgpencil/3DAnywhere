@@ -93,12 +93,42 @@ function validateShellDraft(raw: Record<string, unknown>): boolean {
   );
 }
 
+function isValidHelixSpec(v: unknown): boolean {
+  if (!isRec(v)) return false;
+  if (!isPosNum(v.pitchMm) || !isPosNum(v.heightMm) || !isPosNum(v.radiusMm)) return false;
+  if (!isRec(v.centerMm) || !isRec(v.axis)) return false;
+  for (const key of ['x', 'y', 'z'] as const) {
+    if (typeof v.centerMm[key] !== 'number' || !Number.isFinite(v.centerMm[key])) return false;
+    if (typeof v.axis[key] !== 'number' || !Number.isFinite(v.axis[key])) return false;
+  }
+  if (v.leftHand !== undefined && typeof v.leftHand !== 'boolean') return false;
+  if (
+    v.starts !== undefined &&
+    (typeof v.starts !== 'number' || !Number.isInteger(v.starts) || v.starts < 1 || v.starts > 8)
+  ) {
+    return false;
+  }
+  if (v.trimRangeMm !== undefined) {
+    if (!isRec(v.trimRangeMm) || !isPosNum(v.trimRangeMm.outerRadiusMm)) return false;
+    if (
+      typeof v.trimRangeMm.minAxialMm !== 'number' ||
+      !Number.isFinite(v.trimRangeMm.minAxialMm) ||
+      typeof v.trimRangeMm.maxAxialMm !== 'number' ||
+      !Number.isFinite(v.trimRangeMm.maxAxialMm)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function validateSweepLoft(raw: Record<string, unknown>): boolean {
   const validOp =
     raw.operation === 'new-body' || raw.operation === 'join' || raw.operation === 'cut';
   if (!validOp) return false;
   if (raw.kind === 'sweep') {
-    return isNonEmptyStr(raw.profileSketchId) && isNonEmptyStr(raw.pathSketchId);
+    if (!isNonEmptyStr(raw.profileSketchId) || !isNonEmptyStr(raw.pathSketchId)) return false;
+    return raw.helix === undefined || isValidHelixSpec(raw.helix);
   }
   return (
     Array.isArray(raw.profileSketchIds) &&

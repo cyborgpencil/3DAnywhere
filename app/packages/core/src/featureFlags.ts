@@ -13,7 +13,8 @@ export type FeatureFlagKey =
   | 'featureHostApi'
   | 'renderBackend'
   | 'imperativeCameraOverlays'
-  | 'drawMode';
+  | 'drawMode'
+  | 'paramThreadsPlus';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -94,6 +95,11 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     expiresOn: '2027-03-31',
     reason: 'Unified Draw Mode (Sketch + SVG) with 2D folder layers and SVG Document artboards.',
   },
+  paramThreadsPlus: {
+    defaultEnabled: false,
+    expiresOn: '2027-03-31',
+    reason: 'Staged rollout for ISO M200, UNC/UNF, Tr, ACME, Custom & multi-start helical threads.',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -111,6 +117,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   renderBackend: FEATURE_FLAG_METADATA.renderBackend.defaultEnabled,
   imperativeCameraOverlays: FEATURE_FLAG_METADATA.imperativeCameraOverlays.defaultEnabled,
   drawMode: FEATURE_FLAG_METADATA.drawMode.defaultEnabled,
+  paramThreadsPlus: FEATURE_FLAG_METADATA.paramThreadsPlus.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

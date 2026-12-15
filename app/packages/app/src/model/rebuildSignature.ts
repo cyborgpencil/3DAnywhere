@@ -37,6 +37,7 @@ function shellDraftSignature(feature: ModifierFeature) {
       suppressed,
       profileSketchId,
       pathSketchId,
+      helix: feature.helix ?? null,
       operation,
       targetBodyIds: feature.targetBodyIds ?? [],
     };

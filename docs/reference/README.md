@@ -24,3 +24,4 @@ Technical reference documents for 3DAnywhere. Before researching, planning, or d
 | Wasm Phase 2                   | Plan only: edge buffers, then CAM sim, then scan, using the Phase 0 ranking. No code.                         | [wasm-phase2/README.md](wasm-phase2/README.md)                           |
 | xTool D1 Pro laser             | Machine profile, USB CH340 230400 baud, Wi-Fi HTTP :8080 / WS :8081, safety rules                             | [xtool-d1/README.md](xtool-d1/README.md)                                 |
 | Parametric Hooks (Phase 1A)    | Flat-stock S-Hook & J-Hook geometry, End A/B controls, presets, and watertight invariants                     | [parametric-hooks/README.md](parametric-hooks/README.md)                 |
+| Threads and fasteners          | Analytical OCCT helical sweep engine (`solidHelix.ts`) & ISO/UN/Tr/ACME/Custom profiles (`paramThreadsPlus`)  | [threads-and-fasteners/README.md](threads-and-fasteners/README.md)       |

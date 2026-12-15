@@ -8,6 +8,7 @@ import type {
   ParametricPlaneBuildSpec,
   ParametricSketchBuildSpec,
   ParametricValues,
+  SweepHelixSpec,
 } from '@3da/core';
 import { r3 } from './ruggedBoxDims';
 
@@ -66,6 +67,17 @@ export type LoftStepSpec = {
   readonly midProfiles?: readonly LoftProfileSpec[] | undefined;
   readonly profileB: LoftProfileSpec;
   readonly ruled?: boolean | undefined;
+};
+
+export type HelixSweepStepSpec = {
+  readonly body: string;
+  readonly name: string;
+  readonly op: 'new' | 'add' | 'cut';
+  readonly contour: ParametricContourBuildSpec;
+  readonly originMm: { readonly x: number; readonly y: number; readonly z: number };
+  readonly xAxis: { readonly x: number; readonly y: number; readonly z: number };
+  readonly normal: { readonly x: number; readonly y: number; readonly z: number };
+  readonly helix: SweepHelixSpec;
 };
 
 const rect3 = (r: Rect): Rect => ({ x: r3(r.x), y: r3(r.y), w: r3(r.w), h: r3(r.h) });
@@ -158,6 +170,44 @@ export class RuggedPlanBuilder {
       sketchId: firstSketchId,
       profileSketchIds: sketchIds,
       ruled: s.ruled ?? true,
+      distanceMm: 0,
+      ...(target ? { targetFeatureId: target } : {}),
+    });
+    if (s.op === 'new') {
+      this.tips.set(s.body, featureId);
+    }
+  }
+
+  helixSweepStep(s: HelixSweepStepSpec): void {
+    const planeId = this.idGen();
+    this.planes.push({
+      id: planeId,
+      name: `${s.name} Plane`,
+      offsetMm: 0,
+      frame: {
+        originMm: { x: r3(s.originMm.x), y: r3(s.originMm.y), z: r3(s.originMm.z) },
+        xAxis: s.xAxis,
+        normal: s.normal,
+      },
+    });
+    const sketchId = this.idGen();
+    this.sketches.push({
+      id: sketchId,
+      name: `${s.name} Tooth`,
+      planeId,
+      rects: [],
+      contours: [s.contour],
+    });
+    const featureId = this.idGen();
+    const target = s.op === 'new' ? undefined : this.tips.get(s.body);
+    this.features.push({
+      id: featureId,
+      name: s.name,
+      kind: 'sweep',
+      op: s.op,
+      sketchId,
+      pathSketchId: sketchId,
+      helix: s.helix,
       distanceMm: 0,
       ...(target ? { targetFeatureId: target } : {}),
     });

@@ -1,0 +1,27 @@
+# Threads and Fasteners Reference
+
+Technical specification for 3DAnywhere's analytical helical thread engine and standard profile library (`@3da/kernel` `solidHelix`, `features/param-addon`).
+
+## 1. OCCT Helical Sweep Engine (`solidHelix.ts`)
+
+1. **Feature schema:** `SweepFeature` (`@3da/core`) accepts an optional `helix?: SweepHelixSpec` describing `pitchMm` (lead per full revolution), `heightMm`, `radiusMm`, `centerMm`, `axis`, `leftHand`, `starts` (`1..8`), and optional `trimRangeMm` (`{ minAxialMm, maxAxialMm, outerRadiusMm }`).
+2. **Continuous profile & fixed binormal:** Each start generates a helical spine via OCCT `makeHelix(leadMm, sweepHeightMm, radiusMm, ...)` rotated to match `profile.planeXAxis` on any XY/XZ/YZ/custom axis frame, and sweeps a closed 2D radial-axial tooth polygon `(r, z)` using `BRepOffsetAPI_MakePipeShell` with `BRepBuilderAPI_RightCorner` transition mode and `SetMode(gp_Dir(axis))` (Fixed Binormal) to keep tooth flank orientation constant along the helix without Frenet torsion twist.
+3. **Flush cylindrical end trims:** Before trimming, the helix and profile plane shift backward by an integer multiple of `leadMm` (`<= minAxialMm - 0.5 * leadMm`) and sweep `>= 1 * leadMm` past `maxAxialMm`, then intersect with `makeCylinder(outerRadiusMm, maxAxialMm - minAxialMm)` aligned to `axis`. Start and end faces become clean planar caps perpendicular to the fastener axis.
+4. **Multi-start & booleans:** Multi-start threads (`starts = 2..8`) rotate copies of the first trimmed start around `(centerMm, axis)` by `360 * i / starts` deg and combine sequentially against the shank core (`join`) or nut bore (`cut`) using swap-fallback fuse/cut.
+5. **Non-self-intersection guard:** `computeThreadToothProfile` clamps tooth axial root width strictly below `0.92 * pitchMm` and embeds roots `0.05..0.10 mm` into the shaft/bore boundary so booleans stay watertight with zero tangent seam failures.
+
+## 2. Standard Thread Families (Gated under `paramThreadsPlus`)
+
+| Family / Standard               | Flank Angle | Coverage                                                                 | Geometry Notes                                                                                     |
+| ------------------------------- | ----------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| **ISO Metric (ISO 68-1 / 261)** | 60 deg      | Legacy `M2..M12`; extended `M14..M200` (`M64`, `M100`, `M140×6`, `M200`) | `H = (sqrt(3)/2) * P`, minor `d1 = d - (5/4)*H`, coarse & fine series, proportional ISO heads/nuts |
+| **Unified (ASME B1.1)**         | 60 deg      | Legacy `#2..1/2"`; extended `5/8"..2"` (`UNC` & `UNF`)                   | `P = 25.4 / TPI`, 60 deg flank, ASME B18.2.1 / B18.2.2 proportional heads & nuts                   |
+| **ISO Trapezoidal (ISO 2904)**  | 30 deg      | `Tr8x1.5`, `Tr8x8` (4-start, `P=2, Lead=8`), `Tr10x2..Tr100x12`          | `H1 = 0.5 * P`, clearance `ac = 0.15 / 0.25 / 0.5 mm`, crest `0.366 * P`, `d3 = d - P - 2*ac`      |
+| **ACME (ASME B1.5 2G)**         | 29 deg      | `1/4-16`, `3/8-12`, `1/2-10`, `5/8-8`, `3/4-6`, `1-5`, `1-1/2-4`, `2-4`  | `h = P / 2`, `d2 = d - h`, crest `F = 0.3707 * P`, 2G radial/flank allowance                       |
+| **Custom Helical**              | `10..90°`   | Major Dia `2..250 mm`, Pitch `0.4..25 mm`, `1..8` starts, `RH / LH`      | Configurable crest & root flats (`0` = auto) with automatic axial width safety clamping            |
+
+## 3. Open Design Choices
+
+- **3D-print nut clearance:** `nutClearanceMm` (`0..1.0 mm`, default `0.20 mm`) adds symmetrically to both `nutMajorDia` and `nutMinorDia` across profiles, while standard `Tr` / `ACME` radial clearance `ac` expands `nutMajorDia` (`+2·ac` on `Tr`, `+ac` on `ACME`).
+- **Custom diameter cap:** `Custom` major diameter is bounded at `[2, 250] mm` (lengths `3..300 mm`).
+- **Rollout isolation:** Legacy `Metric M2..M12` and `SAE #2..1/2"` fasteners remain untouched by default (`paramThreadsPlus: false`). Enabling `paramThreadsPlus` unlocks the extended sizes, `Tr`, `ACME`, `Custom`, multi-start (`1..8`), left-hand (`LH`), real helical sweeps, and live helical cyan ghosts.

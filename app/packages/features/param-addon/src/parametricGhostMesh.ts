@@ -10,6 +10,7 @@ import type {
   Vec3,
 } from '@3da/core';
 import {
+  appendHelixSweepFeature,
   appendSweepFeature,
   finalizeGhostAcc,
   fingerprintGhostAccumulators,
@@ -451,6 +452,10 @@ export function buildParametricGhostPreview(
   const cutAcc: GhostMeshAcc = { positions: [], normals: [], indices: [] };
   for (const feat of plan.features) {
     const acc = feat.op === 'cut' ? cutAcc : addAcc;
+    if (feat.kind === 'sweep' && feat.helix) {
+      appendHelixSweepFeature(acc, feat, sketches, frames, BASE_FRAMES);
+      continue;
+    }
     if (feat.kind === 'sweep' && feat.pathSketchId) {
       appendSweepFeature(acc, feat, sketches, frames, BASE_FRAMES);
       continue;

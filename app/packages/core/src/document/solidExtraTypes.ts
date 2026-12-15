@@ -35,11 +35,30 @@ export type DraftFeature = FeatureBase & {
 
 export type SolidOpCombineMode = 'new-body' | 'join' | 'cut';
 
+/** Analytical helical spine parameters for real OCCT thread & helix sweeps. */
+export type SweepHelixSpec = {
+  readonly pitchMm: number;
+  readonly heightMm: number;
+  readonly radiusMm: number;
+  readonly centerMm: { readonly x: number; readonly y: number; readonly z: number };
+  readonly axis: { readonly x: number; readonly y: number; readonly z: number };
+  readonly leftHand?: boolean | undefined;
+  readonly starts?: number | undefined;
+  readonly trimRangeMm?:
+    | {
+        readonly minAxialMm: number;
+        readonly maxAxialMm: number;
+        readonly outerRadiusMm: number;
+      }
+    | undefined;
+};
+
 /** Sweeps a closed sketch profile along a guide/path sketch (`solid-14-sweep-panel`). */
 export type SweepFeature = FeatureBase & {
   readonly kind: 'sweep';
   readonly profileSketchId: NodeId;
   readonly pathSketchId: NodeId;
+  readonly helix?: SweepHelixSpec | undefined;
   readonly operation: SolidOpCombineMode;
   readonly targetBodyIds?: readonly NodeId[] | undefined;
 };

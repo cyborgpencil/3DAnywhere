@@ -44,6 +44,15 @@ const DECLARATIVE_TEST_DEF: ParametricObjectDefinition = {
  */
 const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
   saeSize: { system: 'sae' },
+  trSize: { system: 'tr', modelThreads: true },
+  acmeSize: { system: 'acme', modelThreads: true },
+  customMajorDiaMm: { system: 'custom', modelThreads: true },
+  customPitchMm: { system: 'custom', modelThreads: true },
+  customFlankAngleDeg: { system: 'custom', modelThreads: true },
+  customCrestFlatMm: { system: 'custom', customCrestFlatMm: 0.4, modelThreads: true },
+  customRootFlatMm: { system: 'custom', customRootFlatMm: 0.4, modelThreads: true },
+  threadStarts: { system: 'tr', trSize: 'Tr8x8', modelThreads: true },
+  threadHand: { system: 'tr', trSize: 'Tr8x8', modelThreads: true },
   saeLength: { system: 'sae', lengthMode: 'standard' },
   customLengthMm: { lengthMode: 'custom' },
   lengthMode: { lengthMode: 'standard', customLengthMm: 35 },

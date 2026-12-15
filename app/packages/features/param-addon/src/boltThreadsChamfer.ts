@@ -1,7 +1,13 @@
-import type { NodeId, ParametricBasePlane } from '@3da/core';
+import {
+  isFeatureEnabled,
+  type NodeId,
+  type ParametricBasePlane,
+  type ParametricContourBuildSpec,
+} from '@3da/core';
 import type { NutStyle, ResolvedBoltSpec } from './boltTables';
 import type { LoftProfileSpec, RuggedPlanBuilder } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
+import { computeThreadToothProfile, type ToothProfile2DPoint } from './threadProfiles';
 
 export type FastenerPlacementCoords = {
   readonly base: ParametricBasePlane;
@@ -82,7 +88,100 @@ function emitLoftSections(
   });
 }
 
-/** Emits modeled external thread crests along a bolt shank via a single ruled circular loft. */
+function shouldUseHelicalEngine(spec: ResolvedBoltSpec): boolean {
+  return spec.usesHelicalEngine || isFeatureEnabled('paramThreadsPlus');
+}
+
+type Vec3 = { readonly x: number; readonly y: number; readonly z: number };
+
+const BASE_AXIS_FRAMES: Readonly<
+  Record<ParametricBasePlane, { readonly xAxis: Vec3; readonly yAxis: Vec3; readonly normal: Vec3 }>
+> = {
+  XY: { xAxis: { x: 1, y: 0, z: 0 }, yAxis: { x: 0, y: 1, z: 0 }, normal: { x: 0, y: 0, z: 1 } },
+  XZ: { xAxis: { x: 1, y: 0, z: 0 }, yAxis: { x: 0, y: 0, z: -1 }, normal: { x: 0, y: 1, z: 0 } },
+  YZ: { xAxis: { x: 0, y: 1, z: 0 }, yAxis: { x: 0, y: 0, z: 1 }, normal: { x: 1, y: 0, z: 0 } },
+};
+
+function resolveHelixPlane(
+  p: FastenerPlacementCoords,
+  localZ: number,
+): { readonly originMm: Vec3; readonly axis: Vec3; readonly xAxis: Vec3; readonly normal: Vec3 } {
+  const f = BASE_AXIS_FRAMES[p.base];
+  const sign = p.direction === 'positive' ? 1 : -1;
+  const dist = p.originOffsetMm + sign * localZ;
+  const axis: Vec3 = { x: f.normal.x * sign, y: f.normal.y * sign, z: f.normal.z * sign };
+  const originMm: Vec3 = {
+    x: r3(f.xAxis.x * p.u + f.yAxis.x * p.v + f.normal.x * dist),
+    y: r3(f.xAxis.y * p.u + f.yAxis.y * p.v + f.normal.y * dist),
+    z: r3(f.xAxis.z * p.u + f.yAxis.z * p.v + f.normal.z * dist),
+  };
+  const normal: Vec3 = {
+    x: f.xAxis.y * axis.z - f.xAxis.z * axis.y,
+    y: f.xAxis.z * axis.x - f.xAxis.x * axis.z,
+    z: f.xAxis.x * axis.y - f.xAxis.y * axis.x,
+  };
+  return { originMm, axis, xAxis: f.xAxis, normal };
+}
+
+function toothToContour(pts: readonly ToothProfile2DPoint[]): ParametricContourBuildSpec {
+  const first = pts[0] ?? { r: 1, z: 0 };
+  const ordered = [...pts.slice(1), first];
+  return {
+    start: { x: first.r, y: first.z },
+    segments: ordered.map((pt) => ({ kind: 'line' as const, to: { x: pt.r, y: pt.z } })),
+  };
+}
+
+function emitHelicalBoltShank(
+  b: RuggedPlanBuilder,
+  spec: ResolvedBoltSpec,
+  p: FastenerPlacementCoords,
+  shankBaseZ: number,
+  threadStartZ: number,
+  tipStartZ: number,
+): void {
+  const { dMm, pitchMm } = spec;
+  const at = { x: p.u, y: p.v };
+  const coreD = r3(spec.threadProfile.screwMinorDiaMm);
+  const span = r3(tipStartZ - threadStartZ);
+  if (tipStartZ > shankBaseZ + 0.1) {
+    b.step({
+      body: p.bodyKey,
+      name: `${p.namePrefix} Thread Core`,
+      op: 'add',
+      base: p.base,
+      planeId: fastenerPlaneAt(b, p, shankBaseZ, `${p.namePrefix} core start`),
+      circles: [{ ...at, d: span >= Math.max(0.8, pitchMm * 0.7) ? coreD : dMm }],
+      distance: r3(tipStartZ - shankBaseZ),
+      direction: p.direction,
+    });
+  }
+  if (span >= Math.max(0.8, pitchMm * 0.7)) {
+    const tooth = computeThreadToothProfile(spec.threadProfile, 'external');
+    const hp = resolveHelixPlane(p, threadStartZ);
+    b.helixSweepStep({
+      body: p.bodyKey,
+      name: `${p.namePrefix} Helical Thread`,
+      op: 'add',
+      contour: toothToContour(tooth.profile),
+      originMm: hp.originMm,
+      xAxis: hp.xAxis,
+      normal: hp.normal,
+      helix: {
+        pitchMm: spec.threadProfile.leadMm,
+        heightMm: span,
+        radiusMm: tooth.helixRadiusMm,
+        centerMm: hp.originMm,
+        axis: hp.axis,
+        leftHand: spec.threadProfile.hand === 'left',
+        starts: spec.threadProfile.starts,
+        trimRangeMm: { minAxialMm: 0, maxAxialMm: span, outerRadiusMm: tooth.trimOuterRadiusMm },
+      },
+    });
+  }
+}
+
+/** Emits modeled external thread crests along a bolt shank via real OCCT helix or legacy loft. */
 export function emitBoltThreadShank(
   b: RuggedPlanBuilder,
   spec: ResolvedBoltSpec,
@@ -93,8 +192,13 @@ export function emitBoltThreadShank(
   minorD: number,
   alreadyHasRunout: boolean,
 ): void {
+  if (shouldUseHelicalEngine(spec)) {
+    emitHelicalBoltShank(b, spec, p, shankBaseZ, threadStartZ, tipStartZ);
+    return;
+  }
   const { dMm, pitchMm } = spec;
   const at = { x: p.u, y: p.v };
+
   let startZ = threadStartZ;
   if (!alreadyHasRunout) {
     const neckEnd = r3(Math.min(tipStartZ - 1.2, threadStartZ + Math.min(0.4, pitchMm * 0.35)));
@@ -172,6 +276,56 @@ function emitNutChamferCone(
   });
 }
 
+function emitNutCutThread(
+  b: RuggedPlanBuilder,
+  spec: ResolvedBoltSpec,
+  p: FastenerPlacementCoords,
+  label: string,
+  boreD: number,
+  boreMinorD: number,
+  tStart: number,
+  span: number,
+  helical: boolean,
+): void {
+  if (helical) {
+    if (span < Math.max(0.8, spec.pitchMm * 0.7)) return;
+    const tooth = computeThreadToothProfile(spec.threadProfile, 'internal');
+    const hp = resolveHelixPlane(p, tStart);
+    b.helixSweepStep({
+      body: p.bodyKey,
+      name: `${label} Helical Thread`,
+      op: 'cut',
+      contour: toothToContour(tooth.profile),
+      originMm: hp.originMm,
+      xAxis: hp.xAxis,
+      normal: hp.normal,
+      helix: {
+        pitchMm: spec.threadProfile.leadMm,
+        heightMm: span,
+        radiusMm: tooth.helixRadiusMm,
+        centerMm: hp.originMm,
+        axis: hp.axis,
+        leftHand: spec.threadProfile.hand === 'left',
+        starts: spec.threadProfile.starts,
+        trimRangeMm: { minAxialMm: 0, maxAxialMm: span, outerRadiusMm: tooth.trimOuterRadiusMm },
+      },
+    });
+    return;
+  }
+  const crests = Math.min(8, Math.max(2, Math.floor(span / Math.max(spec.pitchMm, 0.6))));
+  if (span < 1.2) return;
+  const cutInnerD = r3(Math.max(0.4, boreMinorD - 0.04));
+  const zOffsets: number[] = [];
+  const diameters: number[] = [];
+  const steps = crests * 2;
+  for (let i = 0; i <= steps; i++) {
+    zOffsets.push(r3(tStart + (span * i) / steps));
+    diameters.push(i % 2 === 1 ? boreD : cutInnerD);
+  }
+  const sections = buildRingProfiles(b, p, zOffsets, diameters, `${p.namePrefix} nth`);
+  emitLoftSections(b, 'cut', `${label} Thread Geometry`, p.bodyKey, sections);
+}
+
 /** Cuts the nut bore plus optional modeled internal threads and entry/exit lead-in chamfers. */
 export function emitNutBoreThreadsAndChamfer(
   b: RuggedPlanBuilder,
@@ -185,11 +339,14 @@ export function emitNutBoreThreadsAndChamfer(
   skipChamfer: boolean,
 ): void {
   const at = { x: p.u, y: p.v };
+  const helical = shouldUseHelicalEngine(spec);
   const useThreads = spec.modelThreads && !skipThreads;
   const useChamfer = spec.enableChamfer && !skipChamfer;
-  const minorD = r3(Math.max(spec.dMm * 0.72, spec.dMm - 1.0825 * spec.pitchMm));
+  const minorD = helical
+    ? r3(spec.threadProfile.screwMinorDiaMm)
+    : r3(Math.max(spec.dMm * 0.72, spec.dMm - 1.0825 * spec.pitchMm));
   const clearance = Math.max(0, boreD - spec.dMm);
-  const boreMinorD = r3(minorD + clearance);
+  const boreMinorD = helical ? r3(spec.threadProfile.nutMinorDiaMm) : r3(minorD + clearance);
   const coreBoreD = useThreads ? boreMinorD : boreD;
   const topOver = style === 'cap' ? 0 : 0.04;
 
@@ -208,20 +365,7 @@ export function emitNutBoreThreadsAndChamfer(
   if (useThreads) {
     const tStart = r3(Math.max(0.2, chamferH * 0.7));
     const tEnd = r3(boreDepth - (style === 'cap' ? 0.25 : Math.max(0.2, chamferH * 0.7)));
-    const span = tEnd - tStart;
-    const crests = Math.min(8, Math.max(2, Math.floor(span / Math.max(spec.pitchMm, 0.6))));
-    if (span >= 1.2) {
-      const cutInnerD = r3(Math.max(0.4, boreMinorD - 0.04));
-      const zOffsets: number[] = [];
-      const diameters: number[] = [];
-      const steps = crests * 2;
-      for (let i = 0; i <= steps; i++) {
-        zOffsets.push(r3(tStart + (span * i) / steps));
-        diameters.push(i % 2 === 1 ? boreD : cutInnerD);
-      }
-      const sections = buildRingProfiles(b, p, zOffsets, diameters, `${p.namePrefix} nth`);
-      emitLoftSections(b, 'cut', `${label} Thread Geometry`, p.bodyKey, sections);
-    }
+    emitNutCutThread(b, spec, p, label, boreD, boreMinorD, tStart, r3(tEnd - tStart), helical);
   }
 
   if (useChamfer && chamferH >= 0.08) {
