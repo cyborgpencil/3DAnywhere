@@ -15,6 +15,7 @@ export {
   PARAMETRIC_ENCLOSURE_DEFINITION,
   RUGGED_BOX_DEFINITION,
   TRACK_SLIDES_DEFINITION,
+  HOOK_DEFINITION,
   findParametricDefinitionById,
   migrateLBracketValues,
   copyLegAToLegBValues,
@@ -57,6 +58,7 @@ export { buildHoseConnectorPlan } from './hoseConnectorPlan';
 export { buildLBracketPlan, readLBracketDims, type LBracketDims } from './lBracketPlan';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
 export { buildTrackSlidesPlan } from './trackSlidesPlan';
+export { buildHookContour, buildHookPlan, readHookDims, validateHookDims } from './hookPlan';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
 export { resolveDefinitionTooltip, resolveParamFieldHelp } from './paramFieldHelp';
 export { buildParametricGhostMeshes, type ParametricGhostMeshData } from './parametricGhostMesh';

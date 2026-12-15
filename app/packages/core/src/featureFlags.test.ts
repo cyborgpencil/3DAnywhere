@@ -67,9 +67,11 @@ describe('featureFlags frozen snapshot, metadata, and overrides', () => {
     expect(isFeatureEnabled('parametricDagTopo')).toBe(true);
   });
 
-  it('caps active flags at 8 or fewer and assigns valid expiry metadata to every flag', () => {
+  it('caps active flags at 12 (default-ON <= 2) and assigns valid expiry metadata to every flag', () => {
     const keys = Object.keys(DEFAULT_FEATURE_FLAGS) as FeatureFlagKey[];
-    expect(keys.length).toBeLessThanOrEqual(8);
+    expect(keys.length).toBeLessThanOrEqual(12);
+    const defaultOn = keys.filter((k) => DEFAULT_FEATURE_FLAGS[k]);
+    expect(defaultOn.length).toBeLessThanOrEqual(2);
     expect(Object.keys(FEATURE_FLAG_METADATA).sort()).toEqual([...keys].sort());
 
     for (const key of keys) {

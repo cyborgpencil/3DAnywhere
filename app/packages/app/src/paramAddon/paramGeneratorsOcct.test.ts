@@ -4,6 +4,14 @@ import {
   createDocumentStore,
   getComponentNode,
 } from '@3da/core';
+import {
+  layFlatForPrint,
+  meshFromTessellation,
+  parseStl,
+  parseThreeMf,
+  writeBinaryStl,
+  writeThreeMf,
+} from '@3da/io';
 import { setOC } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +21,7 @@ import {
   CASE_WITH_INSERTS_DEFINITION,
   CLAMPS_DEFINITION,
   CLIP_DEFINITION,
+  HOOK_DEFINITION,
   HOSE_CONNECTOR_DEFINITION,
   L_BRACKET_DEFINITION,
   NUT_DEFINITION,
@@ -24,6 +33,7 @@ import {
   createSolidSession,
   disposeSolidSession,
 } from '../../../kernel/src/occt-worker/solidSession';
+import { tessellateStoredShape } from '../../../kernel/src/occt-worker/solidIo';
 import { prepareKernelInput } from '../model/modelEngineFeature';
 
 async function rebuildPlanInOcct(
@@ -52,6 +62,40 @@ async function rebuildPlanInOcct(
       axes: input.axes,
       points: input.points,
     });
+  } finally {
+    disposeSolidSession(session);
+  }
+}
+
+async function rebuildAndTessellateInOcct(
+  def: Parameters<typeof buildParametricPlan>[0],
+  values: Record<string, number | string | boolean>,
+) {
+  const doc = createDocument({ name: 'OcctParamMeshTest' });
+  const store = createDocumentStore(doc);
+  const built = buildParametricPlan(def, values, { componentId: doc.activeComponentId });
+  if (!built.valid || !built.input) {
+    throw new Error(`Invalid plan for ${def.id}: ${built.errors.join('; ')}`);
+  }
+  store.dispatch(applyParametricObjectCommand(built.input));
+  const nextDoc = store.getDocument();
+  const comp = getComponentNode(nextDoc, nextDoc.activeComponentId);
+  const features = comp?.features ?? [];
+  const input = prepareKernelInput(nextDoc, features, null);
+
+  setOC(await initOpenCascade());
+  const session = createSolidSession();
+  try {
+    const res = runRebuild(session, {
+      features: input.features,
+      profiles: input.profiles,
+      planes: input.planes,
+      axes: input.axes,
+      points: input.points,
+    });
+    const first = res.shapes[0];
+    const mesh = first ? tessellateStoredShape(session, first.handleId, 'standard') : null;
+    return { res, mesh };
   } finally {
     disposeSolidSession(session);
   }
@@ -246,4 +290,89 @@ describe('Parametric generators real OCCT rebuild', () => {
     expect(splitNut.status).toBe('ok');
     expect(splitNut.shapes).toHaveLength(1);
   }, 120_000);
+
+  it('rebuilds Parametric Hook S-hook, asymmetric ends, and J-hook watertight in real OCCT with STL & 3MF export', async () => {
+    const cases: Array<Record<string, number | string | boolean>> = [
+      {},
+      {
+        endARadius: 18,
+        endAOpening: 14,
+        endASweepDeg: 200,
+        endBRadius: 8,
+        endBOpening: 6,
+        endBSweepDeg: 180,
+        endBTipStyle: 'flat',
+        endBTipLength: 6,
+      },
+      { ...(HOOK_DEFINITION.presets?.find((p) => p.id === 'j-hook')?.values ?? {}) },
+    ];
+
+    for (const overrides of cases) {
+      const { res, mesh } = await rebuildAndTessellateInOcct(HOOK_DEFINITION, overrides);
+      expect(res.status).toBe('ok');
+      expect(res.shapes).toHaveLength(1);
+      const shape = res.shapes[0];
+      expect(shape).toBeDefined();
+      if (!shape) return;
+      expect(shape.volumeMm3).toBeGreaterThan(1000);
+      expect(mesh).not.toBeNull();
+      if (!mesh) return;
+      expect(countOpenBoundaryEdges(mesh.positionsMm, mesh.indices)).toBe(0);
+
+      const imported = meshFromTessellation(mesh.positionsMm, mesh.indices);
+      const laid = layFlatForPrint([{ mesh: imported }]);
+      expect(laid.meshes).toHaveLength(1);
+      const laidMesh = laid.meshes[0];
+      expect(laidMesh).toBeDefined();
+      if (!laidMesh) return;
+      const laidPos = laidMesh.positionsMm;
+      let laidMinZ = Infinity;
+      for (let i = 2; i < laidPos.length; i += 3) {
+        if ((laidPos[i] ?? 0) < laidMinZ) laidMinZ = laidPos[i] ?? 0;
+      }
+      expect(Math.abs(laidMinZ)).toBeLessThan(0.05);
+
+      const stlRound = parseStl(writeBinaryStl(laid.meshes, 'hook'));
+      expect(stlRound.triangleCount).toBe(laidMesh.triangleCount);
+      const mfRound = parseThreeMf(writeThreeMf(laid.meshes, 'hook'));
+      expect(mfRound.triangleCount).toBe(laidMesh.triangleCount);
+    }
+  }, 120_000);
 });
+
+function countOpenBoundaryEdges(positions: Float32Array, indices: Uint32Array): number {
+  const vertexMap = new Map<string, number>();
+  const remap = new Uint32Array(Math.floor(positions.length / 3));
+  let nextId = 0;
+  for (let i = 0; i < remap.length; i += 1) {
+    const key = `${String(Math.round((positions[i * 3] ?? 0) * 1e3))},${String(
+      Math.round((positions[i * 3 + 1] ?? 0) * 1e3),
+    )},${String(Math.round((positions[i * 3 + 2] ?? 0) * 1e3))}`;
+    let mapped = vertexMap.get(key);
+    if (mapped === undefined) {
+      mapped = nextId;
+      nextId += 1;
+      vertexMap.set(key, mapped);
+    }
+    remap[i] = mapped;
+  }
+  const edges = new Map<string, number>();
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const a = remap[indices[t] ?? 0] ?? 0;
+    const b = remap[indices[t + 1] ?? 0] ?? 0;
+    const c = remap[indices[t + 2] ?? 0] ?? 0;
+    for (const [u, v] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as const) {
+      const k = u < v ? `${String(u)}:${String(v)}` : `${String(v)}:${String(u)}`;
+      edges.set(k, (edges.get(k) ?? 0) + 1);
+    }
+  }
+  let bad = 0;
+  for (const count of edges.values()) {
+    if (count !== 2) bad += 1;
+  }
+  return bad;
+}

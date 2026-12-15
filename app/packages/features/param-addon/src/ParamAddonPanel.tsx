@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import type {
-  ApplyParametricObjectInput,
-  DisplayUnit,
-  NodeId,
-  ParametricObjectDefinition,
-  ParametricObjectInstance,
-  ParametricValues,
+import {
+  isFeatureEnabled,
+  type ApplyParametricObjectInput,
+  type DisplayUnit,
+  type NodeId,
+  type ParametricObjectDefinition,
+  type ParametricObjectInstance,
+  type ParametricValues,
 } from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import {
@@ -94,6 +95,13 @@ function ParamAddonTabsBar(props: {
   );
 }
 
+function filterVisibleLibraryDefinitions(
+  defs: readonly ParametricObjectDefinition[],
+): readonly ParametricObjectDefinition[] {
+  const hooksEnabled = isFeatureEnabled('paramHooks');
+  return hooksEnabled ? defs : defs.filter((def) => def.generator !== 'hook');
+}
+
 function useParamAddonState(
   componentId: NodeId,
   initialDefinitionId?: string | null,
@@ -164,6 +172,7 @@ function useParamAddonState(
     savedDefs,
     setSavedDefs,
     allDefinitions,
+    visibleLibraryDefinitions: filterVisibleLibraryDefinitions(allDefinitions),
     tab,
     setTab,
     selectedDef,
@@ -337,7 +346,7 @@ function ParamAddonBody(props: {
   }
   return (
     <ParamAddonLibraryView
-      definitions={s.allDefinitions}
+      definitions={s.visibleLibraryDefinitions}
       selectedDefId={s.selectedDef.id}
       importError={s.importError}
       onSelectDef={(id) => {
@@ -455,7 +464,7 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
         {s.tab !== 'configure' ? (
           <ParamAddonTabsBar
             tab={s.tab}
-            libraryCount={s.allDefinitions.length}
+            libraryCount={s.visibleLibraryDefinitions.length}
             instanceCount={props.instances.length}
             onSelectTab={(t) => {
               s.setTab(t);

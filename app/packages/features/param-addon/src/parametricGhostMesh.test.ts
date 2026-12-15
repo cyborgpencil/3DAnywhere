@@ -61,6 +61,11 @@ describe('buildParametricGhostMeshes', () => {
       { id: 'case-with-inserts' },
       { id: 'organizer-bin' },
       { id: 'rugged-box' },
+      { id: 'hook' },
+      {
+        id: 'hook',
+        overrides: { endARadius: 16, endBRadius: 8, endBSweepDeg: 90, endBTipStyle: 'flat' },
+      },
       { id: 'parametric-enclosure', overrides: { doorStyle: 'Single' } },
       { id: 'parametric-enclosure', overrides: { doorStyle: 'Sliding' } },
     ];
