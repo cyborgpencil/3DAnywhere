@@ -13,6 +13,50 @@ import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { attachCarriedFacesAndEdges } from './solidFaceAttach';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
+function safeMeasureVolume(shape: Shape3D): number {
+  try {
+    const v = measureVolume(shape);
+    return Number.isFinite(v) ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Fuses two shapes via OCCT union, retrying with swapped operand order if `a.fuse(b)`
+ * throws or collapses to a zero/smaller volume (OCCT `BRepAlgoAPI_Fuse` order sensitivity).
+ */
+export function fuseShapesWithSwapFallback(a: Shape3D, b: Shape3D, featureId: string): Shape3D {
+  const minExpectedVol =
+    Math.max(safeMeasureVolume(a), safeMeasureVolume(b)) - DEFAULT_VOLUME_TOLERANCE_MM3;
+  let first: Shape3D | null = null;
+  let firstError: unknown = null;
+  try {
+    first = a.fuse(b);
+  } catch (error) {
+    firstError = error;
+  }
+  const firstVol = first ? safeMeasureVolume(first) : 0;
+  if (first && firstVol > DEFAULT_VOLUME_TOLERANCE_MM3 && firstVol >= minExpectedVol) {
+    return first;
+  }
+  let second: Shape3D | null = null;
+  try {
+    second = b.fuse(a);
+  } catch {
+    // Keep null when fallback fuse throws.
+  }
+  const secondVol = second ? safeMeasureVolume(second) : 0;
+  if (second && secondVol > firstVol) {
+    first?.delete();
+    return second;
+  }
+  second?.delete();
+  if (first) return first;
+  const message = firstError instanceof Error ? firstError.message : 'Boolean operation failed.';
+  throw new KernelError('kernel-error', message, featureId);
+}
+
 function runStepBoolean(
   operation: BooleanOperation,
   current: Shape3D,
@@ -20,10 +64,11 @@ function runStepBoolean(
   featureId: string,
 ): Shape3D {
   try {
-    if (operation === 'union') return current.fuse(tool);
+    if (operation === 'union') return fuseShapesWithSwapFallback(current, tool, featureId);
     if (operation === 'subtract') return current.cut(tool);
     return current.intersect(tool);
   } catch (error) {
+    if (error instanceof KernelError) throw error;
     const message = error instanceof Error ? error.message : 'Boolean operation failed.';
     throw new KernelError('kernel-error', message, featureId);
   }

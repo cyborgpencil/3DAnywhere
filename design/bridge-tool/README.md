@@ -1,6 +1,6 @@
 # design/bridge-tool
 
-**Bridge tool** (v1: 7 desktop frames `bridge-01..06,08` + 1 inner-screen frame `bridge-07`; same-body & Support mode behind `bridgeSupport: true`: 4 desktop frames `bridge-09..12` + 1 inner-screen frame `bridge-13`, all at `1280 × 720` except `bridge-07` and `bridge-13` at `752 × 835` @ 3x). Design folder for the Bridge tool (straight solid between two picked sketch points, same-body auto-Join, single-node raycast Support mode with `None`/`Taper`/`Foot` and optional breakaway gap, self-intersection guard, parametric follow, `New body` or `Join`).
+**Bridge tool** (v1: 7 desktop frames `bridge-01..06,08` + 1 inner-screen frame `bridge-07`; same-body & Support mode behind `bridgeSupport: true`: 4 desktop frames `bridge-09..12` + 1 inner-screen frame `bridge-13`, all at `1280 × 720` except `bridge-07` and `bridge-13` at `752 × 835` @ 3x). Design folder for the Bridge tool (straight solid between two exact selected sketch points on face/offset/3D planes with zero auto-pick or overshoot on `New body`, geometric `0.15 mm` body-contact `Join` & same-body `Join (auto)`, Outliner `Edit feature…` + Timeline re-edit with downstream union cleanup, single-node raycast Support mode with `None`/`Taper`/`Foot` and optional breakaway gap, self-intersection guard, parametric follow, `New body` or `Join`).
 
 Frames live in `design/bridge-tool/mockups/`; source `mockups/bridge_tool_v2.py` (reuses `design/sketch-part-batch2/mockups/spb2_kit.py` and `design/mockup-kit/desktop_kit.py`). PNGs are git-ignored; rebuild with:
 

@@ -525,4 +525,33 @@ describe('OutlinerPanel options & menu', () => {
       vi.useRealTimers();
     }
   });
+
+  it('shows Edit feature... in the row menu for editable body and boolean combo rows', () => {
+    const onEditFeature = vi.fn();
+    renderPanel(
+      makeProps({
+        menuId: 'body-bridge',
+        onEditFeature,
+        rows: [
+          ...SAMPLE_ROWS,
+          {
+            ...SAMPLE_ROWS[1],
+            id: 'body-bridge',
+            name: 'Bridge 1',
+            sourceFeatureId: 'bridge-feat-1',
+            editableFeatureId: 'bridge-feat-1',
+          } as OutlinerRow,
+        ],
+      }),
+    );
+    const editBtn = findByTestId(
+      document.body,
+      'outliner-edit-feature-body-bridge',
+    ) as HTMLButtonElement;
+    expect(editBtn.disabled).toBe(false);
+    act(() => {
+      editBtn.click();
+    });
+    expect(onEditFeature).toHaveBeenCalledWith('bridge-feat-1');
+  });
 });

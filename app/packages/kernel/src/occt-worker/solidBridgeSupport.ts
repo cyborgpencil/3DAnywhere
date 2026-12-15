@@ -20,16 +20,21 @@ import type {
   BridgeRayHitInfo,
   BridgeSelfIntersectionInfo,
   KernelBridgePoint,
+  KernelFaceInfo,
   KernelProfile2D,
   KernelShapeSummary,
 } from '../protocol/types';
 import { computeBridgeFrame, JOIN_END_EXTENSION_MM } from '../rebuild/bridgeFrame';
 import {
+  BRIDGE_SURFACE_TOL_MM,
   castBridgeSupportRay,
   detectBridgeSegmentSelfIntersection,
+  isPointInExpandedBox,
+  isPointOnOrInsideMesh,
   supportDirectionVector,
   type RaycastMeshInput,
 } from '../rebuild/bridgeRayCast';
+import { carryRolesAfterMove, inspectShapeEdges, inspectShapeFaces } from './solidFaceTags';
 import {
   drawingFromClosedContour,
   extractSketches,
@@ -37,7 +42,7 @@ import {
   normalizeHole,
   profileLoops,
 } from './solidGeometry';
-import { requireShape, type SolidSession } from './solidSession';
+import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 /** Locates a built shape index matching `bodyId` directly or via feature lineage. */
 export function findBodyIndexWithLineage(
@@ -130,6 +135,68 @@ function resolveCandidateBodies(
     if (hit) return [hit];
   }
   return built;
+}
+
+function assignBridgeFaceRoles(
+  shape: Shape3D,
+  featureId: NodeId,
+  existingFaces?: readonly KernelFaceInfo[],
+): KernelFaceInfo[] {
+  const baseFaces = existingFaces
+    ? carryRolesAfterMove(shape, existingFaces, { x: 0, y: 0, z: 0 })
+    : inspectShapeFaces(shape);
+  let idx = 0;
+  return baseFaces.map((f) => {
+    if (!f.planar || f.role !== undefined) return f;
+    idx += 1;
+    return {
+      ...f,
+      sourceFeatureId: f.sourceFeatureId ?? featureId,
+      role: `bridge-${String(idx)}`,
+    };
+  });
+}
+
+/** Summarizes a built Bridge solid and assigns deterministic planar face roles + edge anchors. */
+export function finalizeSolidBridgeSummary(args: {
+  readonly session: SolidSession;
+  readonly feature: BridgeFeature;
+  readonly solid: Shape3D;
+  readonly ownerFeatureId: NodeId | null;
+  readonly existingFaces?: readonly KernelFaceInfo[] | undefined;
+}): KernelShapeSummary {
+  const raw = summarizeShape(args.session, args.solid, args.ownerFeatureId);
+  const faces = assignBridgeFaceRoles(
+    args.solid,
+    args.ownerFeatureId ?? args.feature.id,
+    args.existingFaces,
+  );
+  const summary: KernelShapeSummary = {
+    ...raw,
+    faces,
+    edges: inspectShapeEdges(args.solid, faces, args.ownerFeatureId),
+  };
+  args.session.summaries.set(summary.handleId, summary);
+  return summary;
+}
+
+/** Returns feature/handle IDs of built solids whose surface or interior contains `pointMm`. */
+export function findBuiltBodyIdsContainingPoint(
+  session: SolidSession,
+  built: readonly KernelShapeSummary[],
+  pointMm: Vec3Mm,
+  tolMm = BRIDGE_SURFACE_TOL_MM,
+): NodeId[] {
+  const ids: NodeId[] = [];
+  for (const body of built) {
+    if (!isPointInExpandedBox(pointMm, body.boundingBoxMm, tolMm)) continue;
+    const shape = session.shapes.get(body.handleId);
+    if (!shape) continue;
+    if (!isPointOnOrInsideMesh(pointMm, shapeToRaycastMesh(shape), tolMm)) continue;
+    const id = body.featureId ?? body.handleId;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
 }
 
 /** Casts a Support ray against the owner body (or closest built body) inside the OCCT session. */

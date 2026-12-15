@@ -12,8 +12,11 @@ import type {
   TessellationQuality,
 } from '@3da/kernel';
 import type { BridgeDraft } from '../../../features/bridge-tool/src/index';
+import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
+import { getLoadedBridgeMeshChecker, loadBridgeMeshChecker } from './bridgeMeshCheckLoader';
 import {
+  collectAllBridgeNodes,
   collectClosedBridgeSketches,
   collectVisibleBridgeNodes,
   type ResolvedBridgeNode,
@@ -34,6 +37,7 @@ export type BridgeSessionDeps = {
   readonly doc: ProjectDocument;
   readonly features: readonly Feature[];
   readonly lastRebuild: RebuildResult | null;
+  readonly meshes?: readonly BodyMeshView[] | undefined;
   readonly toolPreviewResult?: RebuildResult | null | undefined;
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
@@ -150,24 +154,62 @@ function useBridgePreviewEffect(args: {
   ]);
 }
 
+function useBridgeMeshCheckerLoaded(draft: BridgeDraft | null): boolean {
+  const [meshCheckReady, setMeshCheckReady] = useState(() => getLoadedBridgeMeshChecker() !== null);
+  useEffect(() => {
+    if (!draft || meshCheckReady) return undefined;
+    let active = true;
+    void loadBridgeMeshChecker().then(
+      () => {
+        if (active) setMeshCheckReady(true);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [draft, meshCheckReady]);
+  return meshCheckReady;
+}
+
+function computeBridgeNodeDistanceMm(
+  resolvedA: ResolvedBridgeNode | null,
+  resolvedB: ResolvedBridgeNode | null,
+): number | null {
+  if (!resolvedA || !resolvedB) return null;
+  return Math.hypot(
+    resolvedB.worldMm.x - resolvedA.worldMm.x,
+    resolvedB.worldMm.y - resolvedA.worldMm.y,
+    resolvedB.worldMm.z - resolvedA.worldMm.z,
+  );
+}
+
 function useBridgeNodesAndPreviewReports(
   deps: BridgeSessionDeps,
   draft: BridgeDraft | null,
   bridgeSupportEnabled: boolean,
 ) {
   const [settledPreviewKey, setSettledPreviewKey] = useState<string | null>(null);
+  const meshCheckReady = useBridgeMeshCheckerLoaded(draft);
+  const checker = meshCheckReady ? getLoadedBridgeMeshChecker() : null;
+  const excludeFeatureId = draft?.editingFeatureId ?? null;
   const visibleNodes = useMemo(
-    () => collectVisibleBridgeNodes(deps.doc, deps.lastRebuild),
-    [deps.doc, deps.lastRebuild],
+    () =>
+      collectVisibleBridgeNodes(deps.doc, deps.lastRebuild, deps.meshes, excludeFeatureId, checker),
+    [deps.doc, deps.lastRebuild, deps.meshes, excludeFeatureId, checker],
+  );
+  const allNodes = useMemo(
+    () => collectAllBridgeNodes(deps.doc, deps.lastRebuild, deps.meshes, excludeFeatureId, checker),
+    [deps.doc, deps.lastRebuild, deps.meshes, excludeFeatureId, checker],
   );
   const closedSketches = useMemo(() => collectClosedBridgeSketches(deps.doc), [deps.doc]);
   const resolvedA = useMemo(
-    () => findResolvedNode(visibleNodes, draft?.nodeA ?? null),
-    [draft?.nodeA, visibleNodes],
+    () => findResolvedNode(allNodes, draft?.nodeA ?? null),
+    [allNodes, draft?.nodeA],
   );
   const resolvedB = useMemo(
-    () => findResolvedNode(visibleNodes, draft?.nodeB ?? null),
-    [draft?.nodeB, visibleNodes],
+    () => findResolvedNode(allNodes, draft?.nodeB ?? null),
+    [allNodes, draft?.nodeB],
   );
   const supportMode = bridgeSupportEnabled && draft?.mode === 'support';
   const sameBodyDetected = useMemo(
@@ -175,14 +217,7 @@ function useBridgeNodesAndPreviewReports(
     [bridgeSupportEnabled, resolvedA, resolvedB, supportMode],
   );
   const distanceMm = useMemo(
-    () =>
-      resolvedA && resolvedB
-        ? Math.hypot(
-            resolvedB.worldMm.x - resolvedA.worldMm.x,
-            resolvedB.worldMm.y - resolvedA.worldMm.y,
-            resolvedB.worldMm.z - resolvedA.worldMm.z,
-          )
-        : null,
+    () => computeBridgeNodeDistanceMm(resolvedA, resolvedB),
     [resolvedA, resolvedB],
   );
   const previewKey = useMemo(
@@ -201,7 +236,6 @@ function useBridgeNodesAndPreviewReports(
     bridgeSupportEnabled && !supportPending
       ? (previewReport?.bridgeSelfIntersection ?? null)
       : null;
-
   useBridgePreviewEffect({
     deps,
     draft,
@@ -212,7 +246,6 @@ function useBridgeNodesAndPreviewReports(
     previewKey,
     setSettledPreviewKey,
   });
-
   return {
     visibleNodes,
     closedSketches,
@@ -273,7 +306,7 @@ export function useBridgeDerivedAndPreview(
         supportHit: base.supportHit,
         supportPending: base.supportPending,
         canJoin,
-        joinDisabledReason: 'Needs a body owning a node',
+        joinDisabledReason: 'Place a node on or in a body',
       }),
     [
       base.distanceMm,

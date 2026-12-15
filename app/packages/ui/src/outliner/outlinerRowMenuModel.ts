@@ -129,13 +129,33 @@ function buildMoveToMenuActions(
   }));
 }
 
+function buildEditFeatureAction(
+  row: OutlinerRow,
+  panel: OutlinerPanelProps,
+): OutlinerMenuAction | null {
+  const featId = row.editableFeatureId ?? row.booleanFeatureId;
+  if (!featId || !panel.onEditFeature) return null;
+  return {
+    key: 'edit-feature',
+    label: 'Edit feature…',
+    testId: `outliner-edit-feature-${row.id}`,
+    disabled: row.locked,
+    tooltip: row.locked ? 'Locked item cannot be edited' : 'Open feature parameters for editing',
+    run: () => {
+      panel.onEditFeature?.(featId);
+    },
+  };
+}
+
 function buildSyntheticComboMenuActions(
   row: OutlinerRow,
   panel: OutlinerPanelProps,
   visibilityAction: OutlinerMenuAction,
 ): readonly OutlinerMenuAction[] {
+  const editAction = buildEditFeatureAction(row, panel);
   return [
     visibilityAction,
+    ...(editAction ? [editAction] : []),
     {
       key: 'show-all',
       label: 'Show all',
@@ -216,10 +236,14 @@ export function buildRowMenuActions(
     },
   };
   const addHereAction = buildAddHereAction(row, panel);
+  const editFeatureAction = buildEditFeatureAction(row, panel);
   if (row.menuActions) {
-    return addHereAction
-      ? [visibilityAction, addHereAction, ...row.menuActions]
-      : [visibilityAction, ...row.menuActions];
+    return [
+      visibilityAction,
+      ...(addHereAction ? [addHereAction] : []),
+      ...(editFeatureAction ? [editFeatureAction] : []),
+      ...row.menuActions,
+    ];
   }
   if (row.kind === 'parametric' || row.booleanFeatureId || row.id.startsWith('param-body:')) {
     const [first, ...rest] = buildSyntheticComboMenuActions(row, panel, visibilityAction);
@@ -242,6 +266,7 @@ export function buildRowMenuActions(
     ...(canLock ? [lockAction] : []),
     ...buildComponentMenuActions(row, panel),
     ...buildSketchRowActions(row, panel),
+    ...(editFeatureAction ? [editFeatureAction] : []),
     ...(row.canEditConstruct && panel.onEditConstructNode
       ? [
           {

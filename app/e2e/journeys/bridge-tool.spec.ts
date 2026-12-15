@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { env } from 'node:process';
 import { expect, test, type Page } from '@playwright/test';
@@ -14,6 +15,7 @@ import {
 import { settledCamera } from '../drivers/cameraFrames';
 import { setupBridgeScene } from '../frame-check/scenarios/bridge';
 import {
+  buildModel1LBracketArchive,
   buildSameBodyUArchive,
   buildSupportCBracketArchive,
   buildThreeWallArchive,
@@ -414,5 +416,170 @@ test.describe('Part mode Bridge same-body & Support', () => {
     await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
       timeout: 60_000,
     });
+  });
+
+  test('desktop-mouse: Model 1 L-bracket + disc boss + offset-plane nodes enables Join, builds New body at exact nodes + Boolean Union, reopens via Outliner, and follows edits', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
+    test.setTimeout(180_000);
+    const harness = await gotoBridgeSupportApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await importArchiveFixture(
+        page,
+        harness,
+        testInfo.outputPath('model1-lbracket.3da'),
+        buildModel1LBracketArchive(),
+      );
+
+      // Offset-plane nodes on disc top (Z=13) and upright face (Z=30) enable Join (auto) cleanly.
+      await page.getByTestId('rail-part-bridge').click();
+      await expect(page.getByTestId('bridge-panel')).toBeVisible();
+      await expect(page.getByTestId('bridge-same-body-badge')).toContainText('Same body detected', {
+        timeout: 60_000,
+      });
+      await expect(page.getByTestId('bridge-result-join')).toBeEnabled();
+      await expect(page.getByTestId('bridge-result-join')).toBeChecked();
+      await expect(page.getByTestId('bridge-length-chip')).toBeVisible();
+
+      // Switch to New body (Rect 6x4) -> exact span between (20,20,13) and (55,20,30) with zero extension.
+      await page.getByTestId('bridge-result-new').check();
+      await page.getByTestId('bridge-width').click();
+      await enterNumericValue(page, 'mouse', '6', 'done');
+      await page.getByTestId('bridge-thickness').click();
+      await enterNumericValue(page, 'mouse', '4', 'done');
+      await page.getByTestId('bridge-ok').click();
+      await expect(page.getByTestId('bridge-panel')).toHaveCount(0);
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '2', {
+        timeout: 60_000,
+      });
+
+      const docAfterNew = await harness.readDocument();
+      const createdBridge = findBridgeFeature(docAfterNew);
+      if (!createdBridge) throw new Error('Bridge feature missing on Model 1');
+      const bridgeId = createdBridge.id;
+      const bridgeBody = Object.values(docAfterNew.nodes).find(
+        (n) => n.kind === 'body' && n.sourceFeatureId === bridgeId,
+      );
+      if (!bridgeBody) throw new Error('Bridge BodyNode missing after New body');
+
+      const newBridgeShape = (await harness.readHarnessState()).model?.shapes.find(
+        (s) => s.featureId === bridgeId,
+      );
+      if (!newBridgeShape) throw new Error('Bridge shape missing');
+      expect(newBridgeShape.boundingBoxMm.min.x).toBeGreaterThan(17.5);
+      expect(newBridgeShape.boundingBoxMm.max.x).toBeLessThanOrEqual(56.5);
+      expect(newBridgeShape.boundingBoxMm.max.x - newBridgeShape.boundingBoxMm.min.x).toBeCloseTo(
+        36.8,
+        0,
+      );
+
+      // Boolean Union Body 1 + Bridge 1 into one solid.
+      if (!(await page.getByTestId('outliner-panel').isVisible())) {
+        await page.getByTestId('rail-pull-right').click();
+        await expect(page.getByTestId('outliner-panel')).toBeVisible();
+      }
+      await page.keyboard.press('b');
+      await expect(page.getByTestId('boolean-panel')).toBeVisible();
+      await page.getByTestId('outliner-name-body-m1').click();
+      await page.getByTestId(`outliner-name-${bridgeBody.id}`).click();
+      await page.getByTestId('boolean-op-union').click();
+      await page.getByTestId('boolean-apply').click();
+      await expect(page.getByTestId('boolean-panel')).toHaveCount(0);
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
+        timeout: 60_000,
+      });
+      const unionRectVol = (await harness.readHarnessState()).model?.shapes[0]?.volumeMm3 ?? 0;
+
+      // Reopen Bridge 1 via Outliner Edit feature..., change profile to Round (8 mm) -> Union follows.
+      if (!(await page.getByTestId('outliner-panel').isVisible())) {
+        await page.getByTestId('rail-pull-right').click();
+        await expect(page.getByTestId('outliner-panel')).toBeVisible();
+      }
+      const docUnion = await harness.readDocument();
+      const unionComp = docUnion.nodes[docUnion.activeComponentId];
+      const unionId =
+        unionComp?.kind === 'component'
+          ? [...unionComp.features].reverse().find((f) => f.kind === 'boolean')?.id
+          : undefined;
+      if (unionId) {
+        const toggle = page.getByTestId(`outliner-toggle-bool:${unionId}`);
+        if (
+          (await toggle.count()) > 0 &&
+          (await toggle.getAttribute('aria-expanded')) === 'false'
+        ) {
+          await toggle.click();
+        }
+      }
+      await page.getByTestId(`outliner-more-${bridgeBody.id}`).click();
+      await page.getByTestId(`outliner-edit-feature-${bridgeBody.id}`).click();
+      await expect(page.getByTestId('bridge-panel')).toBeVisible();
+      await page.getByTestId('bridge-profile-round').click();
+      await page.getByTestId('bridge-diameter').click();
+      await enterNumericValue(page, 'mouse', '8', 'done');
+      await page.getByTestId('bridge-ok').click();
+      await expect(page.getByTestId('bridge-panel')).toHaveCount(0);
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
+        timeout: 60_000,
+      });
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes[0]?.volumeMm3 ?? 0, {
+          timeout: 60_000,
+        })
+        .toBeGreaterThan(unionRectVol + 400);
+      const unionRoundVol = (await harness.readHarnessState()).model?.shapes[0]?.volumeMm3 ?? 0;
+
+      // Move offset-plane node Pt 2 in Sketch 5 (Y=20 -> Y=10) -> Bridge & Union rebuild and follow.
+      if (!(await page.getByTestId('outliner-panel').isVisible())) {
+        await page.getByTestId('rail-pull-right').click();
+      }
+      await page.getByTestId('outliner-more-sk-upright-node').click();
+      await page.getByTestId('outliner-edit-sketch-sk-upright-node').click();
+      await expect(page.getByTestId('mode-dropdown')).toHaveText('Sketch');
+      await page.getByTestId('rail-select').click();
+      await tapWorldPoint(page, harness, driver, { x: 55, y: 20, z: 30 });
+      await page.keyboard.press('g');
+      await expect(page.getByTestId('move-panel')).toBeVisible();
+      await page.getByTestId('move-y').click();
+      await enterNumericValue(page, 'mouse', '-10', 'apply');
+      await expect(page.getByTestId('move-panel')).toHaveCount(0);
+
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
+        timeout: 60_000,
+      });
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes[0]?.volumeMm3 ?? 0, {
+          timeout: 60_000,
+        })
+        .toBeGreaterThan(unionRoundVol + 50);
+
+      const shotDir = env.BRIDGE_EXACT_SHOT_DIR;
+      if (shotDir) {
+        await page.screenshot({ path: join(shotDir, 'app-m1-union.png') });
+      }
+
+      // Reopen Bridge 1 from Timeline and switch to Join (auto) -> cleans downstream Boolean Union, keeps 1 solid.
+      await page.getByTestId('rail-features').click();
+      await page.getByTestId(`timeline-edit-${bridgeId}`).click();
+      await expect(page.getByTestId('bridge-panel')).toBeVisible();
+      await expect(page.getByTestId('bridge-result-join')).toBeEnabled();
+      await page.getByTestId('bridge-result-join').check();
+      await page.getByTestId('bridge-ok').click();
+      await expect(page.getByTestId('bridge-panel')).toHaveCount(0);
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
+        timeout: 60_000,
+      });
+      const finalBridge = findBridgeFeature(await harness.readDocument());
+      expect(finalBridge?.operation).toBe('join');
+      expect(finalBridge?.profile).toEqual({ kind: 'round', diameterMm: 8 });
+      if (shotDir) {
+        await page.screenshot({ path: join(shotDir, 'app-m1-join.png') });
+      }
+    } finally {
+      await driver.dispose();
+    }
   });
 });

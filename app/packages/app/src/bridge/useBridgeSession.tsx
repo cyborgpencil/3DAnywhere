@@ -10,7 +10,12 @@ import {
   type BridgeSelfIntersectionPrompt,
   type SupportHitStatus,
 } from '../../../features/bridge-tool/src/index';
-import { pickBridgeSketchNodeAt, type ResolvedBridgeNode } from './bridgePick';
+import { loadBridgeMeshChecker } from './bridgeMeshCheckLoader';
+import {
+  collectAllBridgeNodes,
+  pickBridgeSketchNodeAt,
+  type ResolvedBridgeNode,
+} from './bridgePick';
 import { commitBridgeDraft, readBridgePrefs, resolveBridgeLabel } from './bridgeSessionHelpers';
 import { isSameBodyBridge, resolveBodyDisplayName } from './bridgeSupportHelpers';
 import type { BridgePadBindings } from './bridgeChromeHelpers';
@@ -27,15 +32,17 @@ function applyOpenBridge(
 ): void {
   deps.onBeforeOpen();
   deps.startKernel();
+  void loadBridgeMeshChecker().catch(() => undefined);
   deps.setAppMode('model');
   const prefs = readBridgePrefs();
   if (existing) {
     const report = deps.lastRebuild?.featureReports.find((r) => r.featureId === existing.id);
+    const allNodes = collectAllBridgeNodes(deps.doc, deps.lastRebuild, deps.meshes, existing.id);
     setDraft(
       draftFromBridgeFeature(existing, prefs, {
-        nodeA: resolveBridgeLabel(visibleNodes, existing.nodeA, 'Node 1 (missing)'),
+        nodeA: resolveBridgeLabel(allNodes, existing.nodeA, 'Node 1 (missing)'),
         ...(existing.nodeB
-          ? { nodeB: resolveBridgeLabel(visibleNodes, existing.nodeB, 'Node 2 (missing)') }
+          ? { nodeB: resolveBridgeLabel(allNodes, existing.nodeB, 'Node 2 (missing)') }
           : {}),
         ...(report?.status === 'warning'
           ? { warning: report.message ?? 'Bridge node missing · Re-pick node' }
@@ -182,6 +189,7 @@ type RenderBridgePanelArgs = {
   readonly doc: ProjectDocument;
   readonly closedSketches: readonly { readonly id: string; readonly name: string }[];
   readonly canJoin: boolean;
+  readonly targetBodyCount: number;
   readonly canApply: boolean;
   readonly validationError: string | undefined;
   readonly bridgeSupportEnabled: boolean;
@@ -197,7 +205,7 @@ type RenderBridgePanelArgs = {
 
 function renderBridgePanel(args: RenderBridgePanelArgs): ReactElement | null {
   if (!args.draft) return null;
-  const joinDisabledReason = args.canJoin ? undefined : 'Needs a body owning a node';
+  const joinDisabledReason = args.canJoin ? undefined : 'Place a node on or in a body';
   return (
     <Suspense fallback={null}>
       <LazyBridgePanel
@@ -208,6 +216,7 @@ function renderBridgePanel(args: RenderBridgePanelArgs): ReactElement | null {
         displayPrecision={args.doc.units.precision}
         closedSketches={args.closedSketches}
         canJoin={args.canJoin}
+        targetBodyCount={args.targetBodyCount}
         joinDisabledReason={joinDisabledReason}
         canApply={args.canApply && !args.pad.padInvalid}
         disabledReason={args.validationError}
@@ -234,6 +243,7 @@ function useBridgePanelCallback(args: Omit<RenderBridgePanelArgs, 'pad'>) {
     doc,
     closedSketches,
     canJoin,
+    targetBodyCount,
     canApply,
     validationError,
     bridgeSupportEnabled,
@@ -255,6 +265,7 @@ function useBridgePanelCallback(args: Omit<RenderBridgePanelArgs, 'pad'>) {
         doc,
         closedSketches,
         canJoin,
+        targetBodyCount,
         canApply,
         validationError,
         bridgeSupportEnabled,
@@ -282,6 +293,7 @@ function useBridgePanelCallback(args: Omit<RenderBridgePanelArgs, 'pad'>) {
       selfIntersectConfirmOpen,
       selfIntersection,
       supportHitStatus,
+      targetBodyCount,
       updateDraft,
       validationError,
     ],
@@ -445,6 +457,7 @@ export function useBridgeSession(deps: BridgeSessionDeps) {
     doc: deps.doc,
     closedSketches: derived.closedSketches,
     canJoin: derived.canJoin,
+    targetBodyCount: derived.targetBodyIds.length,
     canApply,
     validationError: derived.validationError,
     bridgeSupportEnabled,

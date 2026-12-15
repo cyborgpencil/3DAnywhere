@@ -72,6 +72,7 @@ export type OutlinerPanelProps = {
   readonly onOpenAddPoint?: (() => void) | undefined;
   readonly onShowAll: () => void;
   readonly onEditSketch?: ((id: NodeId) => void) | undefined;
+  readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
   readonly onChangeSketchPlane?: ((id: NodeId) => void) | undefined;
   readonly onEditConstructNode?: ((id: NodeId) => void) | undefined;
   readonly canAddHere?: ((row: OutlinerRow) => boolean) | undefined;

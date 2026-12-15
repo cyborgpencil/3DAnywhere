@@ -27,6 +27,7 @@ export type BridgePanelProps = {
   readonly displayPrecision: number;
   readonly closedSketches: readonly BridgeSketchOption[];
   readonly canJoin: boolean;
+  readonly targetBodyCount?: number | undefined;
   readonly joinDisabledReason?: string | undefined;
   readonly canApply: boolean;
   readonly disabledReason?: string | undefined;
@@ -232,11 +233,17 @@ function BridgeProfileInputs(props: {
 function BridgeResultRadios(props: {
   readonly operation: BridgeOperation | null;
   readonly canJoin: boolean;
+  readonly bridgeSupportEnabled: boolean;
+  readonly targetBodyCount: number;
   readonly joinAutoLabel: boolean;
   readonly joinDisabledReason?: string | undefined;
   readonly onSelect: (operation: BridgeOperation) => void;
 }): ReactElement {
-  const joinText = props.joinAutoLabel ? 'Join (auto)' : 'Join both bodies';
+  const joinText = props.joinAutoLabel
+    ? 'Join (auto)'
+    : props.bridgeSupportEnabled && props.targetBodyCount === 1
+      ? 'Join'
+      : 'Join both bodies';
   return (
     <div className="bridge-radios" role="radiogroup" aria-label="Bridge result">
       <label className="bridge-radio">
@@ -293,17 +300,20 @@ function BridgePanelHeader(props: {
   );
 }
 
-function BridgeResultSection(props: {
+type BridgeResultSectionProps = {
   readonly draft: BridgeDraft;
   readonly shared: SharedNumeric;
   readonly closedSketches: readonly BridgeSketchOption[];
   readonly displayUnit: DisplayUnit;
   readonly canJoin: boolean;
+  readonly targetBodyCount: number;
   readonly bridgeSupportEnabled: boolean;
   readonly sameBodyDetected: boolean;
   readonly joinDisabledReason?: string | undefined;
   readonly onUpdateDraft: (patch: Partial<BridgeDraft>) => void;
-}): ReactElement {
+};
+
+function BridgeResultSection(props: BridgeResultSectionProps): ReactElement {
   const { draft, shared, bridgeSupportEnabled, sameBodyDetected } = props;
   const isSupport = bridgeSupportEnabled && draft.mode === 'support';
   const joinAutoLabel = bridgeSupportEnabled && (sameBodyDetected || isSupport);
@@ -333,21 +343,11 @@ function BridgeResultSection(props: {
       {renderNumericRow(shared, 'bridge-rotate', 'Rotate', draft.rotationDeg, '°')}
       {isSupport ? (
         <BridgeSupportOptions
+          {...shared}
           draft={draft}
           displayUnit={props.displayUnit}
           precision={shared.precision}
-          editingFieldKey={shared.editingFieldKey}
-          editingBuffer={shared.editingBuffer}
-          showKeypadButton={shared.showKeypadButton}
-          padVisible={shared.padVisible}
-          dialogRef={shared.dialogRef}
           applyDisabled={shared.applyDisabled}
-          onApply={shared.onApply}
-          onTogglePad={shared.onTogglePad}
-          onOpenField={shared.onOpenField}
-          onPadKey={shared.onPadKey}
-          onPadNext={shared.onPadNext}
-          onPadDone={shared.onPadDone}
           onUpdateDraft={props.onUpdateDraft}
         />
       ) : (
@@ -364,6 +364,8 @@ function BridgeResultSection(props: {
       <BridgeResultRadios
         operation={draft.operation}
         canJoin={props.canJoin}
+        bridgeSupportEnabled={bridgeSupportEnabled}
+        targetBodyCount={props.targetBodyCount}
         joinAutoLabel={joinAutoLabel}
         joinDisabledReason={props.joinDisabledReason}
         onSelect={(operation) => {
@@ -471,6 +473,7 @@ export function BridgePanel(props: BridgePanelProps): ReactElement {
           closedSketches={props.closedSketches}
           displayUnit={displayUnit}
           canJoin={props.canJoin}
+          targetBodyCount={props.targetBodyCount ?? 0}
           bridgeSupportEnabled={supportEnabled}
           sameBodyDetected={sameBodyDetected}
           joinDisabledReason={props.joinDisabledReason}

@@ -222,6 +222,12 @@ function useControllerScreenProps(
   if (deps.deleteSelectedFeatureRef) {
     deps.deleteSelectedFeatureRef.current = featurePopupCtrl.deleteSelectedFeature;
   }
+  if (deps.editFeatureRef) {
+    deps.editFeatureRef.current = (featureId) => {
+      ui.setOpenMenu('none');
+      activeTimeline.onEdit(featureId);
+    };
+  }
   const timelineWithPopup = {
     ...activeTimeline,
     onOpenFeatureMenu: featurePopupCtrl.openFeatureMenu,
@@ -237,6 +243,60 @@ function useControllerScreenProps(
   );
 }
 
+function useOutlinerAndSplitWorkspaces(args: {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly modelUi: ReturnType<typeof useModelWorkspace>;
+  readonly construct: ReturnType<typeof useConstructSession>;
+  readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
+  readonly onEditSketch: (sketchId: NodeId) => void;
+  readonly onChangeSketchPlane?: ((sketchId: NodeId) => void) | undefined;
+  readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
+}) {
+  const {
+    runtime,
+    rt,
+    modelUi,
+    construct,
+    showToast,
+    onEditSketch,
+    onChangeSketchPlane,
+    onEditFeature,
+  } = args;
+  const outlinerCallbacks = outlinerWorkspaceCallbacks(
+    runtime,
+    rt,
+    modelUi,
+    construct,
+    showToast,
+    onChangeSketchPlane,
+    onEditFeature,
+  );
+  const outliner = useOutliner(
+    runtime,
+    (id: NodeId) => {
+      modelUi.booleanSession.pickBody(id);
+    },
+    onEditSketch,
+    outlinerCallbacks,
+  );
+  const cancelMoveRef = useRef<() => boolean>(() => false);
+  const { split, pattern, uiMode } = useSplitAndPatternFor(
+    runtime,
+    rt.doc,
+    modelUi,
+    outliner,
+    showToast,
+    cancelMoveRef,
+    rt.camera,
+    rt.viewport,
+  );
+  useEffect(() => {
+    runtime.modeView.setMode(uiMode);
+  }, [runtime, uiMode]);
+  return { outliner, cancelMoveRef, split, pattern, uiMode };
+}
+
 export function useControllerWorkspaces(
   runtime: AppRuntime,
   rt: ReturnType<typeof useRuntimeSubscriptions>,
@@ -246,6 +306,7 @@ export function useControllerWorkspaces(
   onEditSketch: (sketchId: NodeId) => void,
   onStartBoxPreview?: (motion: MotionProjectData, title: string) => Promise<void> | void,
   onChangeSketchPlane?: (sketchId: NodeId) => void,
+  onEditFeature?: (featureId: NodeId) => void,
 ) {
   const step2 = useStep2Controller({
     runtime,
@@ -270,28 +331,16 @@ export function useControllerWorkspaces(
     showToast,
     onStartBoxPreview,
   });
-  const outliner = useOutliner(
+  const { outliner, cancelMoveRef, split, pattern, uiMode } = useOutlinerAndSplitWorkspaces({
     runtime,
-    (id: NodeId) => {
-      modelUi.booleanSession.pickBody(id);
-    },
-    onEditSketch,
-    outlinerWorkspaceCallbacks(runtime, rt, modelUi, construct, showToast, onChangeSketchPlane),
-  );
-  const cancelMoveRef = useRef<() => boolean>(() => false);
-  const { split, pattern, uiMode } = useSplitAndPatternFor(
-    runtime,
-    rt.doc,
+    rt,
     modelUi,
-    outliner,
+    construct,
     showToast,
-    cancelMoveRef,
-    rt.camera,
-    rt.viewport,
-  );
-  useEffect(() => {
-    runtime.modeView.setMode(uiMode);
-  }, [runtime, uiMode]);
+    onEditSketch,
+    onChangeSketchPlane,
+    onEditFeature,
+  });
   const subs = useSubToolWorkspaces({
     runtime,
     rt,
@@ -404,25 +453,25 @@ export function useSketchAppController(
   useIdleMergeToast(rt.idleNode.lastOutcome, showToast);
   const activeTool = runtime.toolManager.getActiveTool();
   const refs = useControllerActionRefs();
-  const ws = useWithSolidTools(
+  const editFeatureRef = useRef<(featureId: NodeId) => void>(() => undefined);
+  const baseWs = useControllerWorkspaces(
     runtime,
-    rt.doc,
-    useControllerWorkspaces(
-      runtime,
-      rt,
-      activeTool,
-      showToast,
-      clearToast,
-      (id) => {
-        refs.editSketchRef.current(id);
-      },
-      (motion, title) => refs.animateBoxRef.current(motion, title),
-      (sketchId) => {
-        refs.changePlaneOutlinerRef.current(sketchId);
-      },
-    ),
+    rt,
+    activeTool,
     showToast,
+    clearToast,
+    (id) => {
+      refs.editSketchRef.current(id);
+    },
+    (motion, title) => refs.animateBoxRef.current(motion, title),
+    (sketchId) => {
+      refs.changePlaneOutlinerRef.current(sketchId);
+    },
+    (featureId) => {
+      editFeatureRef.current(featureId);
+    },
   );
+  const ws = useWithSolidTools(runtime, rt.doc, baseWs, showToast);
   refs.globalUndoRef.current = runtime.toolManager.stepBack;
   refs.globalRedoRef.current = runtime.toolManager.stepForward;
   const ui = useUiOverlayWiring({
@@ -435,18 +484,7 @@ export function useSketchAppController(
     onExportProject: ws.files.fileMenu.onExportProject,
     ...buildControllerRefCallbacks(refs),
   });
-  const {
-    sketchOnFace,
-    sketch3d,
-    sendSketch,
-    cam,
-    materials,
-    meshMode,
-    svgMode,
-    scanMode,
-    motionMode,
-    modeHandlers,
-  } = useWiredControllerModes(runtime, rt, ws, ui, refs, showToast, clearToast);
+  const wired = useWiredControllerModes(runtime, rt, ws, ui, refs, showToast, clearToast);
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
   return useControllerScreenProps({
@@ -459,16 +497,8 @@ export function useSketchAppController(
     ui,
     ws,
     deviceUi,
-    modeHandlers,
-    sketchOnFace,
-    sketch3d,
-    sendSketch,
+    ...wired,
     deleteSelectedFeatureRef: refs.deleteSelectedFeatureRef,
-    cam,
-    materials,
-    meshMode,
-    svgMode,
-    scanMode,
-    motionMode,
+    editFeatureRef,
   });
 }

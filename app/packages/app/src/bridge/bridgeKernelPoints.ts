@@ -1,4 +1,4 @@
-import type { NodeId, ProjectDocument, SketchNode } from '@3da/core';
+import { is3DSketch, type NodeId, type ProjectDocument, type SketchNode } from '@3da/core';
 import type { KernelBridgePoint, KernelShapeSummary } from '@3da/kernel';
 import type { BuiltFaceResults } from '../../../features/sketch-on-face/src/index';
 import { sketchToWorld, type PlaneFrame } from '../../../features/view-cube/src/index';
@@ -12,15 +12,10 @@ function resolveSketchOwnerBodyId(
   sketch: SketchNode,
   built?: KernelBuildContext | null,
 ): NodeId | undefined {
+  if (is3DSketch(sketch)) return undefined;
   const plane = doc.nodes[sketch.planeId];
-  if (plane?.kind !== 'plane') return undefined;
-  const faceRef =
-    plane.source.kind === 'face'
-      ? plane.source
-      : plane.source.kind === 'offset' || plane.source.kind === 'angle'
-        ? plane.source.face
-        : undefined;
-  if (!faceRef) return undefined;
+  if (plane?.kind !== 'plane' || plane.source.kind !== 'face') return undefined;
+  const faceRef = plane.source;
   const matched = built?.shapes?.find((s) =>
     s.faces?.some((f) => f.sourceFeatureId === faceRef.featureId && f.role === faceRef.role),
   );
@@ -42,6 +37,14 @@ export function resolveBridgePoint(
   if (sk?.kind !== 'sketch') return null;
   const ent = sk.entities[ref.pointId];
   if (ent?.kind !== 'point') return null;
+  if (is3DSketch(sk)) {
+    return {
+      pointMm: { x: ent.xMm, y: ent.yMm, z: ent.zMm ?? 0 },
+      normal: { x: 0, y: 0, z: 1 },
+      sketchId: ref.sketchId,
+      entityId: ref.pointId,
+    };
+  }
   const frame = frameForSketch(doc, sk, built);
   return {
     pointMm: sketchToWorld({ x: ent.xMm, y: ent.yMm }, frame),

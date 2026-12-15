@@ -1,5 +1,11 @@
-import type { BridgeSupportDirection, NodeId, Vec3, Vec3Mm } from '@3da/core';
+import type { NodeId, Vec3, Vec3Mm } from '@3da/core';
 import type { BridgeRayHitInfo, BridgeSelfIntersectionInfo } from '../protocol/types';
+import { flipSupportDirection, supportDirectionVector } from './bridgeDirections';
+
+export { flipSupportDirection, supportDirectionVector };
+
+/** Tolerance (mm) used to decide if a sketch node lies on a solid surface or curved cylinder chord. */
+export const BRIDGE_SURFACE_TOL_MM = 0.15;
 
 export type RaycastMeshInput = {
   readonly positions: ArrayLike<number>;
@@ -7,40 +13,28 @@ export type RaycastMeshInput = {
   readonly normals?: ArrayLike<number> | undefined;
 };
 
+/** Fast axis-aligned bounding-box broadphase expanded by `tolMm` around `point`. */
+export function isPointInExpandedBox(
+  point: Vec3Mm,
+  box: { readonly min: Vec3Mm; readonly max: Vec3Mm },
+  tolMm = BRIDGE_SURFACE_TOL_MM,
+): boolean {
+  return (
+    point.x >= box.min.x - tolMm &&
+    point.x <= box.max.x + tolMm &&
+    point.y >= box.min.y - tolMm &&
+    point.y <= box.max.y + tolMm &&
+    point.z >= box.min.z - tolMm &&
+    point.z <= box.max.z + tolMm
+  );
+}
+
 export type RayTriangleHit = {
   readonly t: number;
   readonly pointMm: Vec3Mm;
   readonly normal: Vec3;
   readonly entering: boolean;
 };
-
-const DIR_VECTORS: Readonly<Record<BridgeSupportDirection, Vec3>> = {
-  '-z': { x: 0, y: 0, z: -1 },
-  '+z': { x: 0, y: 0, z: 1 },
-  '-x': { x: -1, y: 0, z: 0 },
-  '+x': { x: 1, y: 0, z: 0 },
-  '-y': { x: 0, y: -1, z: 0 },
-  '+y': { x: 0, y: 1, z: 0 },
-};
-
-const FLIP_DIRS: Readonly<Record<BridgeSupportDirection, BridgeSupportDirection>> = {
-  '-z': '+z',
-  '+z': '-z',
-  '-x': '+x',
-  '+x': '-x',
-  '-y': '+y',
-  '+y': '-y',
-};
-
-/** Unit vector for a Support direction token (`'-z'` default). */
-export function supportDirectionVector(dir: BridgeSupportDirection = '-z'): Vec3 {
-  return DIR_VECTORS[dir];
-}
-
-/** Opposite Support direction token (for `Flip direction` recovery). */
-export function flipSupportDirection(dir: BridgeSupportDirection = '-z'): BridgeSupportDirection {
-  return FLIP_DIRS[dir];
-}
 
 function normalizeVec3(v: Vec3): Vec3 | null {
   const len = Math.hypot(v.x, v.y, v.z);
@@ -223,6 +217,120 @@ function isPointStrictlyInsideMesh(point: Vec3Mm, mesh: RaycastMeshInput): boole
   if (hitsPlus.length % 2 === 0) return false;
   const hitsMinus = intersectRayMesh(point, dirMinus, mesh, 1e-3, Infinity);
   return hitsMinus.length % 2 === 1;
+}
+
+function clampEdgeDistSq(
+  px: number,
+  py: number,
+  pz: number,
+  ax: number,
+  ay: number,
+  az: number,
+  ex: number,
+  ey: number,
+  ez: number,
+): number {
+  const lenSq = ex * ex + ey * ey + ez * ez;
+  const t =
+    lenSq > 1e-18
+      ? Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey + (pz - az) * ez) / lenSq))
+      : 0;
+  const dx = px - (ax + ex * t);
+  const dy = py - (ay + ey * t);
+  const dz = pz - (az + ez * t);
+  return dx * dx + dy * dy + dz * dz;
+}
+
+function pointToTriangleDistSq(
+  point: Vec3Mm,
+  positions: ArrayLike<number>,
+  i0: number,
+  i1: number,
+  i2: number,
+): number {
+  const p0 = i0 * 3;
+  const p1 = i1 * 3;
+  const p2 = i2 * 3;
+  const ax = positions[p0] ?? 0;
+  const ay = positions[p0 + 1] ?? 0;
+  const az = positions[p0 + 2] ?? 0;
+  const bx = positions[p1] ?? 0;
+  const by = positions[p1 + 1] ?? 0;
+  const bz = positions[p1 + 2] ?? 0;
+  const cx = positions[p2] ?? 0;
+  const cy = positions[p2 + 1] ?? 0;
+  const cz = positions[p2 + 2] ?? 0;
+  const abx = bx - ax;
+  const aby = by - ay;
+  const abz = bz - az;
+  const acx = cx - ax;
+  const acy = cy - ay;
+  const acz = cz - az;
+  const apx = point.x - ax;
+  const apy = point.y - ay;
+  const apz = point.z - az;
+  const d1 = abx * apx + aby * apy + abz * apz;
+  const d2 = acx * apx + acy * apy + acz * apz;
+  if (d1 <= 0 && d2 <= 0) return apx * apx + apy * apy + apz * apz;
+  const bpx = point.x - bx;
+  const bpy = point.y - by;
+  const bpz = point.z - bz;
+  const d3 = abx * bpx + aby * bpy + abz * bpz;
+  const d4 = acx * bpx + acy * bpy + acz * bpz;
+  if (d3 >= 0 && d4 <= d3) return bpx * bpx + bpy * bpy + bpz * bpz;
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+    const v = d1 / (d1 - d3);
+    const dx = point.x - (ax + abx * v);
+    const dy = point.y - (ay + aby * v);
+    const dz = point.z - (az + abz * v);
+    return dx * dx + dy * dy + dz * dz;
+  }
+  const cpx = point.x - cx;
+  const cpy = point.y - cy;
+  const cpz = point.z - cz;
+  const d5 = abx * cpx + aby * cpy + abz * cpz;
+  const d6 = acx * cpx + acy * cpy + acz * cpz;
+  if (d6 >= 0 && d5 <= d6) return cpx * cpx + cpy * cpy + cpz * cpz;
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    const w = d2 / (d2 - d6);
+    const dx = point.x - (ax + acx * w);
+    const dy = point.y - (ay + acy * w);
+    const dz = point.z - (az + acz * w);
+    return dx * dx + dy * dy + dz * dz;
+  }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+    return clampEdgeDistSq(point.x, point.y, point.z, bx, by, bz, cx - bx, cy - by, cz - bz);
+  }
+  const denom = 1 / (va + vb + vc);
+  const v = vb * denom;
+  const w = vc * denom;
+  const dx = point.x - (ax + abx * v + acx * w);
+  const dy = point.y - (ay + aby * v + acy * w);
+  const dz = point.z - (az + abz * v + acz * w);
+  return dx * dx + dy * dy + dz * dz;
+}
+
+/** True when `point` lies on a triangle surface (within `tolMm`) or strictly inside `mesh`. */
+export function isPointOnOrInsideMesh(
+  point: Vec3Mm,
+  mesh: RaycastMeshInput,
+  tolMm = BRIDGE_SURFACE_TOL_MM,
+): boolean {
+  const tolSq = tolMm * tolMm;
+  for (let i = 0; i + 2 < mesh.indices.length; i += 3) {
+    const dSq = pointToTriangleDistSq(
+      point,
+      mesh.positions,
+      mesh.indices[i] ?? 0,
+      mesh.indices[i + 1] ?? 0,
+      mesh.indices[i + 2] ?? 0,
+    );
+    if (dSq <= tolSq) return true;
+  }
+  return isPointStrictlyInsideMesh(point, mesh);
 }
 
 /**

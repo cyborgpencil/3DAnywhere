@@ -35,6 +35,7 @@ import {
 } from '../images/projectImagesLoader';
 import type { AppRuntime } from '../runtime';
 import { isEditableConstructNode } from '../construct/constructEditHelpers';
+import { ALL_EDITABLE_FEATURE_KINDS } from '../model/featureEditRegistry';
 import { useModeView } from '../modeView/useModeView';
 import { loadSendSketchFeature } from '../sendSketch/sendSketchLoader';
 import { addNodesHere, buildOutlinerActions, canAddNodesHere } from './outlinerActions';
@@ -67,6 +68,7 @@ export type OutlinerWorkspacePanelProps = {
   readonly onViewportSelectRow?: ((rowId: NodeId) => boolean) | undefined;
   readonly onClearViewportSelection?: (() => void) | undefined;
   readonly onEditSketch?: ((sketchId: NodeId) => void) | undefined;
+  readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
   readonly onChangeSketchPlane?: ((sketchId: NodeId) => void) | undefined;
   readonly onOpenAddPlane?: (() => void) | undefined;
   readonly onOpenAddAxis?: (() => void) | undefined;
@@ -252,6 +254,53 @@ function OutlinerExtraDialogs(props: {
   );
 }
 
+const EDITABLE_FEATURE_KIND_SET = new Set<string>(ALL_EDITABLE_FEATURE_KINDS);
+
+function collectEditableFeatureIds(
+  nodes: OutlinerWorkspacePanelProps['doc']['nodes'],
+): ReadonlySet<NodeId> {
+  const ids = new Set<NodeId>();
+  for (const node of Object.values(nodes)) {
+    if (node.kind !== 'component') continue;
+    for (const feat of node.features) {
+      if (EDITABLE_FEATURE_KIND_SET.has(feat.kind)) ids.add(feat.id);
+    }
+  }
+  return ids;
+}
+
+function styleOutlinerRow(
+  row: OutlinerRow,
+  doc: OutlinerWorkspacePanelProps['doc'],
+  editableFeatureIds: ReadonlySet<NodeId>,
+  styles: OutlinerWorkspacePanelProps['doc']['bodyStyles'] | undefined,
+): OutlinerRow {
+  const node = doc.nodes[row.id];
+  const canEditConstruct = isEditableConstructNode(node);
+  const srcFeatId =
+    row.kind === 'body'
+      ? node?.kind === 'body'
+        ? node.sourceFeatureId
+        : row.sourceFeatureId
+      : row.booleanFeatureId;
+  const editableFeatureId = srcFeatId && editableFeatureIds.has(srcFeatId) ? srcFeatId : undefined;
+  const colorDotHex =
+    styles && row.kind === 'body'
+      ? node?.kind === 'body'
+        ? (styles[node.sourceFeatureId ?? node.id]?.colorHex ?? styles[row.id]?.colorHex)
+        : row.sourceFeatureId
+          ? styles[row.sourceFeatureId]?.colorHex
+          : undefined
+      : undefined;
+  if (!canEditConstruct && !colorDotHex && !editableFeatureId) return row;
+  return {
+    ...row,
+    ...(canEditConstruct ? { canEditConstruct: true } : {}),
+    ...(editableFeatureId ? { editableFeatureId } : {}),
+    ...(colorDotHex ? { colorDotHex } : {}),
+  };
+}
+
 function useOutlinerRows(
   props: OutlinerWorkspacePanelProps,
   imagesMod: ProjectImagesFeatureModule | null,
@@ -272,27 +321,14 @@ function useOutlinerRows(
       ) as readonly OutlinerRow[],
     [props.doc, props.search, modeView, props.filter, props.collapsedIds, props.viewportSolids],
   );
+  const editableFeatureIds = useMemo(
+    () => collectEditableFeatureIds(props.doc.nodes),
+    [props.doc.nodes],
+  );
   const styledRows = useMemo((): readonly OutlinerRow[] => {
     const styles = isFeatureEnabled('materialsMode') ? props.doc.bodyStyles : undefined;
-    return baseRows.map((row) => {
-      const node = props.doc.nodes[row.id];
-      const canEditConstruct = isEditableConstructNode(node);
-      const colorDotHex =
-        styles && row.kind === 'body'
-          ? node?.kind === 'body'
-            ? (styles[node.sourceFeatureId ?? node.id]?.colorHex ?? styles[row.id]?.colorHex)
-            : row.sourceFeatureId
-              ? styles[row.sourceFeatureId]?.colorHex
-              : undefined
-          : undefined;
-      if (!canEditConstruct && !colorDotHex) return row;
-      return {
-        ...row,
-        ...(canEditConstruct ? { canEditConstruct: true } : {}),
-        ...(colorDotHex ? { colorDotHex } : {}),
-      };
-    });
-  }, [baseRows, props.doc]);
+    return baseRows.map((row) => styleOutlinerRow(row, props.doc, editableFeatureIds, styles));
+  }, [baseRows, editableFeatureIds, props.doc]);
   return useMemo((): readonly OutlinerRow[] => {
     if (!imagesMod) return styledRows;
     return imagesMod.buildProjectImageOutlinerRows(
@@ -428,6 +464,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         onFilter={props.setFilter}
         onToggleCollapse={props.onToggleCollapse}
         onEditSketch={props.onEditSketch}
+        onEditFeature={props.onEditFeature}
         onChangeSketchPlane={props.onChangeSketchPlane}
         onEditConstructNode={props.onEditConstructNode}
         canAddHere={addHere.canAddHere}

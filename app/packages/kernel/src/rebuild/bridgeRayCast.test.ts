@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { tessellateBox } from '../fake/geometry';
 import type { BoundingBoxMm } from '../protocol/types';
 import {
+  BRIDGE_SURFACE_TOL_MM,
   castBridgeSupportRay,
   detectBridgeSegmentSelfIntersection,
   flipSupportDirection,
   intersectRayMesh,
+  isPointInExpandedBox,
+  isPointOnOrInsideMesh,
   supportDirectionVector,
   type RaycastMeshInput,
 } from './bridgeRayCast';
@@ -149,5 +152,29 @@ describe('bridgeRayCast', () => {
         'right',
       ),
     ).toBeNull();
+  });
+
+  it('detects points on faces, edges, inside solids, and within curved-chord tolerance while rejecting L-bracket air corners', () => {
+    const lBracket = mergeMeshes([
+      boxMesh(0, 0, 0, 60, 40, 5), // base leg
+      boxMesh(55, 0, 5, 60, 40, 50), // upright leg
+    ]);
+    // Inside solid, planar face, shared edge, and within 0.15 mm chordal tolerance -> true
+    expect(isPointOnOrInsideMesh({ x: 30, y: 20, z: 2.5 }, lBracket)).toBe(true);
+    expect(isPointOnOrInsideMesh({ x: 55, y: 20, z: 25 }, lBracket)).toBe(true);
+    expect(isPointOnOrInsideMesh({ x: 55, y: 0, z: 50 }, lBracket)).toBe(true);
+    expect(isPointOnOrInsideMesh({ x: 54.9, y: 20, z: 25 }, lBracket, BRIDGE_SURFACE_TOL_MM)).toBe(
+      true,
+    );
+    // Open-air corner inside L-bracket AABB [0..60, 0..40, 0..50] but outside both legs -> false
+    expect(
+      isPointInExpandedBox(
+        { x: 15, y: 20, z: 30 },
+        { min: { x: 0, y: 0, z: 0 }, max: { x: 60, y: 40, z: 50 } },
+      ),
+    ).toBe(true);
+    expect(isPointOnOrInsideMesh({ x: 15, y: 20, z: 30 }, lBracket)).toBe(false);
+    // Point 2 mm away -> false
+    expect(isPointOnOrInsideMesh({ x: 53, y: 20, z: 25 }, lBracket)).toBe(false);
   });
 });

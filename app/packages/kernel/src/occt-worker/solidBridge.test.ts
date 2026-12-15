@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setOC } from 'replicad';
 import initOpenCascade from 'replicad-opencascadejs';
-import type { BridgeFeature, ExtrudeFeature, FilletFeature } from '@3da/core';
+import type { BooleanFeature, BridgeFeature, ExtrudeFeature, FilletFeature } from '@3da/core';
 import { createFakeKernel } from '../fake/fakeKernel';
 import type { KernelBridgePoint, KernelProfile2D } from '../protocol/types';
 import { runExportMesh, runTessellate } from './solidIo';
@@ -480,6 +480,185 @@ describe('Bridge kernel (OCCT + FakeKernel)', () => {
       });
       expect(r3W.featureReports[1]?.bridgeSelfIntersection).toBeDefined();
       expect(r3W.featureReports[1]?.bridgeSelfIntersection?.lengthMm).toBeCloseTo(24, 1);
+
+      // Model 1: L-bracket (60x40x5 + upright 5x40x50) + disc boss (30 dia x 8) + offset-plane Bridge (exact nodes + ownerBodyId: undefined).
+      const exBase: ExtrudeFeature = {
+        id: 'ex-m1-base',
+        name: 'Base',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-m1-base',
+        profileId: null,
+        distanceMm: 5,
+        direction: 'positive',
+      };
+      const exUpright: ExtrudeFeature = {
+        id: 'ex-m1-upright',
+        name: 'Upright',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-m1-upright',
+        profileId: null,
+        distanceMm: 45,
+        direction: 'positive',
+        operation: 'new-body',
+      };
+      const exDisc: ExtrudeFeature = {
+        id: 'ex-m1-disc',
+        name: 'Disc Boss',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'sk-m1-disc',
+        profileId: null,
+        distanceMm: 8,
+        direction: 'positive',
+        operation: 'new-body',
+      };
+      const boolBracket: BooleanFeature = {
+        id: 'bool-m1-bracket',
+        name: 'Boolean Bracket',
+        suppressed: false,
+        kind: 'boolean',
+        operation: 'union',
+        targetBodyId: 'ex-m1-base',
+        toolBodyIds: ['ex-m1-upright', 'ex-m1-disc'],
+        keepTools: false,
+      };
+      const discProfile: KernelProfile2D = {
+        id: 'sk-m1-disc',
+        closed: true,
+        areaMm2: Math.PI * 15 * 15,
+        boundsMm: { minX: 5, maxX: 35, minY: 5, maxY: 35 },
+        planeOriginMm: { x: 0, y: 0, z: 5 },
+        planeNormal: { x: 0, y: 0, z: 1 },
+        planeXAxis: { x: 1, y: 0, z: 0 },
+        loopsMm: [
+          {
+            pointsMm: [
+              { x: 35, y: 20 },
+              { x: 20, y: 35 },
+              { x: 5, y: 20 },
+              { x: 20, y: 5 },
+            ],
+            startMm: { x: 35, y: 20 },
+            segmentsMm: [{ kind: 'circle', centerMm: { x: 20, y: 20 }, radiusMm: 15 }],
+          },
+        ],
+      };
+      const uprightProfile: KernelProfile2D = {
+        ...boxProfile('sk-m1-upright', 55, 60, 0, 40),
+        planeOriginMm: { x: 0, y: 0, z: 5 },
+      };
+      const m1Profiles = {
+        'sk-m1-base': boxProfile('sk-m1-base', 0, 60, 0, 40),
+        'sk-m1-upright': uprightProfile,
+        'sk-m1-disc': discProfile,
+      };
+      const m1Points: Record<string, KernelBridgePoint> = {
+        'sk-m1-pts:pt-disc': {
+          pointMm: { x: 20, y: 20, z: 13 },
+          normal: { x: 0, y: 0, z: 1 },
+          sketchId: 'sk-m1-pts',
+          entityId: 'pt-disc',
+        },
+        'sk-m1-pts:pt-up': {
+          pointMm: { x: 55, y: 20, z: 30 },
+          normal: { x: 0, y: 0, z: 1 },
+          sketchId: 'sk-m1-pts',
+          entityId: 'pt-up',
+        },
+      };
+      const m1BridgeNew: BridgeFeature = {
+        id: 'br-m1',
+        name: 'Bridge M1',
+        suppressed: false,
+        kind: 'bridge',
+        nodeA: { sketchId: 'sk-m1-pts', pointId: 'pt-disc' },
+        nodeB: { sketchId: 'sk-m1-pts', pointId: 'pt-up' },
+        profile: { kind: 'rect', widthMm: 6, thicknessMm: 4 },
+        rotationDeg: 0,
+        operation: 'new-body',
+      };
+      const m1UnionGusset: BooleanFeature = {
+        id: 'bool-m1-gusset',
+        name: 'Union Gusset',
+        suppressed: false,
+        kind: 'boolean',
+        operation: 'union',
+        targetBodyId: 'ex-m1-base',
+        toolBodyIds: ['br-m1'],
+        keepTools: false,
+      };
+      const rM1New = runRebuild(session, {
+        features: [exBase, exUpright, exDisc, boolBracket, m1BridgeNew, m1UnionGusset],
+        profiles: m1Profiles,
+        points: m1Points,
+      });
+      expect(rM1New.status).toBe('ok');
+      expect(rM1New.shapes).toHaveLength(1);
+      const vBeforeEdit = rM1New.shapes[0]?.volumeMm3 ?? 0;
+
+      // Exact-node Round 8 mm (20,20,13)->(55,20,30) New body + Boolean Union recovers from OCCT fuse order sensitivity.
+      const rM1RoundSameNode = runRebuild(session, {
+        features: [
+          exBase,
+          exUpright,
+          exDisc,
+          boolBracket,
+          { ...m1BridgeNew, profile: { kind: 'round', diameterMm: 8 } },
+          m1UnionGusset,
+        ],
+        profiles: m1Profiles,
+        points: m1Points,
+      });
+      expect(rM1RoundSameNode.status).toBe('ok');
+      expect(rM1RoundSameNode.shapes).toHaveLength(1);
+      expect(rM1RoundSameNode.shapes[0]?.volumeMm3).toBeGreaterThan(28000);
+
+      // Move offset node to Z=38 and switch Bridge profile to Round 8 mm -> Bridge & Boolean follow.
+      const rM1Edited = runRebuild(session, {
+        features: [
+          exBase,
+          exUpright,
+          exDisc,
+          boolBracket,
+          { ...m1BridgeNew, profile: { kind: 'round', diameterMm: 8 } },
+          m1UnionGusset,
+        ],
+        profiles: m1Profiles,
+        points: {
+          ...m1Points,
+          'sk-m1-pts:pt-up': {
+            pointMm: { x: 55, y: 20, z: 38 },
+            normal: { x: 0, y: 0, z: 1 },
+            sketchId: 'sk-m1-pts',
+            entityId: 'pt-up',
+          },
+        },
+      });
+      expect(rM1Edited.status).toBe('ok');
+      expect(rM1Edited.shapes).toHaveLength(1);
+      expect(rM1Edited.shapes[0]?.volumeMm3).toBeGreaterThan(vBeforeEdit + 400);
+
+      // Direct Join with ownerBodyId: undefined resolves L-bracket geometrically and fuses cleanly into 1 solid.
+      const rM1DirectJoin = runRebuild(session, {
+        features: [
+          exBase,
+          exUpright,
+          exDisc,
+          boolBracket,
+          { ...m1BridgeNew, id: 'br-m1-join', operation: 'join' },
+        ],
+        profiles: m1Profiles,
+        points: m1Points,
+      });
+      expect(rM1DirectJoin.status).toBe('ok');
+      expect(rM1DirectJoin.shapes).toHaveLength(1);
+      const m1Handle = rM1DirectJoin.shapes[0]?.handleId;
+      if (!m1Handle) throw new Error('Expected joined Model 1 handle');
+      expect(
+        runExportMesh(session, { handleIds: [m1Handle], format: 'stl' }).triangleCount,
+      ).toBeGreaterThan(0);
     } finally {
       disposeSolidSession(session);
     }

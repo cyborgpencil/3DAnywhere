@@ -7,7 +7,6 @@ import type {
   BridgeSelfIntersectionInfo,
   FeatureRebuildReport,
   KernelBridgePoint,
-  KernelFaceInfo,
   KernelProfile2D,
   KernelShapeSummary,
   KernelTaggedFace,
@@ -16,16 +15,18 @@ import type {
 import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { hashFeatureInput } from '../rebuild/helpers';
 import { recordFeatureLineage } from '../rebuild/holeHelpers';
-import { carryRolesAfterMove, inspectShapeEdges, inspectShapeFaces } from './solidFaceTags';
+import { fuseShapesWithSwapFallback } from './solidBoolean';
 import {
   buildBridgeProfileDrawing,
   castOcctSupportRay,
   createSupportSolid,
   detectOcctSegmentSelfIntersection,
   extrudeBridgeDrawing,
+  finalizeSolidBridgeSummary,
   findBodyIndexWithLineage,
+  findBuiltBodyIdsContainingPoint,
 } from './solidBridgeSupport';
-import { requireShape, summarizeShape, type SolidSession } from './solidSession';
+import { requireShape, type SolidSession } from './solidSession';
 
 function bridgePointKey(sketchId: NodeId, pointId: NodeId): string {
   return `${sketchId}:${pointId}`;
@@ -33,26 +34,6 @@ function bridgePointKey(sketchId: NodeId, pointId: NodeId): string {
 
 function lastGoodKey(featureId: NodeId): string {
   return `bridge-last-good:${featureId}`;
-}
-
-function assignBridgeFaceRoles(
-  shape: Shape3D,
-  featureId: NodeId,
-  existingFaces?: readonly KernelFaceInfo[],
-): KernelFaceInfo[] {
-  const baseFaces = existingFaces
-    ? carryRolesAfterMove(shape, existingFaces, { x: 0, y: 0, z: 0 })
-    : inspectShapeFaces(shape);
-  let idx = 0;
-  return baseFaces.map((f) => {
-    if (!f.planar || f.role !== undefined) return f;
-    idx += 1;
-    return {
-      ...f,
-      sourceFeatureId: f.sourceFeatureId ?? featureId,
-      role: `bridge-${String(idx)}`,
-    };
-  });
 }
 
 function warningBridgeReport(
@@ -94,14 +75,25 @@ function createTwoNodeBridgeSolid(
   ptA: KernelBridgePoint,
   ptB: KernelBridgePoint,
   customProfile: KernelProfile2D | undefined,
+  hasBodyA: boolean,
+  hasBodyB: boolean,
 ): Shape3D {
   const dist = Math.hypot(
     ptB.pointMm.x - ptA.pointMm.x,
     ptB.pointMm.y - ptA.pointMm.y,
     ptB.pointMm.z - ptA.pointMm.z,
   );
-  const ext = feature.operation === 'join' ? Math.min(JOIN_END_EXTENSION_MM, dist * 0.25) : 0;
-  const frame = computeBridgeFrame(ptA.pointMm, ptB.pointMm, ptA.normal, feature.rotationDeg, ext);
+  const maxExt = Math.min(JOIN_END_EXTENSION_MM, dist * 0.25);
+  const extA = feature.operation === 'join' && hasBodyA ? maxExt : 0;
+  const extB = feature.operation === 'join' && hasBodyB ? maxExt : 0;
+  const frame = computeBridgeFrame(
+    ptA.pointMm,
+    ptB.pointMm,
+    ptA.normal,
+    feature.rotationDeg,
+    extA,
+    extB,
+  );
   if (!frame) {
     throw new KernelError('invalid-input', 'Bridge length must be at least 0.1 mm.', feature.id);
   }
@@ -127,26 +119,44 @@ function createTwoNodeBridgeSolid(
   }
 }
 
-function finalizeSolidBridgeSummary(args: {
+function fuseBridgeTargets(args: {
   readonly session: SolidSession;
   readonly feature: BridgeFeature;
+  readonly primary: KernelShapeSummary;
+  readonly secondaryIndexes: readonly number[];
   readonly solid: Shape3D;
-  readonly ownerFeatureId: NodeId | null;
-  readonly existingFaces?: readonly KernelFaceInfo[] | undefined;
-}): KernelShapeSummary {
-  const raw = summarizeShape(args.session, args.solid, args.ownerFeatureId);
-  const faces = assignBridgeFaceRoles(
-    args.solid,
-    args.ownerFeatureId ?? args.feature.id,
-    args.existingFaces,
-  );
-  const summary: KernelShapeSummary = {
-    ...raw,
-    faces,
-    edges: inspectShapeEdges(args.solid, faces, args.ownerFeatureId),
-  };
-  args.session.summaries.set(summary.handleId, summary);
-  return summary;
+  readonly built: readonly KernelShapeSummary[];
+}): { readonly fused: Shape3D; readonly absorbedIds: readonly NodeId[] } {
+  const { session, feature, primary, secondaryIndexes, solid, built } = args;
+  let cur = requireShape(session, primary.handleId, 'as primary Bridge join target').clone();
+  const merged = fuseShapesWithSwapFallback(cur, solid, feature.id);
+  solid.delete();
+  cur.delete();
+  cur = merged;
+  const absorbedIds: NodeId[] = primary.featureId ? [primary.featureId] : [];
+  for (const extraIdx of secondaryIndexes) {
+    const extra = built[extraIdx];
+    if (!extra) continue;
+    const extraShape = requireShape(session, extra.handleId, 'as secondary Bridge join target');
+    const nextFused = fuseShapesWithSwapFallback(cur, extraShape, feature.id);
+    cur.delete();
+    cur = nextFused;
+    if (extra.featureId) absorbedIds.push(extra.featureId);
+  }
+  if (cur instanceof Compound) {
+    const parts = cur.solids;
+    const count = parts.length;
+    for (const p of parts) p.delete();
+    if (count > 1) {
+      cur.delete();
+      throw new KernelError(
+        'invalid-input',
+        'Bridge join could not connect the target bodies.',
+        feature.id,
+      );
+    }
+  }
+  return { fused: cur, absorbedIds };
 }
 
 function applySolidBridgeJoin(args: {
@@ -155,13 +165,26 @@ function applySolidBridgeJoin(args: {
   readonly ptA: KernelBridgePoint;
   readonly ptB: KernelBridgePoint | undefined;
   readonly hitTargetBodyId?: NodeId | null | undefined;
+  readonly touchTargetIds?: readonly NodeId[] | undefined;
   readonly solid: Shape3D;
   readonly built: KernelShapeSummary[];
   readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
   readonly lineage: Map<NodeId, Set<NodeId>>;
 }): KernelShapeSummary {
-  const { session, feature, ptA, ptB, hitTargetBodyId, solid, built, featureFaces, lineage } = args;
+  const {
+    session,
+    feature,
+    ptA,
+    ptB,
+    hitTargetBodyId,
+    touchTargetIds,
+    solid,
+    built,
+    featureFaces,
+    lineage,
+  } = args;
   const rawTargets = [
+    ...(touchTargetIds ?? []),
     ptA.ownerBodyId,
     ptB?.ownerBodyId,
     hitTargetBodyId ?? undefined,
@@ -185,38 +208,18 @@ function applySolidBridgeJoin(args: {
     recordFeatureLineage(lineage, feature.id, []);
     return summary;
   }
-  let cur = requireShape(session, primary.handleId, 'as primary Bridge join target').clone();
-  const merged = cur.fuse(solid);
-  solid.delete();
-  cur.delete();
-  cur = merged;
-  const absorbedIds: NodeId[] = primary.featureId ? [primary.featureId] : [];
-  for (const extraIdx of targetIndexes.slice(1)) {
-    const extra = built[extraIdx];
-    if (!extra) continue;
-    const extraShape = requireShape(session, extra.handleId, 'as secondary Bridge join target');
-    const nextFused = cur.fuse(extraShape);
-    cur.delete();
-    cur = nextFused;
-    if (extra.featureId) absorbedIds.push(extra.featureId);
-  }
-  if (cur instanceof Compound) {
-    const parts = cur.solids;
-    const count = parts.length;
-    for (const p of parts) p.delete();
-    if (count > 1) {
-      cur.delete();
-      throw new KernelError(
-        'invalid-input',
-        'Bridge join could not connect the target bodies.',
-        feature.id,
-      );
-    }
-  }
+  const { fused, absorbedIds } = fuseBridgeTargets({
+    session,
+    feature,
+    primary,
+    secondaryIndexes: targetIndexes.slice(1),
+    solid,
+    built,
+  });
   const summary = finalizeSolidBridgeSummary({
     session,
     feature,
-    solid: cur,
+    solid: fused,
     ownerFeatureId: primary.featureId,
     existingFaces: primary.faces,
   });
@@ -244,6 +247,7 @@ type OcctBridgeGeometryResult =
   | {
       readonly ok: true;
       readonly solid: Shape3D;
+      readonly touchTargetIds?: readonly NodeId[] | undefined;
       readonly bridgeHit?: BridgeRayHitInfo | undefined;
       readonly bridgeSelfIntersection?: BridgeSelfIntersectionInfo | undefined;
     }
@@ -314,12 +318,41 @@ function buildSolidBridgeGeometry(args: {
       ),
     };
   }
+  const touchA =
+    feature.operation === 'join'
+      ? findBuiltBodyIdsContainingPoint(session, built, ptA.pointMm)
+      : [];
+  const touchB =
+    feature.operation === 'join'
+      ? findBuiltBodyIdsContainingPoint(session, built, ptB.pointMm)
+      : [];
+  const hasA = touchA.length > 0 || Boolean(ptA.ownerBodyId);
+  const hasB = touchB.length > 0 || Boolean(ptB.ownerBodyId);
   return {
     ok: true,
-    solid: createTwoNodeBridgeSolid(feature, ptA, ptB, customProfile),
+    solid: createTwoNodeBridgeSolid(feature, ptA, ptB, customProfile, hasA, hasB),
+    touchTargetIds: [...touchA, ...touchB],
     bridgeSelfIntersection:
       detectOcctSegmentSelfIntersection({ session, ptA, ptB, built }) ?? undefined,
   };
+}
+
+function commitNewBridgeSummary(args: {
+  readonly session: SolidSession;
+  readonly feature: BridgeFeature;
+  readonly solid: Shape3D;
+  readonly built: KernelShapeSummary[];
+  readonly lineage: Map<NodeId, Set<NodeId>>;
+}): KernelShapeSummary {
+  const s = finalizeSolidBridgeSummary({
+    session: args.session,
+    feature: args.feature,
+    solid: args.solid,
+    ownerFeatureId: args.feature.id,
+  });
+  args.built.push(s);
+  recordFeatureLineage(args.lineage, args.feature.id, []);
+  return s;
 }
 
 function commitSolidBridgeResult(args: {
@@ -329,6 +362,7 @@ function commitSolidBridgeResult(args: {
   readonly ptB: KernelBridgePoint | undefined;
   readonly customProfile: KernelProfile2D | undefined;
   readonly solid: Shape3D;
+  readonly touchTargetIds?: readonly NodeId[] | undefined;
   readonly built: KernelShapeSummary[];
   readonly featureFaces: Map<NodeId, readonly KernelTaggedFace[]>;
   readonly lineage: Map<NodeId, Set<NodeId>>;
@@ -343,6 +377,7 @@ function commitSolidBridgeResult(args: {
     ptB,
     customProfile,
     solid,
+    touchTargetIds,
     built,
     featureFaces,
     lineage,
@@ -368,22 +403,13 @@ function commitSolidBridgeResult(args: {
           ptA,
           ptB,
           hitTargetBodyId: bridgeHit?.targetBodyId,
+          touchTargetIds,
           solid,
           built,
           featureFaces,
           lineage,
         })
-      : (() => {
-          const s = finalizeSolidBridgeSummary({
-            session,
-            feature,
-            solid,
-            ownerFeatureId: feature.id,
-          });
-          built.push(s);
-          recordFeatureLineage(lineage, feature.id, []);
-          return s;
-        })();
+      : commitNewBridgeSummary({ session, feature, solid, built, lineage });
   const tagged = extractTaggedFaces(summary.faces);
   if (tagged && tagged.length > 0) featureFaces.set(feature.id, tagged);
   session.rebuildCache.set(lastGoodKey(feature.id), { handleId: summary.handleId, summary });
@@ -458,6 +484,7 @@ export function applySolidBridge(args: {
     ptB,
     customProfile,
     solid: builtGeom.solid,
+    touchTargetIds: builtGeom.touchTargetIds,
     built,
     featureFaces,
     lineage,

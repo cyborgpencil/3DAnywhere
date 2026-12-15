@@ -45,6 +45,7 @@ export type OutlinerRow = {
   readonly parametricInstanceId?: NodeId | undefined;
   readonly booleanFeatureId?: NodeId | undefined;
   readonly sourceFeatureId?: NodeId | undefined;
+  readonly editableFeatureId?: NodeId | undefined;
   readonly canMoveUp?: boolean | undefined;
   readonly canMoveDown?: boolean | undefined;
   readonly canDuplicate: boolean;

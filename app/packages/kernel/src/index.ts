@@ -81,12 +81,14 @@ export {
   centerLoopAtOrigin,
   type BridgeFrame,
 } from './rebuild/bridgeFrame';
+export { flipSupportDirection, supportDirectionVector } from './rebuild/bridgeDirections';
 export {
+  BRIDGE_SURFACE_TOL_MM,
   castBridgeSupportRay,
   detectBridgeSegmentSelfIntersection,
-  flipSupportDirection,
   intersectRayMesh,
-  supportDirectionVector,
+  isPointInExpandedBox,
+  isPointOnOrInsideMesh,
   type RaycastMeshInput,
   type RayTriangleHit,
 } from './rebuild/bridgeRayCast';

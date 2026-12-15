@@ -1,4 +1,4 @@
-import { type Tool } from '@3da/core';
+import { type NodeId, type Tool } from '@3da/core';
 import type { CamSession } from './cam/useCamSession';
 import type { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
 import type { useDeviceUiSettings } from './deviceUiSettings';
@@ -44,6 +44,7 @@ export type BaseScreenPropsDeps<TWs> = {
   readonly modeHandlers: ReturnType<typeof useCamAndMaterialsController>['modeHandlers'];
   readonly sketchOnFace: ReturnType<typeof useSketchOnFaceFor>;
   readonly deleteSelectedFeatureRef?: { current: () => boolean } | undefined;
+  readonly editFeatureRef?: { current: (featureId: NodeId) => void } | undefined;
   readonly selectOther: SelectOtherWiring;
   readonly cam: CamSession;
   readonly materials: MaterialsSession;

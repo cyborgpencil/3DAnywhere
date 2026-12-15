@@ -47,6 +47,7 @@ function rotAxis(v: Vec3, k: Vec3, rad: number): Vec3 {
 
 /**
  * Computes the Bridge coordinate frame and span endpoints between `pointA` and `pointB`.
+ * Supports independent end extensions (`endExtensionMm` at `pointA`, `endExtensionBMm` at `pointB`).
  * Returns `null` when nodes are closer than `MIN_BRIDGE_LENGTH_MM`.
  */
 export function computeBridgeFrame(
@@ -55,6 +56,7 @@ export function computeBridgeFrame(
   nodeANormal: Vec3,
   rotationDeg = 0,
   endExtensionMm = 0,
+  endExtensionBMm?: number,
 ): BridgeFrame | null {
   const delta = sub(pointB, pointA);
   const distanceMm = Math.hypot(delta.x, delta.y, delta.z);
@@ -66,15 +68,17 @@ export function computeBridgeFrame(
   const rightBase = norm(cross(upBase, axis)) ?? { x: 1, y: 0, z: 0 };
   const alignedUp = norm(cross(axis, rightBase)) ?? upBase;
   const rad = (Number.isFinite(rotationDeg) ? rotationDeg : 0) * (Math.PI / 180);
-  const ext = Math.max(0, Number.isFinite(endExtensionMm) ? endExtensionMm : 0);
+  const extA = Math.max(0, Number.isFinite(endExtensionMm) ? endExtensionMm : 0);
+  const rawExtB = endExtensionBMm ?? endExtensionMm;
+  const extB = Math.max(0, Number.isFinite(rawExtB) ? rawExtB : 0);
   return {
     axis,
     right: rotAxis(rightBase, axis, rad),
     up: rotAxis(alignedUp, axis, rad),
     distanceMm,
-    startMm: add(pointA, scale(axis, -ext)),
-    endMm: add(pointB, scale(axis, ext)),
-    spanMm: distanceMm + 2 * ext,
+    startMm: add(pointA, scale(axis, -extA)),
+    endMm: add(pointB, scale(axis, extB)),
+    spanMm: distanceMm + extA + extB,
   };
 }
 

@@ -1,6 +1,7 @@
 import {
   createDocument,
   type BodyNode,
+  type BooleanFeature,
   type ComponentNode,
   type ExtrudeDirection,
   type ExtrudeFeature,
@@ -273,4 +274,226 @@ export function buildThreeWallArchive(): Uint8Array {
       },
     ],
   });
+}
+
+function makeCircleSketch(args: {
+  readonly id: NodeId;
+  readonly name: string;
+  readonly parentId: NodeId;
+  readonly planeId: NodeId;
+  readonly cx: number;
+  readonly cy: number;
+  readonly r: number;
+}): SketchNode {
+  return {
+    id: args.id,
+    kind: 'sketch',
+    name: args.name,
+    parentId: args.parentId,
+    visible: false,
+    locked: false,
+    planeId: args.planeId,
+    entities: {
+      c1: {
+        id: 'c1',
+        kind: 'circle',
+        centerPointId: 'pc1',
+        diameterMm: args.r * 2,
+        construction: false,
+      },
+      pc1: {
+        id: 'pc1',
+        kind: 'point',
+        xMm: args.cx,
+        yMm: args.cy,
+        construction: true,
+      },
+    },
+    constraints: {},
+    dimensions: {},
+  };
+}
+
+/** Model 1 baseline: unioned L-bracket (60x40x5 + 5x40x45 upright + 30 dia x 8 disc boss) plus two offset-plane gusset nodes. */
+export function buildModel1LBracketArchive(): Uint8Array {
+  let seq = 0;
+  const doc = createDocument({
+    name: 'Model1LBracket',
+    idGenerator: () => {
+      seq += 1;
+      return `id-${String(seq)}`;
+    },
+  });
+  const compId = doc.activeComponentId;
+  const comp = doc.nodes[compId] as ComponentNode;
+  const xyPlaneId = comp.childIds[0] ?? 'id-3';
+
+  const plZ5: PlaneNode = {
+    id: 'pl-z5',
+    kind: 'plane',
+    name: 'Base Top Offset',
+    parentId: compId,
+    visible: false,
+    locked: false,
+    originMm: { x: 0, y: 0, z: 5 },
+    normal: { x: 0, y: 0, z: 1 },
+    xAxis: { x: 1, y: 0, z: 0 },
+    source: { kind: 'offset', referencePlaneId: xyPlaneId, offsetMm: 5 },
+  };
+  const plDisc: PlaneNode = {
+    id: 'pl-disc-top',
+    kind: 'plane',
+    name: 'Disc Top Offset',
+    parentId: compId,
+    visible: false,
+    locked: false,
+    originMm: { x: 0, y: 0, z: 13 },
+    normal: { x: 0, y: 0, z: 1 },
+    xAxis: { x: 1, y: 0, z: 0 },
+    source: { kind: 'offset', referencePlaneId: xyPlaneId, offsetMm: 13 },
+  };
+  const plUpright: PlaneNode = {
+    id: 'pl-upright-mid',
+    kind: 'plane',
+    name: 'Upright Offset',
+    parentId: compId,
+    visible: false,
+    locked: false,
+    originMm: { x: 0, y: 0, z: 30 },
+    normal: { x: 0, y: 0, z: 1 },
+    xAxis: { x: 1, y: 0, z: 0 },
+    source: { kind: 'offset', referencePlaneId: xyPlaneId, offsetMm: 30 },
+  };
+
+  const skBase = buildClosedPolygonSketch('sk-m1-base', 'Sketch 1', compId, xyPlaneId, [
+    { x: 0, y: 0 },
+    { x: 60, y: 0 },
+    { x: 60, y: 40 },
+    { x: 0, y: 40 },
+  ]);
+  const skUpright = buildClosedPolygonSketch('sk-m1-upright', 'Sketch 2', compId, plZ5.id, [
+    { x: 55, y: 0 },
+    { x: 60, y: 0 },
+    { x: 60, y: 40 },
+    { x: 55, y: 40 },
+  ]);
+  const skDisc = makeCircleSketch({
+    id: 'sk-m1-disc',
+    name: 'Sketch 3',
+    parentId: compId,
+    planeId: plZ5.id,
+    cx: 20,
+    cy: 20,
+    r: 15,
+  });
+  const skDiscNode: SketchNode = {
+    id: 'sk-disc-node',
+    kind: 'sketch',
+    name: 'Sketch 4',
+    parentId: compId,
+    visible: true,
+    locked: false,
+    planeId: plDisc.id,
+    entities: {
+      'pt-disc': { id: 'pt-disc', kind: 'point', xMm: 20, yMm: 20, construction: false },
+    },
+    constraints: {},
+    dimensions: {},
+  };
+  const skUprightNode: SketchNode = {
+    id: 'sk-upright-node',
+    kind: 'sketch',
+    name: 'Sketch 5',
+    parentId: compId,
+    visible: true,
+    locked: false,
+    planeId: plUpright.id,
+    entities: {
+      'pt-up': { id: 'pt-up', kind: 'point', xMm: 55, yMm: 20, construction: false },
+    },
+    constraints: {},
+    dimensions: {},
+  };
+
+  const exBase: ExtrudeFeature = {
+    id: 'ex-m1-base',
+    name: 'Extrude 1',
+    suppressed: false,
+    kind: 'extrude',
+    sketchId: skBase.id,
+    profileId: null,
+    distanceMm: 5,
+    direction: 'positive',
+  };
+  const exUpright: ExtrudeFeature = {
+    id: 'ex-m1-upright',
+    name: 'Extrude 2',
+    suppressed: false,
+    kind: 'extrude',
+    sketchId: skUpright.id,
+    profileId: null,
+    distanceMm: 45,
+    direction: 'positive',
+    operation: 'new-body',
+  };
+  const exDisc: ExtrudeFeature = {
+    id: 'ex-m1-disc',
+    name: 'Extrude 3',
+    suppressed: false,
+    kind: 'extrude',
+    sketchId: skDisc.id,
+    profileId: null,
+    distanceMm: 8,
+    direction: 'positive',
+    operation: 'new-body',
+  };
+  const boolBracket: BooleanFeature = {
+    id: 'bool-m1',
+    name: 'Boolean 1',
+    suppressed: false,
+    kind: 'boolean',
+    operation: 'union',
+    targetBodyId: exBase.id,
+    toolBodyIds: [exUpright.id, exDisc.id],
+    keepTools: false,
+  };
+  const body1: BodyNode = {
+    id: 'body-m1',
+    kind: 'body',
+    name: 'Body 1',
+    parentId: compId,
+    visible: true,
+    locked: false,
+    sourceFeatureId: exBase.id,
+  };
+
+  const nodes: Record<string, ProjectDocument['nodes'][string]> = {
+    ...doc.nodes,
+    [plZ5.id]: plZ5,
+    [plDisc.id]: plDisc,
+    [plUpright.id]: plUpright,
+    [skBase.id]: skBase,
+    [skUpright.id]: skUpright,
+    [skDisc.id]: skDisc,
+    [skDiscNode.id]: skDiscNode,
+    [skUprightNode.id]: skUprightNode,
+    [body1.id]: body1,
+  };
+  nodes[compId] = {
+    ...comp,
+    childIds: [
+      ...comp.childIds,
+      plZ5.id,
+      plDisc.id,
+      plUpright.id,
+      skBase.id,
+      skUpright.id,
+      skDisc.id,
+      skDiscNode.id,
+      skUprightNode.id,
+      body1.id,
+    ],
+    features: [exBase, exUpright, exDisc, boolBracket],
+  };
+  return packProjectArchive({ document: { ...doc, nodes } });
 }

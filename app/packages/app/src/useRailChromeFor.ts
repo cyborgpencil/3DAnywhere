@@ -227,6 +227,7 @@ export function outlinerWorkspaceCallbacks(
   construct: ReturnType<typeof useConstructSession>,
   showToast: ReturnType<typeof useToastNotifier>['showToast'],
   onChangeSketchPlane?: (sketchId: NodeId) => void,
+  onEditFeature?: (featureId: NodeId) => void,
 ) {
   return {
     viewportSolids: modelUi.solids,
@@ -249,6 +250,7 @@ export function outlinerWorkspaceCallbacks(
     onOpenAddAxis: construct.openAddAxis,
     onOpenAddPoint: construct.openAddPoint,
     onChangeSketchPlane,
+    onEditFeature,
     onEditConstructNode: (id: NodeId) => {
       construct.openEditNode(id);
     },

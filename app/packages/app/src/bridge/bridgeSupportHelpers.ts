@@ -21,17 +21,20 @@ const DIR_PHRASES: Readonly<Record<BridgeSupportDirection, string>> = {
   '+y': 'along +Y',
 };
 
-/** True when both resolved Bridge nodes belong to the same solid body (`bridge-09`). */
+/** True when both resolved Bridge nodes lie on or in the same single solid body (`bridge-09`). */
 export function isSameBodyBridge(
   resolvedA: ResolvedBridgeNode | null,
   resolvedB: ResolvedBridgeNode | null,
 ): boolean {
   if (!resolvedA || !resolvedB) return false;
-  if (!resolvedA.ownerBodyId || !resolvedB.ownerBodyId) return false;
   if (resolvedA.sketchId === resolvedB.sketchId && resolvedA.pointId === resolvedB.pointId) {
     return false;
   }
-  return resolvedA.ownerBodyId === resolvedB.ownerBodyId;
+  const idsA = resolvedA.ownerBodyIds;
+  const idsB = resolvedB.ownerBodyIds;
+  if (idsA.length === 0 || idsB.length === 0) return false;
+  const combined = new Set([...idsA, ...idsB]);
+  return combined.size === 1;
 }
 
 /** Resolves a human-readable `BodyNode` name from its originating feature ID. */

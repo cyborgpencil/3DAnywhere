@@ -47,6 +47,20 @@ describe('bridgeFrame', () => {
     ).toBeNull();
   });
 
+  it('supports asymmetric end extensions when only one endpoint lies on a body', () => {
+    const f = computeBridgeFrame(
+      { x: 10, y: 20, z: 5 },
+      { x: 55, y: 20, z: 5 },
+      { x: 0, y: 0, z: 1 },
+      0,
+      JOIN_END_EXTENSION_MM,
+      0,
+    );
+    expect(f?.startMm.x).toBeCloseTo(10 - JOIN_END_EXTENSION_MM, 6);
+    expect(f?.endMm.x).toBeCloseTo(55, 6);
+    expect(f?.spanMm).toBeCloseTo(45 + JOIN_END_EXTENSION_MM, 6);
+  });
+
   it('centers closed custom loop points around bounding box origin', () => {
     expect(
       centerLoopAtOrigin([

@@ -1,11 +1,13 @@
 import { MIN_BRIDGE_LENGTH_MM, type BridgeFeature, type NodeId, type Vec3Mm } from '@3da/core';
 import { computeBridgeFrame, JOIN_END_EXTENSION_MM } from '../rebuild/bridgeFrame';
-import {
-  castBridgeSupportRay,
-  detectBridgeSegmentSelfIntersection,
-  supportDirectionVector,
-} from '../rebuild/bridgeRayCast';
+import { detectBridgeSegmentSelfIntersection } from '../rebuild/bridgeRayCast';
 import { KernelError } from '../api/types';
+import {
+  castFakeSupportRay,
+  fakeSupportMetrics,
+  findFakeTouchingBodyIds,
+  profileAreaMm2,
+} from './fakeBridgeSupport';
 import type {
   BoundingBoxMm,
   BridgeRayHitInfo,
@@ -140,32 +142,32 @@ function fakeWarningResult(
   };
 }
 
-function profileAreaMm2(
-  feature: BridgeFeature,
-  customProfile: KernelProfile2D | undefined,
-): number {
-  if (feature.profile.kind === 'rect') {
-    return feature.profile.widthMm * feature.profile.thicknessMm;
-  }
-  if (feature.profile.kind === 'round') {
-    return Math.PI * (feature.profile.diameterMm * 0.5) ** 2;
-  }
-  return Math.max(10, customProfile?.areaMm2 ?? 50);
-}
-
 function fakeTwoNodeMetrics(
   feature: BridgeFeature,
   ptA: KernelBridgePoint,
   ptB: KernelBridgePoint,
   customProfile: KernelProfile2D | undefined,
+  touchA: readonly NodeId[],
+  touchB: readonly NodeId[],
 ) {
   const dist = Math.hypot(
     ptB.pointMm.x - ptA.pointMm.x,
     ptB.pointMm.y - ptA.pointMm.y,
     ptB.pointMm.z - ptA.pointMm.z,
   );
-  const ext = feature.operation === 'join' ? Math.min(JOIN_END_EXTENSION_MM, dist * 0.25) : 0;
-  const frame = computeBridgeFrame(ptA.pointMm, ptB.pointMm, ptA.normal, feature.rotationDeg, ext);
+  const maxExt = Math.min(JOIN_END_EXTENSION_MM, dist * 0.25);
+  const extA =
+    feature.operation === 'join' && (touchA.length > 0 || Boolean(ptA.ownerBodyId)) ? maxExt : 0;
+  const extB =
+    feature.operation === 'join' && (touchB.length > 0 || Boolean(ptB.ownerBodyId)) ? maxExt : 0;
+  const frame = computeBridgeFrame(
+    ptA.pointMm,
+    ptB.pointMm,
+    ptA.normal,
+    feature.rotationDeg,
+    extA,
+    extB,
+  );
   if (!frame) {
     throw new KernelError('invalid-input', 'Bridge length must be at least 0.1 mm.', feature.id);
   }
@@ -181,96 +183,6 @@ function fakeTwoNodeMetrics(
     z: Math.max(ptA.pointMm.z, ptB.pointMm.z) + 5,
   };
   return { bridgeVol: area * frame.spanMm, minPt, maxPt };
-}
-
-function castFakeSupportRay(
-  feature: BridgeFeature,
-  ptA: KernelBridgePoint,
-  builtShapes: readonly KernelShapeSummary[],
-  lineage: ReadonlyMap<NodeId, ReadonlySet<NodeId>>,
-): {
-  readonly hit: BridgeRayHitInfo | null;
-  readonly selfIntersection: BridgeSelfIntersectionInfo | null;
-} {
-  const dirVec = supportDirectionVector(feature.direction ?? '-z');
-  const preferredId = ptA.ownerBodyId ?? feature.targetBodyIds?.[0];
-  const preferred = preferredId
-    ? builtShapes.find(
-        (s) =>
-          s.handleId === preferredId ||
-          s.featureId === preferredId ||
-          (s.featureId !== null && (lineage.get(s.featureId)?.has(preferredId) ?? false)),
-      )
-    : undefined;
-  const candidates = preferred ? [preferred] : builtShapes;
-  let bestHit: BridgeRayHitInfo | null = null;
-  let bestSelf: BridgeSelfIntersectionInfo | null = null;
-  for (const body of candidates) {
-    const mesh = tessellateBox(body.handleId, body.boundingBoxMm, 'preview');
-    const res = castBridgeSupportRay(
-      ptA.pointMm,
-      dirVec,
-      { positions: mesh.positionsMm, indices: mesh.indices, normals: mesh.normals },
-      body.featureId ?? preferredId ?? null,
-    );
-    if (res.hit && (!bestHit || res.hit.distanceMm < bestHit.distanceMm)) bestHit = res.hit;
-    if (res.selfIntersection && (!bestSelf || res.selfIntersection.lengthMm > bestSelf.lengthMm)) {
-      bestSelf = res.selfIntersection;
-    }
-  }
-  return { hit: bestHit, selfIntersection: bestSelf };
-}
-
-function fakeSupportMetrics(
-  feature: BridgeFeature,
-  ptA: KernelBridgePoint,
-  hit: BridgeRayHitInfo,
-  customProfile: KernelProfile2D | undefined,
-) {
-  const dir = supportDirectionVector(feature.direction ?? '-z');
-  const gap = Math.max(0, feature.breakawayGapMm ?? 0);
-  const effectiveLen = hit.distanceMm - gap;
-  const startExt =
-    feature.operation === 'join' ? Math.min(JOIN_END_EXTENSION_MM, effectiveLen * 0.25) : 0;
-  const endExt =
-    feature.operation === 'join' && gap === 0
-      ? Math.min(JOIN_END_EXTENSION_MM, effectiveLen * 0.25)
-      : 0;
-  const span = effectiveLen + startExt + endExt;
-  const area = profileAreaMm2(feature, customProfile);
-  const contactEnd = feature.contactEnd ?? 'none';
-  let bridgeVol = area * span;
-  if (contactEnd === 'taper') {
-    bridgeVol = (7 / 12) * area * span;
-  } else if (contactEnd === 'foot') {
-    const footH = Math.min(Math.max(2, Math.sqrt(area) * 0.4), effectiveLen * 0.3);
-    bridgeVol = area * span + 1.25 * area * (footH + endExt);
-  }
-  const endPt = {
-    x: ptA.pointMm.x + dir.x * effectiveLen,
-    y: ptA.pointMm.y + dir.y * effectiveLen,
-    z: ptA.pointMm.z + dir.z * effectiveLen,
-  };
-  const half =
-    feature.profile.kind === 'rect'
-      ? Math.max(feature.profile.widthMm, feature.profile.thicknessMm) * 0.5
-      : 5;
-  const padX = Math.abs(dir.x) > 0.5 ? 0 : half;
-  const padY = Math.abs(dir.y) > 0.5 ? 0 : half;
-  const padZ = Math.abs(dir.z) > 0.5 ? 0 : half;
-  return {
-    bridgeVol,
-    minPt: {
-      x: Math.min(ptA.pointMm.x, endPt.x) - padX,
-      y: Math.min(ptA.pointMm.y, endPt.y) - padY,
-      z: Math.min(ptA.pointMm.z, endPt.z) - padZ,
-    },
-    maxPt: {
-      x: Math.max(ptA.pointMm.x, endPt.x) + padX,
-      y: Math.max(ptA.pointMm.y, endPt.y) + padY,
-      z: Math.max(ptA.pointMm.z, endPt.z) + padZ,
-    },
-  };
 }
 
 type FakeBridgeEval =
@@ -361,9 +273,11 @@ function evaluateFakeBridge(args: {
       bridgeSelfIntersection = hit;
     }
   }
+  const touchA = findFakeTouchingBodyIds(builtShapes, ptA.pointMm);
+  const touchB = findFakeTouchingBodyIds(builtShapes, ptB.pointMm);
   return {
     ok: true,
-    metrics: fakeTwoNodeMetrics(feature, ptA, ptB, customProfile),
+    metrics: fakeTwoNodeMetrics(feature, ptA, ptB, customProfile, touchA, touchB),
     bridgeSelfIntersection,
   };
 }
@@ -386,6 +300,8 @@ function commitFakeBridgeSummary(args: {
   let summary: KernelShapeSummary;
   if (feature.operation === 'join') {
     const rawTargets = [
+      ...findFakeTouchingBodyIds(builtShapes, ptA.pointMm),
+      ...(ptB ? findFakeTouchingBodyIds(builtShapes, ptB.pointMm) : []),
       ptA.ownerBodyId,
       ptB?.ownerBodyId,
       bridgeHit?.targetBodyId ?? undefined,

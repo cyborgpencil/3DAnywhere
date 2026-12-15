@@ -5,8 +5,10 @@ import {
   addNodeCommand,
   findBodyForFeature,
   parseWorkspace,
+  removeFeatureCommand,
   removeNodeCommand,
   setNodeVisibilityCommand,
+  updateBooleanFeatureCommand,
   updateFeatureCommand,
   type BridgeFeature,
   type BridgeNodeRef,
@@ -71,6 +73,39 @@ function validateProfileAndResult(
   if (!draft.operation) return 'Choose New body or Join both bodies.';
   if (draft.operation === 'join' && !canJoin) return joinDisabledReason;
   return undefined;
+}
+
+function mapFeaturesForBridgeJoinPreview(
+  features: readonly Feature[],
+  editId: NodeId,
+  synthetic: BridgeFeature,
+): Feature[] {
+  const editIdx = features.findIndex((f) => f.id === editId);
+  const out: Feature[] = [];
+  for (let i = 0; i < features.length; i += 1) {
+    const f = features[i];
+    if (!f) continue;
+    if (f.id === editId) {
+      out.push(synthetic);
+      continue;
+    }
+    if (
+      synthetic.operation === 'join' &&
+      editIdx >= 0 &&
+      i > editIdx &&
+      f.kind === 'boolean' &&
+      f.operation === 'union' &&
+      f.toolBodyIds.includes(editId)
+    ) {
+      const remaining = f.toolBodyIds.filter((id) => id !== editId);
+      if (remaining.length > 0) {
+        out.push({ ...f, toolBodyIds: remaining });
+      }
+      continue;
+    }
+    out.push(f);
+  }
+  return out;
 }
 
 export function resolveBridgeValidationError(args: {
@@ -149,8 +184,30 @@ export function buildBridgePreviewFeatures(args: {
     ...(args.targetBodyIds.length > 0 ? { targetBodyIds: args.targetBodyIds } : {}),
   };
   return args.draft.editingFeatureId
-    ? args.features.map((f) => (f.id === args.draft.editingFeatureId ? synthetic : f))
+    ? mapFeaturesForBridgeJoinPreview(args.features, args.draft.editingFeatureId, synthetic)
     : [...args.features, synthetic];
+}
+
+function appendDownstreamBooleanJoinCleanup(
+  cmds: Command[],
+  componentId: NodeId,
+  features: readonly Feature[],
+  editId: NodeId,
+): void {
+  const editIdx = features.findIndex((f) => f.id === editId);
+  if (editIdx < 0) return;
+  for (let i = editIdx + 1; i < features.length; i += 1) {
+    const f = features[i];
+    if (f?.kind !== 'boolean' || f.operation !== 'union' || !f.toolBodyIds.includes(editId)) {
+      continue;
+    }
+    const remaining = f.toolBodyIds.filter((id) => id !== editId);
+    if (remaining.length === 0) {
+      cmds.push(removeFeatureCommand(componentId, f.id));
+    } else {
+      cmds.push(updateBooleanFeatureCommand(componentId, f.id, { toolBodyIds: remaining }));
+    }
+  }
 }
 
 function appendEditBridgeCommands(
@@ -185,9 +242,10 @@ function appendEditBridgeCommands(
     }),
   );
   const body = findBodyForFeature(doc, editId);
-  if (patch.operation === 'join' && body) {
-    cmds.push(removeNodeCommand(body.id));
-  } else if (patch.operation === 'new-body' && !body && existing) {
+  if (patch.operation === 'join') {
+    if (body) cmds.push(removeNodeCommand(body.id));
+    appendDownstreamBooleanJoinCleanup(cmds, doc.activeComponentId, features, editId);
+  } else if (!body && existing) {
     cmds.push(
       addNodeCommand({
         id: runtime.nextId(),
@@ -284,13 +342,14 @@ export function resolveBridgeTargetBodyIds(
   hitTargetBodyId?: NodeId | null,
 ): readonly NodeId[] {
   const ids: NodeId[] = [];
-  if (resolvedA?.ownerBodyId) ids.push(resolvedA.ownerBodyId);
-  if (resolvedB?.ownerBodyId && !ids.includes(resolvedB.ownerBodyId)) {
-    ids.push(resolvedB.ownerBodyId);
-  }
-  if (hitTargetBodyId && !ids.includes(hitTargetBodyId)) {
-    ids.push(hitTargetBodyId);
-  }
+  const push = (id: NodeId | null | undefined): void => {
+    if (id && !ids.includes(id)) ids.push(id);
+  };
+  for (const id of resolvedA?.ownerBodyIds ?? []) push(id);
+  push(resolvedA?.ownerBodyId);
+  for (const id of resolvedB?.ownerBodyIds ?? []) push(id);
+  push(resolvedB?.ownerBodyId);
+  push(hitTargetBodyId);
   return ids;
 }
 
