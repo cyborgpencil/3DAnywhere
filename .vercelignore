@@ -14,7 +14,7 @@ TEST-COVERAGE.md
 .gitattributes
 *.log
 
-# Exclude local build outputs, test artifacts, and duplicate off-by-default WASM inside app/
+# Exclude local build outputs and test artifacts inside app/
 app/dist
 app/dist-report
 app/node_modules
@@ -25,6 +25,5 @@ app/test-results
 app/perf-results
 app/blob-report
 app/e2e/**/*.png
-app/public/lean-occt
 app/.vercel
 app/*.log

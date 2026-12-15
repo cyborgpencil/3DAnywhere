@@ -1,5 +1,5 @@
 import { gzipSync } from 'node:zlib';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -158,6 +158,27 @@ export function assertTestHarnessNotPrecached(swSource: string, sizes: readonly 
   }
 }
 
+/** Fails if a second/duplicate OCCT build (such as legacy lean-occt) leaks into dist or sw.js. */
+export function assertSingleOcctEngine(
+  distDir: string,
+  swSource: string,
+  sizes: readonly AssetSize[],
+): void {
+  if (existsSync(join(distDir, 'lean-occt')) || swSource.includes('lean-occt')) {
+    throw new Error(
+      'Duplicate OCCT engine found in dist or sw.js precache (expected single stock OCCT build).',
+    );
+  }
+  const occtWasms = sizes.filter(
+    (item) => item.kind === 'wasm' && /(?:replicad|occt)/i.test(item.name),
+  );
+  if (occtWasms.length !== 1) {
+    throw new Error(
+      `Expected exactly 1 OCCT WASM binary in dist/assets, found ${String(occtWasms.length)} (${occtWasms.map((item) => item.name).join(', ') || 'none'}).`,
+    );
+  }
+}
+
 function main(): void {
   const dist = join(process.cwd(), 'dist');
   const dir = join(dist, 'assets');
@@ -186,6 +207,7 @@ function main(): void {
   const engine = engineAssetNames(sizes);
   const swSource = readFileSync(join(dist, 'sw.js'), 'utf8');
   assertEngineInPrecache(swSource, engine);
+  assertSingleOcctEngine(dist, swSource, sizes);
   assertTestHarnessNotPrecached(swSource, sizes);
   process.stdout.write(`offline precache covers engine: ${engine.join(', ')}\n`);
 }

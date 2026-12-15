@@ -365,9 +365,11 @@ export {
   GpuContextLostNotice,
   KernelRestartNotice,
   PanelErrorCard,
+  StorageQuotaWarningNotice,
   type GpuContextLostNoticeProps,
   type KernelRestartNoticeProps,
   type KernelRestartNoticeReason,
   type PanelErrorCardProps,
   type PanelErrorPlacement,
+  type StorageQuotaWarningNoticeProps,
 } from './errors';

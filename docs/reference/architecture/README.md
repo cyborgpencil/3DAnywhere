@@ -148,7 +148,7 @@ Source links:
 
 ### F10. Offline engine size and duplicate OCCT builds — LOW-MEDIUM
 
-- **Evidence:** precache 121 files / 28.2 MB; stock OCCT WASM 22.9 MB precached; lean build (`public/lean-occt/replicad_single.wasm`, 22.0 MB) ships in `dist` but is opt-in only via `?leanOcct=1` (`kernel/src/occt-worker/leanOcctFlag.ts`).
+- **Built (P2-F, 2026-12-15):** Stock `replicad-opencascadejs` 1.2.1 (`22,942,327 B` raw / `7,263,957 B` gz) matched lean `wasm-opt -Oz` (`21,986,786 B` / `7,161,748 B`) identically on parity tests (`5101.604777 mm³`, `relDiff 5.88e-15`, `736` tris, `28/28` kernel test files) with only `-1.41%` gz savings, so `app/public/lean-occt/` & `?leanOcct=1` were removed, `assertSingleOcctEngine` guards `dist` & `sw.js` precache, and `StorageQuotaWarningNotice` alerts at `>= 80%` `navigator.storage.estimate()`.
 - **Fix (phase 2):** run a parity test and pick one build; stop deploying the unused one; warn at 80 % storage use.
 
 ### F11. WASM kernel memory in long sessions — LOW-MEDIUM

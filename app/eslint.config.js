@@ -70,9 +70,6 @@ export default defineConfig([
     'node_modules',
     '**/*.wasm',
     'tools/fixtures/**',
-    // Generated OpenCascade glue and the Node gate that loads it. Not in the TS project.
-    'public/lean-occt/**',
-    'tools/lean-occt-gate.mjs',
   ]),
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,

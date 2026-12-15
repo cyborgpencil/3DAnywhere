@@ -1,5 +1,4 @@
 // Aliases here must match "paths" in tsconfig.json. One alias per package, public entry only.
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -17,8 +16,6 @@ const ISOLATION_HEADERS = {
   'Cross-Origin-Resource-Policy': 'same-origin',
 } as const;
 
-const leanOcctJs = fileURLToPath(new URL('./public/lean-occt/replicad_single.js', import.meta.url));
-
 export const aliases = {
   '@3da/core': pkg('core'),
   '@3da/compute': pkg('compute'),
@@ -29,9 +26,6 @@ export const aliases = {
   '@3da/render': pkg('render'),
   '@3da/input': pkg('input'),
   '@3da/ui': pkg('ui'),
-  ...(process.env.LEAN_OCCT === '1' && existsSync(leanOcctJs)
-    ? { 'replicad-opencascadejs': leanOcctJs }
-    : {}),
 };
 
 const BARREL_TREESHAKE = {
@@ -96,7 +90,7 @@ export default defineConfig({
         // and versioned by the hashed file names, so an update swaps the engine as one unit.
         // `npm run budget` fails the build if a WASM or worker file is missing from sw.js.
         globPatterns: ['**/*.{js,css,html,svg,png,wasm}'],
-        globIgnores: ['spike.html', 'assets/testHarness-*.js', 'lean-occt/**'],
+        globIgnores: ['spike.html', 'assets/testHarness-*.js'],
         runtimeCaching: [
           {
             urlPattern: /\/assets\/testHarness-[^/]+\.js$/,

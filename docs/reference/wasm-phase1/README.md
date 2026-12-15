@@ -1,16 +1,16 @@
-# Wasm Phase 1 — toolchain and lean OCCT
+# Wasm Phase 1 — toolchain and single-engine decision
 
-Recorded 2026-12-14 on branch `grok/wasm-phases`. The lean build is off unless the page asks for it. The stock `replicad-opencascadejs` 1.2.1 engine stays the default and the test oracle.
+Recorded 2026-12-14 on branch `grok/wasm-phases`, finalized in **P2-F Engine & Storage (2026-12-15)**: **stock `replicad-opencascadejs` 1.2.1 is the sole shipped OCCT engine**; the duplicate `app/public/lean-occt/` binary and `?leanOcct=1` branch have been removed and `app/tools/check-budgets.ts` (`assertSingleOcctEngine`) enforces a single OCCT WASM binary in `dist/assets` and `sw.js`.
 
 ## Result
 
 The pinned image reproduces the published wasm **byte for byte**. A further `wasm-opt -Oz` pass is a little smaller. It does **not** clear the 30% size gate.
 
-| Build | Bytes | Compared with 22,942,327 |
-| --- | --- | --- |
-| Stock `replicad-opencascadejs` 1.2.1 (`replicad_single.wasm`) | 22,942,327 (22.94 MB) | baseline |
-| Same binding list, relinked with the pinned image (`-O3`, `-msimd128`, `-fwasm-exceptions`) | 22,942,327 | identical |
-| That wasm after `wasm-opt -Oz` (the file shipped behind the flag) | 21,986,786 | 4.2% smaller |
+| Build                                                                                       | Bytes                 | Compared with 22,942,327 |
+| ------------------------------------------------------------------------------------------- | --------------------- | ------------------------ |
+| Stock `replicad-opencascadejs` 1.2.1 (`replicad_single.wasm`)                               | 22,942,327 (22.94 MB) | baseline                 |
+| Same binding list, relinked with the pinned image (`-O3`, `-msimd128`, `-fwasm-exceptions`) | 22,942,327            | identical                |
+| That wasm after `wasm-opt -Oz` (the file shipped behind the flag)                           | 21,986,786            | 4.2% smaller             |
 
 The 30% line is 16,059,629 bytes. This run is 21,986,786 bytes, about 5.9 MB over that line.
 
@@ -20,12 +20,12 @@ Why: replicad 1.2.1 is already a custom OpenCascade build. Its binding list is o
 
 STEP round trip of a 10 × 20 × 30 mm box through the `-Oz` build (`node tools/lean-occt-gate.mjs` from `app/`):
 
-| Check | Result |
-| --- | --- |
-| Original volume | 6000 mm³ |
-| Imported volume | 6000 mm³ |
+| Check               | Result         |
+| ------------------- | -------------- |
+| Original volume     | 6000 mm³       |
+| Imported volume     | 6000 mm³       |
 | Relative difference | 0 (limit 1e-3) |
-| Cold `init` | 187.2 ms |
+| Cold `init`         | 187.2 ms       |
 
 The same Node boot of the stock build on this VM was 223.6 ms and 218.1 ms. The `-Oz` build was 188.8 ms and 196.1 ms. On this VM the lean cold start is not slower. A raw `BRepPrimAPI_MakeBox` also constructed on both builds.
 
@@ -54,24 +54,23 @@ Normal CI and Vercel builds do not run this. They use the committed js and wasm.
 
 The image tag is `ghcr.io/taucad/opencascade.js:3.1.0-single-threaded`. The script pins the digest above so a moved tag does not change the link.
 
-## Flip the flag
+## Parity & Single-Engine Decision (P2-F, 2026-12-15)
 
-Default is off.
+Cold-start Node parity benchmark (`makeBaseBox(10, 20, 30).fillet(1).cut(makeCylinder(3, 30))`, mesh tessellation, and STEP export/re-import round trip) and full `packages/kernel` suite (`28/28` test files, `81/81` tests passing under `LEAN_OCCT=1`):
 
-- Add `?leanOcct=1` to the app URL to use the lean build for that visit. That query is the only switch. A stored value does not turn it on.
-- Leave the query off, or set `?leanOcct=0`, and the page loads the stock `replicad-opencascadejs` kernel, the same one as today.
-- The kernel worker is named `lean-occt` when the flag is on and `occt` when it is off. If `/lean-occt/replicad_single.js` fails to load, the worker reports `engine: "stock-fallback"` and uses the stock wasm.
+| Metric                                | Stock `replicad-opencascadejs` 1.2.1 | Lean (`wasm-opt -Oz`) | Delta                          |
+| ------------------------------------- | ------------------------------------ | --------------------- | ------------------------------ |
+| WASM raw size                         | `22,942,327 B`                       | `21,986,786 B`        | `-4.17%`                       |
+| WASM gzip size                        | `7,263,957 B`                        | `7,161,748 B`         | `-1.41%` (`-102,209 B`)        |
+| Cold Node `init()`                    | `206.9 ms`                           | `195.4 ms`            | `-11.5 ms`                     |
+| Kernel ops + STEP round trip          | `645.8 ms`                           | `653.7 ms`            | `+7.9 ms`                      |
+| Brep Volume (`volMm3` / `stepVolMm3`) | `5101.604777 mm³`                    | `5101.604777 mm³`     | Identical (`relDiff 5.88e-15`) |
+| Mesh (`triangles` / `vertices`)       | `736` / `642`                        | `736` / `642`         | Identical                      |
+| STEP size                             | `68,336 B`                           | `68,336 B`            | Identical                      |
 
-The init result includes `engine`: `stock`, `lean`, or `stock-fallback`.
+Decision: keep **stock `replicad-opencascadejs` 1.2.1** only. The `-Oz` lean artifact failed the `30%` shrink target (`-1.41%` gzipped) while adding a `22.0 MB` binary to git and dual-engine loading branches. `app/public/lean-occt/`, `leanOcctFlag.ts`, and `tools/lean-occt-gate.mjs` are removed; `native/occt/build.sh` remains as reproducible toolchain reference.
 
-For kernel tests against the lean files:
-
-```
-cd app
-npm run test:lean-occt
-```
-
-## What the owner runs on the phone
+## Historical Note — How the Lean Build Was Produced
 
 The on-device gate is not measured here. On the phone, in Chrome, with the branch preview (COOP and COEP on):
 

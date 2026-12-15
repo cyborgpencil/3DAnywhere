@@ -33,7 +33,6 @@
     "perf:hotpaths": "vitest run --config vitest.perf.config.ts e2e/perf/hotPath.perf.test.ts",
     "perf:report": "node tools/perf-report.ts",
     "perf:baseline:update": "node tools/perf-report.ts --update-baseline",
-    "test:lean-occt": "LEAN_OCCT=1 vitest run packages/kernel",
     "perf": "npm run perf:fixtures && npm run perf:frame",
     "test:visual": "playwright test --config playwright.visual.config.ts",
     "visual:update": "VISUAL_UPDATE_BASELINES=1 playwright test --config playwright.visual.config.ts",

@@ -1,8 +1,12 @@
+import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   INITIAL_LOAD_GZIP_BUDGET_BYTES,
   TOTAL_JS_GZIP_BUDGET_BYTES,
   assertEngineInPrecache,
+  assertSingleOcctEngine,
   assertTestHarnessNotPrecached,
   assertWithinBudget,
   engineAssetNames,
@@ -135,5 +139,36 @@ describe('initial-load graph', () => {
     ];
     expect(wasmTotals(sizes)).toEqual({ maxRaw: 900, gzip: 360 });
     expect(wasmTotals([])).toEqual({ maxRaw: 0, gzip: 0 });
+  });
+
+  it('requires a single stock OCCT WASM binary and rejects lean-occt artifacts', () => {
+    const tmpDist = mkdtempSync(join(tmpdir(), 'budgets-occt-'));
+    try {
+      const single: AssetSize[] = [
+        { name: 'replicad_single-abc.wasm', rawBytes: 1000, gzipBytes: 500, kind: 'wasm' },
+        { name: 'planegcs-def.wasm', rawBytes: 500, gzipBytes: 200, kind: 'wasm' },
+      ];
+      expect(() => {
+        assertSingleOcctEngine(tmpDist, '"assets/replicad_single-abc.wasm"', single);
+      }).not.toThrow();
+
+      expect(() => {
+        assertSingleOcctEngine(tmpDist, '"assets/replicad_single-abc.wasm"', [
+          ...single,
+          { name: 'replicad_lean-xyz.wasm', rawBytes: 900, gzipBytes: 400, kind: 'wasm' },
+        ]);
+      }).toThrow(/Expected exactly 1 OCCT WASM/);
+
+      expect(() => {
+        assertSingleOcctEngine(tmpDist, '"lean-occt/replicad_single.wasm"', single);
+      }).toThrow(/Duplicate OCCT engine/);
+
+      mkdirSync(join(tmpDist, 'lean-occt'));
+      expect(() => {
+        assertSingleOcctEngine(tmpDist, '"assets/replicad_single-abc.wasm"', single);
+      }).toThrow(/Duplicate OCCT engine/);
+    } finally {
+      rmSync(tmpDist, { recursive: true, force: true });
+    }
   });
 });

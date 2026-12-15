@@ -9,3 +9,7 @@ export {
   type PanelErrorPlacement,
 } from './PanelErrorCard';
 export { GpuContextLostNotice, type GpuContextLostNoticeProps } from './GpuContextLostNotice';
+export {
+  StorageQuotaWarningNotice,
+  type StorageQuotaWarningNoticeProps,
+} from './StorageQuotaWarningNotice';

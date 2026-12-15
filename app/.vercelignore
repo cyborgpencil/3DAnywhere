@@ -8,6 +8,5 @@ test-results
 perf-results
 blob-report
 e2e/**/*.png
-public/lean-occt
 .vercel
 *.log

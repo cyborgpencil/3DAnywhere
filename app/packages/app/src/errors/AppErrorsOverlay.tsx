@@ -13,11 +13,12 @@ import {
   isAbortError,
   scrubDiagnosticsText,
 } from '@3da/io';
-import { KernelRestartNotice, type FileActionsMenuProps } from '@3da/ui';
+import { KernelRestartNotice, StorageQuotaWarningNotice, type FileActionsMenuProps } from '@3da/ui';
 import type { ModelKernelHandle } from '../model/createModelKernel';
 import type { AppRuntime } from '../runtime';
 import type { CanvasScreenshotResult } from '../../../features/errors/src/index';
 import { recordCrashEvent } from './crashLogService';
+import { useStorageQuotaWarning } from './useStorageQuotaWarning';
 import {
   clearCorruptFileError,
   closeDiagnosticsModal,
@@ -322,6 +323,7 @@ function useKernelRestartNotice(kernelHandle: ModelKernelHandle) {
 
 function useErrorsOverlayRuntimeState(runtime: AppRuntime) {
   const ui = useSyncExternalStore(subscribeErrorsUi, getErrorsUiState);
+  const launchState = useSyncExternalStore(runtime.launch.subscribe, runtime.launch.getSnapshot);
   const kernelStatus = useSyncExternalStore(
     runtime.model.kernelHandle.subscribe,
     runtime.model.kernelHandle.getStatus,
@@ -339,7 +341,11 @@ function useErrorsOverlayRuntimeState(runtime: AppRuntime) {
   useGlobalErrorLogging();
   useModelFailureLogging(rebuildError, kernelStatus, kernelError);
   const restartNotice = useKernelRestartNotice(runtime.model.kernelHandle);
-  return { ui, kernelStatus, kernelError, rebuildError, restartNotice };
+  const quotaWarning = useStorageQuotaWarning(
+    runtime,
+    launchState.storageFull !== null || ui.simulatedStorageFull !== null,
+  );
+  return { ui, kernelStatus, kernelError, rebuildError, restartNotice, quotaWarning };
 }
 
 function useLoadedErrorsOverlayModule(anyVisible: boolean): ErrorsFeatureModule | null {
@@ -361,7 +367,7 @@ function useLoadedErrorsOverlayModule(anyVisible: boolean): ErrorsFeatureModule 
   return mod;
 }
 
-/** Lazily loads and renders err-01..err-05 banners/modals plus immediate KernelRestartNotice. */
+/** Lazily loads and renders err-01..err-05 banners/modals plus immediate status notices. */
 export function AppErrorsOverlay({
   runtime,
   fileMenu,
@@ -369,7 +375,7 @@ export function AppErrorsOverlay({
   onOpenSnapshots,
   onEditFeature,
 }: AppErrorsOverlayProps): ReactElement | null {
-  const { ui, kernelStatus, kernelError, rebuildError, restartNotice } =
+  const { ui, kernelStatus, kernelError, rebuildError, restartNotice, quotaWarning } =
     useErrorsOverlayRuntimeState(runtime);
 
   const rawRebuildMessage = ui.simulatedRebuildError?.message ?? rebuildError;
@@ -397,12 +403,24 @@ export function AppErrorsOverlay({
     setScreenshot(mod.captureCanvasOnlyPng(canvasContainerRef?.current));
   }, [canvasContainerRef, mod, ui.diagnosticsOpen]);
 
-  if (!restartNotice.visible && (!anyVisible || !mod)) {
+  if (!restartNotice.visible && !quotaWarning.visible && (!anyVisible || !mod)) {
     return null;
   }
 
   return (
     <>
+      <StorageQuotaWarningNotice
+        visible={quotaWarning.visible}
+        percentUsed={quotaWarning.percentUsed}
+        usageSummary={quotaWarning.usageSummary}
+        critical={quotaWarning.critical}
+        onExportProject={fileMenu?.onExportProject}
+        onManageSnapshots={() => {
+          quotaWarning.dismiss();
+          onOpenSnapshots();
+        }}
+        onDismiss={quotaWarning.dismiss}
+      />
       <KernelRestartNotice
         visible={restartNotice.visible}
         reason={restartNotice.reason}

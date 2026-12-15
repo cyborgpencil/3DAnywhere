@@ -74,6 +74,17 @@ export {
 export { createLaunchController } from './storage/launchController';
 
 export {
+  STORAGE_CRITICAL_THRESHOLD,
+  STORAGE_WARNING_THRESHOLD,
+  checkStorageQuotaWarning,
+  evaluateStorageQuota,
+  formatStorageBytes,
+  formatStorageQuotaSummary,
+  type StorageQuotaLevel,
+  type StorageQuotaStatus,
+} from './storage/storageQuotaWarning';
+
+export {
   IMPORT_MAX_3MF_NESTING,
   IMPORT_MAX_COMPRESSION_RATIO,
   IMPORT_MAX_INPUT_BYTES,
