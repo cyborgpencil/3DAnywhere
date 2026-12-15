@@ -8,6 +8,7 @@ import {
   type LeaveToolForce,
   type ProjectDocument,
 } from '@3da/core';
+import type { KernelSupervisorSnapshot } from '@3da/kernel';
 import { getAppCrashLog, getAppDiagnosticsLogger, type SnapshotReason } from '@3da/io';
 import { getImportedBodies } from './files/importRegistry';
 import { toWorldSolids } from './model/partSketchInput';
@@ -75,6 +76,7 @@ export type LiveTestHookHandle = {
       | ReturnType<NonNullable<ReturnType<typeof getLoadedWorldView>>['getBvhWorkerStats']>
       | null
       | undefined;
+    readonly kernelSupervisor?: KernelSupervisorSnapshot | undefined;
   };
 };
 
@@ -101,6 +103,9 @@ export type TestHarnessCommand =
   | { readonly type: 'refreshUniversalSnapTargets' }
   | { readonly type: 'refreshBvhStats' }
   | { readonly type: 'refreshCrashContainmentState' }
+  | { readonly type: 'refreshKernelSupervisorState' }
+  | { readonly type: 'simulateKernelCrash'; readonly reason?: 'crash' | 'timeout' | undefined }
+  | { readonly type: 'setKernelHeapThreshold'; readonly bytes: number }
   | {
       readonly type: 'simulateError';
       readonly kind: SimulatedErrorKind | 'clear';
@@ -180,6 +185,12 @@ function executeCommand(
       resetCrashDiagnosticsStateForTest();
       void getAppCrashLog().clear();
       break;
+    case 'simulateKernelCrash':
+      void runtime.model.kernelHandle.simulateCrash?.(cmd.reason);
+      break;
+    case 'setKernelHeapThreshold':
+      runtime.model.kernelHandle.setHeapRecycleThresholdBytes?.(cmd.bytes);
+      break;
   }
 }
 
@@ -253,6 +264,7 @@ function useLiveTestHook(
   onRefreshSnapTargets: () => void,
   onRefreshBvhStats: () => void,
   onRefreshCrashState: () => void,
+  onRefreshKernelSupervisor: () => void,
 ): void {
   useEffect(() => {
     const handle: LiveTestHookHandle = Object.freeze({
@@ -272,6 +284,7 @@ function useLiveTestHook(
           history: runtime.store.getHistorySnapshot(),
           flagsFrozen: Object.isFrozen(getFeatureFlagSnapshot()),
           bvhWorker: getLoadedWorldView()?.getBvhWorkerStats(isFeatureEnabled('bvhWorker')) ?? null,
+          kernelSupervisor: runtime.model.kernelHandle.getSupervisorSnapshot(),
         }),
     });
     window.__3DA_TEST__ = handle;
@@ -298,6 +311,10 @@ function useLiveTestHook(
           onRefreshCrashState();
           return;
         }
+        if (detail.type === 'refreshKernelSupervisorState') {
+          onRefreshKernelSupervisor();
+          return;
+        }
         executeCommand(runtime, detail, onStorageActionDone);
       }
     };
@@ -305,7 +322,14 @@ function useLiveTestHook(
     return () => {
       window.removeEventListener(TEST_COMMAND_EVENT, onCommand);
     };
-  }, [runtime, onStorageActionDone, onRefreshSnapTargets, onRefreshBvhStats, onRefreshCrashState]);
+  }, [
+    runtime,
+    onStorageActionDone,
+    onRefreshSnapTargets,
+    onRefreshBvhStats,
+    onRefreshCrashState,
+    onRefreshKernelSupervisor,
+  ]);
 }
 
 function summarizeModelRebuild(
@@ -335,6 +359,7 @@ function useTestBridgeAsyncState(runtime: AppRuntime) {
     ReturnType<typeof getCrashDiagnosticsState>
   > | null>(null);
   const [crashStateSeq, setCrashStateSeq] = useState(0);
+  const [kernelSupSeq, setKernelSupSeq] = useState(0);
   const bumpStorageCount = useCallback(() => {
     setStorageActionCount((prev) => prev + 1);
   }, []);
@@ -353,12 +378,16 @@ function useTestBridgeAsyncState(runtime: AppRuntime) {
       setCrashStateSeq((prev) => prev + 1);
     });
   }, []);
+  const refreshKernelSupervisor = useCallback(() => {
+    setKernelSupSeq((prev) => prev + 1);
+  }, []);
   useLiveTestHook(
     runtime,
     bumpStorageCount,
     refreshSnapTargets,
     refreshBvhStats,
     refreshCrashState,
+    refreshKernelSupervisor,
   );
   return {
     storageActionCount,
@@ -367,6 +396,7 @@ function useTestBridgeAsyncState(runtime: AppRuntime) {
     bvhStatsSeq,
     crashState,
     crashStateSeq,
+    kernelSupSeq,
   };
 }
 
@@ -388,6 +418,10 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
     runtime.model.rebuild.subscribe,
     runtime.model.rebuild.getLastResult,
   );
+  const kernelSupervisor = useSyncExternalStore(
+    runtime.model.kernelHandle.subscribe,
+    runtime.model.kernelHandle.getSupervisorSnapshot,
+  );
   const sketchSelection = useSyncExternalStore(
     runtime.sketchSelection.subscribe,
     runtime.sketchSelection.getSnapshot,
@@ -408,6 +442,9 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
       </pre>
       <pre data-testid="test-crash-containment-state" data-seq={asyncState.crashStateSeq}>
         {JSON.stringify(asyncState.crashState)}
+      </pre>
+      <pre data-testid="test-kernel-supervisor-state" data-seq={asyncState.kernelSupSeq}>
+        {JSON.stringify(kernelSupervisor)}
       </pre>
       <pre data-testid="test-harness-state">
         {JSON.stringify({

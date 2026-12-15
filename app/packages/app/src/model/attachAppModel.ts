@@ -28,9 +28,20 @@ export function attachAppModel(
     kernel: options?.kernel,
     useFakeKernel: options?.useFakeKernel,
   });
+  const rebuild = createRebuildController(store, kernelHandle.kernel);
+  const unsubRestart = kernelHandle.onRestart(() => {
+    void rebuild.replayAfterRestart().catch(() => undefined);
+  });
+  const baseDispose = rebuild.dispose;
   return {
     kernelHandle,
-    rebuild: createRebuildController(store, kernelHandle.kernel),
+    rebuild: {
+      ...rebuild,
+      dispose: () => {
+        unsubRestart();
+        baseDispose();
+      },
+    },
     externalToolPreview: createExternalToolPreviewStore(),
   };
 }

@@ -196,6 +196,26 @@ export type HarnessClient = {
     readonly lastAutosaveFlushAt: number | null;
     readonly lastCopiedReport: string | null;
   }>;
+  readonly simulateKernelCrash: (reason?: 'crash' | 'timeout') => Promise<void>;
+  readonly setKernelHeapThreshold: (bytes: number) => Promise<void>;
+  readonly readKernelSupervisorState: () => Promise<{
+    readonly enabled: boolean;
+    readonly generation: number;
+    readonly restartCount: number;
+    readonly recycleCount: number;
+    readonly lastRestart: {
+      readonly id: number;
+      readonly reason: 'crash' | 'timeout' | 'heap-recycle';
+      readonly generation: number;
+      readonly previousWasmHeapBytes: number | null;
+      readonly detail?: string | undefined;
+      readonly timestamp: number;
+    } | null;
+    readonly wasmHeapBytes: number | null;
+    readonly peakWasmHeapBytes: number | null;
+    readonly heapRecycleThresholdBytes: number;
+    readonly recyclePending: boolean;
+  } | null>;
 };
 
 async function readSequencedTestPayload<T>(
@@ -324,6 +344,17 @@ export function createHarnessClient(page: Page): HarnessClient {
         'test-crash-containment-state',
         'refreshCrashContainmentState',
         '{"count":0,"lastAutosaveFlushAt":null,"lastCopiedReport":null}',
+      ),
+    simulateKernelCrash: (reason) =>
+      sendCommand({ type: 'simulateKernelCrash', ...(reason ? { reason } : {}) }),
+    setKernelHeapThreshold: (bytes) => sendCommand({ type: 'setKernelHeapThreshold', bytes }),
+    readKernelSupervisorState: () =>
+      readSequencedTestPayload(
+        page,
+        sendCommand,
+        'test-kernel-supervisor-state',
+        'refreshKernelSupervisorState',
+        'null',
       ),
   };
 }

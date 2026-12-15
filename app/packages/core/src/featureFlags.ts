@@ -35,7 +35,8 @@ export type FeatureFlagKey =
   | 'printabilityCheck'
   | 'textEmboss'
   | 'memoryFlagGuards'
-  | 'crashContainment';
+  | 'crashContainment'
+  | 'kernelSupervisor';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -82,6 +83,8 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   memoryFlagGuards: true,
   /** P1-D: React error boundaries per workspace/panel group + local IndexedDB crash log. */
   crashContainment: true,
+  /** P2-A: respawn OCCT worker on crash/timeout with document replay and heap-threshold recycle. */
+  kernelSupervisor: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

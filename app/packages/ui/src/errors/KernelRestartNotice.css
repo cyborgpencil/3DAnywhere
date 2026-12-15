@@ -1,0 +1,94 @@
+.kernel-restart-notice {
+  position: fixed;
+  top: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 61;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  max-width: min(380px, calc(100vw - 172px));
+  padding: 4px 6px 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-accent, #2ec4c6);
+  background: rgb(38 42 46 / var(--menu-opacity, 0.92));
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  color: var(--color-text, #eef2f5);
+  font-family: var(--font-sans, sans-serif);
+  font-size: 12px;
+  line-height: 1.25;
+  pointer-events: auto;
+}
+
+.kernel-restart-notice__dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent, #2ec4c6);
+}
+
+.kernel-restart-notice__title {
+  font-weight: 600;
+  color: var(--color-text, #eef2f5);
+  white-space: nowrap;
+}
+
+.kernel-restart-notice__sep {
+  color: var(--color-text-muted, #adb5bd);
+}
+
+.kernel-restart-notice__detail {
+  color: var(--color-text-muted, #adb5bd);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kernel-restart-notice__dismiss {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted, #adb5bd);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kernel-restart-notice__dismiss:hover {
+  border-color: var(--color-line, #3b424a);
+  background: var(--color-bg, #1c1f23);
+  color: var(--color-text, #eef2f5);
+}
+
+.kernel-restart-notice__dismiss:focus-visible {
+  outline: 2px solid var(--color-accent, #2ec4c6);
+  outline-offset: 2px;
+}
+
+@media (max-width: 999px), (pointer: coarse) {
+  .kernel-restart-notice {
+    top: 64px;
+    left: 88px;
+    transform: none;
+    max-width: calc(50vw - 96px);
+    min-height: 44px;
+    padding: 4px 4px 4px 12px;
+  }
+
+  .kernel-restart-notice__dismiss {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 18px;
+  }
+}

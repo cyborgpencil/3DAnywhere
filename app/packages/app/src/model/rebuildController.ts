@@ -18,6 +18,7 @@ export type BodyMeshView = {
 
 export type RebuildController = {
   readonly rebuild: (quality?: TessellationQuality) => Promise<RebuildResult>;
+  readonly replayAfterRestart: () => Promise<RebuildResult | null>;
   readonly preview: (
     features: readonly Feature[],
     quality?: TessellationQuality,
@@ -68,13 +69,14 @@ async function tessellateShapes(
   shapes: readonly { handleId: string; featureId: NodeId | null }[],
   quality: TessellationQuality,
   isStale: () => boolean,
+  skipHeapRecycle = false,
 ): Promise<BodyMeshView[] | null> {
   const missing = shapes.filter((shape) => !meshCache.has(`${shape.handleId}:${quality}`));
   if (missing.length > 0) {
     if (kernel.tessellateBatch) {
       const batch = await kernel.tessellateBatch(
         { items: missing.map((shape) => ({ handleId: shape.handleId, quality })) },
-        { lane: 'preview' },
+        { lane: 'preview', skipHeapRecycle },
       );
       if (isStale()) return null;
       for (let i = 0; i < missing.length; i += 1) {
@@ -86,7 +88,7 @@ async function tessellateShapes(
       for (const shape of missing) {
         const tess = await kernel.tessellate(
           { handleId: shape.handleId, quality },
-          { lane: 'preview' },
+          { lane: 'preview', skipHeapRecycle },
         );
         if (isStale()) return null;
         cacheMesh(meshCache, `${shape.handleId}:${quality}`, tess.mesh);
@@ -162,6 +164,7 @@ async function runConvergedRebuild(args: {
   readonly initialBuilt: RebuildResult | null;
   readonly lane: 'commit' | 'preview';
   readonly converge?: boolean | undefined;
+  readonly skipHeapRecycle?: boolean | undefined;
   readonly isStaleNow: () => boolean;
 }): Promise<RebuildResult> {
   let input = args.engine.prepareKernelInput(args.doc, args.features, args.initialBuilt);
@@ -175,7 +178,7 @@ async function runConvergedRebuild(args: {
       points: input.points,
       rollback: args.rollback,
     },
-    { lane: args.lane },
+    { lane: args.lane, skipHeapRecycle: args.skipHeapRecycle },
   );
   if (args.converge === false) return result;
   for (let pass = 0; pass < 3; pass += 1) {
@@ -194,7 +197,7 @@ async function runConvergedRebuild(args: {
         points: input.points,
         rollback: args.rollback,
       },
-      { lane: args.lane },
+      { lane: args.lane, skipHeapRecycle: args.skipHeapRecycle },
     );
   }
   return result;
@@ -205,6 +208,7 @@ async function committedRebuild(
   store: DocumentStore,
   kernel: Kernel,
   quality: TessellationQuality,
+  skipHeapRecycle = false,
 ): Promise<RebuildResult> {
   const mine = (state.generation += 1);
   const engine = getLoadedModelEngine() ?? (await loadModelEngine());
@@ -229,6 +233,7 @@ async function committedRebuild(
     rollback: component?.rollback,
     initialBuilt: state.lastResult,
     lane: 'commit',
+    skipHeapRecycle,
     isStaleNow: () => isStale(state, mine, 'commit'),
   });
   if (isStale(state, mine, 'commit')) return result;
@@ -244,6 +249,7 @@ async function committedRebuild(
         result.shapes,
         quality,
         () => state.disposed || mine !== state.generation,
+        skipHeapRecycle,
       );
       if (nextMeshes === null) return result;
       state.committedMeshes = nextMeshes;
@@ -384,9 +390,23 @@ async function previewSlotRebuild(
   });
 }
 
-/** Runs kernel rebuild + tessellation for the active component and keeps last-good meshes. */
-export function createRebuildController(store: DocumentStore, kernel: Kernel): RebuildController {
-  const state: RebuildState = {
+function performReplayAfterRestart(
+  state: RebuildState,
+  store: DocumentStore,
+  kernel: Kernel,
+): Promise<RebuildResult | null> {
+  if (state.disposed) return Promise.resolve(null);
+  state.meshCache.clear();
+  state.editBaseCache.clear();
+  if (activeFeatures(store.getDocument()).length === 0) {
+    notifyRebuild(state);
+    return Promise.resolve(null);
+  }
+  return committedRebuild(state, store, kernel, 'standard', true);
+}
+
+function createInitialRebuildState(): RebuildState {
+  return {
     listeners: new Set(),
     meshCache: new Map(),
     meshes: [],
@@ -409,8 +429,14 @@ export function createRebuildController(store: DocumentStore, kernel: Kernel): R
     editBaseCache: new Map(),
     previewChain: Promise.resolve(),
   };
+}
+
+/** Runs kernel rebuild + tessellation for the active component and keeps last-good meshes. */
+export function createRebuildController(store: DocumentStore, kernel: Kernel): RebuildController {
+  const state = createInitialRebuildState();
   return {
     rebuild: (quality = 'standard') => committedRebuild(state, store, kernel, quality),
+    replayAfterRestart: () => performReplayAfterRestart(state, store, kernel),
     preview: (features, quality = 'preview') =>
       previewSlotRebuild(state, store, kernel, features, quality, 'preview'),
     toolPreview: (features, quality = 'preview') =>

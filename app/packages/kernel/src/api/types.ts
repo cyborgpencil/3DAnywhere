@@ -55,6 +55,31 @@ export type KernelCallOptions = {
   readonly requestId?: KernelRequestId | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly onProgress?: ((event: KernelProgressEvent) => void) | undefined;
+  /** Skips between-job heap threshold recycling for post-restart document replay requests. */
+  readonly skipHeapRecycle?: boolean | undefined;
+};
+
+export type KernelRestartReason = 'crash' | 'timeout' | 'heap-recycle';
+
+export type KernelRestartEvent = {
+  readonly id: number;
+  readonly reason: KernelRestartReason;
+  readonly generation: number;
+  readonly previousWasmHeapBytes: number | null;
+  readonly detail?: string | undefined;
+  readonly timestamp: number;
+};
+
+export type KernelSupervisorSnapshot = {
+  readonly enabled: boolean;
+  readonly generation: number;
+  readonly restartCount: number;
+  readonly recycleCount: number;
+  readonly lastRestart: KernelRestartEvent | null;
+  readonly wasmHeapBytes: number | null;
+  readonly peakWasmHeapBytes: number | null;
+  readonly heapRecycleThresholdBytes: number;
+  readonly recyclePending: boolean;
 };
 
 export type VolumeCheckContext = {

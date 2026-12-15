@@ -13,9 +13,11 @@ import {
   isAbortError,
   scrubDiagnosticsText,
 } from '@3da/io';
-import type { FileActionsMenuProps } from '@3da/ui';
+import { KernelRestartNotice, type FileActionsMenuProps } from '@3da/ui';
+import type { ModelKernelHandle } from '../model/createModelKernel';
 import type { AppRuntime } from '../runtime';
 import type { CanvasScreenshotResult } from '../../../features/errors/src/index';
+import { recordCrashEvent } from './crashLogService';
 import {
   clearCorruptFileError,
   closeDiagnosticsModal,
@@ -249,14 +251,76 @@ function renderOverlayModals(args: {
   );
 }
 
-/** Lazily loads and renders err-01..err-05 banners/modals when triggered. */
-export function AppErrorsOverlay({
-  runtime,
-  fileMenu,
-  canvasContainerRef,
-  onOpenSnapshots,
-  onEditFeature,
-}: AppErrorsOverlayProps): ReactElement | null {
+const RESTART_NOTICE_AUTO_HIDE_MS = 6000;
+
+function useKernelRestartNotice(kernelHandle: ModelKernelHandle) {
+  const lastRestart = useSyncExternalStore(kernelHandle.subscribe, kernelHandle.getLastRestart);
+  const [dismissedId, setDismissedId] = useState<number | null>(null);
+  const [autoHidePaused, setAutoHidePaused] = useState(false);
+  const loggedIdRef = useRef<number | null>(null);
+  const activeRestartId =
+    lastRestart !== null && lastRestart.id !== dismissedId ? lastRestart.id : null;
+  const visible = activeRestartId !== null;
+
+  useEffect(() => {
+    if (lastRestart === null || lastRestart.id === loggedIdRef.current) {
+      return;
+    }
+    loggedIdRef.current = lastRestart.id;
+    const summary =
+      lastRestart.reason === 'heap-recycle'
+        ? `Engine restarted (${lastRestart.reason})`
+        : `Engine restarted after ${lastRestart.reason}`;
+    getAppDiagnosticsLogger().log('warn', 'kernel', summary);
+    if (lastRestart.reason !== 'heap-recycle') {
+      void recordCrashEvent({
+        source: 'window-error',
+        boundary: 'kernel-supervisor',
+        message: scrubDiagnosticsText(lastRestart.detail ?? summary),
+      });
+    }
+  }, [lastRestart]);
+
+  useEffect(() => {
+    if (activeRestartId === null || autoHidePaused) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setDismissedId(activeRestartId);
+    }, RESTART_NOTICE_AUTO_HIDE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [activeRestartId, autoHidePaused]);
+
+  useEffect(() => {
+    if (activeRestartId === null) {
+      return undefined;
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setDismissedId(activeRestartId);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [activeRestartId]);
+
+  return {
+    visible,
+    reason: lastRestart?.reason ?? ('crash' as const),
+    dismiss: () => {
+      if (activeRestartId !== null) {
+        setDismissedId(activeRestartId);
+      }
+    },
+    setAutoHidePaused,
+  };
+}
+
+function useErrorsOverlayRuntimeState(runtime: AppRuntime) {
   const ui = useSyncExternalStore(subscribeErrorsUi, getErrorsUiState);
   const kernelStatus = useSyncExternalStore(
     runtime.model.kernelHandle.subscribe,
@@ -272,27 +336,14 @@ export function AppErrorsOverlay({
   );
   const logger = getAppDiagnosticsLogger();
   useSyncExternalStore(logger.subscribe, logger.formatText);
-
   useGlobalErrorLogging();
   useModelFailureLogging(rebuildError, kernelStatus, kernelError);
+  const restartNotice = useKernelRestartNotice(runtime.model.kernelHandle);
+  return { ui, kernelStatus, kernelError, rebuildError, restartNotice };
+}
 
-  const rawRebuildMessage = ui.simulatedRebuildError?.message ?? rebuildError;
-  const activeRebuildKey = rawRebuildMessage ? `rebuild:${rawRebuildMessage}` : null;
-  const showRebuildBanner =
-    activeRebuildKey !== null && activeRebuildKey !== ui.dismissedRebuildKey;
-
-  const rawKernelMessage =
-    ui.simulatedKernelError ?? (kernelStatus === 'error' ? (kernelError ?? 'Worker failed') : null);
-  const activeKernelKey = rawKernelMessage ? `kernel:${rawKernelMessage}` : null;
-  const showKernelModal = activeKernelKey !== null && activeKernelKey !== ui.dismissedKernelKey;
-
-  const showCorruptModal = ui.corruptFile !== null;
-  const anyVisible = ui.diagnosticsOpen || showRebuildBanner || showKernelModal || showCorruptModal;
-
+function useLoadedErrorsOverlayModule(anyVisible: boolean): ErrorsFeatureModule | null {
   const [mod, setMod] = useState<ErrorsFeatureModule | null>(() => getLoadedErrorsFeature());
-  const [screenshot, setScreenshot] = useState<CanvasScreenshotResult | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
   useEffect(() => {
     if (!anyVisible || mod) {
       return;
@@ -307,6 +358,36 @@ export function AppErrorsOverlay({
       cancelled = true;
     };
   }, [anyVisible, mod]);
+  return mod;
+}
+
+/** Lazily loads and renders err-01..err-05 banners/modals plus immediate KernelRestartNotice. */
+export function AppErrorsOverlay({
+  runtime,
+  fileMenu,
+  canvasContainerRef,
+  onOpenSnapshots,
+  onEditFeature,
+}: AppErrorsOverlayProps): ReactElement | null {
+  const { ui, kernelStatus, kernelError, rebuildError, restartNotice } =
+    useErrorsOverlayRuntimeState(runtime);
+
+  const rawRebuildMessage = ui.simulatedRebuildError?.message ?? rebuildError;
+  const activeRebuildKey = rawRebuildMessage ? `rebuild:${rawRebuildMessage}` : null;
+  const showRebuildBanner =
+    activeRebuildKey !== null && activeRebuildKey !== ui.dismissedRebuildKey;
+
+  const rawKernelMessage =
+    ui.simulatedKernelError ?? (kernelStatus === 'error' ? (kernelError ?? 'Worker failed') : null);
+  const activeKernelKey = rawKernelMessage ? `kernel:${rawKernelMessage}` : null;
+  const showKernelModal = activeKernelKey !== null && activeKernelKey !== ui.dismissedKernelKey;
+
+  const showCorruptModal = ui.corruptFile !== null;
+  const anyVisible = ui.diagnosticsOpen || showRebuildBanner || showKernelModal || showCorruptModal;
+
+  const mod = useLoadedErrorsOverlayModule(anyVisible);
+  const [screenshot, setScreenshot] = useState<CanvasScreenshotResult | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!ui.diagnosticsOpen || !mod) {
@@ -316,26 +397,43 @@ export function AppErrorsOverlay({
     setScreenshot(mod.captureCanvasOnlyPng(canvasContainerRef?.current));
   }, [canvasContainerRef, mod, ui.diagnosticsOpen]);
 
-  if (!anyVisible || !mod) {
+  if (!restartNotice.visible && (!anyVisible || !mod)) {
     return null;
   }
 
-  return renderOverlayModals({
-    mod,
-    runtime,
-    fileMenu,
-    onOpenSnapshots,
-    onEditFeature,
-    ui,
-    showRebuildBanner,
-    rawRebuildMessage,
-    activeRebuildKey,
-    showKernelModal,
-    rawKernelMessage,
-    activeKernelKey,
-    showCorruptModal,
-    diagActions: createDiagnosticsActions(mod, canvasContainerRef, setScreenshot, setStatusMessage),
-    screenshot,
-    statusMessage,
-  });
+  return (
+    <>
+      <KernelRestartNotice
+        visible={restartNotice.visible}
+        reason={restartNotice.reason}
+        onDismiss={restartNotice.dismiss}
+        onPauseAutoHide={restartNotice.setAutoHidePaused}
+      />
+      {anyVisible && mod
+        ? renderOverlayModals({
+            mod,
+            runtime,
+            fileMenu,
+            onOpenSnapshots,
+            onEditFeature,
+            ui,
+            showRebuildBanner,
+            rawRebuildMessage,
+            activeRebuildKey,
+            showKernelModal,
+            rawKernelMessage,
+            activeKernelKey,
+            showCorruptModal,
+            diagActions: createDiagnosticsActions(
+              mod,
+              canvasContainerRef,
+              setScreenshot,
+              setStatusMessage,
+            ),
+            screenshot,
+            statusMessage,
+          })
+        : null}
+    </>
+  );
 }

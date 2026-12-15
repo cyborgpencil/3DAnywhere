@@ -1,17 +1,45 @@
-import { createFakeKernel, type Kernel, type OcctAppKernel } from '@3da/kernel';
+import { isFeatureEnabled } from '@3da/core';
+import {
+  createFakeKernel,
+  type Kernel,
+  type KernelRestartEvent,
+  type KernelSupervisorSnapshot,
+  type OcctAppKernel,
+} from '@3da/kernel';
 import { describeKernelStartError } from './kernelErrorText';
 import { loadModelEngine } from './modelEngineLoader';
 
 export type ModelKernelStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+const DEFAULT_THRESHOLD_BYTES = 384 * 1024 * 1024;
 
 export type ModelKernelHandle = {
   readonly kernel: Kernel;
   readonly init: () => Promise<void>;
   readonly getStatus: () => ModelKernelStatus;
   readonly getErrorMessage: () => string | null;
+  readonly getLastRestart: () => KernelRestartEvent | null;
+  readonly getSupervisorSnapshot: () => KernelSupervisorSnapshot;
+  readonly onRestart: (listener: (event: KernelRestartEvent) => void) => () => void;
+  readonly simulateCrash?: ((reason?: 'crash' | 'timeout') => Promise<void>) | undefined;
+  readonly setHeapRecycleThresholdBytes?: ((bytes: number) => void) | undefined;
   readonly subscribe: (listener: () => void) => () => void;
   readonly dispose: () => void;
 };
+
+function emptySupervisorSnapshot(enabled: boolean): KernelSupervisorSnapshot {
+  return {
+    enabled,
+    generation: 1,
+    restartCount: 0,
+    recycleCount: 0,
+    lastRestart: null,
+    wasmHeapBytes: null,
+    peakWasmHeapBytes: null,
+    heapRecycleThresholdBytes: DEFAULT_THRESHOLD_BYTES,
+    recyclePending: false,
+  };
+}
 
 function shouldUseFakeKernel(explicit?: boolean): boolean {
   if (explicit === true) {
@@ -52,74 +80,134 @@ function wrapOcctKernel(
   };
 }
 
+const STATIC_DISABLED_SNAPSHOT: KernelSupervisorSnapshot = Object.freeze(
+  emptySupervisorSnapshot(false),
+);
+
+type LazyOcctState = {
+  status: ModelKernelStatus;
+  errorMessage: string | null;
+  lastRestart: KernelRestartEvent | null;
+  thresholdOverride: number | null;
+  defaultSnapshot: KernelSupervisorSnapshot;
+  initPromise: Promise<void> | null;
+  occt: OcctAppKernel | null;
+  occtPromise: Promise<OcctAppKernel> | null;
+  disposed: boolean;
+  readonly restartListeners: Set<(event: KernelRestartEvent) => void>;
+};
+
+function loadOcctClient(state: LazyOcctState, notify: () => void): Promise<OcctAppKernel> {
+  if (state.disposed) return Promise.reject(new Error('Model kernel already disposed'));
+  if (state.occt !== null) return Promise.resolve(state.occt);
+  if (state.occtPromise !== null) return state.occtPromise;
+  state.occtPromise = loadModelEngine().then(
+    (mod) => {
+      if (state.disposed) throw new Error('Model kernel already disposed');
+      const created = mod.createOcctAppKernel({
+        supervisorEnabled: isFeatureEnabled('kernelSupervisor'),
+        ...(state.thresholdOverride !== null
+          ? { heapRecycleThresholdBytes: state.thresholdOverride }
+          : {}),
+        onRestart: (event) => {
+          if (state.disposed) return;
+          state.lastRestart = event;
+          state.status = 'ready';
+          state.errorMessage = null;
+          notify();
+          for (const listener of [...state.restartListeners]) {
+            listener(event);
+          }
+        },
+      });
+      state.occt = created;
+      return created;
+    },
+    (error: unknown) => {
+      state.occtPromise = null;
+      throw error;
+    },
+  );
+  return state.occtPromise;
+}
+
 function createLazyOcctHandle(
   subscribe: (listener: () => void) => () => void,
   notify: () => void,
 ): ModelKernelHandle {
-  let status: ModelKernelStatus = 'idle';
-  let errorMessage: string | null = null;
-  let initPromise: Promise<void> | null = null;
-  let occt: OcctAppKernel | null = null;
-  let occtPromise: Promise<OcctAppKernel> | null = null;
-  let disposed = false;
-
-  const getOcct = (): Promise<OcctAppKernel> => {
-    if (disposed) return Promise.reject(new Error('Model kernel already disposed'));
-    if (occt !== null) return Promise.resolve(occt);
-    if (occtPromise !== null) return occtPromise;
-    occtPromise = loadModelEngine().then(
-      (mod) => {
-        if (disposed) throw new Error('Model kernel already disposed');
-        const created = mod.createOcctAppKernel();
-        occt = created;
-        return created;
-      },
-      (error: unknown) => {
-        occtPromise = null;
-        throw error;
-      },
-    );
-    return occtPromise;
+  const state: LazyOcctState = {
+    status: 'idle',
+    errorMessage: null,
+    lastRestart: null,
+    thresholdOverride: null,
+    defaultSnapshot: emptySupervisorSnapshot(isFeatureEnabled('kernelSupervisor')),
+    initPromise: null,
+    occt: null,
+    occtPromise: null,
+    disposed: false,
+    restartListeners: new Set(),
   };
 
   const init = (): Promise<void> => {
-    if (initPromise !== null) return initPromise;
-    status = 'loading';
+    if (state.initPromise !== null) return state.initPromise;
+    state.status = 'loading';
     notify();
-    initPromise = (async () => {
+    state.initPromise = (async () => {
       try {
-        const instance = await getOcct();
+        const instance = await loadOcctClient(state, notify);
         await instance.init();
-        status = 'ready';
-        errorMessage = null;
+        state.status = 'ready';
+        state.errorMessage = null;
       } catch (error) {
-        status = 'error';
-        errorMessage = describeKernelStartError(error);
+        state.status = 'error';
+        state.errorMessage = describeKernelStartError(error);
         console.warn('3D engine failed to start', error);
-        initPromise = null;
+        state.initPromise = null;
       }
       notify();
     })();
-    return initPromise;
+    return state.initPromise;
   };
 
   // The worker starts on first use (owner-approved 2026-12-04): Part-mode entry calls `init`,
   // and any kernel call starts `init` too so the status shows the engine loading.
   const started = (): Promise<OcctAppKernel> => {
     void init();
-    return getOcct();
+    return loadOcctClient(state, notify);
   };
 
   const dispose = (): void => {
-    disposed = true;
-    occt?.dispose();
+    state.disposed = true;
+    state.restartListeners.clear();
+    state.occt?.dispose();
   };
 
   return {
-    kernel: wrapOcctKernel(started, () => occt, dispose),
+    kernel: wrapOcctKernel(started, () => state.occt, dispose),
     init,
-    getStatus: () => status,
-    getErrorMessage: () => errorMessage,
+    getStatus: () => state.status,
+    getErrorMessage: () => state.errorMessage,
+    getLastRestart: () => state.lastRestart,
+    getSupervisorSnapshot: () => state.occt?.getSupervisorSnapshot() ?? state.defaultSnapshot,
+    onRestart: (listener) => {
+      state.restartListeners.add(listener);
+      return () => {
+        state.restartListeners.delete(listener);
+      };
+    },
+    simulateCrash: async (reason = 'crash') => {
+      await init();
+      state.occt?.simulateCrash(reason);
+    },
+    setHeapRecycleThresholdBytes: (bytes) => {
+      state.thresholdOverride = bytes;
+      state.defaultSnapshot = {
+        ...state.defaultSnapshot,
+        heapRecycleThresholdBytes: Math.max(0, bytes),
+      };
+      state.occt?.setHeapRecycleThresholdBytes(bytes);
+      notify();
+    },
     subscribe,
     dispose,
   };
@@ -146,6 +234,9 @@ export function createModelKernel(options?: {
       init: () => Promise.resolve(),
       getStatus: () => 'ready',
       getErrorMessage: () => null,
+      getLastRestart: () => null,
+      getSupervisorSnapshot: () => STATIC_DISABLED_SNAPSHOT,
+      onRestart: () => () => undefined,
       subscribe,
       dispose: () => {
         options.kernel?.dispose();
@@ -159,6 +250,9 @@ export function createModelKernel(options?: {
       init: () => Promise.resolve(),
       getStatus: () => 'ready',
       getErrorMessage: () => null,
+      getLastRestart: () => null,
+      getSupervisorSnapshot: () => STATIC_DISABLED_SNAPSHOT,
+      onRestart: () => () => undefined,
       subscribe,
       dispose: () => undefined,
     };

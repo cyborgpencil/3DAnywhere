@@ -21,70 +21,136 @@ import type {
   TessellateResult,
 } from '../protocol/types';
 import type { SpikeInitResult } from '../protocol/spikeTypes';
-import type { Kernel, KernelCallOptions } from './types';
-import { createOcctWorkerBridge } from './occtWorkerBridge';
+import type {
+  Kernel,
+  KernelCallOptions,
+  KernelRestartEvent,
+  KernelSupervisorSnapshot,
+} from './types';
+import { createOcctWorkerBridge, type OcctWorkerBridge } from './occtWorkerBridge';
 
 export type OcctAppKernelOptions = {
-  readonly timeoutMs?: number;
-  readonly createWorker?: () => Worker;
+  readonly timeoutMs?: number | undefined;
+  readonly createWorker?: (() => Worker) | undefined;
+  readonly supervisorEnabled?: boolean | undefined;
+  readonly heapRecycleThresholdBytes?: number | undefined;
+  readonly onRestart?: ((event: KernelRestartEvent) => void) | undefined;
 };
 
 export type OcctAppKernel = Kernel & {
   readonly init: (timeoutMs?: number) => Promise<SpikeInitResult>;
+  readonly getSupervisorSnapshot: () => KernelSupervisorSnapshot;
+  readonly setHeapRecycleThresholdBytes: (bytes: number) => void;
+  readonly simulateCrash: (reason?: 'crash' | 'timeout') => void;
+  readonly subscribeRestart: (listener: (event: KernelRestartEvent) => void) => () => void;
 };
+
+type KernelMutableState = {
+  lastGood: RebuildResult | null;
+  lastCommittedRebuild: RebuildRequest | null;
+  readonly restartListeners: Set<(event: KernelRestartEvent) => void>;
+};
+
+function createSupervisedBridge(
+  options: OcctAppKernelOptions,
+  state: KernelMutableState,
+): OcctWorkerBridge {
+  return createOcctWorkerBridge({
+    ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+    ...(options.createWorker !== undefined ? { createWorker: options.createWorker } : {}),
+    ...(options.supervisorEnabled !== undefined
+      ? { supervisorEnabled: options.supervisorEnabled }
+      : {}),
+    ...(options.heapRecycleThresholdBytes !== undefined
+      ? { heapRecycleThresholdBytes: options.heapRecycleThresholdBytes }
+      : {}),
+    onRestart: (event) => {
+      options.onRestart?.(event);
+      for (const listener of [...state.restartListeners]) {
+        listener(event);
+      }
+    },
+    onBeforeRetry: async (op, directSend) => {
+      if (op !== 'rebuild' && state.lastCommittedRebuild !== null) {
+        const replayed = (await directSend('rebuild', state.lastCommittedRebuild, {
+          lane: 'commit',
+          skipHeapRecycle: true,
+        })) as RebuildResult;
+        if (replayed.status === 'ok') {
+          state.lastGood = replayed;
+        }
+      }
+    },
+  });
+}
 
 /** Browser Kernel that talks to the OCCT worker through the standard request queue. */
 export function createOcctAppKernel(options: OcctAppKernelOptions = {}): OcctAppKernel {
-  const bridge = createOcctWorkerBridge(options);
-  let lastGood: RebuildResult | null = null;
+  const state: KernelMutableState = {
+    lastGood: null,
+    lastCommittedRebuild: null,
+    restartListeners: new Set(),
+  };
+  const bridge = createSupervisedBridge(options, state);
 
   return {
     init: bridge.init,
-    extrude: (request: ExtrudeRequest, options?: KernelCallOptions): Promise<ExtrudeResult> =>
-      bridge.send('extrude', request, options),
-    boolean: (request: BooleanRequest, options?: KernelCallOptions): Promise<BooleanResult> =>
-      bridge.send('boolean', request, options),
+    extrude: (request: ExtrudeRequest, callOptions?: KernelCallOptions): Promise<ExtrudeResult> =>
+      bridge.send('extrude', request, callOptions),
+    boolean: (request: BooleanRequest, callOptions?: KernelCallOptions): Promise<BooleanResult> =>
+      bridge.send('boolean', request, callOptions),
     rebuild: async (
       request: RebuildRequest,
-      options?: KernelCallOptions,
+      callOptions?: KernelCallOptions,
     ): Promise<RebuildResult> => {
-      const result = await bridge.send('rebuild', request, options);
-      const isPreview = (options?.lane ?? 'commit') === 'preview';
+      const isPreview = (callOptions?.lane ?? 'commit') === 'preview';
+      if (!isPreview) state.lastCommittedRebuild = request;
+      const result = await bridge.send('rebuild', request, callOptions);
       if (!isPreview && result.status === 'ok') {
-        lastGood = result;
-      } else if (!isPreview && result.rolledBackToLastGood && lastGood === null) {
-        lastGood = { ...result, status: 'ok', rolledBackToLastGood: false, error: undefined };
+        state.lastGood = result;
+      } else if (!isPreview && result.rolledBackToLastGood && state.lastGood === null) {
+        state.lastGood = { ...result, status: 'ok', rolledBackToLastGood: false, error: undefined };
       }
       return result;
     },
     tessellate: (
       request: TessellateRequest,
-      options?: KernelCallOptions,
-    ): Promise<TessellateResult> => bridge.send('tessellate', request, options),
+      callOptions?: KernelCallOptions,
+    ): Promise<TessellateResult> => bridge.send('tessellate', request, callOptions),
     tessellateBatch: (
       request: TessellateBatchRequest,
-      options?: KernelCallOptions,
-    ): Promise<TessellateBatchResult> => bridge.send('tessellateBatch', request, options),
+      callOptions?: KernelCallOptions,
+    ): Promise<TessellateBatchResult> => bridge.send('tessellateBatch', request, callOptions),
     importStep: (
       request: ImportStepRequest,
-      options?: KernelCallOptions,
-    ): Promise<ImportStepResult> => bridge.send('importStep', request, options),
+      callOptions?: KernelCallOptions,
+    ): Promise<ImportStepResult> => bridge.send('importStep', request, callOptions),
     exportStep: (
       request: ExportStepRequest,
-      options?: KernelCallOptions,
-    ): Promise<ExportStepResult> => bridge.send('exportStep', request, options),
+      callOptions?: KernelCallOptions,
+    ): Promise<ExportStepResult> => bridge.send('exportStep', request, callOptions),
     exportMesh: (
       request: ExportMeshRequest,
-      options?: KernelCallOptions,
-    ): Promise<ExportMeshResult> => bridge.send('exportMesh', request, options),
+      callOptions?: KernelCallOptions,
+    ): Promise<ExportMeshResult> => bridge.send('exportMesh', request, callOptions),
     measureElement: (
       request: MeasureElementRequest,
-      options?: KernelCallOptions,
-    ): Promise<MeasureElementResult> => bridge.send('measureElement', request, options),
+      callOptions?: KernelCallOptions,
+    ): Promise<MeasureElementResult> => bridge.send('measureElement', request, callOptions),
     cancel: (requestId: KernelRequestId): boolean => bridge.cancelRequest(requestId),
     cancelLane: (lane: KernelRequestLane): number => bridge.queue.cancelLane(lane),
-    getLastGoodRebuild: (): RebuildResult | null => lastGood,
+    getLastGoodRebuild: (): RebuildResult | null => state.lastGood,
+    getSupervisorSnapshot: bridge.getSupervisorSnapshot,
+    setHeapRecycleThresholdBytes: bridge.setHeapRecycleThresholdBytes,
+    simulateCrash: bridge.simulateCrash,
+    subscribeRestart: (listener) => {
+      state.restartListeners.add(listener);
+      return () => {
+        state.restartListeners.delete(listener);
+      };
+    },
     dispose: (): void => {
+      state.restartListeners.clear();
       bridge.dispose();
     },
   };

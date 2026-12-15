@@ -5,10 +5,18 @@ export {
   isKernelError,
   type Kernel,
   type KernelCallOptions,
+  type KernelRestartEvent,
+  type KernelRestartReason,
+  type KernelSupervisorSnapshot,
   type VolumeCheckContext,
   type VolumeCheckResult,
   type VolumeSanityCheck,
 } from './api/types';
+export {
+  DEFAULT_HEAP_RECYCLE_THRESHOLD_BYTES,
+  CRASH_RESTART_WINDOW_MS,
+  MAX_CRASH_RESTARTS_IN_WINDOW,
+} from './api/kernelSupervisor';
 
 export type {
   BooleanOpKind,

@@ -156,11 +156,19 @@ async function executeOp(
 
 let pendingPost: PostFn = () => undefined;
 
+function readFiniteHeapBytes(getWasmHeapBytes?: () => number | undefined): number | undefined {
+  const heapBytes = getWasmHeapBytes?.();
+  return heapBytes !== undefined && Number.isFinite(heapBytes) && heapBytes >= 0
+    ? heapBytes
+    : undefined;
+}
+
 /** Handles one kernel request or cancel message inside the OCCT worker. */
 export async function dispatchKernelMessage(
   message: KernelWorkerRequestMessage,
   post: PostFn,
   ensureInit: () => Promise<void>,
+  getWasmHeapBytes?: () => number | undefined,
 ): Promise<void> {
   if (message.kind === 'cancel') {
     cancelKernelRequest(message.requestId);
@@ -176,7 +184,9 @@ export async function dispatchKernelMessage(
     if (isCancelled(message.requestId)) {
       throw new KernelError('cancelled', 'Kernel request was cancelled.', undefined);
     }
-    post(result, transferablesOf(result));
+    const wasmHeapBytes = readFiniteHeapBytes(getWasmHeapBytes);
+    const outgoing = wasmHeapBytes !== undefined ? { ...result, wasmHeapBytes } : result;
+    post(outgoing, transferablesOf(outgoing));
   } catch (error) {
     const payload = isKernelError(error)
       ? error.toPayload()
@@ -184,7 +194,12 @@ export async function dispatchKernelMessage(
           'kernel-error',
           error instanceof Error ? error.message : String(error),
         ).toPayload();
-    post({ kind: 'error', requestId: message.requestId, error: payload });
+    const wasmHeapBytes = readFiniteHeapBytes(getWasmHeapBytes);
+    post(
+      wasmHeapBytes !== undefined
+        ? { kind: 'error', requestId: message.requestId, error: payload, wasmHeapBytes }
+        : { kind: 'error', requestId: message.requestId, error: payload },
+    );
   } finally {
     cancelledIds.delete(message.requestId);
   }

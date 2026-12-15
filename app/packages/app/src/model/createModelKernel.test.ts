@@ -5,6 +5,9 @@ let initImpl: () => Promise<void> = () => Promise.resolve();
 const createOcctAppKernel = vi.fn(() => ({
   init: vi.fn(() => initImpl()),
   tessellate,
+  getSupervisorSnapshot: vi.fn(),
+  setHeapRecycleThresholdBytes: vi.fn(),
+  simulateCrash: vi.fn(),
   dispose: vi.fn(),
 }));
 

@@ -427,59 +427,69 @@ export type KernelWorkerResponseMessage =
       readonly requestId: KernelRequestId;
       readonly op: 'extrude';
       readonly payload: ExtrudeResult;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'result';
       readonly requestId: KernelRequestId;
       readonly op: 'boolean';
       readonly payload: BooleanResult;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'result';
       readonly requestId: KernelRequestId;
       readonly op: 'rebuild';
       readonly payload: RebuildResult;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'result';
       readonly requestId: KernelRequestId;
       readonly op: 'tessellate';
       readonly payload: TessellateResult;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'result';
       readonly requestId: KernelRequestId;
       readonly op: 'tessellateBatch';
       readonly payload: TessellateBatchResult;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'result';
       readonly requestId: KernelRequestId;
       readonly op: 'importStep';
       readonly payload: ImportStepResult;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'result';
       readonly requestId: KernelRequestId;
       readonly op: 'exportStep';
       readonly payload: ExportStepResult;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'result';
       readonly requestId: KernelRequestId;
       readonly op: 'exportMesh';
       readonly payload: ExportMeshResult;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'result';
       readonly requestId: KernelRequestId;
       readonly op: 'measureElement';
       readonly payload: MeasureElementResult;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'error';
       readonly requestId: KernelRequestId;
       readonly error: KernelErrorPayload;
+      readonly wasmHeapBytes?: number | undefined;
     }
   | {
       readonly kind: 'progress';

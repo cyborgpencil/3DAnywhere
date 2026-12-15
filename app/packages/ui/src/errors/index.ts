@@ -1,4 +1,9 @@
 export {
+  KernelRestartNotice,
+  type KernelRestartNoticeProps,
+  type KernelRestartNoticeReason,
+} from './KernelRestartNotice';
+export {
   PanelErrorCard,
   type PanelErrorCardProps,
   type PanelErrorPlacement,

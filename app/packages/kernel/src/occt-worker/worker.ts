@@ -94,6 +94,10 @@ function readWasmMemoryBytes(): number {
   return wasmMemory.buffer.byteLength;
 }
 
+function readOptionalWasmMemoryBytes(): number | undefined {
+  return wasmMemory?.buffer.byteLength;
+}
+
 let initInFlight: Promise<SpikeInitResult> | null = null;
 
 /** Shares one WASM load between init requests (a retry after a slow first load joins it). */
@@ -243,6 +247,7 @@ workerSelf.onmessage = (
       async () => {
         await handleInit();
       },
+      readOptionalWasmMemoryBytes,
     );
     return;
   }

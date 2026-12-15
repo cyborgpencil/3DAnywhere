@@ -358,8 +358,11 @@ export {
 } from './overlays/MeasureCard';
 export {
   GpuContextLostNotice,
+  KernelRestartNotice,
   PanelErrorCard,
   type GpuContextLostNoticeProps,
+  type KernelRestartNoticeProps,
+  type KernelRestartNoticeReason,
   type PanelErrorCardProps,
   type PanelErrorPlacement,
 } from './errors';

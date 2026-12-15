@@ -473,4 +473,36 @@ describe('kernel profiles, rebuildController, and rebuildSignature', () => {
     expect(batchSpy).toHaveBeenCalledTimes(1);
     ctrl.dispose();
   });
+
+  it('replayAfterRestart clears cached meshes and replays document with skipHeapRecycle', async () => {
+    const { store, sketchId, componentId } = seedRectSketch();
+    const kernel = createFakeKernel();
+    const rebuildSpy = vi.spyOn(kernel, 'rebuild');
+    const batchSpy = vi.spyOn(kernel, 'tessellateBatch' as never);
+    store.dispatch(
+      addFeatureCommand(componentId, {
+        id: 'ex-1',
+        name: 'Extrude 1',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId,
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+      }),
+    );
+    const ctrl = createRebuildController(store, kernel);
+    await ctrl.rebuild();
+    expect(batchSpy).toHaveBeenCalledTimes(1);
+
+    const replayed = await ctrl.replayAfterRestart();
+    expect(replayed?.status).toBe('ok');
+    expect(rebuildSpy).toHaveBeenLastCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ lane: 'commit', skipHeapRecycle: true }),
+    );
+    expect(batchSpy).toHaveBeenCalledTimes(2);
+    expect(ctrl.getMeshes()).toHaveLength(1);
+    ctrl.dispose();
+  });
 });
