@@ -360,6 +360,7 @@ export function assembleSketchScreenProps(
     overlays: vm.overlays,
     canvasUnderlay: chrome.canvasUnderlay,
     viewChrome: chrome.viewChrome,
+    a11ySelectionCount: chrome.a11ySelectionCount,
     ...buildPanelAndDialogProps({
       runtime: deps.runtime,
       rt,

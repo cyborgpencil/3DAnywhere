@@ -25,6 +25,7 @@ import type {
 import {
   SelectShapesOverlay,
   ViewCubeCluster,
+  modeDisplayLabel,
   type OpenMenuKind,
   type OverlayCirclePx,
   type OverlayPointPx,
@@ -331,11 +332,23 @@ function buildViewChromeForDeps(
   );
 }
 
+function computeUnifiedA11ySelectionCount(
+  deps: Parameters<typeof useSketchViewChrome>[0],
+  selectedSolids: readonly ModelSelectionRef[] | undefined,
+): number {
+  const solidCount = selectedSolids?.length ?? 0;
+  const outlinerCount =
+    deps.outlinerSelectedNodeIds?.length ?? (deps.outlinerSelectedNodeId ? 1 : 0);
+  const sketchCount = deps.sketchHighlight?.selectedIds.length ?? 0;
+  return Math.max(solidCount, outlinerCount, sketchCount);
+}
+
 export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
   readonly viewTools: ViewToolsProps;
   readonly cursorReadout: string | null;
+  readonly a11ySelectionCount: number;
 } {
   const { runtime, doc, idleDrag, camera } = deps;
   const { model, movedSketches, previewPlanes } = useMovePreviewLayers(
@@ -380,12 +393,14 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     mode: deps.uiMode,
     showToast: deps.showToast,
   });
+  const a11ySelectionCount = computeUnifiedA11ySelectionCount(deps, underlay.selectedSolids);
   const canvasUnderlay = renderWorldUnderlay(
     deps,
     underlay,
     model.renderFrame,
     gpuRetryToken,
     onGpuContextChange,
+    a11ySelectionCount,
   );
   const viewTools = buildViewTools({
     runtime,
@@ -402,6 +417,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     viewChrome: buildViewChromeForDeps(deps, viewTools, cubeDragCameraRef, gpuNotice),
     viewTools,
     cursorReadout: deps.cursorReadout ?? null,
+    a11ySelectionCount,
   };
 }
 
@@ -411,11 +427,14 @@ function renderWorldUnderlay(
   frame: ReturnType<typeof buildWorldSketchModel>['renderFrame'],
   gpuRetryToken: number,
   onGpuContextChange: (snapshot: GpuContextSnapshot) => void,
+  a11ySelectionCount: number,
 ): ReactElement {
   return (
     <>
       <LazyWorldViewCanvas
         visible={u.worldVisible}
+        a11yModeLabel={modeDisplayLabel(deps.uiMode ?? 'sketch')}
+        a11ySelectionCount={a11ySelectionCount}
         preloadNow={
           deps.uiMode === 'part' ||
           deps.uiMode === 'scan' ||

@@ -173,6 +173,9 @@ export {
 } from './rails';
 export {
   AppShell,
+  LiveAnnouncer,
+  computeLiveAnnouncement,
+  modeDisplayLabel,
   BOTTOM_CLEARANCE,
   BOTTOM_TABS_HEIGHT,
   DESKTOP_MIN_WIDTH,
@@ -221,6 +224,8 @@ export {
   useBackNavigation,
   type ActiveToolPanelProps,
   type AppShellProps,
+  type LiveAnnouncerProps,
+  type LiveAnnouncerStateSnapshot,
   type BackAction,
   type BackNavigationControls,
   type BackUiState,

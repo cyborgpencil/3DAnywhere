@@ -1,4 +1,10 @@
 export { AppShell, type AppShellProps, type CanvasCursorKind } from './AppShell';
+export { LiveAnnouncer, type LiveAnnouncerProps } from './LiveAnnouncer';
+export {
+  computeLiveAnnouncement,
+  modeDisplayLabel,
+  type LiveAnnouncerStateSnapshot,
+} from './liveAnnouncerState';
 export {
   resolveBackAction,
   resolveEscapeAction,

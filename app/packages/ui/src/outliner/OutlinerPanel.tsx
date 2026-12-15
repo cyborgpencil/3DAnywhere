@@ -10,6 +10,7 @@ import type { OutlinerFilter, OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
 import { useDialogAutoFocus, useOutsideClickClose } from '../popups/dialogHooks';
 import { OutlinerRowView } from './OutlinerRowView';
+import { resolveOutlinerKeyAction } from './outlinerKeyboardNav';
 import { createOutlinerTapTracker, type OutlinerTapTracker } from './outlinerTapTracker';
 import './outliner.css';
 
@@ -242,15 +243,17 @@ function handlePanelKeyDown(
   if (props.renamingId !== null || props.menuId !== null) return;
   const tag = (event.target as HTMLElement | null)?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-  if (props.selectedId === null) return;
-  const selected = props.rows.find((row) => row.id === props.selectedId);
-  if (!selected) return;
-  if (event.key === 'F2' && !selected.locked) {
-    event.preventDefault();
-    props.onStartRename(selected.id, selected.name);
-  } else if ((event.key === 'Delete' || event.key === 'Backspace') && selected.canDelete) {
-    event.preventDefault();
-    props.onDelete(selected.id);
+  const action = resolveOutlinerKeyAction(event.key, props.rows, props.selectedId);
+  if (!action) return;
+  event.preventDefault();
+  if (action.kind === 'select') {
+    props.onSelect(action.id);
+  } else if (action.kind === 'toggle-collapse') {
+    props.onToggleCollapse?.(action.id);
+  } else if (action.kind === 'rename') {
+    props.onStartRename(action.id, action.name);
+  } else {
+    props.onDelete(action.id);
   }
 }
 
@@ -328,8 +331,18 @@ function OutlinerListSection(props: {
   const filtering = panel.search.trim().length > 0 || activeFilter !== 'all';
   const showEmpty =
     panel.rows.length === 0 || (filtering && !panel.rows.some((row) => row.kind !== 'assembly'));
+  const activeDescendantId =
+    panel.selectedId !== null && panel.rows.some((row) => row.id === panel.selectedId)
+      ? `outliner-row-${panel.selectedId}`
+      : undefined;
   return (
-    <div className="outliner-list" data-testid="outliner-list">
+    <div
+      className="outliner-list"
+      data-testid="outliner-list"
+      role="tree"
+      aria-label="Model tree — keyboard path for 3D scene"
+      aria-activedescendant={activeDescendantId}
+    >
       {panel.rows.map((row) => (
         <OutlinerRowView key={row.id} row={row} panel={panel} tapTrackerRef={tapTrackerRef} />
       ))}

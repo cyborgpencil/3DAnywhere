@@ -297,6 +297,10 @@ export function OutlinerRowView(props: {
     <div>
       <div
         ref={rowRef}
+        id={`outliner-row-${row.id}`}
+        role="treeitem"
+        aria-level={row.depth + 1}
+        aria-expanded={row.hasChildren ? !row.collapsed : undefined}
         className={rowClass}
         style={{ '--row-depth': row.depth } as Record<string, string | number>}
         data-testid={`outliner-row-${row.id}`}

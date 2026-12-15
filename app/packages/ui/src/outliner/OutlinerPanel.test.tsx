@@ -554,4 +554,43 @@ describe('OutlinerPanel options & menu', () => {
     });
     expect(onEditFeature).toHaveBeenCalledWith('bridge-feat-1');
   });
+
+  it('exposes ARIA tree roles and supports Arrow/Home/End/ArrowLeft/ArrowRight keyboard navigation', () => {
+    const onSelect = vi.fn();
+    const onToggleCollapse = vi.fn();
+    renderPanel(makeProps({ selectedId: 'comp-1', onSelect, onToggleCollapse }));
+
+    const tree = findByTestId(document.body, 'outliner-list');
+    const panel = findByTestId(document.body, 'outliner-panel');
+    const compRow = findByTestId(document.body, 'outliner-row-comp-1');
+    const bodyRow = findByTestId(document.body, 'outliner-row-body-1');
+    if (!tree || !panel || !compRow || !bodyRow) {
+      throw new Error('Expected outliner tree and rows to render');
+    }
+    expect(tree.getAttribute('role')).toBe('tree');
+    expect(tree.getAttribute('aria-activedescendant')).toBe('outliner-row-comp-1');
+    expect(compRow.getAttribute('role')).toBe('treeitem');
+    expect(compRow.getAttribute('aria-level')).toBe('2');
+    expect(compRow.getAttribute('aria-expanded')).toBe('true');
+    expect(bodyRow.getAttribute('role')).toBe('treeitem');
+    expect(bodyRow.getAttribute('aria-level')).toBe('3');
+    expect(bodyRow.getAttribute('aria-expanded')).toBeNull();
+
+    act(() => {
+      panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
+    expect(onSelect).toHaveBeenLastCalledWith('body-1');
+
+    act(() => {
+      panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    });
+    expect(onToggleCollapse).toHaveBeenCalledWith('comp-1');
+
+    act(() => {
+      panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    });
+    expect(onSelect).toHaveBeenNthCalledWith(2, 'body-1');
+    expect(onSelect).toHaveBeenNthCalledWith(3, 'comp-1');
+  });
 });

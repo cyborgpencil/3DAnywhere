@@ -40,6 +40,7 @@ export {
   type WorldPointMark,
   type RenderPlaneFrame,
 } from './scene/WorldViewCanvas';
+export { formatWorldCanvasLabel, type WorldCanvasA11ySummary } from './scene/worldCanvasA11y';
 
 export {
   createDisplayScene,

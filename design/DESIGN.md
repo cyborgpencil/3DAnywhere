@@ -440,9 +440,10 @@ Every tool follows this list; the e2e matrix checks each Part tool against it (`
 
 - When a new app version is ready (`registerType: 'prompt'`), show a non-blocking `"Update available"` prompt (`Later` | `Save & update`). Never reload in the middle of an edit. `Save & update` flushes autosave and writes a snapshot first, then reloads.
 
-### Accessibility baseline _(guess)_
+### Accessibility baseline
 
 - Targets at least 24 CSS px (prefer 48 dp on the phone). Do not use color alone to mean something (✓ and ✗ already have icons as well as colors). Respect text scaling and reduced motion. Every drag has a tap or a typed alternative (already true for sizes).
+- **3D canvas, live announcements, and Outliner keyboard path (`P2-G`):** the WebGL `<canvas>` exposes `role="img"` and a live `aria-label` summarizing the active mode, body count, selection count, and element select mode; visually-hidden `.sr-only` live regions (`aria-live="polite"` / `aria-live="assertive"`) announce mode transitions, selection count changes, and tool results without altering layout; the Outliner (`role="tree"`, `role="treeitem"`, `aria-activedescendant`, `ArrowUp`/`ArrowDown`/`Home`/`End`/`ArrowLeft`/`ArrowRight`/`F2`/`Delete`, documented in `ShortcutHelp`) provides the full keyboard path into bodies, sketches, and features.
 
 ## 15. Decided and open questions
 

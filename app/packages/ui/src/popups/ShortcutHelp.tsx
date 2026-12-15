@@ -103,6 +103,10 @@ export function ShortcutHelp(props: { readonly onClose: () => void }): ReactElem
     >
       <header className="shortcut-help__title">Keyboard shortcuts</header>
       <p className="shortcut-help__note">? or F1 opens · Esc closes</p>
+      <p className="shortcut-help__note" data-testid="shortcut-help-outliner-a11y">
+        Outliner keyboard path: Arrow keys, Home/End, F2 rename, Delete — full keyboard access to
+        bodies, sketches, and features.
+      </p>
       <ul className="shortcut-help__list">
         {shortcutRows().map((row) => (
           <li key={row.action}>

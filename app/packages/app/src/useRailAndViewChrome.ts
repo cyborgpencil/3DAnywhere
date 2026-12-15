@@ -140,6 +140,7 @@ export type RailAndViewChromeResult = {
   readonly viewChrome: ReactNode;
   readonly viewTools: ViewToolsProps;
   readonly cursorReadout: string | null;
+  readonly a11ySelectionCount: number;
 };
 
 /** Sketch selection and hover as the 3D view draws them (stable between unrelated renders). */
@@ -260,5 +261,6 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     viewChrome: chrome.viewChrome,
     viewTools: chrome.viewTools,
     cursorReadout: chrome.cursorReadout,
+    a11ySelectionCount: chrome.a11ySelectionCount,
   };
 }

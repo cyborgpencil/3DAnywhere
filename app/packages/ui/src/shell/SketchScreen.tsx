@@ -10,6 +10,7 @@ import { FeatureRepickBanner } from '../model';
 import { BottomTabs, LeftRail, RailPullTabs, RailSliders, RightRail, StatusPill } from '../rails';
 import '../rails/rails.css';
 import { AppShell } from './AppShell';
+import { LiveAnnouncer } from './LiveAnnouncer';
 import type { SketchScreenProps } from './sketchScreenTypes';
 
 export type {
@@ -224,6 +225,11 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
     <>
       <AxisTriad />
       {renderStatusPill(props)}
+      <LiveAnnouncer
+        uiMode={props.uiMode}
+        selectionCount={props.a11ySelectionCount ?? 0}
+        toolResult={props.toast}
+      />
       {props.featureRepick ? <FeatureRepickBanner {...props.featureRepick} /> : null}
       <SketchScreenRails {...props} />
       <SketchScreenSideControls {...props} />

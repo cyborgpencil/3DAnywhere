@@ -28,6 +28,7 @@ import {
   type WorldRendererStore,
 } from './worldCanvasMount';
 import { resolveWorldPixelRatio } from './worldLook';
+import { formatWorldCanvasLabel } from './worldCanvasA11y';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 
 export type { WorldCanvasElement, WorldCanvasRenderStats };
@@ -113,7 +114,32 @@ export type WorldViewCanvasProps = {
   readonly onGpuContextChange?: ((snapshot: GpuContextSnapshot) => void) | undefined;
   /** Incrementing token from the Retry action to recreate the canvas & WebGL context. */
   readonly gpuRetryToken?: number | undefined;
+  /** Current workspace mode label surfaced on the canvas accessible name. */
+  readonly a11yModeLabel?: string | undefined;
+  /** Unified selection count surfaced on the canvas accessible name. */
+  readonly a11ySelectionCount?: number | undefined;
+  /** Explicit override for the canvas `aria-label`. */
+  readonly a11yLabel?: string | undefined;
 };
+
+function worldCanvasA11yProps(props: WorldViewCanvasProps) {
+  const modeLabel = props.a11yModeLabel ?? '';
+  const selectionCount = props.a11ySelectionCount ?? props.selectedSolids?.length ?? 0;
+  const label =
+    props.a11yLabel ??
+    formatWorldCanvasLabel({
+      modeLabel: props.a11yModeLabel,
+      selectionCount,
+      bodyCount: props.solids?.length ?? 0,
+      selectMode: props.selectMode,
+    });
+  return {
+    role: 'img' as const,
+    'aria-label': label,
+    'data-a11y-mode': modeLabel,
+    'data-a11y-selection-count': selectionCount,
+  };
+}
 
 function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string) {
   const previewOffset = props.toolPreview?.offsetMm;
@@ -331,6 +357,7 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
 
   const previewExtent = useMemo(() => toolPreviewExtent(props.toolPreview), [props.toolPreview]);
   const dataAttrs = worldCanvasDataAttrs(props, previewExtent);
+  const a11yAttrs = worldCanvasA11yProps(props);
 
   return (
     <canvas
@@ -342,6 +369,7 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       data-quality-mode={gpuSnapshot.qualityMode}
       data-context-loss-count={gpuSnapshot.lossCount}
       data-context-released-count={gpuSnapshot.releasedCount}
+      {...a11yAttrs}
       {...dataAttrs}
       width={Math.max(1, Math.floor(props.viewport.width))}
       height={Math.max(1, Math.floor(props.viewport.height))}
