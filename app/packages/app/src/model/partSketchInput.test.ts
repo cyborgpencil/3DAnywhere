@@ -13,7 +13,11 @@ import {
 } from '@3da/core';
 import { applyHoleDraft } from '../../../features/hole/src/applyHole';
 import type { HoleDraft, HoleFacePlane } from '../../../features/hole/src/types';
-import { listExtrudableSketchOptions } from './extrudeSketchOptions';
+import {
+  listExtrudableSketchOptions,
+  listExtrudeTargetBodyOptions,
+  resolveDefaultExtrudeTargetBodyId,
+} from './extrudeSketchOptions';
 import {
   extractHoleSketchPoints,
   isSelectionRefShown,
@@ -273,5 +277,62 @@ describe('partSketchInput (Item 11)', () => {
     store.dispatch(setNodeVisibilityCommand('b-1', true));
     store.dispatch(setNodeVisibilityCommand(compId, false));
     expect(toWorldSolids(store.getDocument(), views, false, [])).toHaveLength(0);
+  });
+
+  it('lists non-preview Extrude target body options and defaults to host face owner', () => {
+    const store = createDocumentStore(createDocument());
+    const doc = store.getDocument();
+    const compId = doc.activeComponentId;
+    store.dispatchBatch('Two bodies + face sketch', [
+      addNodeCommand({
+        id: 'body-1',
+        kind: 'body',
+        name: 'Base',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: 'ex-1',
+      }),
+      addNodeCommand({
+        id: 'body-2',
+        kind: 'body',
+        name: 'Bracket',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: 'ex-2',
+      }),
+      addNodeCommand({
+        id: 'pl-face',
+        kind: 'plane',
+        name: 'Face Plane',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        originMm: { x: 0, y: 0, z: 10 },
+        normal: { x: 0, y: 0, z: 1 },
+        xAxis: { x: 1, y: 0, z: 0 },
+        source: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+      }),
+      createSketchCommand({ id: 'sk-face', planeId: 'pl-face', activate: false }),
+      createSketchCommand({ id: 'sk-base', activate: false }),
+    ]);
+    const latestDoc = store.getDocument();
+    const opts = listExtrudeTargetBodyOptions(
+      latestDoc,
+      [],
+      [
+        { handleId: 'h1', featureId: 'ex-1' },
+        { handleId: 'h2', featureId: 'ex-2' },
+        { handleId: 'preview-extrude', featureId: 'preview-extrude' },
+      ],
+      null,
+    );
+    expect(opts).toEqual([
+      { id: 'ex-1', label: 'Base' },
+      { id: 'ex-2', label: 'Bracket' },
+    ]);
+    expect(resolveDefaultExtrudeTargetBodyId(latestDoc, 'sk-face', opts)).toBe('ex-1');
+    expect(resolveDefaultExtrudeTargetBodyId(latestDoc, 'sk-base', opts)).toBe('ex-2');
   });
 });

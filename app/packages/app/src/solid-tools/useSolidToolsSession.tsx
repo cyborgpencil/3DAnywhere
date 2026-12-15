@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addFeatureCommand,
-  addNodeCommand,
   isFeatureEnabled,
   setNodeVisibilityCommand,
   updateFeatureCommand,
-  type BodyNode,
   type FacePlaneSource,
   type NodeId,
   type ProjectDocument,
@@ -22,6 +20,7 @@ import type { AppRuntime } from '../runtime';
 import { SolidToolsPanelsChrome } from './SolidToolsPanelsChrome';
 import {
   buildSolidExtraFeature,
+  buildSolidToolBodyCommands,
   createInitialSolidToolDraft,
   listSketchSelectOptions,
   resolvePickedFaceForTool,
@@ -158,54 +157,48 @@ function commitSolidToolsDraft(
     showToast('Unable to build solid feature.', 'warn');
     return false;
   }
+  const bodyCmds = buildSolidToolBodyCommands({
+    doc,
+    feat,
+    nextId: runtime.nextId,
+    isEdit: Boolean(draft.data.editingFeatureId),
+  });
   if (draft.data.editingFeatureId) {
     const patch = Object.fromEntries(
       Object.entries(feat).filter(([k]) => k !== 'id' && k !== 'kind'),
     );
-    runtime.store.dispatch(updateFeatureCommand(doc.activeComponentId, nextId, patch));
-    showToast(`${feat.kind} updated`, 'success');
-  } else {
-    const consumedIds: NodeId[] = [];
-    if (isFeatureEnabled('partSketchInputs')) {
-      const candidates =
-        draft.kind === 'sweep'
-          ? [draft.data.profileSketchId, draft.data.pathSketchId]
-          : draft.kind === 'loft'
-            ? [...resolveLoftProfileIds(draft.data)]
-            : [];
-      for (const id of candidates) {
-        if (id && !consumedIds.includes(id) && doc.nodes[id]?.visible) consumedIds.push(id);
-      }
-    }
-    const createsNewBody =
-      ((feat.kind === 'sweep' || feat.kind === 'loft') && feat.operation === 'new-body') ||
-      (feat.kind === 'circular-pattern' && feat.result === 'new-bodies') ||
-      (feat.kind === 'mirror-body' && feat.result === 'new-body');
-    const newBodyCmds = createsNewBody
-      ? [
-          addNodeCommand({
-            id: runtime.nextId(),
-            kind: 'body',
-            name: feat.name,
-            parentId: doc.activeComponentId,
-            visible: true,
-            locked: false,
-            sourceFeatureId: feat.id,
-          } satisfies BodyNode),
-        ]
-      : [];
-    if (consumedIds.length > 0 || newBodyCmds.length > 0) {
-      runtime.store.dispatchBatch(`Add ${feat.name}`, [
-        addFeatureCommand(doc.activeComponentId, feat),
-        ...newBodyCmds,
-        ...consumedIds.map((id) => setNodeVisibilityCommand(id, false)),
-      ]);
-      if (consumedIds.length > 0) runtime.pickState.clearPicked();
+    const updateCmd = updateFeatureCommand(doc.activeComponentId, nextId, patch);
+    if (bodyCmds.length > 0) {
+      runtime.store.dispatchBatch(`Update ${feat.name}`, [updateCmd, ...bodyCmds]);
     } else {
-      runtime.store.dispatch(addFeatureCommand(doc.activeComponentId, feat));
+      runtime.store.dispatch(updateCmd);
     }
-    showToast(`${feat.name} added`, 'success');
+    showToast(`${feat.kind} updated`, 'success');
+    return true;
   }
+  const consumedIds: NodeId[] = [];
+  if (isFeatureEnabled('partSketchInputs')) {
+    const candidates =
+      draft.kind === 'sweep'
+        ? [draft.data.profileSketchId, draft.data.pathSketchId]
+        : draft.kind === 'loft'
+          ? [...resolveLoftProfileIds(draft.data)]
+          : [];
+    for (const id of candidates) {
+      if (id && !consumedIds.includes(id) && doc.nodes[id]?.visible) consumedIds.push(id);
+    }
+  }
+  if (consumedIds.length > 0 || bodyCmds.length > 0) {
+    runtime.store.dispatchBatch(`Add ${feat.name}`, [
+      addFeatureCommand(doc.activeComponentId, feat),
+      ...bodyCmds,
+      ...consumedIds.map((id) => setNodeVisibilityCommand(id, false)),
+    ]);
+    if (consumedIds.length > 0) runtime.pickState.clearPicked();
+  } else {
+    runtime.store.dispatch(addFeatureCommand(doc.activeComponentId, feat));
+  }
+  showToast(`${feat.name} added`, 'success');
   return true;
 }
 

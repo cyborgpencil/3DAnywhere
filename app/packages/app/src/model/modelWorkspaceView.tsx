@@ -100,6 +100,10 @@ export type ModelViewBindings = {
   readonly extrudePickedSummary?: string | undefined;
   readonly extrudePickedChips?: readonly ExtrudePickedChip[] | undefined;
   readonly onRemoveExtrudePickedChip?: ((id: string) => void) | undefined;
+  readonly extrudeTargetBodyOptions?:
+    readonly { readonly id: string; readonly label: string }[] | undefined;
+  readonly extrudeSelectedTargetBodyId?: string | undefined;
+  readonly onSelectExtrudeTargetBody?: ((bodyId: string) => void) | undefined;
   readonly revolveProfileHint?: string | undefined;
   readonly extrudeHandle: ExtrudeHandleBinding | null;
   readonly canApply: boolean;
@@ -194,6 +198,9 @@ function createModelChromeRenderer(v: ModelViewBindings) {
       pickedSummary={v.extrudePickedSummary}
       pickedChips={v.extrudePickedChips}
       onRemovePickedChip={v.onRemoveExtrudePickedChip}
+      targetBodyOptions={v.extrudeTargetBodyOptions}
+      selectedTargetBodyId={v.extrudeSelectedTargetBodyId}
+      onSelectTargetBody={v.onSelectExtrudeTargetBody}
       canApply={v.canApply && !pad.padInvalid}
       engineStatus={v.kernelStatus}
       engineError={v.kernelError}
@@ -209,7 +216,12 @@ function createModelChromeRenderer(v: ModelViewBindings) {
         v.updateDraft({ direction: value });
       }}
       onOperation={(value) => {
-        v.updateDraft({ operation: value });
+        const needsTarget = value === 'add' || value === 'cut' || value === 'intersect';
+        const seedTarget =
+          needsTarget && (v.draft?.targetBodyIds.length ?? 0) === 0 && v.extrudeSelectedTargetBodyId
+            ? { targetBodyIds: [v.extrudeSelectedTargetBodyId] }
+            : {};
+        v.updateDraft({ operation: value, ...seedTarget });
       }}
       onApply={pad.onApplyWithPad}
       onCancel={pad.onCancelWithPad}

@@ -24,6 +24,7 @@ import { clearRebuildFailureReport, reportRebuildFailure } from '../errors/error
 import type { AppRuntime } from '../runtime';
 import { resolvePlaneNodeFrame } from '../sketchProjection';
 import { cutDirectionIntoBody, defaultTargetMeshes, friendlyRebuildMessage } from './cutDirection';
+import { resolveExtrudeDraftTargetBody } from './extrudeSketchOptions';
 import { sketchRegions } from './ghostProfilePick';
 import { resolveSelectedPartSketchId } from './partSketchInput';
 import type { BodyMeshView, RebuildController } from './rebuildController';
@@ -165,9 +166,16 @@ function updateExistingExtrude(
 
 function commitDraft(
   deps: ExtrudeSessionDeps,
-  draft: ExtrudeDraft,
+  rawDraft: ExtrudeDraft,
   editingFeatureId: NodeId | null,
 ): NodeId | null {
+  const draft = resolveExtrudeDraftTargetBody({
+    doc: deps.runtime.store.getDocument(),
+    features: deps.features,
+    meshes: deps.meshes,
+    draft: rawDraft,
+    editingFeatureId,
+  });
   if (!deps.sketchHasProfile(draft.sketchId)) {
     deps.showToast('Draw something before Extrude', 'warn');
     return null;

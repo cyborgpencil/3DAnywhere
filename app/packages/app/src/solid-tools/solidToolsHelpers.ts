@@ -1,5 +1,5 @@
-import { is3DSketch, isFeatureEnabled } from '@3da/core';
-import type { FacePlaneSource, NodeId, ProjectDocument } from '@3da/core';
+import { addNodeCommand, is3DSketch, isFeatureEnabled, removeNodeCommand } from '@3da/core';
+import type { BodyNode, Command, FacePlaneSource, NodeId, ProjectDocument } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef } from '@3da/render';
 import type {
@@ -9,7 +9,7 @@ import type {
 import type { BodyMeshView } from '../model/rebuildController';
 import { resolveSelectedPartSketchId } from '../model/partSketchInput';
 import { resolveSplitFacePick } from '../split/splitSessionHelpers';
-import type { AnySolidToolsDraft } from './solidToolsDraftBuilders';
+import type { AnySolidToolsDraft, SolidExtraFeature } from './solidToolsDraftBuilders';
 
 export {
   buildSolidExtraFeature,
@@ -256,4 +256,78 @@ export function createInitialSolidToolDraft(deps: {
     };
   }
   return initialSolidExtraDraftPartB(kind, { doc, sketches, bodyId, facePick });
+}
+
+function makeSolidToolBodyNode(args: {
+  readonly id: NodeId;
+  readonly name: string;
+  readonly parentId: NodeId;
+  readonly sourceFeatureId: NodeId;
+}): Command {
+  const node: BodyNode = {
+    id: args.id,
+    kind: 'body',
+    name: args.name,
+    parentId: args.parentId,
+    visible: true,
+    locked: false,
+    sourceFeatureId: args.sourceFeatureId,
+  };
+  return addNodeCommand(node);
+}
+
+/** Syncs Outliner `BodyNode`s for New-body / New-bodies solid tools (`CircularPattern` emits `feat.id.1..N-1`). */
+export function buildSolidToolBodyCommands(args: {
+  readonly doc: ProjectDocument;
+  readonly feat: SolidExtraFeature;
+  readonly nextId: () => NodeId;
+  readonly isEdit: boolean;
+}): readonly Command[] {
+  const { doc, feat, nextId, isEdit } = args;
+  const desired: { readonly sourceId: NodeId; readonly name: string }[] =
+    feat.kind === 'circular-pattern' && feat.result === 'new-bodies'
+      ? Array.from({ length: Math.max(0, feat.count - 1) }, (_, idx) => ({
+          sourceId: `${feat.id}.${String(idx + 1)}`,
+          name: `${feat.name} · ${String(idx + 1)}`,
+        }))
+      : ((feat.kind === 'sweep' || feat.kind === 'loft') && feat.operation === 'new-body') ||
+          (feat.kind === 'mirror-body' && feat.result === 'new-body')
+        ? [{ sourceId: feat.id, name: feat.name }]
+        : [];
+  if (!isEdit) {
+    return desired.map((item) =>
+      makeSolidToolBodyNode({
+        id: nextId(),
+        name: item.name,
+        parentId: doc.activeComponentId,
+        sourceFeatureId: item.sourceId,
+      }),
+    );
+  }
+  if (feat.kind !== 'circular-pattern') return [];
+  const prefix = `${feat.id}.`;
+  const desiredSet = new Set(desired.map((d) => d.sourceId));
+  const cmds: Command[] = [];
+  const presentSet = new Set<string>();
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind !== 'body' || !node.sourceFeatureId) continue;
+    const isPatternNode =
+      node.sourceFeatureId === feat.id || node.sourceFeatureId.startsWith(prefix);
+    if (!isPatternNode) continue;
+    if (desiredSet.has(node.sourceFeatureId)) presentSet.add(node.sourceFeatureId);
+    else cmds.push(removeNodeCommand(node.id));
+  }
+  for (const item of desired) {
+    if (!presentSet.has(item.sourceId)) {
+      cmds.push(
+        makeSolidToolBodyNode({
+          id: nextId(),
+          name: item.name,
+          parentId: doc.activeComponentId,
+          sourceFeatureId: item.sourceId,
+        }),
+      );
+    }
+  }
+  return cmds;
 }

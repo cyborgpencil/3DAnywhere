@@ -22,6 +22,10 @@ export type ModelWorkspaceChromeProps = {
   readonly pickedSummary?: string | undefined;
   readonly pickedChips?: readonly ExtrudePickedChip[] | undefined;
   readonly onRemovePickedChip?: ((id: string) => void) | undefined;
+  readonly targetBodyOptions?:
+    readonly { readonly id: string; readonly label: string }[] | undefined;
+  readonly selectedTargetBodyId?: string | undefined;
+  readonly onSelectTargetBody?: ((bodyId: string) => void) | undefined;
   readonly openSketch?: boolean | undefined;
   readonly hasExistingBody: boolean;
   readonly displayUnit: DisplayUnit;
@@ -66,6 +70,9 @@ export function ModelWorkspaceChrome(props: ModelWorkspaceChromeProps): ReactEle
       pickedSummary={props.pickedSummary}
       pickedChips={props.pickedChips}
       onRemovePickedChip={props.onRemovePickedChip}
+      targetBodyOptions={props.targetBodyOptions}
+      selectedTargetBodyId={props.selectedTargetBodyId}
+      onSelectTargetBody={props.onSelectTargetBody}
       distanceMm={props.draft.distanceMm}
       direction={props.draft.direction}
       operation={props.draft.operation}

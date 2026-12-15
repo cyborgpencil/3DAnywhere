@@ -49,6 +49,29 @@ export function planeFromNameOrFrame(
   return 'XY';
 }
 
+function resolveCircularAxisFrame(
+  feature: CircularPatternFeature,
+  axes?: Readonly<Record<NodeId, KernelAxisFrame>>,
+): KernelAxisFrame {
+  if (feature.axis.kind === 'axis-node') {
+    return (
+      axes?.[feature.axis.axisId] ?? {
+        originMm: { x: 0, y: 0, z: 0 },
+        direction: { x: 0, y: 0, z: 1 },
+      }
+    );
+  }
+  return {
+    originMm: { x: 0, y: 0, z: 0 },
+    direction:
+      feature.axis.axis === 'x'
+        ? { x: 1, y: 0, z: 0 }
+        : feature.axis.axis === 'y'
+          ? { x: 0, y: 1, z: 0 }
+          : { x: 0, y: 0, z: 1 },
+  };
+}
+
 /** Replays a CircularPatternFeature in OCCT, attaching carried faces and edges. */
 export function applyCircularPattern(
   session: SolidSession,
@@ -63,21 +86,7 @@ export function applyCircularPattern(
     'Circular',
   );
   const source = requireShape(session, target.handleId, 'to circular-pattern');
-  const axisFrame: KernelAxisFrame =
-    feature.axis.kind === 'axis-node'
-      ? (axes?.[feature.axis.axisId] ?? {
-          originMm: { x: 0, y: 0, z: 0 },
-          direction: { x: 0, y: 0, z: 1 },
-        })
-      : {
-          originMm: { x: 0, y: 0, z: 0 },
-          direction:
-            feature.axis.axis === 'x'
-              ? { x: 1, y: 0, z: 0 }
-              : feature.axis.axis === 'y'
-                ? { x: 0, y: 1, z: 0 }
-                : { x: 0, y: 0, z: 1 },
-        };
+  const axisFrame = resolveCircularAxisFrame(feature, axes);
   const stepDeg =
     feature.totalAngleDeg >= 360 - 1e-5
       ? 360 / feature.count
@@ -92,6 +101,14 @@ export function applyCircularPattern(
       rot.delete();
       cur.delete();
       cur = fused;
+    }
+    if (cur instanceof Compound) {
+      cur.delete();
+      throw new KernelError(
+        'invalid-input',
+        'Circular pattern join bodies do not touch. Use New bodies instead.',
+        feature.id,
+      );
     }
     const rawSummary = summarizeShape(session, cur, target.featureId);
     const { summary } = attachCarriedFacesAndEdges({

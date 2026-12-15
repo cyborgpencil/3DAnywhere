@@ -156,4 +156,54 @@ describe('Extrude from a ghosted sketch profile (mt-06)', () => {
     byTestId(el, 'extrude-filter-profiles')?.click();
     expect(selectedFilters).toEqual(['profiles']);
   });
+
+  it('shows Target body selector for Join/Cut/Intersect when 2+ bodies exist', () => {
+    const picked: string[] = [];
+    const targets = [
+      { id: 'ex-1', label: 'Body 1' },
+      { id: 'ex-2', label: 'Body 2' },
+    ];
+    const el = mount(
+      <ExtrudePanel
+        {...panelProps}
+        hasExistingBody
+        operation="add"
+        targetBodyOptions={targets}
+        selectedTargetBodyId="ex-1"
+        onSelectTargetBody={(id) => {
+          picked.push(id);
+        }}
+      />,
+    );
+    const select = byTestId(el, 'extrude-target-body') as HTMLSelectElement | null;
+    expect(select).not.toBeNull();
+    expect(select?.value).toBe('ex-1');
+    expect(Array.from(select?.options ?? []).map((o) => o.textContent)).toEqual([
+      'Body 1',
+      'Body 2',
+    ]);
+    if (select) {
+      act(() => {
+        select.value = 'ex-2';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+    expect(picked).toEqual(['ex-2']);
+
+    act(() => {
+      root?.render(
+        <ExtrudePanel
+          {...panelProps}
+          hasExistingBody
+          operation="new"
+          targetBodyOptions={targets}
+          selectedTargetBodyId="ex-1"
+          onSelectTargetBody={(id) => {
+            picked.push(id);
+          }}
+        />,
+      );
+    });
+    expect(byTestId(el, 'extrude-target-body')).toBeNull();
+  });
 });

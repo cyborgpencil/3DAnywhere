@@ -430,4 +430,65 @@ describe('OCCT worker Schema 7 Part ops (C28-C30, C32)', () => {
       disposeSolidSession(session);
     }
   });
+
+  it('rejects non-touching CircularPattern Join Compound and respects explicit Extrude Join targetBodyIds', () => {
+    const session = createSolidSession();
+    try {
+      const profiles = {
+        off: boxProfile('off', 20, 30, 0),
+        b1: boxProfile('b1', 0, 10, 0),
+        b2: boxProfile('b2', 50, 60, 0),
+        cap: boxProfile('cap', 2, 8, 10),
+      };
+      const disjointCp: CircularPatternFeature = {
+        id: 'cp-join',
+        name: 'Circular Pattern 1',
+        suppressed: false,
+        kind: 'circular-pattern',
+        bodyId: 'off-ex',
+        axis: { kind: 'base', axis: 'z' },
+        count: 4,
+        totalAngleDeg: 360,
+        result: 'join',
+      };
+      const baseOff: ExtrudeFeature = {
+        id: 'off-ex',
+        name: 'Off',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'off',
+        profileId: null,
+        distanceMm: 10,
+        direction: 'positive',
+        operation: 'new-body',
+      };
+      const cpFail = runRebuild(session, { features: [baseOff, disjointCp], profiles });
+      expect(cpFail.status).toBe('rolled-back');
+      expect(cpFail.error?.message).toMatch(/do not touch/i);
+
+      const b1: ExtrudeFeature = { ...baseOff, id: 'ex-1', sketchId: 'b1' };
+      const b2: ExtrudeFeature = { ...baseOff, id: 'ex-2', sketchId: 'b2' };
+      const joinFirst: ExtrudeFeature = {
+        id: 'ex-3',
+        name: 'Cap',
+        suppressed: false,
+        kind: 'extrude',
+        sketchId: 'cap',
+        profileId: null,
+        distanceMm: 5,
+        direction: 'positive',
+        operation: 'join',
+        targetBodyIds: ['ex-1'],
+      };
+      const joinRes = runRebuild(session, { features: [b1, b2, joinFirst], profiles });
+      expect(joinRes.status).toBe('ok');
+      expect(joinRes.shapes).toHaveLength(2);
+      const ex1Shape = joinRes.shapes.find((s) => s.featureId === 'ex-1');
+      const ex2Shape = joinRes.shapes.find((s) => s.featureId === 'ex-2');
+      expect(Math.round(ex1Shape?.volumeMm3 ?? 0)).toBe(1180);
+      expect(Math.round(ex2Shape?.volumeMm3 ?? 0)).toBe(1000);
+    } finally {
+      disposeSolidSession(session);
+    }
+  });
 });

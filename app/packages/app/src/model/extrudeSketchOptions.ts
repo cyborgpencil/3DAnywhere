@@ -48,6 +48,24 @@ export function buildOpenCurveItems(
   });
 }
 
+/** Seeds `targetBodyIds` when Join/Cut/Intersect has 2+ target bodies and no explicit pick yet. */
+export function resolveExtrudeDraftTargetBody(args: {
+  readonly doc: ProjectDocument;
+  readonly features: readonly Feature[];
+  readonly meshes: readonly { readonly handleId: string; readonly featureId: NodeId | null }[];
+  readonly draft: ExtrudeDraft;
+  readonly editingFeatureId: NodeId | null;
+}): ExtrudeDraft {
+  const { doc, features, meshes, draft, editingFeatureId } = args;
+  const needsTarget =
+    draft.operation === 'add' || draft.operation === 'cut' || draft.operation === 'intersect';
+  if (!needsTarget || draft.targetBodyIds.length > 0) return draft;
+  const options = listExtrudeTargetBodyOptions(doc, features, meshes, editingFeatureId);
+  if (options.length < 2) return draft;
+  const defaultId = resolveDefaultExtrudeTargetBodyId(doc, draft.sketchId, options);
+  return defaultId ? { ...draft, targetBodyIds: [defaultId] } : draft;
+}
+
 function bodyLabelMap(doc: ProjectDocument, features: readonly Feature[]): Map<NodeId, string> {
   const map = new Map<NodeId, string>();
   for (const feature of features) map.set(feature.id, feature.name);
@@ -55,6 +73,42 @@ function bodyLabelMap(doc: ProjectDocument, features: readonly Feature[]): Map<N
     if (node.kind === 'body' && node.sourceFeatureId) map.set(node.sourceFeatureId, node.name);
   }
   return map;
+}
+
+/** Lists non-preview solid bodies available as Join/Cut/Intersect targets in Extrude. */
+export function listExtrudeTargetBodyOptions(
+  doc: ProjectDocument,
+  features: readonly Feature[],
+  meshes: readonly { readonly handleId: string; readonly featureId: NodeId | null }[],
+  editingFeatureId: NodeId | null,
+): readonly { readonly id: string; readonly label: string }[] {
+  const labels = bodyLabelMap(doc, features);
+  const seen = new Set<string>();
+  const out: { readonly id: string; readonly label: string }[] = [];
+  for (const mesh of meshes) {
+    if (mesh.handleId.startsWith('preview-')) continue;
+    const id = mesh.featureId ?? mesh.handleId;
+    if (!id || id.startsWith('preview-') || id === editingFeatureId || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, label: labels.get(id) ?? id });
+  }
+  return out;
+}
+
+/** Picks the host face's body when face-attached, else the latest available target body. */
+export function resolveDefaultExtrudeTargetBodyId(
+  doc: ProjectDocument,
+  sketchId: NodeId | undefined,
+  options: readonly { readonly id: string }[],
+): string | undefined {
+  if (options.length === 0) return undefined;
+  const sketch = sketchId ? doc.nodes[sketchId] : undefined;
+  const plane = sketch?.kind === 'sketch' ? doc.nodes[sketch.planeId] : undefined;
+  if (plane?.kind === 'plane' && plane.source.kind === 'face') {
+    const faceOwner = plane.source.featureId;
+    if (options.some((opt) => opt.id === faceOwner)) return faceOwner;
+  }
+  return options[options.length - 1]?.id;
 }
 
 export function buildExtrudePickedDisplay(args: {

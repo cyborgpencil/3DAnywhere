@@ -244,4 +244,126 @@ test.describe('Batch 3B solid tools & direct edit journey', () => {
       await driver.dispose();
     }
   });
+
+  test('Extrude Target body selector joins chosen body and Circular Pattern New bodies create selectable Outliner bodies', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse only journey.');
+    test.setTimeout(150_000);
+    await gotoApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.startKernel();
+      await waitForKernel(page);
+
+      // Build Body 1 (offset 20x20 box at +x so Z circular pattern copies are disjoint), then Mirror -> Body 2.
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await driver.tap({ dx: 20, dy: 20 });
+      await driver.tap({ dx: 60, dy: -20 });
+      await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-part').click();
+      await page.getByTestId('rail-part-extrude').click();
+      await expect(page.getByTestId('extrude-apply')).toBeEnabled({ timeout: 60_000 });
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expectShapeCountAndSum(harness, 1, 900, 1100);
+
+      await page.keyboard.press('Control+k');
+      await page.getByTestId('command-search-input').fill('Mirror body');
+      await page.getByTestId('command-search-item-tool.mirrorBody').click();
+      await expect(page.getByTestId('mirror-body-panel')).toBeVisible();
+      await page.getByTestId('mirror-body-apply').click();
+      await expect(page.getByTestId('mirror-body-panel')).toHaveCount(0);
+      await expectShapeCountAndSum(harness, 2, 1800, 2200);
+
+      // Sketch a small boss on XY overlapping Body 1: Extrude Join shows Target selector with 2 bodies.
+      await page.getByTestId('bottom-tab-add').click();
+      await page.getByTestId('new-sketch-plane-xy').click();
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await driver.tap({ dx: 30, dy: 10 });
+      await driver.tap({ dx: 50, dy: -10 });
+      await page.getByTestId('tool-popup-apply').click();
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-part').click();
+      await page.getByTestId('rail-part-extrude').click();
+      await expect(page.getByTestId('extrude-panel')).toBeVisible();
+      await page.getByTestId('extrude-op-add').click();
+      const targetSelect = page.getByTestId('extrude-target-body');
+      await expect(targetSelect).toBeVisible();
+      await expect(targetSelect.locator('option')).toHaveCount(2);
+      const firstOptVal = await targetSelect.locator('option').first().getAttribute('value');
+      if (!firstOptVal) throw new Error('missing first target option');
+      await targetSelect.selectOption(firstOptVal);
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expect
+        .poll(async () => {
+          const doc = await harness.readDocument();
+          const comp = doc.nodes[doc.activeComponentId];
+          const extrudes =
+            comp?.kind === 'component'
+              ? comp.features.filter((f) => f.kind === 'extrude' && f.operation === 'join')
+              : [];
+          return extrudes[0]?.kind === 'extrude' ? (extrudes[0].targetBodyIds ?? []) : [];
+        })
+        .toEqual([firstOptVal]);
+
+      // Circular Pattern Join on non-touching offset body rolls back with a do-not-touch error.
+      await page.getByTestId('rail-part-more').click();
+      await page.getByTestId('part-more-circular-pattern').click();
+      await expect(page.getByTestId('circ-pattern-panel')).toBeVisible();
+      await page.getByTestId('circ-count').fill('4');
+      await page.getByTestId('circ-res-join').click();
+      await page.getByTestId('circ-apply').click();
+      await expect(page.getByTestId('circ-pattern-panel')).toHaveCount(0);
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.error ?? '', {
+          timeout: 60_000,
+        })
+        .toMatch(/do not touch/i);
+      await page.keyboard.press('Control+z');
+      await expectShapeCountAndSum(harness, 2, 1800, 2600);
+
+      // Circular Pattern New bodies (count 4) -> creates 3 Outliner BodyNodes (Circular Pattern 1 · 1..3), selectable for Boolean Union.
+      await page.getByTestId('rail-part-more').click();
+      await page.getByTestId('part-more-circular-pattern').click();
+      await expect(page.getByTestId('circ-pattern-panel')).toBeVisible();
+      await page.getByTestId('circ-count').fill('4');
+      await page.getByTestId('circ-res-new').click();
+      await page.getByTestId('circ-apply').click();
+      await expect(page.getByTestId('circ-pattern-panel')).toHaveCount(0);
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
+          timeout: 60_000,
+        })
+        .toBe(5);
+      await page.getByTestId('rail-pull-right').click();
+      await expect(page.getByTestId('outliner-panel')).toBeVisible();
+      const cp1Row = page.locator('[data-testid^="outliner-name-"]', {
+        hasText: 'Circular Pattern 1 · 1',
+      });
+      const cp2Row = page.locator('[data-testid^="outliner-name-"]', {
+        hasText: 'Circular Pattern 1 · 2',
+      });
+      await expect(cp1Row).toBeVisible();
+      await expect(cp2Row).toBeVisible();
+
+      // Selecting Circular Pattern instances from Outliner populates Boolean Union target & tool cleanly.
+      await page.getByTestId('rail-part-boolean').click();
+      await expect(page.getByTestId('boolean-panel')).toBeVisible();
+      if (!(await page.getByTestId('outliner-panel').isVisible())) {
+        await page.getByTestId('rail-pull-right').click();
+        await expect(page.getByTestId('outliner-panel')).toBeVisible();
+      }
+      await cp1Row.click();
+      await cp2Row.click();
+      await expect(page.getByTestId('boolean-apply')).toBeEnabled();
+      await page.getByTestId('boolean-cancel').click();
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

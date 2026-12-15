@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { createDocument, type Feature, type LoftFeature } from '@3da/core';
+import {
+  createDocument,
+  createDocumentStore,
+  type BodyNode,
+  type CircularPatternFeature,
+  type Feature,
+  type LoftFeature,
+} from '@3da/core';
 import {
   buildSolidExtraFeature,
   solidToolDraftFromFeature,
   type AnySolidToolsDraft,
 } from './solidToolsDraftBuilders';
-import { listSolidBodyOptions } from './solidToolsHelpers';
+import { buildSolidToolBodyCommands, listSolidBodyOptions } from './solidToolsHelpers';
 import { buildSolidToolPreviewFeatures, solidToolPreviewTone } from './solidToolsPreview';
 import { toggleFaceList } from './useSolidToolsSession';
 
@@ -165,5 +172,73 @@ describe('solidToolsPreview & multi-pick round-trip', () => {
       { id: 'ex-1', label: 'Body 1' },
       { id: 'ex-2', label: 'Body 2' },
     ]);
+  });
+
+  it('creates and syncs per-instance BodyNodes for CircularPattern New bodies (feat.id.1..N-1)', () => {
+    const store = createDocumentStore(createDocument({ name: 'CircNodes.3da' }));
+    let seq = 1;
+    const nextId = () => `n-${String(seq++)}`;
+    const feat: CircularPatternFeature = {
+      id: 'cp-1',
+      kind: 'circular-pattern',
+      name: 'Circular Pattern 1',
+      suppressed: false,
+      bodyId: 'ex-1',
+      axis: { kind: 'base', axis: 'z' },
+      count: 6,
+      totalAngleDeg: 360,
+      result: 'new-bodies',
+    };
+    const bodyNodesForPattern = (): readonly BodyNode[] =>
+      Object.values(store.getDocument().nodes)
+        .filter(
+          (n): n is BodyNode =>
+            n.kind === 'body' && Boolean(n.sourceFeatureId?.startsWith('cp-1.')),
+        )
+        .sort((a, b) => (a.sourceFeatureId ?? '').localeCompare(b.sourceFeatureId ?? ''));
+
+    const createCmds = buildSolidToolBodyCommands({
+      doc: store.getDocument(),
+      feat,
+      nextId,
+      isEdit: false,
+    });
+    expect(createCmds).toHaveLength(5);
+    store.dispatchBatch('Create circular bodies', createCmds);
+    const createdNodes = bodyNodesForPattern();
+    expect(createdNodes.map((n) => n.sourceFeatureId)).toEqual([
+      'cp-1.1',
+      'cp-1.2',
+      'cp-1.3',
+      'cp-1.4',
+      'cp-1.5',
+    ]);
+    expect(createdNodes.map((n) => n.name)).toEqual([
+      'Circular Pattern 1 · 1',
+      'Circular Pattern 1 · 2',
+      'Circular Pattern 1 · 3',
+      'Circular Pattern 1 · 4',
+      'Circular Pattern 1 · 5',
+    ]);
+
+    const shrinkCmds = buildSolidToolBodyCommands({
+      doc: store.getDocument(),
+      feat: { ...feat, count: 3 },
+      nextId,
+      isEdit: true,
+    });
+    expect(shrinkCmds).toHaveLength(3);
+    store.dispatchBatch('Shrink circular bodies', shrinkCmds);
+    expect(bodyNodesForPattern().map((n) => n.sourceFeatureId)).toEqual(['cp-1.1', 'cp-1.2']);
+
+    const joinCmds = buildSolidToolBodyCommands({
+      doc: store.getDocument(),
+      feat: { ...feat, result: 'join' },
+      nextId,
+      isEdit: true,
+    });
+    expect(joinCmds).toHaveLength(2);
+    store.dispatchBatch('Switch circular to join', joinCmds);
+    expect(bodyNodesForPattern()).toHaveLength(0);
   });
 });

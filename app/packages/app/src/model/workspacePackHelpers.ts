@@ -23,6 +23,10 @@ import type { ExtrudeHandleBinding } from './ExtrudeHandleChrome';
 import { extrudeHandleAxis } from './extrudeHandle';
 import { buildExtrudeRegionState } from './extrudeSelectionHelpers';
 import {
+  listExtrudeTargetBodyOptions,
+  resolveDefaultExtrudeTargetBodyId,
+} from './extrudeSketchOptions';
+import {
   buildGhostCurveSources,
   ghostCurveHoverKey,
   parseGhostCurveHoverKey,
@@ -168,6 +172,27 @@ function buildGhostCurveBinding(deps: PackWorkspaceDeps): GhostCurvePickBinding 
   };
 }
 
+function packExtrudeTargetProps(deps: PackWorkspaceDeps, sketchId: NodeId | undefined) {
+  const targetBodyOptions = listExtrudeTargetBodyOptions(
+    deps.s.doc,
+    deps.features,
+    deps.committedSolids,
+    deps.extrude.editingFeatureId,
+  );
+  const pickedId = deps.extrude.draft?.targetBodyIds.find((id) =>
+    targetBodyOptions.some((opt) => opt.id === id),
+  );
+  const selectedTargetBodyId =
+    pickedId ?? resolveDefaultExtrudeTargetBodyId(deps.s.doc, sketchId, targetBodyOptions);
+  return {
+    extrudeTargetBodyOptions: targetBodyOptions,
+    extrudeSelectedTargetBodyId: selectedTargetBodyId,
+    onSelectExtrudeTargetBody: (bodyId: string): void => {
+      deps.extrude.updateDraft({ targetBodyIds: bodyId ? [bodyId] : [] });
+    },
+  };
+}
+
 export function packExtrudeBindings(
   deps: PackWorkspaceDeps,
   sketchIsOpenFn: (runtime: AppRuntime, sketchId: NodeId | null) => boolean,
@@ -200,6 +225,7 @@ export function packExtrudeBindings(
   const draftHasProfile = extrude.draft
     ? deps.sketchHasProfile(extrude.draft.sketchId)
     : deps.hasExtrudeProfile;
+  const targetProps = packExtrudeTargetProps(deps, extrude.draft?.sketchId);
   return {
     draft: extrude.draft,
     openSketch:
@@ -222,6 +248,7 @@ export function packExtrudeBindings(
     extrudePickedSummary: regionState.pickedSummary,
     extrudePickedChips: regionState.pickedChips,
     onRemoveExtrudePickedChip: regionState.onRemovePickedChip,
+    ...targetProps,
     extrudeHandle: bindExtrudeHandle(s.doc, extrude, s.lastResult),
     canApply:
       draftHasProfile &&

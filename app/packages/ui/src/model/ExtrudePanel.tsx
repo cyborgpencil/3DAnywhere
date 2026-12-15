@@ -61,6 +61,10 @@ export type ExtrudePanelProps = {
   readonly onPadDone: () => void;
   readonly onDirection: (value: ExtrudeDirection) => void;
   readonly onOperation: (value: 'add' | 'cut' | 'new' | 'intersect') => void;
+  readonly targetBodyOptions?:
+    readonly { readonly id: string; readonly label: string }[] | undefined;
+  readonly selectedTargetBodyId?: string | undefined;
+  readonly onSelectTargetBody?: ((bodyId: string) => void) | undefined;
   readonly onApply: () => void;
   readonly onCancel: () => void;
 };
@@ -155,7 +159,52 @@ type ExtrudeResultSectionProps = {
   readonly onPadNext: () => void;
   readonly onPadDone: () => void;
   readonly onOperation: (value: 'add' | 'cut' | 'new' | 'intersect') => void;
+  readonly targetBodyOptions?:
+    readonly { readonly id: string; readonly label: string }[] | undefined;
+  readonly selectedTargetBodyId?: string | undefined;
+  readonly onSelectTargetBody?: ((bodyId: string) => void) | undefined;
 };
+
+function ExtrudeTargetBodyRow(props: {
+  readonly operation: 'add' | 'cut' | 'new' | 'intersect';
+  readonly openSketch: boolean;
+  readonly thicknessMm: number;
+  readonly targetBodyOptions?:
+    readonly { readonly id: string; readonly label: string }[] | undefined;
+  readonly selectedTargetBodyId?: string | undefined;
+  readonly onSelectTargetBody?: ((bodyId: string) => void) | undefined;
+}): ReactElement | null {
+  const needsTarget =
+    props.operation === 'add' || props.operation === 'cut' || props.operation === 'intersect';
+  if (!needsTarget || (props.openSketch && props.thicknessMm <= 0)) return null;
+  if (!props.targetBodyOptions || props.targetBodyOptions.length < 2 || !props.onSelectTargetBody) {
+    return null;
+  }
+  const value = props.selectedTargetBodyId ?? props.targetBodyOptions[0]?.id ?? '';
+  const onSelect = props.onSelectTargetBody;
+  return (
+    <div className="dlg-row">
+      <label className="dlg-row__label" htmlFor="extrude-target-body">
+        Target
+      </label>
+      <select
+        id="extrude-target-body"
+        className="dlg-select"
+        data-testid="extrude-target-body"
+        value={value}
+        onChange={(e) => {
+          onSelect(e.target.value);
+        }}
+      >
+        {props.targetBodyOptions.map((opt) => (
+          <option key={opt.id} value={opt.id}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
 function OpenSketchResultRows(props: ExtrudeResultSectionProps): ReactElement {
   return (
@@ -213,19 +262,41 @@ function ExtrudeResultSection(props: ExtrudeResultSectionProps): ReactElement | 
   if (!props.openSketch) {
     if (!props.hasExistingBody) return null;
     return (
-      <DialogSegmentedRow
-        label="Result"
-        testId="extrude-result"
-        dataResult={props.operation}
-        options={CLOSED_RESULT_OPTIONS}
-        selectedValue={props.operation}
-        onSelect={(val) => {
-          props.onOperation(val as 'add' | 'cut' | 'new' | 'intersect');
-        }}
-      />
+      <>
+        <DialogSegmentedRow
+          label="Result"
+          testId="extrude-result"
+          dataResult={props.operation}
+          options={CLOSED_RESULT_OPTIONS}
+          selectedValue={props.operation}
+          onSelect={(val) => {
+            props.onOperation(val as 'add' | 'cut' | 'new' | 'intersect');
+          }}
+        />
+        <ExtrudeTargetBodyRow
+          operation={props.operation}
+          openSketch={false}
+          thicknessMm={props.thicknessMm}
+          targetBodyOptions={props.targetBodyOptions}
+          selectedTargetBodyId={props.selectedTargetBodyId}
+          onSelectTargetBody={props.onSelectTargetBody}
+        />
+      </>
     );
   }
-  return <OpenSketchResultRows {...props} />;
+  return (
+    <>
+      <OpenSketchResultRows {...props} />
+      <ExtrudeTargetBodyRow
+        operation={props.operation}
+        openSketch={props.openSketch}
+        thicknessMm={props.thicknessMm}
+        targetBodyOptions={props.targetBodyOptions}
+        selectedTargetBodyId={props.selectedTargetBodyId}
+        onSelectTargetBody={props.onSelectTargetBody}
+      />
+    </>
+  );
 }
 
 function EngineStatusRow(props: {
@@ -321,19 +392,50 @@ function ExtrudeProfileRow(props: { readonly label: string | undefined }): React
   );
 }
 
+function buildExtrudeResultProps(
+  props: ExtrudePanelProps,
+  dialogRef: RefObject<HTMLElement | null>,
+  onOpenField: (key: 'extrude-distance' | 'extrude-thickness') => void,
+): ExtrudeResultSectionProps {
+  return {
+    openSketch: props.openSketch ?? false,
+    thicknessMm: props.thicknessMm ?? 0,
+    hasExistingBody: props.hasExistingBody,
+    operation: props.operation,
+    displayUnit: props.displayUnit,
+    precision: props.displayPrecision ?? 0.01,
+    editingFieldKey: props.editingFieldKey,
+    editingBuffer: props.editingBuffer,
+    showKeypadButton: props.showKeypadButton,
+    padVisible: props.padVisible,
+    dialogRef,
+    applyDisabled: !props.canApply,
+    onApply: props.onApply,
+    onTogglePad: props.onTogglePad,
+    onOpenField,
+    onPadKey: props.onPadKey,
+    onPadNext: props.onPadNext,
+    onPadDone: props.onPadDone,
+    onOperation: props.onOperation,
+    targetBodyOptions: props.targetBodyOptions,
+    selectedTargetBodyId: props.selectedTargetBodyId,
+    onSelectTargetBody: props.onSelectTargetBody,
+  };
+}
+
 /** Main UI v2 floating Extrude card using shared dialog row, segmented, and NumberPad controls. */
 export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
   const isDesktopInput = Boolean(props.showKeypadButton);
   useDialogAutoFocus(dialogRef, { trapFocus: isDesktopInput && !props.padVisible });
   const precision = props.displayPrecision ?? 0.01;
-  const thicknessMm = props.thicknessMm ?? 0;
   const applyDisabled = !props.canApply;
   const handleOpenExtrudeField = (key: string): void => {
     if (key === 'extrude-distance' || key === 'extrude-thickness') {
       props.onOpenField(key);
     }
   };
+  const resultProps = buildExtrudeResultProps(props, dialogRef, handleOpenExtrudeField);
 
   return (
     <section
@@ -377,27 +479,7 @@ export function ExtrudePanel(props: ExtrudePanelProps): ReactElement {
         onPadDone={props.onPadDone}
       />
       <DirectionRow direction={props.direction} onDirection={props.onDirection} />
-      <ExtrudeResultSection
-        openSketch={props.openSketch ?? false}
-        thicknessMm={thicknessMm}
-        hasExistingBody={props.hasExistingBody}
-        operation={props.operation}
-        displayUnit={props.displayUnit}
-        precision={precision}
-        editingFieldKey={props.editingFieldKey}
-        editingBuffer={props.editingBuffer}
-        showKeypadButton={props.showKeypadButton}
-        padVisible={props.padVisible}
-        dialogRef={dialogRef}
-        applyDisabled={applyDisabled}
-        onApply={props.onApply}
-        onTogglePad={props.onTogglePad}
-        onOpenField={handleOpenExtrudeField}
-        onPadKey={props.onPadKey}
-        onPadNext={props.onPadNext}
-        onPadDone={props.onPadDone}
-        onOperation={props.onOperation}
-      />
+      <ExtrudeResultSection {...resultProps} />
       <ExtrudeRegionsRow regionMode={props.regionMode} onRegionMode={props.onRegionMode} />
       <ExtrudePanelFooter {...props} />
     </section>
