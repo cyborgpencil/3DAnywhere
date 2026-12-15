@@ -1,8 +1,8 @@
 # ARCHITECTURE.md - 3DAnywhere code architecture
 
-Last updated: 2026-12-09
+Last updated: 2026-12-14
 
-How the app is built. **Building started 2026-11-28** (repo https://github.com/cyborgpencil/3DAnywhere). Design and UX/UI are in `design\DESIGN.md`, project rules in `AGENTS.md`, and testing in `TESTING.md`.
+How the app is built. **Building started 2026-11-28** (repo https://github.com/cyborgpencil/3DAnywhere). Design and UX/UI are in `design\DESIGN.md`, project rules in `AGENTS.md`, testing in `TESTING.md`, and the 2026-12-14 graphics-app architecture review and phased fix plan in [`docs/reference/architecture/README.md`](docs/reference/architecture/README.md).
 
 ## 1. Goals and what went wrong before
 
