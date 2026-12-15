@@ -14,7 +14,7 @@ import {
   collectOutlinerParentMap,
   type OutlinerFilter,
 } from '../../../features/3d-view/src/outliner';
-import { SYNTHETIC_IMAGES_FOLDER_ID } from '../images/projectImagesFeature';
+import { SYNTHETIC_IMAGES_FOLDER_ID } from '../images/imageConstants';
 import { LazyOutlinerWorkspacePanel } from '../panels/LazyPanels';
 import { loadLazyPanels } from '../panels/panelsLoader';
 import type { AppRuntime } from '../runtime';

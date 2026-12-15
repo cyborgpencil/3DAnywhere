@@ -28,7 +28,7 @@ import type { AppRuntime } from '../runtime';
 import { LazyMotionChrome } from './LazyMotionChrome';
 import type { MotionJointDraft, MotionPartOption, MotionToolId } from './motionModeFeature';
 import { loadMotionModeFeature, type MotionModeFeatureModule } from './motionModeLoader';
-import { computePartBounds, computePartCenters, type PartBounds } from './motionPartCenters';
+import type { PartBounds } from './motionPartCenters';
 import { useBoxMotionPreview, type BoxPreviewState } from './useBoxMotionPreview';
 import { useMotionDisplay } from './useMotionDisplay';
 
@@ -323,16 +323,19 @@ function useMotionPartGeometry(
   solids: readonly WorldSolidMesh[],
   active: boolean,
   activeTool: MotionToolId | null,
+  feature: MotionModeFeatureModule | null,
 ) {
   const bounds = useMemo(
-    () => (active && activeTool === 'joint' ? computePartBounds(doc, solids) : {}),
-    [active, activeTool, doc, solids],
+    () =>
+      active && feature && activeTool === 'joint' ? feature.computePartBounds(doc, solids) : {},
+    [active, activeTool, doc, feature, solids],
   );
   const centers = useMemo(() => {
+    if (!active || !feature) return {};
     const out: Record<NodeId, Vec3> = {};
     for (const [id, b] of Object.entries(bounds)) out[id] = b.center;
-    return Object.keys(out).length > 0 ? out : computePartCenters(doc, solids);
-  }, [bounds, doc, solids]);
+    return Object.keys(out).length > 0 ? out : feature.computePartCenters(doc, solids);
+  }, [active, bounds, doc, feature, solids]);
   return { bounds, centers };
 }
 
@@ -408,7 +411,7 @@ export function useMotionModeSession(deps: MotionModeSessionDeps) {
   const timeSecOf = useCallback(() => timeCursor.getState().timeSec, [timeCursor]);
   const edits = useMotionEdits(deps, timeSecOf, s.clearOverrides);
   const parts = useMemo(() => (feature ? feature.listMotionParts(doc) : []), [doc, feature]);
-  const { bounds, centers } = useMotionPartGeometry(doc, solids, s.active, s.activeTool);
+  const { bounds, centers } = useMotionPartGeometry(doc, solids, s.active, s.activeTool, feature);
   const h = useMotionToolHandlers(deps, s, feature, ensureLoaded, timeCursor, {
     parts,
     centers,

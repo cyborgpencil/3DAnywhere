@@ -109,6 +109,9 @@ export {
   PROJECT_ARCHIVE_FORMAT,
   migrateDocument,
   needsMigration,
+} from './project/migrations';
+
+export {
   packProjectArchive,
   unpackProjectArchive,
   type PackProjectArchiveInput,

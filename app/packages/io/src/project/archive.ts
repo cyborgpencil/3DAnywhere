@@ -16,7 +16,12 @@ import {
   assertSafeZipPath,
   assertUnzippedBudget,
 } from '../safety/caps';
-import { migrateDocument } from './migrations';
+import {
+  DEFAULT_APP_VERSION,
+  PROJECT_ARCHIVE_FORMAT,
+  migrateDocument,
+  needsMigration,
+} from './migrations';
 import { validateCamProjectData } from './validateCam';
 import { validateMotionProjectData } from './validateMotion';
 import { validateDocumentFeatures } from './validateFeatures';
@@ -24,10 +29,7 @@ import { validateMaterialsData } from './validateMaterials';
 import { validateParametricObjects } from './validateParametric';
 import { validateSolidExtraFeature } from './validateSolidExtra';
 
-export { migrateDocument, needsMigration } from './migrations';
-
-export const PROJECT_ARCHIVE_FORMAT = '3da';
-export const DEFAULT_APP_VERSION = '0.0.0';
+export { DEFAULT_APP_VERSION, PROJECT_ARCHIVE_FORMAT, migrateDocument, needsMigration };
 
 export type ProjectArchive = {
   readonly format: typeof PROJECT_ARCHIVE_FORMAT;

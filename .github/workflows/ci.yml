@@ -110,6 +110,15 @@ jobs:
         if: needs.changes.outputs.app_changed == 'true'
       - run: npm run build
         if: needs.changes.outputs.app_changed == 'true'
+      - run: npm run bundle:report
+        if: needs.changes.outputs.app_changed == 'true'
+      - uses: actions/upload-artifact@v4
+        if: always() && needs.changes.outputs.app_changed == 'true'
+        with:
+          name: bundle-treemap
+          path: app/dist-report
+          if-no-files-found: ignore
+          retention-days: 14
       - id: pw-cache
         uses: actions/cache@v4
         if: needs.changes.outputs.app_changed == 'true'

@@ -198,3 +198,37 @@ export function createCamSimGpuWorker(): ComputeWorkerLike {
     { type: 'module' },
   ) as unknown as ComputeWorkerLike;
 }
+
+export {
+  buildMultiOpGcodeForDoc,
+  default25dDraft,
+  defaultDrillingDraft,
+  defaultRoughingDraft,
+  resolveFinishingDraft,
+  run25dJob,
+  runCamWorkerJob,
+  runDrillingJob,
+  runFinishingJob,
+  runRoughingJob,
+  toIndexedMeshes,
+  toWorkerMeshes,
+} from './camJobRunners';
+export {
+  canAttemptCamSimGpuWorker,
+  runCam3dReliefOrZLevelJob,
+  runStockSimJob,
+  shouldUseCam3dReliefEngine,
+} from './camV2Runners';
+export {
+  default4AxisDraft,
+  recordProbeMacroInDoc,
+  run4AxisJob,
+  runCylinderSimJob,
+} from './camV3JobRunners';
+export {
+  defaultLaserDraft,
+  executeLaserGenerate,
+  runLaserGenJob,
+  runLaserSimJob,
+} from './camLaserJobRunners';
+export { buildCamMachineVisual, buildCamRailActions, downloadNcText } from './camVisualHelpers';

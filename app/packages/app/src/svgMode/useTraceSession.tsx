@@ -14,11 +14,7 @@ import type { ViewportRect } from '@3da/ui';
 import type { ShowToast } from '../files/projectFileActions';
 import { getImageEntry } from '../images/imageRegistry';
 import type { AppRuntime } from '../runtime';
-import {
-  computeTraceImagePlacement,
-  extractImagePixels,
-  type ExtractedRaster,
-} from './extractImagePixels';
+import type { ExtractedRaster } from './extractImagePixels';
 import { LazyTraceChrome } from './LazyTraceChrome';
 import type {
   TraceBoundarySource,
@@ -28,12 +24,24 @@ import type {
   TraceResult,
 } from './svgModeFeature';
 import { getLoadedSvgModeFeature, loadSvgModeFeature } from './svgModeLoader';
-import {
-  INITIAL_TRACE_PARAMS,
-  TRACE_IMAGE_JOB_KIND,
-  ensureTraceWorkerRegistered,
-  handleTraceCanvasTap,
-} from './traceSessionHelpers';
+
+const TRACE_IMAGE_JOB_KIND = 'svg-mode.trace-image';
+
+const INITIAL_TRACE_PARAMS: TraceParams = {
+  preset: 'logo',
+  mode: 'outline',
+  thresholdPct: 55,
+  blurPx: 0,
+  ignoreSpecksPx: 6,
+  smoothingPct: 70,
+  cornerAngleDeg: 60,
+  simplifyMm: 0.05,
+  fitTo: 'free-curves',
+  invert: false,
+  autoStraighten: false,
+  skipText: false,
+  putOn: 'same',
+};
 
 async function runTraceWorkerJob(
   deps: {
@@ -52,17 +60,17 @@ async function runTraceWorkerJob(
   setResult: (r: TraceResult | null) => void,
 ): Promise<void> {
   const { runtime, doc, imageNode, entry, cacheKey, rasterCacheRef } = deps;
+  const mod = await loadSvgModeFeature();
+  if (!isAlive()) return;
   let raster = rasterCacheRef.current.get(cacheKey);
   if (!raster) {
-    const extracted = await extractImagePixels(entry);
+    const extracted = await mod.extractImagePixels(entry);
     if (!extracted || !isAlive()) return;
     raster = extracted;
     rasterCacheRef.current.set(cacheKey, raster);
   }
-  const mod = await loadSvgModeFeature();
-  if (!isAlive()) return;
-  ensureTraceWorkerRegistered(runtime);
-  const placement = computeTraceImagePlacement(doc, imageNode, raster.width, raster.height);
+  mod.ensureTraceWorkerRegistered(runtime);
+  const placement = mod.computeTraceImagePlacement(doc, imageNode, raster.width, raster.height);
   const handle = mod.createTraceImageJobRunner(runtime.compute).run({
     rgba: new Uint8ClampedArray(raster.rgba),
     width: raster.width,
@@ -321,7 +329,14 @@ function useTraceActions(deps: {
         return false;
       }
       if (event.kind !== 'tap') return false;
-      return handleTraceCanvasTap(runtime, camera, state, runtime.projectToSketch(event.position));
+      const mod = getLoadedSvgModeFeature();
+      if (!mod) return false;
+      return mod.handleTraceCanvasTap(
+        runtime,
+        camera,
+        state,
+        runtime.projectToSketch(event.position),
+      );
     },
     [camera, runtime, state],
   );

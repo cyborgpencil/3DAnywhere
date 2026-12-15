@@ -11,9 +11,11 @@ import type {
   SolverWorkerLike,
 } from './types';
 
-function isManagedSolver(
-  solver: SketchSolver | ManagedSketchSolver,
-): solver is ManagedSketchSolver {
+type EnsureLoadedSolver = ManagedSketchSolver & {
+  readonly ensureLoaded?: (() => Promise<void>) | undefined;
+};
+
+function isManagedSolver(solver: SketchSolver | ManagedSketchSolver): solver is EnsureLoadedSolver {
   return (
     'ready' in solver && typeof (solver as Partial<ManagedSketchSolver>).ready?.then === 'function'
   );
@@ -25,6 +27,9 @@ export function createMainThreadAsyncSketchSolver(
   backend: SketchSolverBackend = 'main-thread',
 ): AsyncSketchSolver {
   const state = { disposed: false };
+  if (isManagedSolver(syncSolver)) {
+    void syncSolver.ensureLoaded?.();
+  }
   const ready = isManagedSolver(syncSolver) ? syncSolver.ready : Promise.resolve();
   return {
     ready,

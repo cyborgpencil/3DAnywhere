@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { type BodyNode, type CameraState, type NodeId, type ProjectDocument } from '@3da/core';
-import { mergeVerticesByDistance } from '@3da/mesh';
 import type { ModelSelectionRef } from '@3da/render';
 import type { LeftRailPartAction, ModelSelectMode, SelectionBarMode } from '@3da/ui';
 import type { ImportedBodyRecord } from '../files/importRegistry';
@@ -17,16 +16,8 @@ import type {
   MeshToolId,
 } from './meshModeFeature';
 import type { MeshModeFeatureModule } from './meshModeLoader';
-import { selectAllMeshElements } from './meshSelectionHelpers';
-import {
-  applyMeshAddPrimitive,
-  applyMeshExtrudeCommit,
-  applyMeshMergeCommit,
-  applyMeshSubdivideCommit,
-  type computeMeshExtrudePreview,
-  estimateSubdivideTriangles,
-} from './meshSessionHandlers';
-import { convertBodyCandidateToMesh, type getBodyMeshPolygon } from './meshSessionHelpers';
+import type { computeMeshExtrudePreview } from './meshSessionHandlers';
+import type { getBodyMeshPolygon } from './meshSessionHelpers';
 
 export type MeshModeSessionDeps = {
   readonly runtime: AppRuntime;
@@ -105,6 +96,7 @@ function isEditableInputTarget(target: EventTarget | null): boolean {
 
 export function useMeshKeyboardShortcuts(args: {
   readonly active: boolean;
+  readonly feature: MeshModeFeatureModule | null;
   readonly activeTool: MeshToolId | null;
   readonly activeBody: BodyNode | null;
   readonly activeMesh: ReturnType<typeof getBodyMeshPolygon>;
@@ -161,8 +153,10 @@ export function useMeshKeyboardShortcuts(args: {
         e.stopPropagation();
         const bodyId = args.activeBody.id;
         const mesh = args.activeMesh;
+        const feature = args.feature;
+        if (!feature) return;
         args.modelUi.setSelectedSolids(() =>
-          selectAllMeshElements(mesh, bodyId, args.modelUi.selectMode),
+          feature.selectAllMeshElements(mesh, bodyId, args.modelUi.selectMode),
         );
       }
     };
@@ -190,8 +184,8 @@ function buildPrimaryChromeHandlers(
       s.setActiveTool('add');
     },
     onConvertCandidate: () => {
-      if (!d.convertCandidate) return;
-      const id = convertBodyCandidateToMesh(
+      if (!d.convertCandidate || !s.feature) return;
+      const id = s.feature.convertBodyCandidateToMesh(
         runtime,
         d.convertCandidate.id,
         modelUi.builtMeshes ?? [],
@@ -202,7 +196,7 @@ function buildPrimaryChromeHandlers(
     },
     onChangeAddParams: s.setAddParams,
     onApplyAdd: () => {
-      applyMeshAddPrimitive(
+      s.feature?.applyMeshAddPrimitive(
         runtime,
         doc,
         s.addParams,
@@ -216,7 +210,7 @@ function buildPrimaryChromeHandlers(
     onChangeExtrudeDirection: s.setExtrudeDirection,
     onChangeExtrudeFaceMode: s.setExtrudeFaceMode,
     onApplyExtrude: () => {
-      applyMeshExtrudeCommit({
+      s.feature?.applyMeshExtrudeCommit({
         runtime,
         activeBody: d.activeBody,
         activeMesh: d.activeMesh,
@@ -245,7 +239,7 @@ function buildSecondaryChromeHandlers(
     onChangeSubdivideCuts: s.setSubdivideCuts,
     onChangeSubdivideSmoothPct: s.setSubdivideSmoothPct,
     onApplySubdivide: () => {
-      applyMeshSubdivideCommit({
+      s.feature?.applyMeshSubdivideCommit({
         runtime,
         activeBody: d.activeBody,
         activeMesh: d.activeMesh,
@@ -260,7 +254,7 @@ function buildSecondaryChromeHandlers(
     onChangeMergeMode: s.setMergeMode,
     onChangeMergeThresholdMm: s.setMergeThresholdMm,
     onApplyMerge: () => {
-      applyMeshMergeCommit({
+      s.feature?.applyMeshMergeCommit({
         runtime,
         activeBody: d.activeBody,
         activeMesh: d.activeMesh,
@@ -360,10 +354,16 @@ export function useMeshChromeRenderer(
   effectiveToolId: string,
 ): () => ReactNode {
   const mergePreviewRemoved = useMemo(() => {
-    if (!s.active || s.activeTool !== 'merge' || !d.activeMesh || s.mergeMode !== 'distance') {
+    if (
+      !s.active ||
+      !s.feature ||
+      s.activeTool !== 'merge' ||
+      !d.activeMesh ||
+      s.mergeMode !== 'distance'
+    ) {
       return 0;
     }
-    return mergeVerticesByDistance(
+    return s.feature.mergeVerticesByDistance(
       d.activeMesh,
       s.mergeThresholdMm,
       d.selectedIds.vertices.length >= 2 ? d.selectedIds.vertices : undefined,
@@ -373,12 +373,16 @@ export function useMeshChromeRenderer(
     d.selectedIds.vertices,
     s.active,
     s.activeTool,
+    s.feature,
     s.mergeMode,
     s.mergeThresholdMm,
   ]);
   const subdivideProjectedTris = useMemo(
-    () => estimateSubdivideTriangles(d.activeMesh, d.selectedIds.faces, s.subdivideCuts),
-    [d.activeMesh, d.selectedIds.faces, s.subdivideCuts],
+    () =>
+      s.feature
+        ? s.feature.estimateSubdivideTriangles(d.activeMesh, d.selectedIds.faces, s.subdivideCuts)
+        : 0,
+    [d.activeMesh, d.selectedIds.faces, s.feature, s.subdivideCuts],
   );
   return useCallback(
     (): ReactNode =>

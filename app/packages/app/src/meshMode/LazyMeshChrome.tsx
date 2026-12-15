@@ -10,7 +10,10 @@ import type {
   MeshToolId,
 } from './meshModeFeature';
 import { loadMeshModeFeature } from './meshModeLoader';
-import { MeshExtrudeHandleOverlay } from './MeshExtrudeHandleOverlay';
+
+const LazyMeshExtrudeHandleOverlay = lazy(() =>
+  loadMeshModeFeature().then((mod) => ({ default: mod.MeshExtrudeHandleOverlay })),
+);
 
 const LazyEmptyCard = lazy(() =>
   loadMeshModeFeature().then((mod) => ({ default: mod.MeshEmptyCard })),
@@ -169,7 +172,7 @@ function renderActiveMeshTool(props: LazyMeshChromeProps): ReactElement | null {
     return (
       <>
         {props.activeMesh && props.selectedFaceIndices.length > 0 ? (
-          <MeshExtrudeHandleOverlay
+          <LazyMeshExtrudeHandleOverlay
             mesh={props.activeMesh}
             faceIndices={props.selectedFaceIndices}
             distanceMm={props.extrudeDistanceMm}

@@ -26,23 +26,8 @@ import type {
   RoughingDraft,
   StockSimulationResult,
 } from './camFeature';
-import {
-  buildMultiOpGcodeForDoc,
-  default25dDraft,
-  defaultDrillingDraft,
-  defaultRoughingDraft,
-  resolveFinishingDraft,
-  run25dJob,
-  runDrillingJob,
-  runFinishingJob,
-  runRoughingJob,
-} from './camJobRunners';
-import { runCam3dReliefOrZLevelJob, shouldUseCam3dReliefEngine } from './camV2Runners';
-import { default4AxisDraft } from './camV3Runners';
 import { loadCamFeature, type CamFeatureModule } from './camLoader';
-import type { CamPanelKind } from './CamPanelsChrome';
-export { buildCamRailActions } from './camVisualHelpers';
-import { downloadNcText } from './camVisualHelpers';
+import type { CamPanelKind } from './camPanelTypes';
 
 export type CamOpsDeps = {
   readonly runtime: AppRuntime;
@@ -88,7 +73,7 @@ function rebuildNcAsync(
   setupOverride?: CamStockSetup | null,
 ): void {
   void ensureLoaded().then((mod) => {
-    const nc = buildMultiOpGcodeForDoc({
+    const nc = mod.buildMultiOpGcodeForDoc({
       mod,
       runtime: deps.runtime,
       meshes: deps.meshes,
@@ -140,9 +125,14 @@ export function useCamOpManagementHandlers(
       return;
     }
     const base = (deps.doc.name || 'part').replace(/[^a-z0-9_-]+/gi, '_').toLowerCase();
-    downloadNcText(`${base}-cam.nc`, deps.ncText);
-    showToast(`Exported ${base}-cam.nc`);
-  }, [deps.doc.name, deps.ncText, openPanel, showToast]);
+    const ncText = deps.ncText;
+    const finish = (mod: CamFeatureModule) => {
+      mod.downloadNcText(`${base}-cam.nc`, ncText);
+      showToast(`Exported ${base}-cam.nc`);
+    };
+    if (deps.feature) finish(deps.feature);
+    else void ensureLoaded().then(finish);
+  }, [deps.doc.name, deps.feature, deps.ncText, ensureLoaded, openPanel, showToast]);
 
   return { onToggleOpSuppressed, onDeleteOp, onChangePostDialect, onExportNc };
 }
@@ -160,11 +150,11 @@ export function useCamSaveHandlers(deps: CamOpsDeps) {
       const mod = await ensureLoaded();
       const data = mod.resolveCamProject(runtime.store.getDocument());
       deps.setSetupDraft((cur) => cur ?? data.setup);
-      deps.setFinishingDraft((cur) => resolveFinishingDraft(mod, data, cur));
-      deps.setRoughingDraft((cur) => cur ?? defaultRoughingDraft(mod));
-      deps.setDrillingDraft((cur) => cur ?? defaultDrillingDraft(mod));
-      deps.setDraft25d((cur) => cur ?? default25dDraft(mod));
-      deps.setDraft4Axis((cur) => cur ?? default4AxisDraft(mod, data.setup));
+      deps.setFinishingDraft((cur) => mod.resolveFinishingDraft(mod, data, cur));
+      deps.setRoughingDraft((cur) => cur ?? mod.defaultRoughingDraft(mod));
+      deps.setDrillingDraft((cur) => cur ?? mod.defaultDrillingDraft(mod));
+      deps.setDraft25d((cur) => cur ?? mod.default25dDraft(mod));
+      deps.setDraft4Axis((cur) => cur ?? mod.default4AxisDraft(mod, data.setup));
       deps.setPanel(kind);
     },
     [deps, ensureLoaded, runtime.store],
@@ -272,12 +262,16 @@ function dispatchRecalcOp(
     deps.setDraft25d((cur) => (cur ? { ...cur, kind: opKind, toolId: op.toolId } : cur));
     void runJob(
       (mod) =>
-        run25dJob({
+        mod.run25dJob({
           mod,
           runtime: deps.runtime,
           meshes: deps.meshes,
           setupDraft: deps.setupDraft,
-          draft25d: { ...(deps.draft25d ?? default25dDraft(mod)), kind: opKind, toolId: op.toolId },
+          draft25d: {
+            ...(deps.draft25d ?? mod.default25dDraft(mod)),
+            kind: opKind,
+            toolId: op.toolId,
+          },
           opResults: deps.opResults,
           onProgress: deps.setProgressText,
         }),
@@ -296,12 +290,12 @@ function useCam25dAction(deps: CamOpsDeps, runJob: RunJobFn) {
     () =>
       runJob(
         (mod) =>
-          run25dJob({
+          mod.run25dJob({
             mod,
             runtime: deps.runtime,
             meshes: deps.meshes,
             setupDraft: deps.setupDraft,
-            draft25d: deps.draft25d ?? default25dDraft(mod),
+            draft25d: deps.draft25d ?? mod.default25dDraft(mod),
             opResults: deps.opResults,
             onProgress: deps.setProgressText,
           }),
@@ -328,7 +322,7 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
     () =>
       runJob(
         async (mod) => {
-          const out = await runFinishingJob({
+          const out = await mod.runFinishingJob({
             mod,
             runtime,
             doc: deps.doc,
@@ -348,10 +342,10 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
     () =>
       runJob(
         async (mod) => {
-          const draft = deps.roughingDraft ?? defaultRoughingDraft(mod);
-          const runner = shouldUseCam3dReliefEngine(draft)
-            ? runCam3dReliefOrZLevelJob
-            : runRoughingJob;
+          const draft = deps.roughingDraft ?? mod.defaultRoughingDraft(mod);
+          const runner = mod.shouldUseCam3dReliefEngine(draft)
+            ? mod.runCam3dReliefOrZLevelJob
+            : mod.runRoughingJob;
           const out = await runner({
             mod,
             runtime,
@@ -372,13 +366,13 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
     () =>
       runJob(
         async (mod) => {
-          const out = await runDrillingJob({
+          const out = await mod.runDrillingJob({
             mod,
             runtime,
             doc: deps.doc,
             meshes: deps.meshes,
             setupDraft,
-            drillingDraft: deps.drillingDraft ?? defaultDrillingDraft(mod),
+            drillingDraft: deps.drillingDraft ?? mod.defaultDrillingDraft(mod),
           });
           if (out) deps.setDrillResult(out.computed);
           return out ? { opId: 'op-drilling-1', ...out } : null;

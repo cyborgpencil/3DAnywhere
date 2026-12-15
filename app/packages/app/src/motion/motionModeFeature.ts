@@ -1,3 +1,4 @@
+export { computePartBounds, computePartCenters, type PartBounds } from './motionPartCenters';
 export {
   BoxAnimatePreviewBar,
   MotionJointPanel,

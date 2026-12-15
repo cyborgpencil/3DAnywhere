@@ -3,7 +3,6 @@ import { getScanNodes, isFeatureEnabled, type ScanUnit } from '@3da/core';
 import type { WorldScanCloud } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
 import { LazyScanChrome } from './LazyScanChrome';
-import { exportScanAsMeshFile } from './scanExport';
 import type { ScanToolId } from './scanModeFeature';
 import { loadScanModeFeature, type ScanModeFeatureModule } from './scanModeLoader';
 import { getScanRecordForNode, setScanPreviewOverlay } from './scanRegistry';
@@ -159,7 +158,10 @@ function useScanReconAndExportHandlers(
     const rec = getScanRecordForNode(s.activeScan);
     if (!rec) return;
     try {
-      const mod = await ensureLoaded();
+      const [mod, { exportScanAsMeshFile }] = await Promise.all([
+        ensureLoaded(),
+        import('./scanExport'),
+      ]);
       const exported = await exportScanAsMeshFile(rec.cloud, s.activeScan.name, 'stl');
       if (!rec.cloud.mesh) {
         const nextCloud = mod.buildPointCloudData(

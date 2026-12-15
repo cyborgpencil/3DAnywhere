@@ -7,11 +7,12 @@ import {
 } from '@3da/core';
 import {
   createAsyncSketchSolver,
-  createManagedPlanegcsSolver,
+  createLazyManagedPlanegcsSolver,
   createToolSolverFacade,
   isSketchSolveSupersededError,
   toSolveFn,
   type AsyncSketchSolver,
+  type LazyManagedSketchSolver,
   type ManagedSketchSolver,
   type SketchSolveResult,
   type SketchSolverBackend,
@@ -95,12 +96,20 @@ function evaluateActiveSketch(
   return solveResultToRuntimeState(solver.solve(sketch), backend);
 }
 
+function triggerLazyLoad(solver: ManagedSketchSolver | LazyManagedSketchSolver): void {
+  if ('ensureLoaded' in solver) {
+    void solver.ensureLoaded();
+  }
+}
+
 /** Wires the real planegcs ManagedSketchSolver and async adapter to the document store. */
 export function createRuntimeSolverBridge(
   store: DocumentStore,
   solverOverride?: ManagedSketchSolver,
 ): RuntimeSolverBridge {
-  const solver = solverOverride ?? createManagedPlanegcsSolver();
+  const solver: ManagedSketchSolver | LazyManagedSketchSolver =
+    solverOverride ??
+    createLazyManagedPlanegcsSolver({ deferLoad: isFeatureEnabled('solverWorker') });
   const asyncSolver = createAsyncSketchSolver({ syncSolver: solver });
   let state: RuntimeSolverState = evaluateActiveSketch(store, solver, asyncSolver.getBackend());
   const listeners = new Set<() => void>();
@@ -130,6 +139,7 @@ export function createRuntimeSolverBridge(
       publish({ ready: true, backend, status: 'idle', dof: 0, conflictsCount: 0, error: null });
       return;
     }
+    triggerLazyLoad(solver);
     void asyncSolver
       .solveAsync(sketch, { lane: 'commit' })
       .then((res) => {
@@ -142,6 +152,9 @@ export function createRuntimeSolverBridge(
 
   solver.subscribeReady(recompute);
   void asyncSolver.ready.then(() => {
+    if (asyncSolver.getBackend() !== 'worker') {
+      triggerLazyLoad(solver);
+    }
     recompute();
   });
   store.subscribe(recompute);

@@ -16,7 +16,7 @@ import {
   type OutlinerSolidRef,
 } from '../../../features/3d-view/src/outliner';
 import { ensureImagesFolderCommand } from '@3da/core';
-import { SYNTHETIC_IMAGES_FOLDER_ID } from '../images/projectImagesFeature';
+import { SYNTHETIC_IMAGES_FOLDER_ID } from '../images/imageConstants';
 import type { AppRuntime } from '../runtime';
 
 function toggleParametricGroupVisibility(

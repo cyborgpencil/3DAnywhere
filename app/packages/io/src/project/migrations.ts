@@ -1,6 +1,9 @@
 import { CURRENT_SCHEMA_VERSION, type ProjectDocument } from '@3da/core';
 import { ImportSafetyError } from '../safety/caps';
 
+export const PROJECT_ARCHIVE_FORMAT = '3da';
+export const DEFAULT_APP_VERSION = '0.0.0';
+
 type Migration = (document: ProjectDocument) => ProjectDocument;
 
 /**

@@ -20,25 +20,16 @@ import type {
   StockSimulationResult,
 } from './camFeature';
 import type { CamFeatureModule } from './camLoader';
-import { CamPanelsChrome, type CamPanelKind } from './CamPanelsChrome';
+import { LazyCamChrome } from './LazyCamChrome';
+import type { CamPanelKind } from './camPanelTypes';
 import {
-  default25dDraft,
-  defaultDrillingDraft,
-  defaultRoughingDraft,
-  resolveFinishingDraft,
-  toIndexedMeshes,
-} from './camJobRunners';
-import {
-  buildCamRailActions,
   useCamDrafts,
   useCamOpManagementHandlers,
   useCamRunHandlers,
   useCamSaveHandlers,
 } from './camSessionHelpers';
-import { runStockSimJob } from './camV2Runners';
-import { default4AxisDraft, useCamV3Handlers } from './camV3Runners';
-import { defaultLaserDraft, pickLaserChromeHandlers, useCamLaserHandlers } from './camLaserRunners';
-import { buildCamMachineVisual } from './camVisualHelpers';
+import { useCamV3Handlers } from './camV3Runners';
+import { pickLaserChromeHandlers, useCamLaserHandlers } from './camLaserRunners';
 import { useCamFlowlineState } from './useCamFlowlineState';
 
 export type CamSessionDeps = {
@@ -71,7 +62,7 @@ function useCamSimState(deps: {
       const mod = await deps.ensureLoaded();
       deps.setBusy(true);
       try {
-        const res = await runStockSimJob({
+        const res = await mod.runStockSimJob({
           mod,
           runtime: deps.runtime,
           meshes: deps.meshes,
@@ -146,6 +137,7 @@ function useCamState(deps: CamSessionDeps) {
   const v3 = useCamV3Handlers(opsDeps, saves.ensureLoaded);
   const laser = useCamLaserHandlers({
     runtime: deps.runtime,
+    feature: d.feature,
     meshes: deps.meshes,
     ensureLoaded: saves.ensureLoaded,
     setBusy: d.setBusy,
@@ -194,7 +186,8 @@ function renderCamChrome(
   s: ReturnType<typeof useCamState>,
   stockPreview: CamStockBox | null,
 ): ReactNode {
-  return <CamPanelsChrome {...buildCamChromeProps(s, stockPreview)} />;
+  if (!s.active || s.panel === 'none') return null;
+  return <LazyCamChrome {...buildCamChromeProps(s, stockPreview)} />;
 }
 
 function buildCamChromeHandlers(s: ReturnType<typeof useCamState>) {
@@ -280,7 +273,7 @@ function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: Ca
     s.feature && s.setupDraft ? s.feature.computeCamGeometryHash(s.doc, s.setupDraft) : '';
   const meshIntake =
     camV2Enabled && s.feature && s.panel === 'roughing'
-      ? s.feature.analyzeCamMeshIntake(toIndexedMeshes(s.meshes))
+      ? s.feature.analyzeCamMeshIntake(s.feature.toIndexedMeshes(s.meshes))
       : null;
   return {
     active: s.active,
@@ -367,12 +360,12 @@ function useCamLifecycle(runtime: AppRuntime, s: ReturnType<typeof useCamState>)
     const mod = await ensureLoaded();
     const camData = mod.resolveCamProject(runtime.store.getDocument());
     setSetupDraft(camData.setup);
-    setFinishingDraft((cur) => resolveFinishingDraft(mod, camData, cur));
-    setRoughingDraft((cur) => cur ?? defaultRoughingDraft(mod));
-    setDrillingDraft((cur) => cur ?? defaultDrillingDraft(mod));
-    setDraft25d((cur) => cur ?? default25dDraft(mod));
-    setDraft4Axis((cur) => cur ?? default4AxisDraft(mod, camData.setup));
-    setLaserDraft((cur) => cur ?? defaultLaserDraft(camData.setup));
+    setFinishingDraft((cur) => mod.resolveFinishingDraft(mod, camData, cur));
+    setRoughingDraft((cur) => cur ?? mod.defaultRoughingDraft(mod));
+    setDrillingDraft((cur) => cur ?? mod.defaultDrillingDraft(mod));
+    setDraft25d((cur) => cur ?? mod.default25dDraft(mod));
+    setDraft4Axis((cur) => cur ?? mod.default4AxisDraft(mod, camData.setup));
+    setLaserDraft((cur) => cur ?? mod.defaultLaserDraft(camData.setup));
   }, [
     ensureLoaded,
     runtime.store,
@@ -421,7 +414,7 @@ export function useCamSession(deps: CamSessionDeps) {
     () =>
       active && feature && camProject
         ? feature.computeStockBox(
-            feature.computeBodiesBoundsMm(toIndexedMeshes(meshes)),
+            feature.computeBodiesBoundsMm(feature.toIndexedMeshes(meshes)),
             setupDraft ?? camProject.setup,
           )
         : null,
@@ -429,7 +422,7 @@ export function useCamSession(deps: CamSessionDeps) {
   );
   const overlay = useMemo<CamOverlaySpec | null>(
     () =>
-      active && stockPreview
+      active && feature && stockPreview
         ? {
             stock: stockPreview,
             segments: s.result?.segments ?? [],
@@ -447,26 +440,28 @@ export function useCamSession(deps: CamSessionDeps) {
                 : null,
             simBackend: panel === 'simulate' ? s.simResult?.simBackend : undefined,
             guideCurves: s.flowlineGuideCurves.length > 0 ? s.flowlineGuideCurves : undefined,
-            machine: buildCamMachineVisual(
+            machine: feature.buildCamMachineVisual(
               machineVisualArgs(stockPreview, panel, s, camProject?.tools ?? []),
             ),
           }
         : null,
-    [active, camProject?.tools, panel, s, stockPreview],
+    [active, camProject?.tools, feature, panel, s, stockPreview],
   );
   const railActions = useMemo(
     () =>
-      buildCamRailActions({
-        panel,
-        hasNc: s.ncText !== null,
-        hasToolpath: (s.result?.segments.length ?? 0) > 0,
-        hasOps: (camProject?.operations.length ?? 0) > 0,
-        onOpenPanel: (k) => {
-          void s.openPanel(k);
-        },
-        onPost: s.onExportNc,
-      }),
-    [camProject?.operations.length, panel, s],
+      feature
+        ? feature.buildCamRailActions({
+            panel,
+            hasNc: s.ncText !== null,
+            hasToolpath: (s.result?.segments.length ?? 0) > 0,
+            hasOps: (camProject?.operations.length ?? 0) > 0,
+            onOpenPanel: (k) => {
+              void s.openPanel(k);
+            },
+            onPost: s.onExportNc,
+          })
+        : [],
+    [camProject?.operations.length, feature, panel, s],
   );
   return {
     active,

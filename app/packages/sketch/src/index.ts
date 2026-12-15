@@ -55,6 +55,12 @@ export {
 } from './solver/planegcsSolver';
 
 export {
+  createLazyManagedPlanegcsSolver,
+  type LazyManagedSketchSolver,
+  type LazyPlanegcsSolverOptions,
+} from './solver/lazyPlanegcsSolver';
+
+export {
   applySolveResultToSketch,
   buildApplySolveCommands,
   measureDimensionValue,

@@ -38,3 +38,4 @@ desktop.ini
 
 .vercel
 .env*
+app/dist-report/

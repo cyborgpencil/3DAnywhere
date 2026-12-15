@@ -7,7 +7,6 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import { isComputeJobCancelledError, type JobHandle } from '@3da/compute';
-import { meshDiagnostics } from '@3da/mesh';
 import type { ModelSelectionRef, ToolPreviewSpec } from '@3da/render';
 import type { ModelSelectMode, SelectionBarMode } from '@3da/ui';
 import { getImportedBodies, subscribeImportedBodies } from '../files/importRegistry';
@@ -34,21 +33,6 @@ import {
   type MeshModeFeatureModule,
 } from './meshModeLoader';
 import { getMeshRegistryRevision, getMeshStore, subscribeMeshes } from './meshRegistry';
-import { extractSelectedMeshIds } from './meshSelectionHelpers';
-import {
-  applyMeshDeleteAction,
-  buildMeshToolPreview,
-  computeMeshExtrudePreview,
-  handleMeshTapHits,
-  makeMeshViewportSolids,
-  switchMeshSelectMode,
-} from './meshSessionHandlers';
-import {
-  commitBooleanMeshResult,
-  ensureMeshBooleanWorkerRegistered,
-  findFirstConvertCandidate,
-  getBodyMeshPolygon,
-} from './meshSessionHelpers';
 import { parseMeshBodyId } from './meshToWorldSolid';
 
 export type { MeshModeSessionDeps } from './meshChromeHandlers';
@@ -138,10 +122,10 @@ function useBooleanWorkerRunner(runtime: AppRuntime, showToast: ShowToast) {
       readonly keepTool: boolean;
       readonly onDone: () => void;
     }) => {
-      const targetMesh = getBodyMeshPolygon(args.target);
-      const toolMesh = getBodyMeshPolygon(args.tool);
+      const targetMesh = args.mod.getBodyMeshPolygon(args.target);
+      const toolMesh = args.mod.getBodyMeshPolygon(args.tool);
       if (!targetMesh || !toolMesh) return;
-      ensureMeshBooleanWorkerRegistered(runtime, args.mod.MESH_BOOLEAN_JOB_KIND);
+      args.mod.ensureMeshBooleanWorkerRegistered(runtime, args.mod.MESH_BOOLEAN_JOB_KIND);
       setBusy(true);
       setError(null);
       setProgressPct(5);
@@ -163,7 +147,7 @@ function useBooleanWorkerRunner(runtime: AppRuntime, showToast: ShowToast) {
       jobRef.current = handle;
       try {
         const out = await handle.promise;
-        commitBooleanMeshResult({
+        args.mod.commitBooleanMeshResult({
           runtime,
           target: args.target,
           tool: args.tool,
@@ -208,6 +192,25 @@ function resolveActiveMeshBody(
   return meshBodies[meshBodies.length - 1] ?? null;
 }
 
+function computeExtrudePreviewState(
+  s: ReturnType<typeof useMeshUiState>,
+  activeMesh: ReturnType<NonNullable<MeshModeFeatureModule>['getBodyMeshPolygon']>,
+  faces: readonly number[],
+) {
+  if (!s.feature) {
+    return { mesh: null, beforeFaces: 0, afterFaces: 0, beforeVertices: 0, afterVertices: 0 };
+  }
+  return s.active && s.activeTool === 'extrude'
+    ? s.feature.computeMeshExtrudePreview(
+        activeMesh,
+        faces,
+        s.extrudeDistanceMm,
+        s.extrudeDirection,
+        s.extrudeFaceMode,
+      )
+    : s.feature.computeMeshExtrudePreview(activeMesh, [], 0, 'normal', 'region');
+}
+
 function useMeshDerivedState(
   doc: ProjectDocument,
   modelUi: ModelWorkspace,
@@ -220,48 +223,39 @@ function useMeshDerivedState(
     () => resolveActiveMeshBody(meshBodies, s.activeBodyId, modelUi.selectedSolids),
     [meshBodies, modelUi.selectedSolids, s.activeBodyId],
   );
-  const activeMesh = useMemo(() => getBodyMeshPolygon(activeBody, meshRev), [activeBody, meshRev]);
+  const activeMesh = useMemo(
+    () => (s.active && s.feature ? s.feature.getBodyMeshPolygon(activeBody, meshRev) : null),
+    [activeBody, meshRev, s.active, s.feature],
+  );
   const selectedIds = useMemo(
     () =>
-      activeBody
-        ? extractSelectedMeshIds(modelUi.selectedSolids, activeBody.id)
+      activeBody && s.feature
+        ? s.feature.extractSelectedMeshIds(modelUi.selectedSolids, activeBody.id)
         : { vertices: [], edges: [], faces: [] },
-    [activeBody, modelUi.selectedSolids],
+    [activeBody, modelUi.selectedSolids, s.feature],
   );
   const convertCandidate = useMemo(
     () =>
-      s.active && meshBodies.length === 0
-        ? findFirstConvertCandidate(doc, modelUi.builtMeshes ?? [], imported)
+      s.active && s.feature && meshBodies.length === 0
+        ? s.feature.findFirstConvertCandidate(doc, modelUi.builtMeshes ?? [], imported)
         : null,
-    [doc, imported, meshBodies.length, modelUi.builtMeshes, s.active],
+    [doc, imported, meshBodies.length, modelUi.builtMeshes, s.active, s.feature],
   );
   const booleanBodies = useMemo<readonly MeshBooleanBodyOption[]>(() => {
     const store = getMeshStore(meshRev);
+    const mod = s.active ? (s.feature ?? getLoadedMeshModeFeature()) : null;
     return meshBodies.map((b) => {
       const m = b.meshRef ? store.get(b.meshRef) : undefined;
-      return { id: b.id, name: b.name, watertight: m ? meshDiagnostics(m).watertight : false };
+      return {
+        id: b.id,
+        name: b.name,
+        watertight: m && mod ? mod.meshDiagnostics(m).watertight : false,
+      };
     });
-  }, [meshBodies, meshRev]);
+  }, [meshBodies, meshRev, s.active, s.feature]);
   const extrudePreview = useMemo(
-    () =>
-      s.active && s.activeTool === 'extrude'
-        ? computeMeshExtrudePreview(
-            activeMesh,
-            selectedIds.faces,
-            s.extrudeDistanceMm,
-            s.extrudeDirection,
-            s.extrudeFaceMode,
-          )
-        : computeMeshExtrudePreview(activeMesh, [], 0, 'normal', 'region'),
-    [
-      activeMesh,
-      s.active,
-      s.activeTool,
-      s.extrudeDirection,
-      s.extrudeDistanceMm,
-      s.extrudeFaceMode,
-      selectedIds.faces,
-    ],
+    () => computeExtrudePreviewState(s, activeMesh, selectedIds.faces),
+    [activeMesh, s, selectedIds.faces],
   );
   return {
     imported,
@@ -313,7 +307,7 @@ function useMeshDeleteAndModeCallbacks(
 ) {
   const { runtime, modelUi, showToast } = deps;
   const deleteSelected = useCallback(() => {
-    applyMeshDeleteAction({
+    s.feature?.applyMeshDeleteAction({
       runtime,
       selectMode: modelUi.selectMode,
       activeBody: d.activeBody,
@@ -329,19 +323,20 @@ function useMeshDeleteAndModeCallbacks(
     modelUi.selectedSolids,
     modelUi.setSelectedSolids,
     runtime,
+    s.feature,
     showToast,
   ]);
   const onSelectModeConvert = useCallback(
     (nextMode: SelectionBarMode) => {
       if (nextMode !== 'body') s.lastSubModeRef.current = nextMode;
-      switchMeshSelectMode({
+      s.feature?.switchMeshSelectMode({
         nextMode,
         activeBody: d.activeBody,
         activeMesh: d.activeMesh,
         modelUi,
       });
     },
-    [d.activeBody, d.activeMesh, modelUi, s.lastSubModeRef],
+    [d.activeBody, d.activeMesh, modelUi, s.feature, s.lastSubModeRef],
   );
   return { deleteSelected, onSelectModeConvert };
 }
@@ -358,6 +353,7 @@ function useMeshLifecycleAndSelection(
   const { deleteSelected, onSelectModeConvert } = useMeshDeleteAndModeCallbacks(deps, s, d);
   const wireProps = {
     active: s.active,
+    feature: s.feature,
     activeTool: s.activeTool,
     activeBody: d.activeBody,
     activeMesh: d.activeMesh,
@@ -384,9 +380,10 @@ function useMeshLifecycleAndSelection(
   useMeshKeyboardShortcuts(wireProps);
   const { setSelectedSolids } = modelUi;
   const { activeBody, activeMesh } = d;
+  const { feature } = s;
   const onSelectHits = useCallback(
     (hits: readonly ModelSelectionRef[], mode: ModelSelectMode, fromBox?: boolean) => {
-      handleMeshTapHits({
+      feature?.handleMeshTapHits({
         hits,
         mode,
         fromBox,
@@ -396,7 +393,7 @@ function useMeshLifecycleAndSelection(
         setSelectedSolids,
       });
     },
-    [activeBody, activeMesh, setSelectedSolids],
+    [activeBody, activeMesh, feature, setSelectedSolids],
   );
   return { exit, enter, deleteSelected, onSelectModeConvert, onSelectHits };
 }
@@ -419,17 +416,19 @@ export function useMeshModeSession(deps: MeshModeSessionDeps) {
     '';
   const toolPreview: ToolPreviewSpec | null = useMemo(
     () =>
-      buildMeshToolPreview({
-        active: s.active,
-        activeTool: s.activeTool,
-        addParams: s.addParams,
-        extrudePreviewMesh: d.extrudePreview.mesh,
-        activeMesh: d.activeMesh,
-        activeBodyId: d.activeBody?.id ?? null,
-        subdivideCuts: s.subdivideCuts,
-        subdivideSmoothPct: s.subdivideSmoothPct,
-        selectedFaces: d.selectedIds.faces,
-      }),
+      s.feature
+        ? s.feature.buildMeshToolPreview({
+            active: s.active,
+            activeTool: s.activeTool,
+            addParams: s.addParams,
+            extrudePreviewMesh: d.extrudePreview.mesh,
+            activeMesh: d.activeMesh,
+            activeBodyId: d.activeBody?.id ?? null,
+            subdivideCuts: s.subdivideCuts,
+            subdivideSmoothPct: s.subdivideSmoothPct,
+            selectedFaces: d.selectedIds.faces,
+          })
+        : null,
     [d.activeBody?.id, d.activeMesh, d.extrudePreview.mesh, d.selectedIds.faces, s],
   );
   const railActions = useMeshRailActions(s, d, deleteSelected, () => {
@@ -444,6 +443,11 @@ export function useMeshModeSession(deps: MeshModeSessionDeps) {
     effectiveTargetId,
     effectiveToolId,
   );
+  const viewportSolids = useCallback(
+    (solids: Parameters<NonNullable<MeshModeFeatureModule>['makeMeshViewportSolids']>[0]) =>
+      s.feature ? s.feature.makeMeshViewportSolids(solids) : solids,
+    [s.feature],
+  );
   return {
     active: s.active,
     activeTool: s.activeTool,
@@ -452,7 +456,7 @@ export function useMeshModeSession(deps: MeshModeSessionDeps) {
     railActions,
     enter,
     exit,
-    viewportSolids: makeMeshViewportSolids,
+    viewportSolids,
     onSelectModeConvert,
     onSelectHits,
     renderChrome,

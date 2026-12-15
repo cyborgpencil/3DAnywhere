@@ -20,3 +20,9 @@ export {
   type TraceWorkerInput,
 } from '../../../features/svg-mode/src/index';
 export { summarizeSketchRegions } from '../../../features/svg-outputs/src/index';
+export {
+  computeTraceImagePlacement,
+  extractImagePixels,
+  type ExtractedRaster,
+} from './extractImagePixels';
+export { ensureTraceWorkerRegistered, handleTraceCanvasTap } from './traceSessionHelpers';

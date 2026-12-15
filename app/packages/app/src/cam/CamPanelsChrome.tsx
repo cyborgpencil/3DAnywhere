@@ -28,21 +28,9 @@ import type {
   StockSimulationResult,
 } from './camFeature';
 import { getLoadedCamFeature, type CamFeatureModule } from './camLoader';
+import type { CamPanelKind } from './camPanelTypes';
 
-export type CamPanelKind =
-  | 'none'
-  | 'setup'
-  | 'tools'
-  | 'ops25d'
-  | 'roughing'
-  | 'finishing'
-  | 'drilling'
-  | 'rotary'
-  | 'laser'
-  | 'controller'
-  | 'simulate'
-  | 'ops'
-  | 'post';
+export type { CamPanelKind };
 
 export type CamPanelsChromeProps = {
   readonly active: boolean;

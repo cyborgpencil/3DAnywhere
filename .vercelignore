@@ -16,6 +16,7 @@ TEST-COVERAGE.md
 
 # Exclude local build outputs, test artifacts, and duplicate off-by-default WASM inside app/
 app/dist
+app/dist-report
 app/node_modules
 app/coverage
 app/frame-check-results
