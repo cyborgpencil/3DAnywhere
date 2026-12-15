@@ -593,4 +593,39 @@ describe('OutlinerPanel options & menu', () => {
     expect(onSelect).toHaveBeenNthCalledWith(2, 'body-1');
     expect(onSelect).toHaveBeenNthCalledWith(3, 'comp-1');
   });
+
+  it('keeps a docked Outliner open when clicking inside boolean-panel or rail-part-boolean', () => {
+    const onClose = vi.fn();
+    renderPanel(makeProps({ docked: true, onClose }));
+
+    const boolPanel = document.createElement('section');
+    boolPanel.setAttribute('data-testid', 'boolean-panel');
+    const boolButton = document.createElement('button');
+    boolPanel.appendChild(boolButton);
+
+    const railBoolBtn = document.createElement('button');
+    railBoolBtn.setAttribute('data-testid', 'rail-part-boolean');
+
+    const outsideOther = document.createElement('div');
+    document.body.appendChild(boolPanel);
+    document.body.appendChild(railBoolBtn);
+    document.body.appendChild(outsideOther);
+
+    try {
+      act(() => {
+        boolButton.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        railBoolBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      });
+      expect(onClose).not.toHaveBeenCalled();
+
+      act(() => {
+        outsideOther.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      boolPanel.remove();
+      railBoolBtn.remove();
+      outsideOther.remove();
+    }
+  });
 });

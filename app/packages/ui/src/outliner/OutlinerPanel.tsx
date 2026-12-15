@@ -313,6 +313,8 @@ function OutlinerSearchAndFilters(props: {
 
 const OUTSIDE_CLOSE_EXCEPTIONS = [
   'rail-pull-right',
+  'rail-part-boolean',
+  'boolean-panel',
   'rail-undo',
   'rail-redo',
   'features-open-outliner',

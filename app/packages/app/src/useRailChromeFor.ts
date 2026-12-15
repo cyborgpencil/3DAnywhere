@@ -18,7 +18,7 @@ import {
   findSolidForOutlinerBody,
   findSolidsForOutlinerRow,
 } from './outliner/outlinerSelectionSync';
-import { parseBoolGroupRowId, resolveBooleanCombos } from '../../features/3d-view/src/outliner';
+import { resolveBooleanPickFeatureId } from './outliner/booleanOutlinerPick';
 import { sketchSelectionRef } from './model/partSketchInput';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
@@ -164,18 +164,10 @@ function pickBooleanRowInDoc(
   modelUi: ModelWorkspace,
   rowId: NodeId,
 ): boolean {
-  const boolFeatId = parseBoolGroupRowId(rowId);
-  if (boolFeatId !== null) {
-    for (const node of Object.values(doc.nodes)) {
-      if (node.kind !== 'component') continue;
-      const combo = resolveBooleanCombos(doc, node.id).find((c) => c.featureId === boolFeatId);
-      if (combo) {
-        modelUi.booleanSession.pickBody(combo.targetFeatureId);
-        return true;
-      }
-    }
-  }
-  return false;
+  const featureId = resolveBooleanPickFeatureId(doc, modelUi.solids, rowId);
+  if (featureId === null) return false;
+  modelUi.booleanSession.pickBody(featureId);
+  return true;
 }
 
 function buildOutlinerPickCallbacks(
@@ -186,13 +178,7 @@ function buildOutlinerPickCallbacks(
   return {
     onPickToolRow: (rowId: NodeId) => {
       if (!modelUi.booleanSession.open) return false;
-      if (pickBooleanRowInDoc(rt.doc, modelUi, rowId)) return true;
-      const node = rt.doc.nodes[rowId];
-      if (node?.kind === 'body' && node.sourceFeatureId) {
-        modelUi.booleanSession.pickBody(node.sourceFeatureId);
-        return true;
-      }
-      return false;
+      return pickBooleanRowInDoc(rt.doc, modelUi, rowId);
     },
     onViewportSelectBody: (bodyId: NodeId) => {
       const node = rt.doc.nodes[bodyId];

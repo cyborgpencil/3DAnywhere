@@ -47,7 +47,7 @@ async function drawAndExtrudeRect(
   await page.getByTestId('mode-part').click();
   await page.getByTestId('rail-part-extrude').click();
   await expect(page.getByTestId('extrude-panel')).toBeVisible();
-  if (createNewBody) {
+  if (createNewBody && (await page.getByTestId('extrude-op-new').isVisible())) {
     await page.getByTestId('extrude-op-new').click();
   }
   await page.getByTestId('extrude-apply').click();
@@ -325,6 +325,89 @@ test.describe('solid boolean tool journey', () => {
       await expect(page.getByTestId('boolean-panel')).toHaveCount(0);
       expect(featureNames(await harness.readDocument())).toEqual(['Extrude 1', 'Extrude 2']);
       expect(await shapeVolumes(harness)).toEqual([6000, 6000]);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('picks a parametric object child body row from the Outliner into Boolean without closing the Outliner', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by desktop & touch.');
+    test.setTimeout(180_000);
+    page.setDefaultTimeout(15_000);
+    await gotoApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.waitForSolverReady();
+      await harness.reset({ deterministicIds: true, withActiveSketch: false });
+      await page.getByTestId('mode-dropdown').click();
+      await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
+        timeout: KERNEL_WAIT_MS,
+      });
+
+      // 1. Generate a Parametric L-Bracket (produces a param-group + param-body:* Outliner row).
+      await page.getByTestId('rail-part-more').click();
+      await page.getByTestId('part-more-param-addon').click();
+      await expect(page.getByTestId('param-addon-panel')).toBeVisible({ timeout: 15_000 });
+      await page.getByTestId('param-addon-card-l-bracket').click();
+      await page.getByTestId('param-addon-configure').click();
+      await page.getByTestId('param-addon-generate').click();
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
+          timeout: 60_000,
+        })
+        .toBe(1);
+
+      // 2. Add a second overlapping extruded box centered on origin.
+      await addSecondSketch(page);
+      await drawAndExtrudeRect(page, driver, { dx: -30, dy: 30 }, { dx: 35, dy: -35 }, true);
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
+          timeout: 60_000,
+        })
+        .toBe(2);
+
+      // 3. Open Outliner and expand the parametric group so param-body:* child row is visible.
+      if ((await page.getByTestId('outliner-panel').count()) === 0) {
+        await page.getByTestId('rail-pull-right').click();
+      }
+      await expect(page.getByTestId('outliner-panel')).toBeVisible();
+      const expandParamBtn = page.getByRole('button', { name: /Expand Parametric L-Bracket/i });
+      if (await expandParamBtn.isVisible()) {
+        await expandParamBtn.click();
+      }
+      const paramBodyBtn = page.locator('[data-testid^="outliner-name-param-body:"]').first();
+      await expect(paramBodyBtn).toBeVisible();
+
+      // 4. Open Boolean from the left rail and click inside boolean-panel: Outliner must stay open.
+      await page.getByTestId('rail-part-boolean').click();
+      await expect(page.getByTestId('boolean-panel')).toBeVisible();
+      await expect(page.getByTestId('outliner-panel')).toBeVisible();
+      await page.getByTestId('boolean-op-union').click();
+      await expect(page.getByTestId('outliner-panel')).toBeVisible();
+      if ((await page.getByTestId('boolean-target-clear').count()) > 0) {
+        await page.getByTestId('boolean-target-clear').click();
+        await expect(page.getByTestId('outliner-panel')).toBeVisible();
+      }
+
+      // 5. Pick the param-body:* row as Target, then the extruded body as Tool, then Apply.
+      await paramBodyBtn.click();
+      await expect(page.getByTestId('boolean-target-chip')).toBeVisible();
+      const bodies = bodyNodeIds(await harness.readDocument());
+      expect(bodies.length).toBeGreaterThanOrEqual(1);
+      await page.getByTestId(`outliner-name-${bodies[bodies.length - 1] ?? ''}`).click();
+      await expect(page.locator('[data-testid^="boolean-tool-chip-"]').first()).toBeVisible();
+      await expect(page.getByTestId('boolean-apply')).toBeEnabled({ timeout: 60_000 });
+      await page.getByTestId('boolean-apply').click();
+      await expect(page.getByTestId('boolean-panel')).toHaveCount(0, { timeout: 60_000 });
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
+          timeout: 60_000,
+        })
+        .toBe(1);
     } finally {
       await driver.dispose();
     }
