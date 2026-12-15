@@ -4,6 +4,7 @@ import type { AppActionId } from './events';
 /** Canonical top-level app mode identifiers (Chunk 0 shared mode framework). */
 export const MODE_IDS = [
   'sketch',
+  'draw',
   'part',
   'materials',
   'mesh',

@@ -127,7 +127,13 @@ export function createDefaultCamera(): CameraState {
 
 /** Type guard for document nodes that own child nodes. */
 export function isContainerNode(node: DocumentNode): node is ContainerNode {
-  return node.kind === 'assembly' || node.kind === 'component' || node.kind === 'folder';
+  return (
+    node.kind === 'assembly' ||
+    node.kind === 'component' ||
+    node.kind === 'folder' ||
+    node.kind === 'draw-layer' ||
+    node.kind === 'svg-document'
+  );
 }
 
 /** Looks up a node by id from a project document. */

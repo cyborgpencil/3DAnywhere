@@ -24,11 +24,14 @@ import type { EdgeRef, FacePlaneSource, ProjectedFrom } from './topoTypes';
  * Schema 11 adds additive CAM v1 multi-setup, materials, holders, 9 WCS, and 2.5D operation types;
  * Schema 12: `ScanNode`; Schema 13: `BodyNode.geometry`/`meshRef`/`sourceKind`;
  * Schema 14: `SketchNode.space` (`'2d'|'3d'`), `SketchPointEntity.zMm`, 3D constraints & `'distance-z'`;
- * Schema 15: additive `TopoSignature` on `FacePlaneSource` & `EdgeRef` for stable topological naming and parametric DAG.
+ * Schema 15: additive `TopoSignature` on `FacePlaneSource` & `EdgeRef` for stable topological naming and parametric DAG;
+ * Schema 16: `FolderNode.role = '2d'`, `DrawLayerNode`, and `SvgDocumentNode` for unified Draw Mode.
  */
-export const CURRENT_SCHEMA_VERSION = 15;
+export const CURRENT_SCHEMA_VERSION = 16;
 
+import type { DrawLayerNode, SvgDocumentNode } from './drawTypes';
 import type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace } from './sketch3dTypes';
+export * from './drawTypes';
 export type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace };
 export { is3DSketch } from './sketch3dTypes';
 export * from './camTypes';
@@ -504,7 +507,7 @@ export type ComponentNode = BaseNode & {
 
 export type FolderNode = BaseNode & {
   readonly kind: 'folder';
-  readonly role?: 'images' | undefined;
+  readonly role?: 'images' | '2d' | undefined;
   readonly childIds: readonly NodeId[];
 };
 
@@ -574,9 +577,12 @@ export type DocumentNode =
   | BodyNode
   | SketchNode
   | ImageNode
-  | ScanNode;
+  | ScanNode
+  | DrawLayerNode
+  | SvgDocumentNode;
 
-export type ContainerNode = AssemblyNode | ComponentNode | FolderNode;
+export type ContainerNode =
+  AssemblyNode | ComponentNode | FolderNode | DrawLayerNode | SvgDocumentNode;
 
 export type ProjectDocument = {
   readonly schemaVersion: number;

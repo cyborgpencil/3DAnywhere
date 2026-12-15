@@ -38,7 +38,7 @@ export type OutlinerRow = {
   readonly id: NodeId;
   readonly name: string;
   readonly kind: DocumentNode['kind'] | 'parametric';
-  readonly role?: 'images' | undefined;
+  readonly role?: 'images' | '2d' | undefined;
   readonly depth: number;
   readonly visible: boolean;
   readonly ownVisible: boolean;
@@ -70,7 +70,7 @@ function canDeleteNode(doc: ProjectDocument, node: DocumentNode): boolean {
   if (node.locked || node.parentId === null) {
     return false;
   }
-  if (node.kind === 'folder' && node.role === 'images') {
+  if (node.kind === 'folder' && (node.role === 'images' || node.role === '2d')) {
     return false;
   }
   if (node.kind === 'image') {

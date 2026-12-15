@@ -12,7 +12,8 @@ export type FeatureFlagKey =
   | 'paramRuggedJar'
   | 'featureHostApi'
   | 'renderBackend'
-  | 'imperativeCameraOverlays';
+  | 'imperativeCameraOverlays'
+  | 'drawMode';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -88,6 +89,11 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     expiresOn: '2027-02-28',
     reason: 'P3-A imperative per-frame camera and HTML/SVG overlay projection outside React.',
   },
+  drawMode: {
+    defaultEnabled: false,
+    expiresOn: '2027-03-31',
+    reason: 'Unified Draw Mode (Sketch + SVG) with 2D folder layers and SVG Document artboards.',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -104,6 +110,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   featureHostApi: FEATURE_FLAG_METADATA.featureHostApi.defaultEnabled,
   renderBackend: FEATURE_FLAG_METADATA.renderBackend.defaultEnabled,
   imperativeCameraOverlays: FEATURE_FLAG_METADATA.imperativeCameraOverlays.defaultEnabled,
+  drawMode: FEATURE_FLAG_METADATA.drawMode.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

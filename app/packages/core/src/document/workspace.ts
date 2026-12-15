@@ -346,7 +346,7 @@ export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
   const measurements = parseMeasurements(raw.measurements);
   const navigation = parseNavigation(raw.navigation);
   const bridgePrefs = parseBridgePrefs(raw.bridgePrefs);
-  return {
+  const archiveWorkspace: ProjectWorkspace = {
     ...base,
     sketchTool: parseSketchTool(raw.sketchTool),
     toolPanel: parseToolPanel(raw.toolPanel),
@@ -362,5 +362,52 @@ export function parseWorkspace(raw: unknown): ProjectWorkspace | null {
     ...(measurements ? { measurements } : {}),
     ...(navigation ? { navigation } : {}),
     ...(bridgePrefs ? { bridgePrefs } : {}),
+  };
+  return archiveWorkspace;
+}
+
+/** Maps legacy `'sketch'` and `'svg'` workspace modes onto `'draw'` when unified Draw Mode is enabled. */
+export function normalizeWorkspaceModeForDraw(
+  mode: WorkspaceMode,
+  drawModeEnabled: boolean,
+): WorkspaceMode {
+  if (!drawModeEnabled) return mode;
+  return mode === 'sketch' || mode === 'svg' ? 'draw' : mode;
+}
+
+/** Normalizes workspace mode and migrates legacy `'sketch'`/`'svg'` modeStates into `'draw'` under Draw Mode. */
+export function normalizeWorkspaceForDraw(
+  workspace: ProjectWorkspace,
+  drawModeEnabled: boolean,
+): ProjectWorkspace {
+  if (!drawModeEnabled) return workspace;
+  const nextMode = normalizeWorkspaceModeForDraw(workspace.mode, true);
+  const prevStates = workspace.modeStates;
+  if (!prevStates || (prevStates.sketch === undefined && prevStates.svg === undefined)) {
+    return nextMode === workspace.mode ? workspace : { ...workspace, mode: nextMode };
+  }
+  const mergedDrawState: Record<string, WorkspaceJson> = {};
+  const addMerged = (entry: WorkspaceJson | undefined): void => {
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      Object.assign(mergedDrawState, entry);
+    }
+  };
+  addMerged(prevStates.svg);
+  addMerged(prevStates.sketch);
+  addMerged(prevStates.draw);
+  const nextModeStates: Record<string, WorkspaceJson> = {};
+  for (const [key, val] of Object.entries(prevStates)) {
+    if (key !== 'sketch' && key !== 'svg' && key !== 'draw') {
+      nextModeStates[key] = val;
+    }
+  }
+  nextModeStates.draw =
+    Object.keys(mergedDrawState).length > 0
+      ? mergedDrawState
+      : (prevStates.draw ?? prevStates.sketch ?? prevStates.svg ?? {});
+  return {
+    ...workspace,
+    mode: nextMode,
+    modeStates: nextModeStates,
   };
 }

@@ -7,6 +7,7 @@ describe('mode framework contracts (core)', () => {
       expect(isModeId(id)).toBe(true);
     }
     expect(isModeId('sketch')).toBe(true);
+    expect(isModeId('draw')).toBe(true);
     expect(isModeId('part')).toBe(true);
     expect(isModeId('mesh')).toBe(true);
     expect(isModeId('bogus')).toBe(false);

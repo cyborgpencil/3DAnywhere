@@ -1,0 +1,176 @@
+{
+  "format": "3da",
+  "schemaVersion": 16,
+  "appVersion": "0.16.0",
+  "savedAt": 1765836000000,
+  "document": {
+    "schemaVersion": 16,
+    "id": "golden-doc-16",
+    "name": "Golden Schema 16",
+    "units": { "displayUnit": "mm", "precision": 0.01 },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": "sk-planar",
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp", "folder-2d"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["pl-xy"],
+        "features": [
+          {
+            "id": "ext-1",
+            "kind": "extrude",
+            "name": "Extrude 1",
+            "suppressed": false,
+            "sketchId": "sk-planar",
+            "profileId": null,
+            "distanceMm": 12,
+            "direction": "positive"
+          }
+        ],
+        "rollback": { "mode": "end" }
+      },
+      "pl-xy": {
+        "id": "pl-xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": true,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      },
+      "folder-2d": {
+        "id": "folder-2d",
+        "name": "2D",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "folder",
+        "role": "2d",
+        "childIds": ["layer-cut", "layer-engrave", "svg-doc-1", "sk-3d"]
+      },
+      "layer-cut": {
+        "id": "layer-cut",
+        "name": "Cut",
+        "parentId": "folder-2d",
+        "visible": true,
+        "locked": false,
+        "kind": "draw-layer",
+        "color": "#e5534b",
+        "intent": "cut",
+        "childIds": ["sk-planar"]
+      },
+      "layer-engrave": {
+        "id": "layer-engrave",
+        "name": "Engrave",
+        "parentId": "folder-2d",
+        "visible": true,
+        "locked": true,
+        "kind": "draw-layer",
+        "color": "#ff8a3d",
+        "intent": "engrave",
+        "childIds": []
+      },
+      "svg-doc-1": {
+        "id": "svg-doc-1",
+        "name": "Document 1",
+        "parentId": "folder-2d",
+        "visible": true,
+        "locked": false,
+        "kind": "svg-document",
+        "planeId": "pl-xy",
+        "preset": "a4",
+        "widthMm": 210,
+        "heightMm": 297,
+        "units": "mm",
+        "viewBox": { "x": -105, "y": -148.5, "width": 210, "height": 297, "autoSync": true },
+        "background": { "kind": "white" },
+        "exportSettings": {
+          "curves": "auto",
+          "construction": "omit",
+          "layers": "per-sketch",
+          "strokeWidthMm": 0.25,
+          "paddingMm": 2,
+          "dpi": 96
+        },
+        "childIds": []
+      },
+      "sk-planar": {
+        "id": "sk-planar",
+        "name": "Sketch 1",
+        "parentId": "layer-cut",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "pl-xy",
+        "entities": {
+          "p1": { "id": "p1", "kind": "point", "xMm": 0, "yMm": 0, "construction": false },
+          "p2": { "id": "p2", "kind": "point", "xMm": 30, "yMm": 0, "construction": false },
+          "l1": {
+            "id": "l1",
+            "kind": "line",
+            "startPointId": "p1",
+            "endPointId": "p2",
+            "construction": false
+          }
+        },
+        "dimensions": {},
+        "constraints": {}
+      },
+      "sk-3d": {
+        "id": "sk-3d",
+        "name": "3D Sketch 1",
+        "parentId": "folder-2d",
+        "visible": true,
+        "locked": false,
+        "kind": "sketch",
+        "planeId": "pl-xy",
+        "space": "3d",
+        "entities": {
+          "q1": {
+            "id": "q1",
+            "kind": "point",
+            "xMm": 0,
+            "yMm": 0,
+            "zMm": 0,
+            "construction": false
+          },
+          "q2": {
+            "id": "q2",
+            "kind": "point",
+            "xMm": 10,
+            "yMm": 10,
+            "zMm": 15,
+            "construction": false
+          },
+          "l2": {
+            "id": "l2",
+            "kind": "line",
+            "startPointId": "q1",
+            "endPointId": "q2",
+            "construction": false
+          }
+        },
+        "dimensions": {},
+        "constraints": {}
+      }
+    }
+  },
+  "workspace": null
+}

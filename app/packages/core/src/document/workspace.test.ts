@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_WORKSPACE_MEASUREMENTS,
   createDefaultWorkspace,
+  normalizeWorkspaceForDraw,
+  normalizeWorkspaceModeForDraw,
   parseWorkspace,
   toWorkspaceJson,
   withoutSessionOnlyFields,
@@ -162,5 +164,29 @@ describe('workspace measurements', () => {
     expect('measurements' in withoutSessionOnlyFields(ws)).toBe(false);
     const plain = createDefaultWorkspace('part');
     expect(withoutSessionOnlyFields(plain)).toBe(plain);
+  });
+
+  it('normalizes legacy sketch and svg workspaces onto draw only when drawMode is enabled', () => {
+    expect(normalizeWorkspaceModeForDraw('sketch', false)).toBe('sketch');
+    expect(normalizeWorkspaceModeForDraw('svg', false)).toBe('svg');
+    expect(normalizeWorkspaceModeForDraw('sketch', true)).toBe('draw');
+    expect(normalizeWorkspaceModeForDraw('svg', true)).toBe('draw');
+    expect(normalizeWorkspaceModeForDraw('part', true)).toBe('part');
+
+    const legacy = {
+      ...createDefaultWorkspace('svg'),
+      modeStates: {
+        sketch: { tool: 'line' },
+        svg: { activePanel: 'trace' },
+        part: { extrudeDepthMm: 10 },
+      },
+    };
+    expect(normalizeWorkspaceForDraw(legacy, false)).toBe(legacy);
+    const normalized = normalizeWorkspaceForDraw(legacy, true);
+    expect(normalized.mode).toBe('draw');
+    expect(normalized.modeStates).toEqual({
+      draw: { activePanel: 'trace', tool: 'line' },
+      part: { extrudeDepthMm: 10 },
+    });
   });
 });

@@ -22,6 +22,7 @@ import type { useUiOverlayWiring } from './useSketchAppControllerHelpers';
 
 export const MODE_DISPLAY_LABELS: Readonly<Record<ModeId, string>> = {
   sketch: 'Sketch',
+  draw: 'Draw',
   part: 'Part',
   mesh: 'Mesh',
   materials: 'Materials',

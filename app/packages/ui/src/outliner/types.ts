@@ -31,8 +31,10 @@ export type OutlinerRow = {
     | 'axis'
     | 'point'
     | 'image'
-    | 'scan';
-  readonly role?: 'images' | undefined;
+    | 'scan'
+    | 'draw-layer'
+    | 'svg-document';
+  readonly role?: 'images' | '2d' | undefined;
   readonly depth: number;
   readonly visible: boolean;
   readonly ownVisible?: boolean | undefined;

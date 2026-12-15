@@ -61,6 +61,10 @@ function targetDetailForNode(node: DocumentNode): string {
       return 'Image · New sibling sketch';
     case 'scan':
       return 'Scan · New sibling sketch';
+    case 'draw-layer':
+      return 'Layer · New sketch';
+    case 'svg-document':
+      return 'Document · New sketch';
   }
 }
 

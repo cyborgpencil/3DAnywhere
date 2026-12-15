@@ -1,3 +1,9 @@
+import {
+  DRAW_LAYER_MAX_COUNT,
+  SVG_DOCUMENT_MAX_COUNT,
+  assertValidDrawLayerNode,
+  assertValidSvgDocumentNode,
+} from './drawTypes';
 import { assertMeshBodyCount, assertValidBodyGeometry } from './meshHelpers';
 import { SCAN_MAX_COUNT, assertValidScanNode } from './scanHelpers';
 import type {
@@ -147,11 +153,13 @@ export function assertValidImageNode(node: ImageNode): void {
   }
 }
 
-/** Validates document node map structure and all persisted ImageNodes, ScanNodes and mesh bodies. */
+/** Validates document node map structure and all persisted ImageNodes, ScanNodes, Draw nodes, and mesh bodies. */
 export function validateDocumentNodes(doc: ProjectDocument): void {
   let imageCount = 0;
   let scanCount = 0;
   let meshCount = 0;
+  let drawLayerCount = 0;
+  let svgDocCount = 0;
   for (const [key, node] of Object.entries(doc.nodes)) {
     if (FORBIDDEN_KEYS.has(key)) {
       throw new Error('Document nodes contain an invalid key.');
@@ -172,6 +180,18 @@ export function validateDocumentNodes(doc: ProjectDocument): void {
         throw new Error(`Project exceeds the ${String(SCAN_MAX_COUNT)}-scan limit.`);
       }
       assertValidScanNode(node);
+    } else if (node.kind === 'draw-layer') {
+      drawLayerCount += 1;
+      if (drawLayerCount > DRAW_LAYER_MAX_COUNT) {
+        throw new Error(`Project exceeds the ${String(DRAW_LAYER_MAX_COUNT)}-layer limit.`);
+      }
+      assertValidDrawLayerNode(node);
+    } else if (node.kind === 'svg-document') {
+      svgDocCount += 1;
+      if (svgDocCount > SVG_DOCUMENT_MAX_COUNT) {
+        throw new Error(`Project exceeds the ${String(SVG_DOCUMENT_MAX_COUNT)}-document limit.`);
+      }
+      assertValidSvgDocumentNode(node);
     } else if (node.kind === 'body') {
       assertValidBodyGeometry(node);
       if (node.geometry === 'mesh') {

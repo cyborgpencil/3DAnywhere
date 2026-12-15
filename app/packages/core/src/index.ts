@@ -44,6 +44,8 @@ export {
   MAX_WORKSPACE_STRING,
   WORKSPACE_VERSION,
   createDefaultWorkspace,
+  normalizeWorkspaceForDraw,
+  normalizeWorkspaceModeForDraw,
   parseWorkspace,
   toWorkspaceJson,
   withoutSessionOnlyFields,
@@ -502,6 +504,8 @@ export {
 } from './commands/parametricCommands';
 export * from './commands/sketch3dCommands';
 export * from './document/sketch3dTypes';
+export * from './document/drawTypes';
+export * from './commands/drawCommands';
 export {
   acquireGizmoCameraLock,
   isGizmoCameraLocked,

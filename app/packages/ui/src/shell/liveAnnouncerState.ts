@@ -3,6 +3,7 @@ import type { ToastMessage } from '../rails';
 
 const MODE_DISPLAY_LABELS: Readonly<Record<ModeId, string>> = {
   sketch: 'Sketch',
+  draw: 'Draw',
   part: 'Part',
   mesh: 'Mesh',
   materials: 'Materials',
