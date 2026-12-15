@@ -11,6 +11,7 @@ import {
   type RollbackTarget,
 } from '@3da/core';
 import { computeFaceXAxis, planesMatch } from './planeMath';
+import { findReportTaggedFace, findStrictLiveFace } from './topoResolveFallback';
 import type {
   BuiltFaceResults,
   FaceMatchResult,
@@ -160,43 +161,6 @@ function collectLineageFeatureIds(
     }
   }
   return lineage;
-}
-
-function findReportTaggedFace(
-  report: FeatureTaggedFaces | undefined,
-  source: FacePlaneSource,
-): NonNullable<FeatureTaggedFaces['taggedFaces']>[number] | undefined {
-  if (!report || report.skipped || !report.taggedFaces) return undefined;
-  return (
-    report.taggedFaces.find(
-      (f) => f.role === source.role && f.sourceFeatureId === source.featureId,
-    ) ?? report.taggedFaces.find((f) => f.role === source.role && f.sourceFeatureId === undefined)
-  );
-}
-
-function findStrictLiveFace(built: BuiltFaceResults, source: FacePlaneSource): FacePlane | null {
-  for (const shape of built.shapes ?? []) {
-    const exact = shape.faces?.find(
-      (f) =>
-        f.planar &&
-        f.plane !== undefined &&
-        f.role === source.role &&
-        f.sourceFeatureId === source.featureId,
-    );
-    if (exact?.plane) return exact.plane;
-  }
-  for (const shape of built.shapes ?? []) {
-    if (shape.featureId !== source.featureId) continue;
-    const legacy = shape.faces?.find(
-      (f) =>
-        f.planar &&
-        f.plane !== undefined &&
-        f.role === source.role &&
-        f.sourceFeatureId === undefined,
-    );
-    if (legacy?.plane) return legacy.plane;
-  }
-  return null;
 }
 
 function needsLiveFaceResolution(

@@ -13,6 +13,7 @@ import type {
   RebuildResult,
 } from '../protocol/types';
 import { createKeepLastGoodState, type KeepLastGoodState } from '../rebuild/helpers';
+import { classifyBrokenRef } from '../rebuild/topoNaming';
 import { createExtrudedSolid } from './solidGeometry';
 
 export type CachedRebuildShape = {
@@ -157,6 +158,7 @@ export function runBoolean(session: SolidSession, request: BooleanRequest): Bool
 
 export function rollbackRebuildResult(session: SolidSession, error: KernelError): RebuildResult {
   const lastGood = session.lastGoodRebuild.get();
+  const brokenRef = classifyBrokenRef(error);
   const failedReport: FeatureRebuildReport | null =
     error.featureId !== undefined
       ? {
@@ -167,6 +169,7 @@ export function rollbackRebuildResult(session: SolidSession, error: KernelError)
           handleId: null,
           volumeMm3: null,
           message: error.message,
+          ...(brokenRef ? { brokenRef } : {}),
         }
       : null;
   if (lastGood === null) {

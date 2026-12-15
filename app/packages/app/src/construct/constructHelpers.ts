@@ -37,6 +37,7 @@ import {
   type BuiltFaceResults,
   type SelectedFaceEvaluation,
 } from '../../../features/sketch-on-face/src/index';
+import { attachFaceTopoSignature } from '../model/pickFaceTopo';
 
 const AMBER_COLOR = 0xf59e0b;
 const ORANGE_OUTLINE_COLOR = 0xff9f1c;
@@ -192,7 +193,11 @@ function resolveRefPlaneFrame(
         faceEval.plane.normal,
         faceEval.plane.xAxis,
       ),
-      face: { kind: 'face', featureId: faceEval.featureId, role: faceEval.role },
+      face: attachFaceTopoSignature(
+        { kind: 'face', featureId: faceEval.featureId, role: faceEval.role },
+        built,
+        faceEval.featureId,
+      ),
     };
   }
   const node = doc.nodes[fromId];

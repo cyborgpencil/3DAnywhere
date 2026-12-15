@@ -5,6 +5,7 @@ import {
   baseRoleName,
   buildTopoSignatureForEdge,
   buildTopoSignatureForFace,
+  classifyBrokenRef,
   computeDagFeaturePrevHash,
   normalizePointInBox,
   resolveTopoEdge,
@@ -140,5 +141,21 @@ describe('topoNaming', () => {
     expect(computeDagFeaturePrevHash('hol-1', { 'hol-1': ['cut-1', 'ex-1'] }, keys, 'seq')).toBe(
       'dag:cut-1=missing|ex-1=ex-1:hashA',
     );
+  });
+
+  it('classifies kernel not-found/invalid-input errors into structured brokenRef kinds', () => {
+    expect(classifyBrokenRef({ code: 'not-found', message: 'Edge missing on Ex1' })?.kind).toBe(
+      'edge',
+    );
+    expect(
+      classifyBrokenRef({ code: 'not-found', message: 'Target face plane was deleted' })?.kind,
+    ).toBe('face');
+    expect(
+      classifyBrokenRef({ code: 'invalid-input', message: 'Profile sk-1 not found' })?.kind,
+    ).toBe('sketch');
+    expect(classifyBrokenRef({ code: 'not-found', message: 'Target body missing' })?.kind).toBe(
+      'body',
+    );
+    expect(classifyBrokenRef({ code: 'cancelled', message: 'Face missing' })).toBeUndefined();
   });
 });

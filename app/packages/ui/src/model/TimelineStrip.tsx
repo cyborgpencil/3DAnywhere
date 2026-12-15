@@ -9,6 +9,14 @@ import './model-chrome.css';
 export type TimelineFeatureStatus = {
   readonly status: FeatureStatus;
   readonly message?: string | undefined;
+  readonly brokenRefKind?: 'face' | 'edge' | 'body' | 'sketch' | 'plane' | 'axis' | undefined;
+  readonly downstreamCount?: number | undefined;
+  readonly upstreamIds?: readonly string[] | undefined;
+  readonly downstreamIds?: readonly string[] | undefined;
+  readonly canMoveUp?: boolean | undefined;
+  readonly canMoveDown?: boolean | undefined;
+  readonly moveUpBlockedReason?: string | undefined;
+  readonly moveDownBlockedReason?: string | undefined;
 };
 
 export type TimelineStripProps = {
@@ -72,6 +80,8 @@ function itemClass(
 function ActionButton(props: {
   readonly testId: string;
   readonly label: string;
+  readonly disabled?: boolean | undefined;
+  readonly tooltip?: string | undefined;
   readonly onAction: () => void;
 }): ReactElement {
   return (
@@ -79,6 +89,8 @@ function ActionButton(props: {
       type="button"
       className="timeline-item__btn"
       data-testid={props.testId}
+      disabled={props.disabled}
+      data-tooltip={props.tooltip}
       onClick={(event) => {
         event.stopPropagation();
         props.onAction();
@@ -92,12 +104,15 @@ function ActionButton(props: {
 function TimelineActions(props: {
   readonly feature: Feature;
   readonly needsRepick?: boolean;
+  readonly featStatus?: TimelineFeatureStatus | undefined;
   readonly onEdit: TimelineStripProps['onEdit'];
   readonly onSuppress: TimelineStripProps['onSuppress'];
   readonly onRollbackAfter: TimelineStripProps['onRollbackAfter'];
   readonly onMove: TimelineStripProps['onMove'];
 }): ReactElement {
-  const { feature } = props;
+  const { feature, featStatus } = props;
+  const upDisabled = featStatus?.canMoveUp === false;
+  const downDisabled = featStatus?.canMoveDown === false;
   return (
     <div
       className="timeline-item__actions"
@@ -139,6 +154,8 @@ function TimelineActions(props: {
       <ActionButton
         testId={`timeline-up-${feature.id}`}
         label="Up"
+        disabled={upDisabled}
+        tooltip={upDisabled ? featStatus.moveUpBlockedReason : undefined}
         onAction={() => {
           props.onMove(feature.id, -1);
         }}
@@ -146,6 +163,8 @@ function TimelineActions(props: {
       <ActionButton
         testId={`timeline-down-${feature.id}`}
         label="Down"
+        disabled={downDisabled}
+        tooltip={downDisabled ? featStatus.moveDownBlockedReason : undefined}
         onAction={() => {
           props.onMove(feature.id, 1);
         }}
@@ -213,6 +232,37 @@ function useTimelineRowMenu(
   };
 }
 
+function resolveDagRelation(
+  featureId: string,
+  strip: TimelineStripProps,
+): 'upstream' | 'downstream' | undefined {
+  const selId = strip.selectedFeatureId;
+  if (!selId || selId === featureId) return undefined;
+  const selStatus = strip.featureStatuses?.[selId];
+  if (!selStatus) return undefined;
+  if (selStatus.upstreamIds?.includes(featureId)) return 'upstream';
+  if (selStatus.downstreamIds?.includes(featureId)) return 'downstream';
+  return undefined;
+}
+
+function rowContainerClass(
+  feature: Feature,
+  strip: TimelineStripProps,
+  failed: boolean,
+  dagRelation: 'upstream' | 'downstream' | undefined,
+): string {
+  const base = itemClass(
+    feature,
+    strip.selectedFeatureId === feature.id,
+    strip.editingFeatureId === feature.id,
+    isRolled(feature.id, strip.features, strip.rollback),
+    failed,
+  );
+  if (dagRelation === 'upstream') return `${base} timeline-item--dag-up`;
+  if (dagRelation === 'downstream') return `${base} timeline-item--dag-down`;
+  return base;
+}
+
 function TimelineRow(props: {
   readonly feature: Feature;
   readonly strip: TimelineStripProps;
@@ -220,24 +270,22 @@ function TimelineRow(props: {
   const { feature, strip } = props;
   const rowRef = useRef<HTMLDivElement>(null);
   const featStatus = strip.featureStatuses?.[feature.id];
-  const failed = featStatus?.status === 'failed';
+  const hasBrokenRef = featStatus?.brokenRefKind !== undefined;
+  const failed = featStatus?.status === 'failed' || hasBrokenRef;
   const statusTone =
-    featStatus && (featStatus.status === 'warning' || featStatus.status === 'failed')
+    featStatus &&
+    (featStatus.status === 'warning' || featStatus.status === 'failed' || hasBrokenRef)
       ? featStatus
       : null;
+  const dagRelation = resolveDagRelation(feature.id, strip);
   const rowMenu = useTimelineRowMenu(feature.id, strip, rowRef);
 
   return (
     <div
       ref={rowRef}
-      className={itemClass(
-        feature,
-        strip.selectedFeatureId === feature.id,
-        strip.editingFeatureId === feature.id,
-        isRolled(feature.id, strip.features, strip.rollback),
-        failed,
-      )}
+      className={rowContainerClass(feature, strip, failed, dagRelation)}
       data-status={featStatus?.status ?? 'ok'}
+      data-dag-relation={dagRelation}
       data-tooltip={failed ? featStatus.message : undefined}
       data-testid={`timeline-item-${feature.id}`}
       onDoubleClick={() => {
@@ -258,6 +306,7 @@ function TimelineRow(props: {
         editing={strip.editingFeatureId === feature.id}
         failed={failed}
         statusTone={statusTone}
+        downstreamCount={featStatus?.downstreamCount}
         onSelect={strip.onSelect}
       />
       {strip.onOpenFeatureMenu ? (
@@ -278,7 +327,10 @@ function TimelineRow(props: {
       ) : null}
       <TimelineActions
         feature={feature}
-        needsRepick={featStatus?.status === 'warning' || featStatus?.status === 'failed'}
+        needsRepick={
+          featStatus?.status === 'warning' || featStatus?.status === 'failed' || hasBrokenRef
+        }
+        featStatus={featStatus}
         onEdit={strip.onEdit}
         onSuppress={strip.onSuppress}
         onRollbackAfter={strip.onRollbackAfter}
@@ -293,9 +345,11 @@ function TimelineRowNameButton(props: {
   readonly editing: boolean;
   readonly failed: boolean;
   readonly statusTone: NonNullable<TimelineStripProps['featureStatuses']>[string] | null;
+  readonly downstreamCount?: number | undefined;
   readonly onSelect: (id: string) => void;
 }): ReactElement {
-  const { feature, editing, failed, statusTone, onSelect } = props;
+  const { feature, editing, failed, statusTone, downstreamCount, onSelect } = props;
+  const brokenKind = statusTone?.brokenRefKind;
   return (
     <button
       type="button"
@@ -308,6 +362,24 @@ function TimelineRowNameButton(props: {
     >
       {feature.kind === 'boolean' ? <UiIcon name="boolean" size={13} /> : null}
       <span className="timeline-item__label">{feature.name}</span>
+      {downstreamCount !== undefined && downstreamCount > 0 ? (
+        <span
+          className="timeline-item__deps-badge"
+          data-testid={`timeline-deps-${feature.id}`}
+          aria-label={`${String(downstreamCount)} downstream ${downstreamCount === 1 ? 'dependency' : 'dependencies'}`}
+        >
+          {downstreamCount} {downstreamCount === 1 ? 'dep' : 'deps'}
+        </span>
+      ) : null}
+      {brokenKind ? (
+        <span
+          className="timeline-item__broken-badge"
+          data-testid={`timeline-broken-ref-${feature.id}`}
+          data-tooltip={statusTone.message ?? `Broken ${brokenKind} reference`}
+        >
+          Broken {brokenKind}
+        </span>
+      ) : null}
       {editing ? (
         <span
           className="timeline-item__editing-badge"

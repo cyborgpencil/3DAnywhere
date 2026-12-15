@@ -1,4 +1,6 @@
 import {
+  buildFeatureDag,
+  canReorderFeature,
   isFeatureEnabled,
   reorderFeatureCommand,
   setRollbackCommand,
@@ -7,7 +9,8 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import type { ModelSelectionRef, ToolPreviewSpec, WorldSolidMesh } from '@3da/render';
-import type { MoveFieldKey, TimelineFeatureStatus } from '@3da/ui';
+import type { MoveFieldKey } from '@3da/ui';
+export { buildFeatureStatusMap } from './pickFaceTopo';
 import { isNodeShown } from '../../../features/3d-view/src/outliner';
 import { summarizeSketchRegions } from '../../../features/svg-outputs/src/index';
 import type { BooleanSession } from '../boolean/useBooleanSession';
@@ -89,16 +92,6 @@ export function collectVisibleExtrudableSketches(
   const comp = doc.nodes[doc.activeComponentId];
   if (comp?.kind !== 'component') return [];
   return comp.childIds.filter((id) => isNodeShown(doc, id) && checkSketch(id));
-}
-
-export function buildFeatureStatusMap(
-  lastResult: ReturnType<typeof useModelSubscriptions>['lastResult'],
-): Record<string, TimelineFeatureStatus> {
-  const out: Record<string, TimelineFeatureStatus> = {};
-  for (const report of lastResult?.featureReports ?? []) {
-    out[report.featureId] = { status: report.status, message: report.message };
-  }
-  return out;
 }
 
 export function bindExtrudeHandle(
@@ -470,11 +463,16 @@ export function bindTimeline(runtime: AppRuntime, componentId: NodeId, featureCo
       runtime.store.dispatch(setRollbackCommand(componentId, rollback));
     },
     onMove: (featureId: NodeId, direction: -1 | 1) => {
-      const features = runtime.store.getDocument().nodes[componentId];
+      const doc = runtime.store.getDocument();
+      const features = doc.nodes[componentId];
       const list = features?.kind === 'component' ? features.features : [];
       const from = list.findIndex((item) => item.id === featureId);
       const to = from + direction;
       if (from < 0 || to < 0 || to >= featureCount) return;
+      if (isFeatureEnabled('parametricDagTopo')) {
+        const check = canReorderFeature(buildFeatureDag(doc), featureId, to);
+        if (!check.ok) return;
+      }
       runtime.store.dispatch(reorderFeatureCommand(componentId, featureId, to));
     },
   };

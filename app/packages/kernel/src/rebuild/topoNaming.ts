@@ -1,5 +1,10 @@
 import type { EdgeRef, NodeId, TopoGeomKind, TopoSignature, Vec3, Vec3Mm } from '@3da/core';
-import type { BoundingBoxMm, KernelEdgeInfo, KernelFaceInfo } from '../protocol/types';
+import type {
+  BoundingBoxMm,
+  FeatureBrokenRef,
+  KernelEdgeInfo,
+  KernelFaceInfo,
+} from '../protocol/types';
 import { edgeRefKey, findEdgeInfoByRef } from './edgeTagging';
 
 const ZERO_TOL = 1e-6;
@@ -312,4 +317,22 @@ export function computeDagFeaturePrevHash(
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((p) => `${p}=${keyByFeature.get(p) ?? 'missing'}`);
   return `dag:${parts.join('|')}`;
+}
+
+/** Classifies a kernel rebuild failure into a structured broken-reference category. */
+export function classifyBrokenRef(error: {
+  readonly code?: string | undefined;
+  readonly message: string;
+}): FeatureBrokenRef | undefined {
+  if (error.code !== 'not-found' && error.code !== 'invalid-input') {
+    return undefined;
+  }
+  const msg = error.message;
+  let kind: FeatureBrokenRef['kind'] | null = null;
+  if (/\bedges?\b/i.test(msg)) kind = 'edge';
+  else if (/\bfaces?\b|\bplane\b/i.test(msg)) kind = 'face';
+  else if (/\bprofile\b|\bsketch\b/i.test(msg)) kind = 'sketch';
+  else if (/\baxis\b/i.test(msg)) kind = 'axis';
+  else if (/\bbody\b|\btarget\b/i.test(msg)) kind = 'body';
+  return kind ? { kind, refLabel: kind, reason: msg } : undefined;
 }

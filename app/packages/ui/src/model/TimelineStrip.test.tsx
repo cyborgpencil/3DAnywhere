@@ -260,4 +260,75 @@ describe('TimelineStrip row name', () => {
       vi.useRealTimers();
     }
   });
+
+  it('renders dependency count pill, DAG relation attributes, broken-ref badge, and disabled reorder guard', () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const exFeature: Feature = {
+      id: 'ex-1',
+      name: 'Extrude 1',
+      kind: 'extrude',
+      suppressed: false,
+      sketchId: 'sk-1',
+      profileId: null,
+      distanceMm: 20,
+      direction: 'positive',
+    };
+    const holeFeature: Feature = {
+      id: 'hol-1',
+      name: 'Hole 1',
+      kind: 'hole',
+      suppressed: false,
+      face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+      pointsMm: [{ x: 0, y: 0 }],
+      holeType: 'simple',
+      diameterMm: 6,
+      depth: 8,
+    };
+
+    act(() => {
+      root?.render(
+        <TimelineStrip
+          features={[exFeature, holeFeature]}
+          rollback={{ mode: 'end' }}
+          selectedFeatureId="ex-1"
+          featureStatuses={{
+            'ex-1': {
+              status: 'ok',
+              downstreamCount: 1,
+              downstreamIds: ['hol-1'],
+              canMoveUp: false,
+              canMoveDown: false,
+              moveDownBlockedReason: 'Cannot move past Hole 1',
+            },
+            'hol-1': {
+              status: 'failed',
+              message: 'Face plane missing',
+              brokenRefKind: 'face',
+              upstreamIds: ['ex-1'],
+              canMoveUp: false,
+              canMoveDown: false,
+              moveUpBlockedReason: 'Cannot move before Extrude 1',
+            },
+          }}
+          onSelect={vi.fn()}
+          onEdit={vi.fn()}
+          onSuppress={vi.fn()}
+          onRollbackAfter={vi.fn()}
+          onMove={vi.fn()}
+        />,
+      );
+    });
+
+    expect(byTestId(container, 'timeline-deps-ex-1')?.textContent).toBe('1 dep');
+    expect(byTestId(container, 'timeline-broken-ref-hol-1')?.textContent).toBe('Broken face');
+    expect(byTestId(container, 'timeline-repick-hol-1')?.textContent).toBe('Re-pick');
+    expect(byTestId(container, 'timeline-item-hol-1')?.getAttribute('data-dag-relation')).toBe(
+      'downstream',
+    );
+    const upBtn = byTestId(container, 'timeline-up-hol-1') as HTMLButtonElement | null;
+    expect(upBtn?.disabled).toBe(true);
+    expect(upBtn?.getAttribute('data-tooltip')).toBe('Cannot move before Extrude 1');
+  });
 });

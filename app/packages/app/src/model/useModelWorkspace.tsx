@@ -200,7 +200,7 @@ function packModelWorkspace(deps: PackWorkspaceDeps): Omit<ModelWorkspace, 'tool
     revolve,
     hasRevolveProfile: deps.hasRevolveProfile,
     features,
-    featureStatuses: buildFeatureStatusMap(s.lastResult),
+    featureStatuses: buildFeatureStatusMap(s.lastResult, s.doc),
     rollback: s.component?.rollback ?? { mode: 'end' },
     ...packModelSelectionProps(s, solids, toolPreview, committedSolids, allSolids),
     snapEnabled: deps.snapEnabled,

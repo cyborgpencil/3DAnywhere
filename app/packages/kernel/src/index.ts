@@ -113,6 +113,7 @@ export {
   baseRoleName,
   buildTopoSignatureForEdge,
   buildTopoSignatureForFace,
+  classifyBrokenRef,
   computeDagFeaturePrevHash,
   normalizePointInBox,
   resolveTopoEdge,

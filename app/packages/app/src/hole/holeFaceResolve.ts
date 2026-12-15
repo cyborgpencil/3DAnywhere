@@ -10,6 +10,7 @@ import {
   matchPickedFace,
 } from '../../../features/sketch-on-face/src/index';
 import { pickFacePointAt } from '../model/pickFaceAdapter';
+import { attachFaceTopoSignature } from '../model/pickFaceTopo';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { WorldViewModule } from '../world/worldViewLoader';
 import type { HoleSessionDeps } from './useHoleSession';
@@ -161,7 +162,12 @@ function matchPlanarOrDirectFace(
     const plane = orthonormalizeHolePlane(match.plane);
     return {
       status: 'ok' as const,
-      face: { kind: 'face' as const, featureId: match.featureId, role: match.role },
+      face: attachFaceTopoSignature(
+        { kind: 'face' as const, featureId: match.featureId, role: match.role },
+        deps.lastRebuild,
+        solid.featureId,
+        faceId,
+      ),
       targetBodyId: solid.featureId ?? match.featureId,
       directFacePlane: null,
       faceLabel: formatFaceRoleLabel(match.role, featureName, plane),
@@ -174,7 +180,12 @@ function matchPlanarOrDirectFace(
   const owner = solid.featureId ? (findFeatureName(deps.doc, solid.featureId) ?? 'Body') : 'Body';
   return {
     status: 'ok' as const,
-    face: { kind: 'face' as const, featureId: targetBodyId, role: `direct:${String(faceId)}` },
+    face: attachFaceTopoSignature(
+      { kind: 'face' as const, featureId: targetBodyId, role: `direct:${String(faceId)}` },
+      deps.lastRebuild,
+      solid.featureId,
+      faceId,
+    ),
     targetBodyId,
     directFacePlane: directPlane,
     faceLabel: formatFriendlyFaceName(directPlane.normal, owner),
@@ -216,7 +227,12 @@ export function resolvePickedHoleFace(
     const plane = orthonormalizeHolePlane(liveFaceById.plane);
     return {
       status: 'ok' as const,
-      face: { kind: 'face' as const, featureId: srcId, role: liveFaceById.role },
+      face: attachFaceTopoSignature(
+        { kind: 'face' as const, featureId: srcId, role: liveFaceById.role },
+        deps.lastRebuild,
+        solid.featureId,
+        hit.ref.faceId,
+      ),
       targetBodyId,
       directFacePlane: null,
       faceLabel: formatFaceRoleLabel(liveFaceById.role, featureName, plane),

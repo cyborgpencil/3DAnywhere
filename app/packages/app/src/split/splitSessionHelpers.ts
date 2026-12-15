@@ -22,6 +22,7 @@ import {
   type SplitDraft,
   type SplitVolumesSummary,
 } from '../../../features/split/src/index';
+import { attachFaceTopoSignature } from '../model/pickFaceTopo';
 import type { BodyMeshView } from '../model/rebuildController';
 
 const SPLIT_TOL_MM = 1e-6;
@@ -366,7 +367,12 @@ export function resolveSplitFacePick(
   const featureName = findDocFeatureName(doc, match.featureId);
   return {
     status: 'ok',
-    face: { kind: 'face', featureId: match.featureId, role: match.role },
+    face: attachFaceTopoSignature(
+      { kind: 'face', featureId: match.featureId, role: match.role },
+      lastRebuild,
+      solid.featureId,
+      hit.faceId,
+    ),
     faceLabel: formatFaceRoleLabel(match.role, featureName, match.plane),
   };
 }
