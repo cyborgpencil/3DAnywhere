@@ -20,7 +20,12 @@ import {
 import { loadProjectImagesFeature } from '../images/projectImagesLoader';
 import type { AppRuntime } from '../runtime';
 import { FileCommandsChrome } from './FileCommandsChrome';
-import { getLayFlatExportPref, setLayFlatExportPref } from './exportPrefs';
+import {
+  getLayFlatExportPref,
+  getPreserveAssemblyExportPref,
+  setLayFlatExportPref,
+  setPreserveAssemblyExportPref,
+} from './exportPrefs';
 import { buildFileChromeProps } from './fileChromeProps';
 import { buildFileMenu } from './fileMenuBuilder';
 import { loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
@@ -202,6 +207,9 @@ function useStorageUsageTag(enabled: boolean): string | undefined {
 
 function useLayFlatExport() {
   const [layFlatExport, setLayFlatExport] = useState(() => getLayFlatExportPref());
+  const [preserveAssemblyExport, setPreserveAssemblyExport] = useState(() =>
+    getPreserveAssemblyExportPref(),
+  );
   const onToggleLayFlatExport = () => {
     setLayFlatExport((prev) => {
       const next = !prev;
@@ -209,7 +217,19 @@ function useLayFlatExport() {
       return next;
     });
   };
-  return { layFlatExport, onToggleLayFlatExport };
+  const onTogglePreserveAssemblyExport = () => {
+    setPreserveAssemblyExport((prev) => {
+      const next = !prev;
+      setPreserveAssemblyExportPref(next);
+      return next;
+    });
+  };
+  return {
+    layFlatExport,
+    onToggleLayFlatExport,
+    preserveAssemblyExport,
+    onTogglePreserveAssemblyExport,
+  };
 }
 
 function useProjectModalState() {
@@ -336,7 +356,13 @@ export function useProjectFiles(
   const bumpListVersion = (): void => {
     setListVersion((v) => v + 1);
   };
-  const { layFlatExport, onToggleLayFlatExport } = useLayFlatExport();
+  const {
+    layFlatExport,
+    onToggleLayFlatExport,
+    preserveAssemblyExport,
+    onTogglePreserveAssemblyExport,
+  } = useLayFlatExport();
+  const showPreserveToggle = isFeatureEnabled('preservePrintAssembly');
   const docId = useSyncExternalStore(runtime.store.subscribe, () => runtime.store.getDocument().id);
   const schemaWarning = useSchemaMigrationWarning(runtime, docId);
   const lists = useFileLists(runtime, docId, listVersion);
@@ -370,6 +396,8 @@ export function useProjectFiles(
     schemaWarning,
     layFlatExport,
     onToggleLayFlatExport,
+    preserveAssemblyExport: showPreserveToggle ? preserveAssemblyExport : false,
+    onTogglePreserveAssemblyExport: showPreserveToggle ? onTogglePreserveAssemblyExport : undefined,
   });
   const chrome = (
     <FileCommandsChrome

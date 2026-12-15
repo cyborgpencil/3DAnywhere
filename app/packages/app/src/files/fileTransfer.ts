@@ -274,7 +274,10 @@ export async function exportProjectArchive(
 export function buildMeshExport(
   runtime: AppRuntime,
   format: 'stl' | '3mf',
-  options?: { readonly layFlat?: boolean | undefined },
+  options?: {
+    readonly layFlat?: boolean | undefined;
+    readonly preserveAssembly?: boolean | undefined;
+  },
 ): File | null {
   const doc = runtime.store.getDocument();
   const styles = doc.bodyStyles;
@@ -312,7 +315,7 @@ export function buildMeshExport(
   }
   const layFlat = options?.layFlat ?? true;
   const arranged = layFlat
-    ? layFlatForPrint(items)
+    ? layFlatForPrint(items, { preserveAssembly: options?.preserveAssembly })
     : {
         meshes: items.map((item) => item.mesh),
         colorsHex: items.map((item) => item.colorHex),
@@ -333,10 +336,15 @@ export async function exportMeshFile(
   runtime: AppRuntime,
   showToast: ShowToast,
   format: 'stl' | '3mf',
-  options?: { readonly layFlat?: boolean | undefined; readonly share?: boolean | undefined },
+  options?: {
+    readonly layFlat?: boolean | undefined;
+    readonly preserveAssembly?: boolean | undefined;
+    readonly share?: boolean | undefined;
+  },
 ): Promise<void> {
   const layFlat = options?.layFlat ?? true;
-  const file = buildMeshExport(runtime, format, { layFlat });
+  const preserveAssembly = options?.preserveAssembly ?? false;
+  const file = buildMeshExport(runtime, format, { layFlat, preserveAssembly });
   if (!file) {
     showToast('Nothing to export. Import or extrude a solid first.', 'warn');
     return;

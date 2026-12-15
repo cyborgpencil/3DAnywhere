@@ -72,12 +72,18 @@ describe('fileTransferLoader', () => {
     expect(typeof mod.reloadMeshAttachments).toBe('function');
   });
 
-  it('persists lay-flat 3D print preference defaulting to true', async () => {
+  it('persists lay-flat 3D print preference defaulting to true and preserve-assembly defaulting to false', async () => {
     const prefs = await import('./exportPrefs');
     expect(prefs.getLayFlatExportPref()).toBe(true);
     prefs.setLayFlatExportPref(false);
     expect(prefs.getLayFlatExportPref()).toBe(false);
     prefs.setLayFlatExportPref(true);
     expect(prefs.getLayFlatExportPref()).toBe(true);
+
+    expect(prefs.getPreserveAssemblyExportPref()).toBe(false);
+    prefs.setPreserveAssemblyExportPref(true);
+    expect(prefs.getPreserveAssemblyExportPref()).toBe(true);
+    prefs.setPreserveAssemblyExportPref(false);
+    expect(prefs.getPreserveAssemblyExportPref()).toBe(false);
   });
 });

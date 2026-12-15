@@ -218,4 +218,103 @@ describe('layFlatForPrint', () => {
     expect(bboxOf(first).minZ).toBeCloseTo(0, 5);
     expect(signedVolume(first)).toBeCloseTo(signedVolume(nutLike), 3);
   });
+
+  it('keeps Model 2 truck-like chassis+cab upright rather than flipping onto overhanging fenders', () => {
+    const truck = mergeBoxes([
+      makeBox(0, 0, 0, 80, 40, 22), // broad flat chassis/body resting at Z=0
+      makeBox(8, 5, 22, 34, 35, 36), // cab on top
+      makeBox(-4, -3, 12, 16, 43, 18), // cantilevered front bumper & flared fenders above bed
+      makeBox(2, -4, 24, 14, 44, 29), // protruding side mirror/visor cantilevers
+    ]);
+    const res = layFlatForPrint([{ mesh: truck, name: 'Truck Body' }]);
+    expect(res.orientations[0]).toBe('-z');
+    const out = res.meshes[0];
+    expect(out).toBeDefined();
+    if (!out) return;
+    const box = bboxOf(out);
+    expect(box.minZ).toBeCloseTo(0, 5);
+    expect(Math.round(box.maxZ - box.minZ)).toBe(36);
+  });
+
+  it('keeps Model 3 tank-like hull upright when axle pins dip 0.9 mm below flat belly Z=3', () => {
+    const tank = mergeBoxes([
+      makeBox(-40, -25, 3, 40, 25, 25), // 80 x 50 hull belly at Z=3
+      makeBox(-25, -27, 2.1, -21, 27, 6.1), // protruding front axle dipping to 2.1 (0.9 mm below belly)
+      makeBox(21, -27, 2.1, 25, 27, 6.1), // protruding rear axle dipping to 2.1
+      makeBox(-18, -16, 25, 18, 16, 38), // turret on top
+      makeBox(18, -2, 29, 49, 2, 33), // 89 mm overall X span with gun barrel
+    ]);
+    const res = layFlatForPrint([{ mesh: tank, name: 'Tank Hull' }]);
+    expect(res.orientations[0]).toBe('-z');
+    const out = res.meshes[0];
+    expect(out).toBeDefined();
+    if (!out) return;
+    const box = bboxOf(out);
+    expect(box.minZ).toBeCloseTo(0, 5);
+    expect(box.maxZ - box.minZ).toBeLessThan(40);
+  });
+
+  it('auto-groups interlocking PIP chassis + wheels on axles at Z = 0 while packing loose parts separately', () => {
+    const chassis = mergeBoxes([
+      makeBox(0, 0, 1.0, 60, 30, 18), // chassis belly 1.0 mm above wheel bottom
+      makeBox(10, 6, 18, 35, 24, 30), // cab on top so upside-down has small roof + large hull overhang
+      makeBox(10, -4, 4, 14, 34, 8), // protruding front axle across Y
+      makeBox(46, -4, 4, 50, 34, 8), // protruding rear axle across Y
+    ]);
+    const wheelLeft = makeBox(6, -3.7, 0, 18, -0.7, 12); // overlaps axle X/Z with 0.3 mm Y clearance
+    const wheelRight = makeBox(6, 30.7, 0, 18, 33.7, 12);
+    const spareBlock = makeBox(120, 120, 10, 132, 132, 22);
+
+    const res = layFlatForPrint([
+      { mesh: chassis, name: 'Chassis' },
+      { mesh: wheelLeft, name: 'Wheel L' },
+      { mesh: wheelRight, name: 'Wheel R' },
+      { mesh: spareBlock, name: 'Spare' },
+    ]);
+
+    expect(res.orientations.slice(0, 3)).toEqual(['-z', '-z', '-z']);
+    const [cMesh, lMesh, rMesh, sMesh] = res.meshes;
+    if (!cMesh || !lMesh || !rMesh || !sMesh) {
+      throw new Error('expected 4 laid-flat meshes');
+    }
+    const cBox = bboxOf(cMesh);
+    const lBox = bboxOf(lMesh);
+    const rBox = bboxOf(rMesh);
+    const sBox = bboxOf(sMesh);
+
+    // Wheel centers remain coaxial with chassis axle midpoint
+    const cCenterX = (cBox.minX + cBox.maxX) / 2;
+    const lCenterX = (lBox.minX + lBox.maxX) / 2;
+    expect(lCenterX - cCenterX).toBeCloseTo(12 - 30, 3);
+    expect(lBox.minZ).toBeCloseTo(0, 5);
+    expect(rBox.minZ).toBeCloseTo(0, 5);
+    expect(lBox.maxY - cBox.minY).toBeCloseTo(3.3, 2);
+
+    // Loose spare block still grounds independently at Z = 0 with packing gap
+    expect(sBox.minZ).toBeCloseTo(0, 5);
+    expect(sBox.maxX - sBox.minX).toBeCloseTo(12, 3);
+  });
+
+  it('keeps exact relative coordinates for non-touching bodies when preserveAssembly is true', () => {
+    const base = makeBox(10, 20, 5, 40, 40, 10);
+    const floatingCap = makeBox(15, 25, 10.4, 35, 35, 30); // separated in Z by 0.4 mm clearance
+    const res = layFlatForPrint(
+      [
+        { mesh: base, name: 'Base' },
+        { mesh: floatingCap, name: 'Floating Cap' },
+      ],
+      { preserveAssembly: true },
+    );
+    expect(res.orientations).toEqual(['-z', '-z']);
+    const [m0, m1] = res.meshes;
+    if (!m0 || !m1) {
+      throw new Error('expected 2 laid-flat meshes');
+    }
+    const b0 = bboxOf(m0);
+    const b1 = bboxOf(m1);
+    expect(b0.minZ).toBeCloseTo(0, 5);
+    expect(b1.minZ).toBeCloseTo(5.4, 3);
+    expect(b1.minX - b0.minX).toBeCloseTo(5, 3);
+    expect(b1.minY - b0.minY).toBeCloseTo(5, 3);
+  });
 });

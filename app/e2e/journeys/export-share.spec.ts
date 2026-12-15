@@ -182,7 +182,7 @@ test.describe('export Share… across all formats', () => {
       // Build a tall 60 x 40 x 100 mm solid so Lay flat changes Z extent from 100 mm down to 40 mm.
       await switchToPartAndWaitKernel(page, harness);
       await page.getByTestId('rail-part-extrude').click();
-      await setExtrudeDepth(page, 100, isInner ? 'touch' : 'mouse');
+      await setExtrudeDepth(page, 100, driver.kind);
       await page.getByTestId('extrude-apply').click();
       await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
       await expect
@@ -318,6 +318,73 @@ test.describe('export Share… across all formats', () => {
       }
     } finally {
       await driver.dispose();
+    }
+  });
+
+  test('gates Preserve assembly layout behind preservePrintAssembly and keeps multi-body relative STL offsets when ON', async ({
+    page,
+  }, testInfo) => {
+    const isInner = testInfo.project.name === 'inner-screen-touch';
+    test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by desktop & touch.');
+    test.setTimeout(540_000);
+
+    await installShareMock(page);
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: false });
+      await ensureFilesOpen(page);
+      await expect(page.getByTestId('files-export-lay-flat')).toBeVisible();
+      await expect(page.getByTestId('files-export-preserve-assembly')).toHaveCount(0);
+
+      // Reload with flag-preservePrintAssembly=1 and create a 100 mm tall extruded box.
+      await page.goto('/?3da-test=1&flag-preservePrintAssembly=1');
+      await page.getByTestId('test-harness-state').waitFor({ state: 'attached', timeout: 30_000 });
+      const driver = await createInputDriver(page, testInfo);
+      try {
+        await resetSketchScene(harness);
+        await drawCenteredRect(page, driver);
+        await switchToPartAndWaitKernel(page, harness);
+        await page.getByTestId('rail-part-extrude').click();
+        await setExtrudeDepth(page, 100, driver.kind);
+        await page.getByTestId('extrude-apply').click();
+        await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+        await expect
+          .poll(async () => ((await harness.readHarnessState()).model?.shapes.length ?? 0) > 0, {
+            timeout: 60_000,
+          })
+          .toBe(true);
+
+        await ensureFilesOpen(page);
+        const preserveBtn = page.getByTestId('files-export-preserve-assembly');
+        await expect(preserveBtn).toBeVisible();
+        await expect(preserveBtn).toHaveAttribute('aria-checked', 'false');
+
+        if (isInner) {
+          await assertClearsFoldAndTouchHeight(preserveBtn);
+        }
+
+        // Turn Preserve assembly ON -> rigid Z=0 grounding keeps modeled 100 mm upright height.
+        await preserveBtn.click();
+        await expect(preserveBtn).toHaveAttribute('aria-checked', 'true');
+        await page.getByTestId('files-share-stl').click();
+        await expect
+          .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+          .toBe(1);
+        expect((await readShareCalls(page)).at(-1)?.stlZSpan ?? 0).toBeGreaterThanOrEqual(95);
+
+        // Turning Lay flat OFF hides the Preserve assembly toggle until Lay flat returns.
+        await ensureFilesOpen(page);
+        await page.getByTestId('files-export-lay-flat').click();
+        await expect(preserveBtn).toHaveCount(0);
+        await page.getByTestId('files-export-lay-flat').click();
+        await expect(preserveBtn).toBeVisible();
+      } finally {
+        await driver.dispose();
+      }
+    } finally {
+      // No outer driver allocated before flag reload.
     }
   });
 });

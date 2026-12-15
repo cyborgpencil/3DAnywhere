@@ -30,7 +30,8 @@ export type FeatureFlagKey =
   | 'solverWorker'
   | 'frameScheduler'
   | 'adaptiveDpr'
-  | 'bvhWorker';
+  | 'bvhWorker'
+  | 'preservePrintAssembly';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -66,6 +67,8 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   adaptiveDpr: true,
   /** P1-C: build solid pick BVH asynchronously in a Web Worker with bbox fallback until ready. */
   bvhWorker: true,
+  /** Show explicit "Preserve assembly layout" PIP export toggle in Files/Settings menus. */
+  preservePrintAssembly: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

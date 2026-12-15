@@ -27,6 +27,8 @@ export type FileActionsMenuProps = {
   readonly onShareProject?: (() => void) | undefined;
   readonly layFlatExport?: boolean | undefined;
   readonly onToggleLayFlatExport?: (() => void) | undefined;
+  readonly preserveAssemblyExport?: boolean | undefined;
+  readonly onTogglePreserveAssemblyExport?: (() => void) | undefined;
   readonly onExportStl?: (() => void) | undefined;
   readonly onShareStl?: (() => void) | undefined;
   readonly onExport3mf?: (() => void) | undefined;
@@ -155,6 +157,35 @@ function MenuExportRow(props: {
   );
 }
 
+function PrintLayoutToggles(props: {
+  readonly menu: 'files' | 'settings';
+  readonly actions: FileActionsMenuProps;
+}): ReactElement {
+  const { menu: p, actions: a } = props;
+  return (
+    <>
+      {a.onToggleLayFlatExport ? (
+        <MenuToggleItem
+          testId={`${p}-export-lay-flat`}
+          label="Lay flat for 3D print"
+          checked={a.layFlatExport ?? true}
+          tooltip="Orient every part flat on Z = 0 for STL and 3MF print exports"
+          onToggle={a.onToggleLayFlatExport}
+        />
+      ) : null}
+      {a.onTogglePreserveAssemblyExport && (a.layFlatExport ?? true) ? (
+        <MenuToggleItem
+          testId={`${p}-export-preserve-assembly`}
+          label="Preserve assembly layout"
+          checked={a.preserveAssemblyExport ?? false}
+          tooltip="Keep multi-body print-in-place parts together and ground the assembly on Z = 0"
+          onToggle={a.onTogglePreserveAssemblyExport}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** Shared export + Share rows rendered in both FilesMenu and SettingsMenu. */
 export function ExportActionsSection(props: {
   readonly menu: 'files' | 'settings';
@@ -173,15 +204,7 @@ export function ExportActionsSection(props: {
         onExport={wrapAction(onClose, a.onExportProject)}
         onShare={wrapAction(onClose, a.onShareProject)}
       />
-      {a.onToggleLayFlatExport ? (
-        <MenuToggleItem
-          testId={`${p}-export-lay-flat`}
-          label="Lay flat for 3D print"
-          checked={a.layFlatExport ?? true}
-          tooltip="Orient every part flat on Z = 0 for STL and 3MF print exports"
-          onToggle={a.onToggleLayFlatExport}
-        />
-      ) : null}
+      <PrintLayoutToggles menu={p} actions={a} />
       <MenuExportRow
         testId={`${p}-export-stl`}
         label="Export STL"

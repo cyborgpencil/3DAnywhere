@@ -1,4 +1,10 @@
 import type { ImportedMesh } from '../stl/stlCodec';
+import {
+  combineGroupMesh,
+  computeMeshBounds,
+  findInterlockingMeshGroups,
+  type MeshBounds,
+} from './layFlatGrouping';
 
 export type LayFlatInput = {
   readonly mesh: ImportedMesh;
@@ -10,6 +16,8 @@ export type LayFlatOptions = {
   readonly spacingMm?: number | undefined;
   readonly startX?: number | undefined;
   readonly startY?: number | undefined;
+  readonly preserveAssembly?: boolean | undefined;
+  readonly autoGroupInterlocking?: boolean | undefined;
 };
 
 export type LayFlatResult = {
@@ -24,14 +32,9 @@ const ALL_ORIENTATIONS: readonly OrientationId[] = ['-z', '+z', '-x', '+x', '-y'
 const LATCH_ORIENTATIONS: readonly OrientationId[] = ['-x', '+x'];
 const LATCH_NAME_RE = /latch\s*arm/i;
 
-type Bounds = {
-  readonly minX: number;
-  readonly maxX: number;
-  readonly minY: number;
-  readonly maxY: number;
-  readonly minZ: number;
-  readonly maxZ: number;
-};
+const BED_EPS_MM = 0.45;
+const NEAR_BED_EPS_MM = 1.25;
+const CANTILEVER_HEIGHT_MM = 2.0;
 
 /** Maps a vertex by a det=+1 90-degree rotation so the chosen cardinal direction points to -Z. */
 function rotatePoint(
@@ -67,35 +70,48 @@ function rotatePositions(src: Float32Array, orient: OrientationId): Float32Array
   return out;
 }
 
-function computeBounds(pos: Float32Array): Bounds {
+function collectSupportFootprint(
+  pos: Float32Array,
+  idx: Uint32Array,
+  minZ: number,
+): {
+  readonly hasSupport: boolean;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
+} {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  for (let i = 0; i + 2 < pos.length; i += 3) {
-    const x = pos[i] ?? 0;
-    const y = pos[i + 1] ?? 0;
-    const z = pos[i + 2] ?? 0;
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-    if (z < minZ) minZ = z;
-    if (z > maxZ) maxZ = z;
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const ia = (idx[t] ?? 0) * 3;
+    const ib = (idx[t + 1] ?? 0) * 3;
+    const ic = (idx[t + 2] ?? 0) * 3;
+    const az = pos[ia + 2] ?? 0;
+    const bz = pos[ib + 2] ?? 0;
+    const cz = pos[ic + 2] ?? 0;
+    if (Math.min(az, bz, cz) > minZ + BED_EPS_MM + 0.05) continue;
+    for (const base of [ia, ib, ic]) {
+      const px = pos[base] ?? 0;
+      const py = pos[base + 1] ?? 0;
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
   }
-  if (!Number.isFinite(minX)) {
-    return { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 };
-  }
-  return { minX, maxX, minY, maxY, minZ, maxZ };
+  return { hasSupport: Number.isFinite(minX), minX, maxX, minY, maxY };
 }
 
 function scoreOrientation(pos: Float32Array, idx: Uint32Array, orient: OrientationId): number {
-  const { minZ } = computeBounds(pos);
-  const eps = 0.45;
+  const bounds = computeMeshBounds(pos);
+  const support = collectSupportFootprint(pos, idx, bounds.minZ);
   let contactArea = 0;
   let overhangArea = 0;
+  let cantileverPenalty = 0;
+
   for (let t = 0; t + 2 < idx.length; t += 3) {
     const ia = (idx[t] ?? 0) * 3;
     const ib = (idx[t + 1] ?? 0) * 3;
@@ -117,20 +133,47 @@ function scoreOrientation(pos: Float32Array, idx: Uint32Array, orient: Orientati
     const area = 0.5 * area2;
     const uz = nz / area2;
     const centZ = (az + bz + cz) / 3;
-    if (uz < -0.985 && centZ <= minZ + eps) {
+    const heightAboveBed = centZ - bounds.minZ;
+    if (uz < -0.985 && heightAboveBed <= BED_EPS_MM) {
       contactArea += area;
-    } else if (uz < -0.5 && centZ > minZ + eps) {
+    } else if (uz < -0.985 && heightAboveBed <= NEAR_BED_EPS_MM) {
+      contactArea += area * 0.5;
+    } else if (uz < -0.5 && heightAboveBed > BED_EPS_MM) {
       overhangArea += area * -uz;
+      if (uz < -0.85 && heightAboveBed > CANTILEVER_HEIGHT_MM) {
+        const centX = (ax + bx + cx) / 3;
+        const centY = (ay + by + cy) / 3;
+        const outsideSupport =
+          !support.hasSupport ||
+          centX < support.minX - 1 ||
+          centX > support.maxX + 1 ||
+          centY < support.minY - 1 ||
+          centY > support.maxY + 1;
+        if (outsideSupport) {
+          cantileverPenalty += area * -uz * 0.9;
+        }
+      }
     }
   }
-  const baseScore = contactArea - 0.8 * overhangArea;
+
+  const spanX = bounds.maxX - bounds.minX;
+  const spanY = bounds.maxY - bounds.minY;
+  const spanZ = bounds.maxZ - bounds.minZ;
+  const baseMax = Math.max(0.1, Math.max(spanX, spanY));
+  const rawStability = spanZ > baseMax * 1.35 ? (spanZ / baseMax - 1.35) * contactArea * 0.3 : 0;
+  const stabilityPenalty = Math.min(contactArea * 0.55, rawStability);
+  const baseScore = contactArea - 0.8 * overhangArea - cantileverPenalty - stabilityPenalty;
   return orient === '-z' ? baseScore + 1e-3 + Math.abs(baseScore) * 0.01 : baseScore;
 }
 
 function pickBestOrientation(
   mesh: ImportedMesh,
   name: string | undefined,
-): { readonly orient: OrientationId; readonly positions: Float32Array; readonly bounds: Bounds } {
+): {
+  readonly orient: OrientationId;
+  readonly positions: Float32Array;
+  readonly bounds: MeshBounds;
+} {
   const candidates = name && LATCH_NAME_RE.test(name) ? LATCH_ORIENTATIONS : ALL_ORIENTATIONS;
   let bestOrient: OrientationId = candidates[0] ?? '-z';
   let bestPos = rotatePositions(mesh.positionsMm, bestOrient);
@@ -144,7 +187,7 @@ function pickBestOrientation(
       bestPos = pos;
     }
   }
-  return { orient: bestOrient, positions: bestPos, bounds: computeBounds(bestPos) };
+  return { orient: bestOrient, positions: bestPos, bounds: computeMeshBounds(bestPos) };
 }
 
 function translateMesh(
@@ -168,7 +211,104 @@ function translateMesh(
   };
 }
 
-/** Orients every mesh flat onto Z = 0 for 3D printing and shelf-packs multi-body plates cleanly. */
+type PackUnit = {
+  readonly dx: number;
+  readonly dy: number;
+  readonly members: readonly {
+    readonly index: number;
+    readonly item: LayFlatInput;
+    readonly orient: OrientationId;
+    readonly positions: Float32Array;
+  }[];
+  readonly groupBounds: MeshBounds;
+};
+
+function mergeBoundsList(list: readonly MeshBounds[]): MeshBounds {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const b of list) {
+    if (b.minX < minX) minX = b.minX;
+    if (b.maxX > maxX) maxX = b.maxX;
+    if (b.minY < minY) minY = b.minY;
+    if (b.maxY > maxY) maxY = b.maxY;
+    if (b.minZ < minZ) minZ = b.minZ;
+    if (b.maxZ > maxZ) maxZ = b.maxZ;
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function buildPackUnits(inputs: readonly LayFlatInput[], options?: LayFlatOptions): PackUnit[] {
+  if (options?.preserveAssembly) {
+    const memberBounds = inputs.map((item) => computeMeshBounds(item.mesh.positionsMm));
+    const groupBounds = mergeBoundsList(memberBounds);
+    return [
+      {
+        dx: Math.max(0.1, groupBounds.maxX - groupBounds.minX),
+        dy: Math.max(0.1, groupBounds.maxY - groupBounds.minY),
+        groupBounds,
+        members: inputs.map((item, index) => ({
+          index,
+          item,
+          orient: '-z',
+          positions: item.mesh.positionsMm,
+        })),
+      },
+    ];
+  }
+
+  const indicesList =
+    inputs.length > 1 && options?.autoGroupInterlocking !== false
+      ? findInterlockingMeshGroups(inputs.map((i) => i.mesh))
+      : inputs.map((_, i) => [i]);
+
+  return indicesList.map((group) => {
+    if (group.length === 1) {
+      const idx = group[0] ?? 0;
+      const item = inputs[idx];
+      if (!item) {
+        return {
+          dx: 0.1,
+          dy: 0.1,
+          groupBounds: { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 },
+          members: [],
+        };
+      }
+      const picked = pickBestOrientation(item.mesh, item.name);
+      return {
+        dx: Math.max(0.1, picked.bounds.maxX - picked.bounds.minX),
+        dy: Math.max(0.1, picked.bounds.maxY - picked.bounds.minY),
+        groupBounds: picked.bounds,
+        members: [{ index: idx, item, orient: picked.orient, positions: picked.positions }],
+      };
+    }
+
+    const combined = combineGroupMesh(
+      group.map((idx) => inputs[idx]?.mesh).filter((m): m is ImportedMesh => m !== undefined),
+    );
+    const picked = pickBestOrientation(combined, undefined);
+    const members = group.flatMap((idx) => {
+      const item = inputs[idx];
+      if (!item) return [];
+      const positions =
+        picked.orient === '-z'
+          ? item.mesh.positionsMm
+          : rotatePositions(item.mesh.positionsMm, picked.orient);
+      return [{ index: idx, item, orient: picked.orient, positions }];
+    });
+    return {
+      dx: Math.max(0.1, picked.bounds.maxX - picked.bounds.minX),
+      dy: Math.max(0.1, picked.bounds.maxY - picked.bounds.minY),
+      groupBounds: picked.bounds,
+      members,
+    };
+  });
+}
+
+/** Orients every mesh (or interlocking assembly) flat onto Z = 0 for 3D printing and shelf-packs cleanly. */
 export function layFlatForPrint(
   inputs: readonly LayFlatInput[],
   options?: LayFlatOptions,
@@ -178,64 +318,46 @@ export function layFlatForPrint(
   const startX = options?.startX ?? 0;
   const startY = options?.startY ?? 0;
 
-  const oriented = inputs.map((item, index) => {
-    const picked = pickBestOrientation(item.mesh, item.name);
-    const dx = Math.max(0.1, picked.bounds.maxX - picked.bounds.minX);
-    const dy = Math.max(0.1, picked.bounds.maxY - picked.bounds.minY);
-    return { index, item, picked, dx, dy };
-  });
-
-  if (oriented.length === 1) {
-    const only = oriented[0];
-    if (!only) return { meshes: [], colorsHex: [], orientations: [] };
-    const grounded = translateMesh(
-      only.picked.positions,
-      only.item.mesh.indices,
-      -only.picked.bounds.minX + startX,
-      -only.picked.bounds.minY + startY,
-      -only.picked.bounds.minZ,
-    );
-    return {
-      meshes: [grounded],
-      colorsHex: [only.item.colorHex],
-      orientations: [only.picked.orient],
-    };
-  }
+  const units = buildPackUnits(inputs, options);
+  const outMeshes: ImportedMesh[] = new Array<ImportedMesh>(inputs.length);
+  const outColors: (string | undefined)[] = new Array<string | undefined>(inputs.length);
+  const outOrients: OrientationId[] = new Array<OrientationId>(inputs.length);
 
   let totalArea = 0;
   let maxWidth = 0;
-  for (const part of oriented) {
-    totalArea += (part.dx + spacing) * (part.dy + spacing);
-    if (part.dx > maxWidth) maxWidth = part.dx;
+  for (const unit of units) {
+    totalArea += (unit.dx + spacing) * (unit.dy + spacing);
+    if (unit.dx > maxWidth) maxWidth = unit.dx;
   }
   const rowLimit = Math.max(maxWidth, Math.sqrt(totalArea * 1.35));
-  const sorted = [...oriented].sort((a, b) => b.dy - a.dy || b.dx - a.dx);
-
-  const outMeshes: ImportedMesh[] = new Array<ImportedMesh>(oriented.length);
-  const outColors: (string | undefined)[] = new Array<string | undefined>(oriented.length);
-  const outOrients: OrientationId[] = new Array<OrientationId>(oriented.length);
+  const sorted = [...units].sort((a, b) => b.dy - a.dy || b.dx - a.dx);
 
   let cursorX = startX;
   let cursorY = startY;
   let rowHeight = 0;
 
-  for (const part of sorted) {
-    if (cursorX > startX && cursorX - startX + part.dx > rowLimit) {
+  for (const unit of sorted) {
+    if (cursorX > startX && cursorX - startX + unit.dx > rowLimit) {
       cursorX = startX;
       cursorY += rowHeight + spacing;
       rowHeight = 0;
     }
-    outMeshes[part.index] = translateMesh(
-      part.picked.positions,
-      part.item.mesh.indices,
-      cursorX - part.picked.bounds.minX,
-      cursorY - part.picked.bounds.minY,
-      -part.picked.bounds.minZ,
-    );
-    outColors[part.index] = part.item.colorHex;
-    outOrients[part.index] = part.picked.orient;
-    cursorX += part.dx + spacing;
-    if (part.dy > rowHeight) rowHeight = part.dy;
+    const shiftX = cursorX - unit.groupBounds.minX;
+    const shiftY = cursorY - unit.groupBounds.minY;
+    const shiftZ = -unit.groupBounds.minZ;
+    for (const member of unit.members) {
+      outMeshes[member.index] = translateMesh(
+        member.positions,
+        member.item.mesh.indices,
+        shiftX,
+        shiftY,
+        shiftZ,
+      );
+      outColors[member.index] = member.item.colorHex;
+      outOrients[member.index] = member.orient;
+    }
+    cursorX += unit.dx + spacing;
+    if (unit.dy > rowHeight) rowHeight = unit.dy;
   }
 
   return { meshes: outMeshes, colorsHex: outColors, orientations: outOrients };

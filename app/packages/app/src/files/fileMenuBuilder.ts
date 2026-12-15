@@ -33,11 +33,14 @@ export type FileMenuDraft = {
   readonly schemaWarning?: string | undefined;
   readonly layFlatExport?: boolean | undefined;
   readonly onToggleLayFlatExport?: (() => void) | undefined;
+  readonly preserveAssemblyExport?: boolean | undefined;
+  readonly onTogglePreserveAssemblyExport?: (() => void) | undefined;
 };
 
 function buildTransferCallbacks(draft: FileMenuDraft) {
   const { runtime, showToast, run } = draft;
   const layFlat = draft.layFlatExport ?? true;
+  const preserveAssembly = draft.preserveAssemblyExport ?? false;
   const transfer = (
     work: (mod: Awaited<ReturnType<typeof requireFileTransfer>>) => Promise<void>,
     fallback: string,
@@ -64,20 +67,24 @@ function buildTransferCallbacks(draft: FileMenuDraft) {
     ),
     layFlatExport: layFlat,
     onToggleLayFlatExport: draft.onToggleLayFlatExport,
+    preserveAssemblyExport: preserveAssembly,
+    onTogglePreserveAssemblyExport: draft.onTogglePreserveAssemblyExport,
     onExportStl: transfer(
-      (mod) => mod.exportMeshFile(runtime, showToast, 'stl', { layFlat }),
+      (mod) => mod.exportMeshFile(runtime, showToast, 'stl', { layFlat, preserveAssembly }),
       'STL export failed.',
     ),
     onShareStl: transfer(
-      (mod) => mod.exportMeshFile(runtime, showToast, 'stl', { layFlat, share: true }),
+      (mod) =>
+        mod.exportMeshFile(runtime, showToast, 'stl', { layFlat, preserveAssembly, share: true }),
       'STL share failed.',
     ),
     onExport3mf: transfer(
-      (mod) => mod.exportMeshFile(runtime, showToast, '3mf', { layFlat }),
+      (mod) => mod.exportMeshFile(runtime, showToast, '3mf', { layFlat, preserveAssembly }),
       '3MF export failed.',
     ),
     onShare3mf: transfer(
-      (mod) => mod.exportMeshFile(runtime, showToast, '3mf', { layFlat, share: true }),
+      (mod) =>
+        mod.exportMeshFile(runtime, showToast, '3mf', { layFlat, preserveAssembly, share: true }),
       '3MF share failed.',
     ),
     onExportStep: transfer((mod) => mod.exportStepFile(runtime, showToast), 'STEP export failed.'),
