@@ -194,4 +194,33 @@ describe('BridgePanel', () => {
     });
     expect(onConfirmFlipDirection).toHaveBeenCalledTimes(1);
   });
+
+  it('renders inline non-blocking badge and suppresses modal on same-body self-intersection', () => {
+    const el = mount(
+      makeProps({
+        bridgeSupportEnabled: true,
+        sameBodyDetected: true,
+        sameBodySelfIntersection: true,
+        selfIntersection: { bodyName: 'Body 1', lengthMm: 12.4 },
+        selfIntersectConfirmOpen: true,
+      }),
+    );
+    expect(getByTestId(el, 'bridge-same-body-badge').textContent).toContain('Same body detected');
+    expect(getByTestId(el, 'bridge-self-intersect-badge').textContent).toContain(
+      'Passes through Body 1 (12.4 mm)',
+    );
+    expect(walkByTestId(el, 'bridge-self-intersect-dialog')).toBeNull();
+
+    const crossBodyEl = mount(
+      makeProps({
+        bridgeSupportEnabled: true,
+        sameBodyDetected: false,
+        sameBodySelfIntersection: false,
+        selfIntersection: { bodyName: 'Body 2', lengthMm: 24.0 },
+        selfIntersectConfirmOpen: true,
+      }),
+    );
+    expect(walkByTestId(crossBodyEl, 'bridge-self-intersect-badge')).toBeNull();
+    expect(getByTestId(crossBodyEl, 'bridge-self-intersect-dialog')).toBeTruthy();
+  });
 });

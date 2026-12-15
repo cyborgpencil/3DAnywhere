@@ -8,6 +8,7 @@ import {
   type DisplayUnit,
 } from '@3da/core';
 import { DialogNumericRow, DialogSegmentedRow, type NumberPadKey } from '@3da/ui';
+import type { BridgeSelfIntersectionPrompt } from './BridgeSelfIntersectModal';
 import type { BridgeDraft, BridgeFieldKey } from './types';
 
 export type SupportHitStatus = {
@@ -38,14 +39,53 @@ const CONTACT_END_OPTIONS = [
   { value: 'foot', label: 'Foot', testId: 'bridge-contact-foot' },
 ] as const;
 
+function BridgeTwoNodesStatusBadges(props: {
+  readonly sameBodyDetected: boolean;
+  readonly operation: BridgeDraft['operation'];
+  readonly sameBodySelfIntersection?: boolean | undefined;
+  readonly selfIntersection?: BridgeSelfIntersectionPrompt | null | undefined;
+}): ReactElement | null {
+  if (!props.sameBodyDetected) return null;
+  const info = props.sameBodySelfIntersection ? props.selfIntersection : null;
+  const outcomeText = props.operation === 'join' ? 'and will fuse on OK' : 'as a new body on OK';
+  return (
+    <>
+      <div className="bridge-status-pill" data-testid="bridge-same-body-badge">
+        <span className="bridge-status-pill__dot" aria-hidden="true" />
+        <span>Same body detected</span>
+      </div>
+      {info ? (
+        <div
+          className="bridge-status-pill bridge-status-pill--warn"
+          role="status"
+          data-testid="bridge-self-intersect-badge"
+          title={`Bridge path crosses ${info.lengthMm.toFixed(1)} mm of ${info.bodyName} ${outcomeText}`}
+        >
+          <span className="bridge-status-pill__dot" aria-hidden="true" />
+          <span>{`Passes through ${info.bodyName} (${info.lengthMm.toFixed(1)} mm)`}</span>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** Mode segmented switcher (`Two nodes` | `Support`) and same-body / ray-hit status pill (`bridge-09`, `bridge-10`). */
 export function BridgeModeAndStatus(props: {
   readonly draft: BridgeDraft;
   readonly sameBodyDetected: boolean;
+  readonly sameBodySelfIntersection?: boolean | undefined;
+  readonly selfIntersection?: BridgeSelfIntersectionPrompt | null | undefined;
   readonly supportHitStatus?: SupportHitStatus | undefined;
   readonly onUpdateDraft: (patch: Partial<BridgeDraft>) => void;
 }): ReactElement {
-  const { draft, sameBodyDetected, supportHitStatus, onUpdateDraft } = props;
+  const {
+    draft,
+    sameBodyDetected,
+    sameBodySelfIntersection,
+    selfIntersection,
+    supportHitStatus,
+    onUpdateDraft,
+  } = props;
   const hitState = supportHitStatus?.state ?? 'idle';
   return (
     <>
@@ -71,11 +111,13 @@ export function BridgeModeAndStatus(props: {
           });
         }}
       />
-      {draft.mode === 'two-nodes' && sameBodyDetected ? (
-        <div className="bridge-status-pill" data-testid="bridge-same-body-badge">
-          <span className="bridge-status-pill__dot" aria-hidden="true" />
-          <span>Same body detected</span>
-        </div>
+      {draft.mode === 'two-nodes' ? (
+        <BridgeTwoNodesStatusBadges
+          sameBodyDetected={sameBodyDetected}
+          operation={draft.operation}
+          sameBodySelfIntersection={sameBodySelfIntersection}
+          selfIntersection={selfIntersection}
+        />
       ) : null}
       {draft.mode === 'support' && hitState === 'hit' ? (
         <div className="bridge-status-pill" data-testid="bridge-support-hit-badge">

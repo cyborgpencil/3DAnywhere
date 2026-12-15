@@ -276,6 +276,144 @@ export function buildThreeWallArchive(): Uint8Array {
   });
 }
 
+function rectPoints(x0: number, y0: number, x1: number, y1: number): readonly Vec2Mm[] {
+  return [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ];
+}
+
+/** Three separate wall bodies (`Body 1`, `Body 2`, `Body 3`) with outer inner-face nodes crossing `Body 2` (24 mm). */
+export function buildMultiBodyThreeWallArchive(): Uint8Array {
+  let seq = 0;
+  const doc = createDocument({
+    name: 'MultiBodyThreeWallSelfIntersect',
+    idGenerator: () => {
+      seq += 1;
+      return `id-${String(seq)}`;
+    },
+  });
+  const compId = doc.activeComponentId;
+  const comp = doc.nodes[compId] as ComponentNode;
+  const xyPlaneId = comp.childIds[0] ?? 'id-3';
+  const nodes: Record<string, ProjectDocument['nodes'][string]> = { ...doc.nodes };
+  const childIds = [...comp.childIds];
+  const features: ExtrudeFeature[] = [];
+
+  const wallSpecs = [
+    {
+      skId: 'sk-w1',
+      skName: 'Sketch 1',
+      exId: 'ex-1',
+      exName: 'Extrude 1',
+      bId: 'body-1',
+      bName: 'Body 1',
+      pts: rectPoints(0, 15, 20, 50),
+    },
+    {
+      skId: 'sk-w2',
+      skName: 'Sketch 2',
+      exId: 'ex-2',
+      exName: 'Extrude 2',
+      bId: 'body-2',
+      bName: 'Body 2',
+      pts: rectPoints(68, 15, 92, 50),
+    },
+    {
+      skId: 'sk-w3',
+      skName: 'Sketch 3',
+      exId: 'ex-3',
+      exName: 'Extrude 3',
+      bId: 'body-3',
+      bName: 'Body 3',
+      pts: rectPoints(140, 15, 160, 50),
+    },
+  ] as const;
+
+  for (const w of wallSpecs) {
+    const sk = buildClosedPolygonSketch(w.skId, w.skName, compId, xyPlaneId, w.pts);
+    const ex: ExtrudeFeature = {
+      id: w.exId,
+      name: w.exName,
+      suppressed: false,
+      kind: 'extrude',
+      sketchId: sk.id,
+      profileId: null,
+      distanceMm: 40,
+      direction: 'positive',
+    };
+    const body: BodyNode = {
+      id: w.bId,
+      kind: 'body',
+      name: w.bName,
+      parentId: compId,
+      visible: true,
+      locked: false,
+      sourceFeatureId: ex.id,
+    };
+    nodes[sk.id] = sk;
+    nodes[body.id] = body;
+    childIds.push(sk.id, body.id);
+    features.push(ex);
+  }
+
+  const faceNodeSpecs = [
+    {
+      sketchId: 'sk-n1',
+      sketchName: 'Sketch 4',
+      planeId: 'pl-n1',
+      featureId: 'ex-1',
+      role: 'side:l1',
+      pointId: 'pt-n1',
+    },
+    {
+      sketchId: 'sk-n2',
+      sketchName: 'Sketch 5',
+      planeId: 'pl-n2',
+      featureId: 'ex-3',
+      role: 'side:l3',
+      pointId: 'pt-n2',
+    },
+  ] as const;
+
+  for (const fn of faceNodeSpecs) {
+    const pl: PlaneNode = {
+      id: fn.planeId,
+      kind: 'plane',
+      name: `${fn.sketchName} Plane`,
+      parentId: compId,
+      visible: false,
+      locked: false,
+      originMm: { x: 0, y: 0, z: 0 },
+      normal: { x: 0, y: 0, z: 1 },
+      xAxis: { x: 1, y: 0, z: 0 },
+      source: { kind: 'face', featureId: fn.featureId, role: fn.role },
+    };
+    const sk: SketchNode = {
+      id: fn.sketchId,
+      kind: 'sketch',
+      name: fn.sketchName,
+      parentId: compId,
+      visible: true,
+      locked: false,
+      planeId: fn.planeId,
+      entities: {
+        [fn.pointId]: { id: fn.pointId, kind: 'point', xMm: 0, yMm: 0, construction: false },
+      },
+      constraints: {},
+      dimensions: {},
+    };
+    nodes[pl.id] = pl;
+    nodes[sk.id] = sk;
+    childIds.push(pl.id, sk.id);
+  }
+
+  nodes[compId] = { ...comp, childIds, features };
+  return packProjectArchive({ document: { ...doc, nodes } });
+}
+
 function makeCircleSketch(args: {
   readonly id: NodeId;
   readonly name: string;

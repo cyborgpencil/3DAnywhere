@@ -63,6 +63,17 @@
   background: var(--color-text-muted);
 }
 
+.bridge-status-pill--warn {
+  border-color: rgba(255, 179, 71, 0.55);
+  background: rgba(255, 179, 71, 0.12);
+  color: #ffd089;
+  font-weight: 500;
+}
+
+.bridge-status-pill--warn .bridge-status-pill__dot {
+  background: #ff9c59;
+}
+
 .bridge-warn {
   margin: 0 0 8px;
   padding: 6px 8px;

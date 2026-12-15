@@ -37,6 +37,7 @@ export type BridgePanelProps = {
   readonly padVisible?: boolean | undefined;
   readonly bridgeSupportEnabled?: boolean | undefined;
   readonly sameBodyDetected?: boolean | undefined;
+  readonly sameBodySelfIntersection?: boolean | undefined;
   readonly supportHitStatus?: SupportHitStatus | undefined;
   readonly selfIntersection?: BridgeSelfIntersectionPrompt | null | undefined;
   readonly selfIntersectConfirmOpen?: boolean | undefined;
@@ -398,7 +399,12 @@ function buildSharedNumeric(
 }
 
 function renderBridgeSelfIntersectModal(props: BridgePanelProps): ReactElement | null {
-  if (!props.bridgeSupportEnabled || !props.selfIntersectConfirmOpen || !props.selfIntersection) {
+  if (
+    !props.bridgeSupportEnabled ||
+    !props.selfIntersectConfirmOpen ||
+    !props.selfIntersection ||
+    props.sameBodySelfIntersection
+  ) {
     return null;
   }
   return (
@@ -458,6 +464,8 @@ export function BridgePanel(props: BridgePanelProps): ReactElement {
           <BridgeModeAndStatus
             draft={draft}
             sameBodyDetected={sameBodyDetected}
+            sameBodySelfIntersection={Boolean(props.sameBodySelfIntersection)}
+            selfIntersection={props.selfIntersection}
             supportHitStatus={props.supportHitStatus}
             onUpdateDraft={props.onUpdateDraft}
           />

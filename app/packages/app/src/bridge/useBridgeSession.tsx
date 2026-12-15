@@ -132,6 +132,7 @@ function useBridgeCommitHandlers(args: {
   readonly canApply: boolean;
   readonly targetBodyIds: readonly string[];
   readonly selfIntersection: BridgeSelfIntersectionInfo | null;
+  readonly sameBodySelfIntersection: boolean;
   readonly setSelfIntersectConfirmOpen: (open: boolean) => void;
   readonly cancelDraft: () => void;
 }) {
@@ -142,6 +143,7 @@ function useBridgeCommitHandlers(args: {
     canApply,
     targetBodyIds,
     selfIntersection,
+    sameBodySelfIntersection,
     setSelfIntersectConfirmOpen,
     cancelDraft,
   } = args;
@@ -165,7 +167,7 @@ function useBridgeCommitHandlers(args: {
   const applyDraft = useCallback(() => {
     const cur = latestDraftRef.current;
     if (!cur || !canApply) return;
-    if (bridgeSupportEnabled && selfIntersection) {
+    if (bridgeSupportEnabled && selfIntersection && !sameBodySelfIntersection) {
       setSelfIntersectConfirmOpen(true);
       return;
     }
@@ -175,6 +177,7 @@ function useBridgeCommitHandlers(args: {
     canApply,
     commitNow,
     latestDraftRef,
+    sameBodySelfIntersection,
     selfIntersection,
     setSelfIntersectConfirmOpen,
   ]);
@@ -194,6 +197,7 @@ type RenderBridgePanelArgs = {
   readonly validationError: string | undefined;
   readonly bridgeSupportEnabled: boolean;
   readonly sameBodyDetected: boolean;
+  readonly sameBodySelfIntersection: boolean;
   readonly supportHitStatus: SupportHitStatus;
   readonly selfIntersection: BridgeSelfIntersectionPrompt | null;
   readonly selfIntersectConfirmOpen: boolean;
@@ -222,6 +226,7 @@ function renderBridgePanel(args: RenderBridgePanelArgs): ReactElement | null {
         disabledReason={args.validationError}
         bridgeSupportEnabled={args.bridgeSupportEnabled}
         sameBodyDetected={args.sameBodyDetected}
+        sameBodySelfIntersection={args.sameBodySelfIntersection}
         supportHitStatus={args.supportHitStatus}
         selfIntersection={args.selfIntersection}
         selfIntersectConfirmOpen={args.selfIntersectConfirmOpen}
@@ -248,6 +253,7 @@ function useBridgePanelCallback(args: Omit<RenderBridgePanelArgs, 'pad'>) {
     validationError,
     bridgeSupportEnabled,
     sameBodyDetected,
+    sameBodySelfIntersection,
     supportHitStatus,
     selfIntersection,
     selfIntersectConfirmOpen,
@@ -270,6 +276,7 @@ function useBridgePanelCallback(args: Omit<RenderBridgePanelArgs, 'pad'>) {
         validationError,
         bridgeSupportEnabled,
         sameBodyDetected,
+        sameBodySelfIntersection,
         supportHitStatus,
         selfIntersection,
         selfIntersectConfirmOpen,
@@ -290,6 +297,7 @@ function useBridgePanelCallback(args: Omit<RenderBridgePanelArgs, 'pad'>) {
       onConfirmFlipDirection,
       onConfirmKeep,
       sameBodyDetected,
+      sameBodySelfIntersection,
       selfIntersectConfirmOpen,
       selfIntersection,
       supportHitStatus,
@@ -403,6 +411,20 @@ function packBridgeSession(args: {
   };
 }
 
+function resolveBridgeFeatureLabel(deps: BridgeSessionDeps, draft: BridgeDraft | null): string {
+  if (!draft?.editingFeatureId) return nextBridgeFeatureName(deps.doc);
+  return deps.features.find((f) => f.id === draft.editingFeatureId)?.name ?? 'Bridge';
+}
+
+function buildSelfIntersectPrompt(
+  doc: ProjectDocument,
+  info: BridgeSelfIntersectionInfo | null,
+): BridgeSelfIntersectionPrompt | null {
+  return info
+    ? { bodyName: resolveBodyDisplayName(doc, info.bodyId), lengthMm: info.lengthMm }
+    : null;
+}
+
 /** React session hook managing node picking, Support ray-casting, live preview, and validation for Bridge. */
 export function useBridgeSession(deps: BridgeSessionDeps) {
   const [draft, setDraft] = useState<BridgeDraft | null>(null);
@@ -434,26 +456,18 @@ export function useBridgeSession(deps: BridgeSessionDeps) {
     canApply,
     targetBodyIds: derived.targetBodyIds,
     selfIntersection: derived.selfIntersection,
+    sameBodySelfIntersection: derived.sameBodySelfIntersection,
     setSelfIntersectConfirmOpen,
     cancelDraft,
   });
   const confirm = useBridgeConfirmCallbacks({ setSelfIntersectConfirmOpen, commitNow, setDraft });
-  const selfIntersectPrompt: BridgeSelfIntersectionPrompt | null = useMemo(
-    () =>
-      derived.selfIntersection
-        ? {
-            bodyName: resolveBodyDisplayName(deps.doc, derived.selfIntersection.bodyId),
-            lengthMm: derived.selfIntersection.lengthMm,
-          }
-        : null,
+  const selfIntersectPrompt = useMemo(
+    () => buildSelfIntersectPrompt(deps.doc, derived.selfIntersection),
     [deps.doc, derived.selfIntersection],
   );
-  const featureLabel = !draft?.editingFeatureId
-    ? nextBridgeFeatureName(deps.doc)
-    : (deps.features.find((f) => f.id === draft.editingFeatureId)?.name ?? 'Bridge');
   const renderPanel = useBridgePanelCallback({
     draft,
-    featureLabel,
+    featureLabel: resolveBridgeFeatureLabel(deps, draft),
     doc: deps.doc,
     closedSketches: derived.closedSketches,
     canJoin: derived.canJoin,
@@ -462,6 +476,7 @@ export function useBridgeSession(deps: BridgeSessionDeps) {
     validationError: derived.validationError,
     bridgeSupportEnabled,
     sameBodyDetected: derived.sameBodyDetected,
+    sameBodySelfIntersection: derived.sameBodySelfIntersection,
     supportHitStatus: derived.supportHitStatus,
     selfIntersection: selfIntersectPrompt,
     selfIntersectConfirmOpen,

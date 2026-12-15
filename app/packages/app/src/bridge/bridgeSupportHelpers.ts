@@ -1,5 +1,5 @@
 import type { BridgeSupportDirection, NodeId, ProjectDocument } from '@3da/core';
-import type { BridgeRayHitInfo } from '@3da/kernel';
+import type { BridgeRayHitInfo, BridgeSelfIntersectionInfo } from '@3da/kernel';
 import type { BridgeDraft, SupportHitStatus } from '../../../features/bridge-tool/src/index';
 import type { ResolvedBridgeNode } from './bridgePick';
 
@@ -35,6 +35,25 @@ export function isSameBodyBridge(
   if (idsA.length === 0 || idsB.length === 0) return false;
   const combined = new Set([...idsA, ...idsB]);
   return combined.size === 1;
+}
+
+/**
+ * True when a detected self-intersection occurs on the single body already
+ * targeted by a Two-nodes same-body Bridge (so no blocking modal is needed).
+ */
+export function isSameBodySelfIntersection(args: {
+  readonly sameBodyDetected: boolean;
+  readonly targetBodyIds: readonly NodeId[];
+  readonly selfIntersection: BridgeSelfIntersectionInfo | null;
+}): boolean {
+  if (!args.sameBodyDetected || !args.selfIntersection || args.targetBodyIds.length !== 1) {
+    return false;
+  }
+  const ownBodyId = args.targetBodyIds[0];
+  return (
+    Boolean(ownBodyId) &&
+    (args.selfIntersection.bodyId === null || args.selfIntersection.bodyId === ownBodyId)
+  );
 }
 
 /** Resolves a human-readable `BodyNode` name from its originating feature ID. */

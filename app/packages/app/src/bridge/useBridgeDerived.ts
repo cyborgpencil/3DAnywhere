@@ -30,6 +30,7 @@ import {
   buildBridgePreviewKey,
   buildSupportHitStatus,
   isSameBodyBridge,
+  isSameBodySelfIntersection,
 } from './bridgeSupportHelpers';
 
 export type BridgeSessionDeps = {
@@ -318,6 +319,22 @@ export function useBridgeDerivedAndPreview(
       draft,
     ],
   );
+  const sameBodySelfIntersection = useMemo(
+    () =>
+      isSameBodySelfIntersection({
+        sameBodyDetected: base.sameBodyDetected,
+        targetBodyIds,
+        selfIntersection: base.selfIntersection,
+      }),
+    [base.sameBodyDetected, base.selfIntersection, targetBodyIds],
+  );
 
-  return { ...base, targetBodyIds, canJoin, supportHitStatus, validationError };
+  return {
+    ...base,
+    targetBodyIds,
+    canJoin,
+    supportHitStatus,
+    validationError,
+    sameBodySelfIntersection,
+  };
 }

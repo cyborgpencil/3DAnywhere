@@ -16,6 +16,7 @@ import { settledCamera } from '../drivers/cameraFrames';
 import { setupBridgeScene } from '../frame-check/scenarios/bridge';
 import {
   buildModel1LBracketArchive,
+  buildMultiBodyThreeWallArchive,
   buildSameBodyUArchive,
   buildSupportCBracketArchive,
   buildThreeWallArchive,
@@ -249,6 +250,7 @@ async function importArchiveFixture(
   harness: HarnessClient,
   archivePath: string,
   bytes: Uint8Array,
+  expectedSolidCount = '1',
 ): Promise<void> {
   writeFileSync(archivePath, bytes);
   await harness.startKernel();
@@ -256,9 +258,13 @@ async function importArchiveFixture(
     timeout: 120_000,
   });
   await page.getByTestId('file-open-input').setInputFiles(archivePath);
-  await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
-    timeout: 60_000,
-  });
+  await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+    'data-solid-count',
+    expectedSolidCount,
+    {
+      timeout: 60_000,
+    },
+  );
   await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
   await page.getByTestId('view-cube-persp').click();
@@ -378,7 +384,60 @@ test.describe('Part mode Bridge same-body & Support', () => {
     });
   });
 
-  test('desktop-mouse: 3-wall self-intersection warns with Cancel focused and Keep override', async ({
+  test('same-body 3-wall shows non-blocking badge and commits on OK without modal', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'inner-screen-pen',
+      'Desktop and inner-screen touch journey.',
+    );
+    test.setTimeout(150_000);
+    const harness = await gotoBridgeSupportApp(page);
+    await importArchiveFixture(
+      page,
+      harness,
+      testInfo.outputPath('three-wall-same-body.3da'),
+      buildThreeWallArchive(),
+    );
+
+    await page.getByTestId('rail-part-bridge').click();
+    await expect(page.getByTestId('bridge-panel')).toBeVisible();
+    await expect(page.getByTestId('bridge-same-body-badge')).toContainText('Same body detected');
+    await expect(page.getByTestId('bridge-self-intersect-overlay')).toBeVisible({
+      timeout: 60_000,
+    });
+    const badge = page.getByTestId('bridge-self-intersect-badge');
+    await expect(badge).toContainText('Passes through Body 1 (24.0 mm)');
+    if (testInfo.project.name === 'inner-screen-touch') {
+      const panelBox = await page.getByTestId('bridge-panel').boundingBox();
+      const badgeBox = await badge.boundingBox();
+      expect(panelBox).toBeTruthy();
+      expect(badgeBox).toBeTruthy();
+      if (panelBox && badgeBox) {
+        expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(376);
+        expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(376);
+      }
+    }
+    const badgeShotDir = env.BRIDGE_BADGE_SHOT_DIR;
+    const badgeShotPath = badgeShotDir
+      ? join(
+          badgeShotDir,
+          testInfo.project.name === 'inner-screen-touch'
+            ? 'app-02-inner.png'
+            : 'app-01-desktop.png',
+        )
+      : (env.BRIDGE_BADGE_SHOT_PATH ?? testInfo.outputPath('same-body-bridge-badge-desktop.png'));
+    await page.screenshot({ path: badgeShotPath });
+    await page.getByTestId('bridge-ok').click();
+
+    await expect(page.getByTestId('bridge-self-intersect-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('bridge-panel')).toHaveCount(0);
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
+      timeout: 60_000,
+    });
+  });
+
+  test('desktop-mouse: cross-body 3-wall self-intersection opens modal with Cancel focused and Keep override', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
@@ -387,8 +446,9 @@ test.describe('Part mode Bridge same-body & Support', () => {
     await importArchiveFixture(
       page,
       harness,
-      testInfo.outputPath('three-wall.3da'),
-      buildThreeWallArchive(),
+      testInfo.outputPath('three-wall-multi-body.3da'),
+      buildMultiBodyThreeWallArchive(),
+      '3',
     );
 
     await page.getByTestId('rail-part-bridge').click();
@@ -396,11 +456,13 @@ test.describe('Part mode Bridge same-body & Support', () => {
     await expect(page.getByTestId('bridge-self-intersect-overlay')).toBeVisible({
       timeout: 60_000,
     });
+    await expect(page.getByTestId('bridge-self-intersect-badge')).toHaveCount(0);
+    await page.getByTestId('bridge-result-join').check();
     await page.getByTestId('bridge-ok').click();
 
     const dialog = page.getByTestId('bridge-self-intersect-dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText('Bridge passes through Body 1');
+    await expect(dialog).toContainText('Bridge passes through Body 2');
     await expect(dialog).toContainText('24.0 mm');
     await expect(page.getByTestId('bridge-warn-cancel')).toBeFocused();
     await expect(page.getByTestId('bridge-warn-flip')).toBeDisabled();
@@ -413,7 +475,7 @@ test.describe('Part mode Bridge same-body & Support', () => {
     await expect(dialog).toBeVisible();
     await page.getByTestId('bridge-warn-keep').click();
     await expect(page.getByTestId('bridge-panel')).toHaveCount(0);
-    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '1', {
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-solid-count', '2', {
       timeout: 60_000,
     });
   });
