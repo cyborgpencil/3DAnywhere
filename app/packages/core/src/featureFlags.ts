@@ -84,7 +84,7 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
       'P3-C render backend abstraction, capability probe, and Figma-style WebGL2 mid-session fallback.',
   },
   imperativeCameraOverlays: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-02-28',
     reason: 'P3-A imperative per-frame camera and HTML/SVG overlay projection outside React.',
   },

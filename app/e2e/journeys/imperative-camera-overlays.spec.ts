@@ -27,12 +27,21 @@ type CanvasRenderStatsSnapshot = {
   readonly imperativeCameraActive: boolean;
 };
 
-function flagEnabledEntryPath(): string {
+function defaultEntryPath(): string {
   const base = resolveAppEntryPath();
   const [pathname, rawSearch = ''] = base.split('?');
   const params = new URLSearchParams(rawSearch);
   if (!params.has('3da-test')) params.set('3da-test', '1');
-  params.set('flag-imperativeCameraOverlays', '1');
+  params.delete('flag-imperativeCameraOverlays');
+  return `${pathname || '/'}?${params.toString()}`;
+}
+
+function flagDisabledEntryPath(): string {
+  const base = resolveAppEntryPath();
+  const [pathname, rawSearch = ''] = base.split('?');
+  const params = new URLSearchParams(rawSearch);
+  if (!params.has('3da-test')) params.set('3da-test', '1');
+  params.set('flag-imperativeCameraOverlays', '0');
   return `${pathname || '/'}?${params.toString()}`;
 }
 
@@ -111,7 +120,7 @@ async function cubeCenterOffset(page: Page): Promise<{ dx: number; dy: number }>
 }
 
 test.describe('P3-A imperative camera and overlays journey', () => {
-  test('orbits, pans, and zooms Part 3D, Move gizmo, and Sketch overlays with zero App re-renders', async ({
+  test('default-ON imperative camera updates world & overlays with 0 App re-renders during continuous moves', async ({
     page,
   }, testInfo) => {
     test.skip(
@@ -119,7 +128,7 @@ test.describe('P3-A imperative camera and overlays journey', () => {
       'Covered on desktop-mouse and inner-screen-touch.',
     );
     test.setTimeout(300_000);
-    await gotoApp(page, flagEnabledEntryPath());
+    await gotoApp(page, defaultEntryPath());
     const driver = await createInputDriver(page, testInfo);
     const harness = createHarnessClient(page);
 
@@ -263,5 +272,16 @@ test.describe('P3-A imperative camera and overlays journey', () => {
     } finally {
       await driver.dispose();
     }
+  });
+
+  test('disables imperative camera host via ?flag-imperativeCameraOverlays=0 kill-switch', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'inner-screen-pen',
+      'Covered on desktop-mouse and inner-screen-touch.',
+    );
+    await gotoApp(page, flagDisabledEntryPath());
+    await expect.poll(async () => (await readCameraStats(page)).active).toBe(false);
   });
 });
