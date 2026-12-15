@@ -9,6 +9,7 @@ import {
   type SelectionMarksInput,
 } from './selectionMarks';
 import { bodySelectionMarks, faceOutline, marksEmpty } from './selectionMarksData';
+import { MAX_MAIN_THREAD_EDGES_TRIANGLES } from './worldLook';
 import type { WorldSolidMesh } from './worldSolids';
 
 /** A unit square face (two triangles, shared indices) with its four edges as segment pairs. */
@@ -196,5 +197,24 @@ describe('buildSelectionMarks', () => {
     expect(ghostLines?.material.depthTest).toBe(false);
     expect(ghostLines?.material.dashed).toBe(true);
     expect(ghostLines?.material.color.getHex()).toBe(LINE_STYLES.bodyHiddenGhost.color);
+  });
+
+  it('uses bounding-box outline segments for large edge-less meshes instead of CPU EdgesGeometry', () => {
+    const triCount = MAX_MAIN_THREAD_EDGES_TRIANGLES + 50;
+    const positionsMm = new Float32Array([0, 0, 0, 10, 0, 0, 10, 20, 30]);
+    const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const indices = new Uint32Array(triCount * 3);
+    for (let t = 0; t < triCount; t += 1) {
+      indices[t * 3] = 0;
+      indices[t * 3 + 1] = 1;
+      indices[t * 3 + 2] = 2;
+    }
+    const bigMesh: WorldSolidMesh = {
+      handleId: 'big',
+      featureId: 'f',
+      mesh: { positionsMm, normals, indices, triangleCount: triCount },
+    };
+    const bodyMarks = bodySelectionMarks(bigMesh, 'body', [{ kind: 'body', handleId: 'big' }], []);
+    expect(bodyMarks.selectedBodyOutline.length).toBe(12 * 6);
   });
 });

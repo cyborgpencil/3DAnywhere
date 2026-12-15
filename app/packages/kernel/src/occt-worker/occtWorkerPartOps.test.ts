@@ -12,6 +12,7 @@ import type {
   SweepFeature,
 } from '@3da/core';
 import type { KernelProfile2D } from '../protocol/types';
+import { runTessellate } from './solidIo';
 import { runRebuild } from './solidRebuild';
 import { createSolidSession, disposeSolidSession } from './solidSession';
 
@@ -180,6 +181,13 @@ describe('OCCT worker Schema 7 Part ops (C28-C30, C32)', () => {
       expect(resShell.status).toBe('ok');
       expect(resShell.shapes[0]?.volumeMm3 ?? 0).toBeLessThan(6000);
       expect(resShell.shapes[0]?.volumeMm3 ?? 0).toBeGreaterThan(3000);
+      if (resShell.shapes[0]) {
+        const tess = runTessellate(session, { handleId: resShell.shapes[0].handleId });
+        expect(tess.mesh.vertexFaceIds?.length).toBe(tess.mesh.positionsMm.length / 3);
+        expect(tess.mesh.normals.length).toBe(tess.mesh.positionsMm.length);
+        expect(tess.mesh.normals.some((n) => n !== 0)).toBe(true);
+        expect((tess.mesh.edgePositionsMm?.length ?? 0) >= 6).toBe(true);
+      }
 
       // 2. Draft (side faces tapered relative to XY reduces volume on +5° inward draft)
       const draftFeat: DraftFeature = {

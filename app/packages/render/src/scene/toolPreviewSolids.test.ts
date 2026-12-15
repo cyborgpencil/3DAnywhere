@@ -16,6 +16,7 @@ import {
   TOOL_PREVIEW_STYLE,
   toolPreviewExtent,
 } from './toolPreviewSolids';
+import { MAX_MAIN_THREAD_EDGES_TRIANGLES } from './worldLook';
 import type { WorldSolidMeshData } from './worldSolids';
 
 const BOX_MESH: WorldSolidMeshData = {
@@ -125,5 +126,38 @@ describe('toolPreviewExtent', () => {
       positionsMm: BOX_MESH.positionsMm.map((v, i) => (i % 3 === 0 ? v + 20 : v)),
     };
     expect(toolPreviewExtent({ meshes: [BOX_MESH, shifted], tone: 'add' })).toBe('30.0x10.0');
+  });
+
+  it('prefers worker edgePositionsMm and skips EdgesGeometry for huge edge-less previews', () => {
+    const groupWithKernelEdges = new Group();
+    addToolPreviewSolids(groupWithKernelEdges, {
+      meshes: [{ ...BOX_MESH, edgePositionsMm: new Float32Array([0, 0, 0, 10, 0, 0]) }],
+      tone: 'add',
+    });
+    expect(groupWithKernelEdges.children).toHaveLength(2);
+    const edges = groupWithKernelEdges.children[1] as LineSegments;
+    expect(edges.geometry.getAttribute('position').count).toBe(2);
+
+    const triCount = MAX_MAIN_THREAD_EDGES_TRIANGLES + 50;
+    const indices = new Uint32Array(triCount * 3);
+    for (let t = 0; t < triCount; t += 1) {
+      indices[t * 3] = 0;
+      indices[t * 3 + 1] = 1;
+      indices[t * 3 + 2] = 2;
+    }
+    const groupBig = new Group();
+    addToolPreviewSolids(groupBig, {
+      meshes: [
+        {
+          positionsMm: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
+          normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+          indices,
+          triangleCount: triCount,
+        },
+      ],
+      tone: 'add',
+    });
+    expect(groupBig.children).toHaveLength(1);
+    expect(groupBig.children[0]).toBeInstanceOf(Mesh);
   });
 });

@@ -1,11 +1,11 @@
 import { isFeatureEnabled, type BodyStyle } from '@3da/core';
 import {
+  BufferAttribute,
   CanvasTexture,
   Color,
   DirectionalLight,
   DoubleSide,
   EdgesGeometry,
-  Float32BufferAttribute,
   HemisphereLight,
   LineBasicMaterial,
   LineSegments,
@@ -14,7 +14,6 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   SRGBColorSpace,
-  Uint32BufferAttribute,
   BufferGeometry,
   type Material,
   type Object3D,
@@ -26,6 +25,12 @@ export const SOLID_ROUGHNESS = 0.6;
 export const SOLID_METALNESS = 0;
 /** Feature edges: faces meeting steeper than this are drawn. */
 export const EDGE_THRESHOLD_DEG = 30;
+/**
+ * Maximum triangle count for computing `EdgesGeometry` on the main thread when a mesh has no
+ * worker-supplied `edgePositionsMm`. B-rep solids and Mesh-mode bodies carry `edgePositionsMm`;
+ * large edge-less imports above this limit skip CPU `EdgesGeometry` to protect the 16.7 ms frame budget.
+ */
+export const MAX_MAIN_THREAD_EDGES_TRIANGLES = 8_000;
 /** Matches the desktop viewport mockup stroke (`#22272b` at 75%). */
 export const EDGE_OPACITY = 0.75;
 
@@ -289,13 +294,14 @@ export function createFeatureEdges(
   if (edgePositionsMm !== undefined && isFeatureEnabled('retainedIndexedRenderer')) {
     if (edgePositionsMm.length < 6) return null;
     const edgeGeom = new BufferGeometry();
-    edgeGeom.setAttribute('position', new Float32BufferAttribute(edgePositionsMm, 3));
+    edgeGeom.setAttribute('position', new BufferAttribute(edgePositionsMm, 3));
     return new LineSegments(edgeGeom, edgeLineMaterial(ghost));
   }
   if (indices.length < 3 || positionsMm.length < 9) return null;
+  if (Math.floor(indices.length / 3) > MAX_MAIN_THREAD_EDGES_TRIANGLES) return null;
   const geom = new BufferGeometry();
-  geom.setAttribute('position', new Float32BufferAttribute(positionsMm, 3));
-  geom.setIndex(new Uint32BufferAttribute(indices, 1));
+  geom.setAttribute('position', new BufferAttribute(positionsMm, 3));
+  geom.setIndex(new BufferAttribute(indices, 1));
   const edges = new EdgesGeometry(geom, EDGE_THRESHOLD_DEG);
   geom.dispose();
   const attr = edges.getAttribute('position');

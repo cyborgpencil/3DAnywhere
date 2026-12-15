@@ -1,11 +1,4 @@
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Line,
-  LineBasicMaterial,
-  Mesh,
-  Uint32BufferAttribute,
-} from 'three';
+import { BufferAttribute, BufferGeometry, Line, LineBasicMaterial, Mesh } from 'three';
 import type { Object3D } from 'three';
 import type { BodyStyle, Vec3 } from '@3da/core';
 import {
@@ -50,6 +43,8 @@ export type WorldSolidMeshData = {
   readonly indices: Uint32Array;
   readonly triangleCount: number;
   readonly faceGroups?: readonly WorldMeshFaceGroup[] | undefined;
+  /** Pre-split per-vertex face ids prepared in the worker (parallels `positionsMm` vertices). */
+  readonly vertexFaceIds?: Float32Array | undefined;
   readonly edgePositionsMm?: Float32Array | undefined;
   readonly edgeGroups?: readonly WorldMeshEdgeGroup[] | undefined;
   readonly faceCentersMm?: Float32Array | undefined;
@@ -138,53 +133,101 @@ function splitSeamVertices(
   const { positionsMm, normals, indices } = mesh;
   const baseVertCount = Math.floor(positionsMm.length / 3);
   const useNormals = hasValidNormals(normals, positionsMm.length);
-  const posList: number[] = Array.from(positionsMm);
-  const normList: number[] | null = useNormals ? Array.from(normals) : null;
-  const faceList: number[] = Array.from({ length: baseVertCount }, (_, i) => {
-    const f = firstFace[i] ?? -2;
-    return f === -2 ? -1 : f;
-  });
   const outIndices = new Uint32Array(indices.length);
-  const seamMap = new Map<string, number>();
+  const seamMap = new Map<number, Map<number, number>>();
+  const extraSrc: number[] = [];
+  const extraFace: number[] = [];
   let nextIdx = baseVertCount;
+
   for (let k = 0; k < indices.length; k += 1) {
     const vi = indices[k] ?? 0;
     const fid = triFaceId[Math.floor(k / 3)] ?? -1;
-    if (vi < baseVertCount && (firstFace[vi] === fid || firstFace[vi] === -2)) {
-      outIndices[k] = vi;
-      continue;
+    if (vi < baseVertCount) {
+      if (firstFace[vi] === -2) {
+        firstFace[vi] = fid;
+        outIndices[k] = vi;
+        continue;
+      }
+      if (firstFace[vi] === fid) {
+        outIndices[k] = vi;
+        continue;
+      }
     }
-    const key = `${String(vi)}:${String(fid)}`;
-    let mapped = seamMap.get(key);
+    let byFace = seamMap.get(vi);
+    if (byFace === undefined) {
+      byFace = new Map<number, number>();
+      seamMap.set(vi, byFace);
+    }
+    let mapped = byFace.get(fid);
     if (mapped === undefined) {
       mapped = nextIdx;
       nextIdx += 1;
-      seamMap.set(key, mapped);
-      posList.push(
-        positionsMm[vi * 3] ?? 0,
-        positionsMm[vi * 3 + 1] ?? 0,
-        positionsMm[vi * 3 + 2] ?? 0,
-      );
-      if (normList) {
-        normList.push(normals[vi * 3] ?? 0, normals[vi * 3 + 1] ?? 0, normals[vi * 3 + 2] ?? 0);
-      }
-      faceList.push(fid);
+      byFace.set(fid, mapped);
+      extraSrc.push(vi);
+      extraFace.push(fid);
     }
     outIndices[k] = mapped;
   }
-  return {
-    positionsMm: new Float32Array(posList),
-    normals: normList ? new Float32Array(normList) : null,
-    indices: outIndices,
-    faceIds: new Float32Array(faceList),
-  };
+
+  const totalVerts = baseVertCount + extraSrc.length;
+  const outPositions = new Float32Array(totalVerts * 3);
+  outPositions.set(positionsMm);
+  const faceIds = new Float32Array(totalVerts);
+  for (let v = 0; v < baseVertCount; v += 1) {
+    const f = firstFace[v] ?? -2;
+    faceIds[v] = f === -2 ? -1 : f;
+  }
+  const outNormals = useNormals ? new Float32Array(totalVerts * 3) : null;
+  if (outNormals) outNormals.set(normals);
+
+  for (let e = 0; e < extraSrc.length; e += 1) {
+    const src = (extraSrc[e] ?? 0) * 3;
+    const dstVert = baseVertCount + e;
+    const dst = dstVert * 3;
+    outPositions[dst] = positionsMm[src] ?? 0;
+    outPositions[dst + 1] = positionsMm[src + 1] ?? 0;
+    outPositions[dst + 2] = positionsMm[src + 2] ?? 0;
+    faceIds[dstVert] = extraFace[e] ?? -1;
+    if (outNormals) {
+      outNormals[dst] = normals[src] ?? 0;
+      outNormals[dst + 1] = normals[src + 1] ?? 0;
+      outNormals[dst + 2] = normals[src + 2] ?? 0;
+    }
+  }
+  return { positionsMm: outPositions, normals: outNormals, indices: outIndices, faceIds };
+}
+
+function attachPreparedGeometry(
+  positionsMm: Float32Array,
+  faceIds: Float32Array,
+  indices: Uint32Array,
+  normals: Float32Array | null,
+): BufferGeometry {
+  const geom = new BufferGeometry();
+  geom.setAttribute('position', new BufferAttribute(positionsMm, 3));
+  geom.setAttribute('aFaceId', new BufferAttribute(faceIds, 1));
+  geom.setIndex(new BufferAttribute(indices, 1));
+  if (normals) geom.setAttribute('normal', new BufferAttribute(normals, 3));
+  else geom.computeVertexNormals();
+  return geom;
 }
 
 /** Builds indexed solid geometry with a per-vertex `aFaceId` attribute for shader highlighting. */
 export function buildIndexedSolidGeometry(mesh: WorldSolidMeshData): BufferGeometry {
-  const geom = new BufferGeometry();
-  const triCount = Math.floor(mesh.indices.length / 3);
   const vertCount = Math.floor(mesh.positionsMm.length / 3);
+  const normals = hasValidNormals(mesh.normals, mesh.positionsMm.length) ? mesh.normals : null;
+  if (mesh.vertexFaceIds !== undefined && mesh.vertexFaceIds.length === vertCount) {
+    return attachPreparedGeometry(mesh.positionsMm, mesh.vertexFaceIds, mesh.indices, normals);
+  }
+  if (!mesh.faceGroups || mesh.faceGroups.length === 0) {
+    return attachPreparedGeometry(
+      mesh.positionsMm,
+      new Float32Array(vertCount).fill(-1),
+      mesh.indices,
+      normals,
+    );
+  }
+  const triCount = Math.floor(mesh.indices.length / 3);
   const triFaceId = buildTriangleFaceIds(triCount, mesh.faceGroups);
   const firstFace = new Int32Array(vertCount).fill(-2);
   let hasSeam = false;
@@ -204,23 +247,10 @@ export function buildIndexedSolidGeometry(mesh: WorldSolidMeshData): BufferGeome
       const f = firstFace[v] ?? -2;
       faceIds[v] = f === -2 ? -1 : f;
     }
-    geom.setAttribute('position', new Float32BufferAttribute(mesh.positionsMm, 3));
-    geom.setAttribute('aFaceId', new Float32BufferAttribute(faceIds, 1));
-    geom.setIndex(new Uint32BufferAttribute(mesh.indices, 1));
-    if (hasValidNormals(mesh.normals, mesh.positionsMm.length)) {
-      geom.setAttribute('normal', new Float32BufferAttribute(mesh.normals, 3));
-    } else {
-      geom.computeVertexNormals();
-    }
-    return geom;
+    return attachPreparedGeometry(mesh.positionsMm, faceIds, mesh.indices, normals);
   }
   const split = splitSeamVertices(mesh, triFaceId, firstFace);
-  geom.setAttribute('position', new Float32BufferAttribute(split.positionsMm, 3));
-  geom.setAttribute('aFaceId', new Float32BufferAttribute(split.faceIds, 1));
-  geom.setIndex(new Uint32BufferAttribute(split.indices, 1));
-  if (split.normals) geom.setAttribute('normal', new Float32BufferAttribute(split.normals, 3));
-  else geom.computeVertexNormals();
-  return geom;
+  return attachPreparedGeometry(split.positionsMm, split.faceIds, split.indices, split.normals);
 }
 
 /** Resolves shader highlight state with the same precedence as `fillSolidColors`. */
@@ -293,7 +323,7 @@ function addSolidMesh(
   const edges = solid.mesh.edgePositionsMm;
   if (highlight && edges !== undefined && edges.length >= 6) {
     const edgeGeom = new BufferGeometry();
-    edgeGeom.setAttribute('position', new Float32BufferAttribute(edges, 3));
+    edgeGeom.setAttribute('position', new BufferAttribute(edges, 3));
     const edgeLine = new Line(edgeGeom, new LineBasicMaterial({ color: SOLID_SELECTED }));
     scene.add(edgeLine);
   }

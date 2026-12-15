@@ -7,6 +7,7 @@ import type {
   ExtrudeRequest,
   KernelEdgeInfo,
   KernelFaceInfo,
+  KernelFacePlane,
   KernelHandleId,
   KernelMeshData,
   KernelMeshEdgeGroup,
@@ -321,6 +322,20 @@ function buildBoxEdgeData(
   return { edgePositionsMm, edgeGroups };
 }
 
+function resolveBoxFaceRole(
+  plane: KernelFacePlane,
+  specInfo: KernelFaceInfo | undefined,
+  candidates: readonly FaceRoleCandidate[],
+  usedRoles: Set<string>,
+): string | undefined {
+  let role = specInfo?.role;
+  if (role === undefined && candidates.length > 0) {
+    role = matchFaceToRole(plane, candidates, usedRoles);
+    if (role !== undefined) usedRoles.add(role);
+  }
+  return role;
+}
+
 /** Tessellates an axis-aligned box into deterministic indexed triangles with faceGroups. */
 export function tessellateBox(
   handleId: KernelHandleId,
@@ -337,14 +352,15 @@ export function tessellateBox(
   const totalTris = faceSpecs.length * trisPerFace;
   const positionsMm = new Float32Array(totalVerts * 3);
   const normals = new Float32Array(totalVerts * 3);
+  const vertexFaceIds = new Float32Array(totalVerts);
   const indices = new Uint32Array(totalTris * 3);
   const faceGroups: KernelMeshFaceGroup[] = [];
-  const candidates: FaceRoleCandidate[] = [];
-  for (const f of faces ?? []) {
-    if (f.planar && f.role !== undefined && f.plane !== undefined) {
-      candidates.push({ role: f.role, plane: f.plane });
-    }
-  }
+  const candidates: FaceRoleCandidate[] = (faces ?? [])
+    .filter(
+      (f): f is KernelFaceInfo & { role: string; plane: KernelFacePlane } =>
+        f.planar && f.role !== undefined && f.plane !== undefined,
+    )
+    .map((f) => ({ role: f.role, plane: f.plane }));
   const usedRoles = new Set<string>();
 
   let vOffset = 0;
@@ -357,9 +373,9 @@ export function tessellateBox(
     for (let iy = 0; iy <= segs; iy += 1) {
       const v = iy / segs;
       for (let ix = 0; ix <= segs; ix += 1) {
-        const pt = lerpCorner(c00, c10, c11, c01, ix / segs, v);
-        positionsMm.set(pt, vOffset * 3);
+        positionsMm.set(lerpCorner(c00, c10, c11, c01, ix / segs, v), vOffset * 3);
         normals.set(face.normal, vOffset * 3);
+        vertexFaceIds[vOffset] = faceId;
         vOffset += 1;
       }
     }
@@ -375,11 +391,7 @@ export function tessellateBox(
     }
     const specInfo = faces?.find((f) => f.faceId === faceId);
     const plane = specInfo?.plane ?? faceSpecPlane(face);
-    let role = specInfo?.role;
-    if (role === undefined && candidates.length > 0) {
-      role = matchFaceToRole(plane, candidates, usedRoles);
-      if (role !== undefined) usedRoles.add(role);
-    }
+    const role = resolveBoxFaceRole(plane, specInfo, candidates, usedRoles);
     faceGroups.push({
       start: faceId * trisPerFace,
       count: trisPerFace,
@@ -400,6 +412,7 @@ export function tessellateBox(
     triangleCount: totalTris,
     boundingBoxMm: bbox,
     faceGroups,
+    vertexFaceIds,
     edgePositionsMm,
     edgeGroups,
   };

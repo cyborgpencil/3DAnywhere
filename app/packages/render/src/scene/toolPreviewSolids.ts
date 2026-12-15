@@ -1,19 +1,18 @@
 import {
+  BufferAttribute,
   BufferGeometry,
   DoubleSide,
   EdgesGeometry,
   Euler,
-  Float32BufferAttribute,
   Group,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
-  Uint32BufferAttribute,
   type Object3D,
 } from 'three';
 import { IDENTITY_SCALE, isIdentityScale, type Vec3, type Vec3Mm } from '@3da/core';
-import { EDGE_THRESHOLD_DEG } from './worldLook';
+import { EDGE_THRESHOLD_DEG, MAX_MAIN_THREAD_EDGES_TRIANGLES } from './worldLook';
 import type { WorldSolidMeshData } from './worldSolids';
 
 export type ToolPreviewTone = 'add' | 'remove';
@@ -41,6 +40,27 @@ export const TOOL_PREVIEW_EDGE_OPACITY = 0.9;
 export const TOOL_PREVIEW_RENDER_ORDER = 10;
 export const TOOL_PREVIEW_EDGE_RENDER_ORDER = 11;
 
+function buildPreviewEdgesGeometry(
+  meshData: WorldSolidMeshData,
+  fillGeom: BufferGeometry,
+): BufferGeometry | null {
+  if (meshData.edgePositionsMm !== undefined) {
+    if (meshData.edgePositionsMm.length < 6) return null;
+    const edgeGeom = new BufferGeometry();
+    edgeGeom.setAttribute('position', new BufferAttribute(meshData.edgePositionsMm, 3));
+    return edgeGeom;
+  }
+  if (Math.floor(meshData.indices.length / 3) > MAX_MAIN_THREAD_EDGES_TRIANGLES) {
+    return null;
+  }
+  const edgesGeom = new EdgesGeometry(fillGeom, EDGE_THRESHOLD_DEG);
+  if (edgesGeom.getAttribute('position').count < 2) {
+    edgesGeom.dispose();
+    return null;
+  }
+  return edgesGeom;
+}
+
 function addMeshContainer(
   meshData: WorldSolidMeshData,
   style: { readonly color: number; readonly opacity: number },
@@ -48,8 +68,8 @@ function addMeshContainer(
   off: { readonly x: number; readonly y: number; readonly z: number },
 ): void {
   const geom = new BufferGeometry();
-  geom.setAttribute('position', new Float32BufferAttribute(meshData.positionsMm, 3));
-  geom.setIndex(new Uint32BufferAttribute(meshData.indices, 1));
+  geom.setAttribute('position', new BufferAttribute(meshData.positionsMm, 3));
+  geom.setIndex(new BufferAttribute(meshData.indices, 1));
   const fill = new Mesh(
     geom,
     new MeshBasicMaterial({
@@ -66,11 +86,8 @@ function addMeshContainer(
   fill.userData = { kind: 'tool-preview', pickable: false };
   target.add(fill);
 
-  const edgesGeom = new EdgesGeometry(geom, EDGE_THRESHOLD_DEG);
-  if (edgesGeom.getAttribute('position').count < 2) {
-    edgesGeom.dispose();
-    return;
-  }
+  const edgesGeom = buildPreviewEdgesGeometry(meshData, geom);
+  if (edgesGeom === null) return;
   const edges = new LineSegments(
     edgesGeom,
     new LineBasicMaterial({

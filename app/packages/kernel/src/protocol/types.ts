@@ -190,6 +190,8 @@ export type KernelMeshData = {
   readonly triangleCount: number;
   readonly boundingBoxMm: BoundingBoxMm;
   readonly faceGroups?: readonly KernelMeshFaceGroup[] | undefined;
+  /** Pre-split per-vertex face ids prepared in the worker (parallels `positionsMm` vertices). */
+  readonly vertexFaceIds?: Float32Array | undefined;
   readonly edgePositionsMm?: Float32Array | undefined;
   readonly edgeGroups?: readonly KernelMeshEdgeGroup[] | undefined;
 };

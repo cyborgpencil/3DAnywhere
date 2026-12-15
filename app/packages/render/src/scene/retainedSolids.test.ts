@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { type FaceHighlightUniforms } from './faceHighlightShader';
 import { createRetainedSolids, XRAY_OPACITY, type RetainedSolidsInput } from './retainedSolids';
-import { GHOST_SOLID_OPACITY } from './worldLook';
+import { GHOST_SOLID_OPACITY, MAX_MAIN_THREAD_EDGES_TRIANGLES } from './worldLook';
 import { FACE_HOVER, FACE_SELECTED, SOLID_COLOR, type WorldSolidMesh } from './worldSolids';
 
 /** A unit square made of two triangles, face 1 = triangle 0, face 2 = triangle 1. */
@@ -244,5 +244,58 @@ describe('createRetainedSolids', () => {
       recolored: 0,
     });
     expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('binds pre-split vertexFaceIds directly and skips main-thread EdgesGeometry above the triangle limit', () => {
+    const triCount = MAX_MAIN_THREAD_EDGES_TRIANGLES + 50;
+    const positionsMm = new Float32Array((triCount + 2) * 3);
+    const normals = new Float32Array(positionsMm.length);
+    for (let i = 2; i < normals.length; i += 3) normals[i] = 1;
+    const indices = new Uint32Array(triCount * 3);
+    for (let t = 0; t < triCount; t += 1) {
+      indices[t * 3] = 0;
+      indices[t * 3 + 1] = t + 1;
+      indices[t * 3 + 2] = t + 2;
+    }
+    const vertexFaceIds = new Float32Array(triCount + 2).fill(4);
+    const layer = new Group();
+    const solids = createRetainedSolids(layer, vi.fn());
+    solids.update({
+      solids: [
+        {
+          handleId: 'big-edgeless',
+          featureId: 'f',
+          mesh: { positionsMm, normals, indices, triangleCount: triCount, vertexFaceIds },
+        },
+      ],
+      selected: [],
+      hovered: [],
+    });
+    const bigRoot = layer.children[1] as Group;
+    expect(bigRoot.children).toHaveLength(1);
+    const bigMesh = bigRoot.children[0] as Mesh;
+    expect((bigMesh.geometry.getAttribute('aFaceId') as BufferAttribute).array).toBe(vertexFaceIds);
+
+    solids.update({
+      solids: [
+        {
+          handleId: 'big-with-edges',
+          featureId: 'f',
+          mesh: {
+            positionsMm,
+            normals,
+            indices,
+            triangleCount: triCount,
+            vertexFaceIds,
+            edgePositionsMm: new Float32Array([0, 0, 0, 10, 0, 0]),
+          },
+        },
+      ],
+      selected: [],
+      hovered: [],
+    });
+    const edgedRoot = layer.children[1] as Group;
+    expect(edgedRoot.children.map((c) => c.type)).toEqual(['Mesh', 'LineSegments']);
+    solids.dispose();
   });
 });

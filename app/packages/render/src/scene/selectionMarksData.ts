@@ -3,9 +3,10 @@ import {
   EdgesGeometry,
   Float32BufferAttribute,
   Uint32BufferAttribute,
+  type Box3,
 } from 'three';
 import { solidPickMetadata } from './solidPickIndex';
-import { EDGE_THRESHOLD_DEG } from './worldLook';
+import { EDGE_THRESHOLD_DEG, MAX_MAIN_THREAD_EDGES_TRIANGLES } from './worldLook';
 import type { ModelSelectionRef, WorldSolidMesh, WorldSolidMeshData } from './worldSolids';
 
 /** Which kind of element a click picks in Part mode (the selection bar). */
@@ -33,7 +34,90 @@ export type BodySelectionMarks = {
 const EMPTY = new Float32Array(0);
 const computedBodyEdgeCache = new WeakMap<WorldSolidMeshData, Float32Array>();
 
-/** Returns segment-pair outline positions for a body (kernel B-rep edges or cached EdgesGeometry fallback). */
+function boxOutlineSegments(box: Box3): Float32Array {
+  if (box.isEmpty()) return EMPTY;
+  const { x: x0, y: y0, z: z0 } = box.min;
+  const { x: x1, y: y1, z: z1 } = box.max;
+  return new Float32Array([
+    x0,
+    y0,
+    z0,
+    x1,
+    y0,
+    z0,
+    x1,
+    y0,
+    z0,
+    x1,
+    y1,
+    z0,
+    x1,
+    y1,
+    z0,
+    x0,
+    y1,
+    z0,
+    x0,
+    y1,
+    z0,
+    x0,
+    y0,
+    z0,
+    x0,
+    y0,
+    z1,
+    x1,
+    y0,
+    z1,
+    x1,
+    y0,
+    z1,
+    x1,
+    y1,
+    z1,
+    x1,
+    y1,
+    z1,
+    x0,
+    y1,
+    z1,
+    x0,
+    y1,
+    z1,
+    x0,
+    y0,
+    z1,
+    x0,
+    y0,
+    z0,
+    x0,
+    y0,
+    z1,
+    x1,
+    y0,
+    z0,
+    x1,
+    y0,
+    z1,
+    x1,
+    y1,
+    z0,
+    x1,
+    y1,
+    z1,
+    x0,
+    y1,
+    z0,
+    x0,
+    y1,
+    z1,
+  ]);
+}
+
+/**
+ * Returns segment-pair outline positions for a body: kernel B-rep edges, bounding-box wireframe
+ * for large edge-less meshes (`> MAX_MAIN_THREAD_EDGES_TRIANGLES`), or cached `EdgesGeometry`.
+ */
 export function bodyOutlineSegments(solid: WorldSolidMesh): Float32Array {
   const edges = solid.mesh.edgePositionsMm;
   if (edges !== undefined && edges.length >= 6) return edges;
@@ -43,6 +127,11 @@ export function bodyOutlineSegments(solid: WorldSolidMesh): Float32Array {
   if (positionsMm.length < 9 || indices.length < 3) {
     computedBodyEdgeCache.set(solid.mesh, EMPTY);
     return EMPTY;
+  }
+  if (Math.floor(indices.length / 3) > MAX_MAIN_THREAD_EDGES_TRIANGLES) {
+    const out = boxOutlineSegments(solidPickMetadata(solid.mesh).boundingBox);
+    computedBodyEdgeCache.set(solid.mesh, out);
+    return out;
   }
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute(positionsMm, 3));

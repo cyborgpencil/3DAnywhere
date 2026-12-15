@@ -16,6 +16,7 @@ import type {
   TessellationQuality,
 } from '../protocol/types';
 import { boxFromShape, requireShape, summarizeShape, type SolidSession } from './solidSession';
+import { prepareWorkerMesh } from './meshPrep';
 import type { Shape3D } from 'replicad';
 
 export const QUALITY_DEFLECTION_MM: Record<TessellationQuality, number> = {
@@ -50,25 +51,33 @@ export function tessellateStoredShape(
   const edgeById = new Map((summary?.edges ?? []).map((e) => [e.edgeId, e]));
   const maxGroupEnd = mesh.faceGroups.reduce((m, g) => Math.max(m, g.start + g.count), 0);
   const groupDiv = maxGroupEnd > triangleCount ? 3 : 1;
-  return {
-    handleId,
-    meshVersion: `${handleId}:${quality ?? 'standard'}:${String(tolerance)}`,
+  const faceGroups = mesh.faceGroups.map((g) => {
+    const info = faceById.get(g.faceId);
+    return {
+      start: Math.floor(g.start / groupDiv),
+      count: Math.floor(g.count / groupDiv),
+      faceId: g.faceId,
+      ...(info?.role !== undefined ? { role: info.role } : {}),
+      ...(info !== undefined ? { planar: info.planar } : {}),
+      ...(info?.plane !== undefined ? { plane: info.plane } : {}),
+    };
+  });
+  const prepared = prepareWorkerMesh({
     positionsMm: new Float32Array(mesh.vertices),
     normals: new Float32Array(mesh.normals),
     indices: new Uint32Array(mesh.triangles),
+    faceGroups,
+  });
+  return {
+    handleId,
+    meshVersion: `${handleId}:${quality ?? 'standard'}:${String(tolerance)}`,
+    positionsMm: prepared.positionsMm,
+    normals: prepared.normals,
+    indices: prepared.indices,
     triangleCount,
     boundingBoxMm: summary?.boundingBoxMm ?? boxFromShape(shape),
-    faceGroups: mesh.faceGroups.map((g) => {
-      const info = faceById.get(g.faceId);
-      return {
-        start: Math.floor(g.start / groupDiv),
-        count: Math.floor(g.count / groupDiv),
-        faceId: g.faceId,
-        ...(info?.role !== undefined ? { role: info.role } : {}),
-        ...(info !== undefined ? { planar: info.planar } : {}),
-        ...(info?.plane !== undefined ? { plane: info.plane } : {}),
-      };
-    }),
+    faceGroups,
+    vertexFaceIds: prepared.vertexFaceIds,
     edgePositionsMm: new Float32Array(edges.lines),
     edgeGroups: edges.edgeGroups.map((g) => {
       const info = edgeById.get(g.edgeId);

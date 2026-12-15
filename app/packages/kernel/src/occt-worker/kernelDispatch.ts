@@ -1,5 +1,6 @@
 import { isKernelError, KernelError } from '../api/types';
 import type {
+  KernelMeshData,
   KernelOpKind,
   KernelRequestId,
   KernelRequestLane,
@@ -33,24 +34,37 @@ function isCancelled(requestId: KernelRequestId): boolean {
   return cancelledIds.has(requestId);
 }
 
-function transferablesOf(message: KernelWorkerResponseMessage): Transferable[] {
+function pushMeshTransferables(
+  mesh: KernelMeshData,
+  seen: Set<ArrayBuffer>,
+  buffers: Transferable[],
+): void {
+  const candidates: (ArrayBufferLike | undefined)[] = [
+    mesh.positionsMm.buffer,
+    mesh.normals.buffer,
+    mesh.indices.buffer,
+    mesh.vertexFaceIds?.buffer,
+    mesh.edgePositionsMm?.buffer,
+  ];
+  for (const buf of candidates) {
+    if (!(buf instanceof ArrayBuffer) || seen.has(buf)) continue;
+    seen.add(buf);
+    buffers.push(buf);
+  }
+}
+
+export function transferablesOf(message: KernelWorkerResponseMessage): Transferable[] {
   if (message.kind !== 'result') {
     return [];
   }
   const buffers: Transferable[] = [];
+  const seen = new Set<ArrayBuffer>();
   if (message.op === 'tessellate') {
-    const mesh = message.payload.mesh;
-    buffers.push(mesh.positionsMm.buffer, mesh.normals.buffer, mesh.indices.buffer);
-    if (mesh.edgePositionsMm !== undefined) {
-      buffers.push(mesh.edgePositionsMm.buffer);
-    }
+    pushMeshTransferables(message.payload.mesh, seen, buffers);
   }
   if (message.op === 'tessellateBatch') {
     for (const mesh of message.payload.meshes) {
-      buffers.push(mesh.positionsMm.buffer, mesh.normals.buffer, mesh.indices.buffer);
-      if (mesh.edgePositionsMm !== undefined) {
-        buffers.push(mesh.edgePositionsMm.buffer);
-      }
+      pushMeshTransferables(mesh, seen, buffers);
     }
   }
   if (message.op === 'exportStep') {
