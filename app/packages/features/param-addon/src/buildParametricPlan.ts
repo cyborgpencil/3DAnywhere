@@ -25,6 +25,7 @@ import { buildRuggedBox } from './ruggedBoxPlan';
 import { buildTrackSlidesPlan } from './trackSlidesPlan';
 import { buildHookPlan } from './hookPlan';
 import { buildGripCylinderPlan } from './gripCylinderPlan';
+import { buildRuggedJarPlan } from './ruggedJarPlan';
 import { evaluateParamExpr } from './paramExpr';
 
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -231,6 +232,9 @@ export function buildParametricPlan(
   if (definition.generator === 'hook') return buildHookPlan(resolved, meta, options.displayUnit);
   if (definition.generator === 'grip-cylinder') {
     return buildGripCylinderPlan(resolved, meta, options.displayUnit);
+  }
+  if (definition.generator === 'rugged-jar') {
+    return buildRuggedJarPlan(resolved, meta, options.displayUnit);
   }
   if (definition.generator === 'parametric-enclosure') {
     return buildParametricEnclosurePlan(resolved, meta);

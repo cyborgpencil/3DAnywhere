@@ -119,7 +119,11 @@ export function inspectHighFacetCapFaces(shape: Shape3D, box: BoundingBoxMm): Ke
           normalVec = face.normalAt();
           const n = normalVec.toTuple();
           const normal = normalizeVec({ x: n[0], y: n[1], z: n[2] });
-          if (Math.abs(normal.z) < 0.999) {
+          if (
+            Math.abs(normal.z) < 0.999 &&
+            Math.abs(normal.x) < 0.999 &&
+            Math.abs(normal.y) < 0.999
+          ) {
             result.push({ faceId, planar: true, geomType });
             continue;
           }

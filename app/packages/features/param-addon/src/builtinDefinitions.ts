@@ -8,9 +8,11 @@ import { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
 import { L_BRACKET_DEFINITION, migrateLBracketValues } from './lBracketDefinition';
 import { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition';
 import { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
+import { ORGANIZER_BIN_DEFINITION } from './organizerBinDefinition';
 import { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 import { HOOK_DEFINITION } from './hookDefinition';
 import { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
+import { RUGGED_JAR_DEFINITION } from './ruggedJarDefinition';
 
 export { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDefinition';
 export { CLAMPS_DEFINITION } from './clampsDefinition';
@@ -23,9 +25,11 @@ export {
 } from './lBracketDefinition';
 export { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition';
 export { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
+export { ORGANIZER_BIN_DEFINITION } from './organizerBinDefinition';
 export { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 export { HOOK_DEFINITION } from './hookDefinition';
 export { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
+export { RUGGED_JAR_DEFINITION } from './ruggedJarDefinition';
 
 export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
   id: 'case-with-inserts',
@@ -257,206 +261,6 @@ export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
   ],
 };
 
-export const ORGANIZER_BIN_DEFINITION: ParametricObjectDefinition = {
-  id: 'organizer-bin',
-  name: 'Parametric Organizer Bin',
-  category: 'Storage & Bins',
-  description:
-    'Single-body parametric storage tray with customizable outer dimensions, grid dividers, and flat or rounded bottom.',
-  bodyCountEstimate: 1,
-  builtin: true,
-  generator: 'organizer-bin',
-  fields: [
-    {
-      key: 'L',
-      label: 'Length (mm)',
-      kind: 'length',
-      section: 'Dimensions & Grid',
-      defaultValue: 120,
-      min: 25,
-      max: 240,
-      step: 1,
-    },
-    {
-      key: 'W',
-      label: 'Width (mm)',
-      kind: 'length',
-      section: 'Dimensions & Grid',
-      defaultValue: 80,
-      min: 25,
-      max: 240,
-      step: 1,
-    },
-    {
-      key: 'H',
-      label: 'Height (mm)',
-      kind: 'length',
-      section: 'Dimensions & Grid',
-      defaultValue: 35,
-      min: 8,
-      max: 180,
-      step: 1,
-    },
-    {
-      key: 't_wall',
-      label: 'Outer wall (mm)',
-      kind: 'length',
-      section: 'Dimensions & Grid',
-      defaultValue: 2.4,
-      min: 1.0,
-      max: 10,
-      step: 0.2,
-    },
-    {
-      key: 't_floor',
-      label: 'Floor (mm)',
-      kind: 'length',
-      section: 'Dimensions & Grid',
-      defaultValue: 2.0,
-      min: 1.0,
-      max: 10,
-      step: 0.2,
-    },
-    {
-      key: 'cols',
-      label: 'Columns',
-      kind: 'integer',
-      section: 'Dimensions & Grid',
-      defaultValue: 3,
-      min: 1,
-      max: 8,
-      step: 1,
-    },
-    {
-      key: 'rows',
-      label: 'Rows',
-      kind: 'integer',
-      section: 'Dimensions & Grid',
-      defaultValue: 2,
-      min: 1,
-      max: 8,
-      step: 1,
-    },
-    {
-      key: 't_div',
-      label: 'Divider (mm)',
-      kind: 'length',
-      section: 'Dimensions & Grid',
-      defaultValue: 1.8,
-      min: 0.8,
-      max: 8,
-      step: 0.2,
-    },
-    {
-      key: 'bottomStyle',
-      label: 'Bottom style',
-      kind: 'choice',
-      section: 'Bottom Profile',
-      defaultValue: 'flat',
-      options: [
-        { value: 'flat', label: 'Flat' },
-        { value: 'rounded', label: 'Rounded' },
-      ],
-    },
-    {
-      key: 'bottomRadius',
-      label: 'Bottom radius (mm)',
-      kind: 'length',
-      section: 'Bottom Profile',
-      defaultValue: 3.0,
-      min: 0.8,
-      max: 24,
-      step: 0.5,
-      disabledWhen: {
-        key: 'bottomStyle',
-        notEquals: 'rounded',
-        reason: 'Switch Bottom style to Rounded to customize the outer bottom radius.',
-      },
-    },
-    {
-      key: 'insideFilletRadius',
-      label: 'Inside floor radius (mm)',
-      kind: 'length',
-      section: 'Bottom Profile',
-      defaultValue: 3.0,
-      min: 0,
-      max: 24,
-      step: 0.5,
-      disabledWhen: {
-        key: 'bottomStyle',
-        notEquals: 'rounded',
-        reason: 'Switch Bottom style to Rounded to customize the inside scoop radius.',
-      },
-    },
-  ],
-  presets: [
-    {
-      id: 'tray-3x2',
-      label: '3×2 Tray',
-      values: {
-        L: 120,
-        W: 80,
-        H: 35,
-        t_wall: 2.4,
-        t_floor: 2.0,
-        cols: 3,
-        rows: 2,
-        t_div: 1.8,
-        bottomStyle: 'flat',
-      },
-    },
-    {
-      id: 'parts-4x3',
-      label: '4×3 Hardware',
-      values: {
-        L: 160,
-        W: 110,
-        H: 28,
-        t_wall: 2.0,
-        t_floor: 1.8,
-        cols: 4,
-        rows: 3,
-        t_div: 1.6,
-        bottomStyle: 'flat',
-      },
-    },
-    {
-      id: 'scoop-3x2',
-      label: '3×2 Rounded Scoop',
-      values: {
-        L: 120,
-        W: 80,
-        H: 35,
-        t_wall: 2.8,
-        t_floor: 2.4,
-        cols: 3,
-        rows: 2,
-        t_div: 1.8,
-        bottomStyle: 'rounded',
-        bottomRadius: 3.0,
-        insideFilletRadius: 5.0,
-      },
-    },
-    {
-      id: 'deep-rounded-2x2',
-      label: '2×2 Deep Rounded',
-      values: {
-        L: 110,
-        W: 90,
-        H: 44,
-        t_wall: 3.2,
-        t_floor: 3.0,
-        cols: 2,
-        rows: 2,
-        t_div: 2.0,
-        bottomStyle: 'rounded',
-        bottomRadius: 6.0,
-        insideFilletRadius: 8.0,
-      },
-    },
-  ],
-};
-
 export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition[] = [
   BOLT_DEFINITION,
   NUT_DEFINITION,
@@ -471,6 +275,7 @@ export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition
   CLIP_DEFINITION,
   HOOK_DEFINITION,
   GRIP_CYLINDER_DEFINITION,
+  RUGGED_JAR_DEFINITION,
 ];
 
 /** Legacy definitions omitted from new Library cards but resolved for existing project files. */

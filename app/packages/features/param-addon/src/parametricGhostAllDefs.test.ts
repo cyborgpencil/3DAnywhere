@@ -110,6 +110,8 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
   edgeFillet: { endATipStyle: 'flat' },
   gripCountAround: { gripSpacingMode: 'count' },
   gripRows: { gripSpacingMode: 'count' },
+  'rugged-jar.threadPitch': { lidHeight: 22, height: 52, threadTurns: 2 },
+  'rugged-jar.threadTurns': { lidHeight: 22, height: 52, threadPitch: 2.5 },
 };
 
 /** Fields verified to be BOM / Cut-List / UI metadata only (or equivalent variant when independent). */
@@ -216,7 +218,7 @@ describe('Parametric live ghost audit across all definitions and controls', () =
       const skipped = NON_GEOMETRIC_METADATA_FIELDS[def.id] ?? new Set<string>();
       for (const field of def.fields) {
         if (skipped.has(field.key)) continue;
-        const ctx = CONTEXT_FOR_FIELD[field.key];
+        const ctx = CONTEXT_FOR_FIELD[`${def.id}.${field.key}`] ?? CONTEXT_FOR_FIELD[field.key];
         const baseVals = resolveDefinitionValues(def, ctx);
         const baseRes = buildGhostFor(def, baseVals);
         if (!baseRes.valid) {

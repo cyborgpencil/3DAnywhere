@@ -68,6 +68,7 @@ export type ParametricGeneratorKind =
   | 'clip'
   | 'hook'
   | 'grip-cylinder'
+  | 'rugged-jar'
   | 'parametric-enclosure'
   | 'declarative';
 

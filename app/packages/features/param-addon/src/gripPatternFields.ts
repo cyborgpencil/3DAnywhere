@@ -109,7 +109,40 @@ function buildSpacingFields(defaults: Partial<GripPatternParams>): ParamFieldSpe
   ];
 }
 
-function buildReliefAndBandFields(defaults: Partial<GripPatternParams>): ParamFieldSpec[] {
+function buildBandOnlyFields(defaults: Partial<GripPatternParams>): ParamFieldSpec[] {
+  const sect = 'Grip Pattern';
+  return [
+    {
+      key: 'gripBandStart',
+      label: 'Band start Z (mm)',
+      section: sect,
+      kind: 'length',
+      defaultValue: defaults.bandStartMm ?? 2.0,
+      min: 0,
+      max: 120,
+      step: 0.5,
+      disabledWhen: NOT_NONE,
+      helpText: 'Starting height above base where the grip band begins.',
+    },
+    {
+      key: 'gripBandHeight',
+      label: 'Band height (mm)',
+      section: sect,
+      kind: 'length',
+      defaultValue: defaults.bandHeightMm ?? 35.0,
+      min: 4,
+      max: 200,
+      step: 1,
+      disabledWhen: NOT_NONE,
+      helpText: 'Nominal height span allocated to the grip band.',
+    },
+  ];
+}
+
+function buildReliefAndBandFields(
+  defaults: Partial<GripPatternParams>,
+  includeBandControls: boolean,
+): ParamFieldSpec[] {
   const sect = 'Grip Pattern';
   return [
     {
@@ -137,30 +170,7 @@ function buildReliefAndBandFields(defaults: Partial<GripPatternParams>): ParamFi
       disabledWhen: NOT_NONE,
       helpText: 'Helical twist / tile shear angle (-60° to +60°; 35° default for diamond knurl).',
     },
-    {
-      key: 'gripBandStart',
-      label: 'Band start Z (mm)',
-      section: sect,
-      kind: 'length',
-      defaultValue: defaults.bandStartMm ?? 2.0,
-      min: 0,
-      max: 120,
-      step: 0.5,
-      disabledWhen: NOT_NONE,
-      helpText: 'Starting height above base where the grip band begins.',
-    },
-    {
-      key: 'gripBandHeight',
-      label: 'Band height (mm)',
-      section: sect,
-      kind: 'length',
-      defaultValue: defaults.bandHeightMm ?? 35.0,
-      min: 4,
-      max: 200,
-      step: 1,
-      disabledWhen: NOT_NONE,
-      helpText: 'Nominal height span allocated to the grip band.',
-    },
+    ...(includeBandControls ? buildBandOnlyFields(defaults) : []),
     {
       key: 'gripMarginBottom',
       label: 'Bottom margin (mm)',
@@ -191,11 +201,13 @@ function buildReliefAndBandFields(defaults: Partial<GripPatternParams>): ParamFi
 /** Shared `Grip Pattern` field block reused by Grip Pattern Cylinder and Rugged Jar. */
 export function buildGripPatternFields(
   defaults: Partial<GripPatternParams> = {},
+  options: { readonly includeBandControls?: boolean | undefined } = {},
 ): ParamFieldSpec[] {
+  const includeBand = options.includeBandControls ?? true;
   return [
     ...buildPatternSelectionFields(defaults),
     ...buildSpacingFields(defaults),
-    ...buildReliefAndBandFields(defaults),
+    ...buildReliefAndBandFields(defaults, includeBand),
   ];
 }
 

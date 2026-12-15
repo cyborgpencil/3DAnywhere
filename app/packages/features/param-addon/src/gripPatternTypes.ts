@@ -61,6 +61,7 @@ export type GripResolvedSpec = {
   readonly activeEndZMm: number;
   readonly activeBandHeightMm: number;
   readonly ringPointCount: number;
+  readonly maxAxialSlices?: number | undefined;
 };
 
 export type GripRingSection = {

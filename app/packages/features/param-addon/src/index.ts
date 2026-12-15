@@ -17,6 +17,7 @@ export {
   TRACK_SLIDES_DEFINITION,
   HOOK_DEFINITION,
   GRIP_CYLINDER_DEFINITION,
+  RUGGED_JAR_DEFINITION,
   findParametricDefinitionById,
   migrateLBracketValues,
   copyLegAToLegBValues,
@@ -68,6 +69,15 @@ export {
 } from './hookPlan';
 export { buildHookSpineContour, buildRoundHookPlan } from './hookRoundPlan';
 export { buildGripCylinderPlan } from './gripCylinderPlan';
+export {
+  readRuggedJarDims,
+  resolveRuggedJarGeometry,
+  validateRuggedJar,
+  type RuggedJarDims,
+  type RuggedJarGeometry,
+  type RuggedJarLayoutMode,
+} from './ruggedJarDims';
+export { buildRuggedJarPlan } from './ruggedJarPlan';
 export {
   registerGripTile,
   getGripTileSpec,

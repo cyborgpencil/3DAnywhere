@@ -73,7 +73,12 @@ function filterVisibleLibraryDefinitions(
   const ruggedJarEnabled = isFeatureEnabled('paramRuggedJar');
   return defs.filter((def) => {
     if (!hooksEnabled && def.generator === 'hook') return false;
-    if (!ruggedJarEnabled && def.generator === 'grip-cylinder') return false;
+    if (
+      !ruggedJarEnabled &&
+      (def.generator === 'grip-cylinder' || def.generator === 'rugged-jar')
+    ) {
+      return false;
+    }
     return true;
   });
 }

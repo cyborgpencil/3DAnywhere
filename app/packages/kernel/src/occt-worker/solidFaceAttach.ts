@@ -62,8 +62,7 @@ export function attachCarriedFacesAndEdges(args: {
   readonly deltaMm?: Vec3Mm | undefined;
 }): { readonly summary: KernelShapeSummary; readonly taggedFaces: readonly KernelTaggedFace[] } {
   const { session, shape, rawSummary, prevFaces, candidateFaces, ownerFeatureId, deltaMm } = args;
-  const highFacet =
-    !candidateFaces && !prevFaces && (rawSummary.faceCount > 400 || rawSummary.edgeCount > 600);
+  const highFacet = rawSummary.faceCount > 400 || rawSummary.edgeCount > 600;
   const baseFaces = candidateFaces
     ? matchCarriedFaces(inspectShapeFaces(shape), candidateFaces)
     : prevFaces

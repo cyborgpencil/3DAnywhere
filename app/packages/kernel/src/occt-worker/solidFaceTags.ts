@@ -25,6 +25,7 @@ import {
   normalizePointInBox,
   toTopoGeomKind,
 } from '../rebuild/topoNaming';
+import { countUniqueTopo, inspectHighFacetCapFaces } from './fastTopoCounts';
 
 function normalize(v: Vec3): Vec3 {
   const len = Math.hypot(v.x, v.y, v.z);
@@ -115,6 +116,9 @@ function inspectSingleFace(
 /** Inspects every face of an OCCT shape, extracting geomType, normalizedCentroid, and planar planes. */
 export function inspectShapeFaces(shape: Shape3D, bbox?: BoundingBoxMm): KernelFaceInfo[] {
   const box = bbox ?? shapeBoundingBox(shape);
+  if (countUniqueTopo(shape, 'face') > 400) {
+    return inspectHighFacetCapFaces(shape, box);
+  }
   const faces = shape.faces;
   const highFacet = faces.length > 400;
   let extraPlanar = 0;
@@ -376,6 +380,62 @@ function sampleEdgeTangent(edge: Edge): EdgeTangentSample | null {
   }
 }
 
+function buildKernelEdgeInfo(
+  edgeId: number,
+  tags: readonly FaceTagEntry[],
+  chainIds: readonly number[] | undefined,
+  sample: EdgeTangentSample | undefined,
+  box: BoundingBoxMm,
+  fallbackFeatureId: NodeId | null,
+): KernelEdgeInfo {
+  const normalizedCentroid = sample
+    ? normalizePointInBox(
+        {
+          x: (sample.start.x + sample.end.x) / 2,
+          y: (sample.start.y + sample.end.y) / 2,
+          z: (sample.start.z + sample.end.z) / 2,
+        },
+        box,
+      )
+    : undefined;
+  const chordTan = sample
+    ? {
+        x: sample.end.x - sample.start.x,
+        y: sample.end.y - sample.start.y,
+        z: sample.end.z - sample.start.z,
+      }
+    : undefined;
+  const tangent =
+    chordTan && Math.hypot(chordTan.x, chordTan.y, chordTan.z) > 1e-6
+      ? normalize(chordTan)
+      : sample
+        ? normalize(sample.startTan)
+        : undefined;
+  const base: KernelEdgeInfo = {
+    edgeId,
+    ...(chainIds ? { tangentChainIds: [...chainIds] } : {}),
+    ...(normalizedCentroid ? { normalizedCentroid } : {}),
+    ...(tangent ? { tangent } : {}),
+  };
+  if (tags.length === 2 && tags[0] !== undefined && tags[1] !== undefined) {
+    if (tags[0].featureId === tags[1].featureId && tags[0].role !== tags[1].role) {
+      return { ...base, ...canonicalEdgeRef(tags[0].featureId, tags[0].role, tags[1].role) };
+    }
+    if (tags[0].featureId !== tags[1].featureId) {
+      const ownerId = fallbackFeatureId ?? tags[0].featureId;
+      return {
+        ...base,
+        ...canonicalEdgeRef(
+          ownerId,
+          `${tags[0].featureId}:${tags[0].role}`,
+          `${tags[1].featureId}:${tags[1].role}`,
+        ),
+      };
+    }
+  }
+  return base;
+}
+
 /**
  * Inspects every edge of an OCCT shape, tagging edges shared by two role-tagged faces of the
  * same feature with `{ featureId, roleA, roleB }` and computing G1 tangent chains.
@@ -386,6 +446,9 @@ export function inspectShapeEdges(
   fallbackFeatureId: NodeId | null,
   bbox?: BoundingBoxMm,
 ): KernelEdgeInfo[] {
+  if (faces.length > 400 || countUniqueTopo(shape, 'edge') > 600) {
+    return [];
+  }
   const box = bbox ?? shapeBoundingBox(shape);
   const edgeTags = collectEdgeAdjacentFaceTags(shape, faces, fallbackFeatureId);
   const edges = shape.edges;
@@ -408,55 +471,14 @@ export function inspectShapeEdges(
     for (const edge of edges) edge.delete();
   }
   const chains = highEdge ? new Map<number, number[]>() : computeTangentChains(samples);
-  return edgeIds.map((edgeId) => {
-    const tags = edgeTags.get(edgeId) ?? [];
-    const chainIds = chains.get(edgeId);
-    const sample = sampleById.get(edgeId);
-    const normalizedCentroid = sample
-      ? normalizePointInBox(
-          {
-            x: (sample.start.x + sample.end.x) / 2,
-            y: (sample.start.y + sample.end.y) / 2,
-            z: (sample.start.z + sample.end.z) / 2,
-          },
-          box,
-        )
-      : undefined;
-    const chordTan = sample
-      ? {
-          x: sample.end.x - sample.start.x,
-          y: sample.end.y - sample.start.y,
-          z: sample.end.z - sample.start.z,
-        }
-      : undefined;
-    const tangent =
-      chordTan && Math.hypot(chordTan.x, chordTan.y, chordTan.z) > 1e-6
-        ? normalize(chordTan)
-        : sample
-          ? normalize(sample.startTan)
-          : undefined;
-    const base: KernelEdgeInfo = {
+  return edgeIds.map((edgeId) =>
+    buildKernelEdgeInfo(
       edgeId,
-      ...(chainIds ? { tangentChainIds: chainIds } : {}),
-      ...(normalizedCentroid ? { normalizedCentroid } : {}),
-      ...(tangent ? { tangent } : {}),
-    };
-    if (tags.length === 2 && tags[0] !== undefined && tags[1] !== undefined) {
-      if (tags[0].featureId === tags[1].featureId && tags[0].role !== tags[1].role) {
-        return { ...base, ...canonicalEdgeRef(tags[0].featureId, tags[0].role, tags[1].role) };
-      }
-      if (tags[0].featureId !== tags[1].featureId) {
-        const ownerId = fallbackFeatureId ?? tags[0].featureId;
-        return {
-          ...base,
-          ...canonicalEdgeRef(
-            ownerId,
-            `${tags[0].featureId}:${tags[0].role}`,
-            `${tags[1].featureId}:${tags[1].role}`,
-          ),
-        };
-      }
-    }
-    return base;
-  });
+      edgeTags.get(edgeId) ?? [],
+      chains.get(edgeId),
+      sampleById.get(edgeId),
+      box,
+      fallbackFeatureId,
+    ),
+  );
 }

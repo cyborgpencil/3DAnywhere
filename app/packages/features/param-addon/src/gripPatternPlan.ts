@@ -12,6 +12,10 @@ export function resolveGripPattern(
   outerRadiusMm: number,
   cylinderHeightMm: number,
   params: GripPatternParams,
+  options?: {
+    readonly maxRingPoints?: number | undefined;
+    readonly maxAxialSlices?: number | undefined;
+  },
 ): GripResolvedSpec {
   const tile = getGripTileSpec(params.pattern);
   const circ = Math.PI * 2 * Math.max(1, outerRadiusMm);
@@ -36,7 +40,8 @@ export function resolveGripPattern(
   const pitchAlongMm = rows > 0 ? r3(activeBandHeightMm / rows) : 0;
 
   const mult = Math.max(1, Math.min(3, tile.samplesPerTile));
-  const ringPointCount = Math.min(MAX_RING_POINTS, Math.max(24, countAround * mult));
+  const maxRing = Math.max(24, options?.maxRingPoints ?? MAX_RING_POINTS);
+  const ringPointCount = Math.min(maxRing, Math.max(24, countAround * mult));
 
   return {
     tile,
@@ -53,6 +58,7 @@ export function resolveGripPattern(
     activeEndZMm,
     activeBandHeightMm,
     ringPointCount,
+    ...(options?.maxAxialSlices !== undefined ? { maxAxialSlices: options.maxAxialSlices } : {}),
   };
 }
 
@@ -115,7 +121,8 @@ export function buildGripRingSections(spec: GripResolvedSpec): GripRingSection[]
   if (spec.activeStartZMm > 0.05) pushSmooth(spec.activeStartZMm);
 
   const rowH = spec.activeBandHeightMm / Math.max(1, spec.rows);
-  const subSlices = Math.min(MAX_AXIAL_SLICES, Math.max(4, spec.rows * spec.tile.slicesPerRow));
+  const maxSlices = Math.max(4, spec.maxAxialSlices ?? MAX_AXIAL_SLICES);
+  const subSlices = Math.min(maxSlices, Math.max(4, spec.rows * spec.tile.slicesPerRow));
   const tanH = Math.tan((spec.helixAngleDeg * Math.PI) / 180);
   const sign = spec.relief === 'cut' ? -1 : 1;
 
@@ -159,10 +166,13 @@ export function emitGripCylinderLoft(
     readonly bodyKey: string;
     readonly featureName: string;
     readonly baseZMm?: number | undefined;
+    readonly centerMm?: { readonly x: number; readonly y: number } | undefined;
     readonly valuesForMeta?: ParametricValues | undefined;
   },
 ): number {
   const baseZ = opts.baseZMm ?? 0;
+  const cx = opts.centerMm?.x ?? 0;
+  const cy = opts.centerMm?.y ?? 0;
   if (opts.spec.tile.id === 'none') {
     const planeId = Math.abs(baseZ) > 1e-4 ? b.plane('XY', r3(baseZ), 'Grip Base') : undefined;
     b.step({
@@ -171,7 +181,7 @@ export function emitGripCylinderLoft(
       op: 'new',
       base: 'XY',
       planeId,
-      circles: [{ x: 0, y: 0, d: r3(opts.spec.outerRadiusMm * 2) }],
+      circles: [{ x: r3(cx), y: r3(cy), d: r3(opts.spec.outerRadiusMm * 2) }],
       distance: r3(opts.spec.cylinderHeightMm),
       direction: 'positive',
     });
@@ -183,8 +193,8 @@ export function emitGripCylinderLoft(
     const zWorld = r3(baseZ + sec.zMm);
     const planeId =
       Math.abs(zWorld) > 1e-4 ? b.plane('XY', zWorld, `Grip Ring Z ${String(idx)}`) : undefined;
-    const pts = sec.pointsMm;
-    const first = pts[0] ?? { x: opts.spec.outerRadiusMm, y: 0 };
+    const pts = sec.pointsMm.map((pt) => ({ x: r3(pt.x + cx), y: r3(pt.y + cy) }));
+    const first = pts[0] ?? { x: r3(opts.spec.outerRadiusMm + cx), y: r3(cy) };
     const segs = [];
     for (let k = 1; k < pts.length; k += 1) {
       const pt = pts[k];
