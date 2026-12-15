@@ -81,6 +81,7 @@ function useBaseScreenProps(deps: ControllerBaseDeps) {
     hideMoveHandles,
     moveEntityPreviewFor(rt.doc.activeSketchId, move),
     rt.snapSettings.showGrid,
+    outliner.selectedImageIds,
   );
   const railCallbacks = railCallbacksFor(
     runtime,

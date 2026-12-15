@@ -1,7 +1,111 @@
 import { mkdirSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import type { ProjectDocument } from '@3da/core';
 import { projectWorldToScreen } from '@3da/render';
+
+type DecodedRgbaImage = {
+  readonly width: number;
+  readonly height: number;
+  readonly rgba: Uint8Array;
+};
+
+function decodePngRgba(bytes: Uint8Array): DecodedRgbaImage {
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 6;
+  const idatChunks: Uint8Array[] = [];
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  while (offset + 8 <= bytes.length) {
+    const len = view.getUint32(offset);
+    const kind = String.fromCharCode(
+      bytes[offset + 4] ?? 0,
+      bytes[offset + 5] ?? 0,
+      bytes[offset + 6] ?? 0,
+      bytes[offset + 7] ?? 0,
+    );
+    const data = bytes.subarray(offset + 8, offset + 8 + len);
+    if (kind === 'IHDR') {
+      const ihdr = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      width = ihdr.getUint32(0);
+      height = ihdr.getUint32(4);
+      colorType = data[9] ?? 6;
+    } else if (kind === 'IDAT') {
+      idatChunks.push(data);
+    } else if (kind === 'IEND') {
+      break;
+    }
+    offset += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idatChunks));
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[y * (stride + 1)] ?? 0;
+    const rowStart = y * (stride + 1) + 1;
+    for (let x = 0; x < stride; x += 1) {
+      const rawByte = raw[rowStart + x] ?? 0;
+      const a =
+        x >= bpp
+          ? (rgba[y * width * 4 + Math.floor((x - bpp) / bpp) * 4 + ((x - bpp) % bpp)] ?? 0)
+          : 0;
+      const b = y > 0 ? (rgba[(y - 1) * width * 4 + Math.floor(x / bpp) * 4 + (x % bpp)] ?? 0) : 0;
+      const c =
+        x >= bpp && y > 0
+          ? (rgba[(y - 1) * width * 4 + Math.floor((x - bpp) / bpp) * 4 + ((x - bpp) % bpp)] ?? 0)
+          : 0;
+      let val = rawByte;
+      if (filter === 1) val = (rawByte + a) & 0xff;
+      else if (filter === 2) val = (rawByte + b) & 0xff;
+      else if (filter === 3) val = (rawByte + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        val = (rawByte + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 0xff;
+      }
+      const px = Math.floor(x / bpp);
+      const ch = x % bpp;
+      rgba[(y * width + px) * 4 + ch] = val;
+      if (bpp === 3) rgba[(y * width + px) * 4 + 3] = 255;
+    }
+  }
+  return { width, height, rgba };
+}
+
+function countOrangeDeltaPixelsInRect(
+  selectedImg: DecodedRgbaImage,
+  baselineImg: DecodedRgbaImage,
+  rect: {
+    readonly minX: number;
+    readonly minY: number;
+    readonly maxX: number;
+    readonly maxY: number;
+  },
+): number {
+  const x0 = Math.max(0, Math.floor(rect.minX));
+  const y0 = Math.max(0, Math.floor(rect.minY));
+  const x1 = Math.min(selectedImg.width, Math.ceil(rect.maxX));
+  const y1 = Math.min(selectedImg.height, Math.ceil(rect.maxY));
+  let count = 0;
+  for (let y = y0; y < y1; y += 1) {
+    for (let x = x0; x < x1; x += 1) {
+      const i = (y * selectedImg.width + x) * 4;
+      const r = selectedImg.rgba[i] ?? 0;
+      const g = selectedImg.rgba[i + 1] ?? 0;
+      const b = selectedImg.rgba[i + 2] ?? 0;
+      const isOrange = r >= 175 && g >= 90 && g <= 190 && b <= 90 && r > b + 35;
+      if (!isOrange) continue;
+      if (r - (baselineImg.rgba[i] ?? 0) > 20) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
 import {
   createHarnessClient,
   createInputDriver,
@@ -116,6 +220,9 @@ test.describe('Outliner viewport selection sync', () => {
     expect(body2Id).toBeTruthy();
     if (!body1Id || !body2Id) throw new Error('Expected two body nodes');
 
+    const canvas = page.getByTestId('world-view-canvas');
+    await expect(canvas).toHaveAttribute('data-outline-width-px', '3');
+
     // Open Outliner and verify it stays open while picking in the viewport.
     await page.getByTestId('rail-pull-right').click();
     await expect(page.getByTestId('outliner-panel')).toBeVisible();
@@ -123,9 +230,25 @@ test.describe('Outliner viewport selection sync', () => {
     const [p1, p2] = await shapeScreenPoints(page, harness);
     if (!p1 || !p2) throw new Error('Expected two shape screen points');
 
-    // 1. Single-click Body 1 in viewport -> Outliner marks Body 1 and shows 1 selected.
+    // 1. Single-click Body 1 in viewport -> Outliner marks Body 1, 3 px screen-space silhouette renders orange pixels around Body 1 (clear of UI chrome).
+    const canvasBoxDesktop = await canvas.boundingBox();
+    if (!canvasBoxDesktop) throw new Error('Missing canvas box');
+    const beforeSelectShot = decodePngRgba(await canvas.screenshot());
     await page.mouse.click(p1.x, p1.y);
-    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-selected-count', '1');
+    await expect(canvas).toHaveAttribute('data-selected-count', '1');
+    await expect(canvas).toHaveAttribute('data-selected-outline-count', '1');
+    const firstActiveId = await canvas.getAttribute('data-active-outline-id');
+    expect(firstActiveId).toBeTruthy();
+    const singleShot = decodePngRgba(await canvas.screenshot());
+    const scaleXDesktop = singleShot.width / Math.max(1, canvasBoxDesktop.width);
+    const scaleYDesktop = singleShot.height / Math.max(1, canvasBoxDesktop.height);
+    const orangePx = countOrangeDeltaPixelsInRect(singleShot, beforeSelectShot, {
+      minX: Math.max(95, p1.x - canvasBoxDesktop.x - 160) * scaleXDesktop,
+      maxX: Math.min(815, p1.x - canvasBoxDesktop.x + 160) * scaleXDesktop,
+      minY: Math.max(95, p1.y - canvasBoxDesktop.y - 160) * scaleYDesktop,
+      maxY: Math.min(620, p1.y - canvasBoxDesktop.y + 160) * scaleYDesktop,
+    });
+    expect(orangePx).toBeGreaterThan(80);
     await expect(page.getByTestId('outliner-panel')).toBeVisible();
     await expect(page.getByTestId(`outliner-row-${body1Id}`)).toHaveAttribute(
       'data-selected',
@@ -144,11 +267,15 @@ test.describe('Outliner viewport selection sync', () => {
       await page.screenshot({ path: `${SHOT_DIR}/app-01-single-select-desktop.png` });
     }
 
-    // 2. Shift+click Body 2 in viewport -> Outliner marks BOTH Body 1 and Body 2 (2 selected).
+    // 2. Shift+click Body 2 in viewport -> BOTH Body 1 & Body 2 outlined, active outline moves to Body 2.
     await page.keyboard.down('Shift');
     await page.mouse.click(p2.x, p2.y);
     await page.keyboard.up('Shift');
-    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-selected-count', '2');
+    await expect(canvas).toHaveAttribute('data-selected-count', '2');
+    await expect(canvas).toHaveAttribute('data-selected-outline-count', '2');
+    const secondActiveId = await canvas.getAttribute('data-active-outline-id');
+    expect(secondActiveId).toBeTruthy();
+    expect(secondActiveId).not.toBe(firstActiveId);
     await expect(page.getByTestId(`outliner-row-${body1Id}`)).toHaveAttribute(
       'data-selected',
       'true',
@@ -230,10 +357,27 @@ test.describe('Outliner viewport selection sync', () => {
     const [body1Id] = bodyNodeIds(await harness.readDocument());
     if (!body1Id) throw new Error('Expected body node');
 
+    const innerCanvas = page.getByTestId('world-view-canvas');
+    await expect(innerCanvas).toHaveAttribute('data-outline-width-px', '4');
+
     const [p1] = await shapeScreenPoints(page, harness);
     if (!p1) throw new Error('Expected shape screen point');
+    const canvasBoxInner = await innerCanvas.boundingBox();
+    if (!canvasBoxInner) throw new Error('Missing inner canvas box');
+    const innerBeforeShot = decodePngRgba(await innerCanvas.screenshot());
     await page.touchscreen.tap(p1.x, p1.y);
-    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-selected-count', '1');
+    await expect(innerCanvas).toHaveAttribute('data-selected-count', '1');
+    await expect(innerCanvas).toHaveAttribute('data-selected-outline-count', '1');
+    const innerShot = decodePngRgba(await innerCanvas.screenshot());
+    const scaleXInner = innerShot.width / Math.max(1, canvasBoxInner.width);
+    const scaleYInner = innerShot.height / Math.max(1, canvasBoxInner.height);
+    const innerOrangePx = countOrangeDeltaPixelsInRect(innerShot, innerBeforeShot, {
+      minX: Math.max(85, p1.x - canvasBoxInner.x - 160) * scaleXInner,
+      maxX: Math.min(canvasBoxInner.width - 85, p1.x - canvasBoxInner.x + 160) * scaleXInner,
+      minY: Math.max(90, p1.y - canvasBoxInner.y - 160) * scaleYInner,
+      maxY: Math.min(canvasBoxInner.height - 95, p1.y - canvasBoxInner.y + 160) * scaleYInner,
+    });
+    expect(innerOrangePx).toBeGreaterThan(80);
 
     await page.getByTestId('rail-pull-right').click();
     const panel = page.getByTestId('outliner-panel');
@@ -431,5 +575,90 @@ test.describe('Outliner viewport selection sync', () => {
     await page.getByTestId(`outliner-toggle-${groupId}`).tap();
     await expect(groupRow).toHaveAttribute('data-collapsed', 'false');
     await expect(groupRow).toHaveAttribute('data-selected', 'true');
+  });
+
+  test('desktop: occluded see-through silhouette, Command Search Select all, mode persistence, and hidden ghost', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse silhouette journey.');
+    test.setTimeout(600_000);
+    await gotoApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await harness.startKernel();
+    await waitForKernel(page);
+
+    // Wide low rear block (extrude 12 mm) + overlapping tall front occluder (extrude 45 mm) so the rear silhouette passes behind the front block.
+    await drawAndExtrudeRect(page, driver, { dx: -180, dy: 90 }, { dx: 90, dy: -90 }, false);
+    const canvas = page.getByTestId('world-view-canvas');
+    await expect(canvas).toHaveAttribute('data-solid-count', '1', { timeout: 60_000 });
+    await addSecondSketch(page);
+    await page.getByTestId('rail-tool-sketch.rect').click();
+    await expect(page.getByTestId('tool-popup')).toBeVisible();
+    await driver.tap({ dx: -70, dy: 50 });
+    await driver.tap({ dx: 20, dy: -30 });
+    await page.getByTestId('tool-popup-apply').click();
+    await page.getByTestId('rail-tool-sketch.rect').click();
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-part').click();
+    await page.getByTestId('rail-part-extrude').click();
+    await expect(page.getByTestId('extrude-panel')).toBeVisible();
+    await page.getByTestId('extrude-op-new').click();
+    await page.getByTestId('extrude-distance').click();
+    await page.keyboard.type('45');
+    await page.keyboard.press('Shift+Tab');
+    await page.getByTestId('extrude-apply').click();
+    await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+    await expect(canvas).toHaveAttribute('data-solid-count', '2', { timeout: 60_000 });
+
+    const [rearBodyId, frontBodyId] = bodyNodeIds(await harness.readDocument());
+    if (!rearBodyId || !frontBodyId) throw new Error('Expected two overlapping body nodes');
+
+    // Select rear body via Outliner -> baseline vs selected shows see-through occluded pixels inside front body bbox too.
+    await page.getByTestId('rail-pull-right').click();
+    await expect(page.getByTestId('outliner-panel')).toBeVisible();
+    const canvasBoxOcc = await canvas.boundingBox();
+    if (!canvasBoxOcc) throw new Error('Missing occluded canvas box');
+    const unselectedImg = decodePngRgba(await canvas.screenshot());
+    await page.getByTestId(`outliner-name-${rearBodyId}`).click();
+    await expect(canvas).toHaveAttribute('data-selected-outline-count', '1');
+    const selectedRearImg = decodePngRgba(await canvas.screenshot());
+
+    const scaleXOcc = selectedRearImg.width / Math.max(1, canvasBoxOcc.width);
+    const scaleYOcc = selectedRearImg.height / Math.max(1, canvasBoxOcc.height);
+    const orangeDeltaPx = countOrangeDeltaPixelsInRect(selectedRearImg, unselectedImg, {
+      minX: 95 * scaleXOcc,
+      maxX: 815 * scaleXOcc,
+      minY: 95 * scaleYOcc,
+      maxY: 620 * scaleYOcc,
+    });
+    expect(orangeDeltaPx).toBeGreaterThan(80);
+    await saveShot(page, 'app-04-occluded-silhouette-desktop.png');
+
+    // Hide rear body -> click hidden row in Outliner -> keeps persistent dashed orange ghost outline without unhiding.
+    await page.getByTestId(`outliner-vis-${rearBodyId}`).click();
+    await expect(canvas).toHaveAttribute('data-solid-count', '1');
+    await page.getByTestId(`outliner-name-${rearBodyId}`).click();
+    await expect(canvas).toHaveAttribute('data-ghost-outlines', '1');
+    await page.getByTestId(`outliner-vis-${rearBodyId}`).click();
+    await expect(canvas).toHaveAttribute('data-solid-count', '2');
+    await expect(canvas).toHaveAttribute('data-ghost-outlines', '0');
+
+    // Command Search -> Select all selects both bodies cleanly.
+    await page.getByTestId('outliner-close').click();
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('command-search')).toBeVisible();
+    await page.getByTestId('command-search-input').fill('Select all');
+    await page.getByTestId('command-search-item-edit.selectAll').click();
+    await expect(page.getByTestId('command-search')).toHaveCount(0);
+    await expect(canvas).toHaveAttribute('data-selected-outline-count', '2');
+
+    // Mode switch to Materials keeps orange outlines visible on selected bodies.
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-materials').click();
+    await expect(page.getByTestId('materials-panel')).toBeVisible();
+    await expect(canvas).toHaveAttribute('data-selected-outline-count', '2');
   });
 });

@@ -4,6 +4,7 @@ import {
   Float32BufferAttribute,
   Group,
   LineBasicMaterial,
+  LineDashedMaterial,
   LineLoop,
   Matrix4,
   Mesh,
@@ -16,6 +17,11 @@ import {
 } from 'three';
 import type { Vec3 } from '@3da/core';
 import { disposeObject } from './disposeObject';
+import { SELECTION_OUTLINE_COLORS, type SelectionOutlineTarget } from './selectionOutlinePass';
+
+const IMAGE_GHOST_FILL_OPACITY = 0.08;
+const IMAGE_GHOST_LINE_OPACITY = 0.78;
+const IMAGE_OUTLINE_BORDER_WIDTH = 2.6;
 
 export type WorldImageQuad = {
   readonly id: string;
@@ -30,6 +36,9 @@ export type WorldImageQuad = {
   readonly opacity: number;
   readonly locked?: boolean | undefined;
   readonly preview?: boolean | undefined;
+  readonly selected?: boolean | undefined;
+  readonly active?: boolean | undefined;
+  readonly ghost?: boolean | undefined;
 };
 
 export type RetainedImagesStats = {
@@ -40,17 +49,21 @@ export type RetainedImagesStats = {
 
 export type RetainedImages = {
   readonly update: (images: readonly WorldImageQuad[]) => RetainedImagesStats;
+  readonly getOutlineMeshes: () => readonly SelectionOutlineTarget[];
   readonly dispose: () => void;
 };
 
 type ImageEntry = {
   readonly sourceKey: string;
+  readonly isGhost: boolean;
   readonly group: Group;
   readonly mesh: Mesh;
   readonly border: LineLoop;
   readonly material: MeshBasicMaterial;
-  readonly borderMaterial: LineBasicMaterial;
+  readonly borderMaterial: LineBasicMaterial | LineDashedMaterial;
   readonly texture: Texture | null;
+  selected: boolean;
+  active: boolean;
 };
 
 function createBorderGeometry(): BufferGeometry {
@@ -96,45 +109,62 @@ function disposeEntry(entry: ImageEntry, parent: Object3D): void {
 function buildEntry(quad: WorldImageQuad): ImageEntry {
   const group = new Group();
   group.name = `world-image-${quad.id}`;
+  const isGhost = Boolean(quad.ghost);
   let texture: Texture | null = null;
-  if (quad.bitmap) {
+  if (!isGhost && quad.bitmap) {
     texture = new Texture(quad.bitmap);
     texture.colorSpace = SRGBColorSpace;
     texture.needsUpdate = true;
   }
   const material = new MeshBasicMaterial({
     map: texture,
-    color: texture ? 0xffffff : 0x323a42,
+    color: isGhost ? SELECTION_OUTLINE_COLORS.activeHex : texture ? 0xffffff : 0x323a42,
     transparent: true,
-    opacity: quad.opacity,
+    opacity: isGhost ? IMAGE_GHOST_FILL_OPACITY : quad.opacity,
     depthWrite: false,
+    depthTest: !isGhost,
     side: DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
   });
   const mesh = new Mesh(new PlaneGeometry(1, 1), material);
-  mesh.renderOrder = 1;
+  mesh.renderOrder = isGhost ? 10 : 1;
 
-  const borderMaterial = new LineBasicMaterial({
-    color: quad.locked ? 0xff8a3d : 0x8b939b,
-    transparent: true,
-    opacity: Math.min(0.85, Math.max(0.25, quad.opacity)),
-    depthWrite: false,
-  });
+  const borderMaterial = isGhost
+    ? new LineDashedMaterial({
+        color: SELECTION_OUTLINE_COLORS.activeHex,
+        dashSize: 5,
+        gapSize: 3,
+        linewidth: IMAGE_OUTLINE_BORDER_WIDTH,
+        transparent: true,
+        opacity: IMAGE_GHOST_LINE_OPACITY,
+        depthWrite: false,
+        depthTest: false,
+      })
+    : new LineBasicMaterial({
+        color: quad.locked ? 0xff8a3d : 0x8b939b,
+        transparent: true,
+        opacity: Math.min(0.85, Math.max(0.25, quad.opacity)),
+        depthWrite: false,
+      });
   const border = new LineLoop(createBorderGeometry(), borderMaterial);
-  border.renderOrder = 1;
+  if (isGhost) border.computeLineDistances();
+  border.renderOrder = isGhost ? 11 : 1;
 
   group.add(mesh);
   group.add(border);
   const entry: ImageEntry = {
     sourceKey: quad.sourceKey,
+    isGhost,
     group,
     mesh,
     border,
     material,
     borderMaterial,
     texture,
+    selected: Boolean(quad.selected) && !isGhost,
+    active: Boolean(quad.active),
   };
   applyQuadPose(entry, quad);
   return entry;
@@ -161,11 +191,17 @@ export function createRetainedImages(group: Object3D): RetainedImages {
       }
       for (const quad of images) {
         const current = entries.get(quad.id);
-        if (current && current.sourceKey === quad.sourceKey) {
-          current.material.opacity = quad.opacity;
-          current.borderMaterial.color.setHex(quad.locked ? 0xff8a3d : 0x8b939b);
-          current.borderMaterial.opacity = Math.min(0.85, Math.max(0.25, quad.opacity));
+        const wantGhost = Boolean(quad.ghost);
+        if (current && current.sourceKey === quad.sourceKey && current.isGhost === wantGhost) {
+          if (!current.isGhost) {
+            current.material.opacity = quad.opacity;
+            current.borderMaterial.color.setHex(quad.locked ? 0xff8a3d : 0x8b939b);
+            current.borderMaterial.opacity = Math.min(0.85, Math.max(0.25, quad.opacity));
+          }
+          current.selected = Boolean(quad.selected) && !wantGhost;
+          current.active = Boolean(quad.active);
           applyQuadPose(current, quad);
+          if (current.isGhost) current.border.computeLineDistances();
           updated += 1;
           continue;
         }
@@ -180,6 +216,15 @@ export function createRetainedImages(group: Object3D): RetainedImages {
         created += 1;
       }
       return { created, removed, updated };
+    },
+    getOutlineMeshes: () => {
+      const out: SelectionOutlineTarget[] = [];
+      for (const entry of entries.values()) {
+        if (!entry.isGhost && entry.selected) {
+          out.push({ mesh: entry.mesh, active: entry.active, doubleSided: true });
+        }
+      }
+      return out;
     },
     dispose: () => {
       for (const entry of entries.values()) {

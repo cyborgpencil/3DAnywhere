@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addAxisCommand,
   addFeatureCommand,
+  addImageCommand,
   addNodeCommand,
   addPlaneCommand,
   addPointCommand,
@@ -10,6 +11,7 @@ import {
   createDocumentStore,
   setActiveSketchCommand,
   type BodyNode,
+  type ImageNode,
   type SketchNode,
 } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
@@ -512,5 +514,41 @@ describe('outlinerSelectionSync', () => {
     expect(multi.visibleSolids.map((s) => s.handleId)).toEqual(['h-vis']);
     expect(multi.hiddenConstructIds).toEqual(['pl-hid']);
     expect(multi.hiddenRowIds).toContain('pl-hid');
+  });
+
+  it('collects visible and hidden reference image IDs across direct rows and containers', () => {
+    const store = createDocumentStore(createDocument({ name: 'ImageTargetsTest' }));
+    const makeImg = (id: string, visible: boolean): ImageNode => ({
+      id,
+      kind: 'image',
+      name: `Image ${id}`,
+      parentId: 'img-folder',
+      visible,
+      locked: false,
+      fileName: `${id}.png`,
+      mime: 'image/png',
+      byteLength: 8,
+      pixelWidth: 100,
+      pixelHeight: 50,
+      mmPerPixel: null,
+      placement: {
+        planeSource: { kind: 'base', plane: 'XY' },
+        originMm: { x: 0, y: 0, z: 0 },
+        rotationDeg: 0,
+        offsetMm: 0,
+        normal: { x: 0, y: 0, z: 1 },
+        xAxis: { x: 1, y: 0, z: 0 },
+      },
+      opacity: 0.6,
+    });
+    store.dispatchBatch('Add images', [
+      addImageCommand(makeImg('img-v', true), 'img-folder'),
+      addImageCommand(makeImg('img-h', false), 'img-folder'),
+    ]);
+    const doc = store.getDocument();
+    const expanded = expandOutlinerRowTargets(doc, [], [], ['img-v', 'img-h']);
+    expect(expanded.visibleImageIds).toEqual(['img-v']);
+    expect(expanded.hiddenImageIds).toEqual(['img-h']);
+    expect(expanded.hiddenRowIds).toContain('img-h');
   });
 });

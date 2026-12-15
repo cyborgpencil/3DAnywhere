@@ -114,6 +114,9 @@ export type RailAndViewChromeDeps = {
   readonly allSolids?: readonly WorldSolidMesh[] | undefined;
   readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
   readonly ghostOutlineSketchIds?: readonly NodeId[] | undefined;
+  readonly selectedImageIds?: readonly NodeId[] | undefined;
+  readonly activeImageId?: NodeId | null | undefined;
+  readonly ghostOutlineImageIds?: readonly NodeId[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly movePreview?: MovePreview | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
@@ -154,6 +157,26 @@ function useSketchHighlight(selection: {
   );
 }
 
+function railChromePlaneArgs(deps: RailAndViewChromeDeps) {
+  return {
+    selectedFace: deps.selectedFace,
+    existingPlanes: deps.existingPlanes,
+    onCreateSketchOnPlane: deps.railCallbacks.onCreateSketchOnPlane,
+    onCreateSketchOnViewPlane: deps.onCreateSketchOnViewPlane,
+    onHoverViewPlane: deps.onHoverViewPlane,
+    newSketchPlanePreviews: deps.newSketchPlanePreviews,
+    autoPlanePreview: deps.autoPlanePreview,
+    onCreateSketchOnFace: deps.onCreateSketchOnFace,
+    onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
+    onChangeSketchOnFace: deps.onChangeSketchOnFace,
+    onChangeSketchPlane: deps.onChangeSketchPlane,
+    onChangeSketchViewPlane: deps.onChangeSketchViewPlane,
+    onCreateSketchOnPlaneNode: deps.onCreateSketchOnPlaneNode,
+    onOpenAddPlane: deps.onOpenAddPlane,
+    onChoose3DSketch: deps.onChoose3DSketch,
+  };
+}
+
 function useSketchChromeForRail(
   deps: RailAndViewChromeDeps,
   viewMode: ReturnType<typeof viewModeFromCamera> | '3d-view',
@@ -190,21 +213,7 @@ function useSketchChromeForRail(
     uiMode: deps.uiMode,
     newSketchOpen: deps.openMenu === 'new-sketch',
     changePlaneOpen: deps.uiMode === 'sketch' && deps.openMenu === 'change-plane',
-    selectedFace: deps.selectedFace,
-    existingPlanes: deps.existingPlanes,
-    onCreateSketchOnPlane: deps.railCallbacks.onCreateSketchOnPlane,
-    onCreateSketchOnViewPlane: deps.onCreateSketchOnViewPlane,
-    onHoverViewPlane: deps.onHoverViewPlane,
-    newSketchPlanePreviews: deps.newSketchPlanePreviews,
-    autoPlanePreview: deps.autoPlanePreview,
-    onCreateSketchOnFace: deps.onCreateSketchOnFace,
-    onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
-    onChangeSketchOnFace: deps.onChangeSketchOnFace,
-    onChangeSketchPlane: deps.onChangeSketchPlane,
-    onChangeSketchViewPlane: deps.onChangeSketchViewPlane,
-    onCreateSketchOnPlaneNode: deps.onCreateSketchOnPlaneNode,
-    onOpenAddPlane: deps.onOpenAddPlane,
-    onChoose3DSketch: deps.onChoose3DSketch,
+    ...railChromePlaneArgs(deps),
     sketch3dPreview: deps.sketch3dPreview,
     sketch3dHudChrome: deps.sketch3dHudChrome,
     constructOpen: deps.constructOpen,
@@ -217,6 +226,10 @@ function useSketchChromeForRail(
     allSolids: deps.allSolids,
     ghostOutlines: deps.ghostOutlines,
     ghostOutlineSketchIds: deps.ghostOutlineSketchIds,
+    selectedImageIds: deps.selectedImageIds,
+    activeImageId: deps.activeImageId,
+    ghostOutlineImageIds: deps.ghostOutlineImageIds,
+    coarsePointer: live.device === 'touch',
     toolPreview: deps.toolPreview,
     movePreview: deps.movePreview,
     selectedSolids: deps.selectedSolids,

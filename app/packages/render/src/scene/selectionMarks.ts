@@ -258,7 +258,6 @@ export function buildSelectionMarks(group: Object3D, input: SelectionMarksInput)
     const body = new Group();
     body.name = `marks-${solid.handleId}`;
     const lines: [Float32Array, LineStyle][] = [
-      [m.selectedBodyOutline, LINE_STYLES.bodySelected],
       [m.hoveredFaceOutline, LINE_STYLES.faceHovered],
       [m.selectedFaceOutline, LINE_STYLES.faceSelected],
       [m.hoveredEdges, LINE_STYLES.edgeHovered],

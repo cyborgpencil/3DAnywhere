@@ -11,6 +11,7 @@ export type RenderSketchImage = {
   readonly rotationDeg: number;
   readonly opacity: number;
   readonly locked: boolean;
+  readonly selected?: boolean | undefined;
 };
 
 /** 2D SVG layer rendering reference images above the grid and beneath sketch lines. */
@@ -35,6 +36,7 @@ export function SketchImagesLayer({
             transform={transform}
             data-testid={`sketch-image-${img.id}`}
             data-locked={img.locked ? 'true' : 'false'}
+            data-selected={img.selected ? 'true' : 'false'}
             data-opacity={img.opacity.toFixed(2)}
             pointerEvents="none"
           >
@@ -54,10 +56,10 @@ export function SketchImagesLayer({
               width={w}
               height={h}
               fill="none"
-              stroke={img.locked ? '#ff8a3d' : '#8b939b'}
-              strokeWidth={1.2}
-              strokeDasharray="6 4"
-              opacity={borderOpacity}
+              stroke={img.selected ? '#ff9f1c' : img.locked ? '#ff8a3d' : '#8b939b'}
+              strokeWidth={img.selected ? 3 : 1.2}
+              strokeDasharray={img.selected ? undefined : '6 4'}
+              opacity={img.selected ? 1 : borderOpacity}
               pointerEvents="none"
             />
           </g>

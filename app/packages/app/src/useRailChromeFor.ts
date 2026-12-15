@@ -127,6 +127,9 @@ function buildWorldChromeArgs(
     allSolids: modelUi.allSolids,
     ghostOutlines: outliner.ghostOutlineSolids,
     ghostOutlineSketchIds: outliner.ghostOutlineSketchIds,
+    selectedImageIds: outliner.selectedImageIds,
+    activeImageId: outliner.activeImageId,
+    ghostOutlineImageIds: outliner.ghostOutlineImageIds,
     toolPreview:
       deps.toolPreviewOverride !== undefined ? deps.toolPreviewOverride : modelUi.toolPreview,
     movePreview: deps.movePreview,

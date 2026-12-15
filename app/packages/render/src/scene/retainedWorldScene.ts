@@ -23,7 +23,8 @@ import { addPreviewPlanes } from './planePreview';
 import { addPrintabilityOverlay } from './printabilityOverlay';
 import { createRetainedImages } from './retainedImages';
 import { createRetainedPoints } from './retainedPoints';
-import { createRetainedSolids } from './retainedSolids';
+import { createRetainedSolids, type RetainedSolids } from './retainedSolids';
+import type { SelectionOutlineTarget } from './selectionOutlinePass';
 import { BODY_OUTLINE_ORANGE, buildSelectionMarks, resizeSelectionMarks } from './selectionMarks';
 import { addToolPreviewSolids } from './toolPreviewSolids';
 import { addFadingGrid } from './worldGrid';
@@ -82,13 +83,17 @@ export type RetainedLayer = {
  */
 export type WorldLayerBuilders = {
   readonly grid: LayerBuild;
-  readonly images: (group: Object3D) => RetainedLayer;
+  readonly images: (group: Object3D) => RetainedLayer & {
+    readonly getOutlineMeshes?: () => readonly SelectionOutlineTarget[];
+  };
   readonly points?: ((group: Object3D) => RetainedLayer) | undefined;
   readonly sketch: LayerBuild;
   readonly overlay: LayerBuild;
   /** Vertex dots and edge / face highlight marks (small, rebuilt on hover or selection). */
   readonly marks: LayerBuild;
-  readonly solids: (group: Object3D) => RetainedLayer;
+  readonly solids: (group: Object3D) => RetainedLayer & {
+    readonly getOutlineMeshes?: RetainedSolids['getOutlineMeshes'];
+  };
 };
 
 function addLine(
@@ -240,6 +245,7 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
       update: (input) => {
         images.update(input.images ?? []);
       },
+      getOutlineMeshes: images.getOutlineMeshes,
       dispose: images.dispose,
     };
   },
@@ -265,6 +271,7 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
         });
       },
       applyDisplayScene: solids.applyDisplayScene,
+      getOutlineMeshes: solids.getOutlineMeshes,
       dispose: solids.dispose,
     };
   },
@@ -288,6 +295,12 @@ export type RetainedWorldScene = {
   readonly update: (input: WorldSceneInput) => WorldScenePlan;
   /** Applies display-scene transforms and visibility in place without rebuilding geometry. */
   readonly applyDisplayScene: (displayScene: DisplayScene) => DisplaySceneApplyStats;
+  /** Current occluder & selected target meshes for the screen-space selection outline pass. */
+  readonly getSelectionOutlineData: () => {
+    readonly occluders: readonly Mesh[];
+    readonly targets: readonly SelectionOutlineTarget[];
+    readonly xray: boolean;
+  };
   readonly dispose: () => void;
 };
 
@@ -407,6 +420,15 @@ export function createRetainedWorldScene(
       return plan;
     },
     applyDisplayScene: applyDisplay,
+    getSelectionOutlineData: () => {
+      const solidData = solidsLayer?.getOutlineMeshes?.() ?? { occluders: [], selected: [] };
+      const imageTargets = imagesLayer?.getOutlineMeshes?.() ?? [];
+      return {
+        occluders: solidData.occluders,
+        targets: [...solidData.selected, ...imageTargets],
+        xray: Boolean(last?.xray),
+      };
+    },
     dispose: () => {
       imagesLayer?.dispose();
       pointsLayer?.dispose();

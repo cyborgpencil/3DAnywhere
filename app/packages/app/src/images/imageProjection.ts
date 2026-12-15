@@ -3,6 +3,7 @@ import {
   resolveImageSizeMm,
   type CameraState,
   type ImageNode,
+  type NodeId,
   type ProjectDocument,
   type Vec3,
 } from '@3da/core';
@@ -43,19 +44,29 @@ function visibleDocumentImages(
   return out;
 }
 
-/** Builds retained 3D world quads for all visible loaded reference images. */
+export type ImageSelectionQuadsSpec = {
+  readonly selectedIds?: ReadonlySet<NodeId> | undefined;
+  readonly activeId?: NodeId | null | undefined;
+  readonly ghostIds?: ReadonlySet<NodeId> | undefined;
+};
+
+/** Builds retained 3D world quads for visible reference images and hidden Outliner ghost images. */
 export function buildWorldImageQuads(
   doc: ProjectDocument,
   entries: Readonly<Record<string, ImageRuntimeRecord>>,
   previewOverride?: ImageNode | null,
+  selection?: ImageSelectionQuadsSpec,
 ): readonly WorldImageQuad[] {
   const quads: WorldImageQuad[] = [];
+  const emittedIds = new Set<NodeId>();
   for (const img of visibleDocumentImages(doc, previewOverride)) {
     const entry = entries[img.id];
     if (!entry || entry.status !== 'ready') {
       continue;
     }
+    emittedIds.add(img.id);
     const size = resolveImageSizeMm(img);
+    const selected = Boolean(selection?.selectedIds?.has(img.id));
     quads.push({
       id: img.id,
       sourceKey: `${img.id}:${String(entry.version)}`,
@@ -69,7 +80,30 @@ export function buildWorldImageQuads(
       opacity: img.opacity,
       locked: img.locked,
       preview: previewOverride?.id === img.id,
+      selected,
+      active: selected && img.id === selection?.activeId,
     });
+  }
+  if (selection?.ghostIds && selection.ghostIds.size > 0) {
+    for (const img of getImageNodes(doc)) {
+      if (emittedIds.has(img.id) || !selection.ghostIds.has(img.id)) continue;
+      const entry = entries[img.id];
+      const size = resolveImageSizeMm(img);
+      quads.push({
+        id: img.id,
+        sourceKey: `${img.id}:${String(entry?.version ?? 0)}`,
+        bitmap: null,
+        widthMm: size.widthMm,
+        heightMm: size.heightMm,
+        originMm: effectiveOrigin(img),
+        normal: img.placement.normal,
+        xAxis: img.placement.xAxis,
+        rotationDeg: img.placement.rotationDeg,
+        opacity: 0.08,
+        locked: img.locked,
+        ghost: true,
+      });
+    }
   }
   return quads;
 }
@@ -82,6 +116,7 @@ export function buildSketchImageRenderables(
   viewport: ViewportRect,
   entries: Readonly<Record<string, ImageRuntimeRecord>>,
   previewOverride?: ImageNode | null,
+  selectedIds?: ReadonlySet<NodeId>,
 ): readonly RenderSketchImage[] {
   const out: RenderSketchImage[] = [];
   for (const img of visibleDocumentImages(doc, previewOverride)) {
@@ -131,6 +166,7 @@ export function buildSketchImageRenderables(
       rotationDeg: img.placement.rotationDeg,
       opacity: img.opacity,
       locked: img.locked,
+      selected: Boolean(selectedIds?.has(img.id)),
     });
   }
   return out;

@@ -98,6 +98,7 @@ export function resolveWorldUnderlayState(deps: UnderlayDeps, scene: UnderlaySce
     !deps.changePlaneOpen &&
     !deps.newSketchOpen &&
     !deps.constructOpen;
+  const hasSelectedImage = scene.worldImages.some((img) => img.selected || img.ghost);
   const worldVisible =
     deps.uiMode !== 'sketch' ||
     deps.viewMode === '3d-view' ||
@@ -106,12 +107,17 @@ export function resolveWorldUnderlayState(deps: UnderlayDeps, scene: UnderlaySce
     Boolean(deps.constructOpen) ||
     (activeSolids?.length ?? 0) > 0 ||
     (deps.ghostOutlines?.length ?? 0) > 0 ||
+    hasSelectedImage ||
     extraLines.length > 0 ||
     extraPolylines.length > 0 ||
     extraPoints.length > 0 ||
     mergedPreviewPlanes.length > 0;
   const hideSelectionInSketch =
     deps.uiMode === 'sketch' && !deps.changePlaneOpen && !deps.newSketchOpen;
+  const preservedBodyRefs =
+    hideSelectionInSketch && (activeSolids?.length ?? 0) > 0
+      ? deps.selectedSolids?.filter((ref) => ref.kind === 'body')
+      : undefined;
   return {
     activeSolids,
     worldVisible,
@@ -132,7 +138,7 @@ export function resolveWorldUnderlayState(deps: UnderlayDeps, scene: UnderlaySce
         : scene.model.points,
     images: sketchFaceOnBackdrop ? [] : scene.worldImages,
     previewPlanes: mergedPreviewPlanes.length > 0 ? mergedPreviewPlanes : undefined,
-    selectedSolids: hideSelectionInSketch ? [] : deps.selectedSolids,
+    selectedSolids: hideSelectionInSketch ? (preservedBodyRefs ?? []) : deps.selectedSolids,
     moveGizmo: sketchFaceOnBackdrop ? null : deps.moveGizmo,
     hoveredSolids: hideSelectionInSketch ? [] : deps.hoveredSolids,
     showGrid: sketchFaceOnBackdrop ? false : deps.showGrid,

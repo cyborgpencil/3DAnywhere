@@ -13,6 +13,7 @@ import {
 import { sketchSelectionRef } from '../model/partSketchInput';
 import type { AppRuntime } from '../runtime';
 import {
+  findSolidsForOutlinerRow,
   type expandOutlinerRowTargets,
   projectSelectedIdsToVisibleRows,
 } from './outlinerSelectionSync';
@@ -250,7 +251,24 @@ export function syncViewportForExpandedRows(args: {
   readonly primaryId: NodeId | null;
 }): void {
   const { runtime, doc, extra, nextExpanded, nextRowIds, primaryId } = args;
-  const refs: ModelSelectionRef[] = nextExpanded.visibleSolids.map((s) => ({
+  const primaryHandles =
+    primaryId !== null
+      ? new Set(
+          findSolidsForOutlinerRow(doc, nextExpanded.visibleSolids, primaryId).map(
+            (s) => s.handleId,
+          ),
+        )
+      : null;
+  const orderedSolids =
+    primaryHandles &&
+    primaryHandles.size > 0 &&
+    primaryHandles.size < nextExpanded.visibleSolids.length
+      ? [
+          ...nextExpanded.visibleSolids.filter((s) => !primaryHandles.has(s.handleId)),
+          ...nextExpanded.visibleSolids.filter((s) => primaryHandles.has(s.handleId)),
+        ]
+      : nextExpanded.visibleSolids;
+  const refs: ModelSelectionRef[] = orderedSolids.map((s) => ({
     kind: 'body',
     handleId: s.handleId,
   }));

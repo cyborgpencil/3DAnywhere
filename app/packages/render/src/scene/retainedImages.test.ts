@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, LineDashedMaterial, LineLoop } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createRetainedImages, type WorldImageQuad } from './retainedImages';
 
@@ -45,5 +45,29 @@ describe('createRetainedImages', () => {
     expect(third).toEqual({ created: 0, removed: 1, updated: 0 });
     expect(group.children).toHaveLength(0);
     expect(disposeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes selected visible images for silhouette outline and draws dashed orange ghost borders for hidden ones', () => {
+    const group = new Group();
+    const layer = createRetainedImages(group);
+
+    layer.update([
+      makeQuad({ id: 'img-sec', sourceKey: 'sec:1', selected: true, active: false }),
+      makeQuad({ id: 'img-act', sourceKey: 'act:1', selected: true, active: true }),
+      makeQuad({ id: 'img-hid', sourceKey: 'hid:1', bitmap: null, ghost: true }),
+    ]);
+
+    const targets = layer.getOutlineMeshes();
+    expect(targets).toHaveLength(2);
+    expect(targets.map((t) => ({ active: t.active, doubleSided: t.doubleSided }))).toEqual([
+      { active: false, doubleSided: true },
+      { active: true, doubleSided: true },
+    ]);
+
+    const ghostGroup = group.children.find((c) => c.name === 'world-image-img-hid') as Group;
+    const ghostBorder = ghostGroup.children.find((c): c is LineLoop => c instanceof LineLoop);
+    expect(ghostBorder?.material).toBeInstanceOf(LineDashedMaterial);
+    expect((ghostBorder?.material as LineDashedMaterial).depthTest).toBe(false);
+    layer.dispose();
   });
 });

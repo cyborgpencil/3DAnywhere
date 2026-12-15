@@ -7,6 +7,7 @@ import {
   type FaceHighlightUniforms,
 } from './faceHighlightShader';
 import { scheduleSolidPickBvh } from './solidPickIndex';
+import type { SelectionOutlineTarget } from './selectionOutlinePass';
 import {
   addNominalRig,
   addStudioRig,
@@ -43,6 +44,10 @@ export type RetainedSolidsStats = {
 export type RetainedSolids = {
   readonly update: (input: RetainedSolidsInput) => RetainedSolidsStats;
   readonly applyDisplayScene: (displayScene: DisplayScene) => DisplaySceneApplyStats;
+  readonly getOutlineMeshes: () => {
+    readonly occluders: readonly Mesh[];
+    readonly selected: readonly SelectionOutlineTarget[];
+  };
   readonly dispose: () => void;
 };
 
@@ -52,6 +57,7 @@ type BodyEntry = {
   readonly preview: boolean;
   readonly ghost: boolean;
   readonly root: Group;
+  readonly mesh: Mesh;
   readonly uniforms: FaceHighlightUniforms;
   readonly material: Material;
   colorKey: string;
@@ -96,6 +102,7 @@ function createBody(solid: WorldSolidMesh, input: RetainedSolidsInput): BodyEntr
     preview: Boolean(solid.preview),
     ghost,
     root,
+    mesh,
     uniforms,
     material,
     colorKey: highlightKey(solid, input),
@@ -172,6 +179,42 @@ function rebuildRig(
   );
 }
 
+function orderedSelectedHandles(selected: readonly ModelSelectionRef[] | undefined): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const ref of selected ?? []) {
+    if (ref.kind !== 'body' || seen.has(ref.handleId)) continue;
+    seen.add(ref.handleId);
+    out.push(ref.handleId);
+  }
+  return out;
+}
+
+function collectBodyOutlineMeshes(
+  bodies: ReadonlyMap<string, BodyEntry>,
+  selectedHandleOrder: readonly string[],
+) {
+  const occluders: Mesh[] = [];
+  for (const entry of bodies.values()) {
+    if (!entry.root.visible || entry.preview || entry.ghost) continue;
+    occluders.push(entry.mesh);
+  }
+  const visibleSelected: string[] = [];
+  for (const handleId of selectedHandleOrder) {
+    const entry = bodies.get(handleId);
+    if (!entry || !entry.root.visible || entry.preview) continue;
+    visibleSelected.push(handleId);
+  }
+  const activeHandleId =
+    visibleSelected.length > 0 ? visibleSelected[visibleSelected.length - 1] : null;
+  const selected: SelectionOutlineTarget[] = [];
+  for (const handleId of visibleSelected) {
+    const entry = bodies.get(handleId);
+    if (entry) selected.push({ mesh: entry.mesh, active: handleId === activeHandleId });
+  }
+  return { occluders, selected };
+}
+
 /**
  * Per-body retained solids layer. A body's geometry is built once per tessellation
  * (`mesh` identity) and kept: hover and selection rewrite its color attribute in place
@@ -184,6 +227,7 @@ export function createRetainedSolids(
 ): RetainedSolids {
   const bodies = new Map<string, BodyEntry>();
   const bodyRoots = new Map<string, Object3D>();
+  let selectedHandleOrder: string[] = [];
   let rigBuilt = false;
   const rig = new Group();
   rig.name = 'world-solids-rig';
@@ -237,6 +281,7 @@ export function createRetainedSolids(
 
   return {
     update: (input) => {
+      selectedHandleOrder = orderedSelectedHandles(input.selected);
       const stats = syncBodies(input);
       orderLayer(layer, rig, bodies, input.solids);
       if (!rigBuilt || stats.created > 0 || stats.removed > 0) {
@@ -246,6 +291,7 @@ export function createRetainedSolids(
       return stats;
     },
     applyDisplayScene: (displayScene) => displayScene.applyToObjectMap(bodyRoots),
+    getOutlineMeshes: () => collectBodyOutlineMeshes(bodies, selectedHandleOrder),
     dispose: () => {
       for (const [handleId, entry] of [...bodies]) removeBody(handleId, entry);
       for (const child of [...rig.children]) disposeObject(child);

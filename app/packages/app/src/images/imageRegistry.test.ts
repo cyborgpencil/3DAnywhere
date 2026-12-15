@@ -165,10 +165,36 @@ describe('imageRegistry, import, reload, undo retention, and 2D/3D projection', 
       bitmap: { width: 96, height: 48 } as unknown as ImageBitmap,
       objectUrl: 'blob:ready',
     });
-    const quads = buildWorldImageQuads(store.getDocument(), getImageEntriesSnapshot());
+    const quads = buildWorldImageQuads(store.getDocument(), getImageEntriesSnapshot(), null, {
+      selectedIds: new Set([addedId]),
+      activeId: addedId,
+    });
     expect(quads).toHaveLength(1);
     expect(quads[0]?.widthMm).toBeCloseTo(96 * DEFAULT_MM_PER_PIXEL, 4);
     expect(quads[0]?.heightMm).toBeCloseTo(48 * DEFAULT_MM_PER_PIXEL, 4);
+    expect(quads[0]?.selected).toBe(true);
+    expect(quads[0]?.active).toBe(true);
+
+    // Hidden image requested in ghostIds emits a ghost quad without unhiding
+    const rawDoc = store.getDocument();
+    const imgNode = rawDoc.nodes[addedId];
+    if (!imgNode) throw new Error('Expected added image node');
+    const ghostDoc = {
+      ...rawDoc,
+      nodes: {
+        ...rawDoc.nodes,
+        [addedId]: {
+          ...imgNode,
+          visible: false,
+        },
+      },
+    };
+    const ghostQuads = buildWorldImageQuads(ghostDoc, getImageEntriesSnapshot(), null, {
+      ghostIds: new Set([addedId]),
+    });
+    expect(ghostQuads).toHaveLength(1);
+    expect(ghostQuads[0]?.ghost).toBe(true);
+    expect(ghostQuads[0]?.selected).toBeUndefined();
 
     const sketchImages = buildSketchImageRenderables(
       store.getDocument(),
@@ -181,8 +207,11 @@ describe('imageRegistry, import, reload, undo retention, and 2D/3D projection', 
       createDefaultCamera(),
       { width: 1280, height: 720 },
       getImageEntriesSnapshot(),
+      null,
+      new Set([addedId]),
     );
     expect(sketchImages).toHaveLength(1);
     expect(sketchImages[0]?.opacity).toBe(0.6);
+    expect(sketchImages[0]?.selected).toBe(true);
   });
 });

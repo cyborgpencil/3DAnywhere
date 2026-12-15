@@ -318,6 +318,10 @@ export type ExpandedOutlinerSelection = {
   readonly visibleConstructIds: readonly NodeId[];
   /** Hidden construction items (planes, axes, points) in the selection for ghost outlines. */
   readonly hiddenConstructIds: readonly NodeId[];
+  /** Visible reference images in the selection (highlighted in viewport / 2D sketch). */
+  readonly visibleImageIds: readonly NodeId[];
+  /** Hidden reference images in the selection for persistent dashed orange ghost outlines. */
+  readonly hiddenImageIds: readonly NodeId[];
   /** Outliner row IDs representing hidden selected objects (used for row Ghost badges/styling). */
   readonly hiddenRowIds: readonly NodeId[];
   /** Individual object node IDs (bodies, sketches, planes, axes, points, images) for Look-At averaging. */
@@ -396,6 +400,8 @@ type TargetAccumulators = {
   readonly hiddenSketchIds: NodeId[];
   readonly visibleConstructIds: NodeId[];
   readonly hiddenConstructIds: NodeId[];
+  readonly visibleImageIds: NodeId[];
+  readonly hiddenImageIds: NodeId[];
   readonly hiddenRowIds: NodeId[];
   readonly lookAtNodeIds: NodeId[];
   readonly seenLookAt: Set<NodeId>;
@@ -453,7 +459,11 @@ function collectExpandedRowTarget(acc: TargetAccumulators, rowId: NodeId): void 
   }
   if (node?.kind === 'image') {
     pushLookAtNode(acc, node.id);
-    if (!isNodeShown(doc, node.id)) markHidden(acc, rowId);
+    if (isNodeShown(doc, node.id)) acc.visibleImageIds.push(node.id);
+    else {
+      acc.hiddenImageIds.push(node.id);
+      markHidden(acc, rowId);
+    }
     return;
   }
   const hadHidden = addSolidsFromRow({
@@ -496,6 +506,8 @@ export function expandOutlinerRowTargets(
     hiddenSketchIds: [],
     visibleConstructIds: [],
     hiddenConstructIds: [],
+    visibleImageIds: [],
+    hiddenImageIds: [],
     hiddenRowIds: [],
     lookAtNodeIds: [],
     seenLookAt: new Set(),
@@ -510,6 +522,8 @@ export function expandOutlinerRowTargets(
     hiddenSketchIds: acc.hiddenSketchIds,
     visibleConstructIds: acc.visibleConstructIds,
     hiddenConstructIds: acc.hiddenConstructIds,
+    visibleImageIds: acc.visibleImageIds,
+    hiddenImageIds: acc.hiddenImageIds,
     hiddenRowIds: acc.hiddenRowIds,
     lookAtNodeIds: acc.lookAtNodeIds,
   };

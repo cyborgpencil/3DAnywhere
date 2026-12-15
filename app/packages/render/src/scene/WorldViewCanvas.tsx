@@ -35,6 +35,7 @@ import {
   type WorldCanvasRenderStats,
   type WorldRendererStore,
 } from './worldCanvasMount';
+import { resolveSelectionOutlineWidthPx } from './selectionOutlinePass';
 import { resolveWorldPixelRatio } from './worldLook';
 import { formatWorldCanvasLabel } from './worldCanvasA11y';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
@@ -97,6 +98,8 @@ export type WorldViewCanvasProps = {
   readonly a11ySelectionCount?: number | undefined;
   /** Explicit override for the canvas `aria-label`. */
   readonly a11yLabel?: string | undefined;
+  /** True when active input or device uses coarse pointer (uses 4 px selection outline). */
+  readonly coarsePointer?: boolean | undefined;
 };
 
 function worldCanvasA11yProps(props: WorldViewCanvasProps) {
@@ -127,16 +130,32 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
   const previewScaleAttr = previewScale
     ? `${previewScale.x.toFixed(2)},${previewScale.y.toFixed(2)},${previewScale.z.toFixed(2)}`
     : '';
-  const selectedBodyHandles = new Set(
-    (props.selectedSolids ?? []).filter((r) => r.kind === 'body').map((r) => r.handleId),
+  const selectedBodyHandles: string[] = [];
+  const seenBodyHandles = new Set<string>();
+  for (const r of props.selectedSolids ?? []) {
+    if (r.kind !== 'body' || seenBodyHandles.has(r.handleId)) continue;
+    seenBodyHandles.add(r.handleId);
+    selectedBodyHandles.push(r.handleId);
+  }
+  const visibleSolidsById = new Set(
+    (props.solids ?? []).filter((s) => !s.preview).map((s) => s.handleId),
   );
-  const selectedBodyOutlines = (props.solids ?? []).filter(
-    (s) => !s.preview && selectedBodyHandles.has(s.handleId),
-  ).length;
+  const selectedVisibleBodies = selectedBodyHandles.filter((h) => visibleSolidsById.has(h));
+  const selectedBodyOutlines = selectedVisibleBodies.length;
+  const selectedImages = (props.images ?? []).filter((img) => img.selected && !img.ghost);
+  const activeImage = selectedImages.find((img) => img.active);
+  const activeOutlineId =
+    selectedVisibleBodies[selectedVisibleBodies.length - 1] ??
+    (activeImage ? `image:${activeImage.id}` : '');
   const ghostOutlines = props.ghostOutlines ?? [];
   return {
     'data-image-count': props.images?.length ?? 0,
     'data-image-preview': props.images?.some((img) => img.preview) ? 'true' : 'false',
+    'data-outline-width-px': String(
+      resolveSelectionOutlineWidthPx(props.viewport.width, Boolean(props.coarsePointer)),
+    ),
+    'data-selected-outline-count': selectedBodyOutlines + selectedImages.length,
+    'data-active-outline-id': activeOutlineId,
     'data-scan-count': props.scanClouds?.filter((c) => c.visible).length ?? 0,
     'data-scan-points':
       props.scanClouds?.reduce((acc, c) => acc + (c.visible ? c.positions.length / 3 : 0), 0) ?? 0,
@@ -304,6 +323,8 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
   useEffect(() => {
     const store = storeRef.current;
     if (!store || !props.visible) return;
+    store.lastViewport = props.viewport;
+    store.lastCoarsePointer = Boolean(props.coarsePointer);
     store.adaptiveQuality.setGizmoActive(Boolean(props.moveGizmo?.activeHandle));
     const wantPersp = props.camera.projection === 'perspective';
     if (wantPersp !== store.camera instanceof PerspectiveCamera) {

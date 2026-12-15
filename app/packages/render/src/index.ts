@@ -162,6 +162,13 @@ export {
 export { pickGhostLines, type GhostLineHit } from './scene/ghostLinePick';
 export { type SelectMode } from './scene/selectionMarksData';
 export {
+  SELECTION_OUTLINE_COLORS,
+  SELECTION_OUTLINE_WIDTH_DESKTOP_PX,
+  SELECTION_OUTLINE_WIDTH_INNER_PX,
+  resolveSelectionOutlineWidthPx,
+  type SelectionOutlineTarget,
+} from './scene/selectionOutlinePass';
+export {
   GIZMO_AXIS_DIRS,
   GIZMO_COLORS,
   GIZMO_PLANE_SPECS,

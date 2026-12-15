@@ -118,7 +118,10 @@ function imageEq(a: WorldImageQuad, b: WorldImageQuad): boolean {
       a.rotationDeg === b.rotationDeg &&
       a.opacity === b.opacity &&
       Boolean(a.locked) === Boolean(b.locked) &&
-      Boolean(a.preview) === Boolean(b.preview))
+      Boolean(a.preview) === Boolean(b.preview) &&
+      Boolean(a.selected) === Boolean(b.selected) &&
+      Boolean(a.active) === Boolean(b.active) &&
+      Boolean(a.ghost) === Boolean(b.ghost))
   );
 }
 

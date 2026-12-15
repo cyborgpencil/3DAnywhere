@@ -96,7 +96,10 @@ export function viewportModelFor(
   ghostFlat?: { readonly bodies: readonly RenderGhostFlatBody[]; readonly transform: string },
   imagePreview: Parameters<typeof buildSketchImageRenderables>[5] = null,
   showGridOverride?: boolean,
+  selectedImageIds?: readonly NodeId[],
 ) {
+  const selectedImgSet =
+    selectedImageIds && selectedImageIds.length > 0 ? new Set(selectedImageIds) : undefined;
   const vm = buildSketchViewportModel({
     doc: rt.doc,
     camera: rt.camera,
@@ -126,6 +129,7 @@ export function viewportModelFor(
       rt.viewport,
       rt.imageEntries,
       imagePreview,
+      selectedImgSet,
     ),
   });
   if (!ghostFlat) return vm;
@@ -159,6 +163,7 @@ export function useViewportModelFor(
   artworkOpen: boolean,
   moveEntityPreview?: Parameters<typeof buildSketchViewportModel>[0]['moveEntityPreview'],
   showGridOverride?: boolean,
+  selectedImageIds?: readonly NodeId[],
 ) {
   const ghostFlat = useGhostFlatBodies(
     runtime,
@@ -182,6 +187,7 @@ export function useViewportModelFor(
     ghostFlat,
     imagePreview,
     showGridOverride,
+    selectedImageIds,
   );
 }
 

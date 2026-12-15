@@ -159,7 +159,7 @@ describe('buildSelectionMarks', () => {
     expect(group.children).toHaveLength(0);
   });
 
-  it('builds orange outline for selected body and persistent dashed ghost outline for hidden ghostOutlines', () => {
+  it('defers visible selected-body silhouettes to the screen-space outline pass and keeps dashed ghost outlines for hidden bodies', () => {
     const bodyMarks = bodySelectionMarks(square, 'body', [{ kind: 'body', handleId: 'a' }], []);
     expect(bodyMarks.selectedBodyOutline.length).toBe(24);
     expect(marksEmpty(bodyMarks)).toBe(false);
@@ -173,12 +173,7 @@ describe('buildSelectionMarks', () => {
     const selLines = bodyChild?.children.filter(
       (c): c is LineSegments2 => c instanceof LineSegments2,
     );
-    expect(
-      selLines?.some((l) => l.material.color.getHex() === LINE_STYLES.bodySelected.color),
-    ).toBe(true);
-    expect(selLines?.some((l) => l.material.linewidth === LINE_STYLES.bodySelected.width)).toBe(
-      true,
-    );
+    expect(selLines ?? []).toHaveLength(0);
 
     const ghostGroup = new Group();
     buildSelectionMarks(ghostGroup, {

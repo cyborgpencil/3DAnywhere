@@ -31,6 +31,9 @@ export type OutlinerWorkspace = {
   readonly ghostOutlineSketchIds: readonly NodeId[];
   readonly ghostOutlineConstructIds: readonly NodeId[];
   readonly selectedConstructIds: readonly NodeId[];
+  readonly selectedImageIds: readonly NodeId[];
+  readonly activeImageId: NodeId | null;
+  readonly ghostOutlineImageIds: readonly NodeId[];
   readonly clearSelection: () => void;
   readonly toggle: () => void;
   readonly close: () => void;
@@ -271,6 +274,11 @@ export function useOutliner(
     sync.primarySelectedId !== null && doc.nodes[sync.primarySelectedId]?.kind === 'sketch'
       ? sync.primarySelectedId
       : null;
+  const activeImageId =
+    sync.primarySelectedId !== null &&
+    sync.expanded.visibleImageIds.includes(sync.primarySelectedId)
+      ? sync.primarySelectedId
+      : (sync.expanded.visibleImageIds[sync.expanded.visibleImageIds.length - 1] ?? null);
   return {
     open: st.open,
     selectedNodeId: sync.primarySelectedId,
@@ -280,6 +288,9 @@ export function useOutliner(
     ghostOutlineSketchIds: sync.expanded.hiddenSketchIds,
     ghostOutlineConstructIds: sync.expanded.hiddenConstructIds,
     selectedConstructIds: sync.expanded.visibleConstructIds,
+    selectedImageIds: sync.expanded.visibleImageIds,
+    activeImageId,
+    ghostOutlineImageIds: sync.expanded.hiddenImageIds,
     clearSelection: sync.clearSelection,
     toggle: () => {
       st.setOpen((value) => {

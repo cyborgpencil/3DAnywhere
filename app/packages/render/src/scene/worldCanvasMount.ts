@@ -27,6 +27,7 @@ import {
   type RenderBackendKind,
 } from './renderBackend';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
+import { createSelectionOutlinePass, type SelectionOutlinePass } from './selectionOutlinePass';
 import {
   configureWorldRenderer,
   refreshWorldLookTextures,
@@ -65,6 +66,9 @@ export type WorldRendererStore = {
   adaptiveQuality: AdaptiveQualityController;
   qualityProfile: GpuQualityProfile;
   backendController: RenderBackendController | null;
+  outlinePass: SelectionOutlinePass;
+  lastViewport: { readonly width: number; readonly height: number };
+  lastCoarsePointer: boolean;
   contextLost: boolean;
 };
 
@@ -89,6 +93,19 @@ function isAntialiasDisabledByUrl(): boolean {
 export function renderWorldStore(store: WorldRendererStore): void {
   if (store.contextLost) return;
   store.renderer.render(store.scene, store.camera);
+  const outline = store.world.getSelectionOutlineData();
+  if (outline.targets.length > 0) {
+    store.outlinePass.render({
+      renderer: store.renderer,
+      camera: store.camera,
+      occluders: outline.occluders,
+      targets: outline.targets,
+      viewport: store.lastViewport,
+      pixelRatio: store.renderer.getPixelRatio(),
+      coarsePointer: store.lastCoarsePointer,
+      xray: outline.xray,
+    });
+  }
 }
 
 export function scheduleWorldDraw(store: WorldRendererStore): void {
@@ -281,6 +298,54 @@ function initCanvasBackend(args: {
   return { renderer, backendController: null };
 }
 
+function buildWorldStore(args: {
+  readonly canvas: WorldCanvasElement;
+  readonly initialCamera: CameraState;
+  readonly renderer: WebGLRenderer;
+  readonly backendController: RenderBackendController | null;
+  readonly qualityProfile: GpuQualityProfile;
+  readonly storeRef: RefObject<WorldRendererStore | null>;
+}): WorldRendererStore {
+  configureWorldRenderer(args.renderer, readWindowDpr(), args.qualityProfile.maxPixelRatio);
+  refreshWorldLookTextures();
+  const scene = new Scene();
+  scene.background = studioBackground();
+  const camera = createMatchedThreeCamera(args.initialCamera);
+  const world = createRetainedWorldScene(scene);
+  const scheduler = createFrameScheduler({
+    draw: () => {
+      const s = args.storeRef.current;
+      if (s) renderWorldStore(s);
+    },
+    isHidden: () => isDocumentHidden() || Boolean(args.storeRef.current?.contextLost),
+  });
+  const adaptiveQuality = createAdaptiveQualityController({
+    isEnabled: () => true,
+    restoreDelayMs: ADAPTIVE_RESTORE_DELAY_MS,
+    onInteractiveChange: () => {
+      const active = args.storeRef.current;
+      if (active) syncRendererPixelRatio(active, true);
+    },
+  });
+  return {
+    renderer: args.renderer,
+    scene,
+    camera,
+    world,
+    scheduler,
+    adaptiveQuality,
+    qualityProfile: args.qualityProfile,
+    backendController: args.backendController,
+    outlinePass: createSelectionOutlinePass(),
+    lastViewport: {
+      width: Math.max(1, args.canvas.width),
+      height: Math.max(1, args.canvas.height),
+    },
+    lastCoarsePointer: false,
+    contextLost: false,
+  };
+}
+
 export function mountWorldCanvas(args: {
   readonly canvas: WorldCanvasElement;
   readonly initialCamera: CameraState;
@@ -301,39 +366,14 @@ export function mountWorldCanvas(args: {
     requestRemount,
   });
   if (!mountedBackend) return undefined;
-  const { renderer, backendController } = mountedBackend;
-  configureWorldRenderer(renderer, readWindowDpr(), qualityProfile.maxPixelRatio);
-  refreshWorldLookTextures();
-  const scene = new Scene();
-  scene.background = studioBackground();
-  const camera = createMatchedThreeCamera(initialCamera);
-  const world = createRetainedWorldScene(scene);
-  const scheduler = createFrameScheduler({
-    draw: () => {
-      const store = storeRef.current;
-      if (store) renderWorldStore(store);
-    },
-    isHidden: () => isDocumentHidden() || Boolean(storeRef.current?.contextLost),
-  });
-  const adaptiveQuality = createAdaptiveQualityController({
-    isEnabled: () => true,
-    restoreDelayMs: ADAPTIVE_RESTORE_DELAY_MS,
-    onInteractiveChange: () => {
-      const active = storeRef.current;
-      if (active) syncRendererPixelRatio(active, true);
-    },
-  });
-  const store: WorldRendererStore = {
-    renderer,
-    scene,
-    camera,
-    world,
-    scheduler,
-    adaptiveQuality,
+  const store = buildWorldStore({
+    canvas,
+    initialCamera,
+    renderer: mountedBackend.renderer,
+    backendController: mountedBackend.backendController,
     qualityProfile,
-    backendController,
-    contextLost: false,
-  };
+    storeRef,
+  });
   storeRef.current = store;
   attachCanvasStats(canvas, store, gpuController);
   let disposing = false;
@@ -348,15 +388,14 @@ export function mountWorldCanvas(args: {
   return () => {
     disposing = true;
     removeListeners();
-    adaptiveQuality.dispose();
-    scheduler.dispose();
+    store.adaptiveQuality.dispose();
+    store.scheduler.dispose();
     delete canvas.renderStats;
-    world.dispose();
-    renderer.dispose();
-    releaseRendererContext(() => renderer.getContext());
+    store.outlinePass.dispose();
+    store.world.dispose();
+    store.renderer.dispose();
+    releaseRendererContext(() => store.renderer.getContext());
     storeRef.current = null;
-    if (!isVisibleRef.current) {
-      gpuController.markReleased();
-    }
+    if (!isVisibleRef.current) gpuController.markReleased();
   };
 }

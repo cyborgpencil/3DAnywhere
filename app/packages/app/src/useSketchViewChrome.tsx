@@ -58,7 +58,12 @@ import { LazyWorldViewCanvas } from './world/LazyWorldViewCanvas';
 import { useGpuContextNotice } from './world/useGpuContextNotice';
 import { useModeScene } from './modeView/useModeView';
 import { resolveWorldUnderlayState } from './modeView/worldUnderlayState';
-import { useMovePreviewLayers, useWorldImages } from './useWorldPreviewLayers';
+import {
+  collectSelectedSketchIds,
+  computeUnifiedA11ySelectionCount,
+  useMovePreviewLayers,
+  useWorldImages,
+} from './useWorldPreviewLayers';
 
 function buildViewTools(deps: {
   readonly runtime: AppRuntime;
@@ -255,6 +260,10 @@ export type SketchViewChromeDeps = {
   readonly allSolids?: readonly WorldSolidMesh[] | undefined;
   readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
   readonly ghostOutlineSketchIds?: readonly NodeId[] | undefined;
+  readonly selectedImageIds?: readonly NodeId[] | undefined;
+  readonly activeImageId?: NodeId | null | undefined;
+  readonly ghostOutlineImageIds?: readonly NodeId[] | undefined;
+  readonly coarsePointer?: boolean | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly movePreview?: MovePreview | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
@@ -332,17 +341,6 @@ function buildViewChromeForDeps(
   );
 }
 
-function computeUnifiedA11ySelectionCount(
-  deps: Parameters<typeof useSketchViewChrome>[0],
-  selectedSolids: readonly ModelSelectionRef[] | undefined,
-): number {
-  const solidCount = selectedSolids?.length ?? 0;
-  const outlinerCount =
-    deps.outlinerSelectedNodeIds?.length ?? (deps.outlinerSelectedNodeId ? 1 : 0);
-  const sketchCount = deps.sketchHighlight?.selectedIds.length ?? 0;
-  return Math.max(solidCount, outlinerCount, sketchCount);
-}
-
 export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
@@ -357,18 +355,20 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     deps.movePreview,
     deps.sketchHighlight,
   );
-  const worldImages = useWorldImages(doc);
+  const worldImages = useWorldImages(
+    doc,
+    deps.selectedImageIds,
+    deps.activeImageId,
+    deps.ghostOutlineImageIds,
+  );
+  const selectedSketchIds = useMemo(
+    () => collectSelectedSketchIds(deps.selectedSolids),
+    [deps.selectedSolids],
+  );
   const modeSceneKey =
     deps.uiMode === 'cam' || deps.uiMode === 'scan' || deps.uiMode === 'mesh'
       ? 'part'
       : deps.uiMode;
-  const selectedSketchIds = useMemo(
-    () =>
-      (deps.selectedSolids ?? [])
-        .filter((ref) => ref.kind === 'sketch' && ref.sketchId !== undefined)
-        .map((ref) => ref.sketchId as NodeId),
-    [deps.selectedSolids],
-  );
   const { solids, ghostSketches } = useModeScene(
     runtime,
     doc,
@@ -394,14 +394,6 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     showToast: deps.showToast,
   });
   const a11ySelectionCount = computeUnifiedA11ySelectionCount(deps, underlay.selectedSolids);
-  const canvasUnderlay = renderWorldUnderlay(
-    deps,
-    underlay,
-    model.renderFrame,
-    gpuRetryToken,
-    onGpuContextChange,
-    a11ySelectionCount,
-  );
   const viewTools = buildViewTools({
     runtime,
     camera,
@@ -413,7 +405,14 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     showToast: deps.showToast,
   });
   return {
-    canvasUnderlay,
+    canvasUnderlay: renderWorldUnderlay(
+      deps,
+      underlay,
+      model.renderFrame,
+      gpuRetryToken,
+      onGpuContextChange,
+      a11ySelectionCount,
+    ),
     viewChrome: buildViewChromeForDeps(deps, viewTools, cubeDragCameraRef, gpuNotice),
     viewTools,
     cursorReadout: deps.cursorReadout ?? null,
@@ -433,6 +432,7 @@ function renderWorldUnderlay(
     <>
       <LazyWorldViewCanvas
         visible={u.worldVisible}
+        coarsePointer={deps.coarsePointer}
         a11yModeLabel={modeDisplayLabel(deps.uiMode ?? 'sketch')}
         a11ySelectionCount={a11ySelectionCount}
         preloadNow={
