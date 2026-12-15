@@ -20,8 +20,24 @@ Technical specification for 3DAnywhere's analytical helical thread engine and st
 | **ACME (ASME B1.5 2G)**         | 29 deg      | `1/4-16`, `3/8-12`, `1/2-10`, `5/8-8`, `3/4-6`, `1-5`, `1-1/2-4`, `2-4`  | `h = P / 2`, `d2 = d - h`, crest `F = 0.3707 * P`, 2G radial/flank allowance                       |
 | **Custom Helical**              | `10..90°`   | Major Dia `2..250 mm`, Pitch `0.4..25 mm`, `1..8` starts, `RH / LH`      | Configurable crest & root flats (`0` = auto) with automatic axial width safety clamping            |
 
-## 3. Open Design Choices
+## 3. Shared Fit & Clearance Options (`threadFit.ts`)
 
-- **3D-print nut clearance:** `nutClearanceMm` (`0..1.0 mm`, default `0.20 mm`) adds symmetrically to both `nutMajorDia` and `nutMinorDia` across profiles, while standard `Tr` / `ACME` radial clearance `ac` expands `nutMajorDia` (`+2·ac` on `Tr`, `+ac` on `ACME`).
+| Fit Preset             | Radial Flank Gap / Side | Total Diametral Pitch Gap | Typical Use                                            |
+| ---------------------- | ----------------------- | ------------------------- | ------------------------------------------------------ |
+| **Tight**              | `0.10 mm`               | `0.20 mm`                 | Well-tuned printer, small threads, holds position      |
+| **Snug**               | `0.15 mm`               | `0.30 mm`                 | Firm hand fit                                          |
+| **Standard (default)** | `0.20 mm`               | `0.40 mm`                 | Typical PLA/PETG on a `0.4 mm` nozzle                  |
+| **Loose**              | `0.30 mm`               | `0.60 mm`                 | Large parts (`> 60 mm` `~0.2%` error), PETG, fast spin |
+| **Very loose**         | `0.40 mm`               | `0.80 mm`                 | Very large or rough prints, extra-high clearance       |
+| **Custom**             | `0.00..1.00 mm`         | `0.00..2.00 mm`           | Direct radial clearance input                          |
+
+- **50/50 split vs Mates with metal:** By default, radial flank clearance splits half onto the external thread (`-0.5 × gap`) and half onto the internal thread (`+0.5 × gap`). Toggling **`Mates with metal`** puts `100%` of the clearance onto the printed part (`±1.0 × gap`).
+- **Crest truncation & root clearance:** Separate controls add **`0.10 mm`** default radial truncation on crests (with corresponding flank flat compensation) and **`0.10 mm`** default extra clearance at thread roots so mating crests never bottom out.
+- **First-turn chamfer & > 60 mm hint:** **`First-turn chamfer`** (default ON) toggles bolt-tip and nut-entry lead-in chamfers cleanly. Threads above `60 mm` nominal major diameter with `< 0.30 mm` radial clearance show a non-blocking hint suggesting `Loose (0.30 mm/side)`.
+
+## 4. Open Design Choices
+
+- **Clearance split default:** Splits `50/50` between printed external and internal threads unless **`Mates with metal`** is enabled.
+- **Crest truncation & root clearance defaults:** Default to `0.10 mm` each behind `paramThreadsPlus`, preserving legacy `nutClearanceMm` when the flag is OFF.
 - **Custom diameter cap:** `Custom` major diameter is bounded at `[2, 250] mm` (lengths `3..300 mm`).
-- **Rollout isolation:** Legacy `Metric M2..M12` and `SAE #2..1/2"` fasteners remain untouched by default (`paramThreadsPlus: false`). Enabling `paramThreadsPlus` unlocks the extended sizes, `Tr`, `ACME`, `Custom`, multi-start (`1..8`), left-hand (`LH`), real helical sweeps, and live helical cyan ghosts.
+- **Rollout isolation:** Legacy `Metric M2..M12` and `SAE #2..1/2"` fasteners remain untouched by default (`paramThreadsPlus: false`). Enabling `paramThreadsPlus` unlocks the extended sizes, `Tr`, `ACME`, `Custom`, Fit & Clearance presets/controls, multi-start (`1..8`), left-hand (`LH`), real helical sweeps, and live helical cyan ghosts.

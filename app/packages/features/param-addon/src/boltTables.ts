@@ -1,4 +1,4 @@
-import type { ParametricValues } from '@3da/core';
+import { isFeatureEnabled, type ParametricValues } from '@3da/core';
 import {
   DEFAULT_METRIC_ROW,
   DEFAULT_SAE_ROW,
@@ -19,6 +19,7 @@ import {
   resolveTrBolt,
   type ExtendedResolveDeps,
 } from './boltExtendedResolve';
+import { applyThreadFitToGeometry, resolveThreadFit, type ThreadFitSpec } from './threadFit';
 import {
   EXTENDED_METRIC_BOLT_SIZES,
   EXTENDED_SAE_BOLT_SIZES,
@@ -75,6 +76,7 @@ export type ResolvedBoltSpec = {
   readonly nutAFMm: number;
   readonly nutHMm: number;
   readonly modelThreads: boolean;
+  readonly threadFit: ThreadFitSpec;
   readonly threadProfile: ThreadGeometryParams;
   readonly usesHelicalEngine: boolean;
   readonly enableChamfer: boolean;
@@ -243,16 +245,20 @@ function resolveThreadAndChamfer(
 
 const resolveStarts = resolveStartsValue;
 const resolveHand = resolveHandValue;
-const extendedDeps = (vals: ParametricValues): ExtendedResolveDeps => ({
-  partMode: resolvePartMode(vals),
-  nutStyle: resolveNutStyle(vals),
-  nutClearanceMm: resolveNutClearance(vals),
-  partialThread: vals.partialThread === true,
-  isoThreadLen: isoThreadLengthMm,
-  saeThreadLen: saeThreadLengthMm,
-  nutStd: resolveNutStandard,
-  threadChamfer: resolveThreadAndChamfer,
-});
+const extendedDeps = (vals: ParametricValues): ExtendedResolveDeps => {
+  const threadFit = resolveThreadFit(vals, true);
+  return {
+    partMode: resolvePartMode(vals),
+    nutStyle: resolveNutStyle(vals),
+    nutClearanceMm: threadFit.radialClearanceMm,
+    threadFit,
+    partialThread: vals.partialThread === true,
+    isoThreadLen: isoThreadLengthMm,
+    saeThreadLen: saeThreadLengthMm,
+    nutStd: resolveNutStandard,
+    threadChamfer: resolveThreadAndChamfer,
+  };
+};
 const resolveTrOrAcmeOrCustom = (
   system: 'tr' | 'acme' | 'custom',
   vals: ParametricValues,
@@ -297,7 +303,13 @@ function resolveMetricBolt(
   const threadLengthMm = partialThread ? isoThreadLengthMm(row.dMm, lengthMm) : lengthMm;
   const head = metricHeadDims(row, headStyle);
   const tc = resolveThreadAndChamfer(values, row.dMm, pitchMm);
-  const tp = resolveIsoThreadGeometry(row.dMm, pitchMm, starts, hand, nutClearanceMm);
+  const helical = isExtended || starts > 1 || hand === 'left';
+  const useFitEngine = isFeatureEnabled('paramThreadsPlus') || helical;
+  const threadFit = resolveThreadFit(values, useFitEngine);
+  const tp = applyThreadFitToGeometry(
+    resolveIsoThreadGeometry(row.dMm, pitchMm, starts, hand, useFitEngine ? 0 : nutClearanceMm),
+    threadFit,
+  );
   const handTag = hand === 'left' ? ' LH' : '';
   const startTag = starts > 1 ? ` ${String(starts)}-start` : '';
   return {
@@ -308,7 +320,7 @@ function resolveMetricBolt(
     lengthMode,
     partMode,
     nutStyle,
-    nutClearanceMm,
+    nutClearanceMm: threadFit.legacyMode ? nutClearanceMm : threadFit.radialClearanceMm,
     designation: `${row.size} × ${String(pitchMm)} × ${String(lengthMm)} mm${startTag}${handTag}`,
     threadLabel: `${String(pitchMm)} mm (${threadSeries === 'fine' ? 'ISO Fine' : 'ISO Coarse'})${startTag}${handTag}`,
     headStandard: head.standardRef,
@@ -322,8 +334,9 @@ function resolveMetricBolt(
     head,
     nutAFMm: row.nutAF,
     nutHMm: row.nutH,
+    threadFit,
     threadProfile: tp,
-    usesHelicalEngine: isExtended || starts > 1 || hand === 'left',
+    usesHelicalEngine: helical,
     ...tc,
   };
 }
@@ -366,7 +379,13 @@ function resolveSaeBolt(
   const threadLengthMm = partialThread ? saeThreadLengthMm(dMm, lengthMm) : lengthMm;
   const head = saeHeadDims(row, headStyle);
   const tc = resolveThreadAndChamfer(values, dMm, pitchMm);
-  const tp = resolveUnifiedThreadGeometry(dMm, pitchMm, starts, hand, nutClearanceMm);
+  const helical = isExtended || starts > 1 || hand === 'left';
+  const useFitEngine = isFeatureEnabled('paramThreadsPlus') || helical;
+  const threadFit = resolveThreadFit(values, useFitEngine);
+  const tp = applyThreadFitToGeometry(
+    resolveUnifiedThreadGeometry(dMm, pitchMm, starts, hand, useFitEngine ? 0 : nutClearanceMm),
+    threadFit,
+  );
   const handTag = hand === 'left' ? ' LH' : '';
   const startTag = starts > 1 ? ` ${String(starts)}-start` : '';
   return {
@@ -377,7 +396,7 @@ function resolveSaeBolt(
     lengthMode,
     partMode,
     nutStyle,
-    nutClearanceMm,
+    nutClearanceMm: threadFit.legacyMode ? nutClearanceMm : threadFit.radialClearanceMm,
     designation: `${row.size}-${String(tpi)} ${seriesCode} × ${lengthTag}${startTag}${handTag}`,
     threadLabel: `${String(tpi)} TPI ${seriesCode} (${String(pitchMm)} mm)${startTag}${handTag}`,
     headStandard: head.standardRef,
@@ -391,8 +410,9 @@ function resolveSaeBolt(
     head,
     nutAFMm: inToMm(row.nutAFIn),
     nutHMm: inToMm(row.nutHIn),
+    threadFit,
     threadProfile: tp,
-    usesHelicalEngine: isExtended || starts > 1 || hand === 'left',
+    usesHelicalEngine: helical,
     ...tc,
   };
 }

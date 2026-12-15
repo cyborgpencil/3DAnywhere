@@ -8,6 +8,7 @@ import type {
   NutStyle,
   ResolvedBoltSpec,
 } from './boltTables';
+import { applyThreadFitToGeometry, resolveThreadFit, type ThreadFitSpec } from './threadFit';
 import {
   EXTENDED_METRIC_BOLT_SIZES,
   EXTENDED_SAE_BOLT_SIZES,
@@ -89,6 +90,7 @@ export type ExtendedResolveDeps = {
   readonly partMode: BoltPartMode;
   readonly nutStyle: NutStyle;
   readonly nutClearanceMm: number;
+  readonly threadFit: ThreadFitSpec;
   readonly partialThread: boolean;
   readonly isoThreadLen: (dMm: number, lengthMm: number) => number;
   readonly saeThreadLen: (dMm: number, lengthMm: number) => number;
@@ -116,7 +118,10 @@ export function resolveTrBolt(
   const hand = resolveHandValue(values);
   const lengthMm = resolveExtendedLengthMm(values, lengthMode);
   const starts = resolveStartsValue(values, row.defaultStarts);
-  const tp = resolveTrapezoidalThreadGeometry(row, starts, hand, deps.nutClearanceMm);
+  const tp = applyThreadFitToGeometry(
+    resolveTrapezoidalThreadGeometry(row, starts, hand, 0),
+    deps.threadFit,
+  );
   const head = resolveProportionalHead(tp.majorDiaMm, headStyle, 'ISO 2904 Tr');
   const tc = deps.threadChamfer(values, tp.majorDiaMm, tp.pitchMm);
   const handTag = hand === 'left' ? ' LH' : '';
@@ -144,6 +149,7 @@ export function resolveTrBolt(
     head,
     nutAFMm: row.nutAFMm,
     nutHMm: row.nutHMm,
+    threadFit: deps.threadFit,
     threadProfile: tp,
     usesHelicalEngine: true,
     ...tc,
@@ -160,7 +166,10 @@ export function resolveAcmeBolt(
   const hand = resolveHandValue(values);
   const lengthMm = resolveExtendedLengthMm(values, lengthMode);
   const starts = resolveStartsValue(values, 1);
-  const tp = resolveAcmeThreadGeometry(row, starts, hand, deps.nutClearanceMm);
+  const tp = applyThreadFitToGeometry(
+    resolveAcmeThreadGeometry(row, starts, hand, 0),
+    deps.threadFit,
+  );
   const head = resolveProportionalHead(tp.majorDiaMm, headStyle, 'ASME B1.5 ACME');
   const tc = deps.threadChamfer(values, tp.majorDiaMm, tp.pitchMm);
   const handTag = hand === 'left' ? ' LH' : '';
@@ -187,6 +196,7 @@ export function resolveAcmeBolt(
     head,
     nutAFMm: row.nutAFMm,
     nutHMm: row.nutHMm,
+    threadFit: deps.threadFit,
     threadProfile: tp,
     usesHelicalEngine: true,
     ...tc,
@@ -206,16 +216,19 @@ export function resolveCustomBolt(
   const rawAng = Number(values.customFlankAngleDeg ?? 60);
   const crestFlatMm = Number(values.customCrestFlatMm ?? 0);
   const rootFlatMm = Number(values.customRootFlatMm ?? 0);
-  const tp = resolveCustomThreadGeometry({
-    majorDiaMm: round3(Number.isFinite(rawD) ? rawD : 20),
-    pitchMm: round3(Number.isFinite(rawP) ? rawP : 2.5),
-    starts: resolveStartsValue(values, 1),
-    hand,
-    flankAngleDeg: Number.isFinite(rawAng) ? rawAng : 60,
-    crestFlatMm: Number.isFinite(crestFlatMm) ? crestFlatMm : 0,
-    rootFlatMm: Number.isFinite(rootFlatMm) ? rootFlatMm : 0,
-    radialClearanceMm: deps.nutClearanceMm,
-  });
+  const tp = applyThreadFitToGeometry(
+    resolveCustomThreadGeometry({
+      majorDiaMm: round3(Number.isFinite(rawD) ? rawD : 20),
+      pitchMm: round3(Number.isFinite(rawP) ? rawP : 2.5),
+      starts: resolveStartsValue(values, 1),
+      hand,
+      flankAngleDeg: Number.isFinite(rawAng) ? rawAng : 60,
+      crestFlatMm: Number.isFinite(crestFlatMm) ? crestFlatMm : 0,
+      rootFlatMm: Number.isFinite(rootFlatMm) ? rootFlatMm : 0,
+      radialClearanceMm: 0,
+    }),
+    deps.threadFit,
+  );
   const head = resolveProportionalHead(tp.majorDiaMm, headStyle, 'Custom Helical');
   const tc = deps.threadChamfer(values, tp.majorDiaMm, tp.pitchMm);
   const handTag = hand === 'left' ? ' LH' : '';
@@ -241,6 +254,7 @@ export function resolveCustomBolt(
     head,
     nutAFMm: r1(Math.max(6, 1.6 * tp.majorDiaMm)),
     nutHMm: r1(Math.max(2, 0.8 * tp.majorDiaMm)),
+    threadFit: deps.threadFit,
     threadProfile: tp,
     usesHelicalEngine: true,
     ...tc,
@@ -292,6 +306,7 @@ export function buildFallbackFastenerSpec(
     nutAFMm: r1(1.8 * dMm),
     nutHMm: r1(0.8 * dMm),
     modelThreads: false,
+    threadFit: resolveThreadFit({}, false),
     threadProfile: resolveIsoThreadGeometry(dMm, pitchMm, 1, 'right', nutClearanceMm),
     usesHelicalEngine: false,
     enableChamfer: true,

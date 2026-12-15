@@ -5,6 +5,7 @@ import type { ParametricPlanResult } from './buildParametricPlan';
 import { formatParamLength } from './paramUnits';
 import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
+import { getLargeThreadFitHint } from './threadFit';
 
 const POS = 'positive' as const;
 
@@ -51,6 +52,20 @@ function validateBoltSpec(spec: ResolvedBoltSpec, values: ParametricValues): str
   if (spec.nutClearanceMm < 0 || spec.nutClearanceMm > 1.0) {
     errors.push('Nut fit clearance must be between 0 mm and 1.0 mm.');
   }
+  if (!spec.threadFit.legacyMode) {
+    const rawFitGap = Number(values.fitRadialClearanceMm ?? 0.2);
+    const rawCrest = Number(values.fitCrestTruncationMm ?? 0.1);
+    const rawRoot = Number(values.fitRootClearanceMm ?? 0.1);
+    if (!Number.isFinite(rawFitGap) || rawFitGap < 0 || rawFitGap > 1.0) {
+      errors.push('Radial clearance must be between 0 mm and 1.0 mm.');
+    }
+    if (!Number.isFinite(rawCrest) || rawCrest < 0 || rawCrest > 1.0) {
+      errors.push('Crest truncation must be between 0 mm and 1.0 mm.');
+    }
+    if (!Number.isFinite(rawRoot) || rawRoot < 0 || rawRoot > 1.0) {
+      errors.push('Root clearance must be between 0 mm and 1.0 mm.');
+    }
+  }
   if (spec.enableChamfer && spec.chamferMode === 'custom') {
     if (
       !Number.isFinite(spec.chamferSizeMm) ||
@@ -81,7 +96,10 @@ function formatBoltSummaryLines(
     spec.headStyle === 'hex'
       ? `Hex AF ${len(spec.head.hexAF)} · Head H ${len(spec.head.headH)}`
       : `Head Ø ${len(spec.head.headD)} · H ${len(spec.head.headH)} · Hex key ${len(spec.head.socketAF)}`;
-  const nutDetail = `${NUT_STYLE_LABELS[spec.nutStyle]} (${spec.nutStandard}) · AF ${len(spec.nutAFMm)} · Bore Ø ${len(r3(spec.dMm + spec.nutClearanceMm))}`;
+  const boreShownMm = spec.threadFit.legacyMode
+    ? r3(spec.dMm + spec.nutClearanceMm)
+    : spec.threadProfile.nutMajorDiaMm;
+  const nutDetail = `${NUT_STYLE_LABELS[spec.nutStyle]} (${spec.nutStandard}) · AF ${len(spec.nutAFMm)} · Bore Ø ${len(boreShownMm)}`;
 
   const bodyCount =
     spec.partMode === 'bolt-and-nut'
@@ -98,18 +116,27 @@ function formatBoltSummaryLines(
     ? `Chamfer ${len(spec.chamferSizeMm)} × ${String(spec.chamferAngleDeg)}° (${spec.chamferMode === 'custom' ? 'Custom' : 'Std'})`
     : 'Chamfer Off';
 
+  const splitTag = spec.threadFit.matesWithMetal ? '100% printed (metal mate)' : '50/50 split';
+  const fitLines = spec.threadFit.legacyMode
+    ? []
+    : [
+        `Fit: ${spec.threadFit.presetLabel} (${splitTag}) · Bolt Ø ${len(spec.threadProfile.majorDiaMm)}/${len(spec.threadProfile.screwMinorDiaMm)} · Nut Ø ${len(spec.threadProfile.nutMajorDiaMm)}/${len(spec.threadProfile.nutMinorDiaMm)}`,
+      ];
+
   return spec.partMode === 'nut-only'
     ? [
         `${spec.sizeLabel} ${NUT_STYLE_LABELS[spec.nutStyle]}`,
         `${spec.nutStandard} · Major Ø ${len(spec.dMm)} · Pitch ${spec.threadLabel}`,
         `${nutDetail} · ${bodyCount}`,
         `${threadTag} · ${chamferTag}`,
+        ...fitLines,
       ]
     : [
         `${spec.designation}${spec.partMode === 'bolt-and-nut' ? ` + ${NUT_STYLE_LABELS[spec.nutStyle]}` : ''}`,
         `${spec.headStandard}${spec.partMode === 'bolt-and-nut' ? ` / ${spec.nutStandard}` : ''} · Major Ø ${len(spec.dMm)} · Pitch ${spec.threadLabel}`,
         `${headDetail} · Overall Z ${len(totalZ)} · ${bodyCount}`,
         `${threadTag} · ${chamferTag}`,
+        ...fitLines,
       ];
 }
 
@@ -156,11 +183,12 @@ export function buildBoltPlan(
   }
 
   const summaryLines = formatBoltSummaryLines(spec, totalZ, displayUnit);
+  const largeThreadHint = getLargeThreadFitHint(spec.dMm, spec.threadFit);
 
   return {
     valid: true,
     errors: [],
-    warnings: [],
+    warnings: largeThreadHint ? [largeThreadHint] : [],
     summaryLines,
     input: {
       instanceId: meta.instanceId,
