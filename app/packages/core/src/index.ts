@@ -494,6 +494,7 @@ export {
   type ParametricContourSegment,
   type ParametricFeatureBuildSpec,
   type ParametricPlaneBuildSpec,
+  type ParametricPlaneFrameSpec,
   type ParametricPolygonBuildSpec,
   type ParametricRectBuildSpec,
   type ParametricRoundedRectBuildSpec,

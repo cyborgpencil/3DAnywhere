@@ -9,6 +9,7 @@ import type {
   Vec2Mm,
   Vec3,
 } from '@3da/core';
+import { appendSweepFeature, resolveCustomPlaneFrame } from './parametricGhostSweep';
 
 export type ParametricGhostMeshData = {
   readonly positionsMm: Float32Array;
@@ -46,17 +47,7 @@ const BASE_FRAMES: Readonly<Record<ParametricBasePlane, Frame3D>> = {
 };
 
 function planeFrame(spec: ParametricPlaneBuildSpec): Frame3D {
-  const base = BASE_FRAMES[spec.base ?? 'XY'];
-  return {
-    origin: {
-      x: base.normal.x * spec.offsetMm,
-      y: base.normal.y * spec.offsetMm,
-      z: base.normal.z * spec.offsetMm,
-    },
-    xAxis: base.xAxis,
-    yAxis: base.yAxis,
-    normal: base.normal,
-  };
+  return resolveCustomPlaneFrame(spec, BASE_FRAMES);
 }
 
 function to3D(frame: Frame3D, pt: Vec2Mm, offsetAlongNormal = 0): Vec3 {
@@ -469,6 +460,10 @@ export function buildParametricGhostMeshes(
   const acc: MeshAccumulator = { positions: [], normals: [], indices: [] };
   for (const feat of plan.features) {
     if (feat.op === 'cut') continue;
+    if (feat.kind === 'sweep' && feat.pathSketchId) {
+      appendSweepFeature(acc, feat, sketches, frames, BASE_FRAMES);
+      continue;
+    }
     if (feat.kind === 'loft' || (feat.profileSketchIds && feat.profileSketchIds.length >= 2)) {
       appendLoftFeature(acc, feat, sketches, frames);
       continue;

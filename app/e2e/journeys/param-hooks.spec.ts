@@ -41,8 +41,8 @@ async function expectOkShapes(harness: HarnessClient, count: number): Promise<vo
 
 test.use({ actionTimeout: 15_000 });
 
-test.describe('Parametric Hook Phase 1A journey', () => {
-  test('desktop: hidden by default behind paramHooks flag, generates asymmetric S-hook & J-hook when enabled', async ({
+test.describe('Parametric Hook Phase 1A + 1B journey', () => {
+  test('desktop: hidden by default behind paramHooks flag, generates asymmetric flat & round-wire hooks when enabled', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
@@ -78,14 +78,23 @@ test.describe('Parametric Hook Phase 1A journey', () => {
 
     await page.getByTestId('param-addon-def-hook').click();
     await page.getByTestId('param-addon-configure').click();
+    await page.getByTestId('param-addon-preset-round-s-hook').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('round wire');
     await expect(page.getByTestId('param-addon-preset-s-hook')).toBeVisible();
     await expect(page.getByTestId('param-addon-preset-j-hook')).toBeVisible();
+    await expect(page.getByTestId('param-addon-preset-round-s-hook')).toBeVisible();
 
-    // Test switching to J-Hook preset then customizing asymmetric S-Hook values
+    // Test switching to J-Hook preset then Round Wire S-Hook preset
     await page.getByTestId('param-addon-preset-j-hook').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('J-style');
-    await page.getByTestId('param-addon-preset-s-hook').click();
-    await expect(page.getByTestId('param-addon-summary')).toContainText('S-style');
+    await expect(page.getByTestId('param-addon-field-stockWidth')).toBeEnabled();
+    await expect(page.getByTestId('param-addon-field-edgeFillet')).toBeEnabled();
+
+    await page.getByTestId('param-addon-preset-round-s-hook').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('round wire');
+    await expect(page.getByTestId('param-addon-field-stockShape')).toHaveValue('round');
+    await expect(page.getByTestId('param-addon-field-stockWidth')).toBeDisabled();
+    await expect(page.getByTestId('param-addon-field-edgeFillet')).toBeDisabled();
 
     await page.getByTestId('param-addon-field-endARadius').fill('16');
     await page.getByTestId('param-addon-field-endBRadius').fill('9');
@@ -123,6 +132,8 @@ test.describe('Parametric Hook Phase 1A journey', () => {
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-def-hook').click();
     await page.getByTestId('param-addon-configure').click();
+    await page.getByTestId('param-addon-preset-round-s-hook').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('round wire');
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();

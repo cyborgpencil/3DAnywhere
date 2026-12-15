@@ -62,6 +62,17 @@ describe('buildParametricGhostMeshes', () => {
       { id: 'organizer-bin' },
       { id: 'rugged-box' },
       { id: 'hook' },
+      { id: 'hook', overrides: { stockShape: 'round' } },
+      {
+        id: 'hook',
+        overrides: {
+          stockShape: 'round',
+          stockThickness: 8,
+          endASweepDeg: 210,
+          endBSweepDeg: 95,
+          endBTipStyle: 'flat',
+        },
+      },
       {
         id: 'hook',
         overrides: { endARadius: 16, endBRadius: 8, endBSweepDeg: 90, endBTipStyle: 'flat' },

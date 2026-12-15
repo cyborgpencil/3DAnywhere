@@ -6,11 +6,12 @@ import type {
   ParametricValues,
 } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
+import { buildRoundHookPlan } from './hookRoundPlan';
 import { formatParamLength } from './paramUnits';
 import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
 
-export type HookStockShape = 'flat';
+export type HookStockShape = 'flat' | 'round';
 export type HookTipStyle = 'round' | 'flat';
 
 export type HookEndSpec = {
@@ -49,7 +50,7 @@ function readTipStyle(v: ParametricValues, key: string): HookTipStyle {
 /** Extracts typed hook parameters from loose parametric map values. */
 export function readHookDims(v: ParametricValues): HookDims {
   return {
-    stockShape: 'flat',
+    stockShape: v['stockShape'] === 'round' ? 'round' : 'flat',
     stockThickness: num(v, 'stockThickness', 6),
     stockWidth: num(v, 'stockWidth', 12),
     centerLength: num(v, 'centerLength', 80),
@@ -88,16 +89,22 @@ function validateEndSpec(end: HookEndSpec, label: string, errs: string[]): void 
 export function validateHookDims(d: HookDims): string[] {
   const errs: string[] = [];
   if (!Number.isFinite(d.stockThickness) || d.stockThickness < 2) {
-    errs.push('Bar thickness must be >= 2 mm.');
+    errs.push(
+      d.stockShape === 'round'
+        ? 'Wire diameter must be >= 2 mm.'
+        : 'Bar thickness must be >= 2 mm.',
+    );
   }
-  if (!Number.isFinite(d.stockWidth) || d.stockWidth < 3) {
-    errs.push('Bar width must be >= 3 mm.');
+  if (d.stockShape === 'flat') {
+    if (!Number.isFinite(d.stockWidth) || d.stockWidth < 3) {
+      errs.push('Bar width must be >= 3 mm.');
+    }
+    if (!Number.isFinite(d.edgeFillet) || d.edgeFillet < 0) {
+      errs.push('Tip corner fillet must be >= 0.');
+    }
   }
   if (!Number.isFinite(d.centerLength) || d.centerLength < 20) {
     errs.push('Center spine length must be >= 20 mm.');
-  }
-  if (!Number.isFinite(d.edgeFillet) || d.edgeFillet < 0) {
-    errs.push('Tip corner fillet must be >= 0.');
   }
   validateEndSpec(d.endA, 'End A', errs);
   validateEndSpec(d.endB, 'End B', errs);
@@ -108,11 +115,11 @@ function ptDist(a: ParametricContourPoint, b: ParametricContourPoint): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-function circlePt(cx: number, cy: number, r: number, a: number): ParametricContourPoint {
+export function circlePt(cx: number, cy: number, r: number, a: number): ParametricContourPoint {
   return { x: r3(cx + r * Math.cos(a)), y: r3(cy + r * Math.sin(a)) };
 }
 
-function pushLine(
+export function pushLine(
   segs: ParametricContourSegment[],
   cur: ParametricContourPoint,
   toRaw: ParametricContourPoint,
@@ -123,7 +130,7 @@ function pushLine(
   return to;
 }
 
-function pushArcRange(
+export function pushArcRange(
   segs: ParametricContourSegment[],
   cur: ParametricContourPoint,
   cx: number,
@@ -151,7 +158,7 @@ function pushArcRange(
   return head;
 }
 
-type ResolvedEndKinematics = {
+export type ResolvedEndKinematics = {
   readonly tipStyle: HookTipStyle;
   readonly alphaRad: number;
   readonly flatBridge: number;
@@ -167,7 +174,7 @@ type ResolvedEndKinematics = {
   readonly tipLen: number;
 };
 
-function resolveEndKinematics(
+export function resolveEndKinematics(
   end: HookEndSpec,
   halfH: number,
   halfT: number,
@@ -329,7 +336,7 @@ export function buildHookContour(d: HookDims): ParametricContourBuildSpec {
   return { start, segments: segs };
 }
 
-/** Builds a single-body flat-stock parametric hook plan on XY extruded along +Z. */
+/** Builds a single-body parametric hook plan (flat extrusion or round wire sweep). */
 export function buildHookPlan(
   v: ParametricValues,
   meta: PlanMeta,
@@ -339,6 +346,9 @@ export function buildHookPlan(
   const errs = validateHookDims(d);
   if (errs.length > 0) {
     return { valid: false, errors: errs, warnings: [], summaryLines: [], input: null };
+  }
+  if (d.stockShape === 'round') {
+    return buildRoundHookPlan(d, meta, displayUnit);
   }
 
   const contour = buildHookContour(d);

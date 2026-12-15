@@ -51,6 +51,7 @@ export type ParametricContourSegment =
 export type ParametricContourBuildSpec = {
   readonly start: ParametricContourPoint;
   readonly segments: readonly ParametricContourSegment[];
+  readonly open?: boolean | undefined;
 };
 
 type Entities = Record<NodeId, SketchEntity>;
@@ -201,21 +202,24 @@ export function addChamferedRectToSketch(
   }
 }
 
-/** A closed arbitrary loop made of straight lines and three-point arcs. */
+/** A closed or open loop made of straight lines and three-point arcs. */
 export function addContourToSketch(
   entities: Entities,
   seed: string,
   contour: ParametricContourBuildSpec,
   layerId: NodeId,
 ): void {
-  if (contour.segments.length < 2) return;
+  const isOpen = contour.open === true;
+  if (contour.segments.length < (isOpen ? 1 : 2)) return;
   const startId = `${seed}-p0`;
   addPoint(entities, startId, contour.start.x, contour.start.y, layerId);
   let curId = startId;
   contour.segments.forEach((seg, idx) => {
     const isLast = idx === contour.segments.length - 1;
     const closesToStart =
-      isLast && Math.hypot(seg.to.x - contour.start.x, seg.to.y - contour.start.y) < 1e-4;
+      !isOpen &&
+      isLast &&
+      Math.hypot(seg.to.x - contour.start.x, seg.to.y - contour.start.y) < 1e-4;
     const endId = closesToStart ? startId : `${seed}-p${String(idx + 1)}`;
     if (!closesToStart) addPoint(entities, endId, seg.to.x, seg.to.y, layerId);
     if (seg.kind === 'arc') {
@@ -235,7 +239,7 @@ export function addContourToSketch(
     }
     curId = endId;
   });
-  if (curId !== startId) {
+  if (!isOpen && curId !== startId) {
     addLine(entities, `${seed}-sclose`, curId, startId, layerId);
   }
 }

@@ -4,6 +4,7 @@ import {
   HOOK_DEFINITION,
   buildHookContour,
   buildHookPlan,
+  buildHookSpineContour,
   readHookDims,
   resolveDefinitionValues,
   validateHookDims,
@@ -117,5 +118,55 @@ describe('hookPlan', () => {
     const extremeContour = buildHookContour(extreme);
     expect(contourSignedArea(extremeContour)).toBeGreaterThan(200);
     expect(maxArcSpanDeg(extremeContour)).toBeLessThanOrEqual(90.5);
+  });
+
+  it('builds round-wire sweep + hemispherical cap plan on custom planes and open spine', () => {
+    const roundPreset = HOOK_DEFINITION.presets?.find((p) => p.id === 'round-s-hook');
+    expect(roundPreset).toBeDefined();
+    const values = resolveDefinitionValues(HOOK_DEFINITION, roundPreset?.values);
+    const dims = readHookDims(values);
+    expect(dims.stockShape).toBe('round');
+    expect(validateHookDims(dims)).toEqual([]);
+
+    const spine = buildHookSpineContour(dims);
+    expect(spine.open).toBe(true);
+    expect(spine.segments.length).toBeGreaterThanOrEqual(5);
+    expect(maxArcSpanDeg(spine)).toBeLessThanOrEqual(90.5);
+
+    const plan = buildHookPlan(values, {
+      instanceId: createId(),
+      definitionId: HOOK_DEFINITION.id,
+      name: HOOK_DEFINITION.name,
+      componentId: createId(),
+      values,
+      idGen: createId,
+    });
+    expect(plan.valid).toBe(true);
+    expect(plan.summaryLines[0]).toContain('round wire');
+    const features = plan.input?.features ?? [];
+    expect(features[0]?.kind).toBe('sweep');
+    expect(features[0]?.pathSketchId).toBeTruthy();
+    // Sweep + End A cap loft + End B cap loft
+    expect(features).toHaveLength(3);
+    expect(features[1]?.kind).toBe('loft');
+    expect(features[2]?.kind).toBe('loft');
+
+    const flatTipValues = resolveDefinitionValues(HOOK_DEFINITION, {
+      stockShape: 'round',
+      endATipStyle: 'round',
+      endBTipStyle: 'flat',
+      endBSweepDeg: 90,
+    });
+    const flatTipPlan = buildHookPlan(flatTipValues, {
+      instanceId: createId(),
+      definitionId: HOOK_DEFINITION.id,
+      name: HOOK_DEFINITION.name,
+      componentId: createId(),
+      values: flatTipValues,
+      idGen: createId,
+    });
+    expect(flatTipPlan.valid).toBe(true);
+    expect(flatTipPlan.summaryLines[0]).toContain('J-style');
+    expect(flatTipPlan.input?.features).toHaveLength(2);
   });
 });

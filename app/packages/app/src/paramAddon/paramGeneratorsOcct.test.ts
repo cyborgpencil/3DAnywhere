@@ -305,6 +305,38 @@ describe('Parametric generators real OCCT rebuild', () => {
         endBTipLength: 6,
       },
       { ...(HOOK_DEFINITION.presets?.find((p) => p.id === 'j-hook')?.values ?? {}) },
+      { stockShape: 'round', stockThickness: 6, endATipStyle: 'flat', endBTipStyle: 'flat' },
+      { ...(HOOK_DEFINITION.presets?.find((p) => p.id === 'round-s-hook')?.values ?? {}) },
+      {
+        stockShape: 'round',
+        stockThickness: 8,
+        centerLength: 90,
+        endARadius: 15,
+        endAOpening: 12,
+        endASweepDeg: 200,
+        endATipStyle: 'flat',
+        endATipLength: 5,
+        endBRadius: 10,
+        endBOpening: 8,
+        endBSweepDeg: 90,
+        endBTipStyle: 'flat',
+        endBTipLength: 4,
+      },
+      {
+        stockShape: 'round',
+        stockThickness: 8,
+        centerLength: 90,
+        endARadius: 15,
+        endAOpening: 12,
+        endASweepDeg: 200,
+        endATipStyle: 'round',
+        endATipLength: 5,
+        endBRadius: 10,
+        endBOpening: 8,
+        endBSweepDeg: 90,
+        endBTipStyle: 'flat',
+        endBTipLength: 4,
+      },
     ];
 
     for (const overrides of cases) {
@@ -317,7 +349,10 @@ describe('Parametric generators real OCCT rebuild', () => {
       expect(shape.volumeMm3).toBeGreaterThan(1000);
       expect(mesh).not.toBeNull();
       if (!mesh) return;
-      expect(countOpenBoundaryEdges(mesh.positionsMm, mesh.indices)).toBe(0);
+      expect(
+        countOpenBoundaryEdges(mesh.positionsMm, mesh.indices),
+        JSON.stringify(overrides),
+      ).toBe(0);
 
       const imported = meshFromTessellation(mesh.positionsMm, mesh.indices);
       const laid = layFlatForPrint([{ mesh: imported }]);

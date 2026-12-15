@@ -517,4 +517,104 @@ describe('parametric addon commands', () => {
       });
     }
   });
+
+  it('builds open contours, free-frame planes, and sweep features that remap on regeneration', () => {
+    const doc = createDocument({ name: 'Sweep Param Test' });
+    const compId = doc.activeComponentId;
+    const store = createDocumentStore(doc);
+
+    const makeSweepPlan = (suffix: string, dia: number): ApplyParametricObjectInput => ({
+      instanceId: 'inst-sweep',
+      definitionId: 'hook',
+      name: 'Round Wire Hook',
+      componentId: compId,
+      values: { dia },
+      updatedAt: 1000,
+      planes: [
+        {
+          id: `pl-prof-${suffix}`,
+          name: 'Profile Plane',
+          offsetMm: 0,
+          frame: {
+            originMm: { x: 0, y: 0, z: dia / 2 },
+            normal: { x: 0, y: 1, z: 0 },
+            xAxis: { x: 0, y: 0, z: 1 },
+          },
+        },
+      ],
+      sketches: [
+        {
+          id: `sk-path-${suffix}`,
+          name: 'Spine',
+          planeId: null,
+          rects: [],
+          contours: [
+            {
+              open: true,
+              start: { x: 0, y: 0 },
+              segments: [{ kind: 'line', to: { x: 0, y: 40 } }],
+            },
+          ],
+        },
+        {
+          id: `sk-prof-${suffix}`,
+          name: 'Wire Section',
+          planeId: `pl-prof-${suffix}`,
+          rects: [],
+          circles: [{ x: 0, y: 0, d: dia }],
+        },
+      ],
+      features: [
+        {
+          id: `f-sw-${suffix}`,
+          name: 'Wire Sweep',
+          kind: 'sweep',
+          op: 'new',
+          sketchId: `sk-prof-${suffix}`,
+          pathSketchId: `sk-path-${suffix}`,
+          distanceMm: 0,
+        },
+      ],
+    });
+
+    store.dispatch(applyParametricObjectCommand(makeSweepPlan('v1', 6)));
+    const d1 = store.getDocument();
+    const pl1 = d1.nodes['pl-prof-v1'];
+    expect(pl1?.kind).toBe('plane');
+    if (pl1?.kind === 'plane') {
+      expect(pl1.source).toEqual({ kind: 'free' });
+      expect(pl1.originMm).toEqual({ x: 0, y: 0, z: 3 });
+    }
+    const sk1 = d1.nodes['sk-path-v1'];
+    expect(sk1?.kind).toBe('sketch');
+    if (sk1?.kind === 'sketch') {
+      // Open single-segment contour must NOT add a closing segment
+      const lineCount = Object.values(sk1.entities).filter((e) => e.kind === 'line').length;
+      expect(lineCount).toBe(1);
+    }
+    const comp1 = d1.nodes[compId];
+    expect(comp1?.kind).toBe('component');
+    if (comp1?.kind === 'component') {
+      expect(comp1.features[0]).toMatchObject({
+        id: 'f-sw-v1',
+        kind: 'sweep',
+        profileSketchId: 'sk-prof-v1',
+        pathSketchId: 'sk-path-v1',
+        operation: 'new-body',
+      });
+    }
+
+    store.dispatch(applyParametricObjectCommand(makeSweepPlan('v2', 8)));
+    const d2 = store.getDocument();
+    const comp2 = d2.nodes[compId];
+    if (comp2?.kind === 'component') {
+      expect(comp2.features[0]?.id).toBe('f-sw-v2');
+    }
+    store.undo();
+    const dUndo = store.getDocument();
+    const compUndo = dUndo.nodes[compId];
+    if (compUndo?.kind === 'component') {
+      expect(compUndo.features[0]?.id).toBe('f-sw-v1');
+    }
+  });
 });

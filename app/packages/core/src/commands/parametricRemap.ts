@@ -42,7 +42,8 @@ function traceBodyChains(features: readonly Feature[]): BodyChain[] {
       }
     }
     const targetIds =
-      (f.kind === 'extrude' || f.kind === 'loft') && f.operation !== 'new-body'
+      (f.kind === 'extrude' || f.kind === 'loft' || f.kind === 'sweep') &&
+      f.operation !== 'new-body'
         ? (f.targetBodyIds ?? [])
         : [];
     if (targetIds.length > 0) {

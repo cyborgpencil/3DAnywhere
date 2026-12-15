@@ -12,6 +12,8 @@ import type {
   SketchConstraint,
   SketchEntity,
   SketchNode,
+  SweepFeature,
+  Vec3Mm,
 } from '../document/types';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
@@ -46,12 +48,20 @@ export type {
 /** Base plane a generated plane or sketch hangs from (`XY` when absent). */
 export type ParametricBasePlane = 'XY' | 'XZ' | 'YZ';
 
+export type ParametricPlaneFrameSpec = {
+  readonly originMm: Vec3Mm;
+  readonly normal: Vec3Mm;
+  readonly xAxis: Vec3Mm;
+};
+
 export type ParametricPlaneBuildSpec = {
   readonly id: NodeId;
   readonly name: string;
   /** Offset along the base plane normal (+Z for XY, +Y for XZ, +X for YZ). */
   readonly offsetMm: number;
   readonly base?: ParametricBasePlane | undefined;
+  /** Optional explicit 3D frame; creates a free plane instead of an offset base plane. */
+  readonly frame?: ParametricPlaneFrameSpec | undefined;
 };
 
 export type ParametricRectBuildSpec = {
@@ -78,9 +88,10 @@ export type ParametricSketchBuildSpec = {
 export type ParametricFeatureBuildSpec = {
   readonly id: NodeId;
   readonly name: string;
-  readonly kind?: 'extrude' | 'cut' | 'loft' | undefined;
+  readonly kind?: 'extrude' | 'cut' | 'loft' | 'sweep' | undefined;
   readonly op: 'new' | 'add' | 'cut';
   readonly sketchId: NodeId;
+  readonly pathSketchId?: NodeId | undefined;
   readonly profileSketchIds?: readonly NodeId[] | undefined;
   readonly ruled?: boolean | undefined;
   readonly distanceMm: number;
@@ -201,6 +212,20 @@ function createOffsetPlane(
   parentId: NodeId,
   baseIds: BasePlaneIds,
 ): PlaneNode {
+  if (spec.frame) {
+    return {
+      id: spec.id,
+      kind: 'plane',
+      name: spec.name,
+      parentId,
+      visible: false,
+      locked: false,
+      originMm: spec.frame.originMm,
+      normal: spec.frame.normal,
+      xAxis: spec.frame.xAxis,
+      source: { kind: 'free' },
+    };
+  }
   const base = spec.base ?? 'XY';
   const frame = BASE_PLANE_FRAMES[base];
   return {
@@ -265,6 +290,19 @@ function createSketchNode(
 
 function createParamFeature(spec: ParametricFeatureBuildSpec): Feature {
   const targets = spec.targetFeatureId ? [spec.targetFeatureId] : [];
+  if (spec.kind === 'sweep' && spec.pathSketchId) {
+    const feat: SweepFeature = {
+      id: spec.id,
+      name: spec.name,
+      suppressed: false,
+      kind: 'sweep',
+      profileSketchId: spec.sketchId,
+      pathSketchId: spec.pathSketchId,
+      operation: spec.op === 'add' ? 'join' : spec.op === 'cut' ? 'cut' : 'new-body',
+      ...(spec.op !== 'new' && targets.length > 0 ? { targetBodyIds: targets } : {}),
+    };
+    return feat;
+  }
   if (spec.kind === 'loft' || (spec.profileSketchIds && spec.profileSketchIds.length >= 2)) {
     const feat: LoftFeature = {
       id: spec.id,
