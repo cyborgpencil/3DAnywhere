@@ -81,7 +81,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   /** P1-F: default 200-entry + patch-size undo cap and frozen start-up feature-flag snapshot. */
   memoryFlagGuards: true,
   /** P1-D: React error boundaries per workspace/panel group + local IndexedDB crash log. */
-  crashContainment: false,
+  crashContainment: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

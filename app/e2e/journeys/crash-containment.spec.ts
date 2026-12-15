@@ -63,7 +63,7 @@ test.describe('P1-D Crash Containment & Local Crash Log', () => {
       .context()
       .grantPermissions(['clipboard-read', 'clipboard-write'])
       .catch(() => undefined);
-    await gotoApp(page, entryUrlWith('flag-crashContainment=1'));
+    await gotoApp(page, entryUrlWith(''));
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await harness.clearCrashLog();
 
@@ -183,6 +183,20 @@ test.describe('P1-D Crash Containment & Local Crash Log', () => {
     expect(report).not.toContain(SAMPLE_EMAIL);
     expect(report).not.toContain(SAMPLE_IP_1);
     expect(report).not.toContain(SAMPLE_IP_2);
+
+    assertClean();
+  });
+
+  test('allows explicit opt-out via ?flag-crashContainment=0', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop opt-out parity check.');
+    const assertClean = attachExpectedCrashErrorCollector(page);
+    const harness = createHarnessClient(page);
+
+    await gotoApp(page, entryUrlWith('flag-crashContainment=0'));
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await page.getByTestId('rail-settings').click();
+    await expect(page.getByTestId('settings-menu')).toBeVisible();
+    await expect(page.getByTestId('settings-copy-error-report')).toHaveCount(0);
 
     assertClean();
   });
