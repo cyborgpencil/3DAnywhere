@@ -5,7 +5,6 @@ import {
   type CameraState,
   type DisplayUnit,
   type Vec2Mm,
-  type Vec3Mm,
 } from '@3da/core';
 import {
   computeReferenceMeasureSegment,
@@ -17,16 +16,11 @@ import {
   type HoleFacePlane,
   type HoleReferenceSpec,
 } from '../../../features/hole/src/index';
+import type { HoleHoverState } from '../../../features/hole/src/holeSessionHelpers';
 import { getLoadedWorldView } from '../world/worldViewLoader';
 import { formatHoleHoverReadout } from './holeHoverReadout';
 
-export type HoleHoverState = {
-  readonly screenPx: { readonly x: number; readonly y: number };
-  readonly pt2dMm: Vec2Mm;
-  readonly plane: HoleFacePlane;
-  readonly targetBboxMm?: { readonly min: Vec3Mm; readonly max: Vec3Mm } | undefined;
-  readonly faceLabel?: string | undefined;
-};
+export type { HoleHoverState };
 
 export type HoleCanvasOverlayProps = {
   readonly draft: HoleDraft;

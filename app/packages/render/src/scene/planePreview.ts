@@ -11,24 +11,10 @@ import {
   Vector3,
   type Object3D,
 } from 'three';
-import type { Vec3 } from '@3da/core';
+import type { WorldPlanePreview } from '@3da/core';
 import { TOOL_PREVIEW_EDGE_OPACITY, TOOL_PREVIEW_RENDER_ORDER } from './toolPreviewSolids';
 
-export type WorldPlanePreview = {
-  readonly id?: string | undefined;
-  readonly frame: {
-    readonly origin: Vec3;
-    readonly normal: Vec3;
-    readonly xAxis: Vec3;
-    readonly yAxis: Vec3;
-  };
-  /** True for the stationary original plane outline/sheet; false/omitted for the moved target. */
-  readonly ghost?: boolean | undefined;
-  readonly sizeMm?: number | undefined;
-  readonly tintColor?: number | undefined;
-  readonly hovered?: boolean | undefined;
-  readonly fillOpacity?: number | undefined;
-};
+export type { WorldPlanePreview };
 
 const DEFAULT_SHEET_SIZE_MM = 60;
 const ORIGINAL_COLOR = 0x8b939b;

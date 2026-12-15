@@ -10,6 +10,7 @@ import {
   createDocument,
   createDocumentStore,
   createDummyPointTool,
+  createFeatureHostRegistry,
   createId,
   createToolManager,
   createToolRegistry,
@@ -17,11 +18,13 @@ import {
   getMeshBodies,
   getScanNodes,
   getSketchNode,
+  isFeatureEnabled,
   isGizmoCameraLocked,
   resetGizmoCameraLocks,
   type AppActionId,
   type CameraState,
   type DocumentStore,
+  type FeatureHostRegistry,
   type IdGenerator,
   type NodeId,
   type NormalizedIntent,
@@ -129,6 +132,8 @@ export type AppRuntime = {
   readonly modeView: ModeViewStore;
   /** Shared coordinator for mode sessions and per-mode UI state across switches. */
   readonly modeHost: ModeSessionHost;
+  /** Tracks feature-owned sessions registered through the P3-B Feature Host API. */
+  readonly featureHostRegistry: FeatureHostRegistry;
   /** Shared multi-lane compute worker job manager and derived-result LRU cache. */
   readonly compute: JobManager;
   /** Dynamic panel-adapter registry contributed by lazily loaded modes. */
@@ -386,6 +391,7 @@ function createAuxRuntimeStores() {
   return {
     modeView: createModeViewStore(),
     modeHost: createModeSessionHost(),
+    featureHostRegistry: createFeatureHostRegistry(isFeatureEnabled('featureHostApi')),
     compute: createJobManager(),
     toolPanelRegistry: createToolPanelRegistry(),
     pickState: createPickStore(),
@@ -403,6 +409,7 @@ function runFullTestReset(
 ): void {
   aux.modeView.reset();
   aux.modeHost.reset();
+  aux.featureHostRegistry.reset();
   aux.compute.cancelAll();
   aux.compute.clearCache();
   aux.pickState.reset();

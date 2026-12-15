@@ -1,6 +1,12 @@
 import { BufferAttribute, BufferGeometry, Line, LineBasicMaterial, Mesh } from 'three';
 import type { Object3D } from 'three';
-import type { BodyStyle, Vec3 } from '@3da/core';
+import type {
+  ModelSelectionRef,
+  WorldMeshEdgeGroup,
+  WorldMeshFaceGroup,
+  WorldSolidMesh,
+  WorldSolidMeshData,
+} from '@3da/core';
 import {
   attachFaceHighlightShader,
   updateFaceHighlightUniforms,
@@ -24,55 +30,12 @@ export const FACE_SELECTED = 0x87cace;
 /** Hovered face: body grey mixed 22% toward white (design/mesh-mode/ frames). */
 export const FACE_HOVER = 0xd4d9dd;
 
-export type WorldMeshFaceGroup = {
-  readonly start: number;
-  readonly count: number;
-  readonly faceId: number;
-};
-
-export type WorldMeshEdgeGroup = {
-  readonly start: number;
-  readonly count: number;
-  readonly edgeId: number;
-};
-
-export type WorldSolidMeshData = {
-  readonly meshVersion?: string | undefined;
-  readonly positionsMm: Float32Array;
-  readonly normals: Float32Array;
-  readonly indices: Uint32Array;
-  readonly triangleCount: number;
-  readonly faceGroups?: readonly WorldMeshFaceGroup[] | undefined;
-  /** Pre-split per-vertex face ids prepared in the worker (parallels `positionsMm` vertices). */
-  readonly vertexFaceIds?: Float32Array | undefined;
-  readonly edgePositionsMm?: Float32Array | undefined;
-  readonly edgeGroups?: readonly WorldMeshEdgeGroup[] | undefined;
-  readonly faceCentersMm?: Float32Array | undefined;
-};
-
-export type WorldSolidMesh = {
-  readonly handleId: string;
-  readonly featureId: string | null;
-  readonly mesh: WorldSolidMeshData;
-  readonly preview?: boolean | undefined;
-  /** Document body node this mesh draws (lets the mode view hide or ghost it). */
-  readonly bodyId?: string | undefined;
-  /** Drawn as a faint ghost (an other-mode body the user turned back on); pickable like any body. */
-  readonly ghost?: boolean | undefined;
-  /** Optional schema-9 material style applied in place to unhighlighted triangles and PBR surface. */
-  readonly style?: BodyStyle | undefined;
-};
-
-export type ModelSelectionRef = {
-  readonly kind: 'body' | 'face' | 'edge' | 'vertex' | 'sketch';
-  readonly handleId: string;
-  readonly sketchId?: string | undefined;
-  readonly faceId?: number | undefined;
-  readonly edgeId?: number | undefined;
-  /** Index into the body's B-rep vertex list (edge polyline end points, `solidPickIndex.ts`). */
-  readonly vertexId?: number | undefined;
-  /** World point of a picked vertex, so consumers need not rebuild the vertex list. */
-  readonly pointMm?: Vec3 | undefined;
+export type {
+  ModelSelectionRef,
+  WorldMeshEdgeGroup,
+  WorldMeshFaceGroup,
+  WorldSolidMesh,
+  WorldSolidMeshData,
 };
 
 function bodySelected(selected: readonly ModelSelectionRef[], handleId: string): boolean {

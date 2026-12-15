@@ -8,7 +8,8 @@ export type FeatureFlagKey =
   | 'printabilityCheck'
   | 'textEmboss'
   | 'parametricDagTopo'
-  | 'paramHooks';
+  | 'paramHooks'
+  | 'featureHostApi';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -63,6 +64,11 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     expiresOn: '2027-02-28',
     reason: 'Staged rollout for the Parametric Hook flat-stock generator.',
   },
+  featureHostApi: {
+    defaultEnabled: false,
+    expiresOn: '2027-01-31',
+    reason: 'P3-B Feature Host API ports in core and feature-owned session hooks.',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -75,6 +81,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   textEmboss: FEATURE_FLAG_METADATA.textEmboss.defaultEnabled,
   parametricDagTopo: FEATURE_FLAG_METADATA.parametricDagTopo.defaultEnabled,
   paramHooks: FEATURE_FLAG_METADATA.paramHooks.defaultEnabled,
+  featureHostApi: FEATURE_FLAG_METADATA.featureHostApi.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

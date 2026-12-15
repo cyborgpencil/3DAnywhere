@@ -3,6 +3,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import type {
   CameraState,
   DisplayUnit,
+  FeatureHostStats,
   HistorySnapshot,
   Point2D,
   ProjectDocument,
@@ -217,6 +218,7 @@ export type HarnessClient = {
     readonly heapRecycleThresholdBytes: number;
     readonly recyclePending: boolean;
   } | null>;
+  readonly readFeatureHostState: () => Promise<FeatureHostStats>;
 };
 
 async function readSequencedTestPayload<T>(
@@ -357,6 +359,14 @@ export function createHarnessClient(page: Page): HarnessClient {
         'test-kernel-supervisor-state',
         'refreshKernelSupervisorState',
         'null',
+      ),
+    readFeatureHostState: () =>
+      readSequencedTestPayload<FeatureHostStats>(
+        page,
+        sendCommand,
+        'test-feature-host-state',
+        'refreshFeatureHostState',
+        '{"enabled":false,"registeredSessions":[],"activeSessions":[],"lazySessions":[]}',
       ),
   };
 }

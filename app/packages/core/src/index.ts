@@ -507,3 +507,4 @@ export {
   resetGizmoCameraLocks,
   subscribeGizmoCameraLock,
 } from './gizmoCameraLock';
+export * from './featureHost/index';

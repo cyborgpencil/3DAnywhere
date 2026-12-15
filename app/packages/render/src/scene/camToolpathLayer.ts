@@ -1,4 +1,13 @@
-import type { Vec3Mm } from '@3da/core';
+import type {
+  CamGuideCurveVisual,
+  CamMachineVisual,
+  CamOverlaySpec,
+  CamStockBoxVisual,
+  CamStockMeshVisual,
+  CamToolpathSegment,
+  CamToolpathSegmentKind,
+  Vec3Mm,
+} from '@3da/core';
 import {
   BoxGeometry,
   BufferAttribute,
@@ -11,50 +20,17 @@ import {
   MeshStandardMaterial,
   type Object3D,
 } from 'three';
-import type { CamHeightfieldVisualInput } from './camHeightfieldLayer';
 import { addCarveraAirMachineShapes, CARVERA_AIR_DIMENSIONS_MM } from './carveraAirMachine';
 
 export { CARVERA_AIR_DIMENSIONS_MM };
-
-export type CamStockBoxVisual = {
-  readonly min: Vec3Mm;
-  readonly max: Vec3Mm;
-  readonly wcsOriginMm: Vec3Mm;
-};
-
-export type CamToolpathSegmentKind = 'rapid' | 'feed' | 'plunge';
-
-export type CamToolpathSegment = {
-  readonly start: Vec3Mm;
-  readonly end: Vec3Mm;
-  readonly kind: CamToolpathSegmentKind;
-};
-
-export type CamStockMeshVisual = {
-  readonly positions: Float32Array;
-  readonly indices: Uint32Array;
-};
-
-export type CamMachineVisual = {
-  readonly toolDiameterMm: number;
-  readonly toolLengthMm: number;
-  readonly toolTipMm: Vec3Mm;
-  readonly showStockBlock?: boolean | undefined;
-};
-
-export type CamGuideCurveVisual = {
-  readonly points: readonly Vec3Mm[];
-  readonly role: 'guide-a' | 'guide-b';
-};
-
-export type CamOverlaySpec = {
-  readonly stock?: CamStockBoxVisual | null | undefined;
-  readonly segments?: readonly CamToolpathSegment[] | undefined;
-  readonly stockMesh?: CamStockMeshVisual | null | undefined;
-  readonly heightfield?: CamHeightfieldVisualInput | null | undefined;
-  readonly simBackend?: string | undefined;
-  readonly guideCurves?: readonly CamGuideCurveVisual[] | undefined;
-  readonly machine?: CamMachineVisual | null | undefined;
+export type {
+  CamGuideCurveVisual,
+  CamMachineVisual,
+  CamOverlaySpec,
+  CamStockBoxVisual,
+  CamStockMeshVisual,
+  CamToolpathSegment,
+  CamToolpathSegmentKind,
 };
 
 const SEGMENT_COLORS: Record<CamToolpathSegmentKind, number> = {

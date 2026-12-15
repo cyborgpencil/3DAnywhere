@@ -4,6 +4,7 @@ import {
   setDisplayUnitCommand,
   type CameraState,
   type DisplayUnit,
+  type FeatureHostStats,
   type HistorySnapshot,
   type LeaveToolForce,
   type ProjectDocument,
@@ -81,6 +82,7 @@ export type LiveTestHookHandle = {
       | null
       | undefined;
     readonly kernelSupervisor?: KernelSupervisorSnapshot | undefined;
+    readonly featureHost?: FeatureHostStats | undefined;
   };
 };
 
@@ -109,6 +111,7 @@ export type TestHarnessCommand =
   | { readonly type: 'refreshBvhStats' }
   | { readonly type: 'refreshCrashContainmentState' }
   | { readonly type: 'refreshKernelSupervisorState' }
+  | { readonly type: 'refreshFeatureHostState' }
   | { readonly type: 'simulateKernelCrash'; readonly reason?: 'crash' | 'timeout' | undefined }
   | { readonly type: 'setKernelHeapThreshold'; readonly bytes: number }
   | {
@@ -277,6 +280,7 @@ function useLiveTestHook(
   onRefreshBvhStats: () => void,
   onRefreshCrashState: () => void,
   onRefreshKernelSupervisor: () => void,
+  onRefreshFeatureHost: () => void,
 ): void {
   useEffect(() => {
     const handle: LiveTestHookHandle = Object.freeze({
@@ -297,6 +301,7 @@ function useLiveTestHook(
           flagsFrozen: Object.isFrozen(getFeatureFlagSnapshot()),
           bvhWorker: getLoadedWorldView()?.getBvhWorkerStats(true) ?? null,
           kernelSupervisor: runtime.model.kernelHandle.getSupervisorSnapshot(),
+          featureHost: Object.freeze(runtime.featureHostRegistry.getStats()),
         }),
     });
     window.__3DA_TEST__ = handle;
@@ -327,6 +332,10 @@ function useLiveTestHook(
           onRefreshKernelSupervisor();
           return;
         }
+        if (detail.type === 'refreshFeatureHostState') {
+          onRefreshFeatureHost();
+          return;
+        }
         executeCommand(runtime, detail, onStorageActionDone);
       }
     };
@@ -341,6 +350,7 @@ function useLiveTestHook(
     onRefreshBvhStats,
     onRefreshCrashState,
     onRefreshKernelSupervisor,
+    onRefreshFeatureHost,
   ]);
 }
 
@@ -372,6 +382,7 @@ function useTestBridgeAsyncState(runtime: AppRuntime) {
   > | null>(null);
   const [crashStateSeq, setCrashStateSeq] = useState(0);
   const [kernelSupSeq, setKernelSupSeq] = useState(0);
+  const [featureHostSeq, setFeatureHostSeq] = useState(0);
   const bumpStorageCount = useCallback(() => {
     setStorageActionCount((prev) => prev + 1);
   }, []);
@@ -393,6 +404,9 @@ function useTestBridgeAsyncState(runtime: AppRuntime) {
   const refreshKernelSupervisor = useCallback(() => {
     setKernelSupSeq((prev) => prev + 1);
   }, []);
+  const refreshFeatureHost = useCallback(() => {
+    setFeatureHostSeq((prev) => prev + 1);
+  }, []);
   useLiveTestHook(
     runtime,
     bumpStorageCount,
@@ -400,6 +414,7 @@ function useTestBridgeAsyncState(runtime: AppRuntime) {
     refreshBvhStats,
     refreshCrashState,
     refreshKernelSupervisor,
+    refreshFeatureHost,
   );
   return {
     storageActionCount,
@@ -409,6 +424,7 @@ function useTestBridgeAsyncState(runtime: AppRuntime) {
     crashState,
     crashStateSeq,
     kernelSupSeq,
+    featureHostSeq,
   };
 }
 
@@ -457,6 +473,9 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
       </pre>
       <pre data-testid="test-kernel-supervisor-state" data-seq={asyncState.kernelSupSeq}>
         {JSON.stringify(kernelSupervisor)}
+      </pre>
+      <pre data-testid="test-feature-host-state" data-seq={asyncState.featureHostSeq}>
+        {JSON.stringify(runtime.featureHostRegistry.getStats())}
       </pre>
       <pre data-testid="test-harness-state">
         {JSON.stringify({

@@ -152,5 +152,37 @@ describe('ESLint boundary, ban, and size-cap rules', () => {
       'packages/ui/src/shell/index.ts',
     );
     expect(shellMediaMessages.filter((m) => m.ruleId === 'no-restricted-syntax')).toHaveLength(0);
+
+    // P3-B Feature Host API: feature-owned session hooks consume @3da/core ports and @3da/ui,
+    // while still failing when reaching into @3da/render, @3da/kernel, @3da/input, or packages/app.
+    const featureHostOk = await lintTextAt(
+      "import type { FeatureHostContext, ModelSelectionRef, WorldSolidMesh } from '@3da/core';\nimport type { LeftRailPartAction } from '@3da/ui';\nexport type { FeatureHostContext, LeftRailPartAction, ModelSelectionRef, WorldSolidMesh };\n",
+      'packages/features/boolean/src/index.ts',
+    );
+    expect(
+      featureHostOk.filter(
+        (m) => m.ruleId === 'boundaries/dependencies' || m.ruleId === 'no-restricted-imports',
+      ),
+    ).toHaveLength(0);
+
+    const featureHostRenderViolation = await lintTextAt(
+      "import '@3da/render';\n",
+      'packages/features/boolean/src/index.ts',
+    );
+    expect(
+      featureHostRenderViolation.some(
+        (m) => m.severity === 2 && m.ruleId === 'boundaries/dependencies',
+      ),
+    ).toBe(true);
+
+    const featureHostAppViolation = await lintTextAt(
+      "import '../../../app/src/runtime';\n",
+      'packages/features/boolean/src/index.ts',
+    );
+    expect(
+      featureHostAppViolation.some(
+        (m) => m.severity === 2 && m.ruleId === 'boundaries/dependencies',
+      ),
+    ).toBe(true);
   }, 30_000);
 });

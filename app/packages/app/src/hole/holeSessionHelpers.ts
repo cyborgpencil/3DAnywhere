@@ -2,11 +2,17 @@ import {
   updateFeatureCommand,
   type FacePlaneSource,
   type Feature,
-  type HoleFeature,
   type NodeId,
+  type ToolPreviewTone,
 } from '@3da/core';
-import type { ToolPreviewTone } from '@3da/render';
 import { applyHoleSpacingPattern, type HoleDraft } from '../../../features/hole/src/index';
+import {
+  buildHolePreviewFeatureList,
+  buildPreviewHoleFeature,
+  holeDraftMatchesFeature,
+  holeToolPreviewTone,
+  holeValidationError,
+} from '../../../features/hole/src/holeSessionHelpers';
 import type { AppRuntime } from '../runtime';
 import { scheduleRefSnapPreload } from '../snap/refSnapLoader';
 import { clearUniversalSnap, probeUniversalSnap } from '../snap/universalSnapHelper';
@@ -25,129 +31,14 @@ export {
   projectPointerOntoHolePlane,
   worldToFace2D,
 } from './holeFaceResolve';
-
-export function holeValidationError(draft: HoleDraft | null): string | undefined {
-  if (!draft) return 'Hole is not open.';
-  if (!draft.face) return 'Hover and click any face to place a hole.';
-  if (draft.pointsMm.length === 0) return 'Click a point on the face to place a hole.';
-  if (draft.reference2Error) return draft.reference2Error;
-  if (!Number.isFinite(draft.diameterMm) || draft.diameterMm <= 0) {
-    return 'Diameter must be greater than 0.';
-  }
-  if (
-    (draft.holeCount ?? 1) >= 2 &&
-    (!Number.isFinite(draft.holeSpacingMm) || (draft.holeSpacingMm ?? 0) <= 0)
-  ) {
-    return 'Hole spacing must be greater than 0.';
-  }
-  if (
-    draft.depthMode === 'distance' &&
-    (!Number.isFinite(draft.distanceDepthMm) || draft.distanceDepthMm <= 0)
-  ) {
-    return 'Depth must be greater than 0.';
-  }
-  if (draft.holeType === 'counterbore') {
-    if (
-      !Number.isFinite(draft.counterboreDiameterMm) ||
-      draft.counterboreDiameterMm <= draft.diameterMm
-    ) {
-      return 'Counterbore diameter must exceed hole diameter.';
-    }
-    if (!Number.isFinite(draft.counterboreDepthMm) || draft.counterboreDepthMm <= 0) {
-      return 'Counterbore depth must be greater than 0.';
-    }
-  }
-  if (draft.holeType === 'countersink') {
-    if (
-      !Number.isFinite(draft.countersinkDiameterMm) ||
-      draft.countersinkDiameterMm <= draft.diameterMm
-    ) {
-      return 'Countersink diameter must exceed hole diameter.';
-    }
-    if (
-      !Number.isFinite(draft.countersinkAngleDeg) ||
-      draft.countersinkAngleDeg <= 0 ||
-      draft.countersinkAngleDeg >= 180
-    ) {
-      return 'Countersink angle must be between 0° and 180°.';
-    }
-  }
-  return undefined;
-}
-
-export function buildPreviewHoleFeature(draft: HoleDraft): HoleFeature {
-  return {
-    id: 'preview-hole',
-    name: 'Preview',
-    suppressed: false,
-    kind: 'hole',
-    face: draft.face as FacePlaneSource,
-    ...(draft.targetBodyId ? { targetBodyId: draft.targetBodyId } : {}),
-    ...(draft.directFacePlane ? { facePlane: draft.directFacePlane } : {}),
-    pointsMm: draft.pointsMm.map((pt) => ({ ...pt })),
-    holeType: draft.holeType,
-    diameterMm: draft.diameterMm,
-    depth: draft.depthMode === 'through' ? 'through' : draft.distanceDepthMm,
-    ...(draft.holeType === 'counterbore'
-      ? {
-          counterboreDiameterMm: draft.counterboreDiameterMm,
-          counterboreDepthMm: draft.counterboreDepthMm,
-        }
-      : {}),
-    ...(draft.holeType === 'countersink'
-      ? {
-          countersinkDiameterMm: draft.countersinkDiameterMm,
-          countersinkAngleDeg: draft.countersinkAngleDeg,
-        }
-      : {}),
-  };
-}
-
-/** Builds the preview feature list with the draft Hole inserted or replacing the edited row. */
-export function buildHolePreviewFeatureList(
-  features: readonly Feature[],
-  editingFeatureId: NodeId | null,
-  draft: HoleDraft,
-): Feature[] {
-  const temp = buildPreviewHoleFeature(draft);
-  if (!editingFeatureId) return [...features, temp];
-  return features.map((f) => (f.id === editingFeatureId ? { ...temp, id: f.id, name: f.name } : f));
-}
-
-/** Tool-body overlay tone: the whole changed body previews as `add` while the draft is valid, else `null`. */
-export function holeToolPreviewTone(draft: HoleDraft | null): ToolPreviewTone | null {
-  return holeValidationError(draft) === undefined ? 'add' : null;
-}
-
-function holeSignature(feature: HoleFeature): string {
-  return JSON.stringify([
-    feature.face.featureId,
-    feature.face.role,
-    feature.targetBodyId ?? null,
-    feature.pointsMm.map((pt) => [pt.x, pt.y]),
-    feature.holeType,
-    feature.diameterMm,
-    feature.depth,
-    feature.counterboreDiameterMm ?? null,
-    feature.counterboreDepthMm ?? null,
-    feature.countersinkDiameterMm ?? null,
-    feature.countersinkAngleDeg ?? null,
-  ]);
-}
-
-/** True when the draft would not change the stored feature (re-editing unchanged values adds no undo step). */
-export function holeDraftMatchesFeature(draft: HoleDraft, feature: Feature | undefined): boolean {
-  if (!feature || feature.kind !== 'hole' || !draft.face) return false;
-  const stored: HoleFeature = {
-    ...feature,
-    targetBodyId: feature.targetBodyId ?? feature.face.featureId,
-  };
-  const next: HoleFeature = {
-    ...buildPreviewHoleFeature(draft),
-    targetBodyId: draft.targetBodyId ?? draft.face.featureId,
-  };
-  return holeSignature(stored) === holeSignature(next);
-}
+export {
+  buildHolePreviewFeatureList,
+  buildPreviewHoleFeature,
+  holeDraftMatchesFeature,
+  holeToolPreviewTone,
+  holeValidationError,
+};
+export type { ToolPreviewTone };
 
 function isSameHoleFace(a: FacePlaneSource, b: FacePlaneSource): boolean {
   return a.featureId === b.featureId && a.role === b.role;
@@ -346,7 +237,10 @@ export function commitHoleWithModule(
     readonly componentId: NodeId;
     readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   },
-  mod: NonNullable<ReturnType<typeof getLoadedHoleFeature>>,
+  mod: Pick<
+    NonNullable<ReturnType<typeof getLoadedHoleFeature>>,
+    'applyHoleDraft' | 'buildHoleUpdatePatch'
+  >,
   current: HoleDraft,
   editId: NodeId | null,
   onSuccess: () => void,

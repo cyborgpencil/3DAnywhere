@@ -3,36 +3,27 @@ import {
   clampScaleFactor,
   rotateVec3EulerDeg,
   type CameraState,
+  type GizmoAxis,
+  type GizmoHandleId,
+  type GizmoMode,
+  type GizmoModifiers,
+  type GizmoPlane,
+  type GizmoSnapMode,
+  type MoveGizmoRenderState,
   type Vec3,
   type Vec3Mm,
 } from '@3da/core';
 import { WORLD_VIEW_FOV_DEG } from '../camera/constants';
 export { computeSelectionPivot } from './moveGizmoPivotMath';
 
-export type GizmoMode = 'move' | 'rotate' | 'scale';
-export type GizmoAxis = 'x' | 'y' | 'z';
-export type GizmoPlane = 'xy' | 'yz' | 'zx';
-export type GizmoHandleId =
-  | 'axis-x'
-  | 'axis-y'
-  | 'axis-z'
-  | 'plane-xy'
-  | 'plane-yz'
-  | 'plane-zx'
-  | 'rot-x'
-  | 'rot-y'
-  | 'rot-z'
-  | 'scale-x'
-  | 'scale-y'
-  | 'scale-z'
-  | 'scale-uniform'
-  | 'center';
-
-export type GizmoSnapMode = 'off' | '1mm' | 'grid';
-
-export type GizmoModifiers = {
-  readonly ctrl: boolean;
-  readonly shift: boolean;
+export type {
+  GizmoAxis,
+  GizmoHandleId,
+  GizmoMode,
+  GizmoModifiers,
+  GizmoPlane,
+  GizmoSnapMode,
+  MoveGizmoRenderState,
 };
 
 export type GizmoRay = {
@@ -61,20 +52,6 @@ export type GizmoScreenLayout = {
   readonly rotX: GizmoScreenPoint;
   readonly rotY: GizmoScreenPoint;
   readonly rotZ: GizmoScreenPoint;
-};
-
-export type MoveGizmoRenderState = {
-  readonly mode?: GizmoMode | undefined;
-  readonly pivotMm: Vec3Mm;
-  readonly customOrigin?: boolean | undefined;
-  readonly deltaMm: Vec3Mm;
-  readonly rotationDeg?: Vec3 | undefined;
-  readonly scale?: Vec3 | undefined;
-  readonly zLocked?: boolean | undefined;
-  readonly movingHandleIds: readonly string[];
-  readonly hoveredHandle: GizmoHandleId | null;
-  readonly activeHandle: GizmoHandleId | null;
-  readonly snapStepMm: number | null;
 };
 
 export const GIZMO_COLORS = {

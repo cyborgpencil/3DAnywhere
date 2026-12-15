@@ -1,15 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  assignBodyMaterialCommand,
-  clearBodyMaterialCommand,
-  type BodyStyle,
-  type NodeId,
-  type ProjectDocument,
-} from '@3da/core';
-import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import { createElement, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { ModelSelectionRef, ProjectDocument, WorldSolidMesh } from '@3da/core';
 import type { LeftRailPartAction } from '@3da/ui';
 import { resetRegisteredMode } from '../errors/crashLogService';
 import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
+import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { AppRuntime } from '../runtime';
 import {
   getLoadedMaterialsFeature,
@@ -25,44 +19,27 @@ export type MaterialsSessionDeps = {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
-function selectedBodyKeys(
-  doc: ProjectDocument,
-  solids: readonly WorldSolidMesh[],
-  selectedSolids: readonly ModelSelectionRef[],
-): { readonly keys: readonly NodeId[]; readonly label: string } {
-  const keys: NodeId[] = [];
-  const names: string[] = [];
-  for (const ref of selectedSolids) {
-    const solid = solids.find((s) => s.handleId === ref.handleId);
-    if (!solid || solid.preview || solid.ghost) continue;
-    const key = solid.featureId ?? solid.bodyId ?? solid.handleId;
-    if (!key || keys.includes(key)) continue;
-    keys.push(key);
-    const bodyNode = solid.bodyId ? doc.nodes[solid.bodyId] : undefined;
-    names.push(bodyNode?.name ?? key);
-  }
-  if (keys.length === 0) {
-    const first = solids.find((s) => !s.preview && !s.ghost);
-    if (first) {
-      const key = first.featureId ?? first.bodyId ?? first.handleId;
-      const bodyNode = first.bodyId ? doc.nodes[first.bodyId] : undefined;
-      return { keys: [key], label: bodyNode?.name ?? 'Body 1' };
-    }
-    return { keys: [], label: 'Select a body' };
-  }
-  return {
-    keys,
-    label: keys.length === 1 ? (names[0] ?? 'Body') : `${String(keys.length)} bodies`,
-  };
-}
-
-/** Lazily loads Materials swatches panel and connects per-body material commands (`spb2-14`). */
+/** App wrapper hosting the lazily loaded feature-owned Materials mode session. */
 export function useMaterialsSession(deps: MaterialsSessionDeps) {
   const [active, setActive] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [feature, setFeature] = useState<MaterialsFeatureModule | null>(() =>
     getLoadedMaterialsFeature(),
   );
+
+  const host = useAppFeatureHost({
+    runtime: deps.runtime,
+    getSelectedSolids: () => deps.selectedSolids,
+    showToast: deps.showToast,
+  });
+
+  useRegisterFeatureSession(deps.runtime.featureHostRegistry, {
+    id: 'materials-session',
+    featureId: 'materials',
+    modeId: 'materials',
+    lazy: true,
+    isActive: () => active,
+  });
 
   const ensureLoaded = useCallback(async () => {
     const mod = await loadMaterialsFeature();
@@ -91,47 +68,37 @@ export function useMaterialsSession(deps: MaterialsSessionDeps) {
     [active, deps.runtime.modeHost, exit],
   );
 
-  const target = useMemo(
-    () => selectedBodyKeys(deps.doc, deps.solids, deps.selectedSolids),
-    [deps.doc, deps.solids, deps.selectedSolids],
-  );
-  const activeStyle = target.keys[0] ? (deps.doc.bodyStyles?.[target.keys[0]] ?? null) : null;
-
-  const railActions = useMemo<readonly LeftRailPartAction[]>(
-    () => [
-      {
-        id: 'materials.assign',
-        testId: 'rail-materials-assign',
-        label: 'Assign',
-        tooltipLabel: 'Assign material swatches to selected body',
-        icon: 'boolean',
-        disabledReason: '',
-        enabled: true,
-        active: panelOpen,
-        onTap: () => {
-          setPanelOpen((v) => !v);
-        },
-      },
-    ],
-    [panelOpen],
-  );
+  const railActions = useMemo<readonly LeftRailPartAction[]>(() => {
+    const toggle = (): void => {
+      setPanelOpen((v) => !v);
+    };
+    return feature
+      ? feature.buildMaterialsRailActions(panelOpen, toggle)
+      : [
+          {
+            id: 'materials.assign',
+            testId: 'rail-materials-assign',
+            label: 'Assign',
+            tooltipLabel: 'Assign material swatches to selected body',
+            icon: 'boolean',
+            disabledReason: '',
+            enabled: true,
+            active: panelOpen,
+            onTap: toggle,
+          },
+        ];
+  }, [feature, panelOpen]);
 
   const panelChrome: ReactNode =
-    active && panelOpen && feature ? (
-      <feature.MaterialsPanel
-        selectedCount={target.keys.length}
-        targetLabel={target.label}
-        activeStyle={activeStyle}
-        onAssignStyle={(style: BodyStyle) => {
-          deps.runtime.store.dispatch(assignBodyMaterialCommand(target.keys, style));
-          deps.showToast('Material applied');
-        }}
-        onClearStyle={() => {
-          deps.runtime.store.dispatch(clearBodyMaterialCommand(target.keys));
-          deps.showToast('Material cleared');
-        }}
-      />
-    ) : null;
+    active && panelOpen && feature
+      ? createElement(feature.MaterialsSessionHost, {
+          host,
+          doc: deps.doc,
+          solids: deps.solids,
+          selectedSolids: deps.selectedSolids,
+          panelOpen,
+        })
+      : null;
 
   return { active, enter, exit, railActions, panelChrome };
 }

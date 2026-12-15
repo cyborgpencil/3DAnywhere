@@ -17,34 +17,15 @@ import {
   Uint32BufferAttribute,
   type Object3D,
 } from 'three';
-import type { BasePlaneName, ScanBoundsMm, ScanCropBoxMm, Vec3 } from '@3da/core';
+import type {
+  ScanCropBoxMm,
+  WorldScanCloud,
+  WorldScanMesh,
+  WorldScanSectionSlice,
+} from '@3da/core';
 import { disposeObject } from './disposeObject';
 
-export type WorldScanSectionSlice = {
-  readonly plane: BasePlaneName;
-  readonly offsetMm: number;
-  readonly boundsMm: ScanBoundsMm;
-  readonly loops: readonly (readonly Vec3[])[];
-};
-
-export type WorldScanMesh = {
-  readonly positions: Float32Array;
-  readonly indices: Uint32Array;
-  readonly normals?: Float32Array | undefined;
-};
-
-export type WorldScanCloud = {
-  readonly id: string;
-  readonly revision: number;
-  readonly positions: Float32Array;
-  readonly colors?: Uint8Array | undefined;
-  readonly pointSizePx?: number | undefined;
-  readonly visible: boolean;
-  readonly cropBox?: ScanCropBoxMm | null | undefined;
-  readonly trimmedPositions?: Float32Array | null | undefined;
-  readonly sectionSlice?: WorldScanSectionSlice | null | undefined;
-  readonly reconstructedMesh?: WorldScanMesh | null | undefined;
-};
+export type { WorldScanCloud, WorldScanMesh, WorldScanSectionSlice };
 
 export type RetainedPointsStats = {
   readonly created: number;

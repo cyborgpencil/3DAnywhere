@@ -1,0 +1,155 @@
+import type {
+  FeatureHostContext,
+  FeatureToastTone,
+  ModelSelectionRef,
+  SelectionFilterKind,
+  TessellationQualityKind,
+  ToolPreviewSpec,
+} from '@3da/core';
+import { defaultIsoCamera } from '../../../features/view-cube/src/index';
+import type { AppRuntime } from '../runtime';
+
+export type AppFeatureHostOptions = {
+  readonly runtime: AppRuntime;
+  readonly getSelectedSolids?: (() => readonly ModelSelectionRef[]) | undefined;
+  readonly setSelectedSolids?:
+    ((updater: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void) | undefined;
+  readonly getSelectMode?: (() => SelectionFilterKind) | undefined;
+  readonly setSelectMode?: ((mode: SelectionFilterKind) => void) | undefined;
+  readonly setAppMode?: ((mode: 'sketch' | 'model') => void) | undefined;
+  readonly showToast?: ((text: string, tone?: FeatureToastTone) => void) | undefined;
+  readonly clearToast?: (() => void) | undefined;
+};
+
+const EMPTY_SELECTION: readonly ModelSelectionRef[] = [];
+
+function createViewportPort(
+  runtime: AppRuntime,
+  options: AppFeatureHostOptions,
+): FeatureHostContext['viewport'] {
+  return {
+    getCamera: () => runtime.store.getCamera(),
+    setCamera: (camera) => {
+      runtime.store.setCamera(camera);
+    },
+    setIsoCamera: () => {
+      runtime.store.setCamera(defaultIsoCamera(runtime.store.getCamera()));
+    },
+    getCanvasSize: () => runtime.getCanvasSize(),
+    setAppMode: (mode) => {
+      options.setAppMode?.(mode);
+    },
+    setExternalToolPreview: (spec: ToolPreviewSpec | null) => {
+      runtime.model.externalToolPreview.set(
+        spec
+          ? {
+              editingFeatureId: null,
+              tone: spec.tone,
+              meshes: spec.meshes.map((mesh) => ({ mesh })),
+              offsetMm: spec.offsetMm,
+              rotationDeg: spec.rotationDeg,
+              scale: spec.scale,
+              pivotMm: spec.pivotMm,
+            }
+          : null,
+      );
+    },
+    clearExternalToolPreview: () => {
+      runtime.model.externalToolPreview.set(null);
+    },
+  };
+}
+
+function createPickingPort(
+  runtime: AppRuntime,
+  options: AppFeatureHostOptions,
+): FeatureHostContext['picking'] {
+  return {
+    getSelectedSolids: () => options.getSelectedSolids?.() ?? EMPTY_SELECTION,
+    setSelectedSolids: (updater) => {
+      options.setSelectedSolids?.(updater);
+    },
+    getSelectMode: () => options.getSelectMode?.() ?? 'auto',
+    setSelectMode: (mode) => {
+      options.setSelectMode?.(mode);
+    },
+    getPickState: () => runtime.pickState.getSnapshot(),
+    subscribePickState: (listener) => runtime.pickState.subscribe(listener),
+    clearPickedGhosts: () => {
+      runtime.pickState.clearPicked();
+    },
+    setTapInterceptor: (handler) => {
+      runtime.setTapInterceptor(handler);
+    },
+    setToolEventInterceptor: (handler) => {
+      runtime.setToolEventInterceptor(handler);
+    },
+    setHoverObserver: (handler) => {
+      runtime.setHoverObserver(handler);
+    },
+  };
+}
+
+function createKernelJobsPort(runtime: AppRuntime): FeatureHostContext['kernel'] {
+  const { kernelHandle, rebuild } = runtime.model;
+  return {
+    startKernel: () => {
+      void kernelHandle.init();
+    },
+    getStatus: () => kernelHandle.getStatus(),
+    getError: () => kernelHandle.getErrorMessage(),
+    rebuild: (quality?: TessellationQualityKind) => rebuild.rebuild(quality),
+    preview: (features, quality) => rebuild.preview(features, quality),
+    toolPreview: (features, quality) => rebuild.toolPreview(features, quality),
+    clearPreview: () => {
+      rebuild.clearPreview();
+    },
+    setEditContext: (rollback, previewRollback) => {
+      rebuild.setEditContext(rollback, previewRollback);
+    },
+    getEditContext: () => rebuild.getEditContext(),
+    getMeshes: () => rebuild.getMeshes(),
+    getPreviewMeshes: () => rebuild.getPreviewMeshes(),
+    getLastResult: () => rebuild.getLastResult(),
+    getPreviewResult: () => rebuild.getPreviewResult(),
+    getPreviewError: () => rebuild.getPreviewError(),
+    subscribe: (listener) => rebuild.subscribe(listener),
+  };
+}
+
+/**
+ * Adapts `AppRuntime` and reactive workspace callbacks into a stable `FeatureHostContext`
+ * consumed by feature-owned session hooks.
+ */
+export function createAppFeatureHost(options: AppFeatureHostOptions): FeatureHostContext {
+  const { runtime } = options;
+  return {
+    document: {
+      store: runtime.store,
+      getDocument: () => runtime.store.getDocument(),
+      nextId: runtime.nextId,
+      toolManager: runtime.toolManager,
+    },
+    viewport: createViewportPort(runtime, options),
+    picking: createPickingPort(runtime, options),
+    kernel: createKernelJobsPort(runtime),
+    modeHost: {
+      registerSlot: (slot) => runtime.modeHost.registerSlot(slot),
+      cancelActive: (exceptModeId) => {
+        runtime.modeHost.cancelActive(exceptModeId);
+      },
+      getModeState: (modeId) => runtime.modeHost.getModeState(modeId),
+      setModeState: (modeId, state) => {
+        runtime.modeHost.setModeState(modeId, state);
+      },
+    },
+    toast: {
+      show: (text, tone) => {
+        options.showToast?.(text, tone);
+      },
+      clear: () => {
+        options.clearToast?.();
+      },
+    },
+  };
+}

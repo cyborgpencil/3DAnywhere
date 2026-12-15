@@ -2,7 +2,15 @@ import { useEffect, useMemo, useRef, useState, type ReactElement, type RefObject
 import './worldView.css';
 import type { SelectMode } from './selectionMarksData';
 import type { WorldSceneInput } from './worldSceneDiff';
-import { type CameraState, type TimeCursorStore, type Vec3 } from '@3da/core';
+import {
+  type CameraState,
+  type GhostEmphasis,
+  type TimeCursorStore,
+  type Vec3,
+  type WorldLineSeg,
+  type WorldPointMark,
+  type WorldPolyline,
+} from '@3da/core';
 import { PerspectiveCamera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
@@ -40,38 +48,7 @@ export type RenderPlaneFrame = {
   readonly yAxis: Vec3;
 };
 
-export type WorldLineSeg = {
-  readonly start: Vec3;
-  readonly end: Vec3;
-  readonly preview?: boolean | undefined;
-  readonly dashed?: boolean | undefined;
-  readonly color?: number | undefined;
-  /** Faint ghost line of an other-mode sketch the user turned back on. */
-  readonly ghost?: boolean | undefined;
-  /** Sketch this ghost line belongs to (lets hover and picking name it). */
-  readonly sketchId?: string | undefined;
-  /** Ghost line under the pointer (`hover`) or picked (`selected`): drawn brighter. */
-  readonly emphasis?: GhostEmphasis | undefined;
-};
-
-export type GhostEmphasis = 'hover' | 'selected' | 'selected-orange' | 'ghost-hidden-orange';
-
-export type WorldPolyline = {
-  readonly points: readonly Vec3[];
-  readonly preview?: boolean | undefined;
-  readonly closed?: boolean | undefined;
-  readonly ghost?: boolean | undefined;
-  readonly sketchId?: string | undefined;
-  readonly emphasis?: GhostEmphasis | undefined;
-  /** Solid line color (sketch hover / selection in the 3D view); ghost lines use `emphasis`. */
-  readonly color?: number | undefined;
-};
-
-export type WorldPointMark = {
-  readonly position: Vec3;
-  readonly selected?: boolean | undefined;
-  readonly color?: number | undefined;
-};
+export type { GhostEmphasis, WorldLineSeg, WorldPointMark, WorldPolyline };
 
 export type WorldInteractionEvent = 'start' | 'end' | 'pulse';
 

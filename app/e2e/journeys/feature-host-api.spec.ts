@@ -1,0 +1,96 @@
+import { expect, test } from '@playwright/test';
+import { createHarnessClient, createInputDriver, gotoApp, resolveAppEntryPath } from '../drivers';
+
+const EXPECTED_SLICE1_SESSIONS = [
+  'boolean-session',
+  'extrude-session',
+  'fillet-session',
+  'hole-session',
+  'materials-session',
+  'pattern-session',
+  'revolve-session',
+  'split-session',
+] as const;
+
+function urlWithFeatureHostFlag(enabled: boolean): string {
+  const url = new URL(resolveAppEntryPath(), 'http://localhost');
+  url.searchParams.set('3da-test', '1');
+  url.searchParams.set('flag-featureHostApi', enabled ? '1' : '0');
+  return `${url.pathname}${url.search}`;
+}
+
+test.describe('P3-B Feature Host API (Slice 1)', () => {
+  test('registers the first 8 feature-owned sessions and lazily mounts Materials with flag ON', async ({
+    page,
+  }, testInfo) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    // 1. Default load (flag OFF in Slice 1): registry reports enabled=false & all 8 registered.
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    const defaultStats = await harness.readFeatureHostState();
+    expect(defaultStats.enabled).toBe(false);
+    for (const id of EXPECTED_SLICE1_SESSIONS) {
+      expect(defaultStats.registeredSessions).toContain(id);
+    }
+    expect(defaultStats.lazySessions).toContain('materials-session');
+
+    // 2. Flag-ON load: verify Extrude and lazy Materials run cleanly via FeatureHostContext.
+    await gotoApp(page, urlWithFeatureHostFlag(true));
+    const driver = await createInputDriver(page, testInfo);
+    const enabledStats = await harness.readFeatureHostState();
+    expect(enabledStats.enabled).toBe(true);
+    for (const id of EXPECTED_SLICE1_SESSIONS) {
+      expect(enabledStats.registeredSessions).toContain(id);
+    }
+    expect(enabledStats.lazySessions).toContain('materials-session');
+    expect(enabledStats.activeSessions).not.toContain('materials-session');
+
+    // Draw a rectangle and open Part > Extrude through the feature-owned Extrude session.
+    await page.getByTestId('rail-tool-sketch.rect').click();
+    await expect(page.getByTestId('tool-popup')).toBeVisible();
+    await driver.tap({ dx: -60, dy: -45 });
+    await driver.tap({ dx: 60, dy: 45 });
+    await page.getByTestId('tool-popup-apply').click();
+    await expect(page.getByTestId('tool-popup')).toHaveCount(0);
+
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-part').click();
+    await page.getByTestId('rail-part-extrude').click();
+    await expect(page.getByTestId('extrude-panel')).toBeVisible();
+
+    await expect
+      .poll(async () => (await harness.readFeatureHostState()).activeSessions)
+      .toContain('extrude-session');
+
+    await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
+      timeout: 480_000,
+    });
+    await page.getByTestId('extrude-apply').click();
+    await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+
+    await expect
+      .poll(async () => {
+        const model = (await harness.readHarnessState()).model;
+        return model?.status === 'ok' ? model.shapes.length : 0;
+      })
+      .toBe(1);
+
+    // Enter Materials mode: lazily mounts MaterialsSessionHost and marks materials-session active.
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-materials').click();
+    await expect(page.getByTestId('materials-panel')).toBeVisible();
+
+    await expect
+      .poll(async () => (await harness.readFeatureHostState()).activeSessions)
+      .toContain('materials-session');
+
+    await page.getByTestId('mat-preset-pla-teal').click();
+    await expect
+      .poll(async () => Object.keys((await harness.readDocument()).bodyStyles ?? {}).length)
+      .toBe(1);
+
+    expect(errors).toEqual([]);
+  });
+});

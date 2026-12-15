@@ -11,23 +11,16 @@ import {
   MeshBasicMaterial,
   type Object3D,
 } from 'three';
-import { IDENTITY_SCALE, isIdentityScale, type Vec3, type Vec3Mm } from '@3da/core';
+import {
+  IDENTITY_SCALE,
+  isIdentityScale,
+  type ToolPreviewSpec,
+  type ToolPreviewTone,
+} from '@3da/core';
 import { EDGE_THRESHOLD_DEG, MAX_MAIN_THREAD_EDGES_TRIANGLES } from './worldLook';
 import type { WorldSolidMeshData } from './worldSolids';
 
-export type ToolPreviewTone = 'add' | 'remove';
-
-export type ToolPreviewSpec = {
-  readonly meshes: readonly WorldSolidMeshData[];
-  readonly tone: ToolPreviewTone;
-  /** Optional world-space translation applied via Three.js object position without copying buffers. */
-  readonly offsetMm?: Vec3Mm | undefined;
-  /** Optional XYZ Euler rotation (degrees) around `pivotMm` for Move previews. */
-  readonly rotationDeg?: Vec3 | undefined;
-  /** Optional scale factor around `pivotMm` for Transform previews. */
-  readonly scale?: Vec3 | undefined;
-  readonly pivotMm?: Vec3Mm | undefined;
-};
+export type { ToolPreviewSpec, ToolPreviewTone };
 
 export const TOOL_PREVIEW_STYLE: Readonly<
   Record<ToolPreviewTone, { readonly color: number; readonly opacity: number }>

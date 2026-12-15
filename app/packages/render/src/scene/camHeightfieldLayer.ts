@@ -8,24 +8,14 @@ import {
   UnsignedByteType,
   type Object3D,
 } from 'three';
+import type {
+  CamHeightfieldDirtyRect,
+  CamHeightfieldVisualInput,
+  CamStockBoxVisual,
+} from '@3da/core';
 import { disposeObject } from './disposeObject';
-import type { CamStockBoxVisual } from './camToolpathLayer';
 
-export type CamHeightfieldDirtyRect = {
-  readonly minX: number;
-  readonly minY: number;
-  readonly maxX: number;
-  readonly maxY: number;
-};
-
-export type CamHeightfieldVisualInput = {
-  readonly stock: CamStockBoxVisual;
-  readonly nx: number;
-  readonly ny: number;
-  readonly heights: Float32Array;
-  readonly gougeMask?: Uint8Array | undefined;
-  readonly dirtyRect?: CamHeightfieldDirtyRect | null | undefined;
-};
+export type { CamHeightfieldDirtyRect, CamHeightfieldVisualInput };
 
 export type CamHeightfieldLayerStats = {
   readonly rebuiltGeometry: boolean;

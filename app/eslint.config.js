@@ -228,7 +228,8 @@ export default defineConfig([
               from: { element: { type: 'ui' } },
               allow: { to: { element: { types: ['core', 'input'] } } },
             },
-            // A feature may use core, compute, sketch and ui. NEVER another feature, nor kernel, render or input directly.
+            // P3-B Feature Host API: features own their session hooks and consume viewport, picking,
+            // and kernel ports through @3da/core. NEVER import another feature, kernel, render, input, or app directly.
             {
               from: { element: { type: 'feature' } },
               allow: { to: { element: { types: ['core', 'compute', 'mesh', 'sketch', 'ui'] } } },
