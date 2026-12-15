@@ -32,6 +32,7 @@ export {
   type FileActionsMenuProps,
   type FileMenuProject,
   type FileMenuSnapshot,
+  type FilePrintabilitySummary,
 } from './fileMenuTypes';
 export { FilesMenu, type FilesMenuProps } from './FilesMenu';
 export {

@@ -3,6 +3,7 @@ import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
 import type { DisplayScene } from './displayScene';
 import type { WorldPlanePreview } from './planePreview';
+import type { PrintabilityOverlayVisual } from './printabilityOverlay';
 import type { SelectMode } from './selectionMarksData';
 import type { WorldImageQuad } from './retainedImages';
 import type { WorldScanCloud } from './retainedPoints';
@@ -49,6 +50,7 @@ export type WorldSceneInput = {
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
@@ -357,7 +359,8 @@ export function planWorldSceneUpdate(
   const toolPreviewChanged =
     !toolPreviewEq(prev.toolPreview, next.toolPreview) ||
     !previewPlanesEq(prev.previewPlanes, next.previewPlanes) ||
-    prev.camOverlay !== next.camOverlay;
+    prev.camOverlay !== next.camOverlay ||
+    (prev.printabilityOverlay?.revision ?? null) !== (next.printabilityOverlay?.revision ?? null);
   const hasOverlay = Boolean(prev.moveGizmo) || Boolean(next.moveGizmo);
   const gizmoNeedsRebuild =
     hasOverlay &&

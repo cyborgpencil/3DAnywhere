@@ -107,6 +107,7 @@ function useBaseScreenProps(deps: ControllerBaseDeps) {
         motionMode: deps.motionMode,
         solids: modelUi.solids,
       }),
+      printabilityOverlay: ws.files.printabilityOverlay,
       sketchOnFace: deps.sketchOnFace,
       movePreview: move.preview,
       splitPreviewPlanes: ws.split.previewPlanes,

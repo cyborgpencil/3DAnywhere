@@ -31,7 +31,8 @@ export type FeatureFlagKey =
   | 'frameScheduler'
   | 'adaptiveDpr'
   | 'bvhWorker'
-  | 'preservePrintAssembly';
+  | 'preservePrintAssembly'
+  | 'printabilityCheck';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -69,6 +70,8 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   bvhWorker: true,
   /** Show explicit "Preserve assembly layout" PIP export toggle in Files/Settings menus. */
   preservePrintAssembly: false,
+  /** Show pre-export 3D Printability Check overlay in Files/Settings export menus and viewport. */
+  printabilityCheck: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

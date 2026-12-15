@@ -11,6 +11,16 @@ export type FileMenuSnapshot = {
   readonly label: string;
 };
 
+export type FilePrintabilitySummary = {
+  readonly status: 'ready' | 'warn';
+  readonly overhangTriangleCount: number;
+  readonly overhangAreaMm2: number;
+  readonly thinWallTriangleCount: number;
+  readonly minWallMm: number | null;
+  readonly bedContactAreaMm2: number;
+  readonly bodyCount: number;
+};
+
 export type FileActionsMenuProps = {
   readonly projectName?: string | undefined;
   readonly appVersion?: string | undefined;
@@ -29,6 +39,9 @@ export type FileActionsMenuProps = {
   readonly onToggleLayFlatExport?: (() => void) | undefined;
   readonly preserveAssemblyExport?: boolean | undefined;
   readonly onTogglePreserveAssemblyExport?: (() => void) | undefined;
+  readonly printabilityCheckEnabled?: boolean | undefined;
+  readonly printabilitySummary?: FilePrintabilitySummary | null | undefined;
+  readonly onTogglePrintabilityCheck?: (() => void) | undefined;
   readonly onExportStl?: (() => void) | undefined;
   readonly onShareStl?: (() => void) | undefined;
   readonly onExport3mf?: (() => void) | undefined;
@@ -186,6 +199,55 @@ function PrintLayoutToggles(props: {
   );
 }
 
+function PrintabilitySection(props: {
+  readonly menu: 'files' | 'settings';
+  readonly actions: FileActionsMenuProps;
+}): ReactElement | null {
+  const { menu: p, actions: a } = props;
+  if (!a.onTogglePrintabilityCheck) return null;
+  const enabled = Boolean(a.printabilityCheckEnabled);
+  const s = a.printabilitySummary;
+  const overhangText = s
+    ? s.overhangTriangleCount > 0
+      ? `${String(Math.round(s.overhangAreaMm2))} mm² (${String(s.overhangTriangleCount)} tris)`
+      : 'None'
+    : 'Analyzing…';
+  const thinText = s
+    ? s.thinWallTriangleCount > 0 && s.minWallMm !== null
+      ? `min ${s.minWallMm.toFixed(2)} mm`
+      : 'OK'
+    : 'Analyzing…';
+  const bedText = s ? `${String(Math.round(s.bedContactAreaMm2))} mm²` : 'Analyzing…';
+
+  return (
+    <>
+      <MenuToggleItem
+        testId={`${p}-export-printability`}
+        label="Printability check"
+        checked={enabled}
+        tooltip="Highlight >45° overhangs, <1.2 mm thin walls, and build-plate contact in the viewport"
+        onToggle={a.onTogglePrintabilityCheck}
+      />
+      {enabled ? (
+        <div className="morem__printability" data-testid={`${p}-printability-summary`}>
+          <div className="morem__print-row" data-testid={`${p}-printability-overhang`}>
+            <span className="morem__print-dot morem__print-dot--overhang" aria-hidden="true" />
+            <span>Overhangs &gt;45°: {overhangText}</span>
+          </div>
+          <div className="morem__print-row" data-testid={`${p}-printability-thin`}>
+            <span className="morem__print-dot morem__print-dot--thin" aria-hidden="true" />
+            <span>Thin walls &lt;1.2 mm: {thinText}</span>
+          </div>
+          <div className="morem__print-row" data-testid={`${p}-printability-bed`}>
+            <span className="morem__print-dot morem__print-dot--bed" aria-hidden="true" />
+            <span>Bed contact: {bedText}</span>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** Shared export + Share rows rendered in both FilesMenu and SettingsMenu. */
 export function ExportActionsSection(props: {
   readonly menu: 'files' | 'settings';
@@ -205,6 +267,7 @@ export function ExportActionsSection(props: {
         onShare={wrapAction(onClose, a.onShareProject)}
       />
       <PrintLayoutToggles menu={p} actions={a} />
+      <PrintabilitySection menu={p} actions={a} />
       <MenuExportRow
         testId={`${p}-export-stl`}
         label="Export STL"

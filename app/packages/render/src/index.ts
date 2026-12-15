@@ -78,6 +78,10 @@ export {
   type CamHeightfieldVisualInput,
   type RetainedCamHeightfieldLayer,
 } from './scene/camHeightfieldLayer';
+export {
+  addPrintabilityOverlay,
+  type PrintabilityOverlayVisual,
+} from './scene/printabilityOverlay';
 export { type WorldPlanePreview } from './scene/planePreview';
 export { createRetainedImages, type WorldImageQuad } from './scene/retainedImages';
 export {

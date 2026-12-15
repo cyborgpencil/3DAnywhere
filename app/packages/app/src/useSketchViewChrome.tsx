@@ -11,6 +11,7 @@ import type {
   CamOverlaySpec,
   ModelSelectionRef,
   MoveGizmoRenderState,
+  PrintabilityOverlayVisual,
   SelectMode,
   ToolPreviewSpec,
   WorldLineSeg,
@@ -279,6 +280,7 @@ export type SketchViewChromeDeps = {
   readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly motionDisplay?: MotionDisplayProps | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
@@ -430,6 +432,7 @@ function renderWorldUnderlay(
         onTimeCursorTick={deps.motionDisplay?.onTimeCursorTick}
         toolPreview={deps.toolPreview}
         camOverlay={deps.camOverlay}
+        printabilityOverlay={deps.printabilityOverlay}
         previewPlanes={u.previewPlanes}
         selectedSolids={u.selectedSolids}
         ghostOutlines={deps.ghostOutlines}

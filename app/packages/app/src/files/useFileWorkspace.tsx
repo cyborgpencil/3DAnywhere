@@ -1,12 +1,16 @@
 import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
 import type { NodeId } from '@3da/core';
+import type { WorldSolidMesh } from '@3da/render';
 import type { AppRuntime } from '../runtime';
 import type { ShowToast } from './projectFileActions';
 import { syncSvgContext } from './svgSession';
+import { usePrintabilityCheck } from './usePrintabilityCheck';
 import { useProjectFiles, type ProjectFilesWorkspace } from './useProjectFiles';
 import { useSvgTransfer } from './useSvgTransfer';
 
-/** Settings/Files commands plus desktop-only SVG import and export. */
+const EMPTY_SOLIDS: readonly WorldSolidMesh[] = [];
+
+/** Settings/Files commands plus desktop-only SVG import/export and printability check. */
 export function useFileWorkspace(
   runtime: AppRuntime,
   showToast: ShowToast,
@@ -14,8 +18,10 @@ export function useFileWorkspace(
   mode: 'sketch' | 'part',
   onExtrudeSvgSketch?: (target: { readonly sketchId: NodeId; readonly fileName: string }) => void,
   clearToast?: () => void,
+  solids?: readonly WorldSolidMesh[],
 ): ProjectFilesWorkspace {
   const files = useProjectFiles(runtime, showToast, clearToast);
+  const printability = usePrintabilityCheck(solids ?? EMPTY_SOLIDS);
   const canvas = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const desktop = canvas.width >= 1000;
   const svg = useSvgTransfer(runtime, showToast, desktop, mode, selectedNodeId, onExtrudeSvgSketch);
@@ -27,6 +33,13 @@ export function useFileWorkspace(
     ...(desktop ? { onImportSvg: svg.beginPicker } : {}),
     onExportSvg: svg.beginExport,
     onShareSvg: svg.beginShareSvg,
+    ...(printability.onToggle
+      ? {
+          printabilityCheckEnabled: printability.enabled,
+          printabilitySummary: printability.summary,
+          onTogglePrintabilityCheck: printability.onToggle,
+        }
+      : {}),
   };
   const chrome: ReactElement = (
     <>
@@ -34,5 +47,5 @@ export function useFileWorkspace(
       {svg.chrome}
     </>
   );
-  return { fileMenu, chrome };
+  return { fileMenu, chrome, printabilityOverlay: printability.overlay };
 }

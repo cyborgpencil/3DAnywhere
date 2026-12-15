@@ -201,3 +201,10 @@ export {
   type InspectImageOptions,
   type InspectedImage,
 } from './images/imageSafety';
+export {
+  analyzeMeshesPrintability,
+  type PrintabilityCheckOptions,
+  type PrintabilityMeshInput,
+  type PrintabilityOverlayData,
+  type PrintabilitySummary,
+} from './print/printabilityCheck';

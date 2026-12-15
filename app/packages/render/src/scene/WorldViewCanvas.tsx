@@ -7,6 +7,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
+import type { PrintabilityOverlayVisual } from './printabilityOverlay';
 import {
   ADAPTIVE_RESTORE_DELAY_MS,
   createAdaptiveQualityController,
@@ -82,6 +83,7 @@ export type WorldViewCanvasProps = {
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
   readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
@@ -154,6 +156,9 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
     'data-cam-segments': props.camOverlay?.segments?.length ?? 0,
     'data-cam-sim-mesh': props.camOverlay?.stockMesh ? 'true' : 'false',
     'data-cam-sim-backend': props.camOverlay?.simBackend ?? '',
+    'data-printability-overlay': props.printabilityOverlay
+      ? `overhangs=${String(Math.floor(props.printabilityOverlay.overhangPositions.length / 9))};thin=${String(Math.floor(props.printabilityOverlay.thinWallPositions.length / 9))};bed=${String(Math.floor(props.printabilityOverlay.bedContactPositions.length / 9))}`
+      : 'off',
     'data-grid-visible': props.showGrid !== false ? 'true' : 'false',
     'data-temp-grid-visible': props.tempSnapGrid ? 'true' : 'false',
     'data-temp-grid-view': props.tempSnapGrid?.view ?? 'none',

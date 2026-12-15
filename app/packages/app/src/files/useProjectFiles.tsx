@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { CURRENT_SCHEMA_VERSION, isFeatureEnabled } from '@3da/core';
 import type { FileActionsMenuProps, FileMenuProject, FileMenuSnapshot } from '@3da/ui';
+import type { PrintabilityOverlayVisual } from '@3da/render';
 import { getAppDiagnosticsLogger, type ProjectIndexEntry, type SnapshotMeta } from '@3da/io';
 import { openDiagnosticsModal, reportCorruptFileError } from '../errors/errorsBus';
 import { openStorageDiagnosticsModal } from '../settings/settingsBus';
@@ -39,6 +40,7 @@ import {
 export type ProjectFilesWorkspace = {
   readonly fileMenu: FileActionsMenuProps;
   readonly chrome: ReactElement;
+  readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
 };
 
 function formatSnapshotLabel(meta: SnapshotMeta): string {

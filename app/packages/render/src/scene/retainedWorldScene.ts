@@ -20,6 +20,7 @@ import { disposeObject } from './disposeObject';
 import { createRetainedCamHeightfieldLayer } from './camHeightfieldLayer';
 import { addCamOverlay } from './camToolpathLayer';
 import { addPreviewPlanes } from './planePreview';
+import { addPrintabilityOverlay } from './printabilityOverlay';
 import { createRetainedImages } from './retainedImages';
 import { createRetainedPoints } from './retainedPoints';
 import { createRetainedSolids } from './retainedSolids';
@@ -209,6 +210,7 @@ function buildOverlay(group: Object3D, input: WorldSceneInput): void {
   addToolPreviewSolids(group, input.toolPreview);
   addPreviewPlanes(group, input.previewPlanes);
   addCamOverlay(group, input.camOverlay);
+  addPrintabilityOverlay(group, input.printabilityOverlay);
   const gizmo = input.moveGizmo ?? null;
   if (!gizmo) return;
   const offset = movingOffset(input);

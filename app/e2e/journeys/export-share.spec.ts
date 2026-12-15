@@ -387,4 +387,105 @@ test.describe('export Share… across all formats', () => {
       // No outer driver allocated before flag reload.
     }
   });
+
+  test('gates Printability check behind printabilityCheck and highlights overhangs + bed contact when ON', async ({
+    page,
+  }, testInfo) => {
+    const isInner = testInfo.project.name === 'inner-screen-touch';
+    test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by desktop & touch.');
+    test.setTimeout(540_000);
+
+    await installShareMock(page);
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+
+    await harness.reset({ deterministicIds: true, withActiveSketch: false });
+    await ensureFilesOpen(page);
+    await expect(page.getByTestId('files-export-printability')).toHaveCount(0);
+    await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+      'data-printability-overlay',
+      'off',
+    );
+
+    // Reload with flag-printabilityCheck=1 and build a stepped overhanging T-solid.
+    await page.goto('/?3da-test=1&flag-printabilityCheck=1');
+    await page.getByTestId('test-harness-state').waitFor({ state: 'attached', timeout: 30_000 });
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await resetSketchScene(harness);
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await driver.tap({ dx: -28, dy: 20 });
+      await driver.tap({ dx: 28, dy: -20 });
+      await page.getByTestId('tool-popup-apply').click();
+
+      await switchToPartAndWaitKernel(page, harness);
+      await page.getByTestId('rail-part-extrude').click();
+      await setExtrudeDepth(page, 10, driver.kind);
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expect
+        .poll(async () => ((await harness.readHarnessState()).model?.shapes.length ?? 0) > 0, {
+          timeout: 60_000,
+        })
+        .toBe(true);
+
+      // Select top face of base pedestal, sketch a wider overhanging plate, and extrude New body at Z=10.
+      const faceFilter = page.getByTestId('select-mode-face');
+      if (await faceFilter.isVisible()) await faceFilter.click();
+      await driver.tap({ dx: 0, dy: -16 });
+      await page.keyboard.press('s');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
+
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await driver.tap({ dx: -70, dy: 45 });
+      await driver.tap({ dx: 70, dy: -45 });
+      await page.getByTestId('tool-popup-apply').click();
+
+      await switchToPartAndWaitKernel(page, harness);
+      await page.getByTestId('rail-part-extrude').click();
+      await page.getByTestId('extrude-op-new').click();
+      await setExtrudeDepth(page, 8, driver.kind);
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expect
+        .poll(async () => (await harness.readHarnessState()).model?.shapes.length ?? 0, {
+          timeout: 60_000,
+        })
+        .toBeGreaterThanOrEqual(2);
+
+      await ensureFilesOpen(page);
+      const printBtn = page.getByTestId('files-export-printability');
+      await expect(printBtn).toBeVisible();
+      await expect(printBtn).toHaveAttribute('aria-checked', 'false');
+      if (isInner) {
+        await assertClearsFoldAndTouchHeight(printBtn);
+      }
+
+      await printBtn.click();
+      await expect(printBtn).toHaveAttribute('aria-checked', 'true');
+      const summaryBox = page.getByTestId('files-printability-summary');
+      await expect(summaryBox).toBeVisible();
+      if (isInner) {
+        await assertClearsFoldAndTouchHeight(summaryBox, 40);
+      }
+      await expect(page.getByTestId('files-printability-overhang')).toContainText('mm²');
+      await expect(page.getByTestId('files-printability-thin')).toContainText('Thin walls');
+      await expect(page.getByTestId('files-printability-bed')).toContainText('mm²');
+      await expect
+        .poll(async () =>
+          page.getByTestId('world-view-canvas').getAttribute('data-printability-overlay'),
+        )
+        .toMatch(/overhangs=[1-9]\d*;thin=\d+;bed=[1-9]\d*/);
+
+      await printBtn.click();
+      await expect(printBtn).toHaveAttribute('aria-checked', 'false');
+      await expect(summaryBox).toHaveCount(0);
+      await expect(page.getByTestId('world-view-canvas')).toHaveAttribute(
+        'data-printability-overlay',
+        'off',
+      );
+    } finally {
+      await driver.dispose();
+    }
+  });
 });

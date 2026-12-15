@@ -1,3 +1,4 @@
+export { analyzeMeshesPrintability } from '@3da/io';
 export {
   buildMeshExport,
   buildProjectArchive,

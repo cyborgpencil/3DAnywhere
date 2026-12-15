@@ -3,6 +3,7 @@ import { isFeatureEnabled, type NodeId } from '@3da/core';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import type {
   CamOverlaySpec,
+  PrintabilityOverlayVisual,
   ToolPreviewSpec,
   WorldLineSeg,
   WorldPlanePreview,
@@ -76,6 +77,7 @@ type RailChromeDeps = {
   readonly solidsOverride?: readonly WorldSolidMesh[] | undefined;
   readonly toolPreviewOverride?: ToolPreviewSpec | null | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly motionDisplay?: MotionDisplayProps | undefined;
   readonly sketchOnFace: ReturnType<typeof useSketchOnFace>;
@@ -143,6 +145,7 @@ function buildWorldChromeArgs(
     outlinerSelectedNodeIds: outliner.selectedNodeIds,
     activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
+    printabilityOverlay: deps.printabilityOverlay,
     scanClouds: deps.scanClouds,
     motionDisplay: deps.motionDisplay,
     onButtonHint: ui.setButtonHint,

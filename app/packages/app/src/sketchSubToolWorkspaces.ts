@@ -154,6 +154,7 @@ export function useSubToolWorkspaces(args: SubToolWorkspacesArgs) {
       modelUi.onExtrudeSvgSketch(target);
     },
     clearToast,
+    modelUi.solids,
   );
   const machineExport = useMachineExport(
     runtime,

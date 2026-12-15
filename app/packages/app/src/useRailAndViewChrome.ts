@@ -12,6 +12,7 @@ import type {
   CamOverlaySpec,
   ModelSelectionRef,
   MoveGizmoRenderState,
+  PrintabilityOverlayVisual,
   SelectMode,
   ToolPreviewSpec,
   WorldLineSeg,
@@ -126,6 +127,7 @@ export type RailAndViewChromeDeps = {
   readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly motionDisplay?: MotionDisplayProps | undefined;
   readonly showGrid?: boolean | undefined;
@@ -222,6 +224,7 @@ function useSketchChromeForRail(
     outlinerSelectedNodeIds: deps.outlinerSelectedNodeIds,
     activeFeatureSketchIds: deps.activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
+    printabilityOverlay: deps.printabilityOverlay,
     scanClouds: deps.scanClouds,
     motionDisplay: deps.motionDisplay,
     onButtonHint: deps.onButtonHint,

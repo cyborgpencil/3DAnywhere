@@ -106,6 +106,7 @@ export {
   type FileActionsMenuProps,
   type FileMenuProject,
   type FileMenuSnapshot,
+  type FilePrintabilitySummary,
   type FilesMenuProps,
   type LeaveAppDialogProps,
   type LeaveToolDialogProps,
