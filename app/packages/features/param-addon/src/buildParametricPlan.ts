@@ -24,6 +24,7 @@ import type { EnclosureEvaluation } from './enclosure/enclosureTypes';
 import { buildRuggedBox } from './ruggedBoxPlan';
 import { buildTrackSlidesPlan } from './trackSlidesPlan';
 import { buildHookPlan } from './hookPlan';
+import { buildGripCylinderPlan } from './gripCylinderPlan';
 import { evaluateParamExpr } from './paramExpr';
 
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -228,6 +229,9 @@ export function buildParametricPlan(
   if (definition.generator === 'track-slide') return buildTrackSlidesPlan(resolved, meta);
   if (definition.generator === 'clip') return buildClipPlan(resolved, meta);
   if (definition.generator === 'hook') return buildHookPlan(resolved, meta, options.displayUnit);
+  if (definition.generator === 'grip-cylinder') {
+    return buildGripCylinderPlan(resolved, meta, options.displayUnit);
+  }
   if (definition.generator === 'parametric-enclosure') {
     return buildParametricEnclosurePlan(resolved, meta);
   }

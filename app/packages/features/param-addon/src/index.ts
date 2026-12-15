@@ -16,6 +16,7 @@ export {
   RUGGED_BOX_DEFINITION,
   TRACK_SLIDES_DEFINITION,
   HOOK_DEFINITION,
+  GRIP_CYLINDER_DEFINITION,
   findParametricDefinitionById,
   migrateLBracketValues,
   copyLegAToLegBValues,
@@ -66,6 +67,31 @@ export {
   validateHookDims,
 } from './hookPlan';
 export { buildHookSpineContour, buildRoundHookPlan } from './hookRoundPlan';
+export { buildGripCylinderPlan } from './gripCylinderPlan';
+export {
+  registerGripTile,
+  getGripTileSpec,
+  listGripTileSpecs,
+  evaluateTileRelief,
+  flattenTileContour,
+} from './gripPatternTiles';
+export { buildGripPatternFields, readGripPatternParams } from './gripPatternFields';
+export {
+  resolveGripPattern,
+  validateGripPattern,
+  buildGripRingSections,
+  emitGripCylinderLoft,
+} from './gripPatternPlan';
+export type {
+  BuiltinGripPatternId,
+  GripPatternId,
+  GripReliefMode,
+  GripSpacingMode,
+  GripTileContourSpec,
+  GripPatternParams,
+  GripResolvedSpec,
+  GripRingSection,
+} from './gripPatternTypes';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
 export { resolveDefinitionTooltip, resolveParamFieldHelp } from './paramFieldHelp';
 export {

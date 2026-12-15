@@ -108,6 +108,8 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
   discHoleDia: { mountingDisc: true },
   bridgeLength: { mountingDisc: true, discJoinMode: 'bridge' },
   edgeFillet: { endATipStyle: 'flat' },
+  gripCountAround: { gripSpacingMode: 'count' },
+  gripRows: { gripSpacingMode: 'count' },
 };
 
 /** Fields verified to be BOM / Cut-List / UI metadata only (or equivalent variant when independent). */

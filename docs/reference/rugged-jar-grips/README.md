@@ -1,0 +1,38 @@
+# Rugged Jar & Grip Pattern Infrastructure Reference
+
+Status: **Phase 1A built** behind default-OFF feature flag `paramRuggedJar: false` (`?flag-paramRuggedJar=1` preview). Covers shared cylindrical unrolled grip-pattern infrastructure (`gripPatternTypes.ts`, `gripPatternTiles.ts`, `gripPatternFields.ts`, `gripPatternPlan.ts`) and `Grip Pattern Cylinder` test generator (`gripCylinderDefinition.ts`, `gripCylinderPlan.ts`). Phase 1B (`rugged-jar`) and Phase 2 (raised heart design switch) follow on this shared layer.
+
+## 1. Source Models & Estimates
+
+- Primary reference: Short Rugged Threaded Container Set (BATTCAVE, `makerworld.com/models/946038`):
+  - Sizes (outer diameter × closed height, ~0.70 height ratio): Small `56 × 39.25 mm`, Medium `75 × 52.6 mm`, Large `90 × 63.7 mm`.
+  - Print profile baseline: `0.16 mm` layers, 6 walls, 20% infill (TPU gasket at 4 walls).
+  - Knurl profile (estimated from model photos): raised diamond pyramidal crests, ~`2.0 mm` pitch (~`88–90` diamonds around `56 mm` OD, ~`140` around `90 mm` OD, ~`12–16` rows on small), `~0.4–0.6 mm` depth (`0.5 mm` default), crossing ridges angled `~30°–40°` (`35°` default) with flat-topped crests for crisp FDM printing.
+- Secondary reference: Threaded Jar with Knurled Diamond Texture (3Dkastle, `makerworld.com/en/models/3418237-threaded-jar-with-knurled-diamond-texture`): full body diamond knurl, smooth lid top, support-free printing.
+
+## 2. Architecture: Unrolled 2D Tile Registry
+
+- Coordinates unroll a cylinder band `[activeStartZ, activeEndZ]` into normalized tile cell space `uCell, vCell ∈ [-0.5, 0.5]²` along circumference `(R·θ)` and axial height `(z)`.
+- Tile registry (`gripPatternTiles.ts`, `registerGripTile`) stores closed 2D `ParametricContourBuildSpec` contours (lines + 3-point arcs), row stagger (`0.5` half-pitch stagger vs `0`), bevel plateau width, helix mode, and ring/slice sampling density.
+- Exact 2D polygon signed-distance evaluation (`evaluateTileRelief`) maps any registered 2D tile contour (including concave contours in future phases) directly into cylindrical radii without writing new geometry builders.
+- Built-in tiles in Phase 1A: `diamond` (default), `ridges`, `dots`, and `none` (`heart` registers purely as contour data in Phase 2).
+- Shared field builder (`buildGripPatternFields` in `gripPatternFields.ts`): `gripPattern`, `gripRelief` (`raised` / `cut`), `gripSpacingMode` (`pitch` / `count`), `gripPitchAround`, `gripCountAround`, `gripPitchAlong`, `gripRows`, `gripDepth`, `gripHelixDeg` (`-60°..+60°` slider), `gripBandStart`, `gripBandHeight`, `gripMarginBottom`, and `gripMarginTop`.
+
+## 3. OCCT Performance Spike & Chosen Geometry Strategy
+
+Measured directly against real `replicad-opencascadejs` 1.2.1 on Small (`56 × 39.25 mm`, `88` around) and Large (`90 × 63.7 mm`, `141` around) cylinders at `2.0 mm` pitch / `0.5 mm` depth / `35°` helix:
+
+| Strategy                                                                                                           | Cylinder                                | Build Time                                 | Tessellation Time     | Triangles       | Binary STL          | Open Edges         | Notes                                                              |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------- | ------------------------------------------ | --------------------- | --------------- | ------------------- | ------------------ | ------------------------------------------------------------------ |
+| **(a)** Single tile + circular/linear `fuse`                                                                       | 56 mm (est from 12-fuse @ 58.9 ms/fuse) | ~83.0 s (90 mm ~232.6 s)                   | —                     | —               | —                   | —                  | Too slow for interactive parametric edits                          |
+| **(b1)** Stacked offset ring profiles via `replicad` ruled `loftWith` + O(N) `fastTopoCounts` / O(E) `edgeTagging` | **56 mm** (35 rings × 176 pts)          | **1,906.7 ms** (full `runRebuild < 4.5 s`) | 772.1 ms              | 29,916          | 1,461 KB            | **0 (watertight)** | **CHOSEN**: zero booleans, single watertight solid                 |
+| **(b2)** Stacked ring profiles via direct `MakeLine` + `BRepOffsetAPI_ThruSections`                                | 56 mm / 90 mm (59 rings × 282 pts)      | 2,168.7 ms / 6,161.8 ms                    | 854.6 ms / 2,001.4 ms | 29,916 / 82,622 | 1,461 KB / 4,034 KB | **0 (watertight)** | Slightly slower wire setup than `draw` + `loftWith`                |
+| **(c)** Procedural JS relief mesh (display-only preview)                                                           | 56 mm / 90 mm                           | **1.63 ms** / **2.01 ms**                  | 0 ms (direct)         | 12,320 / 33,276 | 602 KB / 1,625 KB   | 0                  | Powers instant `< 5 ms` live cyan ghost (`parametricGhostMesh.ts`) |
+
+- **Kernel O(N²) bottleneck eliminated:** Calling `replicad`'s `shape.faces` / `shape.edges` (`iterTopo`) on a `5,986`-face / `12,144`-edge knurled loft previously spent `~118 s` inside deduplication and `computeTangentChains`. Replacing high-N counting/cap-tagging with O(N) hash-bucketed `ReplicadShapeHasher` (`fastTopoCounts.ts`) and spatial-hashed O(E) `computeTangentChains` (`edgeTagging.ts`) cut full `runRebuild` on the 56 mm diamond cylinder from `121.8 s` to under `4.5 s`.
+
+## 4. Open Questions (Recorded in `design/DESIGN.md`)
+
+- Exact source knurl pitch, depth, and helix angle (`2.0 mm`, `0.5 mm`, `35°`) are photo estimates — confirm against a physical test print.
+- Thread profile for the Rugged Jar neck/lid (Phase 1B) is a smooth single-start trapezoid guess (`3.5 mm` pitch, `4` turns, `0.3 mm` clearance).
+- Heart tile layout in Phase 2 (`heart` point up in half-pitch offset rows at `2.0 mm` pitch) and optional separate TPU gasket ring body (`default on`) remain Phase 1B / Phase 2 design choices to confirm in print tests.

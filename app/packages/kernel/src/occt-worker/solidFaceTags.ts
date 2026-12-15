@@ -39,43 +39,91 @@ function shapeBoundingBox(shape: Shape3D): BoundingBoxMm {
   };
 }
 
+function inspectSingleFace(
+  face: Shape3D['faces'][number],
+  box: BoundingBoxMm,
+  highFacet: boolean,
+  allowExtraPlanar: boolean,
+): { readonly info: KernelFaceInfo; readonly countedPlanar: boolean } {
+  const faceId = face.hashCode;
+  const geomType = toTopoGeomKind(face.geomType);
+  if (highFacet && face.geomType !== 'PLANE') {
+    return { info: { faceId, planar: false, geomType }, countedPlanar: false };
+  }
+  let centerVec: (typeof face)['center'] | undefined;
+  let normalVec: ReturnType<(typeof face)['normalAt']> | undefined;
+  try {
+    if (highFacet) {
+      normalVec = face.normalAt();
+      const n = normalVec.toTuple();
+      const normal = normalize({ x: n[0], y: n[1], z: n[2] });
+      const axisAligned =
+        Math.abs(normal.z) > 0.999 || Math.abs(normal.x) > 0.999 || Math.abs(normal.y) > 0.999;
+      if (!axisAligned && !allowExtraPlanar) {
+        return { info: { faceId, planar: true, geomType }, countedPlanar: false };
+      }
+      centerVec = face.center;
+      const c = centerVec.toTuple();
+      const centroidPt = { x: c[0], y: c[1], z: c[2] };
+      const plane: KernelFacePlane = {
+        originMm: centroidPt,
+        normal,
+        xAxis: computeFaceXAxis(normal),
+      };
+      return {
+        info: {
+          faceId,
+          planar: true,
+          geomType,
+          normalizedCentroid: normalizePointInBox(centroidPt, box),
+          plane,
+        },
+        countedPlanar: !axisAligned,
+      };
+    }
+    centerVec = face.center;
+    const c = centerVec.toTuple();
+    const centroidPt = { x: c[0], y: c[1], z: c[2] };
+    const normalizedCentroid = normalizePointInBox(centroidPt, box);
+    if (face.geomType !== 'PLANE') {
+      return {
+        info: { faceId, planar: false, geomType, normalizedCentroid },
+        countedPlanar: false,
+      };
+    }
+    normalVec = face.normalAt();
+    const n = normalVec.toTuple();
+    const normal = normalize({ x: n[0], y: n[1], z: n[2] });
+    const plane: KernelFacePlane = {
+      originMm: centroidPt,
+      normal,
+      xAxis: computeFaceXAxis(normal),
+    };
+    return {
+      info: { faceId, planar: true, geomType, normalizedCentroid, plane },
+      countedPlanar: false,
+    };
+  } catch (err) {
+    if (face.geomType === 'PLANE') throw err;
+    return { info: { faceId, planar: false, geomType }, countedPlanar: false };
+  } finally {
+    centerVec?.delete();
+    normalVec?.delete();
+  }
+}
+
 /** Inspects every face of an OCCT shape, extracting geomType, normalizedCentroid, and planar planes. */
 export function inspectShapeFaces(shape: Shape3D, bbox?: BoundingBoxMm): KernelFaceInfo[] {
   const box = bbox ?? shapeBoundingBox(shape);
   const faces = shape.faces;
+  const highFacet = faces.length > 400;
+  let extraPlanar = 0;
   const result: KernelFaceInfo[] = [];
   try {
     for (const face of faces) {
-      const faceId = face.hashCode;
-      const geomType = toTopoGeomKind(face.geomType);
-      let centerVec: (typeof face)['center'] | undefined;
-      let normalVec: ReturnType<(typeof face)['normalAt']> | undefined;
-      try {
-        centerVec = face.center;
-        const c = centerVec.toTuple();
-        const centroidPt = { x: c[0], y: c[1], z: c[2] };
-        const normalizedCentroid = normalizePointInBox(centroidPt, box);
-        if (face.geomType !== 'PLANE') {
-          result.push({ faceId, planar: false, geomType, normalizedCentroid });
-          continue;
-        }
-        normalVec = face.normalAt();
-        const n = normalVec.toTuple();
-        const normal = normalize({ x: n[0], y: n[1], z: n[2] });
-        const plane: KernelFacePlane = {
-          originMm: centroidPt,
-          normal,
-          xAxis: computeFaceXAxis(normal),
-        };
-        result.push({ faceId, planar: true, geomType, normalizedCentroid, plane });
-      } catch (err) {
-        if (face.geomType === 'PLANE') throw err;
-        // Exotic swept/BSpline faces can throw in OCCT BRepGProp::SurfaceProperties; keep metadata partial.
-        result.push({ faceId, planar: false, geomType });
-      } finally {
-        centerVec?.delete();
-        normalVec?.delete();
-      }
+      const inspected = inspectSingleFace(face, box, highFacet, extraPlanar < 32);
+      if (inspected.countedPlanar) extraPlanar += 1;
+      result.push(inspected.info);
     }
   } finally {
     for (const face of faces) face.delete();
@@ -341,22 +389,25 @@ export function inspectShapeEdges(
   const box = bbox ?? shapeBoundingBox(shape);
   const edgeTags = collectEdgeAdjacentFaceTags(shape, faces, fallbackFeatureId);
   const edges = shape.edges;
+  const highEdge = edges.length > 600;
   const edgeIds: number[] = [];
   const samples: EdgeTangentSample[] = [];
   const sampleById = new Map<number, EdgeTangentSample>();
   try {
     for (const edge of edges) {
       edgeIds.push(edge.hashCode);
-      const sample = sampleEdgeTangent(edge);
-      if (sample !== null) {
-        samples.push(sample);
-        sampleById.set(sample.edgeId, sample);
+      if (!highEdge) {
+        const sample = sampleEdgeTangent(edge);
+        if (sample !== null) {
+          samples.push(sample);
+          sampleById.set(sample.edgeId, sample);
+        }
       }
     }
   } finally {
     for (const edge of edges) edge.delete();
   }
-  const chains = computeTangentChains(samples);
+  const chains = highEdge ? new Map<number, number[]>() : computeTangentChains(samples);
   return edgeIds.map((edgeId) => {
     const tags = edgeTags.get(edgeId) ?? [];
     const chainIds = chains.get(edgeId);

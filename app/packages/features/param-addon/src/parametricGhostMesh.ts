@@ -302,6 +302,38 @@ function resampleLoop(raw: readonly Vec2Mm[], count: number): Vec2Mm[] {
   return out;
 }
 
+function tryStarFanCap(
+  acc: GhostMeshAcc,
+  pts2D: readonly Vec2Mm[],
+  frame: Frame3D,
+  flip: boolean,
+): boolean {
+  const n = pts2D.length;
+  if (n < 3) return false;
+  let cx = 0;
+  let cy = 0;
+  for (const p of pts2D) {
+    cx += p.x;
+    cy += p.y;
+  }
+  cx /= n;
+  cy /= n;
+  for (let i = 0; i < n; i += 1) {
+    const a = pts2D[i];
+    const b = pts2D[(i + 1) % n];
+    if (!a || !b) return false;
+    if ((a.x - cx) * (b.y - cy) - (a.y - cy) * (b.x - cx) <= 1e-6) return false;
+  }
+  const center3 = to3D(frame, { x: cx, y: cy }, 0);
+  const ring3 = pts2D.map((pt) => to3D(frame, pt, 0));
+  for (let i = 0; i < n; i += 1) {
+    const a = ring3[i];
+    const b = ring3[(i + 1) % n];
+    if (a && b) pushTri(acc, center3, a, b, flip);
+  }
+  return true;
+}
+
 function appendLoftCap(
   acc: GhostMeshAcc,
   pts2D: Vec2Mm[] | null,
@@ -309,6 +341,7 @@ function appendLoftCap(
   flip: boolean,
 ): void {
   if (!pts2D || !frame) return;
+  if (pts2D.length > 24 && tryStarFanCap(acc, pts2D, frame, flip)) return;
   const tris = triangulateCCW(pts2D);
   const pts3 = pts2D.map((pt) => to3D(frame, pt, 0));
   for (let i = 0; i + 2 < tris.length; i += 3) {
@@ -328,13 +361,20 @@ function appendLoftSectionChain(
   sections: readonly { readonly frame: Frame3D; readonly loop: readonly Vec2Mm[] }[],
 ): void {
   const SAMPLES = 20;
+  const normalizedLoops = sections.map((sec) => ensureCCW(sec.loop));
+  const firstLen = normalizedLoops[0]?.length ?? 0;
+  const uniformVertexCount =
+    firstLen >= 3 && firstLen <= 256 && normalizedLoops.every((l) => l.length === firstLen);
   const rings: Vec3[][] = [];
   let first2D: Vec2Mm[] | null = null;
   let firstFrame: Frame3D | null = null;
   let last2D: Vec2Mm[] | null = null;
   let lastFrame: Frame3D | null = null;
-  for (const sec of sections) {
-    const sampled = resampleLoop(sec.loop, SAMPLES);
+  for (let i = 0; i < sections.length; i += 1) {
+    const sec = sections[i];
+    const raw = normalizedLoops[i];
+    if (!sec || !raw) continue;
+    const sampled = uniformVertexCount ? raw : resampleLoop(raw, SAMPLES);
     if (sampled.length < 3) continue;
     if (!first2D) {
       first2D = sampled;

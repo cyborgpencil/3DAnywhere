@@ -3,6 +3,7 @@ import type { NodeId, Vec3, Vec3Mm } from '@3da/core';
 import type { KernelFaceInfo, KernelShapeSummary, KernelTaggedFace } from '../protocol/types';
 import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { rotatePointAroundAxis, rotateVectorAroundAxis } from '../rebuild/revolveMath';
+import { inspectHighFacetCapFaces } from './fastTopoCounts';
 import {
   carryRolesAfterMove,
   inspectShapeEdges,
@@ -15,9 +16,10 @@ function assignFallbackPlanarRoles(
   faces: readonly KernelFaceInfo[],
   ownerFeatureId: NodeId,
 ): KernelFaceInfo[] {
+  const highFacet = faces.length > 400;
   let idx = 0;
   return faces.map((f) => {
-    if (!f.planar || f.role !== undefined) return f;
+    if (!f.planar || f.role !== undefined || (highFacet && idx >= 32)) return f;
     idx += 1;
     return {
       ...f,
@@ -60,13 +62,19 @@ export function attachCarriedFacesAndEdges(args: {
   readonly deltaMm?: Vec3Mm | undefined;
 }): { readonly summary: KernelShapeSummary; readonly taggedFaces: readonly KernelTaggedFace[] } {
   const { session, shape, rawSummary, prevFaces, candidateFaces, ownerFeatureId, deltaMm } = args;
+  const highFacet =
+    !candidateFaces && !prevFaces && (rawSummary.faceCount > 400 || rawSummary.edgeCount > 600);
   const baseFaces = candidateFaces
     ? matchCarriedFaces(inspectShapeFaces(shape), candidateFaces)
     : prevFaces
       ? carryRolesAfterMove(shape, prevFaces, deltaMm ?? { x: 0, y: 0, z: 0 })
-      : inspectShapeFaces(shape);
+      : highFacet
+        ? inspectHighFacetCapFaces(shape, rawSummary.boundingBoxMm)
+        : inspectShapeFaces(shape);
   const faces = assignFallbackPlanarRoles(baseFaces, ownerFeatureId);
-  const edges = inspectShapeEdges(shape, faces, rawSummary.featureId ?? ownerFeatureId);
+  const edges = highFacet
+    ? []
+    : inspectShapeEdges(shape, faces, rawSummary.featureId ?? ownerFeatureId);
   const summary: KernelShapeSummary = { ...rawSummary, faces, edges };
   session.summaries.set(summary.handleId, summary);
   const taggedFaces = extractTaggedFaces(faces) ?? [];

@@ -70,7 +70,12 @@ function filterVisibleLibraryDefinitions(
   defs: readonly ParametricObjectDefinition[],
 ): readonly ParametricObjectDefinition[] {
   const hooksEnabled = isFeatureEnabled('paramHooks');
-  return hooksEnabled ? defs : defs.filter((def) => def.generator !== 'hook');
+  const ruggedJarEnabled = isFeatureEnabled('paramRuggedJar');
+  return defs.filter((def) => {
+    if (!hooksEnabled && def.generator === 'hook') return false;
+    if (!ruggedJarEnabled && def.generator === 'grip-cylinder') return false;
+    return true;
+  });
 }
 
 function useParamAddonState(

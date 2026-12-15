@@ -14,6 +14,7 @@ import type {
 } from '../protocol/types';
 import { createKeepLastGoodState, type KeepLastGoodState } from '../rebuild/helpers';
 import { classifyBrokenRef } from '../rebuild/topoNaming';
+import { countUniqueTopo } from './fastTopoCounts';
 import { createExtrudedSolid } from './solidGeometry';
 
 export type CachedRebuildShape = {
@@ -77,8 +78,8 @@ export function summarizeShape(
     featureId,
     volumeMm3: measureVolume(shape),
     boundingBoxMm: boxFromShape(shape),
-    faceCount: shape.faces.length,
-    edgeCount: shape.edges.length,
+    faceCount: countUniqueTopo(shape, 'face'),
+    edgeCount: countUniqueTopo(shape, 'edge'),
   };
   session.shapes.set(id, shape);
   session.summaries.set(id, summary);

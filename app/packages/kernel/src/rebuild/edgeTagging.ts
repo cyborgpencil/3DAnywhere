@@ -66,19 +66,71 @@ function endpointsShareTangent(a: EdgeTangentSample, b: EdgeTangentSample): bool
   return false;
 }
 
-/** Computes G1 tangent-chain edgeId neighbors (within 1° at shared vertices). */
+function pushPointToBuckets(buckets: Map<string, number[]>, p: Vec3Mm, sampleIndex: number): void {
+  const bx = Math.floor(p.x * 1000);
+  const by = Math.floor(p.y * 1000);
+  const bz = Math.floor(p.z * 1000);
+  const key = `${String(bx)},${String(by)},${String(bz)}`;
+  let list = buckets.get(key);
+  if (!list) {
+    list = [];
+    buckets.set(key, list);
+  }
+  list.push(sampleIndex);
+}
+
+function addNeighborCandidates(
+  buckets: ReadonlyMap<string, readonly number[]>,
+  p: Vec3Mm,
+  minIndex: number,
+  out: Set<number>,
+): void {
+  const sx = p.x * 1000;
+  const sy = p.y * 1000;
+  const sz = p.z * 1000;
+  const bx = Math.floor(sx);
+  const by = Math.floor(sy);
+  const bz = Math.floor(sz);
+  const tolCells = VERTEX_MATCH_TOL_MM * 1000 + 1e-6;
+  const fx = sx - bx;
+  const fy = sy - by;
+  const fz = sz - bz;
+  const dxs = fx <= tolCells ? [-1, 0] : fx >= 1 - tolCells ? [0, 1] : [0];
+  const dys = fy <= tolCells ? [-1, 0] : fy >= 1 - tolCells ? [0, 1] : [0];
+  const dzs = fz <= tolCells ? [-1, 0] : fz >= 1 - tolCells ? [0, 1] : [0];
+  for (const dx of dxs) {
+    for (const dy of dys) {
+      for (const dz of dzs) {
+        const list = buckets.get(`${String(bx + dx)},${String(by + dy)},${String(bz + dz)}`);
+        if (!list) continue;
+        for (const idx of list) {
+          if (idx > minIndex) out.add(idx);
+        }
+      }
+    }
+  }
+}
+
+/** Computes G1 tangent-chain edgeId neighbors (within 1° at shared vertices) in O(E) time. */
 export function computeTangentChains(samples: readonly EdgeTangentSample[]): Map<number, number[]> {
   const adj = new Map<number, Set<number>>();
-  for (const s of samples) {
+  const buckets = new Map<string, number[]>();
+  for (let i = 0; i < samples.length; i += 1) {
+    const s = samples[i];
+    if (!s) continue;
     adj.set(s.edgeId, new Set());
+    pushPointToBuckets(buckets, s.start, i);
+    pushPointToBuckets(buckets, s.end, i);
   }
   for (let i = 0; i < samples.length; i += 1) {
     const a = samples[i];
     if (!a) continue;
-    for (let j = i + 1; j < samples.length; j += 1) {
+    const candidates = new Set<number>();
+    addNeighborCandidates(buckets, a.start, i, candidates);
+    addNeighborCandidates(buckets, a.end, i, candidates);
+    for (const j of candidates) {
       const b = samples[j];
-      if (!b) continue;
-      if (endpointsShareTangent(a, b)) {
+      if (b && endpointsShareTangent(a, b)) {
         adj.get(a.edgeId)?.add(b.edgeId);
         adj.get(b.edgeId)?.add(a.edgeId);
       }

@@ -67,6 +67,7 @@ export type ParametricGeneratorKind =
   | 'track-slide'
   | 'clip'
   | 'hook'
+  | 'grip-cylinder'
   | 'parametric-enclosure'
   | 'declarative';
 

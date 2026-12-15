@@ -9,6 +9,7 @@ export type FeatureFlagKey =
   | 'textEmboss'
   | 'parametricDagTopo'
   | 'paramHooks'
+  | 'paramRuggedJar'
   | 'featureHostApi'
   | 'renderBackend';
 
@@ -65,6 +66,11 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     expiresOn: '2027-02-28',
     reason: 'Staged rollout for the Parametric Hook flat-stock generator.',
   },
+  paramRuggedJar: {
+    defaultEnabled: false,
+    expiresOn: '2027-02-28',
+    reason: 'Staged rollout for Rugged Jar & Grip Pattern parametric tools.',
+  },
   featureHostApi: {
     defaultEnabled: true,
     expiresOn: '2027-01-31',
@@ -88,6 +94,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   textEmboss: FEATURE_FLAG_METADATA.textEmboss.defaultEnabled,
   parametricDagTopo: FEATURE_FLAG_METADATA.parametricDagTopo.defaultEnabled,
   paramHooks: FEATURE_FLAG_METADATA.paramHooks.defaultEnabled,
+  paramRuggedJar: FEATURE_FLAG_METADATA.paramRuggedJar.defaultEnabled,
   featureHostApi: FEATURE_FLAG_METADATA.featureHostApi.defaultEnabled,
   renderBackend: FEATURE_FLAG_METADATA.renderBackend.defaultEnabled,
 };

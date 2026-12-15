@@ -10,6 +10,7 @@ import { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition
 import { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 import { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 import { HOOK_DEFINITION } from './hookDefinition';
+import { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
 
 export { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDefinition';
 export { CLAMPS_DEFINITION } from './clampsDefinition';
@@ -24,6 +25,7 @@ export { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition
 export { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 export { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 export { HOOK_DEFINITION } from './hookDefinition';
+export { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
 
 export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
   id: 'case-with-inserts',
@@ -468,6 +470,7 @@ export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition
   TRACK_SLIDES_DEFINITION,
   CLIP_DEFINITION,
   HOOK_DEFINITION,
+  GRIP_CYLINDER_DEFINITION,
 ];
 
 /** Legacy definitions omitted from new Library cards but resolved for existing project files. */
