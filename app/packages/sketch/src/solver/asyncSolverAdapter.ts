@@ -1,4 +1,3 @@
-import { isFeatureEnabled } from '@3da/core';
 import type { SketchSolverWorkerInitOptions } from './solverWorkerProtocol';
 import type {
   AsyncSketchSolveOptions,
@@ -71,11 +70,11 @@ export type AsyncSketchSolverOptions = {
 };
 
 /**
- * Adapter that selects the planegcs Web Worker when `solverWorker` (or `useWorker`) is enabled,
+ * Adapter that selects the planegcs Web Worker by default (or `useWorker: false`),
  * falling back cleanly to the main-thread solver without blocking existing synchronous callers.
  */
 export function createAsyncSketchSolver(options: AsyncSketchSolverOptions): AsyncSketchSolver {
-  const wantWorker = options.useWorker ?? isFeatureEnabled('solverWorker');
+  const wantWorker = options.useWorker ?? true;
   if (!wantWorker) {
     return createMainThreadAsyncSketchSolver(options.syncSolver, 'main-thread');
   }

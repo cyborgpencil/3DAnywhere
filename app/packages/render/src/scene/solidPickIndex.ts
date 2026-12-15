@@ -1,6 +1,5 @@
 import { Box3, BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { isFeatureEnabled } from '@3da/core';
 import { canUseBvhWorker, scheduleBvhWorkerBuild } from './bvhWorkerClient';
 import type { WorldMeshFaceGroup, WorldSolidMeshData } from './worldSolids';
 
@@ -110,9 +109,9 @@ export function isSolidPickBvhReady(mesh: WorldSolidMeshData): boolean {
   return cache.has(mesh);
 }
 
-/** Queues asynchronous BVH construction in `bvhPick.worker.ts` when `bvhWorker` is enabled. */
+/** Queues asynchronous BVH construction in `bvhPick.worker.ts`. */
 export function scheduleSolidPickBvh(mesh: WorldSolidMeshData): void {
-  if (!isFeatureEnabled('bvhWorker') || cache.has(mesh) || mesh.indices.length < 3) return;
+  if (cache.has(mesh) || mesh.indices.length < 3) return;
   if (!canUseBvhWorker()) return;
   const meta = solidPickMetadata(mesh);
   void scheduleBvhWorkerBuild(mesh, (bvh) => {
@@ -123,13 +122,13 @@ export function scheduleSolidPickBvh(mesh: WorldSolidMeshData): void {
 }
 
 /**
- * Returns the cached BVH pick index when ready; builds synchronously if `bvhWorker` is off
- * or workers are unavailable; otherwise schedules background construction and returns `null`.
+ * Returns the cached BVH pick index when ready; builds synchronously if workers are
+ * unavailable; otherwise schedules background construction and returns `null`.
  */
 export function tryGetSolidPickIndex(mesh: WorldSolidMeshData): SolidPickIndex | null {
   const cached = cache.get(mesh);
   if (cached) return cached;
-  if (!isFeatureEnabled('bvhWorker') || !canUseBvhWorker()) {
+  if (!canUseBvhWorker()) {
     return solidPickIndex(mesh);
   }
   scheduleSolidPickBvh(mesh);

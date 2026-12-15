@@ -34,19 +34,17 @@ async function assertCreaseClearAndTouchSize(panel: Locator, primaryBtn: Locator
   }
 }
 
-test.describe('CAM Thread Milling (camThreadMill flag)', () => {
+test.describe('CAM Thread Milling', () => {
   test.use({ actionTimeout: 15_000 });
 
-  test('shows Thread Mill operation by default and allows flag-camThreadMill=0 opt-out', async ({
-    page,
-  }, testInfo) => {
+  test('shows Thread Mill operation by default', async ({ page }, testInfo) => {
     if (testInfo.project.name !== 'desktop-mouse') {
-      test.skip(true, 'Default flag check runs on desktop-mouse');
+      test.skip(true, 'Default check runs on desktop-mouse');
     }
-    await seedBodyAndEnterCam(page, testInfo, '/?3da-test=1&flag-camThreadMill=0');
+    await seedBodyAndEnterCam(page, testInfo, '/?3da-test=1');
     await page.getByTestId('rail-cam-ops25d').click();
     await expect(page.getByTestId('cam-25d-panel')).toBeVisible();
-    await expect(page.getByTestId('cam-25d-kind-thread-mill')).toHaveCount(0);
+    await expect(page.getByTestId('cam-25d-kind-thread-mill')).toBeVisible();
     await page.getByTestId('cam-25d-close').click();
   });
 

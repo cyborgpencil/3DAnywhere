@@ -6,7 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from 'react';
-import { isFeatureEnabled, removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
+import { removeImageCommand, type NodeId, type ProjectDocument } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import {
   OutlinerPanel,
@@ -326,8 +326,9 @@ function useOutlinerRows(
     [props.doc.nodes],
   );
   const styledRows = useMemo((): readonly OutlinerRow[] => {
-    const styles = isFeatureEnabled('materialsMode') ? props.doc.bodyStyles : undefined;
-    return baseRows.map((row) => styleOutlinerRow(row, props.doc, editableFeatureIds, styles));
+    return baseRows.map((row) =>
+      styleOutlinerRow(row, props.doc, editableFeatureIds, props.doc.bodyStyles),
+    );
   }, [baseRows, editableFeatureIds, props.doc]);
   return useMemo((): readonly OutlinerRow[] => {
     if (!imagesMod) return styledRows;

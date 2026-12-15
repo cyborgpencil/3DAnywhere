@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   addFeatureCommand,
   addNodeCommand,
@@ -6,8 +6,6 @@ import {
   createDocument,
   createDocumentStore,
   createSketchCommand,
-  resetFeatureFlags,
-  setFeatureFlagOverride,
   setNodeVisibilityCommand,
   type ProjectDocument,
 } from '@3da/core';
@@ -93,21 +91,8 @@ function buildSketchFixture(): ProjectDocument {
 }
 
 describe('partSketchInput (Item 11)', () => {
-  afterEach(() => {
-    resetFeatureFlags();
-  });
-
-  it('resolves selected sketch in Part mode only when partSketchInputs flag is enabled', () => {
+  it('resolves selected sketch in Part mode across viewport, pickedSketchIds, and Outliner', () => {
     const doc = buildSketchFixture();
-    setFeatureFlagOverride('partSketchInputs', false);
-    expect(
-      resolveSelectedPartSketchId({
-        doc,
-        selectedSolids: [sketchSelectionRef('sk-2')],
-      }),
-    ).toBeNull();
-
-    setFeatureFlagOverride('partSketchInputs', true);
     expect(
       resolveSelectedPartSketchId({
         doc,
@@ -146,7 +131,6 @@ describe('partSketchInput (Item 11)', () => {
   });
 
   it('auto-hides only the consumed sketch on applyHoleDraft OK', () => {
-    setFeatureFlagOverride('partSketchInputs', true);
     const store = createDocumentStore(buildSketchFixture());
     const draft: HoleDraft = {
       face: { kind: 'face', featureId: 'ext-1', role: 'top' },
@@ -176,15 +160,11 @@ describe('partSketchInput (Item 11)', () => {
     expect(after.nodes['sk-2']?.visible).toBe(true);
   });
 
-  it('lists hidden sketches for Extrude when flag is on and prioritizes selected sketch for Sweep/Loft', () => {
+  it('lists hidden sketches for Extrude and prioritizes selected sketch for Sweep/Loft', () => {
     const store = createDocumentStore(buildSketchFixture());
     store.dispatch(setNodeVisibilityCommand('sk-1', false));
     const doc = store.getDocument();
 
-    setFeatureFlagOverride('partSketchInputs', false);
-    expect(listExtrudableSketchOptions(doc).map((o) => o.id)).toEqual(['sk-2']);
-
-    setFeatureFlagOverride('partSketchInputs', true);
     const opts = listExtrudableSketchOptions(doc);
     expect(opts.map((o) => o.id)).toEqual(['sk-1', 'sk-2']);
     expect(opts[0]?.label).toContain('(hidden)');

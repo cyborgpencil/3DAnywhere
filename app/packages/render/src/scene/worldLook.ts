@@ -1,4 +1,4 @@
-import { isFeatureEnabled, type BodyStyle } from '@3da/core';
+import { type BodyStyle } from '@3da/core';
 import {
   BufferAttribute,
   CanvasTexture,
@@ -281,9 +281,8 @@ function edgeLineMaterial(ghost: boolean): LineBasicMaterial {
 }
 
 /**
- * Silhouette / feature edges for a solid. When the kernel supplies `edgePositionsMm` (and
- * `retainedIndexedRenderer` is enabled), renders those edges directly without running
- * Three's CPU `EdgesGeometry` pass on every triangle.
+ * Silhouette / feature edges for a solid. When the kernel supplies `edgePositionsMm`,
+ * renders those edges directly without running Three's CPU `EdgesGeometry` pass on every triangle.
  */
 export function createFeatureEdges(
   positionsMm: Float32Array,
@@ -291,7 +290,7 @@ export function createFeatureEdges(
   ghost = false,
   edgePositionsMm?: Float32Array,
 ): LineSegments | null {
-  if (edgePositionsMm !== undefined && isFeatureEnabled('retainedIndexedRenderer')) {
+  if (edgePositionsMm !== undefined) {
     if (edgePositionsMm.length < 6) return null;
     const edgeGeom = new BufferGeometry();
     edgeGeom.setAttribute('position', new BufferAttribute(edgePositionsMm, 3));

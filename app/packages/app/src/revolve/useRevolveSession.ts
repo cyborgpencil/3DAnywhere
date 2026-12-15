@@ -1,6 +1,5 @@
 import { createElement, useCallback, useRef, useState, type ReactElement } from 'react';
 import {
-  isFeatureEnabled,
   setActiveSketchCommand,
   updateFeatureCommand,
   type Feature,
@@ -469,7 +468,7 @@ export function useRevolveSession(deps: RevolveSessionDeps) {
     const mod = getLoadedRevolveFeature();
     if (current === null || !mod) return;
     commitRevolveDraft(deps, mod, current, editingFeatureId, () => {
-      if (isFeatureEnabled('partSketchInputs')) deps.runtime.pickState.clearPicked();
+      deps.runtime.pickState.clearPicked();
       deps.rebuild.clearPreview();
       draftRef.current = null;
       setDraft(null);

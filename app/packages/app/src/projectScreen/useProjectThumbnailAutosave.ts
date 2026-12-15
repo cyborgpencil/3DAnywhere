@@ -1,5 +1,4 @@
 import { useEffect, type RefObject } from 'react';
-import { isFeatureEnabled } from '@3da/core';
 import type { AppRuntime } from '../runtime';
 import {
   THUMBNAIL_DEBOUNCE_MS,
@@ -24,7 +23,6 @@ export function useProjectThumbnailAutosave(
   }, [canvasRef]);
 
   useEffect(() => {
-    if (!isFeatureEnabled('projectScreen')) return undefined;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const clear = (): void => {
       if (timer !== null) clearTimeout(timer);

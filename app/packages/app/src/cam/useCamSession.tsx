@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  isFeatureEnabled,
   type CamProbeMacroKind,
   type CamStockBox,
   type CamStockSetup,
@@ -265,7 +264,7 @@ function buildCamChromeHandlers(s: ReturnType<typeof useCamState>) {
 }
 
 function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: CamStockBox | null) {
-  const camV2Enabled = isFeatureEnabled('camV2');
+  const camV2Enabled = true;
   const camProject = s.feature ? s.feature.resolveCamProject(s.doc) : null;
   const tools = camProject?.tools ?? [];
   const holes = s.feature
@@ -274,14 +273,14 @@ function buildCamChromeProps(s: ReturnType<typeof useCamState>, stockPreview: Ca
   const currentGeometryHash =
     s.feature && s.setupDraft ? s.feature.computeCamGeometryHash(s.doc, s.setupDraft) : '';
   const meshIntake =
-    camV2Enabled && s.feature && s.panel === 'roughing'
+    s.feature && s.panel === 'roughing'
       ? s.feature.analyzeCamMeshIntake(s.feature.toIndexedMeshes(s.meshes))
       : null;
   return {
     active: s.active,
     panel: s.panel,
     camV2Enabled,
-    camThreadMillEnabled: isFeatureEnabled('camThreadMill'),
+    camThreadMillEnabled: true,
     meshIntake,
     projectName: s.doc.name,
     setupDraft: s.setupDraft,

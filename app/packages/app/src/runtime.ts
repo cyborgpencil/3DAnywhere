@@ -17,7 +17,6 @@ import {
   getMeshBodies,
   getScanNodes,
   getSketchNode,
-  isFeatureEnabled,
   isGizmoCameraLocked,
   resetGizmoCameraLocks,
   type AppActionId,
@@ -265,11 +264,10 @@ function createRuntimeServices(
   canvasSizeState: ReturnType<typeof createReactiveValue<CanvasSize>>,
   deps: RuntimeServiceDeps,
 ) {
-  const memoryGuarded = isFeatureEnabled('memoryFlagGuards');
   const store = createDocumentStore(createInitialSketchDocument(), {
-    maxUndoDepth: memoryGuarded ? DEFAULT_MAX_UNDO_DEPTH : undefined,
-    maxUndoBytes: memoryGuarded ? DEFAULT_MAX_UNDO_BYTES : undefined,
-    shouldBatchCameraNotify: () => isFeatureEnabled('frameScheduler'),
+    maxUndoDepth: DEFAULT_MAX_UNDO_DEPTH,
+    maxUndoBytes: DEFAULT_MAX_UNDO_BYTES,
+    shouldBatchCameraNotify: () => true,
   });
   const storage = options?.storage ?? createDefaultProjectStorage();
   const workspace = createWorkspaceBridge(
@@ -448,7 +446,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   );
   const deviceState = createReactiveValue<RawPointerDevice>('mouse');
   const tracker = createHarnessTracker({
-    shouldBatchViewEvents: () => isFeatureEnabled('frameScheduler'),
+    shouldBatchViewEvents: () => true,
   });
   let readSelectedSketchEntityIds: () => readonly NodeId[] = () => [];
   let isRegionSelectToolActive = (): boolean => false;

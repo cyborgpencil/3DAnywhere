@@ -10,7 +10,6 @@ import {
 } from 'react';
 import {
   applyParametricObjectCommand,
-  isFeatureEnabled,
   removeParametricObjectCommand,
   setDisplayUnitCommand,
   type ApplyParametricObjectInput,
@@ -281,7 +280,6 @@ function useAddonPanelOpeners() {
   const [initialDefId, setInitialDefId] = useState<string | null>(null);
 
   const openPanel = useCallback((definitionId?: string) => {
-    if (!isFeatureEnabled('paramAddon')) return;
     setInitialDefId(definitionId ?? null);
     setOpen(true);
   }, []);
@@ -351,11 +349,10 @@ export function useParamAddonSession(deps: {
     onClosePanel: closePanel,
     onStartBoxPreview,
   });
-  const enabled = isFeatureEnabled('paramAddon');
   const { partMoreItem, boltMoreItem, nutMoreItem } = useMemo(
     () =>
       buildAddonFlyoutItems(
-        enabled,
+        true,
         open,
         initialDefId,
         () => {
@@ -364,11 +361,11 @@ export function useParamAddonSession(deps: {
         openBolt,
         openNut,
       ),
-    [enabled, initialDefId, open, openBolt, openNut, openPanel],
+    [initialDefId, open, openBolt, openNut, openPanel],
   );
 
   const panelChrome = renderParamAddonChrome({
-    enabled,
+    enabled: true,
     open,
     componentId: doc.activeComponentId,
     doc,

@@ -1,13 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Scene, type Group, type Mesh } from 'three';
-import {
-  createDocumentStore,
-  createTimeCursorStore,
-  isFeatureEnabled,
-  resetFeatureFlags,
-  setFeatureFlagOverride,
-  type CameraState,
-} from '@3da/core';
+import { createDocumentStore, createTimeCursorStore, type CameraState } from '@3da/core';
 import {
   createDisplayScene,
   createDisplaySceneLoop,
@@ -81,10 +74,6 @@ function createNodeWorld(scene: Scene) {
     },
   });
 }
-
-afterEach(() => {
-  resetFeatureFlags();
-});
 
 describe('DisplayScene and mat4 helpers', () => {
   it('validates mat4 length and mutates translation/rotation matrices in place', () => {
@@ -167,29 +156,7 @@ describe('DisplayScene and mat4 helpers', () => {
     expect(ds.getBody('body-b')).toBeUndefined();
   });
 
-  it('defaults displaySceneCursor flag to true and keeps applyDisplayScene as a no-op when off', () => {
-    expect(isFeatureEnabled('displaySceneCursor')).toBe(true);
-    setFeatureFlagOverride('displaySceneCursor', false);
-    const scene = new Scene();
-    const world = createNodeWorld(scene);
-    const sA = makeSolid('body-a');
-    world.update(makeInput([sA]));
-
-    const ds = createDisplayScene();
-    ds.syncBodies([{ id: sA.handleId, meshRef: sA.mesh }]);
-    ds.setBodyTransform('body-a', writeTranslationMat4(createIdentityMat4(), 40, 0, 0));
-
-    expect(world.applyDisplayScene(ds)).toEqual({ transformsApplied: 0, visibilityChanged: 0 });
-    const solidsGroup = scene.getObjectByName('world-solids') as Group;
-    const rootA = solidsGroup.children[1] as Group;
-    expect(rootA.matrix.elements[12]).toBe(0);
-    expect(rootA.matrixAutoUpdate).toBe(true);
-    world.dispose();
-  });
-
   it('performs 0 geometry rebuilds across 100 scrub + playback transform ticks with 0 undo/autosave/React renders', () => {
-    setFeatureFlagOverride('displaySceneCursor', true);
-
     const scene = new Scene();
     const world = createNodeWorld(scene);
     const sA = makeSolid('body-a', 'a-v1');

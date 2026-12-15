@@ -1,4 +1,3 @@
-import { isFeatureEnabled } from '@3da/core';
 import type { AppRuntime } from '../runtime';
 import { loadProjectScreenFeature } from './projectScreenFeatureLoader';
 
@@ -20,7 +19,7 @@ export function registerThumbnailRoot(root: Element | null): void {
  * keeps the previous thumbnail when the canvas is empty.
  */
 export async function saveOpenProjectThumbnail(runtime: AppRuntime): Promise<boolean> {
-  if (!isFeatureEnabled('projectScreen') || viewportRoot === null) return false;
+  if (viewportRoot === null) return false;
   try {
     const feature = await loadProjectScreenFeature();
     const bytes = await feature.captureProjectThumbnail(viewportRoot);

@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Scene, type Group, type Object3D } from 'three';
-import { resetFeatureFlags, setFeatureFlagOverride, type CameraState } from '@3da/core';
+import { type CameraState } from '@3da/core';
 import { createDisplayScene, createIdentityMat4, writeTranslationMat4 } from './displayScene';
 import { createRetainedSolids } from './retainedSolids';
 import {
@@ -78,10 +78,6 @@ function countingBuilders(): { builders: WorldLayerBuilders; calls: Record<strin
 }
 
 describe('createRetainedWorldScene', () => {
-  afterEach(() => {
-    resetFeatureFlags();
-  });
-
   it('keeps one group per layer in draw order', () => {
     const scene = new Scene();
     createRetainedWorldScene(scene, countingBuilders().builders);
@@ -179,7 +175,6 @@ describe('createRetainedWorldScene', () => {
   });
 
   it('syncs and applies DisplayScene transforms in place without rebuilding solids', () => {
-    setFeatureFlagOverride('displaySceneCursor', true);
     const scene = new Scene();
     const world = createRetainedWorldScene(scene, {
       ...DEFAULT_WORLD_LAYER_BUILDERS,

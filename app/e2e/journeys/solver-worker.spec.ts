@@ -97,19 +97,6 @@ test.describe('C36 sketch solver Web Worker (solverWorker default ON)', () => {
     assertClean();
   });
 
-  test('allows explicit opt-out to main-thread via ?flag-solverWorker=0', async ({ page }) => {
-    const assertClean = attachErrorCollector(page);
-    const harness = createHarnessClient(page);
-
-    await gotoApp(page, '/?3da-test=1&flag-solverWorker=0');
-    await harness.reset({ deterministicIds: true, withActiveSketch: true });
-    await expect
-      .poll(async () => (await harness.readHarnessState()).solver)
-      .toMatchObject({ ready: true, backend: 'main-thread' });
-
-    assertClean();
-  });
-
   test('falls back to main-thread-fallback cleanly if Worker creation fails on default load', async ({
     page,
   }) => {

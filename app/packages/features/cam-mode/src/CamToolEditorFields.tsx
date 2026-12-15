@@ -281,7 +281,6 @@ function ExtendedV1Fields(props: {
 /** Cutter geometry, collet, feeds/speeds preset and basic fields for `CamToolLibraryPanel`. */
 export function CamToolEditorFields(props: {
   readonly tool: CamTool;
-  readonly v1: boolean;
   readonly materialId: string;
   readonly onMaterialChange: (id: string) => void;
   readonly onChange: (next: CamTool) => void;
@@ -289,14 +288,12 @@ export function CamToolEditorFields(props: {
   return (
     <>
       <BasicGeometryRows tool={props.tool} onChange={props.onChange} />
-      {props.v1 ? (
-        <ExtendedV1Fields
-          tool={props.tool}
-          materialId={props.materialId}
-          onMaterialChange={props.onMaterialChange}
-          onChange={props.onChange}
-        />
-      ) : null}
+      <ExtendedV1Fields
+        tool={props.tool}
+        materialId={props.materialId}
+        onMaterialChange={props.onMaterialChange}
+        onChange={props.onChange}
+      />
     </>
   );
 }

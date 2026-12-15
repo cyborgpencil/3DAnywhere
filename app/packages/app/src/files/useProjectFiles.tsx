@@ -398,7 +398,7 @@ export function useProjectFiles(
   const imageInputRef = useRef<HTMLInputElement>(null);
   const modal = useProjectModalState();
   const [listVersion, setListVersion] = useState(0);
-  const crashContainmentEnabled = isFeatureEnabled('crashContainment');
+  const crashContainmentEnabled = true;
   const errorReportCount = useCrashErrorReportCount(crashContainmentEnabled, listVersion);
   const bumpListVersion = (): void => {
     setListVersion((v) => v + 1);

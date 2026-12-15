@@ -510,16 +510,14 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(onShareDialog).toHaveBeenCalledTimes(1);
   });
 
-  it('shows Copy error report in Settings only when crashContainment is enabled', () => {
+  it('shows Copy error report in Settings when onCopyErrorReport is provided', () => {
     const onCopyErrorReport = vi.fn();
     const onClose = vi.fn();
 
-    setFeatureFlagOverride('crashContainment', false);
     const offEl = renderIntoRoot(
       <SettingsMenu
         menuTransparency={20}
         onChangeMenuTransparency={vi.fn()}
-        onCopyErrorReport={onCopyErrorReport}
         errorReportTag="2"
         onClose={onClose}
       />,
@@ -527,7 +525,6 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(findByTestId(offEl, 'settings-copy-error-report')).toBeNull();
     unmount();
 
-    setFeatureFlagOverride('crashContainment', true);
     const onEl = renderIntoRoot(
       <SettingsMenu
         menuTransparency={20}

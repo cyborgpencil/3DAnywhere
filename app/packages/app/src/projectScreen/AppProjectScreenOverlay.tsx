@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
-import { isFeatureEnabled } from '@3da/core';
 import {
   deleteProjectFromScreen,
   openStoredProject,
@@ -99,7 +98,7 @@ export function AppProjectScreenOverlay({
   readonly runtime: AppRuntime;
 }): ReactElement | null {
   const ui = useSyncExternalStore(subscribeProjectScreenUi, getProjectScreenUiState);
-  const open = isFeatureEnabled('projectScreen') && ui.open;
+  const open = ui.open;
   const [mod, setMod] = useState<ProjectScreenFeatureModule | null>(() =>
     getLoadedProjectScreenFeature(),
   );

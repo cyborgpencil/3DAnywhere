@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_FEATURE_FLAGS,
+  FEATURE_FLAG_METADATA,
   getFeatureFlagSnapshot,
   isFeatureEnabled,
   refreshFeatureFlagSnapshot,
   resetFeatureFlags,
   setFeatureFlagOverride,
+  type FeatureFlagKey,
 } from './featureFlags';
 
-describe('featureFlags frozen snapshot and overrides', () => {
+describe('featureFlags frozen snapshot, metadata, and overrides', () => {
   const storageMap = new Map<string, string>();
   const getItemSpy = vi.fn((key: string) => storageMap.get(key) ?? null);
 
@@ -37,42 +39,45 @@ describe('featureFlags frozen snapshot and overrides', () => {
     vi.unstubAllGlobals();
   });
 
-  it('freezes the startup snapshot and avoids repeated localStorage/URL parsing when memoryFlagGuards is on', () => {
-    storageMap.set('3da.flags.frameScheduler', '0');
-    setFeatureFlagOverride('memoryFlagGuards', true);
+  it('freezes the startup snapshot and avoids repeated localStorage/URL parsing', () => {
+    storageMap.set('3da.flags.parametricDagTopo', '0');
 
     const snapshot = getFeatureFlagSnapshot();
     expect(Object.isFrozen(snapshot)).toBe(true);
-    expect(isFeatureEnabled('frameScheduler')).toBe(false);
+    expect(isFeatureEnabled('parametricDagTopo')).toBe(false);
 
     const readsAfterSnapshot = getItemSpy.mock.calls.length;
     expect(readsAfterSnapshot).toBe(Object.keys(DEFAULT_FEATURE_FLAGS).length);
 
     // Mutating localStorage after boot has no effect while frozen, and causes 0 extra reads.
-    storageMap.set('3da.flags.frameScheduler', '1');
+    storageMap.set('3da.flags.parametricDagTopo', '1');
     for (let i = 0; i < 500; i += 1) {
-      expect(isFeatureEnabled('frameScheduler')).toBe(false);
+      expect(isFeatureEnabled('parametricDagTopo')).toBe(false);
     }
     expect(getItemSpy.mock.calls.length).toBe(readsAfterSnapshot);
 
     // Explicit test overrides still apply immediately.
-    setFeatureFlagOverride('frameScheduler', true);
-    expect(isFeatureEnabled('frameScheduler')).toBe(true);
+    setFeatureFlagOverride('parametricDagTopo', true);
+    expect(isFeatureEnabled('parametricDagTopo')).toBe(true);
 
     // Manual refresh reads updated storage when requested in tests.
     resetFeatureFlags();
-    setFeatureFlagOverride('memoryFlagGuards', true);
     const refreshed = refreshFeatureFlagSnapshot();
     expect(Object.isFrozen(refreshed)).toBe(true);
-    expect(isFeatureEnabled('frameScheduler')).toBe(true);
+    expect(isFeatureEnabled('parametricDagTopo')).toBe(true);
   });
 
-  it('preserves legacy live parsing when memoryFlagGuards is overridden off', () => {
-    setFeatureFlagOverride('memoryFlagGuards', false);
-    storageMap.set('3da.flags.frameScheduler', '0');
-    expect(isFeatureEnabled('frameScheduler')).toBe(false);
+  it('caps active flags at 8 or fewer and assigns valid expiry metadata to every flag', () => {
+    const keys = Object.keys(DEFAULT_FEATURE_FLAGS) as FeatureFlagKey[];
+    expect(keys.length).toBeLessThanOrEqual(8);
+    expect(Object.keys(FEATURE_FLAG_METADATA).sort()).toEqual([...keys].sort());
 
-    storageMap.set('3da.flags.frameScheduler', '1');
-    expect(isFeatureEnabled('frameScheduler')).toBe(true);
+    for (const key of keys) {
+      const meta = FEATURE_FLAG_METADATA[key];
+      expect(meta.defaultEnabled).toBe(DEFAULT_FEATURE_FLAGS[key]);
+      expect(meta.expiresOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(Number.isNaN(Date.parse(meta.expiresOn))).toBe(false);
+      expect(meta.reason.trim().length).toBeGreaterThan(0);
+    }
   });
 });

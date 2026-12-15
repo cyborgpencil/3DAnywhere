@@ -1,12 +1,6 @@
 import { MessageChannel } from 'node:worker_threads';
-import {
-  setFeatureFlagOverride,
-  resetFeatureFlags,
-  type SketchConstraint,
-  type SketchDimension,
-  type SketchEntity,
-} from '@3da/core';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { type SketchConstraint, type SketchDimension, type SketchEntity } from '@3da/core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFakeSolver } from './fakeSolver';
 import { initPlanegcsSolver } from './planegcsSolver';
 import { createAsyncSketchSolver } from './asyncSolverAdapter';
@@ -146,10 +140,6 @@ describe('C36 sketch solver worker & main-thread parity', () => {
 
   beforeAll(async () => {
     syncSolver = await initPlanegcsSolver({ useDefaultLocateFile: true });
-  });
-
-  afterEach(() => {
-    resetFeatureFlags();
   });
 
   afterAll(() => {
@@ -295,11 +285,11 @@ describe('C36 sketch solver worker & main-thread parity', () => {
     expect((await defaultAdapter.solveAsync(makeSampleSketch())).ok).toBe(true);
     defaultAdapter.dispose();
 
-    // Explicit flag OFF -> main-thread adapter, never calls workerFactory
-    setFeatureFlagOverride('solverWorker', false);
+    // Explicit useWorker: false -> main-thread adapter, never calls workerFactory
     let offCalls = 0;
     const offAdapter = createAsyncSketchSolver({
       syncSolver: fakeFallback,
+      useWorker: false,
       workerFactory: () => {
         offCalls += 1;
         return createChannelWorker();
@@ -310,7 +300,6 @@ describe('C36 sketch solver worker & main-thread parity', () => {
     expect(offCalls).toBe(0);
     expect((await offAdapter.solveAsync(makeSampleSketch())).ok).toBe(true);
     offAdapter.dispose();
-    resetFeatureFlags();
 
     // Flag ON + worker init-error -> main-thread-fallback
     const fallbackAdapter = createAsyncSketchSolver({

@@ -1,12 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import {
-  isFeatureEnabled,
-  resetFeatureFlags,
-  setFeatureFlagOverride,
-  type CameraState,
-} from '@3da/core';
+import { type CameraState } from '@3da/core';
 import { pickSolidElement, pickSolidStack } from './solidElementPick';
 import {
   isSolidPickBvhReady,
@@ -156,15 +151,12 @@ function createControllableMockWorker() {
 }
 
 afterEach(() => {
-  resetFeatureFlags();
   setBvhWorkerFactoryForTest(null);
   resetBvhWorkerStats();
 });
 
 describe('P1-C bvhWorker', () => {
-  it('defaults bvhWorker to true and builds BVH synchronously only when disabled', () => {
-    expect(isFeatureEnabled('bvhWorker')).toBe(true);
-    setFeatureFlagOverride('bvhWorker', false);
+  it('builds BVH synchronously when Web Workers are unavailable', () => {
     const solid = makeCubeSolid();
     expect(getBvhWorkerStats(false).mode).toBe('main-thread');
     const idx = tryGetSolidPickIndex(solid.mesh);
@@ -173,7 +165,6 @@ describe('P1-C bvhWorker', () => {
   });
 
   it('falls back to bounding-box picks while pending (< 16ms) and matches exact face/body picks after worker finishes', async () => {
-    setFeatureFlagOverride('bvhWorker', true);
     const mock = createControllableMockWorker();
     const factorySpy = vi.fn(() => mock.worker);
     setBvhWorkerFactoryForTest(factorySpy);
@@ -233,7 +224,6 @@ describe('P1-C bvhWorker', () => {
   });
 
   it('completes first pick via bbox fallback in under 16ms on a large mesh while worker is pending', () => {
-    setFeatureFlagOverride('bvhWorker', true);
     const mock = createControllableMockWorker();
     setBvhWorkerFactoryForTest(() => mock.worker);
 
@@ -266,7 +256,6 @@ describe('P1-C bvhWorker', () => {
   });
 
   it('falls back gracefully to main-thread sync build when worker errors', async () => {
-    setFeatureFlagOverride('bvhWorker', true);
     const mock = createControllableMockWorker();
     setBvhWorkerFactoryForTest(() => mock.worker);
 

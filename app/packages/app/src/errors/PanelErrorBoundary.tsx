@@ -6,7 +6,6 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { isFeatureEnabled } from '@3da/core';
 import { scrubCrashText } from '@3da/io';
 import { PanelErrorCard, type PanelErrorPlacement } from '@3da/ui';
 import {
@@ -141,12 +140,9 @@ class PanelErrorBoundaryInner extends Component<PanelErrorBoundaryProps, Boundar
 }
 
 /**
- * Isolates rendering errors per panel group or mode workspace behind `crashContainment`,
- * recording scrubbed entries in the local IndexedDB crash log and flushing autosave on reload.
+ * Isolates rendering errors per panel group or mode workspace, recording scrubbed
+ * entries in the local IndexedDB crash log and flushing autosave on reload.
  */
 export function PanelErrorBoundary(props: PanelErrorBoundaryProps): ReactElement {
-  if (!isFeatureEnabled('crashContainment')) {
-    return <>{props.children}</>;
-  }
   return <PanelErrorBoundaryInner {...props} />;
 }

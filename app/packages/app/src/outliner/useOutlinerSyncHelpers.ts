@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { isContainerNode, isFeatureEnabled, type NodeId, type ProjectDocument } from '@3da/core';
+import { isContainerNode, type NodeId, type ProjectDocument } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { OutlinerFilter, OutlinerSelectModifiers } from '@3da/ui';
 import {
@@ -254,7 +254,7 @@ export function syncViewportForExpandedRows(args: {
     kind: 'body',
     handleId: s.handleId,
   }));
-  if (isFeatureEnabled('partSketchInputs') && doc.activeSketchId === null) {
+  if (doc.activeSketchId === null) {
     for (const sid of nextExpanded.visibleSketchIds) refs.push(sketchSelectionRef(sid));
   }
   const prevRefs = extra?.selectedSolids ?? [];

@@ -1,11 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import {
-  isFeatureEnabled,
-  resetFeatureFlags,
-  setFeatureFlagOverride,
-  type CamStockBox,
-  type CamTool,
-} from '@3da/core';
+import { describe, expect, it } from 'vitest';
+import { type CamStockBox, type CamTool } from '@3da/core';
 import { DEFAULT_CAM_SETUP } from './camDefaults';
 import {
   extractFlowlineOptions,
@@ -92,18 +86,6 @@ function makeCurvedSurfaceMesh() {
 }
 
 describe('camFlowline', () => {
-  afterEach(() => {
-    resetFeatureFlags();
-  });
-
-  it('defaults camFlowline to ON and honors explicit false and test overrides', () => {
-    expect(isFeatureEnabled('camFlowline')).toBe(true);
-    setFeatureFlagOverride('camFlowline', false);
-    expect(isFeatureEnabled('camFlowline')).toBe(false);
-    setFeatureFlagOverride('camFlowline', true);
-    expect(isFeatureEnabled('camFlowline')).toBe(true);
-  });
-
   it('defaults Flowline guide selects to opposite boundaries and flags duplicate guide IDs', () => {
     const guides = extractFlowlineOptions([
       {

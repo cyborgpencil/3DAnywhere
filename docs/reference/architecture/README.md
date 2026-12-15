@@ -1,7 +1,7 @@
 # 3D Anywhere architecture review and fix plan (2026-12-14)
 
 Reviewed commit: `c56692f` on main (2026-12-14, "harden C36 solver worker and enable solverWorker by default").
-Status update: `P1-A` (`frameScheduler`), `P1-B` (`adaptiveDpr`), `P1-C` (`bvhWorker`), `P1-D` (`crashContainment`), `P1-E` (start-up bundle trim, **`457,819 B`** initial-load gzip JS + `bundle-report.ts` CI treemap), `P1-F` (`memoryFlagGuards`), `P2-A` (`kernelSupervisor`), `P2-B` (GPU context loss handling, repeat-loss `1x`/AA-off fallback, hidden-view WebGL release), `P2-D` (deterministic desktop + inner-screen viewport visual snapshot tests, report-only CI), and `P2-G` (3D canvas `role="img"` + live `aria-label`, visually-hidden `aria-live` announcer, Outliner `role="tree"` keyboard path) are built (2026-12-15).
+Status update: `P1-A` (`frameScheduler`), `P1-B` (`adaptiveDpr`), `P1-C` (`bvhWorker`), `P1-D` (`crashContainment`), `P1-E` (start-up bundle trim, **`457,819 B`** initial-load gzip JS + `bundle-report.ts` CI treemap), `P1-F` (`memoryFlagGuards`), `P2-A` (`kernelSupervisor`), `P2-B` (GPU context loss handling, repeat-loss `1x`/AA-off fallback, hidden-view WebGL release), `P2-C` (worker geometry prep), `P2-D` (deterministic desktop + inner-screen viewport visual snapshot tests, report-only CI), `P2-E` (flag retirement: `38 -> 8` flags, dead branches removed, expiry dates in `FEATURE_FLAG_METADATA`), and `P2-G` (3D canvas `role="img"` + live `aria-label`, visually-hidden `aria-live` announcer, Outliner `role="tree"` keyboard path) are built (2026-12-15).
 Method: read-only shallow clone, code reading with grep and file reads, local production build (`vite build`, 11 s including `npm ci`), budget script, source-map breakdown of the entry chunk, and the recorded perf numbers in [`docs/reference/perf/README.md`](../perf/README.md).
 
 ## 1. Executive summary
@@ -129,7 +129,7 @@ Source links:
 ### F6. Feature-flag debt and per-call flag parsing — MEDIUM (maintainability, small hot-path cost)
 
 - **Evidence:** `core/src/featureFlags.ts` lines 2-61: 28 flags, 25 default on; 79 `isFeatureEnabled` call sites; lines 90-98 parse `URLSearchParams` and read `localStorage` on every call (used inside render effects, e.g. `WorldViewCanvas.tsx` line 163).
-- **Fix:** phase 1 read flags once at start into a frozen snapshot; phase 2 retire flags that have been on for 2+ weeks and delete dead branches.
+- **Fix:** **Built 2026-12-15 (`P1-F` + `P2-E`):** flags read once at startup into a frozen snapshot (`getFeatureFlagSnapshot()`); 30 settled flags retired (`38 -> 8`), dead `false` branches removed across callers, and every active flag carries `expiresOn` ISO expiry metadata in `FEATURE_FLAG_METADATA`.
 
 ### F7. packages/app is becoming the "god package" — MEDIUM (maintainability) — REWRITE SCOPE
 
@@ -182,7 +182,7 @@ Source links:
 | P2-B GPU loss handling        | `webglcontextlost` notice with retry, lower quality fallback, release context when view hidden | render, app shell    | **Yes**                                   | forced context loss recovers                                                                                                          |
 | P2-C Geometry prep in workers | normals, B-rep edges, seam split in kernel output, transferred                                 | kernel, render       | No                                        | rebuild CPU <=100 ms at 100k                                                                                                          |
 | P2-D Viewport visual tests    | fixture snapshots desktop + inner screen, report-only                                          | e2e, CI              | No                                        | **Built 2026-12-14:** 6 deterministic `antialias=0`/1x-DPR snapshots, `diffPx=0` across 3 consecutive runs                            |
-| P2-E Flag retirement          | remove flags on >=2 weeks, delete dead branches, add expiry dates                              | core flags + callers | No                                        | flag count <=8                                                                                                                        |
+| P2-E Flag retirement          | remove flags on >=2 weeks, delete dead branches, add expiry dates                              | core flags + callers | No                                        | **Built 2026-12-15:** `38 -> 8` flags (`<= 8`), dead branches removed, expiry dates in `FEATURE_FLAG_METADATA`                        |
 | P2-F Engine and storage       | lean vs stock OCCT parity, ship one; 80 % storage warning                                      | kernel, vite, io, ui | **Yes** (warning)                         | precache down by the unused build; warning shows at 80 %                                                                              |
 | P2-G Canvas accessibility     | canvas role/label, aria-live results, Outliner keyboard path                                   | render, ui           | No                                        | **Built 2026-12-15:** `<canvas role="img">` live `aria-label`, `.sr-only` `aria-live` announcer, Outliner `role="tree"` keyboard path |
 

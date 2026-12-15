@@ -10,7 +10,6 @@ import {
 import {
   addMotionJointCommand,
   evaluateJointValues,
-  isFeatureEnabled,
   removeMotionJointCommand,
   removeMotionKeyCommand,
   setMotionDurationCommand,
@@ -209,7 +208,6 @@ function useMotionModeLifecycle(
   }, [setActive, setActiveTool, setDraft, setOverrides, timeCursor]);
 
   const enter = useCallback(async () => {
-    if (!isFeatureEnabled('motionMode')) return;
     autoOpenJoint.current = (runtime.store.getDocument().motion?.joints.length ?? 0) === 0;
     setActive(true);
     await ensureLoaded();
@@ -462,7 +460,7 @@ export function useMotionModeSession(deps: MotionModeSessionDeps) {
     stopBoxPreview: boxPreview.stopBoxPreview,
     renderChrome,
     renderPreviewChrome: boxPreview.renderPreviewChrome,
-    motionDisplay: isFeatureEnabled('motionMode') ? display : undefined,
+    motionDisplay: display,
   };
 }
 

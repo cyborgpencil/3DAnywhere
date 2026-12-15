@@ -1,6 +1,5 @@
 import {
   getMeshBodies,
-  isFeatureEnabled,
   type NodeId,
   type ProjectDocument,
   type Vec2Mm,
@@ -79,8 +78,7 @@ export function toWorldSolids(
   options?: { readonly includeHidden?: boolean | undefined },
 ): WorldSolidMesh[] {
   const includeHidden = options?.includeHidden === true;
-  const matEnabled = isFeatureEnabled('materialsMode');
-  const styles = matEnabled ? doc.bodyStyles : undefined;
+  const styles = doc.bodyStyles;
   const fromFeatures = views.flatMap((view) => {
     const resolvedBodyId = view.featureId ? resolveBodyNodeForFeature(doc, view.featureId) : null;
     if (!includeHidden) {
@@ -145,7 +143,6 @@ export function resolveSelectedPartSketchId(args: {
   readonly pickedSketchIds?: ReadonlySet<string> | undefined;
   readonly outlinerNodeId?: NodeId | null | undefined;
 }): NodeId | null {
-  if (!isFeatureEnabled('partSketchInputs')) return null;
   const { doc, selectedSolids, pickedSketchIds, outlinerNodeId } = args;
   for (let i = selectedSolids.length - 1; i >= 0; i -= 1) {
     const ref = selectedSolids[i];

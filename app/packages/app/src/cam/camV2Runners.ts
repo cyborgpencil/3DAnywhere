@@ -1,9 +1,4 @@
-import {
-  addCamOperationCommand,
-  isFeatureEnabled,
-  updateCamOperationCommand,
-  type CamStockSetup,
-} from '@3da/core';
+import { addCamOperationCommand, updateCamOperationCommand, type CamStockSetup } from '@3da/core';
 import { isComputeJobCancelledError, type ComputeWorkerLike } from '@3da/compute';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
@@ -19,7 +14,6 @@ import type { CamFeatureModule } from './camLoader';
 
 /** Checks if `camRoughingJob` should run via the `CAM-3D-A` BVH Relief / Z-level Island engine. */
 export function shouldUseCam3dReliefEngine(draft: RoughingDraft): boolean {
-  if (!isFeatureEnabled('camV2')) return false;
   if (draft.kind === '3d-relief') return true;
   return draft.kind === 'pocket-roughing' && (draft.roughingStrategy ?? 'z-level') === 'z-level';
 }
@@ -127,11 +121,7 @@ export async function runCam3dReliefOrZLevelJob(args: {
 export function canAttemptCamSimGpuWorker(
   scope: { readonly Worker?: unknown; readonly OffscreenCanvas?: unknown } = globalThis,
 ): boolean {
-  return (
-    isFeatureEnabled('camSimWorker') &&
-    typeof scope.Worker !== 'undefined' &&
-    typeof scope.OffscreenCanvas === 'function'
-  );
+  return typeof scope.Worker !== 'undefined' && typeof scope.OffscreenCanvas === 'function';
 }
 
 async function runCustomCamWorkerJob<TOut>(
@@ -202,7 +192,5 @@ export async function runStockSimJob(args: {
     `sim:${keySuffix}`,
     jobInput,
   );
-  return isFeatureEnabled('camSimWorker')
-    ? { ...cpuRes, simBackend: 'main-thread-fallback' }
-    : cpuRes;
+  return { ...cpuRes, simBackend: 'main-thread-fallback' };
 }

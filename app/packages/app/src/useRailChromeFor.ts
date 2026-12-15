@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { isFeatureEnabled, type NodeId } from '@3da/core';
+import { type NodeId } from '@3da/core';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import type {
   CamOverlaySpec,
@@ -245,7 +245,7 @@ export function outlinerWorkspaceCallbacks(
     },
     onSelectNodeOverride: (id: NodeId) => modelUi.hole.pickOutlinerReference(id),
     onSketchPick: (sketchId: NodeId) => {
-      if (!isFeatureEnabled('partSketchInputs') || rt.doc.activeSketchId !== null) return false;
+      if (rt.doc.activeSketchId !== null) return false;
       modelUi.setSelectedSolids(() => [sketchSelectionRef(sketchId)]);
       runtime.pickState.pickSketch(sketchId, 'replace');
       return true;

@@ -1,12 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import {
-  DEFAULT_FEATURE_FLAGS,
-  isFeatureEnabled,
-  resetFeatureFlags,
-  setFeatureFlagOverride,
-  type CamStockBox,
-  type CamTool,
-} from '@3da/core';
+import { describe, expect, it } from 'vitest';
+import { type CamStockBox, type CamTool } from '@3da/core';
 import {
   CAM_SIMULATE_GPU_JOB_KIND,
   DEFAULT_CAM_TOOLS,
@@ -259,18 +252,8 @@ const SMALL_STOCK: CamStockBox = {
   wcsOriginMm: { x: 0, y: 0, z: 10 },
 };
 
-describe('C37 GPU heightfield simulation parity and feature flag', () => {
-  afterEach(() => {
-    resetFeatureFlags();
-  });
-
-  it('defaults camSimWorker to ON and allows explicit false and test overrides', () => {
-    expect(DEFAULT_FEATURE_FLAGS.camSimWorker).toBe(true);
-    expect(isFeatureEnabled('camSimWorker')).toBe(true);
-    setFeatureFlagOverride('camSimWorker', false);
-    expect(isFeatureEnabled('camSimWorker')).toBe(false);
-    setFeatureFlagOverride('camSimWorker', true);
-    expect(isFeatureEnabled('camSimWorker')).toBe(true);
+describe('C37 GPU heightfield simulation parity and job kind', () => {
+  it('exposes the CAM GPU simulation job kind constant', () => {
     expect(CAM_SIMULATE_GPU_JOB_KIND).toBe('cam:simulate-gpu');
   });
 

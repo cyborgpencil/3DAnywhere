@@ -4,7 +4,6 @@ import {
   createDocument,
   findBasePlaneId,
   getSketchNode,
-  isFeatureEnabled,
   deleteSketchConstraintCommand,
   removeSketchDimensionCommand,
   removeSketchEntityCommand,
@@ -55,11 +54,10 @@ export function createNavigationPrefsController(
   const listeners = new Set<() => void>();
   return {
     get: () => prefs,
-    getZoomToCursor: () => (isFeatureEnabled('navigationPresets') ? prefs.zoomToCursor : true),
+    getZoomToCursor: () => prefs.zoomToCursor,
     set: (next: WorkspaceNavigation): void => {
       prefs = next;
-      const eff = isFeatureEnabled('navigationPresets') ? next : DEFAULT_WORKSPACE_NAVIGATION;
-      const cfg = resolveNavigationConfig(eff);
+      const cfg = resolveNavigationConfig(next);
       normalizer.setConfig({ profiles: cfg.profiles, keymap: [...baseKeymap, ...cfg.extraKeymap] });
       for (const listener of [...listeners]) listener();
     },

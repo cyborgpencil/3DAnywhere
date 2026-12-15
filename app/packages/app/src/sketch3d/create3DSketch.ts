@@ -1,10 +1,4 @@
-import {
-  createSketchCommand,
-  is3DSketch,
-  isFeatureEnabled,
-  type CameraState,
-  type NodeId,
-} from '@3da/core';
+import { createSketchCommand, is3DSketch, type CameraState, type NodeId } from '@3da/core';
 import { defaultIsoCamera, isExactXyTopOrtho } from '../../../features/view-cube/src/index';
 import { jumpCameraTo } from '../cameraAnimation';
 import type { AppRuntime } from '../runtime';
@@ -27,7 +21,6 @@ export function create3DSketch(
     readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
   },
 ): NodeId | null {
-  if (!isFeatureEnabled('sketch3d')) return null;
   void loadSketch3D().catch(() => undefined);
   void loadWorldView().catch(() => undefined);
   runtime.toolManager.deactivate({ force: 'discard' });

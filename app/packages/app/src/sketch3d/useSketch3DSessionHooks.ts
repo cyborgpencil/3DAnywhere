@@ -11,7 +11,6 @@ import {
 } from 'react';
 import {
   is3DSketch,
-  isFeatureEnabled,
   type CameraState,
   type NodeId,
   type ProjectDocument,
@@ -276,9 +275,7 @@ export function useSketch3DCoreState(deps: {
     ? deps.doc.nodes[deps.doc.activeSketchId]
     : undefined;
   const activeSketch =
-    isFeatureEnabled('sketch3d') && deps.uiMode === 'sketch' && is3DSketch(activeSketchRaw)
-      ? activeSketchRaw
-      : null;
+    deps.uiMode === 'sketch' && is3DSketch(activeSketchRaw) ? activeSketchRaw : null;
   const active = activeSketch !== null;
   const [mod, setMod] = useState<Sketch3DFeatureModule | null>(() => getLoadedSketch3D());
   const [draft, setDraft] = useState<Sketch3DToolDraft>(initialDraft3D);

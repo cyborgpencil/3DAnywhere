@@ -1,5 +1,5 @@
 import { useRef, type ReactElement } from 'react';
-import { isFeatureEnabled, type CamTool } from '@3da/core';
+import { type CamTool } from '@3da/core';
 import { DialogSegmentedRow, handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import type { CamToolpathResult, FinishingToolpathInput } from './dropCutter';
 import type { FlowlineFaceOption, FlowlineGuideOption } from './camFlowlineGeometry';
@@ -16,17 +16,13 @@ const FLOWLINE_OPTION = {
   testId: 'cam-finish-flowline',
 } as const;
 
-const FINISHING_MODES_BASE = [
-  { value: 'parallel-finishing', label: 'Parallel', testId: 'cam-finish-parallel' },
-  { value: 'waterline-finishing', label: 'Waterline', testId: 'cam-finish-waterline' },
-] as const;
-
-const FINISHING_MODES_V3 = [
+const FINISHING_MODES = [
   { value: 'parallel-finishing', label: 'Parallel', testId: 'cam-finish-parallel' },
   { value: 'waterline-finishing', label: 'Waterline', testId: 'cam-finish-waterline' },
   { value: 'scallop-finishing', label: 'Scallop', testId: 'cam-finish-scallop' },
   { value: 'pencil-finishing', label: 'Pencil', testId: 'cam-finish-pencil' },
   { value: 'steep-shallow-finishing', label: 'Steep/Shallow', testId: 'cam-finish-steep-shallow' },
+  FLOWLINE_OPTION,
 ] as const;
 
 export type FinishingDraft = {
@@ -75,8 +71,7 @@ function FinishingNumRow(props: {
 function FinishingV3Fields(props: {
   readonly draft: FinishingDraft;
   readonly onChange: (patch: Partial<FinishingDraft>) => void;
-}): ReactElement | null {
-  if (!isFeatureEnabled('camV3')) return null;
+}): ReactElement {
   const k = props.draft.kind;
   return (
     <>
@@ -148,10 +143,7 @@ function FinishingFields(props: {
   readonly onFlowlinePickTarget?: ((target: FlowlinePickTarget) => void) | undefined;
   readonly onChange: (patch: Partial<FinishingDraft>) => void;
 }): ReactElement {
-  const v3 = isFeatureEnabled('camV3');
-  const flowlineEnabled = isFeatureEnabled('camFlowline');
-  const baseModes = v3 ? FINISHING_MODES_V3 : FINISHING_MODES_BASE;
-  const modes = flowlineEnabled ? [...baseModes, FLOWLINE_OPTION] : baseModes;
+  const modes = FINISHING_MODES;
   const k = props.draft.kind;
   return (
     <>
@@ -194,7 +186,7 @@ function FinishingFields(props: {
         />
       )}
       <FinishingV3Fields draft={props.draft} onChange={props.onChange} />
-      {k === 'flowline-finishing' && flowlineEnabled ? (
+      {k === 'flowline-finishing' ? (
         <CamFlowlineFields
           draft={props.draft}
           faces={props.flowlineFaces}

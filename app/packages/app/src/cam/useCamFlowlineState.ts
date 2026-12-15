@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { isFeatureEnabled } from '@3da/core';
 import type { CamGuideCurveVisual, ModelSelectionRef } from '@3da/render';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { FinishingDraft, FlowlineGuideOption, FlowlinePickTarget } from './camFeature';
@@ -49,7 +48,6 @@ function buildFlowlineGuideCurves(args: {
   if (
     !active ||
     !feature ||
-    !isFeatureEnabled('camFlowline') ||
     finishingDraft?.kind !== 'flowline-finishing' ||
     (panel !== 'finishing' && !hasResultSegments)
   ) {
@@ -85,7 +83,7 @@ export function useCamFlowlineState(args: {
   }, [active, finishingDraft?.kind, panel]);
   const flowOpts = useMemo(
     () =>
-      active && feature && isFeatureEnabled('camFlowline')
+      active && feature
         ? feature.extractFlowlineOptions(meshes.map((m) => m.mesh))
         : { faces: [], guides: [] },
     [active, feature, meshes],

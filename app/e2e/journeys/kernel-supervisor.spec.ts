@@ -152,30 +152,4 @@ test.describe('P2-A Kernel Supervisor', () => {
     expect((await harness.readKernelSupervisorState())?.generation).toBe(stableGen);
     expect(consoleErrors).toEqual([]);
   });
-
-  test('allows explicit opt-out via ?flag-kernelSupervisor=0 on desktop', async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop opt-out check.');
-    const harness = createHarnessClient(page);
-    await gotoApp(page, entryUrlWith('flag-kernelSupervisor=0'));
-    await harness.reset({ deterministicIds: true, withActiveSketch: true });
-
-    await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-part').click();
-    await expect(page.getByTestId('app-shell')).toHaveAttribute('data-kernel-status', 'ready', {
-      timeout: KERNEL_WAIT_MS,
-    });
-
-    const before = await harness.readKernelSupervisorState();
-    expect(before?.enabled).toBe(false);
-    expect(before?.generation).toBe(1);
-
-    await harness.simulateKernelCrash('crash');
-    await page.waitForTimeout(300);
-    const after = await harness.readKernelSupervisorState();
-    expect(after?.generation).toBe(1);
-    expect(after?.restartCount).toBe(0);
-    await expect(page.getByTestId('kernel-restart-notice')).toHaveCount(0);
-  });
 });

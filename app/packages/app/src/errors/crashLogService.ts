@@ -1,4 +1,3 @@
-import { isFeatureEnabled } from '@3da/core';
 import {
   getAppCrashLog,
   getAppDiagnosticsLogger,
@@ -67,9 +66,6 @@ export async function recordCrashEvent(args: {
   readonly message: string;
   readonly stack?: string | undefined;
 }): Promise<CrashLogEntry | null> {
-  if (!isFeatureEnabled('crashContainment')) {
-    return null;
-  }
   const scrubbedMessage = scrubCrashText(args.message) || 'Unexpected error';
   getAppDiagnosticsLogger().log('error', args.boundary || args.source, scrubbedMessage);
   return getAppCrashLog().record({

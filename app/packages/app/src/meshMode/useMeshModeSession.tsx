@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import {
-  getMeshBodies,
-  isFeatureEnabled,
-  type BodyNode,
-  type NodeId,
-  type ProjectDocument,
-} from '@3da/core';
+import { getMeshBodies, type BodyNode, type NodeId, type ProjectDocument } from '@3da/core';
 import { isComputeJobCancelledError, type JobHandle } from '@3da/compute';
 import type { ModelSelectionRef, ToolPreviewSpec } from '@3da/render';
 import type { ModelSelectMode, SelectionBarMode } from '@3da/ui';
@@ -281,7 +275,6 @@ function useMeshModeLifecycle(
     s.setActive(false);
   }, [boolRunner, s]);
   const enter = useCallback(async () => {
-    if (!isFeatureEnabled('meshMode')) return;
     s.setActive(true);
     if (modelUi.selectMode === 'body') modelUi.onSelectMode('face');
     const mod = await loadMeshModeFeature();

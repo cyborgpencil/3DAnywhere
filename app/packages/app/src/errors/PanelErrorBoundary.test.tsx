@@ -2,7 +2,6 @@
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resetFeatureFlags, setFeatureFlagOverride } from '@3da/core';
 import { getAppCrashLog } from '@3da/io';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import {
@@ -47,7 +46,6 @@ describe('PanelErrorBoundary and crashLogService', () => {
   afterEach(async () => {
     clearAllForcedPanelCrashes();
     resetCrashDiagnosticsStateForTest();
-    resetFeatureFlags();
     await getAppCrashLog().clear();
     if (root) {
       act(() => {
@@ -70,7 +68,6 @@ describe('PanelErrorBoundary and crashLogService', () => {
   }
 
   it('contains a panel crash, keeps sibling controls working, flushes autosave before reload, and logs scrubbed report', async () => {
-    setFeatureFlagOverride('crashContainment', true);
     const consoleErr = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const onFlushAutosave = vi.fn(() => Promise.resolve());
     const onResetPanel = vi.fn();
@@ -145,8 +142,7 @@ describe('PanelErrorBoundary and crashLogService', () => {
     }
   });
 
-  it('captures window error and unhandledrejection events when enabled', async () => {
-    setFeatureFlagOverride('crashContainment', true);
+  it('captures window error and unhandledrejection events', async () => {
     const detach = attachGlobalCrashListeners();
     try {
       window.dispatchEvent(

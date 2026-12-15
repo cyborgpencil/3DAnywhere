@@ -1,10 +1,4 @@
-import {
-  isFeatureEnabled,
-  type CameraState,
-  type DisplayUnit,
-  type Feature,
-  type NodeId,
-} from '@3da/core';
+import { type CameraState, type DisplayUnit, type Feature, type NodeId } from '@3da/core';
 import type { FeatureRebuildReport } from '@3da/kernel';
 import { hoverChipFor, resolveTopmost, type GhostPickBinding } from './ghostPick';
 import { sketchSelectionRef } from './partSketchInput';
@@ -249,11 +243,7 @@ function handleTapPick(
     const pick = props.pick;
     if (pick && resolved.ghostSketchId !== null) {
       pick.store.pickSketch(resolved.ghostSketchId, mode);
-      if (isFeatureEnabled('partSketchInputs')) {
-        props.onSelectHits([sketchSelectionRef(resolved.ghostSketchId)], mode);
-      } else if (mode === 'replace') {
-        props.onSelectHits([], 'replace');
-      }
+      props.onSelectHits([sketchSelectionRef(resolved.ghostSketchId)], mode);
       return;
     }
     if (pick && mode === 'replace') pick.store.clearPicked();

@@ -1,4 +1,3 @@
-import { isFeatureEnabled } from '@3da/core';
 import {
   createFakeKernel,
   type Kernel,
@@ -105,7 +104,7 @@ function loadOcctClient(state: LazyOcctState, notify: () => void): Promise<OcctA
     (mod) => {
       if (state.disposed) throw new Error('Model kernel already disposed');
       const created = mod.createOcctAppKernel({
-        supervisorEnabled: isFeatureEnabled('kernelSupervisor'),
+        supervisorEnabled: true,
         ...(state.thresholdOverride !== null
           ? { heapRecycleThresholdBytes: state.thresholdOverride }
           : {}),
@@ -140,7 +139,7 @@ function createLazyOcctHandle(
     errorMessage: null,
     lastRestart: null,
     thresholdOverride: null,
-    defaultSnapshot: emptySupervisorSnapshot(isFeatureEnabled('kernelSupervisor')),
+    defaultSnapshot: emptySupervisorSnapshot(true),
     initPromise: null,
     occt: null,
     occtPromise: null,

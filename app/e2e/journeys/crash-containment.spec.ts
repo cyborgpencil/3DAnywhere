@@ -186,18 +186,4 @@ test.describe('P1-D Crash Containment & Local Crash Log', () => {
 
     assertClean();
   });
-
-  test('allows explicit opt-out via ?flag-crashContainment=0', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop opt-out parity check.');
-    const assertClean = attachExpectedCrashErrorCollector(page);
-    const harness = createHarnessClient(page);
-
-    await gotoApp(page, entryUrlWith('flag-crashContainment=0'));
-    await harness.reset({ deterministicIds: true, withActiveSketch: true });
-    await page.getByTestId('rail-settings').click();
-    await expect(page.getByTestId('settings-menu')).toBeVisible();
-    await expect(page.getByTestId('settings-copy-error-report')).toHaveCount(0);
-
-    assertClean();
-  });
 });

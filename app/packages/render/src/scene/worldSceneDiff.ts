@@ -1,4 +1,4 @@
-import { isFeatureEnabled, type CameraState, type Vec3 } from '@3da/core';
+import { type CameraState, type Vec3 } from '@3da/core';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
 import type { DisplayScene } from './displayScene';
@@ -326,7 +326,6 @@ export function planWorldSceneUpdate(
   next: WorldSceneInput,
 ): WorldScenePlan {
   const displaySceneDirty =
-    isFeatureEnabled('displaySceneCursor') &&
     Boolean(next.displayScene) &&
     (prev === null ||
       prev.displayScene !== next.displayScene ||

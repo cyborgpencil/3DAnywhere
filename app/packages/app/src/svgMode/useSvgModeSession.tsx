@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { getSketchNode, isFeatureEnabled, type NodeId, type ProjectDocument } from '@3da/core';
+import { getSketchNode, type NodeId, type ProjectDocument } from '@3da/core';
 import type { LeftRailPartAction, OpenMenuKind, SketchLayersSectionProps } from '@3da/ui';
 import { resetRegisteredMode } from '../errors/crashLogService';
 import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
@@ -168,7 +168,6 @@ export function useSvgModeSession(deps: SvgModeSessionDeps) {
 
   const enter = useCallback(
     async (afterEnter?: () => void) => {
-      if (!isFeatureEnabled('svgMode')) return;
       findOrCreateSketchForSvgMode(runtime);
       modelUi.setAppMode('sketch');
       setActive(true);

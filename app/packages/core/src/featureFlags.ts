@@ -1,93 +1,73 @@
-/** Feature flags gating incremental rollouts cleanly. */
+/** Active rollout feature flags (retired flags have been promoted directly into code). */
 export type FeatureFlagKey =
-  | 'partSketchInputs'
-  | 'navigationPresets'
-  | 'materialsMode'
-  | 'bridgeTool'
-  | 'bridgeSupport'
-  | 'retainedIndexedRenderer'
-  | 'displaySceneCursor'
-  | 'camV1'
-  | 'camV2'
-  | 'camV3'
-  | 'cam4Axis'
-  | 'camLaser'
-  | 'camV4Connect'
   | 'camDirectSend'
-  | 'camSimWorker'
-  | 'camFlowline'
-  | 'svgMode'
-  | 'scanMode'
-  | 'meshMode'
-  | 'motionMode'
-  | 'projectScreen'
   | 'storageDiagnosticsPanel'
-  | 'paramAddon'
   | 'enclosureAdvancedOutputs'
   | 'nonUniformBrepScale'
-  | 'sketch3d'
-  | 'camThreadMill'
-  | 'solverWorker'
-  | 'frameScheduler'
-  | 'adaptiveDpr'
-  | 'bvhWorker'
   | 'preservePrintAssembly'
   | 'printabilityCheck'
   | 'textEmboss'
-  | 'memoryFlagGuards'
-  | 'crashContainment'
-  | 'kernelSupervisor'
   | 'parametricDagTopo';
 
+export type FeatureFlagMeta = {
+  readonly defaultEnabled: boolean;
+  /** ISO date (`YYYY-MM-DD`) by which this flag must either graduate to permanent or be deleted. */
+  readonly expiresOn: string;
+  readonly reason: string;
+};
+
+export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagMeta>> = {
+  camDirectSend: {
+    defaultEnabled: false,
+    expiresOn: '2027-03-31',
+    reason: 'Gated until hardware-verified USB/Wi-Fi send against real CNC/laser machines.',
+  },
+  storageDiagnosticsPanel: {
+    defaultEnabled: false,
+    expiresOn: '2027-01-31',
+    reason: 'Internal storage inspection drawer pending storage warning integration.',
+  },
+  enclosureAdvancedOutputs: {
+    defaultEnabled: false,
+    expiresOn: '2027-02-28',
+    reason: 'Advanced parametric enclosure DXF/BOM/CAM exports gated during Phase 1 rollout.',
+  },
+  nonUniformBrepScale: {
+    defaultEnabled: false,
+    expiresOn: '2027-02-28',
+    reason: 'Non-uniform B-Rep scale gated pending solid kernel edge/fillet verification.',
+  },
+  preservePrintAssembly: {
+    defaultEnabled: false,
+    expiresOn: '2027-01-31',
+    reason: 'Explicit "Preserve assembly layout" PIP export toggle in Files/Settings menus.',
+  },
+  printabilityCheck: {
+    defaultEnabled: false,
+    expiresOn: '2027-01-31',
+    reason: 'Pre-export 3D Printability Check overlay in Files/Settings export menus and viewport.',
+  },
+  textEmboss: {
+    defaultEnabled: false,
+    expiresOn: '2027-01-31',
+    reason: '3D Text / Emboss & Deboss tool in Sketch Shapes & Part More.',
+  },
+  parametricDagTopo: {
+    defaultEnabled: true,
+    expiresOn: '2027-01-15',
+    reason: 'Recently rolled out parametric feature DAG ordering and stable topological naming.',
+  },
+};
+
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
-  partSketchInputs: true,
-  navigationPresets: true,
-  materialsMode: true,
-  bridgeTool: true,
-  bridgeSupport: true,
-  retainedIndexedRenderer: true,
-  displaySceneCursor: true,
-  camV1: true,
-  camV2: true,
-  camV3: true,
-  cam4Axis: true,
-  camLaser: true,
-  camV4Connect: true,
-  camDirectSend: false,
-  camSimWorker: true,
-  camFlowline: true,
-  svgMode: true,
-  scanMode: true,
-  meshMode: true,
-  motionMode: true,
-  projectScreen: true,
-  storageDiagnosticsPanel: false,
-  paramAddon: true,
-  enclosureAdvancedOutputs: false,
-  nonUniformBrepScale: false,
-  sketch3d: true,
-  camThreadMill: true,
-  solverWorker: true,
-  frameScheduler: true,
-  /** P1-B: lower DPR during orbit/drag/gizmo interaction, restore at rest, skip draws while hidden. */
-  adaptiveDpr: true,
-  /** P1-C: build solid pick BVH asynchronously in a Web Worker with bbox fallback until ready. */
-  bvhWorker: true,
-  /** Show explicit "Preserve assembly layout" PIP export toggle in Files/Settings menus. */
-  preservePrintAssembly: false,
-  /** Show pre-export 3D Printability Check overlay in Files/Settings export menus and viewport. */
-  printabilityCheck: false,
-  /** Show 3D Text / Emboss & Deboss tool in Sketch Shapes & Part More. */
-  textEmboss: false,
-  /** P1-F: default 200-entry + patch-size undo cap and frozen start-up feature-flag snapshot. */
-  /** P1-F: default 200-entry + patch-size undo cap and frozen start-up feature-flag snapshot. */
-  memoryFlagGuards: true,
-  /** P1-D: React error boundaries per workspace/panel group + local IndexedDB crash log. */
-  crashContainment: true,
-  /** P2-A: respawn OCCT worker on crash/timeout with document replay and heap-threshold recycle. */
-  kernelSupervisor: true,
-  /** Parametric feature DAG dependency ordering, stable topological naming, and DAG-scoped caching. */
-  parametricDagTopo: true,
+  camDirectSend: FEATURE_FLAG_METADATA.camDirectSend.defaultEnabled,
+  storageDiagnosticsPanel: FEATURE_FLAG_METADATA.storageDiagnosticsPanel.defaultEnabled,
+  enclosureAdvancedOutputs: FEATURE_FLAG_METADATA.enclosureAdvancedOutputs.defaultEnabled,
+  nonUniformBrepScale: FEATURE_FLAG_METADATA.nonUniformBrepScale.defaultEnabled,
+  preservePrintAssembly: FEATURE_FLAG_METADATA.preservePrintAssembly.defaultEnabled,
+  printabilityCheck: FEATURE_FLAG_METADATA.printabilityCheck.defaultEnabled,
+  textEmboss: FEATURE_FLAG_METADATA.textEmboss.defaultEnabled,
+  parametricDagTopo: FEATURE_FLAG_METADATA.parametricDagTopo.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();
@@ -115,10 +95,6 @@ function readStoredFlag(key: FeatureFlagKey): boolean | null {
   } catch {
     return null;
   }
-}
-
-function readUrlFlag(key: FeatureFlagKey): boolean | null {
-  return parseFlagValue(readUrlParamsOnce()?.get(`flag-${key}`) ?? null);
 }
 
 function readFeatureFlagSnapshot(): Readonly<Record<FeatureFlagKey, boolean>> {
@@ -152,16 +128,7 @@ export function refreshFeatureFlagSnapshot(): Readonly<Record<FeatureFlagKey, bo
 export function isFeatureEnabled(key: FeatureFlagKey): boolean {
   const override = overrides.get(key);
   if (override !== undefined) return override;
-  const snap = getFeatureFlagSnapshot();
-  const guardsActive = overrides.get('memoryFlagGuards') ?? snap.memoryFlagGuards;
-  if (guardsActive) {
-    return snap[key];
-  }
-  const fromUrl = readUrlFlag(key);
-  if (fromUrl !== null) return fromUrl;
-  const fromStorage = readStoredFlag(key);
-  if (fromStorage !== null) return fromStorage;
-  return DEFAULT_FEATURE_FLAGS[key];
+  return getFeatureFlagSnapshot()[key];
 }
 
 export function setFeatureFlagOverride(key: FeatureFlagKey, enabled: boolean): void {

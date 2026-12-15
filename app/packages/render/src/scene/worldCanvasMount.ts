@@ -1,5 +1,5 @@
 import { type RefObject } from 'react';
-import { isFeatureEnabled, type CameraState } from '@3da/core';
+import { type CameraState } from '@3da/core';
 import { Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera } from '../camera/syncThreeCamera';
 import {
@@ -59,7 +59,7 @@ export function readWindowDpr(): number {
 }
 
 export function isDocumentHidden(): boolean {
-  return isFeatureEnabled('adaptiveDpr') && typeof document !== 'undefined' && document.hidden;
+  return typeof document !== 'undefined' && document.hidden;
 }
 
 function isAntialiasDisabledByUrl(): boolean {
@@ -79,18 +79,11 @@ export function renderWorldStore(store: WorldRendererStore): void {
 
 export function scheduleWorldDraw(store: WorldRendererStore): void {
   if (store.contextLost) return;
-  if (isFeatureEnabled('frameScheduler')) {
-    store.scheduler.invalidate();
-  } else if (isDocumentHidden()) {
-    store.scheduler.recordHiddenSkip();
-  } else {
-    store.scheduler.recordUnscheduledDraw();
-    renderWorldStore(store);
-  }
+  store.scheduler.invalidate();
 }
 
 export function syncRendererPixelRatio(store: WorldRendererStore, redrawOnChange: boolean): void {
-  const interactive = isFeatureEnabled('adaptiveDpr') && store.adaptiveQuality.isInteractive();
+  const interactive = store.adaptiveQuality.isInteractive();
   const target = resolveWorldPixelRatio(
     readWindowDpr(),
     interactive,
@@ -152,12 +145,7 @@ function flushWorldStoreNow(store: WorldRendererStore): void {
   if (store.contextLost) return;
   store.adaptiveQuality.restoreImmediate();
   syncRendererPixelRatio(store, false);
-  if (isFeatureEnabled('frameScheduler')) {
-    store.scheduler.flush();
-  } else {
-    store.scheduler.recordUnscheduledDraw();
-    renderWorldStore(store);
-  }
+  store.scheduler.flush();
 }
 
 function attachCanvasContextListeners(args: {
@@ -195,11 +183,7 @@ function attachCanvasContextListeners(args: {
   const onVisibilityChange = (): void => {
     const active = storeRef.current;
     if (!active || active.contextLost || isDocumentHidden()) return;
-    if (isFeatureEnabled('frameScheduler')) {
-      active.scheduler.resume();
-    } else if (active.scheduler.isDirty()) {
-      active.scheduler.flush();
-    }
+    active.scheduler.resume();
   };
   canvas.addEventListener('webglcontextlost', onContextLost);
   canvas.addEventListener('webglcontextrestored', onContextRestored);
@@ -260,7 +244,7 @@ export function mountWorldCanvas(args: {
     isHidden: () => isDocumentHidden() || Boolean(storeRef.current?.contextLost),
   });
   const adaptiveQuality = createAdaptiveQualityController({
-    isEnabled: () => isFeatureEnabled('adaptiveDpr'),
+    isEnabled: () => true,
     restoreDelayMs: ADAPTIVE_RESTORE_DELAY_MS,
     onInteractiveChange: () => {
       const active = storeRef.current;

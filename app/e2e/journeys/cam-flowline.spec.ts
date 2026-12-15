@@ -62,20 +62,18 @@ async function assertCreaseClearAndTouchSize(panel: Locator, primaryBtn: Locator
 test.describe('CAM Flowline (Morph) Finishing', () => {
   test.use({ actionTimeout: 15_000 });
 
-  test('shows Flowline finishing by default and honors flag-camFlowline=0 opt-out', async ({
-    page,
-  }, testInfo) => {
+  test('shows Flowline finishing by default', async ({ page }, testInfo) => {
     if (testInfo.project.name !== 'desktop-mouse') {
       test.skip(true, 'Default flag check runs on desktop-mouse project');
     }
-    await gotoApp(page, '/?3da-test=1&flag-camFlowline=0');
+    await gotoApp(page, '/?3da-test=1');
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await page.keyboard.press('Alt+6');
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'cam');
     await page.getByTestId('rail-cam-finishing').click();
     await expect(page.getByTestId('cam-finishing-panel')).toBeVisible();
-    await expect(page.getByTestId('cam-finish-flowline')).toHaveCount(0);
+    await expect(page.getByTestId('cam-finish-flowline')).toBeVisible();
   });
 
   test('picks face set & guides, toggles Along/Across and Climb/Conv, and generates Carvera Air .nc on desktop', async ({

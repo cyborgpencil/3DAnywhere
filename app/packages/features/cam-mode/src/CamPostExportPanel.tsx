@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type ReactElement } from 'react';
 import {
-  isFeatureEnabled,
   type CamOperation,
   type CamPostFlavor,
   type CamProbeMacroKind,
@@ -286,7 +285,6 @@ export function CamPostExportPanel(props: CamPostExportPanelProps): ReactElement
   const [tab, setTab] = useState<'post' | 'probe'>('post');
   const [copied, setCopied] = useState(false);
   const [confirmWarnings, setConfirmWarnings] = useState(false);
-  const v3Enabled = isFeatureEnabled('camV3');
   const criticalCount = (props.simWarnings ?? []).filter(
     (w) => w.kind === 'gouge' || w.kind === 'fixture-collision',
   ).length;
@@ -326,8 +324,8 @@ export function CamPostExportPanel(props: CamPostExportPanelProps): ReactElement
         }
       }}
     >
-      {v3Enabled ? <PostTabSwitcher tab={tab} onChange={setTab} /> : null}
-      {tab === 'probe' && v3Enabled ? (
+      <PostTabSwitcher tab={tab} onChange={setTab} />
+      {tab === 'probe' ? (
         <CamProbeSendPanel
           setup={props.setup}
           projectName={props.projectName}

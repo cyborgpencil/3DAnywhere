@@ -15,30 +15,8 @@ function attachErrorCollector(page: Page): () => void {
   };
 }
 
-test.describe('P1-C BVH worker (bvhWorker default ON, opt-out via ?flag-bvhWorker=0)', () => {
+test.describe('P1-C BVH worker', () => {
   test.use({ actionTimeout: 15_000 });
-
-  test('stays main-thread when ?flag-bvhWorker=0 opts out', async ({ page }) => {
-    const assertClean = attachErrorCollector(page);
-    const harness = createHarnessClient(page);
-    await gotoApp(page, '/?3da-test=1&flag-bvhWorker=0');
-    await harness.reset({ deterministicIds: true, withActiveSketch: true });
-
-    await page.getByTestId('file-open-input').setInputFiles({
-      name: 'bvh-optout.stl',
-      mimeType: 'model/stl',
-      buffer: Buffer.from(toBinaryStl(makeSphereMesh(2_000))),
-    });
-    await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-part').click();
-    const canvas = page.getByTestId('world-view-canvas');
-    await expect(canvas).not.toHaveAttribute('data-solid-count', '0', { timeout: 60_000 });
-
-    const stats = await harness.readBvhWorkerStats();
-    expect(stats?.enabled).toBe(false);
-    expect(stats?.mode).toBe('main-thread');
-    assertClean();
-  });
 
   test('builds BVH off the main thread by default and keeps first pick under 16ms', async ({
     page,

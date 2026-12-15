@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  createDocument,
-  createDocumentStore,
-  resetFeatureFlags,
-  setFeatureFlagOverride,
-} from '@3da/core';
+import { createDocument, createDocumentStore } from '@3da/core';
 import { createJobManager, type ComputeWorkerLike, type ComputeWorkerResponse } from '@3da/compute';
 import type { AppRuntime } from '../runtime';
 import { canAttemptCamSimGpuWorker, runStockSimJob } from './camV2Runners';
@@ -102,12 +97,10 @@ function emitError(w: ComputeWorkerLike, message: string, id: number): void {
 
 describe('runStockSimJob C37 GPU worker selection & fallback', () => {
   afterEach(() => {
-    resetFeatureFlags();
     vi.restoreAllMocks();
   });
 
-  it('routes to CPU worker when camSimWorker is explicitly disabled', async () => {
-    setFeatureFlagOverride('camSimWorker', false);
+  it('falls back to main-thread-fallback when OffscreenCanvas is unavailable', async () => {
     const runtime = makeTestRuntime();
     runtime.compute.registerWorker(
       camFeature.CAM_SIMULATE_JOB_KIND,
@@ -116,18 +109,21 @@ describe('runStockSimJob C37 GPU worker selection & fallback', () => {
       }),
     );
 
-    await withMockGlobals({ Worker: function MockWorker() {} }, async () => {
-      const res = await runStockSimJob({
-        mod: camFeature,
-        runtime,
-        meshes: [],
-        setupDraft: camFeature.DEFAULT_CAM_SETUP,
-        toolId: camFeature.DEFAULT_CAM_TOOLS[0]?.id ?? 'tool-flat-6',
-        segments: [{ start: { x: 0, y: 0, z: 5 }, end: { x: 5, y: 0, z: 5 }, kind: 'feed' }],
-        progress01: 1,
-      });
-      expect(res?.simBackend).toBe('cpu-worker');
-    });
+    await withMockGlobals(
+      { Worker: function MockWorker() {}, OffscreenCanvas: undefined },
+      async () => {
+        const res = await runStockSimJob({
+          mod: camFeature,
+          runtime,
+          meshes: [],
+          setupDraft: camFeature.DEFAULT_CAM_SETUP,
+          toolId: camFeature.DEFAULT_CAM_TOOLS[0]?.id ?? 'tool-flat-6',
+          segments: [{ start: { x: 0, y: 0, z: 5 }, end: { x: 5, y: 0, z: 5 }, kind: 'feed' }],
+          progress01: 1,
+        });
+        expect(res?.simBackend).toBe('main-thread-fallback');
+      },
+    );
     runtime.compute.dispose();
   });
 

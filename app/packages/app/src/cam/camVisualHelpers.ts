@@ -1,4 +1,4 @@
-import { isFeatureEnabled, type CamStockBox, type Vec3Mm } from '@3da/core';
+import { type CamStockBox, type Vec3Mm } from '@3da/core';
 import type { CamOverlaySpec, CamToolpathSegment } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
 import type { CamPanelKind } from './CamPanelsChrome';
@@ -25,7 +25,6 @@ const RAIL_SPECS = [
     tip: '2.5D Operations',
     icon: 'rect' as const,
     key: '2',
-    v1Only: true,
   },
   {
     id: 'roughing' as const,
@@ -54,7 +53,6 @@ const RAIL_SPECS = [
     tip: '4th-Axis Rotary (3+1 / Wrap G93)',
     icon: 'revolve' as const,
     key: '4',
-    flagKey: 'cam4Axis' as const,
   },
   {
     id: 'simulate' as const,
@@ -69,7 +67,6 @@ const RAIL_SPECS = [
     tip: 'Operations Manager',
     icon: 'features' as const,
     key: 'O',
-    v1Only: true,
   },
   {
     id: 'laser' as const,
@@ -77,7 +74,6 @@ const RAIL_SPECS = [
     tip: 'Diode Laser (xTool D1 Pro)',
     icon: 'pattern' as const,
     key: 'L',
-    flagKey: 'camLaser' as const,
   },
   {
     id: 'controller' as const,
@@ -85,7 +81,6 @@ const RAIL_SPECS = [
     tip: 'Carvera Air Controller',
     icon: 'cube' as const,
     key: 'K',
-    flagKey: 'camV4Connect' as const,
   },
 ];
 
@@ -97,13 +92,7 @@ export function buildCamRailActions(deps: {
   readonly onOpenPanel: (kind: CamPanelKind) => void;
   readonly onPost: () => void;
 }): readonly LeftRailPartAction[] {
-  const v1 = isFeatureEnabled('camV1');
-  const specs = RAIL_SPECS.filter((s) => {
-    if ('v1Only' in s && s.v1Only && !v1) return false;
-    if ('flagKey' in s && !isFeatureEnabled(s.flagKey)) return false;
-    return true;
-  });
-  const items: LeftRailPartAction[] = specs.map((s) => {
+  const items: LeftRailPartAction[] = RAIL_SPECS.map((s) => {
     const enabled = s.id !== 'simulate' || deps.hasToolpath;
     return {
       id: s.id,
@@ -120,20 +109,19 @@ export function buildCamRailActions(deps: {
       },
     };
   });
-  const postEnabled = deps.hasNc || (v1 && deps.hasOps);
+  const postEnabled = deps.hasNc || deps.hasOps;
   items.push({
     id: 'post',
     testId: 'rail-cam-post',
     label: 'Post .nc',
-    tooltipLabel: v1 ? 'Post & Export .nc' : 'Export .nc G-code',
+    tooltipLabel: 'Post & Export .nc',
     icon: 'folder',
     shortcut: 'P',
     disabledReason: 'Generate a toolpath first',
     enabled: postEnabled,
     active: deps.panel === 'post',
     onTap: () => {
-      if (v1) deps.onOpenPanel('post');
-      else deps.onPost();
+      deps.onOpenPanel('post');
     },
   });
   return items;

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
 import {
   getFeatureFlagSnapshot,
-  isFeatureEnabled,
   setDisplayUnitCommand,
   type CameraState,
   type DisplayUnit,
@@ -296,7 +295,7 @@ function useLiveTestHook(
           solver: runtime.getSolverState(),
           history: runtime.store.getHistorySnapshot(),
           flagsFrozen: Object.isFrozen(getFeatureFlagSnapshot()),
-          bvhWorker: getLoadedWorldView()?.getBvhWorkerStats(isFeatureEnabled('bvhWorker')) ?? null,
+          bvhWorker: getLoadedWorldView()?.getBvhWorkerStats(true) ?? null,
           kernelSupervisor: runtime.model.kernelHandle.getSupervisorSnapshot(),
         }),
     });
@@ -442,7 +441,7 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
   const asyncState = useTestBridgeAsyncState(runtime);
 
   const launchSummary = summarizeLaunch(launchState);
-  const bvhStats = getLoadedWorldView()?.getBvhWorkerStats(isFeatureEnabled('bvhWorker')) ?? null;
+  const bvhStats = getLoadedWorldView()?.getBvhWorkerStats(true) ?? null;
 
   return (
     <div hidden>

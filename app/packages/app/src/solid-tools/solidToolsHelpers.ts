@@ -1,4 +1,4 @@
-import { addNodeCommand, is3DSketch, isFeatureEnabled, removeNodeCommand } from '@3da/core';
+import { addNodeCommand, is3DSketch, removeNodeCommand } from '@3da/core';
 import type { BodyNode, Command, FacePlaneSource, NodeId, ProjectDocument } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef } from '@3da/render';
@@ -209,9 +209,7 @@ export function createInitialSolidToolDraft(deps: {
   const bodyId = defaultBodyId(bodies, meshes, selectedSolids);
   const facePick = resolvePickedFaceForTool(doc, built, meshes, selectedSolids);
   const rawSketches = listSketchSelectOptions(doc);
-  const selectedSketchId = isFeatureEnabled('partSketchInputs')
-    ? resolveSelectedPartSketchId({ doc, selectedSolids })
-    : null;
+  const selectedSketchId = resolveSelectedPartSketchId({ doc, selectedSolids });
   const sketches = selectedSketchId
     ? [
         ...rawSketches.filter((s) => s.id === selectedSketchId),

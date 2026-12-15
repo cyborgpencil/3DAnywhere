@@ -1,7 +1,6 @@
 import type { HistoryEntry } from '../commands/types';
-import { isFeatureEnabled } from '../featureFlags';
 
-/** Default maximum number of document undo entries retained when memory guards are active. */
+/** Default maximum number of document undo entries retained. */
 export const DEFAULT_MAX_UNDO_DEPTH = 200;
 
 /** Default maximum estimated patch memory (8 MiB) retained in the undo stack when memory guards are active. */
@@ -67,17 +66,11 @@ export function estimateHistoryEntryBytes(entry: HistoryEntry): number {
   return bytes;
 }
 
-/** Resolves effective undo entry/byte caps, applying P1-F defaults when `memoryFlagGuards` is on. */
+/** Resolves effective undo entry/byte caps, applying P1-F defaults unless overridden. */
 export function resolveUndoGuardLimits(
   explicitMaxDepth: number | undefined,
   explicitMaxBytes: number | undefined,
 ): UndoGuardLimits {
-  if (!isFeatureEnabled('memoryFlagGuards')) {
-    return {
-      maxDepth: explicitMaxDepth,
-      maxBytes: explicitMaxBytes,
-    };
-  }
   return {
     maxDepth: explicitMaxDepth ?? DEFAULT_MAX_UNDO_DEPTH,
     maxBytes: explicitMaxBytes ?? DEFAULT_MAX_UNDO_BYTES,

@@ -1,6 +1,5 @@
 import { useRef, useState, type ReactElement } from 'react';
 import {
-  isFeatureEnabled,
   type CamFixturePresetId,
   type CamOperation,
   type CamPostFlavor,
@@ -8,7 +7,6 @@ import {
   type CamStockSetup,
   type CamTool,
   type CamWcsCode,
-  type CamWcsOrigin,
 } from '@3da/core';
 import {
   DialogActionButtons,
@@ -25,19 +23,6 @@ const STOCK_MODES = [
   { value: 'bbox-margin', label: 'BBox + Margin', testId: 'cam-stock-bbox' },
   { value: 'fixed', label: 'Fixed Size', testId: 'cam-stock-fixed' },
 ] as const;
-
-const LEGACY_WCS_ORIGINS: ReadonlyArray<{ readonly value: CamWcsOrigin; readonly label: string }> =
-  [
-    { value: 'stock-top-center', label: 'Top Center' },
-    { value: 'stock-top-front-left', label: 'Front-Left Top' },
-    { value: 'part-origin', label: 'Part Origin' },
-  ];
-
-const LEGACY_MACHINES: ReadonlyArray<{ readonly value: CamPostFlavor; readonly label: string }> = [
-  { value: 'carvera-air', label: 'Carvera Air' },
-  { value: 'grbl', label: 'GRBL' },
-  { value: 'linuxcnc', label: 'LinuxCNC' },
-];
 
 const FIXTURE_OPTIONS: ReadonlyArray<{
   readonly value: CamFixturePresetId;
@@ -79,73 +64,6 @@ function SetupNumInput(props: {
         }}
       />
     </div>
-  );
-}
-
-function LegacySetupSelectRows(props: {
-  readonly setup: CamStockSetup;
-  readonly onChange: (patch: Partial<CamStockSetup>) => void;
-}): ReactElement {
-  return (
-    <>
-      <div className="dlg-row">
-        <span className="dlg-row__label">Machine</span>
-        <select
-          className="cam-sel"
-          data-testid="cam-setup-machine"
-          value={props.setup.machine}
-          onChange={(e) => {
-            props.onChange({ machine: e.target.value as CamPostFlavor });
-          }}
-        >
-          {LEGACY_MACHINES.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <DialogSegmentedRow
-        label="Stock"
-        options={STOCK_MODES}
-        selectedValue={props.setup.mode}
-        onSelect={(mode) => {
-          props.onChange({ mode: mode as CamStockSetup['mode'] });
-        }}
-      />
-      <div className="dlg-row">
-        <span className="dlg-row__label">WCS Code</span>
-        <select
-          className="cam-sel"
-          data-testid="cam-setup-wcs-code"
-          value={props.setup.wcsCode}
-          onChange={(e) => {
-            props.onChange({ wcsCode: e.target.value as CamWcsCode });
-          }}
-        >
-          <option value="G54">G54</option>
-          <option value="G55">G55</option>
-          <option value="G56">G56</option>
-        </select>
-      </div>
-      <div className="dlg-row">
-        <span className="dlg-row__label">WCS Origin</span>
-        <select
-          className="cam-sel"
-          data-testid="cam-setup-wcs-origin"
-          value={props.setup.wcsOrigin}
-          onChange={(e) => {
-            props.onChange({ wcsOrigin: e.target.value as CamWcsOrigin });
-          }}
-        >
-          {LEGACY_WCS_ORIGINS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
-    </>
   );
 }
 
@@ -343,7 +261,6 @@ function SetupMarginInputs(props: {
 }
 
 function SetupPanelFooter(props: {
-  readonly v1: boolean;
   readonly stockPreview: CamStockBox;
   readonly wcsCode: string;
   readonly onOpenSheet: () => void;
@@ -358,17 +275,15 @@ function SetupPanelFooter(props: {
       <div className="cam-summary" data-testid="cam-setup-stock-size">
         Stock: {sx} x {sy} x {sz} mm ({props.wcsCode})
       </div>
-      {props.v1 ? (
-        <button
-          type="button"
-          className="dlg-btn cam-btn--sec"
-          style={{ width: '100%', marginTop: 6 }}
-          data-testid="cam-setup-sheet-btn"
-          onClick={props.onOpenSheet}
-        >
-          Setup Sheet…
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className="dlg-btn cam-btn--sec"
+        style={{ width: '100%', marginTop: 6 }}
+        data-testid="cam-setup-sheet-btn"
+        onClick={props.onOpenSheet}
+      >
+        Setup Sheet…
+      </button>
       <DialogActionButtons
         cancelTestId="cam-setup-cancel"
         applyTestId="cam-setup-apply"
@@ -392,7 +307,6 @@ export function CamSetupPanel(props: {
 }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(ref, { onEscape: props.onCancel });
-  const v1 = isFeatureEnabled('camV1');
   const [fixturePreset, setFixturePreset] = useState<CamFixturePresetId>('smw-and-vise');
   const [flipAxis, setFlipAxis] = useState<'off' | 'x' | 'y'>('off');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -412,27 +326,22 @@ export function CamSetupPanel(props: {
         tabIndex={-1}
         role="dialog"
         aria-label="CAM Stock & WCS Setup"
-        className={`dlg-card cam-card${v1 ? ' cam-card--v1' : ''}`}
+        className="dlg-card cam-card cam-card--v1"
         data-testid="cam-setup-panel"
         onKeyDown={(e) => {
           handleDialogContainerKeyDown(e, false, props.onApply);
         }}
       >
-        {v1 ? (
-          <SetupV1ExtraControls
-            setup={props.setup}
-            fixturePreset={fixturePreset}
-            flipAxis={flipAxis}
-            onChange={props.onChange}
-            onChangeFixture={setFixturePreset}
-            onChangeFlip={handleFlip}
-          />
-        ) : (
-          <LegacySetupSelectRows setup={props.setup} onChange={props.onChange} />
-        )}
+        <SetupV1ExtraControls
+          setup={props.setup}
+          fixturePreset={fixturePreset}
+          flipAxis={flipAxis}
+          onChange={props.onChange}
+          onChangeFixture={setFixturePreset}
+          onChangeFlip={handleFlip}
+        />
         <SetupMarginInputs setup={props.setup} onChange={props.onChange} />
         <SetupPanelFooter
-          v1={v1}
           stockPreview={props.stockPreview}
           wcsCode={props.setup.wcsCode}
           onOpenSheet={() => {
@@ -442,7 +351,7 @@ export function CamSetupPanel(props: {
           onApply={props.onApply}
         />
       </div>
-      {v1 && sheetOpen ? (
+      {sheetOpen ? (
         <CamSetupSheetModal
           projectName={props.projectName ?? 'Project CAM'}
           setup={props.setup}

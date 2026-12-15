@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
-import { isFeatureEnabled, type BridgeFeature, type ProjectDocument } from '@3da/core';
+import { type BridgeFeature, type ProjectDocument } from '@3da/core';
 import { flipSupportDirection, type BridgeSelfIntersectionInfo } from '@3da/kernel';
 import { LazyBridgePanel } from './LazyBridgePanel';
 import {
@@ -432,7 +432,7 @@ export function useBridgeSession(deps: BridgeSessionDeps) {
   const [selfIntersectConfirmOpen, setSelfIntersectConfirmOpen] = useState(false);
   const latestDraftRef = useRef(draft);
   latestDraftRef.current = draft;
-  const bridgeSupportEnabled = isFeatureEnabled('bridgeSupport');
+  const bridgeSupportEnabled = true;
   const derived = useBridgeDerivedAndPreview(deps, draft, bridgeSupportEnabled, setDraft);
   const canApply = derived.validationError === undefined;
   const { cancelDraft, openBridge, updateDraft } = useBridgeDraftActions(

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addNodeCommand,
-  isFeatureEnabled,
   replaceFeatureCommand,
   setActiveSketchCommand,
   updateFeatureCommand,
@@ -488,9 +487,7 @@ export function useExtrudeSession(deps: ExtrudeSessionDeps): ExtrudeSession {
     if (current === null) return;
     const featureId = tryCommitExtrude(deps, current, editingFeatureId);
     if (featureId === null) return;
-    if (isFeatureEnabled('partSketchInputs')) {
-      deps.runtime.pickState.clearPicked();
-    }
+    deps.runtime.pickState.clearPicked();
     // Owner decision 2026-12-05: OK / Enter commits, clears preview, closes panel, selects feature.
     deps.rebuild.clearPreview();
     draftRef.current = null;

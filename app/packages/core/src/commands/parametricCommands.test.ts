@@ -6,7 +6,6 @@ import {
   createDocument,
   createDocumentStore,
   createSketchCommand,
-  isFeatureEnabled,
   removeParametricObjectCommand,
   setActiveSketchCommand,
   type ApplyParametricObjectInput,
@@ -59,11 +58,7 @@ function makePlan(
   };
 }
 
-describe('parametric addon commands and flag', () => {
-  it('defaults paramAddon feature flag ON', () => {
-    expect(isFeatureEnabled('paramAddon')).toBe(true);
-  });
-
+describe('parametric addon commands', () => {
   it('creates, regenerates in place, and removes parametric instance in atomic undoable steps', () => {
     const base = createSketchCommand({ id: 'sk-user' }).apply(
       createDocument({ name: 'Param Test' }),

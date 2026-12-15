@@ -4,14 +4,14 @@ import { createHarnessClient, gotoApp } from '../drivers';
 test.describe('CAM Mode v1 Setup, 10-Point WCS, Fixtures & Setup Sheet (cam-setup)', () => {
   test.use({ actionTimeout: 12_000 });
 
-  test('renders v1 controls behind ?flag-camV1=1, picks 10-pt WCS/G59.1/fixtures/flip, and opens Setup Sheet modal', async ({
+  test('renders v1 controls, picks 10-pt WCS/G59.1/fixtures/flip, and opens Setup Sheet modal', async ({
     page,
   }, testInfo) => {
     if (testInfo.project.name !== 'desktop-mouse') {
       test.skip(true, 'CAM setup desktop workflow runs on desktop-mouse project');
     }
     test.setTimeout(90_000);
-    await gotoApp(page, '/?3da-test=1&flag-camV1=1');
+    await gotoApp(page, '/?3da-test=1');
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
 

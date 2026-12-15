@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   assignBodyMaterialCommand,
   clearBodyMaterialCommand,
-  isFeatureEnabled,
   type BodyStyle,
   type NodeId,
   type ProjectDocument,
@@ -72,7 +71,6 @@ export function useMaterialsSession(deps: MaterialsSessionDeps) {
   }, []);
 
   const enter = useCallback(async () => {
-    if (!isFeatureEnabled('materialsMode')) return;
     setActive(true);
     setPanelOpen(true);
     await ensureLoaded();
@@ -119,7 +117,7 @@ export function useMaterialsSession(deps: MaterialsSessionDeps) {
   );
 
   const panelChrome: ReactNode =
-    active && panelOpen && feature && isFeatureEnabled('materialsMode') ? (
+    active && panelOpen && feature ? (
       <feature.MaterialsPanel
         selectedCount={target.keys.length}
         targetLabel={target.label}

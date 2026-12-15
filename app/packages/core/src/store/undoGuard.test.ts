@@ -1,22 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MAX_UNDO_BYTES,
   DEFAULT_MAX_UNDO_DEPTH,
   createCommand,
   createDocument,
   createDocumentStore,
-  resetFeatureFlags,
   setDisplayUnitCommand,
-  setFeatureFlagOverride,
 } from '../index';
 
 describe('undoGuard memory bounds (P1-F)', () => {
-  afterEach(() => {
-    resetFeatureFlags();
-  });
-
-  it('caps a 1,000-command session at 200 entries with flat memory when memoryFlagGuards is on', () => {
-    setFeatureFlagOverride('memoryFlagGuards', true);
+  it('caps a 1,000-command session at 200 entries with flat memory by default', () => {
     const store = createDocumentStore(createDocument());
 
     let bytesAt250 = 0;
@@ -54,7 +47,6 @@ describe('undoGuard memory bounds (P1-F)', () => {
   });
 
   it('enforces the patch-size byte cap while keeping at least one newest entry', () => {
-    setFeatureFlagOverride('memoryFlagGuards', true);
     const store = createDocumentStore(createDocument(), {
       maxUndoDepth: 200,
       maxUndoBytes: 4096,
@@ -80,14 +72,7 @@ describe('undoGuard memory bounds (P1-F)', () => {
     expect(store.getHistorySnapshot().undoBytes).toBe(0);
   });
 
-  it('leaves default document store uncapped when memoryFlagGuards is off unless maxUndoDepth is passed', () => {
-    setFeatureFlagOverride('memoryFlagGuards', false);
-    const store = createDocumentStore(createDocument());
-    for (let i = 0; i < 220; i += 1) {
-      store.dispatch(setDisplayUnitCommand(i % 2 === 0 ? 'in' : 'mm'));
-    }
-    expect(store.getHistorySnapshot().undoDepth).toBe(220);
-
+  it('respects explicit maxUndoDepth overrides when passed', () => {
     const capped = createDocumentStore(createDocument(), { maxUndoDepth: 5 });
     for (let i = 0; i < 12; i += 1) {
       capped.dispatch(setDisplayUnitCommand(i % 2 === 0 ? 'in' : 'mm'));

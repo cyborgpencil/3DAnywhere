@@ -155,7 +155,7 @@ test.describe('P1-B adaptive quality (adaptiveDpr default ON)', () => {
     }
   });
 
-  test('renders a pixel-identical settled frame to adaptiveDpr=0 after orbiting', async ({
+  test('renders a pixel-identical settled frame across sessions after orbiting', async ({
     browser,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop HiDPI still-frame parity.');
@@ -195,9 +195,9 @@ test.describe('P1-B adaptive quality (adaptiveDpr default ON)', () => {
         });
       };
 
-      const pngOn = await captureAfterOrbit(pageOn, '/?3da-test=1');
-      const pngOff = await captureAfterOrbit(pageOff, '/?3da-test=1&flag-adaptiveDpr=0');
-      expect(pngOn).toBe(pngOff);
+      const pngFirst = await captureAfterOrbit(pageOn, '/?3da-test=1');
+      const pngSecond = await captureAfterOrbit(pageOff, '/?3da-test=1');
+      expect(pngFirst).toBe(pngSecond);
 
       assertCleanOn();
       assertCleanOff();
@@ -247,41 +247,5 @@ test.describe('P1-B adaptive quality (adaptiveDpr default ON)', () => {
       .toBeGreaterThanOrEqual(1);
 
     assertClean();
-  });
-
-  test('allows explicit opt-out via ?flag-adaptiveDpr=0 with fixed DPR', async ({
-    browser,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop opt-out parity check.');
-    const ctx = await browser.newContext({
-      viewport: { width: 1280, height: 720 },
-      deviceScaleFactor: 2,
-    });
-    try {
-      const page = await ctx.newPage();
-      const assertClean = attachErrorCollector(page);
-      await gotoApp(page, '/?3da-test=1&flag-adaptiveDpr=0');
-      const canvas = await loadPartSphere(page, 'adaptive-optout.stl');
-      await page.waitForTimeout(200);
-
-      const box = await canvas.boundingBox();
-      if (!box) throw new Error('world-view-canvas boundingBox missing');
-      const cx = Math.round(box.x + box.width / 2);
-      const cy = Math.round(box.y + box.height / 2);
-
-      await page.mouse.move(cx, cy);
-      await page.mouse.down({ button: 'middle' });
-      await page.mouse.move(cx + 28, cy + 16);
-      await page.waitForTimeout(60);
-
-      const midDrag = await readRenderStats(canvas);
-      expect(midDrag.pixelRatio).toBe(2);
-      expect(midDrag.isInteracting).toBe(false);
-
-      await page.mouse.up({ button: 'middle' });
-      assertClean();
-    } finally {
-      await ctx.close();
-    }
   });
 });

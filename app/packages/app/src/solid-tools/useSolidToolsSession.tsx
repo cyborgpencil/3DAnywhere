@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addFeatureCommand,
-  isFeatureEnabled,
   setNodeVisibilityCommand,
   updateFeatureCommand,
   type FacePlaneSource,
@@ -177,16 +176,14 @@ function commitSolidToolsDraft(
     return true;
   }
   const consumedIds: NodeId[] = [];
-  if (isFeatureEnabled('partSketchInputs')) {
-    const candidates =
-      draft.kind === 'sweep'
-        ? [draft.data.profileSketchId, draft.data.pathSketchId]
-        : draft.kind === 'loft'
-          ? [...resolveLoftProfileIds(draft.data)]
-          : [];
-    for (const id of candidates) {
-      if (id && !consumedIds.includes(id) && doc.nodes[id]?.visible) consumedIds.push(id);
-    }
+  const candidates =
+    draft.kind === 'sweep'
+      ? [draft.data.profileSketchId, draft.data.pathSketchId]
+      : draft.kind === 'loft'
+        ? [...resolveLoftProfileIds(draft.data)]
+        : [];
+  for (const id of candidates) {
+    if (id && !consumedIds.includes(id) && doc.nodes[id]?.visible) consumedIds.push(id);
   }
   if (consumedIds.length > 0 || bodyCmds.length > 0) {
     runtime.store.dispatchBatch(`Add ${feat.name}`, [

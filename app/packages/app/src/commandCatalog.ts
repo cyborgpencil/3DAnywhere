@@ -1,4 +1,3 @@
-import { isFeatureEnabled } from '@3da/core';
 import { MODE_REGISTRY, collectModeCommands } from './modes/registry';
 import { PART_MODE_COMMANDS } from './modes/partMode';
 import { PROJECT_IMAGES_MANIFEST } from '../../features/project-images/src/manifest';
@@ -35,22 +34,16 @@ const CORE_COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'tool.combineRegions', label: 'Combine regions' },
 
   { id: 'sketch.newOnFace', label: 'New sketch on face', shortcut: 'S' },
-  ...(isFeatureEnabled('sketch3d')
-    ? [{ id: 'sketch.new3d' as const, label: 'New 3D sketch' }]
-    : []),
+  { id: 'sketch.new3d', label: 'New 3D sketch' },
   { id: 'sketch.changePlane', label: 'Change sketch plane' },
   { id: 'tool.measure', label: 'Measure', shortcut: 'M' },
   { id: 'sketch.construct', label: 'Toggle construction', shortcut: 'K' },
   { id: 'tool.addPlane', label: 'Add plane' },
   { id: 'tool.addAxis', label: 'Add axis' },
   { id: 'tool.addPoint', label: 'Add point' },
-  ...(isFeatureEnabled('paramAddon')
-    ? [
-        { id: PARAM_ADDON_MANIFEST.actionId, label: PARAM_ADDON_MANIFEST.label },
-        { id: BOLT_MANIFEST.actionId, label: BOLT_MANIFEST.label },
-        { id: NUT_MANIFEST.actionId, label: NUT_MANIFEST.label },
-      ]
-    : []),
+  { id: PARAM_ADDON_MANIFEST.actionId, label: PARAM_ADDON_MANIFEST.label },
+  { id: BOLT_MANIFEST.actionId, label: BOLT_MANIFEST.label },
+  { id: NUT_MANIFEST.actionId, label: NUT_MANIFEST.label },
   { id: 'view.fitAll', label: 'Fit all', shortcut: 'F' },
   { id: 'view.toggleProjection', label: 'Toggle Ortho / Persp', shortcut: 'P' },
   { id: 'view.front', label: 'View: Front', shortcut: 'Num 1' },

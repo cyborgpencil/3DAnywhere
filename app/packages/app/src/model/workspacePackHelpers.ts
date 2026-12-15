@@ -302,16 +302,14 @@ function ghostPickOpenOptions(deps: {
   readonly ghostSketchIds: readonly NodeId[];
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
 }): { readonly sketchId: NodeId; readonly ghostPick?: true | undefined } | undefined {
-  if (isFeatureEnabled('partSketchInputs')) {
-    const selected = resolveSelectedPartSketchId({
-      doc: deps.doc,
-      selectedSolids: deps.selectedSolids ?? [],
-      pickedSketchIds: deps.runtime.pickState.getSnapshot().pickedSketchIds,
-    });
-    if (selected) {
-      const hasClosed = sketchRegions(deps.doc, selected).length > 0;
-      return hasClosed ? { sketchId: selected, ghostPick: true } : { sketchId: selected };
-    }
+  const selected = resolveSelectedPartSketchId({
+    doc: deps.doc,
+    selectedSolids: deps.selectedSolids ?? [],
+    pickedSketchIds: deps.runtime.pickState.getSnapshot().pickedSketchIds,
+  });
+  if (selected) {
+    const hasClosed = sketchRegions(deps.doc, selected).length > 0;
+    return hasClosed ? { sketchId: selected, ghostPick: true } : { sketchId: selected };
   }
   const picked = pickedGhostSketchForExtrude(
     deps.doc,

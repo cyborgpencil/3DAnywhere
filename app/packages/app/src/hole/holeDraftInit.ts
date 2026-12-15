@@ -1,5 +1,4 @@
 import {
-  isFeatureEnabled,
   type FacePlaneSource,
   type HoleFeature,
   type NodeId,
@@ -98,7 +97,7 @@ export function createInitialHoleDraft(deps: {
   const sel = deps.selectedSolids[0];
   const solid = sel ? deps.solids.find((s) => s.handleId === sel.handleId) : undefined;
   const fallbackFace =
-    !evalFace.ok && selectedSketchId && isFeatureEnabled('partSketchInputs')
+    !evalFace.ok && selectedSketchId
       ? findFallbackBodyFaceForHole(deps.doc, deps.lastRebuild, deps.meshes)
       : null;
   const face = evalFace.ok
@@ -110,7 +109,7 @@ export function createInitialHoleDraft(deps: {
     : (fallbackFace?.targetBodyId ?? null);
   const faceLabel = evalFace.ok ? evalFace.label : (fallbackFace?.faceLabel ?? '');
   const sketchPoints =
-    selectedSketchId && facePlane && isFeatureEnabled('partSketchInputs')
+    selectedSketchId && facePlane
       ? extractHoleSketchPoints(deps.doc, selectedSketchId, facePlane)
       : [];
   const faceSpanMm = estimateFaceSpan2DMm(deps.meshes, targetBodyId, facePlane);

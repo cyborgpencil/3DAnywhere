@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement, type RefObject
 import './worldView.css';
 import type { SelectMode } from './selectionMarksData';
 import type { WorldSceneInput } from './worldSceneDiff';
-import { isFeatureEnabled, type CameraState, type TimeCursorStore, type Vec3 } from '@3da/core';
+import { type CameraState, type TimeCursorStore, type Vec3 } from '@3da/core';
 import { PerspectiveCamera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
@@ -209,7 +209,7 @@ function useDisplaySceneSubscription(
   onTimeCursorTick: ((timeSec: number, displayScene: DisplayScene) => void) | undefined,
 ): void {
   useEffect(() => {
-    if (!visible || !displayScene || !isFeatureEnabled('displaySceneCursor')) return undefined;
+    if (!visible || !displayScene) return undefined;
     const renderNow = (): void => {
       const store = storeRef.current;
       if (!store) return;

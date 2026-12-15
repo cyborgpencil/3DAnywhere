@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactElement, type RefObject } from 'react';
-import { isFeatureEnabled, type CamTool } from '@3da/core';
+import { type CamTool } from '@3da/core';
 import { DialogActionButtons, handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import { CamToolEditorFields } from './CamToolEditorFields';
 import { exportToolsToCsv, importToolsFromCsv } from './toolLibraryCsv';
@@ -126,7 +126,6 @@ function ToolListBox(props: {
 }
 
 function ToolLibraryFooter(props: {
-  readonly v1: boolean;
   readonly fileRef: RefObject<HTMLInputElement | null>;
   readonly tools: readonly CamTool[];
   readonly csvStatus: string | null;
@@ -138,15 +137,13 @@ function ToolLibraryFooter(props: {
 }): ReactElement {
   return (
     <>
-      {props.v1 ? (
-        <ToolCsvBar
-          fileRef={props.fileRef}
-          tools={props.tools}
-          csvStatus={props.csvStatus}
-          onImportText={props.onImportText}
-          onExported={props.onExported}
-        />
-      ) : null}
+      <ToolCsvBar
+        fileRef={props.fileRef}
+        tools={props.tools}
+        csvStatus={props.csvStatus}
+        onImportText={props.onImportText}
+        onExported={props.onExported}
+      />
       <DialogActionButtons
         cancelTestId="cam-tools-cancel"
         applyTestId="cam-tools-apply"
@@ -171,7 +168,6 @@ export function CamToolLibraryPanel(props: {
   readonly onImportTools?: ((tools: readonly CamTool[]) => void) | undefined;
   readonly onClose: () => void;
 }): ReactElement {
-  const v1 = isFeatureEnabled('camV1');
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useDialogAutoFocus(ref, { onEscape: props.onClose });
@@ -181,7 +177,7 @@ export function CamToolLibraryPanel(props: {
   const [materialId, setMaterialId] = useState('wood-soft');
   const [csvStatus, setCsvStatus] = useState<string | null>(null);
   const visibleTools =
-    v1 && groupFilter !== 'All'
+    groupFilter !== 'All'
       ? props.tools.filter((t) => (t.group ?? 'Roughing') === groupFilter)
       : props.tools;
 
@@ -202,7 +198,7 @@ export function CamToolLibraryPanel(props: {
       tabIndex={-1}
       role="dialog"
       aria-label="CAM Tool Library"
-      className={`dlg-card cam-card${v1 ? ' cam-card--v1' : ''}`}
+      className="dlg-card cam-card cam-card--v1"
       data-testid="cam-tools-panel"
       onKeyDown={(e) => {
         handleDialogContainerKeyDown(e, !editing, () => {
@@ -210,7 +206,7 @@ export function CamToolLibraryPanel(props: {
         });
       }}
     >
-      {v1 ? <ToolGroupBar groupFilter={groupFilter} onSelectGroup={setGroupFilter} /> : null}
+      <ToolGroupBar groupFilter={groupFilter} onSelectGroup={setGroupFilter} />
       <ToolListBox
         visibleTools={visibleTools}
         editingId={editing?.id}
@@ -222,14 +218,12 @@ export function CamToolLibraryPanel(props: {
       {editing ? (
         <CamToolEditorFields
           tool={editing}
-          v1={v1}
           materialId={materialId}
           onMaterialChange={setMaterialId}
           onChange={setEditing}
         />
       ) : null}
       <ToolLibraryFooter
-        v1={v1}
         fileRef={fileRef}
         tools={props.tools}
         csvStatus={csvStatus}

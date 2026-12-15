@@ -1,6 +1,5 @@
 import {
   getSketchNode,
-  isFeatureEnabled,
   type DocumentStore,
   type ToolSolverFacade,
   type Unsubscribe,
@@ -108,8 +107,7 @@ export function createRuntimeSolverBridge(
   solverOverride?: ManagedSketchSolver,
 ): RuntimeSolverBridge {
   const solver: ManagedSketchSolver | LazyManagedSketchSolver =
-    solverOverride ??
-    createLazyManagedPlanegcsSolver({ deferLoad: isFeatureEnabled('solverWorker') });
+    solverOverride ?? createLazyManagedPlanegcsSolver({ deferLoad: true });
   const asyncSolver = createAsyncSketchSolver({ syncSolver: solver });
   let state: RuntimeSolverState = evaluateActiveSketch(store, solver, asyncSolver.getBackend());
   const listeners = new Set<() => void>();
@@ -128,7 +126,7 @@ export function createRuntimeSolverBridge(
   const recompute = (): void => {
     const seq = ++evalSeq;
     const backend = asyncSolver.getBackend();
-    if (!isFeatureEnabled('solverWorker') || backend !== 'worker' || !asyncSolver.isReady()) {
+    if (backend !== 'worker' || !asyncSolver.isReady()) {
       recomputeSync();
       return;
     }

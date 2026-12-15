@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
-import { resetFeatureFlags, setFeatureFlagOverride } from '@3da/core';
+import { describe, expect, it } from 'vitest';
 import {
   CAM_10_POINT_ORIGINS,
   CAM_MACHINE_PROFILES,
@@ -20,10 +19,6 @@ import {
 } from './index';
 
 describe('cam-setup v1: profiles, 10-point WCS, flip, fixtures, and setup sheet', () => {
-  afterEach(() => {
-    resetFeatureFlags();
-  });
-
   it('provides Carvera Air default profile plus GRBL, Smoothie, and LinuxCNC profiles', () => {
     const air = getMachineProfile('carvera-air');
     expect(air.workAreaMm).toEqual({ x: 300, y: 200, z: 130 });
@@ -132,27 +127,13 @@ describe('cam-setup v1: profiles, 10-point WCS, flip, fixtures, and setup sheet'
     expect(html).toContain('4.5 min');
   });
 
-  it('gates v1 setup controls behind camV1 feature flag in CamSetupPanel', () => {
+  it('renders v1 setup controls in CamSetupPanel', () => {
     const stock = {
       min: { x: -50, y: -30, z: 0 },
       max: { x: 50, y: 30, z: 19 },
       wcsOriginMm: { x: 0, y: 0, z: 19 },
     };
 
-    setFeatureFlagOverride('camV1', false);
-    const legacyHtml = renderToStaticMarkup(
-      createElement(CamSetupPanel, {
-        setup: DEFAULT_CAM_SETUP,
-        stockPreview: stock,
-        onChange: () => undefined,
-        onApply: () => undefined,
-        onCancel: () => undefined,
-      }),
-    );
-    expect(legacyHtml).not.toContain('cam-setup-wcs-10pt');
-    expect(legacyHtml).not.toContain('cam-setup-sheet-btn');
-
-    setFeatureFlagOverride('camV1', true);
     const v1Html = renderToStaticMarkup(
       createElement(CamSetupPanel, {
         setup: DEFAULT_CAM_SETUP,

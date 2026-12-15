@@ -12,7 +12,7 @@ import {
   type Object3D,
   type Scene,
 } from 'three';
-import { isFeatureEnabled, type Vec3 } from '@3da/core';
+import { type Vec3 } from '@3da/core';
 import type { GhostEmphasis } from './WorldViewCanvas';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import type { DisplayScene, DisplaySceneApplyStats } from './displayScene';
@@ -365,7 +365,6 @@ export function createRetainedWorldScene(
   const camHeightfieldState: CamHeightfieldState = { group: null, layer: null };
   let last: WorldSceneInput | null = null;
   const applyDisplay = (displayScene: DisplayScene): DisplaySceneApplyStats => {
-    if (!isFeatureEnabled('displaySceneCursor')) return NOOP_DISPLAY_STATS;
     const stats = solidsLayer?.applyDisplayScene?.(displayScene) ?? NOOP_DISPLAY_STATS;
     displayScene.clearDirty();
     return stats;
@@ -390,7 +389,7 @@ export function createRetainedWorldScene(
             );
         }
       }
-      if (isFeatureEnabled('displaySceneCursor') && input.displayScene) {
+      if (input.displayScene) {
         if (plan.rebuild.includes('solids')) {
           input.displayScene.syncBodies(
             (input.solids ?? []).map((solid) => ({ id: solid.handleId, meshRef: solid.mesh })),

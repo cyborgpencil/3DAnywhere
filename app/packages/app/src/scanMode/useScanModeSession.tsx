@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
-import { getScanNodes, isFeatureEnabled, type ScanUnit } from '@3da/core';
+import { getScanNodes, type ScanUnit } from '@3da/core';
 import type { WorldScanCloud } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
 import { LazyScanChrome } from './LazyScanChrome';
@@ -407,7 +407,6 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
 
   const enter = useCallback(
     async (tool?: ScanToolId) => {
-      if (!isFeatureEnabled('scanMode')) return;
       s.setActive(true);
       await ensureLoaded();
       if (tool) s.setActiveTool(tool);

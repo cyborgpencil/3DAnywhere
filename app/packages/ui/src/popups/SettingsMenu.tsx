@@ -194,7 +194,7 @@ function SettingsNavigationSection({
   readonly hasChangeHandler: boolean;
   readonly onToggleNav: () => void;
 }): ReactElement | null {
-  if (!isFeatureEnabled('navigationPresets') || !navigationPrefs || !hasChangeHandler) {
+  if (!navigationPrefs || !hasChangeHandler) {
     return null;
   }
   const navPresetLabel = NAVIGATION_PRESETS[navigationPrefs.preset].label;
@@ -256,7 +256,7 @@ function SettingsFooterActions({
           onClick={closeThen(onClose, onDiagnostics)}
         />
       ) : null}
-      {isFeatureEnabled('crashContainment') && onCopyErrorReport ? (
+      {onCopyErrorReport ? (
         <MenuActionItem
           testId="settings-copy-error-report"
           label="Copy error report"
@@ -281,12 +281,7 @@ function renderNavigationPanel(
   onChangeNavigationPrefs: ((next: WorkspaceNavigation) => void) | undefined,
   onCloseNav: () => void,
 ): ReactElement | null {
-  if (
-    !navOpen ||
-    !isFeatureEnabled('navigationPresets') ||
-    !navigationPrefs ||
-    !onChangeNavigationPrefs
-  ) {
+  if (!navOpen || !navigationPrefs || !onChangeNavigationPrefs) {
     return null;
   }
   return (

@@ -1,5 +1,4 @@
 import {
-  isFeatureEnabled,
   toModeOption,
   type ModeCommandContribution,
   type ModeId,
@@ -45,15 +44,7 @@ export function enabledModeManifests(
 ): readonly ModeManifest[] {
   return registry
     .map((entry) => entry.manifest)
-    .filter(
-      (manifest) =>
-        manifest.enabled &&
-        (manifest.id !== 'materials' || isFeatureEnabled('materialsMode')) &&
-        (manifest.id !== 'mesh' || isFeatureEnabled('meshMode')) &&
-        (manifest.id !== 'svg' || isFeatureEnabled('svgMode')) &&
-        (manifest.id !== 'scan' || isFeatureEnabled('scanMode')) &&
-        (manifest.id !== 'motion' || isFeatureEnabled('motionMode')),
-    )
+    .filter((manifest) => manifest.enabled)
     .sort((a, b) => a.order - b.order);
 }
 
