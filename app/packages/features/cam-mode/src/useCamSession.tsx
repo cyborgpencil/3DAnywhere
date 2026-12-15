@@ -1,0 +1,402 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type {
+  CamOverlaySpec,
+  CamProbeMacroKind,
+  CamStockBox,
+  CamStockSetup,
+  HostBodyMeshView,
+} from '@3da/core';
+import type {
+  CamChromeRenderProps,
+  CamFeatureSessionBridge,
+  CamFeatureSessionDeps,
+  CamPanelKind,
+  CamRunnerStateSlice,
+} from './camSessionBridge';
+import type { CamToolpathResult, StockSimulationResult } from './index';
+
+export type {
+  CamChromeRenderProps,
+  CamFeatureSessionBridge,
+  CamFeatureSessionDeps,
+  CamPanelKind,
+  CamRunnerStateSlice,
+} from './camSessionBridge';
+
+function useCamSimState(deps: {
+  readonly active: boolean;
+  readonly panel: CamPanelKind;
+  readonly meshes: readonly HostBodyMeshView[];
+  readonly setupDraft: CamStockSetup | null;
+  readonly result: CamToolpathResult | null;
+  readonly ncText: string | null;
+  readonly activeToolId: string;
+  readonly runStockSimAt: CamFeatureSessionBridge['runStockSimAt'];
+  readonly setBusy: (v: boolean) => void;
+  readonly setSimResult: (r: StockSimulationResult | null) => void;
+}) {
+  const [simProgress01, setSimProgress01] = useState(1);
+  const [simPlaying, setSimPlaying] = useState(false);
+
+  const runSimAt = useCallback(
+    async (p01: number, gcodeText?: string) => {
+      if (!gcodeText && (!deps.result || deps.result.segments.length === 0)) return;
+      deps.setBusy(true);
+      try {
+        const res = await deps.runStockSimAt({
+          meshes: deps.meshes,
+          setupDraft: deps.setupDraft,
+          toolId: deps.activeToolId,
+          segments: deps.result?.segments ?? [],
+          progress01: p01,
+          gcodeText,
+        });
+        if (res) deps.setSimResult(res);
+      } catch {
+        // Ignore superseded / cancelled simulation ticks during fast scrub.
+      } finally {
+        deps.setBusy(false);
+      }
+    },
+    [deps],
+  );
+
+  useEffect(() => {
+    if (!deps.active || deps.panel !== 'simulate' || !simPlaying) return undefined;
+    const id = setInterval(() => {
+      setSimProgress01((cur) => {
+        const next = cur >= 1 ? 0.1 : Math.min(1, Number((cur + 0.15).toFixed(2)));
+        void runSimAt(next);
+        if (next >= 1) setSimPlaying(false);
+        return next;
+      });
+    }, 350);
+    return () => {
+      clearInterval(id);
+    };
+  }, [deps.active, deps.panel, runSimAt, simPlaying]);
+
+  const onScrubSim = useCallback(
+    (p01: number) => {
+      setSimProgress01(p01);
+      setSimPlaying(false);
+      void runSimAt(p01);
+    },
+    [runSimAt],
+  );
+
+  const onTogglePlaySim = useCallback(() => {
+    setSimPlaying((p) => !p);
+  }, []);
+
+  const runSimNc = useCallback(() => {
+    if (!deps.ncText) return;
+    setSimProgress01(1);
+    setSimPlaying(false);
+    void runSimAt(1, deps.ncText);
+  }, [deps.ncText, runSimAt]);
+
+  return {
+    simProgress01,
+    simPlaying,
+    setSimPlaying,
+    runSimAt,
+    runSimNc,
+    onScrubSim,
+    onTogglePlaySim,
+  };
+}
+
+function buildCamPrimaryChromeHandlers(
+  s: CamRunnerStateSlice,
+  sim: ReturnType<typeof useCamSimState>,
+) {
+  return {
+    onChangeSetup: (p: Partial<CamStockSetup>) => {
+      s.setSetupDraft((c) => (c ? { ...c, ...p } : c));
+    },
+    onApplySetup: s.onApplySetup,
+    onSelectTool: (id: string) => {
+      s.setFinishingDraft((c) => (c ? { ...c, toolId: id } : c));
+    },
+    onSaveTool: s.onSaveTool,
+    onImportTools: s.onImportTools,
+    onChange25d: (p: Partial<NonNullable<CamRunnerStateSlice['draft25d']>>) => {
+      s.setDraft25d((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerate25d: () => {
+      void s.onGenerate25d();
+    },
+    onChange4Axis: (p: Partial<NonNullable<CamRunnerStateSlice['draft4Axis']>>) => {
+      s.setDraft4Axis((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerate4Axis: () => {
+      void s.onGenerate4Axis();
+    },
+    onRunCylinderSim: () => {
+      void s.onRunCylinderSim();
+    },
+    onChangeLaser: (p: Partial<NonNullable<CamRunnerStateSlice['laserDraft']>>) => {
+      s.setLaserDraft((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerateLaser: () => {
+      void s.onGenerateLaser();
+    },
+    onSimulateLaser: (progress01?: number) => {
+      void s.onSimulateLaser(progress01);
+    },
+    onDownloadTmpGcode: s.onDownloadTmpGcode,
+    onDownloadFrameGcode: s.onDownloadFrameGcode,
+    onEmitProbeNc: (nc: string, k: CamProbeMacroKind) => {
+      s.onEmitProbeNc(nc, k);
+    },
+    onClosePanel: () => {
+      s.setPanel('none');
+      sim.setSimPlaying(false);
+    },
+  };
+}
+
+function buildCamSecondaryChromeHandlers(
+  s: CamRunnerStateSlice,
+  sim: ReturnType<typeof useCamSimState>,
+) {
+  return {
+    onChangeFinishing: (p: Parameters<CamChromeRenderProps['onChangeFinishing']>[0]) => {
+      s.setFinishingDraft((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerateFinishing: () => {
+      void s.onGenerateFinishing();
+    },
+    onChangeRoughing: (p: Parameters<CamChromeRenderProps['onChangeRoughing']>[0]) => {
+      s.setRoughingDraft((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerateRoughing: () => {
+      void s.onGenerateRoughing();
+    },
+    onChangeDrilling: (p: Parameters<CamChromeRenderProps['onChangeDrilling']>[0]) => {
+      s.setDrillingDraft((c) => (c ? { ...c, ...p } : c));
+    },
+    onGenerateDrilling: () => {
+      void s.onGenerateDrilling();
+    },
+    onToggleOpSuppressed: s.onToggleOpSuppressed,
+    onRecalcOp: s.onRecalcOp,
+    onDeleteOp: s.onDeleteOp,
+    onChangePostDialect: s.onChangePostDialect,
+    onScrubSim: sim.onScrubSim,
+    onTogglePlaySim: sim.onTogglePlaySim,
+    onRunSim: () => {
+      void sim.runSimAt(sim.simProgress01);
+    },
+    onRunSimNc: sim.runSimNc,
+    onExportNc: s.onExportNc,
+    onOpenPost: () => {
+      void s.openPanel('post');
+    },
+    onOpen25d: () => {
+      void s.openPanel('ops25d');
+    },
+  };
+}
+
+function buildCamChromeProps(
+  deps: CamFeatureSessionDeps,
+  sim: ReturnType<typeof useCamSimState>,
+  stockPreview: CamStockBox | null,
+): CamChromeRenderProps {
+  const { doc, meshes, state: s, bridge } = deps;
+  const camProject = s.featureLoaded ? bridge.resolveCamProject(doc) : null;
+  const tools = camProject?.tools ?? [];
+  return {
+    active: s.active,
+    panel: s.panel,
+    camV2Enabled: true,
+    camThreadMillEnabled: true,
+    meshIntake:
+      s.featureLoaded && s.panel === 'roughing' ? bridge.analyzeCamMeshIntake(meshes) : null,
+    projectName: doc.name,
+    setupDraft: s.setupDraft,
+    stockPreview,
+    tools,
+    operations: camProject?.operations ?? [],
+    currentGeometryHash:
+      s.featureLoaded && s.setupDraft ? bridge.computeCamGeometryHash(doc, s.setupDraft) : '',
+    selectedToolId: s.finishingDraft?.toolId ?? tools[0]?.id ?? 'tool-ball-3',
+    finishingDraft: s.finishingDraft,
+    flowlineFaces: s.flowOpts.faces,
+    flowlineGuides: s.flowOpts.guides,
+    flowlinePickTarget: s.flowlinePickTarget,
+    onFlowlinePickTarget: s.setFlowlinePickTarget,
+    roughingDraft: s.roughingDraft,
+    drillingDraft: s.drillingDraft,
+    draft25d: s.draft25d,
+    draft4Axis: s.draft4Axis,
+    laserDraft: s.laserDraft,
+    laserResult: s.laserResult,
+    laserSimResult: s.laserSimResult,
+    lastLaserExportLabel: s.lastExportLabel,
+    detectedHoles: s.featureLoaded
+      ? bridge.detectPartHoles(doc, stockPreview ? stockPreview.max.z - stockPreview.min.z : 10)
+      : [],
+    busy: s.busy,
+    progressText: s.progressText,
+    result: s.result,
+    rotaryResult: s.rotaryResult,
+    cylSimResult: s.cylSimResult,
+    drillResult: s.drillResult,
+    ncText: s.ncText,
+    simProgress01: sim.simProgress01,
+    simPlaying: sim.simPlaying,
+    simResult: s.simResult,
+    ...buildCamPrimaryChromeHandlers(s, sim),
+    ...buildCamSecondaryChromeHandlers(s, sim),
+  };
+}
+
+function useCamLifecycle(deps: CamFeatureSessionDeps, setSimPlaying: (v: boolean) => void) {
+  const { host, state: s, bridge } = deps;
+  const enter = useCallback(async () => {
+    s.setActive(true);
+    await bridge.initDraftsOnEnter(host.document.getDocument(), s);
+  }, [bridge, host.document, s]);
+
+  const exit = useCallback(() => {
+    s.setActive(false);
+    s.setPanel('none');
+    s.setBusy(false);
+    setSimPlaying(false);
+  }, [s, setSimPlaying]);
+
+  useEffect(
+    () =>
+      host.modeHost.registerSlot({
+        id: 'cam-session',
+        modeId: 'cam',
+        isActive: () => s.active,
+        cancel: exit,
+      }),
+    [exit, host.modeHost, s.active],
+  );
+  return { enter, exit };
+}
+
+function useCamOverlayAndRail(
+  deps: CamFeatureSessionDeps,
+  simProgress01: number,
+  stockPreview: CamStockBox | null,
+  tools: ReturnType<CamFeatureSessionBridge['resolveCamProject']>['tools'],
+  opsCount: number,
+) {
+  const { state: s, bridge } = deps;
+  const { active, featureLoaded, panel } = s;
+  const overlay = useMemo<CamOverlaySpec | null>(() => {
+    if (!active || !featureLoaded || !stockPreview) return null;
+    const toolId =
+      panel === 'roughing'
+        ? (s.roughingDraft?.toolId ?? s.activeToolId)
+        : panel === 'drilling'
+          ? (s.drillingDraft?.toolId ?? s.activeToolId)
+          : (s.finishingDraft?.toolId ?? s.activeToolId);
+    return {
+      stock: stockPreview,
+      segments: s.result?.segments ?? [],
+      stockMesh: panel === 'simulate' ? s.simResult?.stockMesh : undefined,
+      heightfield:
+        panel === 'simulate' && s.simResult
+          ? {
+              stock: stockPreview,
+              nx: s.simResult.heightfield.nx,
+              ny: s.simResult.heightfield.ny,
+              heights: s.simResult.heightfield.heights,
+              gougeMask: s.simResult.heightfield.gougeMask,
+              dirtyRect: s.simResult.heightfield.dirtyRect,
+            }
+          : null,
+      simBackend: panel === 'simulate' ? s.simResult?.simBackend : undefined,
+      guideCurves: s.flowlineGuideCurves.length > 0 ? s.flowlineGuideCurves : undefined,
+      machine: bridge.buildCamMachineVisual({
+        stockPreview,
+        panel,
+        toolId,
+        segments: s.result?.segments ?? [],
+        simProgress01,
+        hasSimMesh: Boolean(s.simResult?.stockMesh),
+        tools,
+      }),
+    };
+  }, [active, bridge, featureLoaded, panel, s, simProgress01, stockPreview, tools]);
+
+  const railActions = useMemo(
+    () =>
+      featureLoaded
+        ? bridge.buildCamRailActions({
+            panel,
+            hasNc: s.ncText !== null,
+            hasToolpath: (s.result?.segments.length ?? 0) > 0,
+            hasOps: opsCount > 0,
+            onOpenPanel: (k) => {
+              if (k !== 'none') void s.openPanel(k);
+            },
+            onPost: s.onExportNc,
+          })
+        : [],
+    [bridge, featureLoaded, opsCount, panel, s],
+  );
+
+  return { overlay, railActions };
+}
+
+/** Feature-owned CAM Mode (`Alt+6`) session hook using `FeatureHostContext`. */
+export function useCamSession(deps: CamFeatureSessionDeps) {
+  const { doc, meshes, state: s, bridge } = deps;
+  const { active, featureLoaded, panel, setupDraft } = s;
+  const sim = useCamSimState({
+    active,
+    panel,
+    meshes,
+    setupDraft,
+    result: s.result,
+    ncText: s.ncText,
+    activeToolId: s.activeToolId,
+    runStockSimAt: bridge.runStockSimAt,
+    setBusy: s.setBusy,
+    setSimResult: s.setSimResult,
+  });
+  const { enter, exit } = useCamLifecycle(deps, sim.setSimPlaying);
+
+  const camProject = useMemo(
+    () => (featureLoaded ? bridge.resolveCamProject(doc) : null),
+    [bridge, doc, featureLoaded],
+  );
+  const stockPreview = useMemo(
+    () =>
+      active && featureLoaded && camProject
+        ? bridge.computeStockBox(meshes, setupDraft ?? camProject.setup)
+        : null,
+    [active, bridge, camProject, featureLoaded, meshes, setupDraft],
+  );
+  const { overlay, railActions } = useCamOverlayAndRail(
+    deps,
+    sim.simProgress01,
+    stockPreview,
+    camProject?.tools ?? [],
+    camProject?.operations.length ?? 0,
+  );
+
+  const panelChrome: ReactNode =
+    active && panel !== 'none'
+      ? bridge.renderChrome(buildCamChromeProps(deps, sim, stockPreview))
+      : null;
+
+  return {
+    active,
+    panel,
+    enter,
+    exit,
+    overlay,
+    railActions,
+    panelChrome,
+    ncText: s.ncText,
+  };
+}

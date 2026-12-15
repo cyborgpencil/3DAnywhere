@@ -1,15 +1,31 @@
 import { expect, test } from '@playwright/test';
 import { createHarnessClient, createInputDriver, gotoApp, resolveAppEntryPath } from '../drivers';
 
-const EXPECTED_SLICE1_SESSIONS = [
+const EXPECTED_SESSIONS = [
   'boolean-session',
+  'cam-session',
   'extrude-session',
   'fillet-session',
   'hole-session',
   'materials-session',
+  'mesh-mode-session',
+  'motion-mode-session',
   'pattern-session',
   'revolve-session',
+  'scan-mode-session',
   'split-session',
+  'svg-mode-session',
+  'trace-session',
+] as const;
+
+const EXPECTED_LAZY_SESSIONS = [
+  'materials-session',
+  'cam-session',
+  'mesh-mode-session',
+  'motion-mode-session',
+  'scan-mode-session',
+  'svg-mode-session',
+  'trace-session',
 ] as const;
 
 function urlWithFeatureHostFlag(enabled: boolean): string {
@@ -19,33 +35,38 @@ function urlWithFeatureHostFlag(enabled: boolean): string {
   return `${url.pathname}${url.search}`;
 }
 
-test.describe('P3-B Feature Host API (Slice 1)', () => {
-  test('registers the first 8 feature-owned sessions and lazily mounts Materials with flag ON', async ({
+test.describe('P3-B Feature Host API', () => {
+  test('registers feature-owned sessions and lazily mounts mode hosts with flag ON', async ({
     page,
   }, testInfo) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
-    // 1. Default load (flag OFF in Slice 1): registry reports enabled=false & all 8 registered.
+    // 1. Default load (flag OFF in Slice 2a): registry reports enabled=false & all 14 registered.
     await gotoApp(page);
     const harness = createHarnessClient(page);
     const defaultStats = await harness.readFeatureHostState();
     expect(defaultStats.enabled).toBe(false);
-    for (const id of EXPECTED_SLICE1_SESSIONS) {
+    for (const id of EXPECTED_SESSIONS) {
       expect(defaultStats.registeredSessions).toContain(id);
     }
-    expect(defaultStats.lazySessions).toContain('materials-session');
+    for (const id of EXPECTED_LAZY_SESSIONS) {
+      expect(defaultStats.lazySessions).toContain(id);
+    }
 
-    // 2. Flag-ON load: verify Extrude and lazy Materials run cleanly via FeatureHostContext.
+    // 2. Flag-ON load: verify Extrude, lazy Materials, and lazy CAM run cleanly via FeatureHostContext.
     await gotoApp(page, urlWithFeatureHostFlag(true));
     const driver = await createInputDriver(page, testInfo);
     const enabledStats = await harness.readFeatureHostState();
     expect(enabledStats.enabled).toBe(true);
-    for (const id of EXPECTED_SLICE1_SESSIONS) {
+    for (const id of EXPECTED_SESSIONS) {
       expect(enabledStats.registeredSessions).toContain(id);
     }
-    expect(enabledStats.lazySessions).toContain('materials-session');
+    for (const id of EXPECTED_LAZY_SESSIONS) {
+      expect(enabledStats.lazySessions).toContain(id);
+    }
     expect(enabledStats.activeSessions).not.toContain('materials-session');
+    expect(enabledStats.activeSessions).not.toContain('cam-session');
 
     // Draw a rectangle and open Part > Extrude through the feature-owned Extrude session.
     await page.getByTestId('rail-tool-sketch.rect').click();
@@ -90,6 +111,13 @@ test.describe('P3-B Feature Host API (Slice 1)', () => {
     await expect
       .poll(async () => Object.keys((await harness.readDocument()).bodyStyles ?? {}).length)
       .toBe(1);
+
+    // Enter CAM mode: lazily mounts CAM session and marks cam-session active.
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-cam').click();
+    await expect
+      .poll(async () => (await harness.readFeatureHostState()).activeSessions)
+      .toContain('cam-session');
 
     expect(errors).toEqual([]);
   });
