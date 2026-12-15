@@ -28,7 +28,8 @@ export type FeatureFlagKey =
   | 'sketch3d'
   | 'camThreadMill'
   | 'solverWorker'
-  | 'frameScheduler';
+  | 'frameScheduler'
+  | 'adaptiveDpr';
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
   partSketchInputs: true,
@@ -60,6 +61,8 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   camThreadMill: true,
   solverWorker: true,
   frameScheduler: true,
+  /** P1-B: lower DPR during orbit/drag/gizmo interaction, restore at rest, skip draws while hidden. */
+  adaptiveDpr: false,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

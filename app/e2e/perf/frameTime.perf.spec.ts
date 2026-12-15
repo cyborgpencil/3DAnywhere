@@ -4,6 +4,7 @@
 // and samples animation-frame deltas and long tasks in the page. Software WebGL in CI is far
 // slower than a real GPU, so the numbers are recorded for trend and comparison, never enforced.
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { env } from 'node:process';
 import { expect, test, type Page } from '@playwright/test';
 import { createHarnessClient, gotoApp } from '../drivers';
 import { PERF_TRIANGLE_COUNTS, makeSphereMesh, toBinaryStl } from './meshFixture';
@@ -72,10 +73,11 @@ async function orbit(page: Page): Promise<void> {
 
 test('orbit frame time with an imported mesh at 10k, 100k and 500k triangles', async ({ page }) => {
   test.setTimeout(900_000);
+  const perfQuery = env.PERF_QUERY ? `?${env.PERF_QUERY.replace(/^\?/, '')}` : undefined;
   const rows: Array<{ triangles: number } & FrameStats> = [];
   for (const target of PERF_TRIANGLE_COUNTS) {
     const mesh = makeSphereMesh(target);
-    await gotoApp(page);
+    await gotoApp(page, perfQuery);
     const harness = createHarnessClient(page);
     // From the second load on, the autosave recovery prompt covers the app and hides the 3D view.
     // It can appear well after load on slow CI runners, so wait for launch to settle first, then

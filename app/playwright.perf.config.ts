@@ -6,6 +6,7 @@ import { defineConfig } from '@playwright/test';
 
 const liveUrl = env.PLAYWRIGHT_LIVE_URL;
 const liveOrigin = liveUrl ? new URL(liveUrl).origin : undefined;
+const perfDpr = env.PERF_DPR ? Number(env.PERF_DPR) : undefined;
 
 export default defineConfig({
   testDir: './e2e/perf',
@@ -29,7 +30,12 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop-mouse',
-      use: { browserName: 'chromium', viewport: { width: 1280, height: 720 }, hasTouch: false },
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 1280, height: 720 },
+        hasTouch: false,
+        ...(perfDpr && Number.isFinite(perfDpr) ? { deviceScaleFactor: perfDpr } : {}),
+      },
     },
   ],
 });

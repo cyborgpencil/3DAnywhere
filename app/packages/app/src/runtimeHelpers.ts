@@ -209,3 +209,25 @@ export function deleteSelectedIdleNode(
   if (committed) idle.clearSelection();
   return committed;
 }
+
+/** Publishes start/end/pulse viewport interaction signals for adaptive render quality. */
+export function createInteractionChannel() {
+  const listeners = new Set<(event: 'start' | 'end' | 'pulse') => void>();
+  const emit = (event: 'start' | 'end' | 'pulse'): void => {
+    for (const listener of listeners) listener(event);
+  };
+  return {
+    subscribe: (listener: (event: 'start' | 'end' | 'pulse') => void): Unsubscribe => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    onInteractionChange: (interacting: boolean): void => {
+      emit(interacting ? 'start' : 'end');
+    },
+    onInteractionPulse: (): void => {
+      emit('pulse');
+    },
+  };
+}

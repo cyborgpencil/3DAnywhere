@@ -439,6 +439,7 @@ function renderWorldUnderlay(
         xray={deps.xray}
         showGrid={u.showGrid}
         tempSnapGrid={u.tempSnapGrid}
+        subscribeInteraction={deps.runtime.subscribeInteraction}
       />
       <SelectShapesOverlay
         box={deps.selectBox ?? null}

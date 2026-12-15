@@ -37,6 +37,7 @@ describe('createFrameScheduler', () => {
       drawCount: 1,
       rafDraws: 1,
       maxDrawsPerFrame: 1,
+      skippedHiddenDraws: 0,
     });
 
     // Second frame burst
@@ -52,6 +53,7 @@ describe('createFrameScheduler', () => {
       drawCount: 2,
       rafDraws: 2,
       maxDrawsPerFrame: 1,
+      skippedHiddenDraws: 0,
     });
   });
 
@@ -88,5 +90,60 @@ describe('createFrameScheduler', () => {
     scheduler.invalidate();
     scheduler.flush();
     expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips draws while hidden and resumes dirty draw on visibility restore', () => {
+    const callbacks = new Map<number, (nowMs: number) => void>();
+    let nextId = 1;
+    let hidden = true;
+    const draw = vi.fn();
+
+    const scheduler = createFrameScheduler({
+      draw,
+      isHidden: () => hidden,
+      requestFrame: (cb) => {
+        const id = nextId++;
+        callbacks.set(id, cb);
+        return id;
+      },
+      cancelFrame: (id) => {
+        callbacks.delete(id);
+      },
+    });
+
+    scheduler.invalidate();
+    scheduler.invalidate();
+    expect(callbacks.size).toBe(0);
+    expect(scheduler.isDirty()).toBe(true);
+    expect(scheduler.getStats().skippedHiddenDraws).toBe(2);
+    expect(draw).not.toHaveBeenCalled();
+
+    hidden = false;
+    scheduler.resume();
+    expect(callbacks.size).toBe(1);
+    const resumed = callbacks.get(1);
+    callbacks.delete(1);
+    resumed?.(16.7);
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(scheduler.isDirty()).toBe(false);
+
+    // Hiding between invalidate() and rAF callback skips draw without losing dirty flag
+    scheduler.invalidate();
+    expect(callbacks.size).toBe(1);
+    hidden = true;
+    const skippedRaf = callbacks.get(2);
+    callbacks.delete(2);
+    skippedRaf?.(33.4);
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(scheduler.isDirty()).toBe(true);
+    expect(scheduler.getStats().skippedHiddenDraws).toBe(3);
+
+    scheduler.resetStats();
+    expect(scheduler.getStats()).toEqual({
+      drawCount: 0,
+      rafDraws: 0,
+      maxDrawsPerFrame: 0,
+      skippedHiddenDraws: 0,
+    });
   });
 });

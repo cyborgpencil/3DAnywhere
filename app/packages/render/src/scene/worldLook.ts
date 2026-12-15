@@ -75,9 +75,21 @@ export function studioBackground(): CanvasTexture {
   return texture;
 }
 
+/** Maximum resting device pixel ratio for crispness without 4K fill-rate overload. */
+export const MAX_WORLD_PIXEL_RATIO = 2;
+/** Target pixel ratio while orbiting, dragging, or pulsing zoom under `adaptiveDpr`. */
+export const INTERACTIVE_WORLD_PIXEL_RATIO = 1.25;
+
+/** Resolves the target WebGL pixel ratio from `devicePixelRatio` and active interaction state. */
+export function resolveWorldPixelRatio(devicePixelRatio: number, interactive: boolean): number {
+  const safeDpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const resting = Math.min(safeDpr, MAX_WORLD_PIXEL_RATIO);
+  return interactive ? Math.min(resting, INTERACTIVE_WORLD_PIXEL_RATIO) : resting;
+}
+
 /** Antialias is set by the renderer constructor; cap the pixel ratio at 2. */
 export function configureWorldRenderer(renderer: WebGLRenderer, pixelRatio: number): void {
-  renderer.setPixelRatio(Math.min(pixelRatio, 2));
+  renderer.setPixelRatio(resolveWorldPixelRatio(pixelRatio, false));
   renderer.setClearColor(new Color(0x17191c), 1);
 }
 

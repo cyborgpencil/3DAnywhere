@@ -7,6 +7,11 @@ import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
+import {
+  ADAPTIVE_RESTORE_DELAY_MS,
+  createAdaptiveQualityController,
+  type AdaptiveQualityController,
+} from './adaptiveQuality';
 import { createDisplaySceneLoop, type DisplayScene } from './displayScene';
 import {
   createFrameScheduler,
@@ -18,7 +23,7 @@ import type { WorldPlanePreview } from './planePreview';
 import type { WorldImageQuad } from './retainedImages';
 import type { WorldScanCloud } from './retainedPoints';
 import { toolPreviewExtent, type ToolPreviewSpec } from './toolPreviewSolids';
-import { configureWorldRenderer, studioBackground } from './worldLook';
+import { configureWorldRenderer, resolveWorldPixelRatio, studioBackground } from './worldLook';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
 export type RenderPlaneFrame = {
   readonly origin: Vec3;
@@ -60,6 +65,8 @@ export type WorldPointMark = {
   readonly color?: number | undefined;
 };
 
+export type WorldInteractionEvent = 'start' | 'end' | 'pulse';
+
 export type WorldViewCanvasProps = {
   readonly visible: boolean;
   readonly camera: CameraState;
@@ -91,6 +98,9 @@ export type WorldViewCanvasProps = {
   readonly timeCursor?: TimeCursorStore | null | undefined;
   /** Evaluates display-scene transforms at `timeSec` during scrub or playback. */
   readonly onTimeCursorTick?: ((timeSec: number, displayScene: DisplayScene) => void) | undefined;
+  /** Optional stream of orbit/drag start, end, and wheel/view-cube pulse events for `adaptiveDpr`. */
+  readonly subscribeInteraction?:
+    ((listener: (event: WorldInteractionEvent) => void) => () => void) | undefined;
 };
 
 function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string) {
@@ -151,6 +161,9 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
 }
 
 export type WorldCanvasRenderStats = FrameSchedulerStats & {
+  readonly pixelRatio: number;
+  readonly restingPixelRatio: number;
+  readonly isInteracting: boolean;
   readonly reset: () => void;
 };
 
@@ -164,25 +177,67 @@ type WorldRendererStore = {
   world: RetainedWorldScene;
   scene: Scene;
   scheduler: FrameScheduler;
+  adaptiveQuality: AdaptiveQualityController;
 };
+
+function readWindowDpr(): number {
+  return typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+}
+
+function isDocumentHidden(): boolean {
+  return isFeatureEnabled('adaptiveDpr') && typeof document !== 'undefined' && document.hidden;
+}
 
 function renderWorldStore(store: WorldRendererStore): void {
   store.renderer.render(store.scene, store.camera);
 }
 
-function attachCanvasStats(canvas: WorldCanvasElement, scheduler: FrameScheduler): void {
+function scheduleWorldDraw(store: WorldRendererStore): void {
+  if (isFeatureEnabled('frameScheduler')) {
+    store.scheduler.invalidate();
+  } else if (isDocumentHidden()) {
+    store.scheduler.recordHiddenSkip();
+  } else {
+    store.scheduler.recordUnscheduledDraw();
+    renderWorldStore(store);
+  }
+}
+
+function syncRendererPixelRatio(store: WorldRendererStore, redrawOnChange: boolean): void {
+  const interactive = isFeatureEnabled('adaptiveDpr') && store.adaptiveQuality.isInteractive();
+  const target = resolveWorldPixelRatio(readWindowDpr(), interactive);
+  if (Math.abs(store.renderer.getPixelRatio() - target) <= 1e-4) return;
+  store.renderer.setPixelRatio(target);
+  if (redrawOnChange) {
+    scheduleWorldDraw(store);
+  }
+}
+
+function attachCanvasStats(canvas: WorldCanvasElement, store: WorldRendererStore): void {
   canvas.renderStats = {
     get drawCount() {
-      return scheduler.getStats().drawCount;
+      return store.scheduler.getStats().drawCount;
     },
     get rafDraws() {
-      return scheduler.getStats().rafDraws;
+      return store.scheduler.getStats().rafDraws;
     },
     get maxDrawsPerFrame() {
-      return scheduler.getStats().maxDrawsPerFrame;
+      return store.scheduler.getStats().maxDrawsPerFrame;
+    },
+    get skippedHiddenDraws() {
+      return store.scheduler.getStats().skippedHiddenDraws;
+    },
+    get pixelRatio() {
+      return store.renderer.getPixelRatio();
+    },
+    get restingPixelRatio() {
+      return resolveWorldPixelRatio(readWindowDpr(), false);
+    },
+    get isInteracting() {
+      return store.adaptiveQuality.isInteractive();
     },
     reset: () => {
-      scheduler.resetStats();
+      store.scheduler.resetStats();
     },
   };
 }
@@ -200,12 +255,7 @@ function useDisplaySceneSubscription(
       const store = storeRef.current;
       if (!store) return;
       store.world.applyDisplayScene(displayScene);
-      if (isFeatureEnabled('frameScheduler')) {
-        store.scheduler.invalidate();
-      } else {
-        store.scheduler.recordUnscheduledDraw();
-        renderWorldStore(store);
-      }
+      scheduleWorldDraw(store);
     };
     if (timeCursor) {
       const loop = createDisplaySceneLoop({
@@ -233,7 +283,7 @@ function mountWorldCanvas(
   } catch {
     return undefined;
   }
-  configureWorldRenderer(renderer, window.devicePixelRatio || 1);
+  configureWorldRenderer(renderer, readWindowDpr());
   const scene = new Scene();
   scene.background = studioBackground();
   const camera = createMatchedThreeCamera(initialCamera);
@@ -243,24 +293,48 @@ function mountWorldCanvas(
       const store = storeRef.current;
       if (store) renderWorldStore(store);
     },
+    isHidden: isDocumentHidden,
   });
-  storeRef.current = { renderer, scene, camera, world, scheduler };
-  attachCanvasStats(canvas, scheduler);
+  const adaptiveQuality = createAdaptiveQualityController({
+    isEnabled: () => isFeatureEnabled('adaptiveDpr'),
+    restoreDelayMs: ADAPTIVE_RESTORE_DELAY_MS,
+    onInteractiveChange: () => {
+      const active = storeRef.current;
+      if (active) syncRendererPixelRatio(active, true);
+    },
+  });
+  const store: WorldRendererStore = { renderer, scene, camera, world, scheduler, adaptiveQuality };
+  storeRef.current = store;
+  attachCanvasStats(canvas, store);
   const flushNow = (): void => {
-    const store = storeRef.current;
-    if (!store) return;
+    const active = storeRef.current;
+    if (!active) return;
+    active.adaptiveQuality.restoreImmediate();
+    syncRendererPixelRatio(active, false);
     if (isFeatureEnabled('frameScheduler')) {
-      store.scheduler.flush();
+      active.scheduler.flush();
     } else {
-      store.scheduler.recordUnscheduledDraw();
-      renderWorldStore(store);
+      active.scheduler.recordUnscheduledDraw();
+      renderWorldStore(active);
+    }
+  };
+  const onVisibilityChange = (): void => {
+    const active = storeRef.current;
+    if (!active || isDocumentHidden()) return;
+    if (isFeatureEnabled('frameScheduler')) {
+      active.scheduler.resume();
+    } else if (active.scheduler.isDirty()) {
+      active.scheduler.flush();
     }
   };
   canvas.addEventListener('webglcontextrestored', flushNow);
   canvas.addEventListener('3da:prepare-capture', flushNow);
+  document.addEventListener('visibilitychange', onVisibilityChange);
   return () => {
     canvas.removeEventListener('webglcontextrestored', flushNow);
     canvas.removeEventListener('3da:prepare-capture', flushNow);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    adaptiveQuality.dispose();
     scheduler.dispose();
     delete canvas.renderStats;
     world.dispose();
@@ -275,36 +349,46 @@ function mountWorldCanvas(
  * rebuilt, and a frame is drawn only when something visible changed.
  */
 export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
+  const { visible, subscribeInteraction } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const storeRef = useRef<WorldRendererStore | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !props.visible) return undefined;
+    if (!canvas || !visible) return undefined;
     return mountWorldCanvas(canvas, props.camera, storeRef);
     // Recreate the renderer when the world view becomes visible.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.visible]);
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible || !subscribeInteraction) return undefined;
+    return subscribeInteraction((event) => {
+      const aq = storeRef.current?.adaptiveQuality;
+      if (!aq) return;
+      if (event === 'start') aq.setPointerActive(true);
+      else if (event === 'end') aq.setPointerActive(false);
+      else aq.pulse();
+    });
+  }, [visible, subscribeInteraction]);
 
   useEffect(() => {
     const store = storeRef.current;
     if (!store || !props.visible) return;
+    store.adaptiveQuality.setGizmoActive(Boolean(props.moveGizmo?.activeHandle));
     const wantPersp = props.camera.projection === 'perspective';
     if (wantPersp !== store.camera instanceof PerspectiveCamera) {
       store.camera = createMatchedThreeCamera(props.camera);
     }
-    const plan = store.world.update({ ...props, pixelRatio: store.renderer.getPixelRatio() });
+    const restingDpr = resolveWorldPixelRatio(readWindowDpr(), false);
+    const plan = store.world.update({ ...props, pixelRatio: restingDpr });
     if (!plan.redraw) return;
     if (plan.viewportChanged) {
+      syncRendererPixelRatio(store, false);
       store.renderer.setSize(props.viewport.width, props.viewport.height, false);
     }
     syncThreeCamera(store.camera, props.camera, props.viewport);
-    if (isFeatureEnabled('frameScheduler')) {
-      store.scheduler.invalidate();
-    } else {
-      store.scheduler.recordUnscheduledDraw();
-      renderWorldStore(store);
-    }
+    scheduleWorldDraw(store);
   }, [props]);
 
   useDisplaySceneSubscription(

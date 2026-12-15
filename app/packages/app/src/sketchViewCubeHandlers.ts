@@ -355,6 +355,7 @@ export function applyOrbitDrag(
   delta: { readonly x: number; readonly y: number },
 ): void {
   runtime.clearSnapTempGrid();
+  runtime.notifyInteractionPulse();
   setCam(runtime, cubeGrabOrbit(runtime.store.getCamera(), delta), false);
 }
 

@@ -66,6 +66,7 @@ import { clearDesktopClipboard } from './desktopActions';
 import { attachAppModel, type AppModelRuntime } from './model/attachAppModel';
 import {
   createInitialSketchDocument,
+  createInteractionChannel,
   createNavigationPrefsController,
   createReactiveValue,
   deleteSelectedIdleNode,
@@ -167,6 +168,10 @@ export type AppRuntime = {
   readonly projectToSketch: (pt: Point2D) => Vec2Mm;
   readonly getHarnessCounts: () => HarnessCounts;
   readonly subscribeCounts: (listener: () => void) => Unsubscribe;
+  readonly subscribeInteraction: (
+    listener: (event: 'start' | 'end' | 'pulse') => void,
+  ) => Unsubscribe;
+  readonly notifyInteractionPulse: () => void;
   readonly resetForTest: (options?: ResetForTestOptions) => void;
   readonly nextId: IdGenerator;
   readonly model: AppModelRuntime;
@@ -245,14 +250,18 @@ function createRuntimeLaunch(
   });
 }
 
+type RuntimeServiceDeps = {
+  readonly getSelectedSketchEntityIds: () => readonly NodeId[];
+  readonly isRegionSelectToolActive: () => boolean;
+  readonly onInteractionChange?: ((interacting: boolean) => void) | undefined;
+  readonly onInteractionPulse?: (() => void) | undefined;
+};
+
 function createRuntimeServices(
   options: CreateAppRuntimeOptions | undefined,
   idGenRef: { current: IdGenerator },
   canvasSizeState: ReturnType<typeof createReactiveValue<CanvasSize>>,
-  deps: {
-    readonly getSelectedSketchEntityIds: () => readonly NodeId[];
-    readonly isRegionSelectToolActive: () => boolean;
-  },
+  deps: RuntimeServiceDeps,
 ) {
   const store = createDocumentStore(createInitialSketchDocument(), {
     shouldBatchCameraNotify: () => isFeatureEnabled('frameScheduler'),
@@ -305,6 +314,8 @@ function createRuntimeServices(
     hasActiveTool: () => toolManager.getActiveTool() !== null || deps.isRegionSelectToolActive(),
     isViewLocked: () => viewLock.getLockedFace() !== null || isGizmoCameraLocked(),
     canDragSelectionAt: (pt) => idleNodeController.canDragSelectionAt(pt),
+    onInteractionChange: deps.onInteractionChange,
+    onInteractionPulse: deps.onInteractionPulse,
   });
   return {
     store,
@@ -436,9 +447,12 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   });
   let readSelectedSketchEntityIds: () => readonly NodeId[] = () => [];
   let isRegionSelectToolActive = (): boolean => false;
+  const interaction = createInteractionChannel();
   const svc = createRuntimeServices(options, idGenRef, canvasSizeState, {
     getSelectedSketchEntityIds: () => readSelectedSketchEntityIds(),
     isRegionSelectToolActive: () => isRegionSelectToolActive(),
+    onInteractionChange: interaction.onInteractionChange,
+    onInteractionPulse: interaction.onInteractionPulse,
   });
   const nav = createNavigationPrefsController(svc.normalizer, buildAppKeymap());
   const hooks = createRuntimeHooks();
@@ -490,6 +504,8 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     projectToSketch: svc.projectToSketch,
     getHarnessCounts: tracker.getCounts,
     subscribeCounts: tracker.subscribe,
+    subscribeInteraction: interaction.subscribe,
+    notifyInteractionPulse: interaction.onInteractionPulse,
     nextId: () => idGenRef.current(),
     model,
     resetForTest: (resetOptions) => {

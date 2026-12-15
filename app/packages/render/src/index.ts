@@ -1,6 +1,17 @@
 export { WORLD_VIEW_FOV_DEG } from './camera/constants';
 export { syncThreeCamera, createMatchedThreeCamera } from './camera/syncThreeCamera';
 export {
+  ADAPTIVE_RESTORE_DELAY_MS,
+  createAdaptiveQualityController,
+  type AdaptiveQualityController,
+  type AdaptiveQualityOptions,
+} from './scene/adaptiveQuality';
+export {
+  INTERACTIVE_WORLD_PIXEL_RATIO,
+  MAX_WORLD_PIXEL_RATIO,
+  resolveWorldPixelRatio,
+} from './scene/worldLook';
+export {
   createFrameScheduler,
   type FrameScheduler,
   type FrameSchedulerOptions,
@@ -10,6 +21,7 @@ export {
   WorldViewCanvas,
   type WorldCanvasElement,
   type WorldCanvasRenderStats,
+  type WorldInteractionEvent,
   type WorldViewCanvasProps,
   type GhostEmphasis,
   type WorldLineSeg,

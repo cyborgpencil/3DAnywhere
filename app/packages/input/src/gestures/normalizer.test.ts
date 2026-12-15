@@ -437,4 +437,50 @@ describe('InputNormalizer', () => {
     ).toMatchObject({ channel: 'view', event: { kind: 'orbit' } });
     lockNorm.handlePointer(ptr('touch', 'up', 90, 60, 720, { pointerId: 24, buttons: 0 }));
   });
+
+  it('tracks interaction start, end, and wheel pulses cleanly', () => {
+    const changes: boolean[] = [];
+    let pulses = 0;
+    const norm = createInputNormalizer({
+      onInteractionChange: (interacting) => changes.push(interacting),
+      onInteractionPulse: () => {
+        pulses += 1;
+      },
+    });
+
+    expect(norm.isInteracting()).toBe(false);
+    // Middle-drag orbit emits true past drag threshold and false on pointerup
+    norm.handlePointer(ptr('mouse', 'down', 100, 100, 10, { button: 1, buttons: 4 }));
+    expect(norm.isInteracting()).toBe(false);
+    norm.handlePointer(ptr('mouse', 'move', 120, 110, 20, { button: -1, buttons: 4 }));
+    expect(norm.isInteracting()).toBe(true);
+    norm.handlePointer(ptr('mouse', 'up', 120, 110, 30, { button: 1, buttons: 0 }));
+    expect(norm.isInteracting()).toBe(false);
+
+    // Two-finger touch pan/zoom emits true while active and false when contacts release
+    norm.handlePointer(ptr('touch', 'down', 50, 50, 100, { pointerId: 1, buttons: 1 }));
+    norm.handlePointer(ptr('touch', 'down', 90, 50, 105, { pointerId: 2, buttons: 1 }));
+    expect(norm.isInteracting()).toBe(true);
+    norm.handlePointer(ptr('touch', 'up', 90, 50, 115, { pointerId: 2, buttons: 0 }));
+    norm.handlePointer(ptr('touch', 'up', 50, 50, 120, { pointerId: 1, buttons: 0 }));
+    expect(norm.isInteracting()).toBe(false);
+
+    // Reset clears mid-drag state cleanly
+    norm.handlePointer(ptr('mouse', 'down', 100, 100, 200, { button: 1, buttons: 4 }));
+    norm.handlePointer(ptr('mouse', 'move', 130, 120, 210, { button: -1, buttons: 4 }));
+    expect(norm.isInteracting()).toBe(true);
+    norm.reset();
+    expect(norm.isInteracting()).toBe(false);
+
+    expect(changes).toEqual([true, false, true, false, true, false]);
+
+    norm.handleWheel({
+      position: { x: 100, y: 100 },
+      deltaX: 0,
+      deltaY: -120,
+      modifiers: NO_MODS,
+      timestampMs: 300,
+    });
+    expect(pulses).toBe(1);
+  });
 });

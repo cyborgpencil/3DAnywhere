@@ -28,6 +28,8 @@ export type InputNormalizerOptions = {
   readonly hasActiveTool?: (() => boolean) | undefined;
   readonly isViewLocked?: (() => boolean) | undefined;
   readonly canDragSelectionAt?: ((position: Point2D) => boolean) | undefined;
+  readonly onInteractionChange?: ((interacting: boolean) => void) | undefined;
+  readonly onInteractionPulse?: (() => void) | undefined;
   readonly profiles?: Partial<Record<RawPointerDevice, Partial<InputProfile>>> | undefined;
   readonly palmRejectionCooldownMs?: number | undefined;
   readonly keymap?: readonly KeyBinding[] | undefined;
@@ -37,6 +39,7 @@ export type InputNormalizer = {
   readonly handlePointer: (sample: RawPointerSample) => readonly NormalizedIntent[];
   readonly handleWheel: (sample: RawWheelSample) => readonly NormalizedIntent[];
   readonly handleKey: (sample: RawKeySample) => readonly NormalizedIntent[];
+  readonly isInteracting: () => boolean;
   readonly setConfig: (next: {
     readonly profiles?: Partial<Record<RawPointerDevice, Partial<InputProfile>>> | undefined;
     readonly keymap?: readonly KeyBinding[] | undefined;
@@ -318,10 +321,14 @@ function handleKeySample(
   return action ? [{ channel: 'action', action, timestampMs: sample.timestampMs }] : [];
 }
 
-/** Creates the stateful gesture normalizer converting mouse, touch, and pen streams into intents. */
-export function createInputNormalizer(options?: InputNormalizerOptions): InputNormalizer {
-  let keymap = options?.keymap;
-  const rt: NormalizerState = {
+function isActiveInteraction(rt: NormalizerState): boolean {
+  return (
+    (rt.activePointer?.dragging ?? false) || rt.twoFinger !== null || rt.threeFingerCenter !== null
+  );
+}
+
+function createInitialNormalizerState(options?: InputNormalizerOptions): NormalizerState {
+  return {
     hasActiveTool: options?.hasActiveTool ?? (() => true),
     isViewLocked: options?.isViewLocked ?? (() => false),
     canDragSelectionAt: options?.canDragSelectionAt ?? (() => false),
@@ -342,24 +349,64 @@ export function createInputNormalizer(options?: InputNormalizerOptions): InputNo
     lastPenActivityMs: Number.NEGATIVE_INFINITY,
     lastTap: null,
   };
+}
+
+function resetNormalizerState(rt: NormalizerState): void {
+  rt.activePointer = null;
+  rt.touchContacts.clear();
+  rt.rejectedTouchIds.clear();
+  rt.twoFinger = null;
+  rt.threeFingerCenter = null;
+  rt.suppressTouchUntilAllUp = false;
+  rt.penDown = false;
+  rt.penHovering = false;
+  rt.lastPenActivityMs = Number.NEGATIVE_INFINITY;
+  rt.lastTap = null;
+}
+
+/** Creates the stateful gesture normalizer converting mouse, touch, and pen streams into intents. */
+export function createInputNormalizer(options?: InputNormalizerOptions): InputNormalizer {
+  let keymap = options?.keymap;
+  let lastInteracting = false;
+  const rt = createInitialNormalizerState(options);
+
+  const syncInteraction = (): void => {
+    const next = isActiveInteraction(rt);
+    if (next === lastInteracting) return;
+    lastInteracting = next;
+    options?.onInteractionChange?.(next);
+  };
 
   return {
     handlePointer: (sample) => {
       const prefixIntents: NormalizedIntent[] = [];
       if (sample.device === 'pen' && !updatePenState(rt, sample, prefixIntents)) {
+        syncInteraction();
         return prefixIntents;
       }
       const profile = rt.profiles[sample.device];
       if (sample.device === 'touch') {
         const touchResult = handleTouchMultitouch(rt, sample, profile);
         if (touchResult.handled) {
+          syncInteraction();
           return [...prefixIntents, ...touchResult.intents];
         }
       }
-      return [...prefixIntents, ...handleSinglePointer(rt, sample, profile)];
+      const intents = [...prefixIntents, ...handleSinglePointer(rt, sample, profile)];
+      syncInteraction();
+      return intents;
     },
-    handleWheel: (sample) => handleWheelSample(rt, sample),
-    handleKey: (sample) => handleKeySample(rt, sample, keymap),
+    handleWheel: (sample) => {
+      const intents = handleWheelSample(rt, sample);
+      if (intents.length > 0) options?.onInteractionPulse?.();
+      return intents;
+    },
+    handleKey: (sample) => {
+      const intents = handleKeySample(rt, sample, keymap);
+      syncInteraction();
+      return intents;
+    },
+    isInteracting: () => lastInteracting,
     setConfig: (next) => {
       if (next.profiles !== undefined) {
         (rt.profiles as Record<'mouse' | 'touch' | 'pen', InputProfile>) = {
@@ -368,21 +415,11 @@ export function createInputNormalizer(options?: InputNormalizerOptions): InputNo
           pen: getInputProfile('pen', next.profiles),
         };
       }
-      if (next.keymap !== undefined) {
-        keymap = next.keymap;
-      }
+      if (next.keymap !== undefined) keymap = next.keymap;
     },
     reset: () => {
-      rt.activePointer = null;
-      rt.touchContacts.clear();
-      rt.rejectedTouchIds.clear();
-      rt.twoFinger = null;
-      rt.threeFingerCenter = null;
-      rt.suppressTouchUntilAllUp = false;
-      rt.penDown = false;
-      rt.penHovering = false;
-      rt.lastPenActivityMs = Number.NEGATIVE_INFINITY;
-      rt.lastTap = null;
+      resetNormalizerState(rt);
+      syncInteraction();
     },
   };
 }
