@@ -84,7 +84,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   /** P1-D: React error boundaries per workspace/panel group + local IndexedDB crash log. */
   crashContainment: true,
   /** P2-A: respawn OCCT worker on crash/timeout with document replay and heap-threshold recycle. */
-  kernelSupervisor: false,
+  kernelSupervisor: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();
