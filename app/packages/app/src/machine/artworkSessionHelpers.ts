@@ -1,44 +1,41 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { getSketchNode, type NodeId, type ToolEvent } from '@3da/core';
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useState,
+  type ComponentType,
+  type ReactElement,
+} from 'react';
+import {
+  getSketchNode,
+  type CameraState,
+  type NodeId,
+  type ProjectDocument,
+  type SketchNode,
+  type ToolEvent,
+} from '@3da/core';
 import {
   buildProfileRegions,
   detectSketchProfiles,
   findProfileRegionAtPoint,
   type ProfileRegion,
 } from '@3da/sketch';
+import type { NumberPadKey, NumberPadState, ViewportRect } from '@3da/ui';
+import {
+  useArtworkDraftState,
+  useArtworkSession,
+  type ArtworkSessionArgs,
+} from '../../../features/svg-outputs/src/useArtworkSession';
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
+import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { ShowToast } from '../files/projectFileActions';
 import type { AppRuntime } from '../runtime';
+import type { useNumberPadControls } from '../useSketchNumberPad';
 
-export type LazyFeatureLoader<T> = {
-  readonly load: () => Promise<T>;
-  readonly getLoaded: () => T | null;
-};
-
-/** Caches the dynamic import of a lazy feature chunk and retries on failure. */
-export function createLazyFeatureLoader<T>(importer: () => Promise<T>): LazyFeatureLoader<T> {
-  let pending: Promise<T> | null = null;
-  let loaded: T | null = null;
-
-  const load = (): Promise<T> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return {
-    load,
-    getLoaded: () => loaded,
-  };
-}
+export { createLazyFeatureLoader, useArtworkDraftState, type LazyFeatureLoader };
 
 /** Loads a lazy artwork module on mount and cancels with a toast if loading fails. */
 export function useLazyFeatureModule<T>(
@@ -68,56 +65,6 @@ export function useLazyFeatureModule<T>(
     };
   }, [errorMessage, loader, mod, onCancel, showToast]);
   return mod;
-}
-
-/** Shared draft state + ref + sketch-switch auto-clear for Modify artwork sessions. */
-export function useArtworkDraftState<TDraft extends { readonly sketchId: string }>(
-  activeSketchId: string | null,
-) {
-  const [draft, setDraft] = useState<TDraft | null>(null);
-  const draftRef = useRef<TDraft | null>(null);
-  const [canApply, setCanApply] = useState(false);
-
-  const clear = useCallback(() => {
-    draftRef.current = null;
-    setDraft(null);
-    setCanApply(false);
-  }, []);
-
-  useEffect(() => {
-    if (draft && activeSketchId !== draft.sketchId) clear();
-  }, [activeSketchId, clear, draft]);
-
-  const updateDraft = useCallback((patch: Partial<TDraft>) => {
-    const curr = draftRef.current;
-    if (!curr) return;
-    const next: TDraft = { ...curr, ...patch };
-    draftRef.current = next;
-    setDraft(next);
-  }, []);
-
-  return { draft, setDraft, draftRef, canApply, setCanApply, clear, updateDraft };
-}
-
-/** Validates an active sketch, preloads the chunk, and clears active sketch tools/selections. */
-export function prepareArtworkToolOpen(deps: {
-  readonly runtime: AppRuntime;
-  readonly preload: () => Promise<unknown>;
-  readonly missingSketchMessage: string;
-  readonly showToast: ShowToast;
-  readonly onBeforeOpen: () => void;
-}): NodeId | null {
-  const sketchId = deps.runtime.store.getDocument().activeSketchId;
-  if (!sketchId) {
-    deps.showToast(deps.missingSketchMessage, 'warn');
-    return null;
-  }
-  void deps.preload().catch(() => undefined);
-  deps.onBeforeOpen();
-  deps.runtime.toolManager.deactivate({ force: 'discard' });
-  deps.runtime.sketchSelection.clear();
-  deps.runtime.idleNodeController.clearSelection();
-  return sketchId;
 }
 
 /** Toggles a closed region in pick order on canvas tap while an artwork region tool is open. */
@@ -150,4 +97,111 @@ export function resolveRegionsInPickOrder(
   return pickedRegionIds
     .map((id) => byId.get(id))
     .filter((region): region is ProfileRegion => region !== undefined);
+}
+
+/** Registers an `svg-outputs` artwork tool session with shared host + selection-clearing wiring. */
+export function useRegisteredArtworkSession<TDraft extends { readonly sketchId: string }, TMod>(
+  args: Omit<ArtworkSessionArgs<TDraft, TMod>, 'host' | 'activeSketchId' | 'onClearSelection'> & {
+    readonly sessionId: string;
+    readonly runtime: AppRuntime;
+    readonly doc: ProjectDocument;
+    readonly showToast: ShowToast;
+  },
+) {
+  const { sessionId, runtime, doc, showToast, ...rest } = args;
+  const host = useAppFeatureHost({ runtime, showToast });
+  const onClearSelection = useCallback(() => {
+    runtime.sketchSelection.clear();
+    runtime.idleNodeController.clearSelection();
+  }, [runtime]);
+  const s = useArtworkSession<TDraft, TMod>({
+    ...rest,
+    host,
+    activeSketchId: doc.activeSketchId,
+    onClearSelection,
+  });
+  useRegisterFeatureSession(runtime.featureHostRegistry, {
+    id: sessionId,
+    featureId: 'svg-outputs',
+    modeId: 'sketch',
+    lazy: true,
+    isActive: () => s.draft !== null,
+  });
+  return s;
+}
+
+export type ArtworkPadChromeProps<TDraft> = {
+  readonly runtime: AppRuntime;
+  readonly doc: ProjectDocument;
+  readonly sketch: SketchNode;
+  readonly camera: CameraState;
+  readonly viewport: ViewportRect;
+  readonly draft: TDraft;
+  readonly padState: NumberPadState | null;
+  readonly padVisible: boolean;
+  readonly showKeypadButton?: boolean | undefined;
+  readonly showToast: ShowToast;
+  readonly onUpdateDraft: (patch: Partial<TDraft>) => void;
+  readonly onOpenField: (key: never) => void;
+  readonly onTogglePad: () => void;
+  readonly onPadKey: (key: NumberPadKey) => void;
+  readonly onPadNext: () => void;
+  readonly onPadDone: () => void;
+  readonly onApply: () => void;
+  readonly onCancel: () => void;
+  readonly onCanApplyChange: (canApply: boolean) => void;
+};
+
+/** Shared NumberPad chrome renderer for Hatch / Offset / StrokeOutline overlays. */
+export function renderArtworkPadChrome<TDraft extends { readonly sketchId: string }>(
+  ChromeComp: ComponentType<ArtworkPadChromeProps<TDraft>>,
+  args: {
+    readonly runtime: AppRuntime;
+    readonly doc: ProjectDocument;
+    readonly camera: CameraState;
+    readonly viewport: ViewportRect;
+    readonly showToast: ShowToast;
+    readonly showKeypadButton: boolean | undefined;
+    readonly pad: ReturnType<typeof useNumberPadControls>;
+    readonly s: {
+      readonly draft: TDraft | null;
+      readonly updateDraft: (patch: Partial<TDraft>) => void;
+      readonly setCanApply: (ok: boolean) => void;
+      readonly apply: () => void;
+      readonly cancel: () => boolean;
+    };
+  },
+): ReactElement | null {
+  const { s, doc, pad } = args;
+  const sketch = s.draft ? getSketchNode(doc, s.draft.sketchId) : null;
+  if (!s.draft || !sketch) return null;
+  return createElement(ChromeComp, {
+    runtime: args.runtime,
+    doc,
+    sketch,
+    camera: args.camera,
+    viewport: args.viewport,
+    draft: s.draft,
+    padState: pad.padState,
+    padVisible: pad.padVisible,
+    showKeypadButton: args.showKeypadButton,
+    showToast: args.showToast,
+    onUpdateDraft: s.updateDraft,
+    onOpenField: (key: string) => {
+      pad.openField(key);
+    },
+    onTogglePad: pad.togglePadVisible,
+    onPadKey: pad.handlePadKey,
+    onPadNext: pad.handlePadNext,
+    onPadDone: pad.handlePadDone,
+    onApply: () => {
+      pad.flushPad();
+      s.apply();
+    },
+    onCancel: () => {
+      pad.clearPad();
+      s.cancel();
+    },
+    onCanApplyChange: s.setCanApply,
+  });
 }

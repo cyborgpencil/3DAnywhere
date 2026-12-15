@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { FeatureHostContext, FeatureHostRegistry, ModeId } from '@3da/core';
-import { createAppFeatureHost, type AppFeatureHostOptions } from './createAppFeatureHost';
+import { createLiveAppFeatureHost, type AppFeatureHostOptions } from './createAppFeatureHost';
 
 /**
  * Provides a stable `FeatureHostContext` across renders by reading volatile workspace
@@ -10,30 +10,7 @@ export function useAppFeatureHost(options: AppFeatureHostOptions): FeatureHostCo
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
-  return useMemo(
-    () =>
-      createAppFeatureHost({
-        runtime: options.runtime,
-        getSelectedSolids: () => optionsRef.current.getSelectedSolids?.() ?? [],
-        setSelectedSolids: (updater) => {
-          optionsRef.current.setSelectedSolids?.(updater);
-        },
-        getSelectMode: () => optionsRef.current.getSelectMode?.() ?? 'auto',
-        setSelectMode: (mode) => {
-          optionsRef.current.setSelectMode?.(mode);
-        },
-        setAppMode: (mode) => {
-          optionsRef.current.setAppMode?.(mode);
-        },
-        showToast: (text, tone) => {
-          optionsRef.current.showToast?.(text, tone);
-        },
-        clearToast: () => {
-          optionsRef.current.clearToast?.();
-        },
-      }),
-    [options.runtime],
-  );
+  return useMemo(() => createLiveAppFeatureHost(options.runtime, optionsRef), [options.runtime]);
 }
 
 /** Registers a feature-owned session with `AppRuntime['featureHostRegistry']` for diagnostics. */

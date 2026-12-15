@@ -1,39 +1,16 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as MachineExportFeature from './machineExportFeature';
 
 export type MachineExportModule = typeof MachineExportFeature;
-
-export type MachineExportLoader = {
-  readonly load: () => Promise<MachineExportModule>;
-  readonly getLoaded: () => MachineExportModule | null;
-};
+export type MachineExportLoader = LazyFeatureLoader<MachineExportModule>;
 
 /** Caches the dynamic import of the lazy Export for machine G-code chunk. */
-export function createMachineExportLoader(
+export const createMachineExportLoader: (
   importer: () => Promise<MachineExportModule>,
-): MachineExportLoader {
-  let pending: Promise<MachineExportModule> | null = null;
-  let loaded: MachineExportModule | null = null;
-
-  const load = (): Promise<MachineExportModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return {
-    load,
-    getLoaded: () => loaded,
-  };
-}
+) => MachineExportLoader = createLazyFeatureLoader;
 
 const defaultLoader = createMachineExportLoader(() => import('./machineExportFeature'));
 

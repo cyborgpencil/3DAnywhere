@@ -1,12 +1,11 @@
-import { useCallback, useRef, type ReactElement } from 'react';
+import { useCallback, type ReactElement } from 'react';
 import { getSketchNode, type CameraState, type ProjectDocument, type ToolEvent } from '@3da/core';
 import type { ViewportRect } from '@3da/ui';
 import type { ShowToast } from '../files/projectFileActions';
 import type { AppRuntime } from '../runtime';
 import {
-  prepareArtworkToolOpen,
   togglePickedSketchRegionAtTap,
-  useArtworkDraftState,
+  useRegisteredArtworkSession,
 } from './artworkSessionHelpers';
 import {
   getLoadedCombineRegionsFeature,
@@ -28,13 +27,7 @@ export type CombineRegionsSession = {
 };
 
 function createInitialCombineRegionsDraft(sketchId: string): CombineRegionsDraft {
-  return {
-    sketchId,
-    pickedRegionIds: [],
-    operation: 'union',
-    original: 'keep',
-    putOn: 'same',
-  };
+  return { sketchId, pickedRegionIds: [], operation: 'union', original: 'keep', putOn: 'same' };
 }
 
 function commitCombineRegionsWithModule(
@@ -64,60 +57,9 @@ function commitCombineRegionsWithModule(
     return;
   }
   clear();
-  const loopWord = result.loopCount === 1 ? 'loop' : 'loops';
-  showToast(`Combine regions · ${String(result.loopCount)} ${loopWord} added`);
-}
-
-function useCombineRegionsActions(deps: {
-  readonly runtime: AppRuntime;
-  readonly showToast: ShowToast;
-  readonly onBeforeOpen: () => void;
-  readonly draftRef: { current: CombineRegionsDraft | null };
-  readonly setDraft: (next: CombineRegionsDraft | null) => void;
-  readonly clear: () => void;
-}) {
-  const { runtime, showToast, onBeforeOpen, draftRef, setDraft, clear } = deps;
-  const applyingRef = useRef(false);
-
-  const openCombineRegions = useCallback(() => {
-    const sketchId = prepareArtworkToolOpen({
-      runtime,
-      preload: loadCombineRegionsFeature,
-      missingSketchMessage: 'Open a sketch before using Combine regions.',
-      showToast,
-      onBeforeOpen,
-    });
-    if (!sketchId) return;
-    const next = createInitialCombineRegionsDraft(sketchId);
-    draftRef.current = next;
-    setDraft(next);
-  }, [draftRef, onBeforeOpen, runtime, setDraft, showToast]);
-
-  const applyCombineRegions = useCallback(() => {
-    const current = draftRef.current;
-    if (!current || current.pickedRegionIds.length < 2) return;
-    const loaded = getLoadedCombineRegionsFeature();
-    if (loaded) {
-      commitCombineRegionsWithModule(loaded, runtime, current, showToast, clear);
-      return;
-    }
-    if (applyingRef.current) return;
-    applyingRef.current = true;
-    void loadCombineRegionsFeature().then(
-      (mod) => {
-        applyingRef.current = false;
-        if (draftRef.current !== null) {
-          commitCombineRegionsWithModule(mod, runtime, draftRef.current, showToast, clear);
-        }
-      },
-      () => {
-        applyingRef.current = false;
-        showToast('Combine regions tool could not be loaded.', 'warn');
-      },
-    );
-  }, [clear, draftRef, runtime, showToast]);
-
-  return { openCombineRegions, applyCombineRegions };
+  showToast(
+    `Combine regions · ${String(result.loopCount)} ${result.loopCount === 1 ? 'loop' : 'loops'} added`,
+  );
 }
 
 /** Eager session controller for Modify > Combine regions; UI and math load lazily. */
@@ -130,57 +72,56 @@ export function useCombineRegionsSession(deps: {
   readonly onBeforeOpen: () => void;
 }): CombineRegionsSession {
   const { runtime, doc, camera, viewport, showToast, onBeforeOpen } = deps;
-  const { draft, setDraft, draftRef, canApply, setCanApply, clear, updateDraft } =
-    useArtworkDraftState<CombineRegionsDraft>(doc.activeSketchId);
-  const { openCombineRegions, applyCombineRegions } = useCombineRegionsActions({
+  const s = useRegisteredArtworkSession<CombineRegionsDraft, CombineRegionsFeatureModule>({
+    sessionId: 'combine-regions-session',
     runtime,
+    doc,
     showToast,
     onBeforeOpen,
-    draftRef,
-    setDraft,
-    clear,
+    missingSketchMessage: 'Open a sketch before using Combine regions.',
+    loadErrorMessage: 'Combine regions tool could not be loaded.',
+    getLoadedMod: getLoadedCombineRegionsFeature,
+    loadMod: loadCombineRegionsFeature,
+    createInitialDraft: createInitialCombineRegionsDraft,
+    canCommit: useCallback((d) => d.pickedRegionIds.length >= 2, []),
+    commitWithMod: useCallback(
+      (mod, cur, clear) => {
+        commitCombineRegionsWithModule(mod, runtime, cur, showToast, clear);
+      },
+      [runtime, showToast],
+    ),
+    onTapDraft: useCallback(
+      (cur, ev, upd) => togglePickedSketchRegionAtTap(runtime, cur, ev, upd),
+      [runtime],
+    ),
   });
-  const cancelCombineRegions = useCallback((): boolean => {
-    if (draftRef.current === null) return false;
-    clear();
-    return true;
-  }, [clear, draftRef]);
-  const onTap = useCallback(
-    (event: ToolEvent): boolean =>
-      draftRef.current
-        ? togglePickedSketchRegionAtTap(runtime, draftRef.current, event, updateDraft)
-        : false,
-    [draftRef, runtime, updateDraft],
-  );
-  const renderChrome: CombineRegionsSession['renderChrome'] = (isDesktopInput) => {
-    const sketch = draft ? getSketchNode(doc, draft.sketchId) : null;
-    if (!draft || !sketch) return null;
-    return (
-      <LazyCombineRegionsChrome
-        runtime={runtime}
-        doc={doc}
-        sketch={sketch}
-        camera={camera}
-        viewport={viewport}
-        draft={draft}
-        isDesktopInput={isDesktopInput}
-        showToast={showToast}
-        onUpdateDraft={updateDraft}
-        onApply={applyCombineRegions}
-        onCancel={cancelCombineRegions}
-        onCanApplyChange={setCanApply}
-      />
-    );
-  };
   return {
-    open: draft !== null,
-    draft,
-    canApply,
-    openCombineRegions,
-    updateDraft,
-    applyCombineRegions,
-    cancelCombineRegions,
-    onTap,
-    renderChrome,
+    open: s.draft !== null,
+    draft: s.draft,
+    canApply: s.canApply,
+    openCombineRegions: s.open,
+    updateDraft: s.updateDraft,
+    applyCombineRegions: s.apply,
+    cancelCombineRegions: s.cancel,
+    onTap: s.onTap,
+    renderChrome: (isDesktopInput) => {
+      const sketch = s.draft ? getSketchNode(doc, s.draft.sketchId) : null;
+      return s.draft && sketch ? (
+        <LazyCombineRegionsChrome
+          runtime={runtime}
+          doc={doc}
+          sketch={sketch}
+          camera={camera}
+          viewport={viewport}
+          draft={s.draft}
+          isDesktopInput={isDesktopInput}
+          showToast={showToast}
+          onUpdateDraft={s.updateDraft}
+          onApply={s.apply}
+          onCancel={s.cancel}
+          onCanApplyChange={s.setCanApply}
+        />
+      ) : null;
+    },
   };
 }

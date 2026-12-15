@@ -1,40 +1,18 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as LazyPanelsFeature from './lazyPanelsFeature';
 import { scheduleWorldViewPreload, type IdlePreloadHost } from '../world/worldViewLoader';
 
 export type LazyPanelsModule = typeof LazyPanelsFeature;
-
-export type LazyPanelsLoader = {
-  readonly load: () => Promise<LazyPanelsModule>;
-  readonly getLoaded: () => LazyPanelsModule | null;
-};
+export type LazyPanelsLoader = LazyFeatureLoader<LazyPanelsModule>;
 
 export const PANELS_IDLE_PRELOAD_DELAY_MS = 1200;
 
 /** Caches the dynamic import of the open-only panels chunk and retries on failure. */
-export function createPanelsLoader(importer: () => Promise<LazyPanelsModule>): LazyPanelsLoader {
-  let pending: Promise<LazyPanelsModule> | null = null;
-  let loaded: LazyPanelsModule | null = null;
-
-  const load = (): Promise<LazyPanelsModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return {
-    load,
-    getLoaded: () => loaded,
-  };
-}
+export const createPanelsLoader: (importer: () => Promise<LazyPanelsModule>) => LazyPanelsLoader =
+  createLazyFeatureLoader;
 
 const defaultLoader = createPanelsLoader(() => import('./lazyPanelsFeature'));
 

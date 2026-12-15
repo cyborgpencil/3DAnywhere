@@ -1,17 +1,36 @@
-import { useCallback, useMemo, type ReactElement } from 'react';
-import type { CameraState, ProjectDocument } from '@3da/core';
+import {
+  createElement,
+  useMemo,
+  type Dispatch,
+  type ReactElement,
+  type SetStateAction,
+} from 'react';
+import type {
+  CameraState,
+  ProjectDocument,
+  Sketch3DConstraintKind,
+  SketchNode,
+  ToolEvent,
+  Vec3Mm,
+} from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
 import type { WorldLineSeg, WorldPolyline } from '@3da/render';
+import {
+  useSketch3DSession as useFeatureSketch3DSession,
+  type Sketch3DSessionBridge,
+} from '../../../features/sketch-3d/src/useSketch3DSession';
+import type { Sketch3DToolDraft } from '../../../features/sketch-3d/src/tools3d';
+import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge } from '../useSketchNumberPad';
+import { create3DSketch } from './create3DSketch';
+import { screenPointToWorldRay } from './ray3d';
+import { getLoadedSketch3D, loadSketch3D, type Sketch3DFeatureModule } from './sketch3dLoader';
 import {
-  renderSketch3DHudElement,
-  useSketch3DActions,
-  useSketch3DCoreState,
-  useSketch3DPadBridge,
-  useSketch3DPointerInterceptor,
-  useSketch3DShortcuts,
-} from './useSketch3DSessionHooks';
+  applyConstraint3DInSketch,
+  finishChain3DInSketch,
+  placePoint3DInSketch,
+} from './sketch3dSessionActions';
 
 export type Sketch3DSessionDeps = {
   readonly runtime: AppRuntime;
@@ -36,83 +55,145 @@ export type Sketch3DSession = {
   readonly padBridge: CustomNumberPadBridge;
 };
 
-/** Coordinates free-space 3D sketching (lazy solver/HUD, triad raycast, shortcuts & Global Undo). */
-export function useSketch3DSession(deps: Sketch3DSessionDeps): Sketch3DSession {
-  const { runtime, activeToolId, showToast, onOpenPadField } = deps;
-  const st = useSketch3DCoreState(deps);
-  const { placeAt, finishChain, start3DSketch } = useSketch3DActions({
-    runtime,
-    stateRef: st.stateRef,
-    setDraft: st.setDraft,
-    setCoordsMm: st.setCoordsMm,
-    manualCoordsRef: st.manualCoordsRef,
-    showToast,
-  });
-  useSketch3DPointerInterceptor({
-    runtime,
-    active: st.active,
-    stateRef: st.stateRef,
-    setDraft: st.setDraft,
-    setCoordsMm: st.setCoordsMm,
-    manualCoordsRef: st.manualCoordsRef,
+function renderSketch3DHud(args: {
+  readonly activeSketch: SketchNode | null;
+  readonly mod: Sketch3DFeatureModule | null;
+  readonly draft: Sketch3DToolDraft;
+  readonly coordsMm: Vec3Mm;
+  readonly dof: number;
+  readonly setDraft: Dispatch<SetStateAction<Sketch3DToolDraft>>;
+  readonly setCoordAxis: (axis: 'x' | 'y' | 'z', value: number) => void;
+  readonly onOpenPadField?: ((key: string) => void) | undefined;
+  readonly placeAt: (pos: Vec3Mm) => void;
+  readonly finishChain: () => void;
+  readonly applyConstraint: (kind: Sketch3DConstraintKind | 'fix' | 'perpendicular') => void;
+}): ReactElement | null {
+  const {
+    activeSketch,
+    mod,
+    draft,
+    coordsMm,
+    dof,
+    setDraft,
+    setCoordAxis,
+    onOpenPadField: openPad,
     placeAt,
     finishChain,
-  });
-  useSketch3DShortcuts({
-    active: st.active,
-    stateRef: st.stateRef,
-    setDraft: st.setDraft,
-    placeAt,
-    finishChain,
-  });
-  const setCoordAxis = useCallback(
-    (axis: 'x' | 'y' | 'z', value: number) => {
-      st.manualCoordsRef.current = true;
-      st.setCoordsMm((prev) => ({ ...prev, [axis]: value }));
+    applyConstraint,
+  } = args;
+  if (!activeSketch || !mod) return null;
+  return createElement(mod.Sketch3DHud, {
+    dof,
+    workPlane: draft.workPlane,
+    axisLock: draft.axisLock,
+    depthMm: draft.depthMm,
+    coordsMm,
+    canFinishChain: draft.chainPointIds.length > 0 || draft.pendingPoints.length > 0,
+    canConstrain: Object.keys(activeSketch.entities).length > 0,
+    onSetWorkPlane: (plane) => {
+      setDraft((p) => ({ ...p, workPlane: plane }));
     },
-    [st],
+    onSetAxisLock: (axis) => {
+      setDraft((p) => ({ ...p, axisLock: axis }));
+    },
+    onStepDepth: (deltaMm) => {
+      setDraft((p) => ({ ...p, depthMm: p.depthMm + deltaMm }));
+    },
+    onChangeCoord: setCoordAxis,
+    onOpenCoordPad: openPad
+      ? (axis) => {
+          openPad(axis === 'x' ? 's3dX' : axis === 'y' ? 's3dY' : 's3dZ');
+        }
+      : undefined,
+    onApplyConstraint: applyConstraint,
+    onPlacePoint: () => {
+      placeAt(coordsMm);
+    },
+    onFinishChain: finishChain,
+  });
+}
+
+/** App wrapper hosting the feature-owned lazy 3D Sketch session (`sketch3d-session`). */
+export function useSketch3DSession(deps: Sketch3DSessionDeps): Sketch3DSession {
+  const {
+    runtime,
+    doc,
+    camera,
+    viewport,
+    uiMode,
+    activeToolId,
+    openMenu,
+    showToast,
+    onOpenPadField,
+  } = deps;
+  const host = useAppFeatureHost({ runtime, showToast });
+
+  const bridge = useMemo<Sketch3DSessionBridge<Sketch3DFeatureModule>>(
+    () => ({
+      getLoadedMod: getLoadedSketch3D,
+      loadMod: loadSketch3D,
+      setEventInterceptor: (fn: ((event: ToolEvent) => boolean) | null) => {
+        runtime.setSketch3DEventInterceptor(fn);
+      },
+      screenPointToWorldRay,
+      placePoint: ({ mod, sketch, activeToolId: tid, draft, pos, snapPointId }) =>
+        placePoint3DInSketch({ runtime, mod, sketch, activeToolId: tid, draft, pos, snapPointId }),
+      finishChain: ({ mod, sketch, activeToolId: tid, draft }) =>
+        finishChain3DInSketch({ runtime, mod, sketch, activeToolId: tid, draft }),
+      create3DSketch: () => {
+        create3DSketch(runtime, { showToast });
+      },
+      applyConstraint: ({ mod, sketch, kind }) => {
+        applyConstraint3DInSketch({ runtime, mod, sketch, kind, showToast });
+      },
+    }),
+    [runtime, showToast],
   );
-  const padBridge = useSketch3DPadBridge(st.stateRef, setCoordAxis);
-  const dof = useMemo(
-    () => (st.activeSketch && st.mod ? st.mod.estimateSketch3DDof(st.activeSketch) : 0),
-    [st.activeSketch, st.mod],
-  );
-  const previewLinework = useMemo(
-    () => (st.active && st.mod ? st.mod.build3DPreviewLinework(st.draft, activeToolId) : null),
-    [st.active, activeToolId, st.draft, st.mod],
-  );
+
+  const core = useFeatureSketch3DSession({
+    host,
+    doc,
+    camera,
+    viewport,
+    uiMode,
+    activeToolId,
+    openMenu,
+    bridge,
+  });
+
+  useRegisterFeatureSession(runtime.featureHostRegistry, {
+    id: 'sketch3d-session',
+    featureId: 'sketch-3d',
+    modeId: 'sketch',
+    lazy: true,
+    isActive: () => core.active,
+  });
+
   const hudChrome = useMemo(
     () =>
-      renderSketch3DHudElement({
-        runtime,
-        activeSketch: st.activeSketch,
-        mod: st.mod,
-        draft: st.draft,
-        coordsMm: st.coordsMm,
-        dof,
-        setDraft: st.setDraft,
-        setCoordAxis,
+      renderSketch3DHud({
+        activeSketch: core.activeSketch,
+        mod: core.mod,
+        draft: core.draft,
+        coordsMm: core.coordsMm,
+        dof: core.dof,
+        setDraft: core.setDraft,
+        setCoordAxis: core.setCoordAxis,
         onOpenPadField,
-        placeAt,
-        finishChain,
-        showToast,
+        placeAt: core.placeAt,
+        finishChain: core.finishChain,
+        applyConstraint: core.applyConstraint,
       }),
-    [
-      st.activeSketch,
-      st.coordsMm,
-      dof,
-      st.draft,
-      finishChain,
-      st.mod,
-      onOpenPadField,
-      placeAt,
-      runtime,
-      setCoordAxis,
-      st.setDraft,
-      showToast,
-    ],
+    [core, onOpenPadField],
   );
-  return { active: st.active, previewLinework, hudChrome, start3DSketch, padBridge };
+
+  return {
+    active: core.active,
+    previewLinework: core.previewLinework,
+    hudChrome,
+    start3DSketch: core.start3DSketch,
+    padBridge: core.padBridge,
+  };
 }
 
 /** Controller helper keeping `useSketchAppController` concise while binding 3D Sketch refs. */

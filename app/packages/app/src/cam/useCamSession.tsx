@@ -8,6 +8,7 @@ import {
 } from '../../../features/cam-mode/src/useCamSession';
 import { resetRegisteredMode } from '../errors/crashLogService';
 import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
+import { requireLoadedFeature } from '../featureHost/createAppFeatureHost';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
@@ -86,14 +87,10 @@ function useCamSessionBridge(
 ): CamFeatureSessionBridge {
   return useMemo<CamFeatureSessionBridge>(
     () => ({
-      resolveCamProject: (curDoc) => {
-        const mod = getLoadedCamFeature();
-        if (!mod) throw new Error('CAM Mode feature chunk is not loaded.');
-        return mod.resolveCamProject(curDoc);
-      },
+      resolveCamProject: (curDoc) =>
+        requireLoadedFeature(getLoadedCamFeature(), 'CAM Mode').resolveCamProject(curDoc),
       computeStockBox: (curMeshes, setup) => {
-        const mod = getLoadedCamFeature();
-        if (!mod) throw new Error('CAM Mode feature chunk is not loaded.');
+        const mod = requireLoadedFeature(getLoadedCamFeature(), 'CAM Mode');
         return mod.computeStockBox(
           mod.computeBodiesBoundsMm(mod.toIndexedMeshes(curMeshes)),
           setup,
@@ -104,15 +101,11 @@ function useCamSessionBridge(
       computeCamGeometryHash: (curDoc, setup) =>
         getLoadedCamFeature()?.computeCamGeometryHash(curDoc, setup) ?? '',
       analyzeCamMeshIntake: (curMeshes) => {
-        const mod = getLoadedCamFeature();
-        if (!mod) throw new Error('CAM Mode feature chunk is not loaded.');
+        const mod = requireLoadedFeature(getLoadedCamFeature(), 'CAM Mode');
         return mod.analyzeCamMeshIntake(mod.toIndexedMeshes(curMeshes));
       },
-      buildCamMachineVisual: (args) => {
-        const mod = getLoadedCamFeature();
-        if (!mod) throw new Error('CAM Mode feature chunk is not loaded.');
-        return mod.buildCamMachineVisual(args);
-      },
+      buildCamMachineVisual: (args) =>
+        requireLoadedFeature(getLoadedCamFeature(), 'CAM Mode').buildCamMachineVisual(args),
       buildCamRailActions: (args) => getLoadedCamFeature()?.buildCamRailActions(args) ?? [],
       initDraftsOnEnter: async (curDoc, curState) => {
         const mod = await loadCamFeature();

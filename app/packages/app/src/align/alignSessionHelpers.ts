@@ -11,29 +11,6 @@ import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { AppRuntime } from '../runtime';
 import type { AlignFeatureModule } from './alignFeatureLoader';
 
-export const ALIGN_FALLBACK_RESULT: AlignComputeResult = {
-  ok: false,
-  reason: 'incomplete',
-  message: 'Pick source and target entities.',
-};
-
-export const INITIAL_ALIGN_OPTIONS: AlignOptions = {
-  matchAngle: false,
-  flip: false,
-  offsetMm: 0,
-  bodyX: 'none',
-  bodyY: 'none',
-  bodyZ: 'min',
-};
-
-export function distinctBodyCount(solids: readonly WorldSolidMesh[]): number {
-  const keys = new Set<string>();
-  for (const s of solids) {
-    keys.add(s.featureId ?? s.handleId);
-  }
-  return keys.size;
-}
-
 function buildMultiBodyPreviewMesh(
   mesh: WorldSolidMesh['mesh'],
   deltaMm: { readonly x: number; readonly y: number; readonly z: number },

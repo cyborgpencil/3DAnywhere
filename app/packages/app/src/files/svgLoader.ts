@@ -1,39 +1,16 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as SvgFeature from './svgFeature';
 
 export type SvgFeatureModule = typeof SvgFeature;
-
-export type SvgFeatureLoader = {
-  readonly load: () => Promise<SvgFeatureModule>;
-  readonly getLoaded: () => SvgFeatureModule | null;
-};
+export type SvgFeatureLoader = LazyFeatureLoader<SvgFeatureModule>;
 
 /** Caches the dynamic import of the SVG chunk and retries if an import fails. */
-export function createSvgFeatureLoader(
+export const createSvgFeatureLoader: (
   importer: () => Promise<SvgFeatureModule>,
-): SvgFeatureLoader {
-  let pending: Promise<SvgFeatureModule> | null = null;
-  let loaded: SvgFeatureModule | null = null;
-
-  const load = (): Promise<SvgFeatureModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return {
-    load,
-    getLoaded: () => loaded,
-  };
-}
+) => SvgFeatureLoader = createLazyFeatureLoader;
 
 const defaultLoader = createSvgFeatureLoader(() => import('./svgFeature'));
 

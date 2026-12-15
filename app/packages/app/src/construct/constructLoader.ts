@@ -1,21 +1,12 @@
+import { createLazyFeatureLoader } from '../featureHost/createLazyFeatureLoader';
 import type * as ConstructFeature from './constructFeature';
 
 export type ConstructFeatureModule = typeof ConstructFeature;
 
-let loadedModule: ConstructFeatureModule | null = null;
-let loadingPromise: Promise<ConstructFeatureModule> | null = null;
+const loader = createLazyFeatureLoader<ConstructFeatureModule>(() => import('./constructFeature'));
 
 /** Synchronously returns the construct dialogs chunk once loaded, or null. */
-export function getLoadedConstructFeature(): ConstructFeatureModule | null {
-  return loadedModule;
-}
+export const getLoadedConstructFeature = loader.getLoaded;
 
 /** Lazy-loads the AddPlane / AddAxis / AddPoint dialogs chunk on demand. */
-export async function loadConstructFeature(): Promise<ConstructFeatureModule> {
-  if (loadedModule !== null) return loadedModule;
-  loadingPromise ??= import('./constructFeature').then((mod) => {
-    loadedModule = mod;
-    return mod;
-  });
-  return loadingPromise;
-}
+export const loadConstructFeature = loader.load;

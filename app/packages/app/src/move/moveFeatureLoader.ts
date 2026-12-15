@@ -1,42 +1,19 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as MoveFeature from './moveFeature';
 import { scheduleWorldViewPreload, type IdlePreloadHost } from '../world/worldViewLoader';
 
 export type MoveFeatureModule = typeof MoveFeature;
-
-export type MoveFeatureLoader = {
-  readonly load: () => Promise<MoveFeatureModule>;
-  readonly getLoaded: () => MoveFeatureModule | null;
-};
+export type MoveFeatureLoader = LazyFeatureLoader<MoveFeatureModule>;
 
 export const MOVE_FEATURE_IDLE_PRELOAD_DELAY_MS = 1500;
 
 /** Caches the dynamic import of the Move execution engine chunk and retries on failure. */
-export function createMoveFeatureLoader(
+export const createMoveFeatureLoader: (
   importer: () => Promise<MoveFeatureModule>,
-): MoveFeatureLoader {
-  let pending: Promise<MoveFeatureModule> | null = null;
-  let loaded: MoveFeatureModule | null = null;
-
-  const load = (): Promise<MoveFeatureModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return {
-    load,
-    getLoaded: () => loaded,
-  };
-}
+) => MoveFeatureLoader = createLazyFeatureLoader;
 
 const defaultLoader = createMoveFeatureLoader(() => import('./moveFeature'));
 

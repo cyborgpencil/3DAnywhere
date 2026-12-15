@@ -1,10 +1,11 @@
-import { createElement, useMemo } from 'react';
+import { createElement, useCallback, useMemo } from 'react';
 import {
   useScanModeSession as useFeatureScanModeSession,
   useScanSessionState,
   type ScanModeFeatureApi,
   type ScanSessionBridge,
 } from '../../../features/scan-mode/src/useScanModeSession';
+import { requireLoadedFeature } from '../featureHost/createAppFeatureHost';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import { activateSketchView } from '../sketchControllerHelpers';
 import { LazyScanChrome } from './LazyScanChrome';
@@ -47,11 +48,7 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
   const worldClouds = useScanWorldClouds(doc);
   const runner = useScanWorkerRunner(
     runtime,
-    () =>
-      loadScanModeFeature().then((m) => {
-        loadedRef.current = m;
-        return m;
-      }),
+    () => resolveLoadedScanFeature(loadedRef) as Promise<ScanModeFeatureModule>,
     showToast,
   );
 
@@ -62,13 +59,17 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
         setScanPreviewOverlay(overlay);
       },
       commitImportedScan: (_mod, fileName, res) => {
-        const full = loadedRef.current ?? getLoadedScanModeFeature();
-        if (!full) throw new Error('Scan Mode feature chunk is not loaded.');
+        const full = requireLoadedFeature(
+          loadedRef.current ?? getLoadedScanModeFeature(),
+          'Scan Mode',
+        );
         return commitImportedScanNode(runtime, full, fileName, res);
       },
       applyCloudUpdate: (_mod, scan, cloud, patch, label, toast) => {
-        const full = loadedRef.current ?? getLoadedScanModeFeature();
-        if (!full) throw new Error('Scan Mode feature chunk is not loaded.');
+        const full = requireLoadedFeature(
+          loadedRef.current ?? getLoadedScanModeFeature(),
+          'Scan Mode',
+        );
         applyScanCloudUpdate(runtime, full, scan, cloud, patch, label, toast, showToast);
       },
       exportScanAsMeshFile: async (cloud, scanName, fmt) => {
@@ -80,22 +81,26 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
         onExitToSketch(sketchId);
       },
       worldClouds,
-      renderChrome: (props) => createElement(LazyScanChrome, props),
     }),
     [loadedRef, onExitToSketch, runtime, showToast, worldClouds],
   );
 
-  const session = useFeatureScanModeSession({ host, state, runner, bridge });
+  const core = useFeatureScanModeSession({ host, state, runner, bridge });
 
   useRegisterFeatureSession(runtime.featureHostRegistry, {
     id: 'scan-mode-session',
     featureId: 'scan-mode',
     modeId: 'scan',
     lazy: true,
-    isActive: () => session.active,
+    isActive: () => core.active,
   });
 
-  return session;
+  const renderChrome = useCallback(
+    () => (core.chromeProps ? createElement(LazyScanChrome, core.chromeProps) : null),
+    [core.chromeProps],
+  );
+
+  return { ...core, renderChrome };
 }
 
 export type ScanModeSession = ReturnType<typeof useScanModeSession>;

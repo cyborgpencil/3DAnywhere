@@ -1,42 +1,19 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as RevolveFeature from './revolveFeature';
 import { scheduleWorldViewPreload, type IdlePreloadHost } from '../world/worldViewLoader';
 
 export type RevolveFeatureModule = typeof RevolveFeature;
-
-export type RevolveFeatureLoader = {
-  readonly load: () => Promise<RevolveFeatureModule>;
-  readonly getLoaded: () => RevolveFeatureModule | null;
-};
+export type RevolveFeatureLoader = LazyFeatureLoader<RevolveFeatureModule>;
 
 export const REVOLVE_IDLE_PRELOAD_DELAY_MS = 1800;
 
-/** Caches the dynamic import of the lazy Revolve feature chunk and retries after failure. */
-export function createRevolveFeatureLoader(
+/** Caches the dynamic import of the lazy Revolve feature chunk and retries on failure. */
+export const createRevolveFeatureLoader: (
   importer: () => Promise<RevolveFeatureModule>,
-): RevolveFeatureLoader {
-  let pending: Promise<RevolveFeatureModule> | null = null;
-  let loaded: RevolveFeatureModule | null = null;
-
-  const load = (): Promise<RevolveFeatureModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return {
-    load,
-    getLoaded: () => loaded,
-  };
-}
+) => RevolveFeatureLoader = createLazyFeatureLoader;
 
 const defaultLoader = createRevolveFeatureLoader(() => import('./revolveFeature'));
 

@@ -2,29 +2,53 @@ import { expect, test } from '@playwright/test';
 import { createHarnessClient, createInputDriver, gotoApp, resolveAppEntryPath } from '../drivers';
 
 const EXPECTED_SESSIONS = [
+  'align-session',
+  'array-session',
   'boolean-session',
+  'bridge-session',
   'cam-session',
+  'combine-regions-session',
+  'construct-session',
   'extrude-session',
   'fillet-session',
+  'hatch-session',
   'hole-session',
   'materials-session',
   'mesh-mode-session',
   'motion-mode-session',
+  'offset-session',
   'pattern-session',
+  'project-session',
   'revolve-session',
   'scan-mode-session',
+  'send-sketch-session',
+  'sketch-align-session',
+  'sketch3d-session',
+  'solid-tools-session',
   'split-session',
+  'stroke-outline-session',
   'svg-mode-session',
+  'text-emboss-session',
   'trace-session',
 ] as const;
 
 const EXPECTED_LAZY_SESSIONS = [
-  'materials-session',
+  'align-session',
   'cam-session',
+  'combine-regions-session',
+  'hatch-session',
+  'materials-session',
   'mesh-mode-session',
   'motion-mode-session',
+  'offset-session',
+  'project-session',
   'scan-mode-session',
+  'send-sketch-session',
+  'sketch-align-session',
+  'sketch3d-session',
+  'stroke-outline-session',
   'svg-mode-session',
+  'text-emboss-session',
   'trace-session',
 ] as const;
 
@@ -42,7 +66,7 @@ test.describe('P3-B Feature Host API', () => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
-    // 1. Default load (flag OFF in Slice 2a): registry reports enabled=false & all 14 registered.
+    // 1. Default load (flag OFF in Slice 2b): registry reports enabled=false & all 28 registered.
     await gotoApp(page);
     const harness = createHarnessClient(page);
     const defaultStats = await harness.readFeatureHostState();
@@ -97,6 +121,17 @@ test.describe('P3-B Feature Host API', () => {
         return model?.status === 'ok' ? model.shapes.length : 0;
       })
       .toBe(1);
+
+    // Enter Part More > Draft and verify solid-tools-session activates, then cancel with Escape.
+    await page.getByTestId('rail-part-more').click();
+    await page.getByTestId('part-more-draft').click();
+    await expect
+      .poll(async () => (await harness.readFeatureHostState()).activeSessions)
+      .toContain('solid-tools-session');
+    await page.keyboard.press('Escape');
+    await expect
+      .poll(async () => (await harness.readFeatureHostState()).activeSessions)
+      .not.toContain('solid-tools-session');
 
     // Enter Materials mode: lazily mounts MaterialsSessionHost and marks materials-session active.
     await page.getByTestId('mode-dropdown').click();

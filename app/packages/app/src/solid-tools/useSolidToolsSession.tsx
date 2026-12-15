@@ -1,19 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  addFeatureCommand,
-  setNodeVisibilityCommand,
-  updateFeatureCommand,
-  type FacePlaneSource,
-  type NodeId,
-  type ProjectDocument,
-} from '@3da/core';
+import { useMemo } from 'react';
+import { type ProjectDocument } from '@3da/core';
 import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef } from '@3da/render';
-import type { RailFlyoutItem } from '@3da/ui';
 import {
-  resolveLoftProfileIds,
-  type SolidExtraToolKind,
-} from '../../../features/solid-tools-plus/src/solidToolsMath';
+  isSolidExtraFeature as isSolidExtraFeatureKind,
+  toggleFaceList,
+  useSolidToolsSession as useFeatureSolidToolsSession,
+  type SolidToolsSessionBridge,
+} from '../../../features/solid-tools-plus/src/useSolidToolsSession';
+import type { SolidExtraToolKind } from '../../../features/solid-tools-plus/src/solidToolsMath';
+import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import { SolidToolsPanelsChrome } from './SolidToolsPanelsChrome';
@@ -31,6 +27,15 @@ import {
 import { loadSolidToolsFeature } from './solidToolsLoader';
 import { useSolidToolsPreview } from './solidToolsPreview';
 
+export { toggleFaceList };
+
+/** Narrow type guard for solid-tools extra features (`shell`, `draft`, `sweep`, `loft`, etc.). */
+export function isSolidExtraFeature(
+  feature: { readonly kind: string } | undefined,
+): feature is SolidExtraFeature {
+  return isSolidExtraFeatureKind(feature);
+}
+
 export type SolidToolsSessionDeps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
@@ -41,341 +46,82 @@ export type SolidToolsSessionDeps = {
   readonly onBeforeOpen: () => void;
 };
 
-export function isSolidExtraFeature(
-  feature: { readonly kind: string } | undefined,
-): feature is SolidExtraFeature {
-  return (
-    feature?.kind === 'shell' ||
-    feature?.kind === 'draft' ||
-    feature?.kind === 'sweep' ||
-    feature?.kind === 'loft' ||
-    feature?.kind === 'circular-pattern' ||
-    feature?.kind === 'mirror-body' ||
-    feature?.kind === 'direct-edit'
-  );
-}
-
-function patchDraftFields(
-  cur: AnySolidToolsDraft,
-  patch: Record<string, unknown>,
-): AnySolidToolsDraft {
-  return { ...cur, data: { ...cur.data, ...patch } } as AnySolidToolsDraft;
-}
-
-export function toggleFaceList(
-  existing: readonly FacePlaneSource[],
-  sameBody: boolean,
-  picked: NonNullable<ReturnType<typeof resolvePickedFaceForTool>>,
-  emptyLabel: string,
-): { readonly faces: readonly FacePlaneSource[]; readonly faceLabel: string } {
-  const base = sameBody ? existing : [];
-  const exists = base.some(
-    (f) => f.featureId === picked.face.featureId && f.role === picked.face.role,
-  );
-  const faces = exists
-    ? base.filter((f) => !(f.featureId === picked.face.featureId && f.role === picked.face.role))
-    : [...base, picked.face];
-  const faceLabel =
-    faces.length === 0
-      ? emptyLabel
-      : faces.length === 1
-        ? picked.faceLabel
-        : `${String(faces.length)} faces`;
-  return { faces, faceLabel };
-}
-
-function applyFaceSelectionToDraft(
-  cur: AnySolidToolsDraft,
-  picked: NonNullable<ReturnType<typeof resolvePickedFaceForTool>>,
-): AnySolidToolsDraft {
-  if (cur.kind === 'shell') {
-    const toggled = toggleFaceList(
-      cur.data.openFaces,
-      cur.data.bodyId === picked.bodyId,
-      picked,
-      'Closed (or tap face)',
-    );
-    return {
-      kind: 'shell',
-      data: {
-        ...cur.data,
-        bodyId: picked.bodyId,
-        openFaces: toggled.faces,
-        faceLabel: toggled.faceLabel,
-      },
-    };
-  }
-  if (cur.kind === 'draft') {
-    const toggled = toggleFaceList(
-      cur.data.faces,
-      cur.data.bodyId === picked.bodyId,
-      picked,
-      'Side walls (auto)',
-    );
-    return {
-      kind: 'draft',
-      data: {
-        ...cur.data,
-        bodyId: picked.bodyId,
-        faces: toggled.faces,
-        faceLabel: toggled.faceLabel,
-      },
-    };
-  }
-  if (cur.kind === 'direct-edit') {
-    return {
-      kind: 'direct-edit',
-      data: {
-        ...cur.data,
-        bodyId: picked.bodyId,
-        face: picked.face,
-        faceLabel: picked.faceLabel,
-        broken: false,
-      },
-    };
-  }
-  return cur;
-}
-
-function commitSolidToolsDraft(
-  runtime: AppRuntime,
-  draft: AnySolidToolsDraft,
-  showToast: (text: string, tone?: 'success' | 'warn') => void,
-): boolean {
-  const err = validateAnySolidToolsDraft(draft);
-  if (err) {
-    showToast(err, 'warn');
-    return false;
-  }
-  const doc = runtime.store.getDocument();
-  const comp = doc.nodes[doc.activeComponentId];
-  const features = comp?.kind === 'component' ? comp.features : [];
-  const nextId = draft.data.editingFeatureId ?? runtime.nextId();
-  const feat = buildSolidExtraFeature(nextId, features, draft);
-  if (!feat) {
-    showToast('Unable to build solid feature.', 'warn');
-    return false;
-  }
-  const bodyCmds = buildSolidToolBodyCommands({
-    doc,
-    feat,
-    nextId: runtime.nextId,
-    isEdit: Boolean(draft.data.editingFeatureId),
-  });
-  if (draft.data.editingFeatureId) {
-    const patch = Object.fromEntries(
-      Object.entries(feat).filter(([k]) => k !== 'id' && k !== 'kind'),
-    );
-    const updateCmd = updateFeatureCommand(doc.activeComponentId, nextId, patch);
-    if (bodyCmds.length > 0) {
-      runtime.store.dispatchBatch(`Update ${feat.name}`, [updateCmd, ...bodyCmds]);
-    } else {
-      runtime.store.dispatch(updateCmd);
-    }
-    showToast(`${feat.kind} updated`, 'success');
-    return true;
-  }
-  const consumedIds: NodeId[] = [];
-  const candidates =
-    draft.kind === 'sweep'
-      ? [draft.data.profileSketchId, draft.data.pathSketchId]
-      : draft.kind === 'loft'
-        ? [...resolveLoftProfileIds(draft.data)]
-        : [];
-  for (const id of candidates) {
-    if (id && !consumedIds.includes(id) && doc.nodes[id]?.visible) consumedIds.push(id);
-  }
-  if (consumedIds.length > 0 || bodyCmds.length > 0) {
-    runtime.store.dispatchBatch(`Add ${feat.name}`, [
-      addFeatureCommand(doc.activeComponentId, feat),
-      ...bodyCmds,
-      ...consumedIds.map((id) => setNodeVisibilityCommand(id, false)),
-    ]);
-    if (consumedIds.length > 0) runtime.pickState.clearPicked();
-  } else {
-    runtime.store.dispatch(addFeatureCommand(doc.activeComponentId, feat));
-  }
-  showToast(`${feat.name} added`, 'success');
-  return true;
-}
-
-function buildPartMoreItems(
-  activeKind: SolidExtraToolKind | null,
-  hasBodies: boolean,
-  sketchCount: number,
-  openTool: (kind: SolidExtraToolKind) => void,
-): readonly RailFlyoutItem[] {
-  return [
-    {
-      id: 'draft',
-      label: 'Draft',
-      icon: 'modify',
-      testId: 'part-more-draft',
-      active: activeKind === 'draft',
-      disabled: !hasBodies,
-      onChoose: () => {
-        openTool('draft');
-      },
-    },
-    {
-      id: 'sweep',
-      label: 'Sweep',
-      icon: 'extrude',
-      testId: 'part-more-sweep',
-      active: activeKind === 'sweep',
-      disabled: sketchCount < 2,
-      onChoose: () => {
-        openTool('sweep');
-      },
-    },
-    {
-      id: 'loft',
-      label: 'Loft',
-      icon: 'modify',
-      testId: 'part-more-loft',
-      active: activeKind === 'loft',
-      disabled: sketchCount < 2,
-      onChoose: () => {
-        openTool('loft');
-      },
-    },
-    {
-      id: 'circular-pattern',
-      label: 'Circular pattern',
-      icon: 'pattern',
-      testId: 'part-more-circular-pattern',
-      active: activeKind === 'circular-pattern',
-      disabled: !hasBodies,
-      onChoose: () => {
-        openTool('circular-pattern');
-      },
-    },
-    {
-      id: 'mirror-body',
-      label: 'Mirror body',
-      icon: 'mirror',
-      testId: 'part-more-mirror-body',
-      active: activeKind === 'mirror-body',
-      disabled: !hasBodies,
-      onChoose: () => {
-        openTool('mirror-body');
-      },
-    },
-    {
-      id: 'direct-edit',
-      label: 'Push / Pull',
-      icon: 'extrude',
-      testId: 'part-more-direct-edit',
-      active: activeKind === 'direct-edit',
-      disabled: !hasBodies,
-      onChoose: () => {
-        openTool('direct-edit');
-      },
-    },
-  ];
-}
-
-function useSyncPickedFaceEffect(
-  activeKind: SolidExtraToolKind | null,
-  doc: ProjectDocument,
-  built: RebuildResult | null,
-  meshes: readonly BodyMeshView[],
-  selectedSolids: readonly ModelSelectionRef[],
-  setDraft: React.Dispatch<React.SetStateAction<AnySolidToolsDraft | null>>,
-): void {
-  const lastKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (activeKind !== 'shell' && activeKind !== 'draft' && activeKind !== 'direct-edit') {
-      lastKeyRef.current = null;
-      return;
-    }
-    const picked = resolvePickedFaceForTool(doc, built, meshes, selectedSolids);
-    if (!picked) {
-      lastKeyRef.current = null;
-      return;
-    }
-    const key = `${picked.bodyId}:${picked.face.featureId}:${picked.face.role}`;
-    if (lastKeyRef.current === key) return;
-    lastKeyRef.current = key;
-    setDraft((cur) => (cur ? applyFaceSelectionToDraft(cur, picked) : cur));
-  }, [activeKind, built, doc, meshes, selectedSolids, setDraft]);
-}
-
+/** App wrapper hosting the feature-owned Solid Tools session. */
 export function useSolidToolsSession(deps: SolidToolsSessionDeps) {
   const { runtime, doc, built, meshes, selectedSolids, showToast, onBeforeOpen } = deps;
-  const [draft, setDraft] = useState<AnySolidToolsDraft | null>(null);
-  const activeKind = draft?.kind ?? null;
-  useSolidToolsPreview(runtime, doc, draft);
-  const cancel = useCallback((): boolean => {
-    if (draft === null) return false;
-    setDraft(null);
-    return true;
-  }, [draft]);
-  const openTool = useCallback(
-    (kind: SolidExtraToolKind) => {
-      onBeforeOpen();
-      void loadSolidToolsFeature().catch(() => undefined);
-      setDraft(createInitialSolidToolDraft({ kind, doc, built, meshes, selectedSolids }));
-    },
-    [built, doc, meshes, onBeforeOpen, selectedSolids],
+  const host = useAppFeatureHost({ runtime, showToast });
+  const picked = useMemo(
+    () => resolvePickedFaceForTool(doc, built, meshes, selectedSolids),
+    [built, doc, meshes, selectedSolids],
   );
-  const openFeature = useCallback(
-    (feature: SolidExtraFeature) => {
-      onBeforeOpen();
-      void loadSolidToolsFeature().catch(() => undefined);
-      const report = built?.featureReports.find((r) => r.featureId === feature.id);
-      setDraft(solidToolDraftFromFeature(doc, built, feature, report?.status));
-    },
-    [built, doc, onBeforeOpen],
+  const pickedFaceKey = picked
+    ? `${picked.bodyId}:${picked.face.featureId}:${picked.face.role}`
+    : null;
+  const sketchCount = useMemo(() => listSketchSelectOptions(doc).length, [doc]);
+
+  const bridge = useMemo<SolidToolsSessionBridge<AnySolidToolsDraft, SolidExtraFeature>>(
+    () => ({
+      preloadFeature: () => {
+        void loadSolidToolsFeature().catch(() => undefined);
+      },
+      createInitialDraft: (kind: SolidExtraToolKind) =>
+        createInitialSolidToolDraft({ kind, doc, built, meshes, selectedSolids }),
+      draftFromFeature: (feature: SolidExtraFeature) => {
+        const report = built?.featureReports.find((r) => r.featureId === feature.id);
+        return solidToolDraftFromFeature(doc, built, feature, report?.status);
+      },
+      resolvePickedFace: () => resolvePickedFaceForTool(doc, built, meshes, selectedSolids),
+      pickedFaceKey,
+      validateDraft: validateAnySolidToolsDraft,
+      buildFeature: (nextId, draft) => {
+        const comp = doc.nodes[doc.activeComponentId];
+        const features = comp?.kind === 'component' ? comp.features : [];
+        return buildSolidExtraFeature(nextId, features, draft);
+      },
+      buildBodyCommands: (feat, isEdit) =>
+        buildSolidToolBodyCommands({ doc, feat, nextId: runtime.nextId, isEdit }),
+      sketchCount,
+      hasBodies: meshes.length > 0,
+      onClearPickedAfterConsume: () => {
+        runtime.pickState.clearPicked();
+      },
+    }),
+    [
+      built,
+      doc,
+      meshes,
+      pickedFaceKey,
+      runtime.nextId,
+      runtime.pickState,
+      selectedSolids,
+      sketchCount,
+    ],
   );
-  const onUseSelectedFace = useCallback(() => {
-    const picked = resolvePickedFaceForTool(doc, built, meshes, selectedSolids);
-    if (!picked) {
-      showToast('Select a planar face on a solid body to re-pick.', 'warn');
-      return;
-    }
-    setDraft((cur) => (cur ? applyFaceSelectionToDraft(cur, picked) : cur));
-  }, [built, doc, meshes, selectedSolids, showToast]);
-  useSyncPickedFaceEffect(activeKind, doc, built, meshes, selectedSolids, setDraft);
-  const apply = useCallback((): boolean => {
-    if (!draft || !commitSolidToolsDraft(runtime, draft, showToast)) return false;
-    setDraft(null);
-    return true;
-  }, [draft, runtime, showToast]);
-  const patchDraft = useCallback((patch: Record<string, unknown>) => {
-    setDraft((cur) => (cur ? patchDraftFields(cur, patch) : cur));
-  }, []);
-  const hasBodies = meshes.length > 0;
-  return {
-    open: draft !== null,
-    draft,
-    editingFeatureId: draft?.data.editingFeatureId ?? null,
-    activeKind,
-    canShell: hasBodies,
-    shellActive: activeKind === 'shell',
-    openTool,
-    openFeature,
-    patchDraft,
-    apply,
-    cancel,
-    panelChrome: (
-      <SolidToolsPanelsChrome
-        doc={doc}
-        meshes={meshes}
-        draft={draft}
-        onChangeDraft={patchDraft}
-        onUseSelectedFace={onUseSelectedFace}
-        onApply={apply}
-        onCancel={cancel}
-      />
-    ),
-    partMoreItems: buildPartMoreItems(
-      activeKind,
-      hasBodies,
-      listSketchSelectOptions(doc).length,
-      openTool,
-    ),
-  };
+
+  const core = useFeatureSolidToolsSession({ host, onBeforeOpen, bridge });
+  useSolidToolsPreview(runtime, doc, core.draft);
+
+  useRegisterFeatureSession(runtime.featureHostRegistry, {
+    id: 'solid-tools-session',
+    featureId: 'solid-tools-plus',
+    modeId: 'part',
+    lazy: false,
+    isActive: () => core.open,
+  });
+
+  const panelChrome = core.draft ? (
+    <SolidToolsPanelsChrome
+      doc={doc}
+      meshes={meshes}
+      draft={core.draft}
+      onChangeDraft={core.patchDraft}
+      onUseSelectedFace={core.onUseSelectedFace}
+      onApply={core.apply}
+      onCancel={core.cancel}
+    />
+  ) : null;
+
+  return { ...core, panelChrome };
 }
 
 export type SolidToolsSession = ReturnType<typeof useSolidToolsSession>;

@@ -1,39 +1,19 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as PatternFeature from './patternFeature';
 import { scheduleWorldViewPreload, type IdlePreloadHost } from '../world/worldViewLoader';
 
 export type PatternFeatureModule = typeof PatternFeature;
-
-export type PatternFeatureLoader = {
-  readonly load: () => Promise<PatternFeatureModule>;
-  readonly getLoaded: () => PatternFeatureModule | null;
-};
+export type PatternFeatureLoader = LazyFeatureLoader<PatternFeatureModule>;
 
 export const PATTERN_FEATURE_IDLE_PRELOAD_DELAY_MS = 2300;
 
 /** Caches the dynamic import of the lazy Pattern feature chunk and retries on failure. */
-export function createPatternFeatureLoader(
+export const createPatternFeatureLoader: (
   importer: () => Promise<PatternFeatureModule>,
-): PatternFeatureLoader {
-  let pending: Promise<PatternFeatureModule> | null = null;
-  let loaded: PatternFeatureModule | null = null;
-
-  const load = (): Promise<PatternFeatureModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return { load, getLoaded: () => loaded };
-}
+) => PatternFeatureLoader = createLazyFeatureLoader;
 
 const defaultLoader = createPatternFeatureLoader(() => import('./patternFeature'));
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   getScanNodes,
   type FeatureHostContext,
@@ -440,17 +440,15 @@ function useScanRailAndChrome(deps: {
     });
   }, [bridge, convertToMesh, openTool, s.activeScan, s.activeTool, s.feature]);
 
-  const renderChrome = useCallback(
-    (): ReactNode =>
+  const chromeProps = useMemo(
+    () =>
       s.active
-        ? bridge.renderChrome(
-            buildLazyScanChromeProps(s, runner, actions, sliceLoopCount, sendSliceToSketch),
-          )
+        ? buildLazyScanChromeProps(s, runner, actions, sliceLoopCount, sendSliceToSketch)
         : null,
-    [actions, bridge, runner, s, sendSliceToSketch, sliceLoopCount],
+    [actions, runner, s, sendSliceToSketch, sliceLoopCount],
   );
 
-  return { railActions, renderChrome };
+  return { railActions, chromeProps };
 }
 
 export type ScanFeatureSessionDeps = {
@@ -506,7 +504,7 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     [applyClean, applyCrop, applyDecimateOrRemesh, applyReconstruct, importSample, importScanBytes],
   );
 
-  const { railActions, renderChrome } = useScanRailAndChrome({
+  const { railActions, chromeProps } = useScanRailAndChrome({
     bridge,
     s,
     runner,
@@ -526,6 +524,6 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     enter,
     exit,
     openTool,
-    renderChrome,
+    chromeProps,
   };
 }

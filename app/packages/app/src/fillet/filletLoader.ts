@@ -7,42 +7,22 @@ import {
   type ComponentType,
   type ReactElement,
 } from 'react';
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as FilletFeature from './filletFeature';
 import { scheduleWorldViewPreload, type IdlePreloadHost } from '../world/worldViewLoader';
 
 export type FilletFeatureModule = typeof FilletFeature;
-
-export type FilletFeatureLoader = {
-  readonly load: () => Promise<FilletFeatureModule>;
-  readonly getLoaded: () => FilletFeatureModule | null;
-};
+export type FilletFeatureLoader = LazyFeatureLoader<FilletFeatureModule>;
 
 export const FILLET_FEATURE_IDLE_PRELOAD_DELAY_MS = 1800;
 
 /** Caches the dynamic import of the lazy Fillet / Chamfer feature chunk and retries on failure. */
-export function createFilletFeatureLoader(
+export const createFilletFeatureLoader: (
   importer: () => Promise<FilletFeatureModule>,
-): FilletFeatureLoader {
-  let pending: Promise<FilletFeatureModule> | null = null;
-  let loaded: FilletFeatureModule | null = null;
-
-  const load = (): Promise<FilletFeatureModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return { load, getLoaded: () => loaded };
-}
+) => FilletFeatureLoader = createLazyFeatureLoader;
 
 const defaultLoader = createFilletFeatureLoader(() => import('./filletFeature'));
 

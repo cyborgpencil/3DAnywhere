@@ -1,26 +1,18 @@
+import { lazy, type ComponentType } from 'react';
+import { createLazyFeatureLoader } from '../featureHost/createLazyFeatureLoader';
 import type * as TextEmbossFeature from './textEmbossFeature';
+import type { TextEmbossPanelProps } from './TextEmbossPanel';
 
 export type TextEmbossFeatureModule = typeof TextEmbossFeature;
 
-let pending: Promise<TextEmbossFeatureModule> | null = null;
-let loaded: TextEmbossFeatureModule | null = null;
+const loader = createLazyFeatureLoader<TextEmbossFeatureModule>(
+  () => import('./textEmbossFeature'),
+);
 
 /** Dynamically imports and caches the lazy 3D Text / Emboss module (retrying on failure). */
-export function loadTextEmbossFeature(): Promise<TextEmbossFeatureModule> {
-  if (pending) return pending;
-  pending = import('./textEmbossFeature').then(
-    (mod) => {
-      loaded = mod;
-      return mod;
-    },
-    (error: unknown) => {
-      pending = null;
-      throw error;
-    },
-  );
-  return pending;
-}
+export const loadTextEmbossFeature = loader.load;
+export const getLoadedTextEmbossFeature = loader.getLoaded;
 
-export function getLoadedTextEmbossFeature(): TextEmbossFeatureModule | null {
-  return loaded;
-}
+export const LazyTextEmbossPanel: ComponentType<TextEmbossPanelProps> = lazy(async () => ({
+  default: (await loadTextEmbossFeature()).TextEmbossPanel,
+}));

@@ -1,21 +1,12 @@
+import { createLazyFeatureLoader } from '../featureHost/createLazyFeatureLoader';
 import type * as CamFeature from './camFeature';
 
 export type CamFeatureModule = typeof CamFeature;
 
-let loadedModule: CamFeatureModule | null = null;
-let loadingPromise: Promise<CamFeatureModule> | null = null;
+const loader = createLazyFeatureLoader<CamFeatureModule>(() => import('./camFeature'));
 
 /** Synchronously returns the loaded CAM feature chunk, or null before lazy load completes. */
-export function getLoadedCamFeature(): CamFeatureModule | null {
-  return loadedModule;
-}
+export const getLoadedCamFeature = loader.getLoaded;
 
 /** Lazy-loads the CAM Mode engine, worker launcher, and React panels. */
-export async function loadCamFeature(): Promise<CamFeatureModule> {
-  if (loadedModule !== null) return loadedModule;
-  loadingPromise ??= import('./camFeature').then((mod) => {
-    loadedModule = mod;
-    return mod;
-  });
-  return loadingPromise;
-}
+export const loadCamFeature = loader.load;

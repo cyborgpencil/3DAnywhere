@@ -1,42 +1,19 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as BooleanFeatureMod from './booleanFeature';
 import { scheduleWorldViewPreload, type IdlePreloadHost } from '../world/worldViewLoader';
 
 export type BooleanFeatureModule = typeof BooleanFeatureMod;
-
-export type BooleanFeatureLoader = {
-  readonly load: () => Promise<BooleanFeatureModule>;
-  readonly getLoaded: () => BooleanFeatureModule | null;
-};
+export type BooleanFeatureLoader = LazyFeatureLoader<BooleanFeatureModule>;
 
 export const BOOLEAN_FEATURE_IDLE_PRELOAD_DELAY_MS = 1800;
 
 /** Caches the dynamic import of the lazy Boolean feature chunk and retries on failure. */
-export function createBooleanFeatureLoader(
+export const createBooleanFeatureLoader: (
   importer: () => Promise<BooleanFeatureModule>,
-): BooleanFeatureLoader {
-  let pending: Promise<BooleanFeatureModule> | null = null;
-  let loaded: BooleanFeatureModule | null = null;
-
-  const load = (): Promise<BooleanFeatureModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return {
-    load,
-    getLoaded: () => loaded,
-  };
-}
+) => BooleanFeatureLoader = createLazyFeatureLoader;
 
 const defaultLoader = createBooleanFeatureLoader(() => import('./booleanFeature'));
 

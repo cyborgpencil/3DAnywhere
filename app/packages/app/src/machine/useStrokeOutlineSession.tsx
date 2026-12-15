@@ -1,11 +1,15 @@
-import { useCallback, useMemo, useRef, type ReactElement } from 'react';
+import { useCallback, useMemo, type ComponentType, type ReactElement } from 'react';
 import { getSketchNode, type CameraState, type ProjectDocument, type ToolEvent } from '@3da/core';
 import type { ViewportRect } from '@3da/ui';
 import type { ShowToast } from '../files/projectFileActions';
 import type { AppRuntime } from '../runtime';
 import { CANVAS_PX_PER_MM } from '../sketchProjection';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
-import { prepareArtworkToolOpen, useArtworkDraftState } from './artworkSessionHelpers';
+import {
+  renderArtworkPadChrome,
+  useRegisteredArtworkSession,
+  type ArtworkPadChromeProps,
+} from './artworkSessionHelpers';
 import { LazyStrokeOutlineChrome } from './LazyStrokeOutlineChrome';
 import {
   getLoadedStrokeOutlineFeature,
@@ -68,8 +72,9 @@ function commitStrokeOutlineWithModule(
     return;
   }
   clear();
-  const loopWord = result.loopCount === 1 ? 'loop' : 'loops';
-  showToast(`Stroke to outline · ${String(result.loopCount)} ${loopWord} added`);
+  showToast(
+    `Stroke to outline · ${String(result.loopCount)} ${result.loopCount === 1 ? 'loop' : 'loops'} added`,
+  );
 }
 
 function togglePickedChainAtTap(
@@ -93,108 +98,6 @@ function togglePickedChainAtTap(
   return true;
 }
 
-function useStrokeOutlineActions(deps: {
-  readonly runtime: AppRuntime;
-  readonly showToast: ShowToast;
-  readonly onBeforeOpen: () => void;
-  readonly draftRef: { current: StrokeOutlineDraft | null };
-  readonly setDraft: (next: StrokeOutlineDraft | null) => void;
-  readonly clear: () => void;
-}) {
-  const { runtime, showToast, onBeforeOpen, draftRef, setDraft, clear } = deps;
-  const applyingRef = useRef(false);
-
-  const openStrokeOutline = useCallback(() => {
-    const sketchId = prepareArtworkToolOpen({
-      runtime,
-      preload: loadStrokeOutlineFeature,
-      missingSketchMessage: 'Open a sketch before using Stroke to outline.',
-      showToast,
-      onBeforeOpen,
-    });
-    if (!sketchId) return;
-    const next = createInitialStrokeOutlineDraft(sketchId);
-    draftRef.current = next;
-    setDraft(next);
-  }, [draftRef, onBeforeOpen, runtime, setDraft, showToast]);
-
-  const applyStrokeOutline = useCallback(() => {
-    const current = draftRef.current;
-    if (!current || current.pickedChainIds.length === 0) return;
-    const loaded = getLoadedStrokeOutlineFeature();
-    if (loaded) {
-      commitStrokeOutlineWithModule(loaded, runtime, current, showToast, clear);
-      return;
-    }
-    if (applyingRef.current) return;
-    applyingRef.current = true;
-    void loadStrokeOutlineFeature().then(
-      (mod) => {
-        applyingRef.current = false;
-        if (draftRef.current !== null) {
-          commitStrokeOutlineWithModule(mod, runtime, draftRef.current, showToast, clear);
-        }
-      },
-      () => {
-        applyingRef.current = false;
-        showToast('Stroke to outline tool could not be loaded.', 'warn');
-      },
-    );
-  }, [clear, draftRef, runtime, showToast]);
-
-  return { openStrokeOutline, applyStrokeOutline };
-}
-
-function buildStrokeOutlineChromeElement(deps: {
-  readonly runtime: AppRuntime;
-  readonly doc: ProjectDocument;
-  readonly camera: CameraState;
-  readonly viewport: ViewportRect;
-  readonly draft: StrokeOutlineDraft | null;
-  readonly pad: ReturnType<typeof useNumberPadControls>;
-  readonly showKeypadButton: boolean | undefined;
-  readonly showToast: ShowToast;
-  readonly updateDraft: (patch: Partial<StrokeOutlineDraft>) => void;
-  readonly applyStrokeOutline: () => void;
-  readonly cancelStrokeOutline: () => boolean;
-  readonly setCanApply: (canApply: boolean) => void;
-}): ReactElement | null {
-  const { draft, doc, pad } = deps;
-  const sketch = draft ? getSketchNode(doc, draft.sketchId) : null;
-  if (!draft || !sketch) return null;
-  return (
-    <LazyStrokeOutlineChrome
-      runtime={deps.runtime}
-      doc={doc}
-      sketch={sketch}
-      camera={deps.camera}
-      viewport={deps.viewport}
-      draft={draft}
-      padState={pad.padState}
-      padVisible={pad.padVisible}
-      showKeypadButton={deps.showKeypadButton}
-      showToast={deps.showToast}
-      onUpdateDraft={deps.updateDraft}
-      onOpenField={(key) => {
-        pad.openField(key);
-      }}
-      onTogglePad={pad.togglePadVisible}
-      onPadKey={pad.handlePadKey}
-      onPadNext={pad.handlePadNext}
-      onPadDone={pad.handlePadDone}
-      onApply={() => {
-        pad.flushPad();
-        deps.applyStrokeOutline();
-      }}
-      onCancel={() => {
-        pad.clearPad();
-        deps.cancelStrokeOutline();
-      }}
-      onCanApplyChange={deps.setCanApply}
-    />
-  );
-}
-
 /** Eager session controller for Modify > Stroke to outline; UI and math load lazily. */
 export function useStrokeOutlineSession(deps: {
   readonly runtime: AppRuntime;
@@ -205,63 +108,53 @@ export function useStrokeOutlineSession(deps: {
   readonly onBeforeOpen: () => void;
 }): StrokeOutlineSession {
   const { runtime, doc, camera, viewport, showToast, onBeforeOpen } = deps;
-  const { draft, setDraft, draftRef, canApply, setCanApply, clear, updateDraft } =
-    useArtworkDraftState<StrokeOutlineDraft>(doc.activeSketchId);
-  const { openStrokeOutline, applyStrokeOutline } = useStrokeOutlineActions({
+  const s = useRegisteredArtworkSession<StrokeOutlineDraft, StrokeOutlineFeatureModule>({
+    sessionId: 'stroke-outline-session',
     runtime,
+    doc,
     showToast,
     onBeforeOpen,
-    draftRef,
-    setDraft,
-    clear,
+    missingSketchMessage: 'Open a sketch before using Stroke to outline.',
+    loadErrorMessage: 'Stroke to outline tool could not be loaded.',
+    getLoadedMod: getLoadedStrokeOutlineFeature,
+    loadMod: loadStrokeOutlineFeature,
+    createInitialDraft: createInitialStrokeOutlineDraft,
+    canCommit: useCallback((d) => d.pickedChainIds.length > 0, []),
+    commitWithMod: useCallback(
+      (mod, cur, clear) => {
+        commitStrokeOutlineWithModule(mod, runtime, cur, showToast, clear);
+      },
+      [runtime, showToast],
+    ),
+    onTapDraft: useCallback(
+      (cur, ev, upd) => togglePickedChainAtTap(runtime, cur, ev, upd),
+      [runtime],
+    ),
   });
-  const cancelStrokeOutline = useCallback((): boolean => {
-    if (draftRef.current === null) return false;
-    clear();
-    return true;
-  }, [clear, draftRef]);
-  const onTap = useCallback(
-    (event: ToolEvent): boolean =>
-      draftRef.current
-        ? togglePickedChainAtTap(runtime, draftRef.current, event, updateDraft)
-        : false,
-    [draftRef, runtime, updateDraft],
-  );
   const bridge = useMemo<CustomNumberPadBridge>(
     () =>
       createStrokeOutlineNumberPadBridge({
-        isOpen: () => draftRef.current !== null,
-        getDraft: () => draftRef.current,
+        isOpen: () => s.draftRef.current !== null,
+        getDraft: () => s.draftRef.current,
         getUnits: () => runtime.store.getDocument().units,
-        updateDraft,
+        updateDraft: s.updateDraft,
       }),
-    [draftRef, runtime, updateDraft],
+    [runtime, s.draftRef, s.updateDraft],
   );
-  const renderChrome: StrokeOutlineSession['renderChrome'] = (pad, showKeypadButton) =>
-    buildStrokeOutlineChromeElement({
-      runtime,
-      doc,
-      camera,
-      viewport,
-      draft,
-      pad,
-      showKeypadButton,
-      showToast,
-      updateDraft,
-      applyStrokeOutline,
-      cancelStrokeOutline,
-      setCanApply,
-    });
   return {
-    open: draft !== null,
-    draft,
-    canApply,
+    open: s.draft !== null,
+    draft: s.draft,
+    canApply: s.canApply,
     bridge,
-    openStrokeOutline,
-    updateDraft,
-    applyStrokeOutline,
-    cancelStrokeOutline,
-    onTap,
-    renderChrome,
+    openStrokeOutline: s.open,
+    updateDraft: s.updateDraft,
+    applyStrokeOutline: s.apply,
+    cancelStrokeOutline: s.cancel,
+    onTap: s.onTap,
+    renderChrome: (pad, showKeypadButton) =>
+      renderArtworkPadChrome(
+        LazyStrokeOutlineChrome as ComponentType<ArtworkPadChromeProps<StrokeOutlineDraft>>,
+        { runtime, doc, camera, viewport, showToast, showKeypadButton, pad, s },
+      ),
   };
 }

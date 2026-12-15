@@ -1,42 +1,19 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as HoleFeatureMod from './holeFeature';
 import { scheduleWorldViewPreload, type IdlePreloadHost } from '../world/worldViewLoader';
 
 export type HoleFeatureModule = typeof HoleFeatureMod;
-
-export type HoleFeatureLoader = {
-  readonly load: () => Promise<HoleFeatureModule>;
-  readonly getLoaded: () => HoleFeatureModule | null;
-};
+export type HoleFeatureLoader = LazyFeatureLoader<HoleFeatureModule>;
 
 export const HOLE_IDLE_PRELOAD_DELAY_MS = 1800;
 
 /** Caches the dynamic import of the lazy Hole feature chunk and retries on failure. */
-export function createHoleFeatureLoader(
+export const createHoleFeatureLoader: (
   importer: () => Promise<HoleFeatureModule>,
-): HoleFeatureLoader {
-  let pending: Promise<HoleFeatureModule> | null = null;
-  let loaded: HoleFeatureModule | null = null;
-
-  const load = (): Promise<HoleFeatureModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return {
-    load,
-    getLoaded: () => loaded,
-  };
-}
+) => HoleFeatureLoader = createLazyFeatureLoader;
 
 const defaultLoader = createHoleFeatureLoader(() => import('./holeFeature'));
 

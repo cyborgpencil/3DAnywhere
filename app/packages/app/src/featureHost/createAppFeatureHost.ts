@@ -25,7 +25,7 @@ const EMPTY_SELECTION: readonly ModelSelectionRef[] = [];
 
 function createViewportPort(
   runtime: AppRuntime,
-  options: AppFeatureHostOptions,
+  optionsRef: { readonly current: AppFeatureHostOptions },
 ): FeatureHostContext['viewport'] {
   return {
     getCamera: () => runtime.store.getCamera(),
@@ -37,7 +37,7 @@ function createViewportPort(
     },
     getCanvasSize: () => runtime.getCanvasSize(),
     setAppMode: (mode) => {
-      options.setAppMode?.(mode);
+      optionsRef.current.setAppMode?.(mode);
     },
     setExternalToolPreview: (spec: ToolPreviewSpec | null) => {
       runtime.model.externalToolPreview.set(
@@ -62,16 +62,16 @@ function createViewportPort(
 
 function createPickingPort(
   runtime: AppRuntime,
-  options: AppFeatureHostOptions,
+  optionsRef: { readonly current: AppFeatureHostOptions },
 ): FeatureHostContext['picking'] {
   return {
-    getSelectedSolids: () => options.getSelectedSolids?.() ?? EMPTY_SELECTION,
+    getSelectedSolids: () => optionsRef.current.getSelectedSolids?.() ?? EMPTY_SELECTION,
     setSelectedSolids: (updater) => {
-      options.setSelectedSolids?.(updater);
+      optionsRef.current.setSelectedSolids?.(updater);
     },
-    getSelectMode: () => options.getSelectMode?.() ?? 'auto',
+    getSelectMode: () => optionsRef.current.getSelectMode?.() ?? 'auto',
     setSelectMode: (mode) => {
-      options.setSelectMode?.(mode);
+      optionsRef.current.setSelectMode?.(mode);
     },
     getPickState: () => runtime.pickState.getSnapshot(),
     subscribePickState: (listener) => runtime.pickState.subscribe(listener),
@@ -117,12 +117,11 @@ function createKernelJobsPort(runtime: AppRuntime): FeatureHostContext['kernel']
   };
 }
 
-/**
- * Adapts `AppRuntime` and reactive workspace callbacks into a stable `FeatureHostContext`
- * consumed by feature-owned session hooks.
- */
-export function createAppFeatureHost(options: AppFeatureHostOptions): FeatureHostContext {
-  const { runtime } = options;
+/** Live `FeatureHostContext` reading volatile callbacks through `optionsRef` on each call. */
+export function createLiveAppFeatureHost(
+  runtime: AppRuntime,
+  optionsRef: { readonly current: AppFeatureHostOptions },
+): FeatureHostContext {
   return {
     document: {
       store: runtime.store,
@@ -130,8 +129,8 @@ export function createAppFeatureHost(options: AppFeatureHostOptions): FeatureHos
       nextId: runtime.nextId,
       toolManager: runtime.toolManager,
     },
-    viewport: createViewportPort(runtime, options),
-    picking: createPickingPort(runtime, options),
+    viewport: createViewportPort(runtime, optionsRef),
+    picking: createPickingPort(runtime, optionsRef),
     kernel: createKernelJobsPort(runtime),
     modeHost: {
       registerSlot: (slot) => runtime.modeHost.registerSlot(slot),
@@ -145,11 +144,25 @@ export function createAppFeatureHost(options: AppFeatureHostOptions): FeatureHos
     },
     toast: {
       show: (text, tone) => {
-        options.showToast?.(text, tone);
+        optionsRef.current.showToast?.(text, tone);
       },
       clear: () => {
-        options.clearToast?.();
+        optionsRef.current.clearToast?.();
       },
     },
   };
+}
+
+/** Throws a consistent error when a lazy feature session reads an unloaded module chunk. */
+export function requireLoadedFeature<T>(mod: T | null | undefined, label: string): T {
+  if (!mod) throw new Error(`${label} feature chunk is not loaded.`);
+  return mod;
+}
+
+/**
+ * Adapts `AppRuntime` and reactive workspace callbacks into a stable `FeatureHostContext`
+ * consumed by feature-owned session hooks.
+ */
+export function createAppFeatureHost(options: AppFeatureHostOptions): FeatureHostContext {
+  return createLiveAppFeatureHost(options.runtime, { current: options });
 }

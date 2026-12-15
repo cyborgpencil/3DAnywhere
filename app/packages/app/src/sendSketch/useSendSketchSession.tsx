@@ -1,12 +1,7 @@
-import {
-  createElement,
-  useCallback,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type ReactElement,
-} from 'react';
+import { useCallback, type ReactElement } from 'react';
 import type { ProjectDocument } from '@3da/core';
+import { useSendSketchSession as useFeatureSendSketchSession } from '../../../features/sketch-on-face/src/useSendSketchSession';
+import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { AppRuntime } from '../runtime';
 import {
   getLoadedSendSketchFeature,
@@ -14,7 +9,9 @@ import {
   type SendSketchFeatureModule,
 } from './sendSketchLoader';
 
-/** Holds Send Sketch popup state and lazily renders its dialog chunk on demand. */
+type SendTarget = Parameters<SendSketchFeatureModule['executeSendSketch']>[1];
+
+/** App wrapper hosting the feature-owned Send Sketch session (`sketch-on-face`). */
 export function useSendSketchSession(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
@@ -22,67 +19,51 @@ export function useSendSketchSession(deps: {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 }) {
   const { runtime, doc, selectedCount, showToast } = deps;
-  const canvasSize = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
-  const [open, setOpen] = useState(false);
-  const [mod, setMod] = useState<SendSketchFeatureModule | null>(() =>
-    getLoadedSendSketchFeature(),
+  const host = useAppFeatureHost({ runtime, showToast });
+
+  const getCanvasWidth = useCallback(() => runtime.getCanvasSize().width, [runtime]);
+  const getSelectedEntityCount = useCallback(
+    () => runtime.sketchSelection.getSnapshot().entityIds.length,
+    [runtime.sketchSelection],
   );
 
-  useEffect(() => {
-    if (!open || mod) return;
-    let cancelled = false;
-    void loadSendSketchFeature()
-      .then((loaded) => {
-        if (!cancelled) setMod(loaded);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setOpen(false);
-          showToast('Send sketch could not be loaded.', 'warn');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [mod, open, showToast]);
+  const core = useFeatureSendSketchSession<SendSketchFeatureModule>({
+    host,
+    loadFeature: loadSendSketchFeature,
+    getLoadedFeature: getLoadedSendSketchFeature,
+    subscribeCanvasSize: runtime.subscribeCanvasSize,
+    getCanvasWidth,
+    getSelectedSketchEntityCount: getSelectedEntityCount,
+  });
 
-  const openSendSketch = useCallback(() => {
-    if (!runtime.store.getDocument().activeSketchId) {
-      showToast('Open a sketch and select geometry first.', 'warn');
-      return;
-    }
-    if (runtime.sketchSelection.getSnapshot().entityIds.length === 0) {
-      showToast('Select sketch geometry first, then choose Send sketch.', 'warn');
-      return;
-    }
-    void loadSendSketchFeature().catch(() => undefined);
-    setOpen(true);
-  }, [runtime, showToast]);
-
-  const closeSendSketch = useCallback(() => {
-    setOpen(false);
-  }, []);
+  useRegisterFeatureSession(runtime.featureHostRegistry, {
+    id: 'send-sketch-session',
+    featureId: 'sketch-on-face',
+    modeId: 'sketch',
+    lazy: true,
+    isActive: () => core.open,
+  });
 
   const panelChrome: ReactElement | null =
-    open && mod
-      ? createElement(mod.SendSketchPopup, {
-          open,
-          doc,
-          sourceSketchId: doc.activeSketchId,
-          selectedCount,
-          innerScreen: canvasSize.width < 1000,
-          onClose: closeSendSketch,
-          onSelectTarget: (target) => {
-            setOpen(false);
-            mod.executeSendSketch(runtime, target, showToast);
-          },
-        })
-      : null;
+    core.open && core.mod ? (
+      <core.mod.SendSketchPopup
+        open={core.open}
+        doc={doc}
+        sourceSketchId={doc.activeSketchId}
+        selectedCount={selectedCount}
+        innerScreen={core.innerScreen}
+        onClose={core.closeSendSketch}
+        onSelectTarget={(target: SendTarget) => {
+          core.closeSendSketch();
+          core.mod?.executeSendSketch(runtime, target, showToast);
+        }}
+      />
+    ) : null;
 
   return {
-    open,
-    openSendSketch,
-    closeSendSketch,
+    open: core.open,
+    openSendSketch: core.openSendSketch,
+    closeSendSketch: core.closeSendSketch,
     panelChrome,
   };
 }

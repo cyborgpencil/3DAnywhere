@@ -1,39 +1,19 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as SplitFeature from './splitFeature';
 import { scheduleWorldViewPreload, type IdlePreloadHost } from '../world/worldViewLoader';
 
 export type SplitFeatureModule = typeof SplitFeature;
-
-export type SplitFeatureLoader = {
-  readonly load: () => Promise<SplitFeatureModule>;
-  readonly getLoaded: () => SplitFeatureModule | null;
-};
+export type SplitFeatureLoader = LazyFeatureLoader<SplitFeatureModule>;
 
 export const SPLIT_FEATURE_IDLE_PRELOAD_DELAY_MS = 2200;
 
 /** Caches the dynamic import of the lazy Split feature chunk and retries on failure. */
-export function createSplitFeatureLoader(
+export const createSplitFeatureLoader: (
   importer: () => Promise<SplitFeatureModule>,
-): SplitFeatureLoader {
-  let pending: Promise<SplitFeatureModule> | null = null;
-  let loaded: SplitFeatureModule | null = null;
-
-  const load = (): Promise<SplitFeatureModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return { load, getLoaded: () => loaded };
-}
+) => SplitFeatureLoader = createLazyFeatureLoader;
 
 const defaultLoader = createSplitFeatureLoader(() => import('./splitFeature'));
 

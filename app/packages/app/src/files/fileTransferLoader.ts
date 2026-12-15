@@ -1,41 +1,18 @@
+import {
+  createLazyFeatureLoader,
+  type LazyFeatureLoader,
+} from '../featureHost/createLazyFeatureLoader';
 import type * as FileTransferFeature from './fileTransferFeature';
 
 export type FileTransferModule = typeof FileTransferFeature;
-
-export type FileTransferLoader = {
-  readonly load: () => Promise<FileTransferModule>;
-  readonly getLoaded: () => FileTransferModule | null;
-};
+export type FileTransferLoader = LazyFeatureLoader<FileTransferModule>;
 
 export const FILE_TRANSFER_LOAD_ERROR = 'File import/export tools could not be loaded.';
 
 /** Caches the dynamic import of the 3MF/STL/archive transfer chunk and retries on failure. */
-export function createFileTransferLoader(
+export const createFileTransferLoader: (
   importer: () => Promise<FileTransferModule>,
-): FileTransferLoader {
-  let pending: Promise<FileTransferModule> | null = null;
-  let loaded: FileTransferModule | null = null;
-
-  const load = (): Promise<FileTransferModule> => {
-    if (pending) return pending;
-    pending = importer().then(
-      (mod) => {
-        loaded = mod;
-        return mod;
-      },
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      },
-    );
-    return pending;
-  };
-
-  return {
-    load,
-    getLoaded: () => loaded,
-  };
-}
+) => FileTransferLoader = createLazyFeatureLoader;
 
 const defaultLoader = createFileTransferLoader(() => import('./fileTransferFeature'));
 

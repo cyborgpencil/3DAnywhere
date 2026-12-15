@@ -3,6 +3,7 @@ import {
   useMeshModeSession as useFeatureMeshModeSession,
   type MeshModeSessionBridge,
 } from '../../../features/mesh-mode/src/useMeshModeSession';
+import { requireLoadedFeature } from '../featureHost/createAppFeatureHost';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import {
   getImportedBodies,
@@ -64,8 +65,7 @@ function useMeshBridge(deps: MeshModeSessionDeps) {
         });
       },
       runBooleanWorker: (key, input, onProgress) => {
-        const mod = getLoadedMeshModeFeature();
-        if (!mod) throw new Error('Mesh Mode feature chunk is not loaded.');
+        const mod = requireLoadedFeature(getLoadedMeshModeFeature(), 'Mesh Mode');
         return mod.createMeshBooleanRunner(runtime.compute).run(key, input, (p) => {
           onProgress(p.done, p.total);
         });

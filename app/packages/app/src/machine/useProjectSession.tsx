@@ -8,6 +8,7 @@ import {
 } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { ViewportRect } from '@3da/ui';
+import { useRegisteredArtworkSession } from './artworkSessionHelpers';
 import type { ShowToast } from '../files/projectFileActions';
 import { applyModeViewToSolids, modeViewFor } from '../modeView/modeViewScene';
 import { useModeView } from '../modeView/useModeView';
@@ -15,7 +16,6 @@ import { filtersForMode } from '../model/selectionFilters';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { AppRuntime } from '../runtime';
 import { getLoadedWorldView, loadWorldView } from '../world/worldViewLoader';
-import { prepareArtworkToolOpen, useArtworkDraftState } from './artworkSessionHelpers';
 import { LazyProjectChrome } from './LazyProjectChrome';
 import { computeProjection, createInitialProjectDraft, type ProjectDraft } from './projectCompute';
 import {
@@ -118,75 +118,6 @@ function useProjectHighlight(draft: ProjectDraft | null, model: ProjectModel): v
   );
 }
 
-type LiveRefs = {
-  readonly current: {
-    readonly ghostSolids: readonly WorldSolidMesh[];
-    readonly model: ProjectModel;
-    readonly camera: CameraState;
-    readonly viewport: ViewportRect;
-  };
-};
-
-function useProjectApply(
-  runtime: AppRuntime,
-  showToast: ShowToast,
-  draftRef: { readonly current: ProjectDraft | null },
-  live: LiveRefs,
-  clear: () => void,
-): () => void {
-  return useCallback(() => {
-    const current = draftRef.current;
-    if (!current || current.picks.length === 0) return;
-    const bodies = live.current.model.builtMeshes ?? [];
-    const loaded = getLoadedProjectFeature();
-    if (loaded) {
-      commitProject(loaded, runtime, current, bodies, showToast, clear);
-      return;
-    }
-    void loadProjectFeature().then(
-      (mod) => {
-        if (draftRef.current !== null) {
-          commitProject(mod, runtime, draftRef.current, bodies, showToast, clear);
-        }
-      },
-      () => {
-        showToast('Project tool could not be loaded.', 'warn');
-      },
-    );
-  }, [clear, draftRef, live, runtime, showToast]);
-}
-
-function useProjectTap(
-  draftRef: { readonly current: ProjectDraft | null },
-  live: LiveRefs,
-  updateDraft: (patch: Partial<ProjectDraft>) => void,
-): (event: ToolEvent) => boolean {
-  return useCallback(
-    (event: ToolEvent): boolean => {
-      const curr = draftRef.current;
-      if (!curr || event.kind !== 'tap') return false;
-      const world = getLoadedWorldView();
-      const feature = getLoadedProjectFeature();
-      if (!world || !feature) {
-        void Promise.all([loadWorldView(), loadProjectFeature()]).catch(() => undefined);
-        return true;
-      }
-      const l = live.current;
-      const hit = world.pickWorldSolid({
-        camera: l.camera,
-        viewport: l.viewport,
-        pointerPx: event.position,
-        solids: l.ghostSolids,
-        filters: FILTERS[curr.pick],
-      });
-      const item = hit ? hitToPick(hit, curr.pick) : null;
-      if (item) updateDraft({ picks: feature.togglePick(curr.picks, item) });
-      return true;
-    },
-    [draftRef, live, updateDraft],
-  );
-}
-
 function projectBodyName(
   doc: ProjectDocument,
   ghostSolids: readonly WorldSolidMesh[],
@@ -195,6 +126,72 @@ function projectBodyName(
   const bodyId = ghostSolids.find((s) => s.handleId === handleId)?.bodyId ?? '';
   const name = (doc.nodes[bodyId] as { readonly name?: string } | undefined)?.name;
   return name !== undefined && name !== '' ? name : 'Body';
+}
+
+function tapProjectPick(
+  curr: ProjectDraft,
+  event: ToolEvent,
+  live: {
+    readonly ghostSolids: readonly WorldSolidMesh[];
+    readonly camera: CameraState;
+    readonly viewport: ViewportRect;
+  },
+  updateDraft: (patch: Partial<ProjectDraft>) => void,
+): boolean {
+  if (event.kind !== 'tap') return false;
+  const world = getLoadedWorldView();
+  const feature = getLoadedProjectFeature();
+  if (!world || !feature) {
+    void Promise.all([loadWorldView(), loadProjectFeature()]).catch(() => undefined);
+    return true;
+  }
+  const hit = world.pickWorldSolid({
+    camera: live.camera,
+    viewport: live.viewport,
+    pointerPx: event.position,
+    solids: live.ghostSolids,
+    filters: FILTERS[curr.pick],
+  });
+  const item = hit ? hitToPick(hit, curr.pick) : null;
+  if (item) updateDraft({ picks: feature.togglePick(curr.picks, item) });
+  return true;
+}
+
+function renderProjectChrome(args: {
+  readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: ViewportRect;
+  readonly model: ProjectModel;
+  readonly ghostSolids: readonly WorldSolidMesh[];
+  readonly bodyName: (handleId: string) => string;
+  readonly showToast: ShowToast;
+  readonly s: {
+    readonly draft: ProjectDraft | null;
+    readonly updateDraft: (patch: Partial<ProjectDraft>) => void;
+    readonly setCanApply: (ok: boolean) => void;
+    readonly apply: () => void;
+    readonly cancel: () => boolean;
+  };
+}): ReactElement | null {
+  const { s, doc } = args;
+  const sketch = s.draft ? getSketchNode(doc, s.draft.sketchId) : undefined;
+  return s.draft && sketch ? (
+    <LazyProjectChrome
+      doc={doc}
+      sketch={sketch}
+      camera={args.camera}
+      viewport={args.viewport}
+      draft={s.draft}
+      bodies={args.model.builtMeshes ?? []}
+      hasGhostBodies={args.ghostSolids.length > 0}
+      bodyName={args.bodyName}
+      showToast={args.showToast}
+      onUpdateDraft={s.updateDraft}
+      onApply={s.apply}
+      onCancel={s.cancel}
+      onCanApplyChange={s.setCanApply}
+    />
+  ) : null;
 }
 
 /** Eager session controller for Project (Shift+P); the card, preview and math load lazily. */
@@ -208,8 +205,6 @@ export function useProjectSession(deps: {
   readonly model: ProjectModel;
 }): ProjectSession {
   const { runtime, doc, camera, viewport, showToast, onBeforeOpen, model } = deps;
-  const { draft, setDraft, draftRef, canApply, setCanApply, clear, updateDraft } =
-    useArtworkDraftState<ProjectDraft>(doc.activeSketchId);
   const modeView = useModeView(runtime);
   const ghostSolids = useMemo(
     () =>
@@ -218,60 +213,43 @@ export function useProjectSession(deps: {
   );
   const liveRef = useRef({ ghostSolids, model, camera, viewport });
   liveRef.current = { ghostSolids, model, camera, viewport };
-  useProjectHighlight(draft, model);
   useProjectionSync(runtime, model.builtMeshes);
-  const openProject = useCallback(() => {
-    const sketchId = prepareArtworkToolOpen({
-      runtime,
-      preload: () => Promise.all([loadProjectFeature(), loadWorldView()]),
-      missingSketchMessage: 'Open a sketch before using Project.',
-      showToast,
-      onBeforeOpen,
-    });
-    if (!sketchId) return;
-    const next = createInitialProjectDraft(sketchId);
-    draftRef.current = next;
-    setDraft(next);
-  }, [draftRef, onBeforeOpen, runtime, setDraft, showToast]);
-  const applyProject = useProjectApply(runtime, showToast, draftRef, liveRef, clear);
-  const cancelProject = useCallback((): boolean => {
-    if (draftRef.current === null) return false;
-    clear();
-    return true;
-  }, [clear, draftRef]);
-  const onTap = useProjectTap(draftRef, liveRef, updateDraft);
+  const s = useRegisteredArtworkSession<ProjectDraft, ProjectFeatureModule>({
+    sessionId: 'project-session',
+    runtime,
+    doc,
+    showToast,
+    onBeforeOpen,
+    missingSketchMessage: 'Open a sketch before using Project.',
+    loadErrorMessage: 'Project tool could not be loaded.',
+    getLoadedMod: getLoadedProjectFeature,
+    loadMod: useCallback(() => Promise.all([loadProjectFeature(), loadWorldView()]), []),
+    commitLoadMod: loadProjectFeature,
+    createInitialDraft: createInitialProjectDraft,
+    canCommit: useCallback((d) => d.picks.length > 0, []),
+    commitWithMod: useCallback(
+      (mod, cur, clear) => {
+        commitProject(mod, runtime, cur, liveRef.current.model.builtMeshes ?? [], showToast, clear);
+      },
+      [runtime, showToast],
+    ),
+    onTapDraft: useCallback((cur, ev, upd) => tapProjectPick(cur, ev, liveRef.current, upd), []),
+  });
+  useProjectHighlight(s.draft, model);
   const bodyName = useCallback(
     (handleId: string): string => projectBodyName(doc, liveRef.current.ghostSolids, handleId),
     [doc],
   );
-  const sketch = draft ? getSketchNode(doc, draft.sketchId) : undefined;
-  const renderChrome = (): ReactElement | null =>
-    draft && sketch ? (
-      <LazyProjectChrome
-        doc={doc}
-        sketch={sketch}
-        camera={camera}
-        viewport={viewport}
-        draft={draft}
-        bodies={model.builtMeshes ?? []}
-        hasGhostBodies={ghostSolids.length > 0}
-        bodyName={bodyName}
-        showToast={showToast}
-        onUpdateDraft={updateDraft}
-        onApply={applyProject}
-        onCancel={cancelProject}
-        onCanApplyChange={setCanApply}
-      />
-    ) : null;
   return {
-    open: draft !== null,
-    draft,
-    canApply,
-    openProject,
-    updateDraft,
-    applyProject,
-    cancelProject,
-    onTap,
-    renderChrome,
+    open: s.draft !== null,
+    draft: s.draft,
+    canApply: s.canApply,
+    openProject: s.open,
+    updateDraft: s.updateDraft,
+    applyProject: s.apply,
+    cancelProject: s.cancel,
+    onTap: s.onTap,
+    renderChrome: () =>
+      renderProjectChrome({ doc, camera, viewport, model, ghostSolids, bodyName, showToast, s }),
   };
 }

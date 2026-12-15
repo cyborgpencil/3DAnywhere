@@ -16,3 +16,4 @@ export {
   type TextOutlineResult,
   type TextPlaneFrameInput,
 } from '../../../features/sketch/src/text/index';
+export { TextEmbossPanel, type TextEmbossPanelProps } from './TextEmbossPanel';

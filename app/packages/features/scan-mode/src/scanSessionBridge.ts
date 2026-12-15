@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { NodeId, ScanCropBoxMm, ScanNode, ScanUnit, WorldScanCloud } from '@3da/core';
 import type * as ScanModeApi from './index';
 import type { ScanToolId } from './scanModeTools';
@@ -104,7 +103,6 @@ export type ScanSessionBridge = {
   }>;
   readonly exitToSketch: (sketchId: NodeId) => void;
   readonly worldClouds: readonly WorldScanCloud[];
-  readonly renderChrome: (props: ScanChromeRenderProps) => ReactNode;
 };
 
 export type ScanSessionUiState = {
