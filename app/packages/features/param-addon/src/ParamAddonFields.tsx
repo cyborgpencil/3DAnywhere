@@ -297,7 +297,9 @@ export function ParamAddonFieldsGrid(props: {
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
   const visibleFields = props.fields.filter(
-    (f) => !f.featureFlag || isFeatureEnabled(f.featureFlag),
+    (f) =>
+      (!f.featureFlag || isFeatureEnabled(f.featureFlag)) &&
+      (!f.hideWhenFeatureFlag || !isFeatureEnabled(f.hideWhenFeatureFlag)),
   );
   let prevSection: string | undefined;
   return (

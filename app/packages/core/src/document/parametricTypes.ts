@@ -33,6 +33,7 @@ export type ParamFieldSpec = {
   readonly disabledWhen?: ParamDisabledWhen | undefined;
   readonly disabledWhenAny?: readonly ParamDisabledWhen[] | undefined;
   readonly featureFlag?: FeatureFlagKey | undefined;
+  readonly hideWhenFeatureFlag?: FeatureFlagKey | undefined;
 };
 
 export type ParametricValues = Readonly<Record<string, number | string | boolean>>;

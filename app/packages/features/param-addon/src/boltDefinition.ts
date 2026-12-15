@@ -5,6 +5,7 @@ import {
   makeStandardFields,
   makeThreadChamferFields,
 } from './boltFields';
+import { makeThreadFitFields } from './threadFit';
 
 export const BOLT_DEFINITION: ParametricObjectDefinition = {
   id: 'bolt',
@@ -18,6 +19,7 @@ export const BOLT_DEFINITION: ParametricObjectDefinition = {
   fields: [
     ...makeStandardFields('Standard & Size'),
     ...makeBoltHeadLengthFields('Head & Length', false),
+    ...makeThreadFitFields('Fit & Clearance'),
     ...makeThreadChamferFields('bolt'),
   ],
   presets: [
@@ -149,6 +151,7 @@ export const BOLT_DEFINITION: ParametricObjectDefinition = {
         threadSeries: 'fine',
         threadStarts: 1,
         threadHand: 'right',
+        fitPreset: 'loose',
         headStyle: 'hex',
         lengthMode: 'custom',
         customLengthMm: 120,

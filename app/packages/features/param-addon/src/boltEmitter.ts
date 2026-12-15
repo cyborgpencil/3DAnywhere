@@ -208,6 +208,8 @@ export function emitBoltSolid(
 
   emitShank(b, spec, place, headStyle, lengthMm, tipStartZ, minorD);
   if (tipChamferH > 0.05) {
+    const tipBaseD =
+      spec.modelThreads && !spec.threadFit.legacyMode ? spec.threadProfile.majorDiaMm : dMm;
     b.loftStep({
       body: place.bodyKey,
       name: `${place.namePrefix} Tip Chamfer`,
@@ -217,7 +219,7 @@ export function emitBoltSolid(
         name: `${place.namePrefix} Tip Shoulder`,
         base: place.base,
         planeId: planeAt(b, place, tipStartZ, `${place.namePrefix} tip start`),
-        circles: [{ ...at, d: dMm }],
+        circles: [{ ...at, d: tipBaseD }],
       },
       profileB: {
         name: `${place.namePrefix} Tip End`,
@@ -437,7 +439,12 @@ export function emitNutSolid(
   place: FastenerAxisPlacement,
 ): void {
   const style = place.nutStyle ?? spec.nutStyle;
-  const boreD = r3(spec.dMm + Math.max(0, place.clearanceMm ?? spec.nutClearanceMm));
+  const boreD =
+    place.clearanceMm !== undefined
+      ? r3(spec.dMm + Math.max(0, place.clearanceMm))
+      : spec.threadFit.legacyMode
+        ? r3(spec.dMm + Math.max(0, spec.nutClearanceMm))
+        : r3(spec.dMm + 2 * spec.threadFit.internalRadialOffsetMm);
   const basePlane = planeAt(b, place, 0, `${place.namePrefix} nut base`);
   const at = { x: place.u, y: place.v };
   const label = place.hexNutLabel ?? `${place.namePrefix} Nut`;

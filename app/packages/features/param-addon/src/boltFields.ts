@@ -5,6 +5,7 @@ import {
   SAE_BOLT_SIZES,
   SAE_STD_LENGTHS_IN,
 } from './boltTables';
+import { makeThreadFitFields } from './threadFit';
 import {
   makeCustomDetailFields,
   makePowerThreadFields,
@@ -262,9 +263,11 @@ export function makeNutStyleFitFields(
       min: 0,
       max: 1.0,
       step: 0.05,
+      hideWhenFeatureFlag: 'paramThreadsPlus',
       helpText: 'Radial/diametral print clearance added to nut bore.',
       ...(nutDisabled ? { disabledWhen: nutDisabled } : {}),
     },
+    ...makeThreadFitFields(section),
   ];
 }
 

@@ -51,12 +51,53 @@ async function readOkShapes(
 
 test.use({ actionTimeout: 15_000 });
 
-async function openBoltPanel(page: Page): Promise<void> {
+async function openFastenerPanel(
+  page: Page,
+  testId: 'part-more-bolt' | 'part-more-nut',
+): Promise<void> {
   await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
   await page.getByTestId('rail-part-more').click();
-  await page.getByTestId('part-more-bolt').click();
+  await page.getByTestId(testId).click();
   await expect(page.getByTestId('param-addon-panel')).toBeVisible();
+}
+
+async function exerciseFitAndClearanceControls(page: Page): Promise<void> {
+  await expect(page.getByTestId('param-addon-field-fitPreset')).toBeVisible();
+  await page.getByTestId('param-addon-preset-m6-hex').click();
+  await page.getByTestId('param-addon-field-metricSize').selectOption('M10');
+  await page.getByTestId('param-addon-field-modelThreads').check();
+  await expect(page.getByTestId('param-addon-summary')).toContainText('Standard (0.20 mm/side)');
+  await expect(page.getByTestId('param-addon-summary')).toContainText('50/50 split');
+
+  let fp = await readGhostFp(page);
+  fp = await expectGhostChange(page, fp, async () => {
+    await page.getByTestId('param-addon-field-fitPreset').selectOption('loose');
+  });
+  await expect(page.getByTestId('param-addon-summary')).toContainText('Loose (0.30 mm/side)');
+  await expect(page.getByTestId('param-addon-summary')).toContainText('Bolt Ø 9.5 mm/7.876 mm');
+
+  await expectGhostChange(page, fp, async () => {
+    await page.getByTestId('param-addon-field-fitMatesWithMetal').check();
+  });
+  await expect(page.getByTestId('param-addon-summary')).toContainText('100% printed (metal mate)');
+  await expect(page.getByTestId('param-addon-summary')).toContainText('Bolt Ø 9.2 mm/7.576 mm');
+
+  await page.getByTestId('param-addon-field-fitMatesWithMetal').uncheck();
+  await page.getByTestId('param-addon-field-metricSize').selectOption('M140');
+  await page.getByTestId('param-addon-field-fitPreset').selectOption('standard');
+  await expect(page.getByTestId('param-addon-summary')).toContainText('consider Loose');
+  await page.getByTestId('param-addon-field-fitPreset').selectOption('loose');
+  await expect(page.getByTestId('param-addon-summary')).not.toContainText('consider Loose');
+
+  await page.getByTestId('param-addon-back-library').click();
+  await page.getByTestId('param-addon-def-nut').click();
+  await page.getByTestId('param-addon-configure').click();
+  await expect(page.getByTestId('param-addon-field-nutClearanceMm')).toHaveCount(0);
+  await expect(page.getByTestId('param-addon-field-fitPreset')).toBeVisible();
+  await page.getByTestId('param-addon-back-library').click();
+  await page.getByTestId('param-addon-def-bolt').click();
+  await page.getByTestId('param-addon-configure').click();
 }
 
 async function exerciseExtendedPresetsAndGhost(page: Page): Promise<void> {
@@ -107,14 +148,19 @@ test.describe('Helical threads & profiles (ISO, Unified, Tr, ACME, Custom)', () 
     });
 
     await gotoApp(page);
-    await openBoltPanel(page);
+    await openFastenerPanel(page, 'part-more-bolt');
     const stdOptsDefault = await page
       .getByTestId('param-addon-field-system')
       .locator('option')
       .evaluateAll((els) => els.map((o) => (o as HTMLOptionElement).value));
     expect(stdOptsDefault).toEqual(['metric', 'sae']);
     await expect(page.getByTestId('param-addon-field-trSize')).toHaveCount(0);
+    await expect(page.getByTestId('param-addon-field-fitPreset')).toHaveCount(0);
     await expect(page.getByTestId('param-addon-preset-tr8x8-leadscrew')).toHaveCount(0);
+    await page.getByTestId('param-addon-back-library').click();
+    await page.getByTestId('param-addon-def-nut').click();
+    await page.getByTestId('param-addon-configure').click();
+    await expect(page.getByTestId('param-addon-field-nutClearanceMm')).toBeVisible();
 
     await gotoApp(page, threadsPlusEntryPath());
     const harness = createHarnessClient(page);
@@ -122,8 +168,9 @@ test.describe('Helical threads & profiles (ISO, Unified, Tr, ACME, Custom)', () 
     await harness.startKernel();
     await waitForKernel(page);
 
-    await openBoltPanel(page);
+    await openFastenerPanel(page, 'part-more-bolt');
     await exerciseExtendedPresetsAndGhost(page);
+    await exerciseFitAndClearanceControls(page);
 
     await page.getByTestId('param-addon-preset-m6-hex').click();
     await page.getByTestId('param-addon-field-metricSize').selectOption('M10');
@@ -166,6 +213,9 @@ test.describe('Helical threads & profiles (ISO, Unified, Tr, ACME, Custom)', () 
     await expect(panel).toBeVisible();
     await page.getByTestId('param-addon-preset-acme-12-10').click();
     await expect(panel).toHaveAttribute('data-ghost-add-tris', /[1-9]\d*/);
+    await expect(page.getByTestId('param-addon-field-fitPreset')).toBeVisible();
+    await page.getByTestId('param-addon-field-fitPreset').selectOption('loose');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Loose (0.30 mm/side)');
 
     const panelBox = await panel.boundingBox();
     expect(panelBox).not.toBeNull();

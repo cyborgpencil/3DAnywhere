@@ -38,16 +38,16 @@ export function resolveBoltTipChamfer(
   shankAvailLen: number,
   skipTipChamfer: boolean,
 ): { readonly tipChamferH: number; readonly tipEndD: number } {
-  if (!spec.enableChamfer || skipTipChamfer) {
-    return { tipChamferH: 0, tipEndD: spec.dMm };
+  const baseD =
+    spec.modelThreads && !spec.threadFit.legacyMode ? spec.threadProfile.majorDiaMm : spec.dMm;
+  if (!spec.enableChamfer || skipTipChamfer || !spec.threadFit.firstTurnChamfer) {
+    return { tipChamferH: 0, tipEndD: baseD };
   }
   const rawH = Math.min(spec.chamferSizeMm, Math.max(0.15, shankAvailLen * 0.35));
   const tipChamferH = r3(Math.max(0.1, rawH));
   const angleRad = (spec.chamferAngleDeg * Math.PI) / 180;
   const radialDrop = tipChamferH * Math.tan(angleRad);
-  const tipEndD = r3(
-    Math.max(spec.dMm * 0.35, Math.min(spec.dMm - 0.12, spec.dMm - 2 * radialDrop)),
-  );
+  const tipEndD = r3(Math.max(baseD * 0.35, Math.min(baseD - 0.12, baseD - 2 * radialDrop)));
   return { tipChamferH, tipEndD };
 }
 
@@ -151,7 +151,17 @@ function emitHelicalBoltShank(
       op: 'add',
       base: p.base,
       planeId: fastenerPlaneAt(b, p, shankBaseZ, `${p.namePrefix} core start`),
-      circles: [{ ...at, d: span >= Math.max(0.8, pitchMm * 0.7) ? coreD : dMm }],
+      circles: [
+        {
+          ...at,
+          d:
+            span >= Math.max(0.8, pitchMm * 0.7)
+              ? coreD
+              : spec.threadFit.legacyMode
+                ? dMm
+                : spec.threadProfile.majorDiaMm,
+        },
+      ],
       distance: r3(tipStartZ - shankBaseZ),
       direction: p.direction,
     });
@@ -341,7 +351,7 @@ export function emitNutBoreThreadsAndChamfer(
   const at = { x: p.u, y: p.v };
   const helical = shouldUseHelicalEngine(spec);
   const useThreads = spec.modelThreads && !skipThreads;
-  const useChamfer = spec.enableChamfer && !skipChamfer;
+  const useChamfer = spec.enableChamfer && !skipChamfer && spec.threadFit.firstTurnChamfer;
   const minorD = helical
     ? r3(spec.threadProfile.screwMinorDiaMm)
     : r3(Math.max(spec.dMm * 0.72, spec.dMm - 1.0825 * spec.pitchMm));
