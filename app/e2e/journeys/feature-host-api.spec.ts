@@ -16,8 +16,11 @@ const EXPECTED_SESSIONS = [
   'materials-session',
   'mesh-mode-session',
   'motion-mode-session',
+  'move-session',
   'offset-session',
+  'param-addon-session',
   'pattern-session',
+  'project-images-session',
   'project-session',
   'revolve-session',
   'scan-mode-session',
@@ -40,7 +43,10 @@ const EXPECTED_LAZY_SESSIONS = [
   'materials-session',
   'mesh-mode-session',
   'motion-mode-session',
+  'move-session',
   'offset-session',
+  'param-addon-session',
+  'project-images-session',
   'project-session',
   'scan-mode-session',
   'send-sketch-session',
@@ -66,7 +72,7 @@ test.describe('P3-B Feature Host API', () => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
-    // 1. Default load (flag OFF in Slice 2b): registry reports enabled=false & all 28 registered.
+    // 1. Default load (flag OFF in Slice 2c): registry reports enabled=false & all 31 registered.
     await gotoApp(page);
     const harness = createHarnessClient(page);
     const defaultStats = await harness.readFeatureHostState();
@@ -132,6 +138,17 @@ test.describe('P3-B Feature Host API', () => {
     await expect
       .poll(async () => (await harness.readFeatureHostState()).activeSessions)
       .not.toContain('solid-tools-session');
+
+    // Open Part More > Parametric objects and verify param-addon-session activates, then close with Escape.
+    await page.getByTestId('rail-part-more').click();
+    await page.getByTestId('part-more-param-addon').click();
+    await expect
+      .poll(async () => (await harness.readFeatureHostState()).activeSessions)
+      .toContain('param-addon-session');
+    await page.keyboard.press('Escape');
+    await expect
+      .poll(async () => (await harness.readFeatureHostState()).activeSessions)
+      .not.toContain('param-addon-session');
 
     // Enter Materials mode: lazily mounts MaterialsSessionHost and marks materials-session active.
     await page.getByTestId('mode-dropdown').click();

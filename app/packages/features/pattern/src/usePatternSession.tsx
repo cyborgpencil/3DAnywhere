@@ -421,14 +421,26 @@ function usePatternExternalPreviewSync(
   previewError: string | null,
 ): void {
   const tone = patternToolPreviewTone(previewError);
+  const ownedRef = useRef(false);
+  const syncRef = useRef(syncExternalPreview);
+  syncRef.current = syncExternalPreview;
   useEffect(() => {
-    syncExternalPreview(draftOpen, editingFeatureId, tone);
-  }, [draftOpen, editingFeatureId, syncExternalPreview, tone]);
+    if (draftOpen) {
+      ownedRef.current = true;
+      syncRef.current(true, editingFeatureId, tone);
+    } else if (ownedRef.current) {
+      ownedRef.current = false;
+      syncRef.current(false, null, null);
+    }
+  }, [draftOpen, editingFeatureId, tone]);
   useEffect(
     () => () => {
-      syncExternalPreview(false, null, null);
+      if (ownedRef.current) {
+        ownedRef.current = false;
+        syncRef.current(false, null, null);
+      }
     },
-    [syncExternalPreview],
+    [],
   );
 }
 

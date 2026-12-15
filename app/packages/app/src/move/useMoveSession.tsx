@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactElement,
-} from 'react';
+import { useCallback, useMemo, useRef, type ReactElement } from 'react';
 import {
   type CameraState,
   type MoveFeature,
@@ -16,6 +8,12 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import type { MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
+import {
+  useMoveSessionCore,
+  useMoveSessionLifecycle,
+  type MoveSessionBridge,
+} from '../../../features/move/src/useMoveSession';
+import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import { computeSketchMovePivot, resolveMoveSolidRefs } from '../model/moveGizmoPivot';
 import { getActivePlaneFrame } from '../sketchProjection';
 import type { PlaneFrame } from '../../../features/view-cube/src/index';
@@ -36,7 +34,6 @@ import {
   useMoveCardPreview,
   usePublishMoveCardSolidPreview,
   type MoveCardDerivedOpts,
-  type MoveSessionLifecycleState,
 } from './moveEditHelpers';
 import { getLoadedMoveFeature, loadMoveFeature, type MoveFeatureModule } from './moveFeatureLoader';
 import {
@@ -93,123 +90,6 @@ export type UseMoveSessionDeps = {
   readonly timelineFeatureId: NodeId | null;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
-
-function useMoveOpenEdit(deps: UseMoveSessionDeps, state: MoveSessionLifecycleState) {
-  const { runtime, showToast } = deps;
-  const {
-    editingFeatureRef,
-    openRef,
-    setBlocked,
-    setDraft,
-    setEditingFeature,
-    setEntityIds,
-    setOpen,
-    setPlaneUnlocked,
-  } = state;
-  return useCallback(
-    (feature: MoveFeature) => {
-      if (runtime.toolManager.deactivate().status === 'needs-apply-or-discard') {
-        showToast('Finish or cancel the tool first', 'warn');
-        return;
-      }
-      void loadMoveFeature().catch(() => undefined);
-      editingFeatureRef.current = feature;
-      setEditingFeature(feature);
-      setEntityIds(feature.targetKind === 'entity' ? [...feature.targetIds] : []);
-      setDraft(draftFromMoveFeature(feature));
-      setPlaneUnlocked(feature.targetKind === 'sketch');
-      setBlocked(null);
-      openRef.current = true;
-      setOpen(true);
-    },
-    [
-      editingFeatureRef,
-      openRef,
-      runtime,
-      setBlocked,
-      setDraft,
-      setEditingFeature,
-      setEntityIds,
-      setOpen,
-      setPlaneUnlocked,
-      showToast,
-    ],
-  );
-}
-
-function useMoveClose(state: MoveSessionLifecycleState) {
-  return useCallback(() => {
-    state.openRef.current = false;
-    state.applyingRef.current = false;
-    state.editingFeatureRef.current = null;
-    state.setEditingFeature(null);
-    state.setOpen(false);
-    state.setBlocked(null);
-    state.setEntityIds([]);
-    state.setDraft(ZERO_DRAFT);
-    state.setPlaneUnlocked(false);
-  }, [state]);
-}
-
-/** Start, edit, apply and cancel for the Move card (all read latest selection and draft by ref). */
-function useMoveLifecycle(deps: UseMoveSessionDeps, state: MoveSessionLifecycleState) {
-  const { runtime, showToast } = deps;
-  const close = useMoveClose(state);
-  const start = useCallback(() => {
-    if (state.openRef.current) return;
-    if (runtime.toolManager.deactivate().status === 'needs-apply-or-discard') {
-      showToast('Finish or cancel the tool first', 'warn');
-      return;
-    }
-    const doc = runtime.store.getDocument();
-    const seed = seedSketchMoveEntityIds({
-      doc,
-      selectedEntityIds: runtime.sketchSelection.getSnapshot().entityIds,
-      selectedPointId: runtime.idleNodeController.getSnapshot().selectedPointId,
-    });
-    const first = readMoveSelection({ ...deps, doc, entityIds: seed });
-    if (isEmptyMoveSelection(first)) {
-      showToast('Select something to move', 'warn');
-      return;
-    }
-    void loadMoveFeature().catch(() => undefined);
-    state.editingFeatureRef.current = null;
-    state.setEditingFeature(null);
-    state.setEntityIds(seed);
-    state.setDraft(ZERO_DRAFT);
-    state.setPlaneUnlocked(false);
-    state.setBlocked(null);
-    state.openRef.current = true;
-    state.setOpen(true);
-  }, [deps, runtime, showToast, state]);
-
-  const openEdit = useMoveOpenEdit(deps, state);
-  const apply = useCallback(() => {
-    executeMoveCardApply(runtime, showToast, state, close);
-  }, [close, runtime, showToast, state]);
-  const cancel = useCallback((): boolean => {
-    if (!state.openRef.current) return false;
-    close();
-    return true;
-  }, [close, state.openRef]);
-  return { start, openEdit, apply, cancel };
-}
-
-function useLoadedMoveModule(open: boolean): MoveFeatureModule | null {
-  const [loadedMod, setLoadedMod] = useState<MoveFeatureModule | null>(() =>
-    getLoadedMoveFeature(),
-  );
-  useEffect(() => {
-    if (!open || loadedMod !== null) return;
-    void loadMoveFeature().then(
-      (mod) => {
-        setLoadedMod(mod);
-      },
-      () => undefined,
-    );
-  }, [loadedMod, open]);
-  return loadedMod ?? getLoadedMoveFeature();
-}
 
 function buildMovePanelRenderer(data: Parameters<typeof renderMovePanel>[0]) {
   return (apply: () => void, cancel: () => boolean): MoveSession['renderPanel'] =>
@@ -372,40 +252,49 @@ function useSketchMoveDerived(
  */
 const NO_IDS: readonly NodeId[] = [];
 
-function useMoveSessionState(runtime: AppRuntime) {
-  const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
-  const [open, setOpen] = useState(false);
-  const [editingFeature, setEditingFeature] = useState<MoveFeature | null>(null);
-  const [planeUnlocked, setPlaneUnlocked] = useState(false);
-  const [blocked, setBlocked] = useState<string | null>(null);
-  const openRef = useRef(false);
-  const applyingRef = useRef(false);
-  const editingFeatureRef = useRef<MoveFeature | null>(null);
-  const planeUnlockedRef = useRef(false);
-  planeUnlockedRef.current = planeUnlocked;
-  const togglePlaneUnlock = useCallback(() => {
-    setPlaneUnlocked((v) => !v);
-  }, []);
-  const clearBlocked = useCallback(() => {
-    setBlocked(null);
-  }, []);
-  return {
-    doc,
-    open,
-    setOpen,
-    editingFeature,
-    setEditingFeature,
-    planeUnlocked,
-    setPlaneUnlocked,
-    togglePlaneUnlock,
-    blocked,
-    setBlocked,
-    clearBlocked,
-    openRef,
-    applyingRef,
-    editingFeatureRef,
-    planeUnlockedRef,
+function useMoveBridgeLifecycle(
+  deps: UseMoveSessionDeps,
+  host: ReturnType<typeof useAppFeatureHost>,
+  st: ReturnType<typeof useMoveSessionCore<MoveFeatureModule>>,
+  selBridge: ReturnType<typeof useMoveSelectionBridge>,
+) {
+  const { runtime, showToast } = deps;
+  const lifecycleState = {
+    ...st,
+    setEntityIds: selBridge.picks.setEntityIds,
+    setDraft: selBridge.setDraft,
+    draftRef: selBridge.draftRef,
+    selectionRef: selBridge.selectionRef,
   };
+  const lifecycleRef = useRef(lifecycleState);
+  lifecycleRef.current = lifecycleState;
+  const bridge = useMemo<MoveSessionBridge<MoveFeatureModule, MoveDraft>>(
+    () => ({
+      zeroDraft: ZERO_DRAFT,
+      getLoadedFeature: getLoadedMoveFeature,
+      loadFeature: loadMoveFeature,
+      seedSketchEntityIds: (doc) =>
+        seedSketchMoveEntityIds({
+          doc,
+          selectedEntityIds: runtime.sketchSelection.getSnapshot().entityIds,
+          selectedPointId: runtime.idleNodeController.getSnapshot().selectedPointId,
+        }),
+      readSelection: (doc, entityIds) => readMoveSelection({ ...deps, doc, entityIds }),
+      draftFromFeature: draftFromMoveFeature,
+      executeApply: (close) => {
+        executeMoveCardApply(runtime, showToast, lifecycleRef.current, close);
+      },
+    }),
+    [deps, runtime, showToast],
+  );
+  useRegisterFeatureSession(runtime.featureHostRegistry, {
+    id: 'move-session',
+    featureId: 'move',
+    modeId: 'part',
+    lazy: true,
+    isActive: () => st.open,
+  });
+  return useMoveSessionLifecycle({ host, state: lifecycleState, bridge });
 }
 
 /**
@@ -413,20 +302,25 @@ function useMoveSessionState(runtime: AppRuntime) {
  * selection; the card takes X / Y / Z and optional rotation + whole-sketch `Unlock plane (Z)`.
  */
 export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
-  const { runtime } = deps;
-  const st = useMoveSessionState(runtime);
-  const inSketch = st.doc.activeSketchId !== null;
-  const modForPreview = useLoadedMoveModule(st.open);
-  const isOpen = useCallback(() => st.openRef.current, [st.openRef]);
-  const { draft, draftRef, setDraft, bridge, picks, selection, selectionRef } =
-    useMoveSelectionBridge(deps, st.doc, inSketch, st.planeUnlocked, st.editingFeature, isOpen);
-  const { start, openEdit, apply, cancel } = useMoveLifecycle(deps, {
-    ...st,
-    setEntityIds: picks.setEntityIds,
-    setDraft,
-    draftRef,
-    selectionRef,
+  const { runtime, showToast } = deps;
+  const host = useAppFeatureHost({ runtime, showToast });
+  const st = useMoveSessionCore({
+    host,
+    getLoadedFeature: getLoadedMoveFeature,
+    loadFeature: loadMoveFeature,
   });
+  const inSketch = st.doc.activeSketchId !== null;
+  const isOpen = useCallback(() => st.openRef.current, [st.openRef]);
+  const selBridge = useMoveSelectionBridge(
+    deps,
+    st.doc,
+    inSketch,
+    st.planeUnlocked,
+    st.editingFeature,
+    isOpen,
+  );
+  const { start, openEdit, apply, cancel } = useMoveBridgeLifecycle(deps, host, st, selBridge);
+  const { draft, draftRef, setDraft, bridge: padBridge, picks, selection } = selBridge;
   const derived = useMoveCardDerived(deps, {
     open: st.open,
     inSketch,
@@ -438,7 +332,7 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
     editingFeature: st.editingFeature,
     blocked: st.blocked,
     onClearBlocked: st.clearBlocked,
-    modForPreview,
+    modForPreview: st.modForPreview,
   });
   const pickedIds = st.open && inSketch ? picks.entityIds : NO_IDS;
   const { partSolidHandles, sketchGizmo } = useSketchMoveDerived(deps, {
@@ -474,7 +368,7 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
     hint: derived.hint,
     selectionName: derived.selectionName,
     pickedIds,
-    bridge,
+    bridge: padBridge,
     onTap: picks.onTap,
     renderPanel: derived.renderPanel(apply, cancel),
   };

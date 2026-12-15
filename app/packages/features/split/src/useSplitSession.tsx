@@ -341,14 +341,26 @@ function useSplitSyncEffects(
   previewError: string | null,
 ): void {
   const tone = deps.adapters.previewTone(previewError);
+  const ownedRef = useRef(false);
+  const syncRef = useRef(deps.adapters.syncExternalPreview);
+  syncRef.current = deps.adapters.syncExternalPreview;
   useEffect(() => {
-    deps.adapters.syncExternalPreview(draftOpen, editingFeatureId, tone);
-  }, [deps.adapters, draftOpen, editingFeatureId, tone]);
+    if (draftOpen) {
+      ownedRef.current = true;
+      syncRef.current(true, editingFeatureId, tone);
+    } else if (ownedRef.current) {
+      ownedRef.current = false;
+      syncRef.current(false, null, null);
+    }
+  }, [draftOpen, editingFeatureId, tone]);
   useEffect(
     () => () => {
-      deps.adapters.syncExternalPreview(false, null, null);
+      if (ownedRef.current) {
+        ownedRef.current = false;
+        syncRef.current(false, null, null);
+      }
     },
-    [deps.adapters],
+    [],
   );
 }
 

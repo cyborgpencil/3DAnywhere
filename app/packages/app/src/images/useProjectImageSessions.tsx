@@ -11,7 +11,7 @@ import {
   type SetStateAction,
 } from 'react';
 import {
-  getImageNodes,
+  updateImageCommand,
   type ImagePlacement,
   type NodeId,
   type PlaneSource,
@@ -19,6 +19,8 @@ import {
   type ProjectDocument,
   type Vec2Mm,
 } from '@3da/core';
+import { useProjectImageSessionState } from '../../../features/project-images/src/useProjectImageSessions';
+import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import { LazyModelSelectLayer } from '../panels/LazyPanels';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
@@ -29,6 +31,7 @@ import {
   usePlaceMutators,
   type ProjectImageSessionsDeps,
 } from './imageCanvasHooks';
+import { IMAGE_HOST_ADAPTERS } from './imageHostAdapters';
 import { isProjectImagePadInvalid } from './imageNumberPad';
 import { setPreviewImageOverride } from './imageRegistry';
 import {
@@ -37,13 +40,15 @@ import {
   renderProjectImageCanvasOverlay,
   renderScalePanelElement,
   resolveDefaultPlaceImageId,
-  useImageFaceSync,
-  useProjectImagesModule,
   type PlaceImageDraft,
   type ScaleImageDraft,
 } from './imageSessionHelpers';
 import { registerImageSessionHandlers } from './imageUiBridge';
-import type { ProjectImagesFeatureModule } from './projectImagesLoader';
+import {
+  getLoadedProjectImagesFeature,
+  loadProjectImagesFeature,
+  type ProjectImagesFeatureModule,
+} from './projectImagesLoader';
 
 export type { ProjectImageSessionsDeps } from './imageCanvasHooks';
 
@@ -116,52 +121,6 @@ function buildStatusHint(
   return null;
 }
 
-function usePlacePreviewSync(
-  doc: ProjectDocument,
-  placeDraft: PlaceImageDraft | null,
-  setPlaceDraft: React.Dispatch<React.SetStateAction<PlaceImageDraft | null>>,
-): void {
-  useEffect(() => {
-    if (!placeDraft) {
-      setPreviewImageOverride(null);
-      return;
-    }
-    const node = doc.nodes[placeDraft.imageId];
-    if (node?.kind !== 'image') {
-      setPreviewImageOverride(null);
-      setPlaceDraft(null);
-      return;
-    }
-    setPreviewImageOverride(buildPlacePreviewNode(node, placeDraft));
-  }, [doc.nodes, placeDraft, setPlaceDraft]);
-}
-
-function useSessionRegistrySync(
-  deps: ProjectImageSessionsDeps,
-  openPlace: (imageId: NodeId, focusOpacity?: boolean) => void,
-  openScale: (imageId: NodeId) => void,
-  goToImage: (imageId: NodeId) => void,
-): void {
-  useEffect(
-    () =>
-      registerImageSessionHandlers({
-        openPlace,
-        openScale,
-        goToImage,
-        runPlaceCommand: () => {
-          const id = resolveDefaultPlaceImageId(
-            deps.runtime.store.getDocument(),
-            deps.outlinerSelectedId,
-          );
-          if (!id) return false;
-          openPlace(id);
-          return true;
-        },
-      }),
-    [deps.outlinerSelectedId, deps.runtime, goToImage, openPlace, openScale],
-  );
-}
-
 function renderActiveImagePanel(args: {
   readonly mod: ProjectImagesFeatureModule | null;
   readonly doc: ProjectDocument;
@@ -227,7 +186,7 @@ function renderActiveImagePanel(args: {
 
 function buildProjectImageSessionsResult(args: {
   deps: ProjectImageSessionsDeps;
-  mod: ReturnType<typeof useProjectImagesModule>;
+  mod: ProjectImagesFeatureModule | null;
   placeDraft: PlaceImageDraft | null;
   scaleDraft: ScaleImageDraft | null;
   hoverPlaneMm: Vec2Mm | null;
@@ -295,6 +254,71 @@ function buildProjectImageSessionsResult(args: {
   };
 }
 
+function useSyncedImageDraftModule(
+  deps: ProjectImageSessionsDeps,
+  placeDraft: PlaceImageDraft | null,
+  scaleDraft: ScaleImageDraft | null,
+  setPlaceDraft: Dispatch<SetStateAction<PlaceImageDraft | null>>,
+  openPlace: (imageId: NodeId, focusOpacity?: boolean) => void,
+  openScale: (imageId: NodeId) => void,
+  goToImage: (imageId: NodeId) => void,
+) {
+  const host = useAppFeatureHost({ runtime: deps.runtime, showToast: deps.showToast });
+  const syncFaceImages = useCallback(
+    (m: ProjectImagesFeatureModule) =>
+      m
+        .syncDocumentFaceImages(deps.doc, deps.built, deps.solids, IMAGE_HOST_ADAPTERS)
+        .map((item) => updateImageCommand(item.imageId, { placement: item.placement })),
+    [deps.built, deps.doc, deps.solids],
+  );
+  const syncPreviewOverride = useCallback(
+    (node: Parameters<typeof buildPlacePreviewNode>[0] | null) => {
+      setPreviewImageOverride(node && placeDraft ? buildPlacePreviewNode(node, placeDraft) : null);
+    },
+    [placeDraft],
+  );
+  const mod = useProjectImageSessionState({
+    host,
+    doc: deps.doc,
+    placeDraft,
+    scaleDraft,
+    getLoadedFeature: getLoadedProjectImagesFeature,
+    loadFeature: loadProjectImagesFeature,
+    syncFaceImages,
+    setPlaceDraft,
+    syncPreviewOverride,
+  });
+
+  useRegisterFeatureSession(deps.runtime.featureHostRegistry, {
+    id: 'project-images-session',
+    featureId: 'project-images',
+    modeId: 'sketch',
+    lazy: true,
+    isActive: () => placeDraft !== null || scaleDraft !== null,
+  });
+
+  useEffect(
+    () =>
+      registerImageSessionHandlers({
+        openPlace,
+        openScale,
+        goToImage,
+        runPlaceCommand: () => {
+          const id = resolveDefaultPlaceImageId(
+            deps.runtime.store.getDocument(),
+            deps.outlinerSelectedId,
+          );
+          if (!id) return false;
+          openPlace(id);
+          return true;
+        },
+      }),
+    [deps.outlinerSelectedId, deps.runtime, goToImage, openPlace, openScale],
+  );
+
+  return mod;
+}
+
 /** Coordinates Place card, Two-point Scale tool, Go to image framing, and rebuild sync. */
 export function useProjectImageSessions(deps: ProjectImageSessionsDeps): ProjectImageSessions {
   const [placeDraft, setPlaceDraft] = useState<PlaceImageDraft | null>(null);
@@ -305,19 +329,21 @@ export function useProjectImageSessions(deps: ProjectImageSessionsDeps): Project
   placeRef.current = placeDraft;
   scaleRef.current = scaleDraft;
 
-  const mod = useProjectImagesModule(
-    getImageNodes(deps.doc).length > 0 || placeDraft !== null || scaleDraft !== null,
-  );
-  useImageFaceSync(deps.runtime, deps.doc, deps.built, deps.solids, mod);
-  usePlacePreviewSync(deps.doc, placeDraft, setPlaceDraft);
-
   const { openPlace, openScale, goToImage } = useImageOpeners({
     deps,
     setPlaceDraft,
     setScaleDraft,
     setHoverPlaneMm,
   });
-  useSessionRegistrySync(deps, openPlace, openScale, goToImage);
+  const mod = useSyncedImageDraftModule(
+    deps,
+    placeDraft,
+    scaleDraft,
+    setPlaceDraft,
+    openPlace,
+    openScale,
+    goToImage,
+  );
 
   const { cancel, applyActive, bridge } = useImageBridgeAndCommit({
     deps,
