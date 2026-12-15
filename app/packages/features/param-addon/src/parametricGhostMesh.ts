@@ -9,7 +9,14 @@ import type {
   Vec2Mm,
   Vec3,
 } from '@3da/core';
-import { appendSweepFeature, resolveCustomPlaneFrame } from './parametricGhostSweep';
+import {
+  appendSweepFeature,
+  pushTri,
+  resolveCustomPlaneFrame,
+  sampleArc3Pt,
+  to3D,
+  type GhostMeshAcc,
+} from './parametricGhostSweep';
 
 export type ParametricGhostMeshData = {
   readonly positionsMm: Float32Array;
@@ -48,60 +55,6 @@ const BASE_FRAMES: Readonly<Record<ParametricBasePlane, Frame3D>> = {
 
 function planeFrame(spec: ParametricPlaneBuildSpec): Frame3D {
   return resolveCustomPlaneFrame(spec, BASE_FRAMES);
-}
-
-function to3D(frame: Frame3D, pt: Vec2Mm, offsetAlongNormal = 0): Vec3 {
-  return {
-    x:
-      frame.origin.x +
-      frame.xAxis.x * pt.x +
-      frame.yAxis.x * pt.y +
-      frame.normal.x * offsetAlongNormal,
-    y:
-      frame.origin.y +
-      frame.xAxis.y * pt.x +
-      frame.yAxis.y * pt.y +
-      frame.normal.y * offsetAlongNormal,
-    z:
-      frame.origin.z +
-      frame.xAxis.z * pt.x +
-      frame.yAxis.z * pt.y +
-      frame.normal.z * offsetAlongNormal,
-  };
-}
-
-function sampleArc3Pt(
-  a: ParametricContourPoint,
-  mid: ParametricContourPoint,
-  b: ParametricContourPoint,
-  steps = 6,
-): Vec2Mm[] {
-  const d = 2 * (a.x * (mid.y - b.y) + mid.x * (b.y - a.y) + b.x * (a.y - mid.y));
-  if (Math.abs(d) < 1e-6) return [b];
-  const a2 = a.x * a.x + a.y * a.y;
-  const m2 = mid.x * mid.x + mid.y * mid.y;
-  const b2 = b.x * b.x + b.y * b.y;
-  const cx = (a2 * (mid.y - b.y) + m2 * (b.y - a.y) + b2 * (a.y - mid.y)) / d;
-  const cy = (a2 * (b.x - mid.x) + m2 * (a.x - b.x) + b2 * (mid.x - a.x)) / d;
-  const r = Math.hypot(a.x - cx, a.y - cy);
-  if (!Number.isFinite(r) || r > 1e5) return [b];
-  const angA = Math.atan2(a.y - cy, a.x - cx);
-  const angM = Math.atan2(mid.y - cy, mid.x - cx);
-  const angB = Math.atan2(b.y - cy, b.x - cx);
-  const normAngle = (t: number) => {
-    let v = (t - angA) % (2 * Math.PI);
-    if (v < 0) v += 2 * Math.PI;
-    return v;
-  };
-  const dm = normAngle(angM);
-  let db = normAngle(angB);
-  if (dm > db) db -= 2 * Math.PI;
-  const out: Vec2Mm[] = [];
-  for (let i = 1; i <= steps; i += 1) {
-    const theta = angA + (db * i) / steps;
-    out.push({ x: cx + r * Math.cos(theta), y: cy + r * Math.sin(theta) });
-  }
-  return out;
 }
 
 function contourToLoop(contour: ParametricContourBuildSpec): Vec2Mm[] {
@@ -281,36 +234,8 @@ function triangulateCCW(pts: readonly Vec2Mm[]): number[] {
   return tris;
 }
 
-type MeshAccumulator = {
-  readonly positions: number[];
-  readonly normals: number[];
-  readonly indices: number[];
-};
-
-function pushTri(acc: MeshAccumulator, a: Vec3, b: Vec3, c: Vec3, flip: boolean): void {
-  const p1 = flip ? c : b;
-  const p2 = flip ? b : c;
-  const ux = p1.x - a.x;
-  const uy = p1.y - a.y;
-  const uz = p1.z - a.z;
-  const vx = p2.x - a.x;
-  const vy = p2.y - a.y;
-  const vz = p2.z - a.z;
-  const nx = uy * vz - uz * vy;
-  const ny = uz * vx - ux * vz;
-  const nz = ux * vy - uy * vx;
-  const len = Math.hypot(nx, ny, nz) || 1;
-  const base = acc.positions.length / 3;
-  acc.positions.push(a.x, a.y, a.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
-  const nnx = nx / len;
-  const nny = ny / len;
-  const nnz = nz / len;
-  acc.normals.push(nnx, nny, nnz, nnx, nny, nnz, nnx, nny, nnz);
-  acc.indices.push(base, base + 1, base + 2);
-}
-
 function appendExtrudedLoop(
-  acc: MeshAccumulator,
+  acc: GhostMeshAcc,
   frame: Frame3D,
   rawLoop: readonly Vec2Mm[],
   signedDist: number,
@@ -368,7 +293,7 @@ function resampleLoop(raw: readonly Vec2Mm[], count: number): Vec2Mm[] {
 }
 
 function appendLoftFeature(
-  acc: MeshAccumulator,
+  acc: GhostMeshAcc,
   feature: ParametricFeatureBuildSpec,
   sketches: ReadonlyMap<string, ParametricSketchBuildSpec>,
   frames: ReadonlyMap<string, Frame3D>,
@@ -457,7 +382,7 @@ export function buildParametricGhostMeshes(
   const sketches = new Map<string, ParametricSketchBuildSpec>();
   for (const s of plan.sketches) sketches.set(s.id, s);
 
-  const acc: MeshAccumulator = { positions: [], normals: [], indices: [] };
+  const acc: GhostMeshAcc = { positions: [], normals: [], indices: [] };
   for (const feat of plan.features) {
     if (feat.op === 'cut') continue;
     if (feat.kind === 'sweep' && feat.pathSketchId) {

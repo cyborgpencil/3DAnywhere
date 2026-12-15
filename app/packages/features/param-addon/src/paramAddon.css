@@ -237,6 +237,23 @@
   outline: none;
 }
 
+.paddon-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paddon-slider-row input[type='range'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--tq, #2ec4c6);
+}
+
+.paddon-slider-row input[type='number'] {
+  flex: 0 0 54px;
+  text-align: right;
+}
+
 .paddon-summary {
   background: rgba(46, 196, 198, 0.09);
   border: 1px solid rgba(46, 196, 198, 0.3);

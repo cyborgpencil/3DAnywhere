@@ -7,14 +7,18 @@ import type {
 } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import { buildRoundHookPlan } from './hookRoundPlan';
+import { buildTwistedFlatHookPlan } from './hookTwistPlan';
 import { formatParamLength } from './paramUnits';
 import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
 
 export type HookStockShape = 'flat' | 'round';
 export type HookTipStyle = 'round' | 'flat';
+export type HookEndDirection = 'left' | 'right';
 
 export type HookEndSpec = {
+  readonly direction: HookEndDirection;
+  readonly angleDeg: number;
   readonly radius: number;
   readonly opening: number;
   readonly sweepDeg: number;
@@ -36,15 +40,24 @@ type PointTransform = (pt: ParametricContourPoint) => ParametricContourPoint;
 
 const MIN_SHANK_CLEARANCE_MM = 0.6;
 const MAX_SUB_ARC_RAD = Math.PI / 2 - 1e-4;
-const MAX_EFFECTIVE_SWEEP_DEG = 245;
+const MAX_EFFECTIVE_SWEEP_DEG = 275;
 
 function num(v: ParametricValues, key: string, dflt: number): number {
   const raw = v[key];
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : dflt;
 }
 
-function readTipStyle(v: ParametricValues, key: string): HookTipStyle {
-  return v[key] === 'flat' ? 'flat' : 'round';
+function readEnd(v: ParametricValues, p: 'endA' | 'endB', dfltDir: HookEndDirection): HookEndSpec {
+  const dir = v[`${p}Direction`];
+  return {
+    direction: dir === 'left' || dir === 'right' ? dir : dfltDir,
+    angleDeg: num(v, `${p}AngleDeg`, 0),
+    radius: num(v, `${p}Radius`, 12),
+    opening: num(v, `${p}Opening`, 10),
+    sweepDeg: num(v, `${p}SweepDeg`, 180),
+    tipStyle: v[`${p}TipStyle`] === 'flat' ? 'flat' : 'round',
+    tipLength: num(v, `${p}TipLength`, 4),
+  };
 }
 
 /** Extracts typed hook parameters from loose parametric map values. */
@@ -55,57 +68,42 @@ export function readHookDims(v: ParametricValues): HookDims {
     stockWidth: num(v, 'stockWidth', 12),
     centerLength: num(v, 'centerLength', 80),
     edgeFillet: num(v, 'edgeFillet', 1),
-    endA: {
-      radius: num(v, 'endARadius', 12),
-      opening: num(v, 'endAOpening', 10),
-      sweepDeg: num(v, 'endASweepDeg', 180),
-      tipStyle: readTipStyle(v, 'endATipStyle'),
-      tipLength: num(v, 'endATipLength', 4),
-    },
-    endB: {
-      radius: num(v, 'endBRadius', 12),
-      opening: num(v, 'endBOpening', 10),
-      sweepDeg: num(v, 'endBSweepDeg', 180),
-      tipStyle: readTipStyle(v, 'endBTipStyle'),
-      tipLength: num(v, 'endBTipLength', 4),
-    },
+    endA: readEnd(v, 'endA', 'left'),
+    endB: readEnd(v, 'endB', 'right'),
   };
 }
 
+/** Normalized rotation around the shank (+Y) axis incorporating Left/Right bend direction. */
+export function effectiveEndAngleDeg(end: HookEndSpec): number {
+  const raw = end.angleDeg + (end.direction === 'right' ? 180 : 0);
+  return ((raw % 360) + 360) % 360;
+}
+
+function checkMin(val: number, min: number, msg: string, errs: string[]): void {
+  if (!Number.isFinite(val) || val < min) errs.push(msg);
+}
+
 function validateEndSpec(end: HookEndSpec, label: string, errs: string[]): void {
-  if (!Number.isFinite(end.radius) || end.radius < 3) errs.push(`${label} radius must be >= 3 mm.`);
-  if (!Number.isFinite(end.opening) || end.opening < 2) {
-    errs.push(`${label} opening must be >= 2 mm.`);
+  if (!Number.isFinite(end.angleDeg) || end.angleDeg < 0 || end.angleDeg > 360) {
+    errs.push(`${label} angle must be 0..360 deg.`);
   }
-  if (!Number.isFinite(end.sweepDeg) || end.sweepDeg < 45 || end.sweepDeg > 240) {
-    errs.push(`${label} sweep must be between 45 and 240 deg.`);
+  checkMin(end.radius, 3, `${label} radius >= 3 mm.`, errs);
+  checkMin(end.opening, 2, `${label} opening >= 2 mm.`, errs);
+  if (!Number.isFinite(end.sweepDeg) || end.sweepDeg < 20 || end.sweepDeg > 270) {
+    errs.push(`${label} sweep must be 20..270 deg.`);
   }
-  if (!Number.isFinite(end.tipLength) || end.tipLength < 0) {
-    errs.push(`${label} tip length must be >= 0.`);
-  }
+  checkMin(end.tipLength, 0, `${label} tip length >= 0.`, errs);
 }
 
 /** Validates hook dimensions for printable, non-self-intersecting geometry. */
 export function validateHookDims(d: HookDims): string[] {
   const errs: string[] = [];
-  if (!Number.isFinite(d.stockThickness) || d.stockThickness < 2) {
-    errs.push(
-      d.stockShape === 'round'
-        ? 'Wire diameter must be >= 2 mm.'
-        : 'Bar thickness must be >= 2 mm.',
-    );
-  }
+  checkMin(d.stockThickness, 2, 'Stock thickness/dia >= 2 mm.', errs);
   if (d.stockShape === 'flat') {
-    if (!Number.isFinite(d.stockWidth) || d.stockWidth < 3) {
-      errs.push('Bar width must be >= 3 mm.');
-    }
-    if (!Number.isFinite(d.edgeFillet) || d.edgeFillet < 0) {
-      errs.push('Tip corner fillet must be >= 0.');
-    }
+    checkMin(d.stockWidth, 3, 'Bar width >= 3 mm.', errs);
+    checkMin(d.edgeFillet, 0, 'Tip fillet >= 0.', errs);
   }
-  if (!Number.isFinite(d.centerLength) || d.centerLength < 20) {
-    errs.push('Center spine length must be >= 20 mm.');
-  }
+  checkMin(d.centerLength, 20, 'Spine length >= 20 mm.', errs);
   validateEndSpec(d.endA, 'End A', errs);
   validateEndSpec(d.endB, 'End B', errs);
   return errs;
@@ -197,13 +195,20 @@ export function resolveEndKinematics(
   }
 
   const alphaRad = (alphaDeg * Math.PI) / 180;
-  const c1x = -rMid;
-  const c2x = c1x - flatBridge;
   const cy = halfH;
   const ux = -Math.sin(alphaRad);
   const uy = Math.cos(alphaRad);
   const nxOut = Math.cos(alphaRad);
   const nyOut = Math.sin(alphaRad);
+  if (ux > 1e-5) {
+    const capOffset = end.tipStyle === 'round' ? halfT + halfT : 0;
+    const rawCapX =
+      -rMid - flatBridge + (end.tipStyle === 'round' ? rMid : rIn) * nxOut + capOffset;
+    const minClear = rawCapX - (-halfT - MIN_SHANK_CLEARANCE_MM);
+    if (minClear > 0) flatBridge += minClear;
+  }
+  const c1x = -rMid;
+  const c2x = c1x - flatBridge;
 
   let tipLen = end.tipLength;
   if (ux > 1e-5) {
@@ -282,7 +287,7 @@ function appendTipCap(
   return pushLine(segs, head, iFilletEnd, xf);
 }
 
-function appendHookEnd(
+export function appendHookEnd(
   segs: ParametricContourSegment[],
   startRaw: ParametricContourPoint,
   end: HookEndSpec,
@@ -316,27 +321,139 @@ function appendHookEnd(
   return pushArcRange(segs, head, k.c1x, k.cy, k.rIn, splitRad, 0, xf);
 }
 
-/** Builds the closed CCW XY planar contour for a flat-stock S-Hook or J-Hook. */
+export const idXf: PointTransform = (p) => ({ x: r3(p.x), y: r3(p.y) });
+const rot180Xf: PointTransform = (p) => ({ x: r3(-p.x), y: r3(-p.y) });
+const mirrorXXf: PointTransform = (p) => ({ x: r3(-p.x), y: r3(p.y) });
+export const mirrorYXf: PointTransform = (p) => ({ x: r3(p.x), y: r3(-p.y) });
+
+/**
+ * Generates an end under an orientation-reversing mirror transform and reverses segment order
+ * so the returned chain enters on the mirrored inner side and preserves CCW loop winding.
+ */
+export function appendHookEndReversed(
+  segs: ParametricContourSegment[],
+  startRaw: ParametricContourPoint,
+  end: HookEndSpec,
+  halfH: number,
+  halfT: number,
+  edgeFillet: number,
+  mirrorXf: PointTransform,
+): ParametricContourPoint {
+  const local: ParametricContourSegment[] = [];
+  const p0 = mirrorXf(startRaw);
+  appendHookEnd(local, startRaw, end, halfH, halfT, edgeFillet, mirrorXf);
+  for (let i = local.length - 1; i >= 0; i -= 1) {
+    const cur = local[i];
+    if (!cur) continue;
+    const prevPt = i > 0 ? (local[i - 1]?.to ?? p0) : p0;
+    if (cur.kind === 'arc') {
+      segs.push({ kind: 'arc', to: prevPt, mid: cur.mid });
+    } else {
+      segs.push({ kind: 'line', to: prevPt });
+    }
+  }
+  return p0;
+}
+
+function appendEndSegmentsCcw(
+  segs: ParametricContourSegment[],
+  end: HookEndSpec,
+  halfH: number,
+  halfT: number,
+  edgeFillet: number,
+  isEndB: boolean,
+  flippedInPlane: boolean,
+): ParametricContourPoint {
+  const topOuterStart: ParametricContourPoint = { x: halfT, y: halfH };
+  if (!isEndB) {
+    return flippedInPlane
+      ? appendHookEndReversed(segs, topOuterStart, end, halfH, halfT, edgeFillet, mirrorXXf)
+      : appendHookEnd(segs, topOuterStart, end, halfH, halfT, edgeFillet, idXf);
+  }
+  return flippedInPlane
+    ? appendHookEnd(segs, topOuterStart, end, halfH, halfT, edgeFillet, rot180Xf)
+    : appendHookEndReversed(segs, topOuterStart, end, halfH, halfT, edgeFillet, mirrorYXf);
+}
+
+/** Builds the closed CCW XY planar contour for a flat-stock coplanar hook (effA/effB in {0, 180}). */
 export function buildHookContour(d: HookDims): ParametricContourBuildSpec {
   const halfH = r3(d.centerLength / 2);
   const halfT = r3(d.stockThickness / 2);
   const segs: ParametricContourSegment[] = [];
-  const idXf: PointTransform = (p) => ({ x: r3(p.x), y: r3(p.y) });
-  const rot180Xf: PointTransform = (p) => ({ x: r3(-p.x), y: r3(-p.y) });
+  const flipA = effectiveEndAngleDeg(d.endA) >= 90 && effectiveEndAngleDeg(d.endA) < 270;
+  const flipB = effectiveEndAngleDeg(d.endB) >= 90 && effectiveEndAngleDeg(d.endB) < 270;
 
   const start: ParametricContourPoint = { x: halfT, y: -halfH };
-  const topOuterStart: ParametricContourPoint = { x: halfT, y: halfH };
-  pushLine(segs, start, topOuterStart, idXf);
+  const topRight: ParametricContourPoint = { x: halfT, y: halfH };
+  pushLine(segs, start, topRight, idXf);
 
-  const endABack = appendHookEnd(segs, topOuterStart, d.endA, halfH, halfT, d.edgeFillet, idXf);
-  pushLine(segs, endABack, { x: -halfT, y: -halfH }, idXf);
-  const endBBack = appendHookEnd(segs, topOuterStart, d.endB, halfH, halfT, d.edgeFillet, rot180Xf);
-  pushLine(segs, endBBack, start, idXf);
+  const endAExit = appendEndSegmentsCcw(segs, d.endA, halfH, halfT, d.edgeFillet, false, flipA);
+  pushLine(segs, endAExit, { x: -halfT, y: -halfH }, idXf);
+  const endBExit = appendEndSegmentsCcw(segs, d.endB, halfH, halfT, d.edgeFillet, true, flipB);
+  pushLine(segs, endBExit, start, idXf);
 
   return { start, segments: segs };
 }
 
-/** Builds a single-body parametric hook plan (flat extrusion or round wire sweep). */
+/** Shared human-readable hook style classifier used in flat & round plan summaries. */
+export function describeHookStyle(d: HookDims): string {
+  const effA = effectiveEndAngleDeg(d.endA);
+  const effB = effectiveEndAngleDeg(d.endB);
+  const delta = Math.abs(((((effA - effB) % 360) + 540) % 360) - 180);
+  if (
+    Math.abs(delta - 180) > 1 &&
+    Math.abs(effA - effB) > 1 &&
+    !(effA % 180 === 0 && effB % 180 === 0)
+  ) {
+    return 'twisted';
+  }
+  const sameSide = Math.abs(((effA - effB + 540) % 360) - 180) < 1;
+  if (d.endA.sweepDeg <= 150 && d.endB.sweepDeg <= 150) return 'Double J-style';
+  if (d.endB.sweepDeg <= 105 || d.endA.sweepDeg <= 105) return 'J-style';
+  return sameSide ? 'C-style' : 'S-style';
+}
+
+function formatEndSummary(end: HookEndSpec, f: (mm: number) => string): string {
+  const rot = end.angleDeg !== 0 ? ` @ ${String(end.angleDeg)} deg` : '';
+  return `${f(end.radius)} / ${String(end.sweepDeg)} deg (${end.direction}${rot})`;
+}
+
+/** Shared ParametricPlanResult assembler for flat and round hook plans. */
+export function buildHookPlanResult(
+  d: HookDims,
+  meta: PlanMeta,
+  b: RuggedPlanBuilder,
+  displayUnit: DisplayUnit,
+): ParametricPlanResult {
+  const f = (mm: number) => formatParamLength(mm, displayUnit, 3, 3);
+  const style = describeHookStyle(d);
+  const stockLine =
+    d.stockShape === 'round'
+      ? `1 body (round wire ${style} hook): ${f(d.stockThickness)} dia wire, spine ${f(d.centerLength)}`
+      : `1 body (flat ${style} hook): ${f(d.stockThickness)} x ${f(d.stockWidth)} bar, spine ${f(d.centerLength)}`;
+  return {
+    valid: true,
+    errors: [],
+    warnings: [],
+    summaryLines: [
+      stockLine,
+      `End A ${formatEndSummary(d.endA, f)} · End B ${formatEndSummary(d.endB, f)}`,
+    ],
+    input: {
+      instanceId: meta.instanceId,
+      definitionId: meta.definitionId,
+      name: meta.name,
+      componentId: meta.componentId,
+      values: meta.values,
+      updatedAt: Date.now(),
+      planes: b.planes,
+      sketches: b.sketches,
+      features: b.features,
+    },
+  };
+}
+
+/** Builds a single-body parametric hook plan (flat extrusion/twist loft or round wire sweep). */
 export function buildHookPlan(
   v: ParametricValues,
   meta: PlanMeta,
@@ -351,38 +468,23 @@ export function buildHookPlan(
     return buildRoundHookPlan(d, meta, displayUnit);
   }
 
-  const contour = buildHookContour(d);
+  const effA = effectiveEndAngleDeg(d.endA);
+  const effB = effectiveEndAngleDeg(d.endB);
   const b = new RuggedPlanBuilder(meta.idGen);
-  b.step({
-    body: 'hook',
-    name: 'Hook Body',
-    op: 'new',
-    base: 'XY',
-    contours: [contour],
-    distance: r3(d.stockWidth),
-    direction: 'positive',
-  });
 
-  const f = (mm: number) => formatParamLength(mm, displayUnit, 3, 3);
-  const suffix = d.endB.sweepDeg <= 105 ? 'J-style' : 'S-style';
-  return {
-    valid: true,
-    errors: [],
-    warnings: [],
-    summaryLines: [
-      `1 body (flat ${suffix} hook): ${f(d.stockThickness)} x ${f(d.stockWidth)} bar, spine ${f(d.centerLength)}`,
-      `End A ${f(d.endA.radius)} / ${String(d.endA.sweepDeg)} deg · End B ${f(d.endB.radius)} / ${String(d.endB.sweepDeg)} deg`,
-    ],
-    input: {
-      instanceId: meta.instanceId,
-      definitionId: meta.definitionId,
-      name: meta.name,
-      componentId: meta.componentId,
-      values: meta.values,
-      updatedAt: Date.now(),
-      planes: b.planes,
-      sketches: b.sketches,
-      features: b.features,
-    },
-  };
+  if (effA % 180 === 0 && effB % 180 === 0) {
+    b.step({
+      body: 'hook',
+      name: 'Hook Body',
+      op: 'new',
+      base: 'XY',
+      contours: [buildHookContour(d)],
+      distance: r3(d.stockWidth),
+      direction: 'positive',
+    });
+  } else {
+    buildTwistedFlatHookPlan(d, effA, effB, meta, b);
+  }
+
+  return buildHookPlanResult(d, meta, b, displayUnit);
 }

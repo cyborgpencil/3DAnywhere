@@ -24,6 +24,7 @@ export type ParamFieldSpec = {
   readonly min?: number | undefined;
   readonly max?: number | undefined;
   readonly step?: number | undefined;
+  readonly slider?: boolean | undefined;
   readonly options?: readonly ParamChoiceOption[] | undefined;
   readonly helpText?: string | undefined;
   readonly section?: string | undefined;

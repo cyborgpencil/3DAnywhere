@@ -1,5 +1,7 @@
 import type { ParametricValues } from '@3da/core';
 import {
+  DEFAULT_METRIC_ROW,
+  DEFAULT_SAE_ROW,
   METRIC_BOLT_SIZES,
   SAE_BOLT_SIZES,
   SAE_STD_LENGTHS_IN,
@@ -80,46 +82,6 @@ export function resolveNutStandard(system: BoltSystem, nutStyle: NutStyle): stri
 const MM_PER_IN = 25.4;
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
 const inToMm = (inches: number): number => round3(inches * MM_PER_IN);
-
-const DEFAULT_METRIC_ROW: MetricBoltRow = {
-  size: 'M6',
-  dMm: 6.0,
-  coarsePitchMm: 1.0,
-  finePitchMm: 0.75,
-  hexAF: 10.0,
-  hexH: 4.0,
-  shcsD: 10.0,
-  shcsH: 6.0,
-  shcsKey: 5.0,
-  btnD: 10.5,
-  btnH: 3.3,
-  btnKey: 4.0,
-  flatD: 12.0,
-  flatH: 3.3,
-  flatKey: 4.0,
-  nutAF: 10.0,
-  nutH: 5.2,
-};
-
-const DEFAULT_SAE_ROW: SaeBoltRow = {
-  size: '1/4',
-  dIn: 0.25,
-  uncTpi: 20,
-  unfTpi: 28,
-  hexAFIn: 0.4375,
-  hexHIn: 0.163,
-  shcsDIn: 0.375,
-  shcsHIn: 0.25,
-  shcsKeyIn: 0.1875,
-  btnDIn: 0.437,
-  btnHIn: 0.132,
-  btnKeyIn: 0.15625,
-  flatDIn: 0.531,
-  flatHIn: 0.161,
-  flatKeyIn: 0.15625,
-  nutAFIn: 0.4375,
-  nutHIn: 0.219,
-};
 
 function metricHeadDims(row: MetricBoltRow, headStyle: BoltHeadStyle): BoltHeadDimsMm {
   switch (headStyle) {

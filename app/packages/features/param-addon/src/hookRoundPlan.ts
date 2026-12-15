@@ -5,25 +5,24 @@ import type {
   ParametricContourPoint,
   ParametricContourSegment,
   ParametricPlaneFrameSpec,
-  ParametricSketchBuildSpec,
+  Vec3Mm,
 } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import {
+  buildHookPlanResult,
   circlePt,
+  effectiveEndAngleDeg,
   pushArcRange,
   pushLine,
   resolveEndKinematics,
   type HookDims,
   type ResolvedEndKinematics,
 } from './hookPlan';
-import { formatParamLength } from './paramUnits';
 import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
 
 type PointTransform = (pt: ParametricContourPoint) => ParametricContourPoint;
 
-const idXf: PointTransform = (p) => ({ x: r3(p.x), y: r3(p.y) });
-const rot180Xf: PointTransform = (p) => ({ x: r3(-p.x), y: r3(-p.y) });
 const HEMISPHERE_STEPS = [
   { t: -0.25, u: -0.35 },
   { t: 0, u: 0.11 },
@@ -33,7 +32,26 @@ const HEMISPHERE_STEPS = [
   { t: 0.985, u: 0.985 },
 ] as const;
 
-/** Computes the XY centerline endpoints and tip tangent kinematics for one hook end. */
+function makeEndXf(angleDeg: number, flipY: boolean, zCenter?: number): PointTransform {
+  const rad = (angleDeg * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return (pt) => {
+    const py = flipY ? -pt.y : pt.y;
+    const x = r3(pt.x * c);
+    const y = r3(py);
+    if (zCenter === undefined) return { x, y };
+    return { x, y, z: r3(zCenter - pt.x * s) };
+  };
+}
+
+function rotateDirAroundY(du: number, dv: number, angleDeg: number, flipY: boolean): Vec3Mm {
+  const rad = (angleDeg * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return { x: du * c, y: flipY ? -dv : dv, z: -du * s };
+}
+
 function resolveCenterlineEnd(k: ResolvedEndKinematics, halfT: number, xf: PointTransform) {
   const rMid = k.rIn + halfT;
   const spineJoin = xf({ x: 0, y: k.cy });
@@ -45,87 +63,91 @@ function resolveCenterlineEnd(k: ResolvedEndKinematics, halfT: number, xf: Point
   return { rMid, spineJoin, arcEnd, tipPt: xf(rawTip) };
 }
 
-/** Builds an open XY centerline contour walking from End B tip through shank to End A tip. */
+function pushRoundBend(
+  segs: ParametricContourSegment[],
+  startHead: ParametricContourPoint,
+  k: ResolvedEndKinematics,
+  rMid: number,
+  xf: PointTransform,
+  reverse: boolean,
+): ParametricContourPoint {
+  let head = startHead;
+  if (reverse) {
+    if (k.flatBridge > 1e-4) {
+      head = pushArcRange(segs, head, k.c2x, k.cy, rMid, k.alphaRad, Math.PI / 2, xf);
+      head = pushLine(segs, head, { x: k.c1x, y: k.cy + rMid }, xf);
+      return pushArcRange(segs, head, k.c1x, k.cy, rMid, Math.PI / 2, 0, xf);
+    }
+    return pushArcRange(segs, head, k.c1x, k.cy, rMid, k.alphaRad, 0, xf);
+  }
+  if (k.flatBridge > 1e-4) {
+    head = pushArcRange(segs, head, k.c1x, k.cy, rMid, 0, Math.PI / 2, xf);
+    head = pushLine(segs, head, { x: k.c2x, y: k.cy + rMid }, xf);
+    return pushArcRange(segs, head, k.c2x, k.cy, rMid, Math.PI / 2, k.alphaRad, xf);
+  }
+  return pushArcRange(segs, head, k.c1x, k.cy, rMid, 0, k.alphaRad, xf);
+}
+
+const idPt: PointTransform = (p) => p;
+
+/** Builds an open 2D or 3D centerline contour walking from End B tip through shank to End A tip. */
 export function buildHookSpineContour(d: HookDims): ParametricContourBuildSpec {
   const halfH = r3(d.centerLength / 2);
   const halfT = r3(d.stockThickness / 2);
+  const effA = effectiveEndAngleDeg(d.endA);
+  const effB = effectiveEndAngleDeg(d.endB);
+  const coplanar = effA % 180 === 0 && effB % 180 === 0;
+  const zCenter = coplanar ? undefined : halfT;
+  const xfA = makeEndXf(effA, false, zCenter);
+  const xfB = makeEndXf(effB, true, zCenter);
   const kA = resolveEndKinematics(d.endA, halfH, halfT);
   const kB = resolveEndKinematics(d.endB, halfH, halfT);
-  const endA = resolveCenterlineEnd(kA, halfT, idXf);
-  const endB = resolveCenterlineEnd(kB, halfT, rot180Xf);
+  const endA = resolveCenterlineEnd(kA, halfT, xfA);
+  const endB = resolveCenterlineEnd(kB, halfT, xfB);
   const segs: ParametricContourSegment[] = [];
 
-  let head = endB.tipPt;
-  head = pushLine(segs, head, endB.arcEnd, idXf);
-  if (kB.flatBridge > 1e-4) {
-    const preBridge = rot180Xf({ x: kB.c1x, y: kB.cy + endB.rMid });
-    head = pushArcRange(segs, head, kB.c2x, kB.cy, endB.rMid, kB.alphaRad, Math.PI / 2, rot180Xf);
-    head = pushLine(segs, head, preBridge, idXf);
-    head = pushArcRange(segs, head, kB.c1x, kB.cy, endB.rMid, Math.PI / 2, 0, rot180Xf);
-  } else {
-    head = pushArcRange(segs, head, kB.c1x, kB.cy, endB.rMid, kB.alphaRad, 0, rot180Xf);
-  }
-  head = pushLine(segs, head, endB.spineJoin, idXf);
-  head = pushLine(segs, head, endA.spineJoin, idXf);
-
-  if (kA.flatBridge > 1e-4) {
-    head = pushArcRange(segs, head, kA.c1x, kA.cy, endA.rMid, 0, Math.PI / 2, idXf);
-    head = pushLine(segs, head, { x: kA.c2x, y: kA.cy + endA.rMid }, idXf);
-    head = pushArcRange(segs, head, kA.c2x, kA.cy, endA.rMid, Math.PI / 2, kA.alphaRad, idXf);
-  } else {
-    head = pushArcRange(segs, head, kA.c1x, kA.cy, endA.rMid, 0, kA.alphaRad, idXf);
-  }
-  pushLine(segs, head, endA.tipPt, idXf);
+  let head = pushLine(segs, endB.tipPt, endB.arcEnd, idPt);
+  head = pushRoundBend(segs, head, kB, endB.rMid, xfB, true);
+  head = pushLine(segs, head, endB.spineJoin, idPt);
+  head = pushLine(segs, head, endA.spineJoin, idPt);
+  head = pushRoundBend(segs, head, kA, endA.rMid, xfA, false);
+  pushLine(segs, head, endA.tipPt, idPt);
   return { start: endB.tipPt, segments: segs, open: true };
 }
 
-function makeWireNormalFrame(
-  pt: ParametricContourPoint,
-  z: number,
-  nx: number,
-  ny: number,
-): ParametricPlaneFrameSpec {
-  const len = Math.hypot(nx, ny) || 1;
-  const ux = nx / len;
-  const uy = ny / len;
+function makeWireNormalFrame3D(originMm: Vec3Mm, rawNormal: Vec3Mm): ParametricPlaneFrameSpec {
+  const len = Math.hypot(rawNormal.x, rawNormal.y, rawNormal.z) || 1;
+  const normal = { x: rawNormal.x / len, y: rawNormal.y / len, z: rawNormal.z / len };
+  const ref = Math.abs(normal.z) < 0.9 ? { x: 0, y: 0, z: 1 } : { x: 1, y: 0, z: 0 };
+  const rx = ref.y * normal.z - ref.z * normal.y;
+  const ry = ref.z * normal.x - ref.x * normal.z;
+  const rz = ref.x * normal.y - ref.y * normal.x;
+  const xLen = Math.hypot(rx, ry, rz) || 1;
   return {
-    originMm: { x: pt.x, y: pt.y, z },
-    normal: { x: ux, y: uy, z: 0 },
-    xAxis: { x: -uy, y: ux, z: 0 },
+    originMm,
+    normal,
+    xAxis: { x: rx / xLen, y: ry / xLen, z: rz / xLen },
   };
 }
 
-function addFreePlane(
+function addCircleOnFrame(
   b: RuggedPlanBuilder,
   idGen: () => NodeId,
   name: string,
   frame: ParametricPlaneFrameSpec,
-): NodeId {
-  const id = idGen();
-  b.planes.push({ id, name, offsetMm: 0, base: 'XY', frame });
-  return id;
-}
-
-function addCircleSketch(
-  b: RuggedPlanBuilder,
-  idGen: () => NodeId,
-  name: string,
-  planeId: NodeId,
   diameter: number,
 ): NodeId {
+  const planeId = idGen();
+  b.planes.push({ id: planeId, name: `${name} Plane`, offsetMm: 0, base: 'XY', frame });
   const id = idGen();
-  const sketch: ParametricSketchBuildSpec = {
+  b.sketches.push({
     id,
-    name,
+    name: `${name} Sketch`,
     planeId,
     base: 'XY',
     rects: [],
-    roundedRects: [],
-    chamferedRects: [],
     circles: [{ x: 0, y: 0, d: r3(diameter) }],
-    polygons: [],
-  };
-  b.sketches.push(sketch);
+  });
   return id;
 }
 
@@ -134,29 +156,25 @@ function addHemisphereCap(
   idGen: () => NodeId,
   label: string,
   tipPt: ParametricContourPoint,
-  outX: number,
-  outY: number,
+  fallbackZ: number,
+  outDir: Vec3Mm,
   rWire: number,
   targetFeatureId: NodeId,
 ): void {
-  const profileSketchIds: NodeId[] = [];
-  for (let i = 0; i < HEMISPHERE_STEPS.length; i += 1) {
-    const step = HEMISPHERE_STEPS[i];
-    if (!step) continue;
+  const len = Math.hypot(outDir.x, outDir.y, outDir.z) || 1;
+  const dx = outDir.x / len;
+  const dy = outDir.y / len;
+  const dz = outDir.z / len;
+  const baseZ = tipPt.z ?? fallbackZ;
+  const profileSketchIds = HEMISPHERE_STEPS.map((step, i) => {
     const dist = step.t * rWire;
-    const radiusScale = Math.sqrt(Math.max(0.01, 1 - step.u * step.u));
-    const diameter = Math.max(0.3, 2 * rWire * radiusScale);
-    const frame = makeWireNormalFrame(
-      { x: tipPt.x + outX * dist, y: tipPt.y + outY * dist },
-      rWire,
-      outX,
-      outY,
+    const dia = Math.max(0.3, 2 * rWire * Math.sqrt(Math.max(0.01, 1 - step.u * step.u)));
+    const frame = makeWireNormalFrame3D(
+      { x: tipPt.x + dx * dist, y: tipPt.y + dy * dist, z: baseZ + dz * dist },
+      { x: dx, y: dy, z: dz },
     );
-    const planeId = addFreePlane(b, idGen, `${label} Cap Plane ${String(i)}`, frame);
-    profileSketchIds.push(
-      addCircleSketch(b, idGen, `${label} Cap Profile ${String(i)}`, planeId, diameter),
-    );
-  }
+    return addCircleOnFrame(b, idGen, `${label} Cap ${String(i)}`, frame, dia);
+  });
   const firstSketchId = profileSketchIds[0];
   if (!firstSketchId) return;
   b.features.push({
@@ -172,51 +190,31 @@ function addHemisphereCap(
   });
 }
 
-/** Builds a round-wire swept parametric hook plan sitting flat at Z = 0. */
-export function buildRoundHookPlan(
+function addRoundHookSweep(
+  b: RuggedPlanBuilder,
   d: HookDims,
-  meta: PlanMeta,
-  displayUnit: DisplayUnit = 'mm',
-): ParametricPlanResult {
-  const halfH = r3(d.centerLength / 2);
-  const rWire = r3(d.stockThickness / 2);
-  const kA = resolveEndKinematics(d.endA, halfH, rWire);
-  const kB = resolveEndKinematics(d.endB, halfH, rWire);
-  const endA = resolveCenterlineEnd(kA, rWire, idXf);
-  const endB = resolveCenterlineEnd(kB, rWire, rot180Xf);
-  const spineContour = buildHookSpineContour(d);
-
-  const b = new RuggedPlanBuilder(meta.idGen);
-  const pathPlaneId = b.plane('XY', rWire, 'Wire Centerline Plane');
-  const pathSketchId = meta.idGen();
-  b.sketches.push({
-    id: pathSketchId,
-    name: 'Hook Wire Path Sketch',
-    planeId: pathPlaneId,
-    base: 'XY',
-    rects: [],
-    roundedRects: [],
-    chamferedRects: [],
-    contours: [spineContour],
-    circles: [],
-    polygons: [],
-  });
-
-  const profPlaneId = addFreePlane(
+  idGen: PlanMeta['idGen'],
+  pathSketchId: NodeId,
+  rWire: number,
+  endA: ReturnType<typeof resolveCenterlineEnd>,
+  endB: ReturnType<typeof resolveCenterlineEnd>,
+  kA: ResolvedEndKinematics,
+  kB: ResolvedEndKinematics,
+  effA: number,
+  effB: number,
+): void {
+  const endBOut = rotateDirAroundY(kB.ux, kB.uy, effB, true);
+  const profSketchId = addCircleOnFrame(
     b,
-    meta.idGen,
-    'Wire Profile Plane',
-    makeWireNormalFrame(endB.tipPt, rWire, kB.ux, kB.uy),
-  );
-  const profSketchId = addCircleSketch(
-    b,
-    meta.idGen,
-    'Wire Profile Sketch',
-    profPlaneId,
+    idGen,
+    'Wire Profile',
+    makeWireNormalFrame3D(
+      { x: endB.tipPt.x, y: endB.tipPt.y, z: endB.tipPt.z ?? rWire },
+      { x: -endBOut.x, y: -endBOut.y, z: -endBOut.z },
+    ),
     d.stockThickness,
   );
-
-  const sweepFeatureId = meta.idGen();
+  const sweepFeatureId = idGen();
   b.features.push({
     id: sweepFeatureId,
     name: 'Hook Wire Sweep',
@@ -226,34 +224,45 @@ export function buildRoundHookPlan(
     pathSketchId,
     distanceMm: 0,
   });
-
   if (d.endA.tipStyle === 'round') {
-    addHemisphereCap(b, meta.idGen, 'End A', endA.tipPt, kA.ux, kA.uy, rWire, sweepFeatureId);
+    const endAOut = rotateDirAroundY(kA.ux, kA.uy, effA, false);
+    addHemisphereCap(b, idGen, 'End A', endA.tipPt, rWire, endAOut, rWire, sweepFeatureId);
   }
   if (d.endB.tipStyle === 'round') {
-    addHemisphereCap(b, meta.idGen, 'End B', endB.tipPt, -kB.ux, -kB.uy, rWire, sweepFeatureId);
+    addHemisphereCap(b, idGen, 'End B', endB.tipPt, rWire, endBOut, rWire, sweepFeatureId);
   }
+}
 
-  const f = (mm: number) => formatParamLength(mm, displayUnit, 3, 3);
-  const suffix = d.endB.sweepDeg <= 105 ? 'J-style' : 'S-style';
-  return {
-    valid: true,
-    errors: [],
-    warnings: [],
-    summaryLines: [
-      `1 body (round wire ${suffix} hook): ${f(d.stockThickness)} dia wire, spine ${f(d.centerLength)}`,
-      `End A ${f(d.endA.radius)} / ${String(d.endA.sweepDeg)} deg · End B ${f(d.endB.radius)} / ${String(d.endB.sweepDeg)} deg`,
-    ],
-    input: {
-      instanceId: meta.instanceId,
-      definitionId: meta.definitionId,
-      name: meta.name,
-      componentId: meta.componentId,
-      values: meta.values,
-      updatedAt: Date.now(),
-      planes: b.planes,
-      sketches: b.sketches,
-      features: b.features,
-    },
-  };
+/** Builds a round-wire swept parametric hook plan (2D XY when coplanar, 3D curve when twisted). */
+export function buildRoundHookPlan(
+  d: HookDims,
+  meta: PlanMeta,
+  displayUnit: DisplayUnit = 'mm',
+): ParametricPlanResult {
+  const halfH = r3(d.centerLength / 2);
+  const rWire = r3(d.stockThickness / 2);
+  const effA = effectiveEndAngleDeg(d.endA);
+  const effB = effectiveEndAngleDeg(d.endB);
+  const coplanar = effA % 180 === 0 && effB % 180 === 0;
+  const zCenter = coplanar ? undefined : rWire;
+  const kA = resolveEndKinematics(d.endA, halfH, rWire);
+  const kB = resolveEndKinematics(d.endB, halfH, rWire);
+  const endA = resolveCenterlineEnd(kA, rWire, makeEndXf(effA, false, zCenter));
+  const endB = resolveCenterlineEnd(kB, rWire, makeEndXf(effB, true, zCenter));
+
+  const b = new RuggedPlanBuilder(meta.idGen);
+  const pathPlaneId = b.plane('XY', coplanar ? rWire : 0, 'Wire Centerline Plane');
+  const pathSketchId = meta.idGen();
+  b.sketches.push({
+    id: pathSketchId,
+    name: 'Hook Wire Path Sketch',
+    planeId: pathPlaneId,
+    base: 'XY',
+    ...(coplanar ? {} : { space: '3d' as const }),
+    rects: [],
+    contours: [buildHookSpineContour(d)],
+  });
+  addRoundHookSweep(b, d, meta.idGen, pathSketchId, rWire, endA, endB, kA, kB, effA, effB);
+
+  return buildHookPlanResult(d, meta, b, displayUnit);
 }
