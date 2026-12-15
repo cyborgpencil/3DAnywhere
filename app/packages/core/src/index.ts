@@ -508,4 +508,11 @@ export {
   resetGizmoCameraLocks,
   subscribeGizmoCameraLock,
 } from './gizmoCameraLock';
+export {
+  createImperativeCameraHost,
+  type ImperativeCameraFrameListener,
+  type ImperativeCameraHost,
+  type ImperativeCameraLane,
+  type ImperativeCameraStats,
+} from './camera/imperativeCameraHost';
 export * from './featureHost/index';

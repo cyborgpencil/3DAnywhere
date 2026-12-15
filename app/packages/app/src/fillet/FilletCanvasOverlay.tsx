@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { CameraState, DisplayUnit } from '@3da/core';
 import type { FilletDraft } from '../../../features/fillet/src/types';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import type { BodyMeshView } from '../model/rebuildController';
 import { getLoadedWorldView } from '../world/worldViewLoader';
 import { filletLabelText, pickedEdgeSegments } from './filletOverlayGeometry';
@@ -57,7 +58,8 @@ export function FilletCanvasOverlay(props: {
   readonly displayPrecision: number;
 }): ReactElement | null {
   const { viewport } = props;
-  const edges = projectEdges(props.draft, props.meshes, props.camera, viewport);
+  const camera = useLiveOverlayCamera(props.camera);
+  const edges = projectEdges(props.draft, props.meshes, camera, viewport);
   const segs = edges.flat();
   if (segs.length === 0) return null;
   const anchor = labelAnchor(edges);

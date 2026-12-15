@@ -180,7 +180,7 @@ function collectAppliedPoints(
     });
     if (isOpen) {
       const badgePosPx = projector.projectAnchor(posMm);
-      if (badgePosPx) openEndBadges.push({ id: ent.id, posPx: badgePosPx });
+      if (badgePosPx) openEndBadges.push({ id: ent.id, posPx: badgePosPx, anchorMm: posMm });
     }
   }
   return { posMap, appliedPoints, openEndBadges };
@@ -269,6 +269,8 @@ function buildProfileAndPathTags(
       id: p.id,
       label: p.label,
       posPx: p.kind === 'circle' ? { x: posPx.x, y: posPx.y - 26 } : posPx,
+      anchorMm: p.centroidMm,
+      ...(p.kind === 'circle' ? { offsetPx: { x: 0, y: -26 } } : undefined),
       closed: true,
     });
   }
@@ -281,12 +283,15 @@ function buildProfileAndPathTags(
     const arcEnt = sketch.entities[op.entityIds[0] ?? ''];
     const midPt = arcEnt?.kind === 'arc' ? sketch.entities[arcEnt.midPointId] : undefined;
     if (midPt?.kind === 'point') {
-      const p = projector.projectAnchor({ x: midPt.xMm, y: midPt.yMm });
+      const anchorMm = { x: midPt.xMm, y: midPt.yMm };
+      const p = projector.projectAnchor(anchorMm);
       if (p) {
         tags.push({
           id: op.id,
           label: `Arc ${String(arcIdx)} · open path`,
           posPx: { x: p.x, y: p.y + 38 },
+          anchorMm,
+          offsetPx: { x: 0, y: 38 },
           closed: false,
         });
       }
@@ -407,6 +412,8 @@ function buildLiveFields(
       unit: dim.unit,
       locked: dim.locked,
       posPx: { x: basePx.x + offset.x, y: basePx.y + offset.y },
+      anchorMm: dim.positionMm,
+      offsetPx: offset,
       style: dim.style ? mapPreviewStyleToUi(dim.style) : undefined,
     });
   });
@@ -418,7 +425,7 @@ function buildLiveFields(
   ) {
     const lastDim = dims[dims.length - 1];
     const basePx = lastDim ? projector.projectAnchor(lastDim.positionMm) : null;
-    if (basePx) {
+    if (basePx && lastDim) {
       const offset = lineFieldOffsetPx(toolSnapshot, projector, dims.length - 1, dims.length, '∠');
       liveFields.push({
         id: 'live-angle',
@@ -428,6 +435,8 @@ function buildLiveFields(
         unit: '°',
         locked: toolSnapshot.paramValues.angle.locked,
         posPx: { x: basePx.x + offset.x, y: basePx.y + offset.y },
+        anchorMm: lastDim.positionMm,
+        offsetPx: offset,
       });
     }
   }
@@ -461,15 +470,15 @@ export function buildOverlayItems(deps: {
     deps.idleNode.selectedPointId && !deps.idleNode.dragState
       ? deps.sketch.entities[deps.idleNode.selectedPointId]
       : undefined;
-  const selectedNodePosPx =
-    selectedPt?.kind === 'point'
-      ? projector.projectAnchor({ x: selectedPt.xMm, y: selectedPt.yMm })
-      : null;
+  const selectedNodeMm =
+    selectedPt?.kind === 'point' ? { x: selectedPt.xMm, y: selectedPt.yMm } : null;
+  const selectedNodePosPx = selectedNodeMm ? projector.projectAnchor(selectedNodeMm) : null;
 
   return {
     profileTags: buildProfileAndPathTags(deps.sketch, deps.analysis, projector),
     liveFields: buildLiveFields(deps.toolSnapshot, projector),
     selectedNodePosPx,
+    selectedNodeMm,
   };
 }
 

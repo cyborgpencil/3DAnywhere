@@ -38,6 +38,7 @@ import type {
   SelectModifierOp,
   SelectToolKind,
   StatusPillEditContext,
+  StatusPillProps,
   ToastMessage,
 } from '../rails';
 import type { ViewCubeFace } from '../view-cube';
@@ -288,9 +289,13 @@ export type SketchScreenProps = Omit<
   readonly panelOverlays?: ReactNode;
   readonly extraChildren?: ReactNode;
   readonly cursorReadout?: string | null | undefined;
+  readonly cursorReadoutSlot?: ReactNode | undefined;
   readonly contextActions?: CanvasContextActions | undefined;
   readonly editContext?: StatusPillEditContext | null | undefined;
   readonly featureRepick?: FeatureRepickBannerProps | null | undefined;
   readonly featurePopup?: FeatureActionPopupProps | undefined;
   readonly deleteFeaturePrompt?: ConfirmFileDialogProps | undefined;
+  readonly imperativeCanvasOverlays?: CanvasOverlaysProps['imperativeProjection'];
+  readonly imperativeViewLabel?: StatusPillProps['imperativeViewLabel'];
+  readonly liveSketchSceneSlot?: ReactNode | undefined;
 };

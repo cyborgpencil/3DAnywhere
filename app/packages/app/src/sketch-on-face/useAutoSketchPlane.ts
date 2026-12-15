@@ -195,9 +195,10 @@ function processAutoPlaneEvent(
     setHoveredTarget(null);
     return false;
   }
+  const camera = cur.runtime.store.getCamera();
   const hasSketch = activeDoc.activeSketchId !== null;
   const activeFrame = hasSketch ? getActivePlaneFrame(activeDoc, cur.built) : null;
-  if (hasSketch && activeFrame && viewModeFromCamera(cur.camera, activeFrame.normal) === 'sketch') {
+  if (hasSketch && activeFrame && viewModeFromCamera(camera, activeFrame.normal) === 'sketch') {
     return false;
   }
   if (event.kind !== 'hover' && event.kind !== 'tap' && event.kind !== 'dragStart') return false;
@@ -208,7 +209,7 @@ function processAutoPlaneEvent(
     doc: activeDoc,
     built: cur.built,
     solids: cur.solids,
-    camera: cur.camera,
+    camera,
     viewport: cur.viewport,
     point: event.position,
     worldView,
@@ -265,7 +266,7 @@ export function useAutoSketchPlane(deps: AutoSketchPlaneDeps) {
   const ensureDefaultPlaneForTypedApply = useCallback(() => {
     const cur = depsRef.current;
     if (cur.runtime.store.getDocument().activeSketchId !== null) return;
-    const baseChoice = cur.camera.position.z >= 0 ? 'XY' : 'XY-';
+    const baseChoice = cur.runtime.store.getCamera().position.z >= 0 ? 'XY' : 'XY-';
     createSketchOnBasePlane(cur.runtime, baseChoice, { lookAt: false });
     cur.showToast(`Sketching on ${baseChoice === 'XY' ? 'Ground (XY)' : 'Ground (XY Bottom)'}`);
   }, []);

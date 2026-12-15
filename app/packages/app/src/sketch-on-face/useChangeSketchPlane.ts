@@ -233,7 +233,7 @@ function handleChangePlaneTapEvent(
   deps: ChangeSketchPlaneDeps,
 ): boolean {
   return pickChangePlaneTap(event, changePlaneOpen, {
-    camera: deps.camera,
+    camera: deps.runtime.store.getCamera(),
     viewport: deps.viewport,
     builtMeshes: deps.builtMeshes,
     solids: deps.solids,
@@ -245,7 +245,6 @@ function handleChangePlaneTapEvent(
 export function useChangeSketchPlane(deps: ChangeSketchPlaneDeps) {
   const {
     doc,
-    camera,
     uiMode,
     openMenu,
     setOpenMenu,
@@ -300,8 +299,8 @@ export function useChangeSketchPlane(deps: ChangeSketchPlaneDeps) {
   );
 
   const onChangeSketchViewPlane = useCallback(() => {
-    applyViewPlaneChange(camera, applyChange);
-  }, [applyChange, camera]);
+    applyViewPlaneChange(deps.runtime.store.getCamera(), applyChange);
+  }, [applyChange, deps.runtime]);
 
   const onTap = useCallback(
     (event: ToolEvent): boolean => handleChangePlaneTapEvent(event, changePlaneOpen, deps),

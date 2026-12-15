@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactElement } from 'react';
+import { useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { UiIcon } from '../components/Icons';
 import {
   buildBottomTimelineEntries,
@@ -29,6 +29,7 @@ export type BottomTabsProps = {
   readonly onToggleSettingsMenu?: (() => void) | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
   readonly cursorReadout?: string | null | undefined;
+  readonly cursorReadoutSlot?: ReactNode | undefined;
 };
 
 function StepControlButton(props: {
@@ -328,11 +329,12 @@ export function BottomTabs(props: BottomTabsProps): ReactElement {
               {bodyCount} {bodyCount === 1 ? 'body' : 'bodies'}
             </span>
           ) : null}
-          {props.cursorReadout ? (
-            <span className="bottom-tabs__cursor" data-testid="cursor-readout">
-              {props.cursorReadout}
-            </span>
-          ) : null}
+          {props.cursorReadoutSlot ??
+            (props.cursorReadout ? (
+              <span className="bottom-tabs__cursor" data-testid="cursor-readout">
+                {props.cursorReadout}
+              </span>
+            ) : null)}
         </div>
         <StickyFilesButton
           projectName={props.projectName}

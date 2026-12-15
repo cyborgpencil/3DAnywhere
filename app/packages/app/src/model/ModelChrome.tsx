@@ -89,6 +89,7 @@ type ModelSelectChromeProps = {
   readonly paintRadiusPx?: number | undefined;
   readonly multi: boolean;
   readonly camera: CameraState;
+  readonly getCamera?: (() => CameraState) | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly baseMeshes: readonly BodyMeshView[];
@@ -141,6 +142,12 @@ type ModelSelectChromeProps = {
   readonly newSketchPick?: SelectLayerOptions['newSketchPick'];
 };
 
+function liveCameraProps(props: ModelSelectChromeProps): ModelSelectChromeProps {
+  if (!props.getCamera) return props;
+  const camera = props.getCamera();
+  return camera === props.camera ? props : { ...props, camera };
+}
+
 function pickFilletWithMod(
   mod: WorldViewModule,
   props: ModelSelectChromeProps,
@@ -152,7 +159,7 @@ function pickFilletWithMod(
     mesh: m.mesh,
   }));
   return pickFilletEdgeAt(mod, {
-    camera: props.camera,
+    camera: props.getCamera?.() ?? props.camera,
     viewport: props.viewport,
     point,
     solids: baseSolids,
@@ -171,7 +178,7 @@ function pickAt(
   point: { readonly x: number; readonly y: number },
 ): ModelSelectionRef | null {
   return pickSolidElementAt(mod, {
-    camera: props.camera,
+    camera: props.getCamera?.() ?? props.camera,
     viewport: props.viewport,
     point,
     solids: props.solids,
@@ -215,9 +222,10 @@ function handleHoverPick(
     props.onHoverHit?.(edgeResultToRef(result));
     return;
   }
-  if (handleAlignOrMeasureHover(mod, props, point)) return;
-  probePartHoverSnap(mod, props, point);
-  const resolved = resolvePick(mod, props, point);
+  const liveProps = liveCameraProps(props);
+  if (handleAlignOrMeasureHover(mod, liveProps, point)) return;
+  probePartHoverSnap(mod, liveProps, point);
+  const resolved = resolvePick(mod, liveProps, point);
   props.onHoverHit?.(resolved.solid);
   const pick = props.pick;
   if (pick) {
@@ -234,12 +242,13 @@ function handleTapPick(
   if (props.newSketchPick && props.newSketchPick.onTap(point)) return;
   if (tapExtrudePick(props, point)) return;
   const apply = (mod: WorldViewModule): void => {
+    const liveProps = liveCameraProps(props);
     if (props.filletActive && props.onFilletPickEdge) {
-      props.onFilletPickEdge(pickFilletWithMod(mod, props, point), mode);
+      props.onFilletPickEdge(pickFilletWithMod(mod, liveProps, point), mode);
       return;
     }
-    if (handleAlignOrMeasureTap(mod, props, point, mode)) return;
-    const resolved = resolvePick(mod, props, point);
+    if (handleAlignOrMeasureTap(mod, liveProps, point, mode)) return;
+    const resolved = resolvePick(mod, liveProps, point);
     const pick = props.pick;
     if (pick && resolved.ghostSketchId !== null) {
       pick.store.pickSketch(resolved.ghostSketchId, mode);
@@ -265,7 +274,7 @@ function handleDoubleClickPick(
   if (!onDoubleClickBody || props.filletActive) return;
   const apply = (mod: WorldViewModule): void => {
     const featureId = pickBodyFeatureIdAt(mod, {
-      camera: props.camera,
+      camera: props.getCamera?.() ?? props.camera,
       viewport: props.viewport,
       point,
       solids: props.solids,
@@ -352,8 +361,9 @@ function renderMoveGizmoOverlay(
       rotationDeg={move.rotationDeg}
       scale={move.scale}
       viewport={props.viewport}
+      imperativeSync={move.imperativeSync}
       onHoverPointer={(point) => {
-        handleMoveGizmoHover(move, getLoadedWorldView, props, point);
+        handleMoveGizmoHover(move, getLoadedWorldView, liveCameraProps(props), point);
       }}
       onHoverEnd={() => {
         move.onHoverEnd();
@@ -364,8 +374,9 @@ function renderMoveGizmoOverlay(
       onDragEnd={move.onDragEnd}
       onRightClickCancel={move.onRightClickCancel}
       onCanvasTap={(point, tapMode) => {
-        if (handleMoveGizmoOriginTap(move, getLoadedWorldView, props, point)) return;
-        handleTapPick({ ...props, filters: BODY_ONLY_FILTERS }, point, tapMode);
+        const liveProps = liveCameraProps(props);
+        if (handleMoveGizmoOriginTap(move, getLoadedWorldView, liveProps, point)) return;
+        handleTapPick({ ...liveProps, filters: BODY_ONLY_FILTERS }, point, tapMode);
       }}
     />
   );
@@ -377,6 +388,7 @@ function renderInteractiveSelectSurface(
 ): ReactElement {
   const regionHandlers = buildModelRegionPickHandlers({
     camera: props.camera,
+    getCamera: props.getCamera,
     viewport: props.viewport,
     solids: props.solids,
     filters: props.filters,

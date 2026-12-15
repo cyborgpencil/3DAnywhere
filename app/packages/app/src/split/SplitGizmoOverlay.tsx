@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { CameraState, DisplayUnit } from '@3da/core';
 import type { SplitDraft } from '../../../features/split/src/manifest';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { getLoadedWorldView } from '../world/worldViewLoader';
 import {
   formatReadoutText,
@@ -230,18 +231,19 @@ export function SplitGizmoOverlay(props: SplitGizmoOverlayProps): ReactElement |
     },
     [],
   );
+  const liveCamera = useLiveOverlayCamera(props.camera);
   const mod = getLoadedWorldView();
   if (!mod) return null;
 
-  const { visual, draft, camera, viewport, displayUnit, isTouch, onUpdateDraft } = props;
-  const geom = projectSplitGizmoGeometry({ mod, visual, camera, viewport });
+  const { visual, draft, viewport, displayUnit, isTouch, onUpdateDraft } = props;
+  const geom = projectSplitGizmoGeometry({ mod, visual, camera: liveCamera, viewport });
   if (!geom.center2d.visible) return null;
 
   const handlers = createGizmoDragHandlers({
     mod,
     visual,
     draft,
-    camera,
+    camera: liveCamera,
     viewport,
     geom,
     dragRef,

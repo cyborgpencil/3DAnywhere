@@ -1,5 +1,10 @@
-import type { ModeId } from '@3da/core';
-import type { ReactElement } from 'react';
+import {
+  isFeatureEnabled,
+  type CameraState,
+  type ImperativeCameraHost,
+  type ModeId,
+} from '@3da/core';
+import { useEffect, useRef, type ReactElement, type RefObject } from 'react';
 import type { ViewCubeFace } from '../view-cube';
 
 export type ActiveSessionPill = {
@@ -56,6 +61,12 @@ export type StatusPillProps = {
   readonly kernelError?: string | null | undefined;
   readonly onRetryKernel?: (() => void) | undefined;
   readonly editContext?: StatusPillEditContext | null | undefined;
+  readonly imperativeViewLabel?:
+    | {
+        readonly host: ImperativeCameraHost;
+        readonly formatLabel: (camera: CameraState) => string;
+      }
+    | undefined;
 };
 
 const LOCKED_FACE_LABELS: Readonly<Record<ViewCubeFace, string>> = {
@@ -355,7 +366,23 @@ function resolveStatusPillToolLabel(props: StatusPillProps, filletLabel: string 
   return filletLabel ?? 'Select';
 }
 
+function useImperativeViewLabelAttr(
+  pillRef: RefObject<HTMLDivElement | null>,
+  binding: StatusPillProps['imperativeViewLabel'],
+): void {
+  useEffect(() => {
+    if (!binding || !isFeatureEnabled('imperativeCameraOverlays')) return undefined;
+    const sync = (camera: CameraState): void => {
+      pillRef.current?.setAttribute('data-view', binding.formatLabel(camera));
+    };
+    sync(binding.host.getCamera());
+    return binding.host.subscribeFrame(sync, 'overlay');
+  }, [pillRef, binding]);
+}
+
 export function StatusPill(props: StatusPillProps): ReactElement {
+  const pillRef = useRef<HTMLDivElement | null>(null);
+  useImperativeViewLabelAttr(pillRef, props.imperativeViewLabel);
   const dataMode = props.uiMode === 'sketch' ? props.viewMode : props.uiMode;
   const filletLabel =
     props.filletMode === 'chamfer' ? 'Chamfer' : props.filletMode === 'fillet' ? 'Fillet' : null;
@@ -402,6 +429,7 @@ export function StatusPill(props: StatusPillProps): ReactElement {
 
   return (
     <div
+      ref={pillRef}
       className={`status-pill${modClass}${props.editContext ? ' status-pill--edit-ctx' : ''}`}
       role="region"
       aria-label="Workspace status"

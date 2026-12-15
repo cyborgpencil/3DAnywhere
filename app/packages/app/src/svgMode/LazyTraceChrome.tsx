@@ -10,6 +10,7 @@ import {
   type Vec2Mm,
 } from '@3da/core';
 import type { ViewportRect } from '@3da/ui';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import type { ShowToast } from '../files/projectFileActions';
 import { useLazyFeatureModule } from '../machine/artworkSessionHelpers';
 import { createOverlayProjector } from '../overlayProjector';
@@ -75,14 +76,15 @@ export function LazyTraceChrome(props: LazyTraceChromeProps): ReactElement | nul
     props.showToast,
     props.onCancel,
   );
+  const camera = useLiveOverlayCamera(props.camera);
   const projector = useMemo(
     () =>
       createOverlayProjector({
-        camera: props.camera,
+        camera,
         viewport: props.viewport,
         planeFrame: getActivePlaneFrame(props.doc),
       }),
-    [props.camera, props.doc, props.viewport],
+    [camera, props.doc, props.viewport],
   );
   const layers = useMemo(() => getSketchLayers(props.sketch), [props.sketch]);
   const resolvedLayerId = props.targetLayerId ?? getActiveSketchLayerId(props.sketch);

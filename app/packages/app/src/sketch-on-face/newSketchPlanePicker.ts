@@ -17,6 +17,7 @@ import {
   pickPlanePreviewQuad,
   type PickablePlaneQuad,
 } from '../../../features/sketch-on-face/src/index';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import type { BodyMeshView } from '../model/rebuildController';
 import { filtersForMode } from '../model/selectionFilters';
 import type { AppRuntime } from '../runtime';
@@ -166,7 +167,7 @@ function pickFaceForNewSketch(
       ? deps.solids.filter((s) => !s.preview)
       : deps.builtMeshes;
   const hit = mod.pickWorldSolid({
-    camera: deps.camera,
+    camera: deps.runtime.store.getCamera(),
     viewport: deps.viewport,
     pointerPx: point,
     solids: pickSolids,
@@ -203,13 +204,13 @@ function useNewSketchCanvasHandlers(
       if (!mod) return;
       setHoveredQuad(
         hitTestNewSketchBaseQuad(mod, {
-          camera: deps.camera,
+          camera: deps.runtime.store.getCamera(),
           viewport: deps.viewport,
           point,
         }),
       );
     },
-    [deps.camera, deps.viewport, newSketchOpen, setHoveredQuad],
+    [deps.runtime, deps.viewport, newSketchOpen, setHoveredQuad],
   );
 
   const onCanvasTap = useCallback(
@@ -221,7 +222,7 @@ function useNewSketchCanvasHandlers(
         return true;
       }
       const quad = hitTestNewSketchBaseQuad(mod, {
-        camera: deps.camera,
+        camera: deps.runtime.store.getCamera(),
         viewport: deps.viewport,
         point,
       });
@@ -269,16 +270,17 @@ export function useNewSketchPicker(deps: NewSketchPickerDeps) {
     deps.setOpenMenu('none');
   }, [deps]);
 
+  const liveCamera = useLiveOverlayCamera(deps.camera, newSketchOpen);
   const canvasHandlers = useNewSketchCanvasHandlers(deps, newSketchOpen, setHoveredQuad);
   const planePreviews = useMemo(
     () =>
       buildNewSketchPlanePreviews({
         open: newSketchOpen,
-        camera: deps.camera,
+        camera: liveCamera,
         hoveredQuad,
         viewPlaneHovered,
       }),
-    [deps.camera, hoveredQuad, newSketchOpen, viewPlaneHovered],
+    [hoveredQuad, liveCamera, newSketchOpen, viewPlaneHovered],
   );
 
   return {

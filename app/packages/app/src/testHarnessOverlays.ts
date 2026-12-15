@@ -212,3 +212,42 @@ export function buildHarnessOverlayAnchors(
     selectedNode: buildSelectedNodeAnchor(sketch, selectedPointId, camera, viewport, frame, proj),
   };
 }
+
+export function summarizeModelRebuild(
+  lastRebuild: {
+    readonly status: string;
+    readonly error?: { readonly message: string } | null | undefined;
+    readonly shapes: readonly {
+      readonly featureId: string | null;
+      readonly volumeMm3: number;
+      readonly boundingBoxMm: unknown;
+      readonly faceCount: number;
+    }[];
+  } | null,
+) {
+  if (!lastRebuild) return null;
+  return {
+    status: lastRebuild.status,
+    error: lastRebuild.error?.message ?? null,
+    shapes: lastRebuild.shapes.map((sh) => ({
+      featureId: sh.featureId,
+      volumeMm3: sh.volumeMm3,
+      boundingBoxMm: sh.boundingBoxMm,
+      faceCount: sh.faceCount,
+    })),
+  };
+}
+
+export function summarizeLaunch<TStatus extends string>(launchState: {
+  readonly status: TStatus;
+  readonly activeProjectId: string | null;
+  readonly recovery: unknown;
+  readonly persisted: boolean | null;
+}) {
+  return {
+    status: launchState.status,
+    activeProjectId: launchState.activeProjectId,
+    hasRecovery: launchState.recovery !== null,
+    persisted: launchState.persisted,
+  };
+}

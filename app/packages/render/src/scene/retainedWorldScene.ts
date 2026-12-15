@@ -12,7 +12,7 @@ import {
   type Object3D,
   type Scene,
 } from 'three';
-import { type Vec3 } from '@3da/core';
+import { type CameraState, type Vec3 } from '@3da/core';
 import type { GhostEmphasis } from './WorldViewCanvas';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import type { DisplayScene, DisplaySceneApplyStats } from './displayScene';
@@ -293,6 +293,8 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
 export type RetainedWorldScene = {
   /** Rebuilds only the layers whose inputs changed; `redraw` says whether to draw a frame. */
   readonly update: (input: WorldSceneInput) => WorldScenePlan;
+  /** Re-projects camera-dependent overlays without rebuilding static world geometry. */
+  readonly updateCamera: (camera: CameraState) => WorldScenePlan;
   /** Applies display-scene transforms and visibility in place without rebuilding geometry. */
   readonly applyDisplayScene: (displayScene: DisplayScene) => DisplaySceneApplyStats;
   /** Current occluder & selected target meshes for the screen-space selection outline pass. */
@@ -359,6 +361,40 @@ function disposeCamHeightfieldLayer(scene: Scene, state: CamHeightfieldState): v
   state.layer = null;
 }
 
+function disposeRetainedWorld(
+  scene: Scene,
+  groups: Map<WorldSceneLayer, Group>,
+  imagesLayer: ReturnType<WorldLayerBuilders['images']> | null,
+  pointsLayer: ReturnType<NonNullable<WorldLayerBuilders['points']>> | null,
+  solidsLayer: ReturnType<WorldLayerBuilders['solids']> | null,
+  camHeightfieldState: CamHeightfieldState,
+): void {
+  imagesLayer?.dispose();
+  pointsLayer?.dispose();
+  solidsLayer?.dispose();
+  disposeCamHeightfieldLayer(scene, camHeightfieldState);
+  for (const group of groups.values()) {
+    clearLayerGroup(group);
+    scene.remove(group);
+  }
+}
+
+function syncWorldDisplay(
+  input: WorldSceneInput,
+  plan: WorldScenePlan,
+  applyDisplay: (displayScene: DisplayScene) => DisplaySceneApplyStats,
+): void {
+  if (!input.displayScene) return;
+  if (plan.rebuild.includes('solids')) {
+    input.displayScene.syncBodies(
+      (input.solids ?? []).map((solid) => ({ id: solid.handleId, meshRef: solid.mesh })),
+    );
+    applyDisplay(input.displayScene);
+  } else if (plan.displaySceneDirty) {
+    applyDisplay(input.displayScene);
+  }
+}
+
 /**
  * Keeps the world scene between frames: one group per layer, in draw order, each rebuilt
  * only when its inputs change (`worldSceneDiff.ts`). Camera-only changes rebuild nothing
@@ -382,43 +418,40 @@ export function createRetainedWorldScene(
     displayScene.clearDirty();
     return stats;
   };
-  return {
-    update: (input) => {
-      const plan = planWorldSceneUpdate(last, input);
-      for (const layer of plan.rebuild) {
-        if (layer === 'images') imagesLayer?.update(input);
-        else if (layer === 'points') pointsLayer?.update(input);
-        else if (layer === 'solids') solidsLayer?.update(input);
-        else {
-          const group = groups.get(layer);
-          if (!group) continue;
-          clearLayerGroup(group);
-          builders[layer](group, input);
-          if (layer === 'overlay')
-            syncCamHeightfieldLayer(
-              scene,
-              camHeightfieldState,
-              input.camOverlay?.heightfield ?? null,
-            );
-        }
-      }
-      if (input.displayScene) {
-        if (plan.rebuild.includes('solids')) {
-          input.displayScene.syncBodies(
-            (input.solids ?? []).map((solid) => ({ id: solid.handleId, meshRef: solid.mesh })),
+  const runUpdate = (input: WorldSceneInput): WorldScenePlan => {
+    const plan = planWorldSceneUpdate(last, input);
+    for (const layer of plan.rebuild) {
+      if (layer === 'images') imagesLayer?.update(input);
+      else if (layer === 'points') pointsLayer?.update(input);
+      else if (layer === 'solids') solidsLayer?.update(input);
+      else {
+        const group = groups.get(layer);
+        if (!group) continue;
+        clearLayerGroup(group);
+        builders[layer](group, input);
+        if (layer === 'overlay') {
+          syncCamHeightfieldLayer(
+            scene,
+            camHeightfieldState,
+            input.camOverlay?.heightfield ?? null,
           );
-          applyDisplay(input.displayScene);
-        } else if (plan.displaySceneDirty) {
-          applyDisplay(input.displayScene);
         }
       }
-      const marks = groups.get('marks');
-      if (marks && plan.viewportChanged && !plan.rebuild.includes('marks')) {
-        resizeSelectionMarks(marks, input.viewport);
-      }
-      last = input;
-      return plan;
-    },
+    }
+    syncWorldDisplay(input, plan, applyDisplay);
+    const marks = groups.get('marks');
+    if (marks && plan.viewportChanged && !plan.rebuild.includes('marks')) {
+      resizeSelectionMarks(marks, input.viewport);
+    }
+    last = input;
+    return plan;
+  };
+  return {
+    update: runUpdate,
+    updateCamera: (camera) =>
+      last
+        ? runUpdate({ ...last, camera })
+        : { rebuild: [], cameraChanged: false, viewportChanged: false, redraw: false },
     applyDisplayScene: applyDisplay,
     getSelectionOutlineData: () => {
       const solidData = solidsLayer?.getOutlineMeshes?.() ?? { occluders: [], selected: [] };
@@ -430,14 +463,14 @@ export function createRetainedWorldScene(
       };
     },
     dispose: () => {
-      imagesLayer?.dispose();
-      pointsLayer?.dispose();
-      solidsLayer?.dispose();
-      disposeCamHeightfieldLayer(scene, camHeightfieldState);
-      for (const group of groups.values()) {
-        clearLayerGroup(group);
-        scene.remove(group);
-      }
+      disposeRetainedWorld(
+        scene,
+        groups,
+        imagesLayer,
+        pointsLayer,
+        solidsLayer,
+        camHeightfieldState,
+      );
       last = null;
     },
   };

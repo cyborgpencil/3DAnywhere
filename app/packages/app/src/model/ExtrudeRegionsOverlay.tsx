@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { CameraState, Vec2Mm } from '@3da/core';
 import type { ProfileRegion } from '@3da/sketch';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { projectSketchToCanvas } from '../sketchProjection';
 import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
 import type { GhostAxisPickBinding } from './ghostAxisPick';
@@ -109,7 +110,8 @@ export function ExtrudeRegionsOverlay(props: {
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
 }): ReactElement | null {
-  const { binding, camera, viewport } = props;
+  const { binding, viewport } = props;
+  const camera = useLiveOverlayCamera(props.camera);
   const showRegions =
     !binding.suppressOwnRegionsOverlay &&
     binding.pickFilter !== 'curves' &&

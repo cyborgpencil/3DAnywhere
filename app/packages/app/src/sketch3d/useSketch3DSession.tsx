@@ -135,7 +135,8 @@ export function useSketch3DSession(deps: Sketch3DSessionDeps): Sketch3DSession {
       setEventInterceptor: (fn: ((event: ToolEvent) => boolean) | null) => {
         runtime.setSketch3DEventInterceptor(fn);
       },
-      screenPointToWorldRay,
+      screenPointToWorldRay: (ptPx, _cam, vp) =>
+        screenPointToWorldRay(ptPx, runtime.store.getCamera(), vp),
       placePoint: ({ mod, sketch, activeToolId: tid, draft, pos, snapPointId }) =>
         placePoint3DInSketch({ runtime, mod, sketch, activeToolId: tid, draft, pos, snapPointId }),
       finishChain: ({ mod, sketch, activeToolId: tid, draft }) =>

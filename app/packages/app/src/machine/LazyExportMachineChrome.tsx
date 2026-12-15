@@ -12,6 +12,7 @@ import {
   type SketchNode,
 } from '@3da/core';
 import type { ViewportRect } from '@3da/ui';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import type { ShowToast } from '../files/projectFileActions';
 import { createOverlayProjector } from '../overlayProjector';
 import type { AppRuntime } from '../runtime';
@@ -149,14 +150,15 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
     );
   }, [layers, props.doc.name]);
 
+  const liveCamera = useLiveOverlayCamera(props.camera);
   const projector = useMemo(
     () =>
       createOverlayProjector({
-        camera: props.camera,
+        camera: liveCamera,
         viewport: props.viewport,
         planeFrame: getActivePlaneFrame(props.doc),
       }),
-    [props.camera, props.doc, props.viewport],
+    [liveCamera, props.doc, props.viewport],
   );
 
   if (!mod) return null;

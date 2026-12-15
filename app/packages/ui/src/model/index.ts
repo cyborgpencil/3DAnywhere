@@ -22,6 +22,8 @@ export {
 } from './SketchLayersSection';
 export {
   MoveGizmoOverlay,
+  type ImperativeMoveGizmoProjection,
+  type ImperativeMoveGizmoSync,
   type MoveAxisLabelOverlay,
   type MoveGizmoHandleAnchors,
   type MoveGizmoOverlayProps,

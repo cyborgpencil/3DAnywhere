@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactElement } from 'react';
 import type { CameraState } from '@3da/core';
 import type { RevolveDraft } from '../../../features/revolve/src/index';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import type { BodyMeshView } from '../model/rebuildController';
 import { getLoadedWorldView } from '../world/worldViewLoader';
 import {
@@ -64,8 +65,9 @@ export function RevolveCanvasOverlay(props: {
   readonly camera: CameraState;
   readonly viewport: Viewport;
 }): ReactElement | null {
+  const camera = useLiveOverlayCamera(props.camera);
   const axisText = revolveAxisText(props.draft);
-  const placed = axisText ? project(props.draft, props.meshes, props.camera, props.viewport) : null;
+  const placed = axisText ? project(props.draft, props.meshes, camera, props.viewport) : null;
   if (!axisText || !placed) return null;
   const at = clampPt({ x: placed.anchor.x + 10, y: placed.anchor.y - 12 }, props.viewport);
   return (

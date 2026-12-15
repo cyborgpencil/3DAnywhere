@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { CameraState } from '@3da/core';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { getLoadedWorldView } from '../world/worldViewLoader';
 import { getLoadedRefSnapFeature } from './refSnapLoader';
 import { useRefSnapMatch } from './refSnapStore';
@@ -15,6 +16,7 @@ export function RefSnapOverlayHost({
   viewport,
 }: RefSnapOverlayHostProps): ReactElement | null {
   const match = useRefSnapMatch();
+  const liveCamera = useLiveOverlayCamera(camera, match !== null);
   if (!match) return null;
   const mod = getLoadedRefSnapFeature();
   const worldView = getLoadedWorldView();
@@ -22,7 +24,7 @@ export function RefSnapOverlayHost({
   return (
     <mod.RefSnapOverlay
       match={match}
-      projectWorldToScreen={(pt) => worldView.projectWorldToScreen(pt, camera, viewport)}
+      projectWorldToScreen={(pt) => worldView.projectWorldToScreen(pt, liveCamera, viewport)}
     />
   );
 }

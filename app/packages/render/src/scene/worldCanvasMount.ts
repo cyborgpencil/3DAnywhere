@@ -1,5 +1,5 @@
 import { type RefObject } from 'react';
-import { isFeatureEnabled, type CameraState } from '@3da/core';
+import { isFeatureEnabled, type CameraState, type ImperativeCameraHost } from '@3da/core';
 import { Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera } from '../camera/syncThreeCamera';
 import {
@@ -50,6 +50,8 @@ export type WorldCanvasRenderStats = FrameSchedulerStats & {
   readonly webgpuAvailable: boolean;
   readonly offscreenCanvasAvailable: boolean;
   readonly simulateBackendFallback: (reason?: string) => boolean;
+  readonly imperativeCameraPasses: number;
+  readonly imperativeCameraActive: boolean;
   readonly reset: () => void;
 };
 
@@ -131,6 +133,7 @@ function attachCanvasStats(
   canvas: WorldCanvasElement,
   store: WorldRendererStore,
   gpuController: GpuContextController,
+  imperativeCamera?: ImperativeCameraHost,
 ): void {
   const staticCaps = probeRenderBackendCapabilities(canvas);
   canvas.renderStats = {
@@ -190,8 +193,15 @@ function attachCanvasStats(
     },
     simulateBackendFallback: (reason?: string) =>
       store.backendController ? store.backendController.triggerFallback(reason) : false,
+    get imperativeCameraPasses() {
+      return imperativeCamera?.getStats().framePasses ?? 0;
+    },
+    get imperativeCameraActive() {
+      return Boolean(imperativeCamera && isFeatureEnabled('imperativeCameraOverlays'));
+    },
     reset: () => {
       store.scheduler.resetStats();
+      imperativeCamera?.resetStats();
     },
   };
 }
@@ -207,6 +217,7 @@ function attachCanvasContextListeners(args: {
   readonly canvas: WorldCanvasElement;
   readonly storeRef: RefObject<WorldRendererStore | null>;
   readonly gpuController: GpuContextController;
+  readonly imperativeCamera?: ImperativeCameraHost | undefined;
   readonly isDisposing: () => boolean;
   readonly requestRemount: () => void;
 }): () => void {
@@ -232,6 +243,9 @@ function attachCanvasContextListeners(args: {
     flushWorldStoreNow(active);
   };
   const onPrepareCapture = (): void => {
+    if (isFeatureEnabled('imperativeCameraOverlays')) {
+      args.imperativeCamera?.flush();
+    }
     const active = storeRef.current;
     if (active) flushWorldStoreNow(active);
   };
@@ -351,10 +365,19 @@ export function mountWorldCanvas(args: {
   readonly initialCamera: CameraState;
   readonly storeRef: RefObject<WorldRendererStore | null>;
   readonly gpuController: GpuContextController;
+  readonly imperativeCamera?: ImperativeCameraHost | undefined;
   readonly isVisibleRef: RefObject<boolean>;
   readonly requestRemount: () => void;
 }): (() => void) | undefined {
-  const { canvas, initialCamera, storeRef, gpuController, isVisibleRef, requestRemount } = args;
+  const {
+    canvas,
+    initialCamera,
+    storeRef,
+    gpuController,
+    imperativeCamera,
+    isVisibleRef,
+    requestRemount,
+  } = args;
   const baseProfile = gpuQualityProfile(gpuController.getSnapshot().qualityMode);
   const qualityProfile = isAntialiasDisabledByUrl()
     ? { ...baseProfile, antialias: false }
@@ -375,12 +398,13 @@ export function mountWorldCanvas(args: {
     storeRef,
   });
   storeRef.current = store;
-  attachCanvasStats(canvas, store, gpuController);
+  attachCanvasStats(canvas, store, gpuController, imperativeCamera);
   let disposing = false;
   const removeListeners = attachCanvasContextListeners({
     canvas,
     storeRef,
     gpuController,
+    imperativeCamera,
     isDisposing: () => disposing,
     requestRemount,
   });

@@ -11,6 +11,7 @@ import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../worl
 
 export type ModelRegionPickParams = {
   readonly camera: CameraState;
+  readonly getCamera?: (() => CameraState) | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly filters: SelectionFilterState;
@@ -51,7 +52,7 @@ export function buildModelRegionPickHandlers(params: ModelRegionPickParams) {
     onBox: (box: ModelSelectBox, mode: ModelSelectMode): void => {
       dispatch(mode, (mod) =>
         mod.boxSelectWorldSolids({
-          camera: params.camera,
+          camera: params.getCamera?.() ?? params.camera,
           viewport: params.viewport,
           box,
           solids: params.solids,
@@ -62,7 +63,7 @@ export function buildModelRegionPickHandlers(params: ModelRegionPickParams) {
     onCircle: (circle: OverlayCirclePx, mode: ModelSelectMode): void => {
       dispatch(mode, (mod) =>
         mod.circleSelectWorldSolids({
-          camera: params.camera,
+          camera: params.getCamera?.() ?? params.camera,
           viewport: params.viewport,
           circle,
           solids: params.solids,
@@ -73,7 +74,7 @@ export function buildModelRegionPickHandlers(params: ModelRegionPickParams) {
     onLasso: (polygon: readonly OverlayPointPx[], mode: ModelSelectMode): void => {
       dispatch(mode, (mod) =>
         mod.lassoSelectWorldSolids({
-          camera: params.camera,
+          camera: params.getCamera?.() ?? params.camera,
           viewport: params.viewport,
           polygon,
           solids: params.solids,
@@ -88,7 +89,7 @@ export function buildModelRegionPickHandlers(params: ModelRegionPickParams) {
     ): void => {
       dispatch(mode, (mod) =>
         mod.paintSelectWorldSolids({
-          camera: params.camera,
+          camera: params.getCamera?.() ?? params.camera,
           viewport: params.viewport,
           strokePoints,
           radiusPx,

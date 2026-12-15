@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { IDENTITY_SCALE, isIdentityScale, isZeroVec3Deg, type Vec3, type Vec3Mm } from '@3da/core';
+import {
+  IDENTITY_SCALE,
+  isFeatureEnabled,
+  isIdentityScale,
+  isZeroVec3Deg,
+  type CameraState,
+  type Vec3,
+  type Vec3Mm,
+} from '@3da/core';
 import type {
   GizmoHandleId,
   GizmoMode,
@@ -8,6 +16,7 @@ import type {
   MoveGizmoRenderState,
   WorldSolidMesh,
 } from '@3da/render';
+import type { ImperativeMoveGizmoSync } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import type { WorldViewModule } from '../world/worldViewLoader';
 import { axisForHandle, primaryAxisFromDelta } from './moveGizmoAxis';
@@ -40,6 +49,111 @@ function hintForMode(mode: GizmoMode, typing: boolean): string {
   return 'drag arrows or planes · click another body to switch';
 }
 
+function projectImperativeGizmo(
+  camera: CameraState,
+  args: {
+    readonly deps: MoveGizmoSessionDeps;
+    readonly st: MoveDerivedInput;
+    readonly currentPivotMm: Vec3Mm;
+    readonly worldView: WorldViewModule;
+    readonly snapStepMm: number | null;
+    readonly snapDeg: number | null;
+    readonly snapScaleStep: number | null;
+  },
+) {
+  const { deps, st, currentPivotMm, worldView, snapStepMm, snapDeg, snapScaleStep } = args;
+  const nextLayout = worldView.computeGizmoScreenLayout(currentPivotMm, camera, deps.viewport);
+  const nextLabels = worldView.buildGizmoLabels(
+    nextLayout,
+    st.hoveredHandle,
+    st.activeHandle,
+    st.mode,
+  );
+  const nextAnchors = worldView.buildGizmoAnchors(nextLayout);
+  const nextReadout = worldView.buildMoveReadout({
+    activeHandle: st.activeHandle,
+    lastActiveHandle: st.lastActiveHandle,
+    deltaMm: st.deltaMm,
+    rotationDeg: st.rotationDeg,
+    scale: st.scale,
+    units: deps.doc.units,
+    snapMode: st.snapMode,
+    snapStepMm,
+    snapDeg,
+    snapScaleStep,
+    modifiers: st.modifiers,
+    typedAxis: axisForHandle(st.activeHandle),
+    typedBuffer: st.typedBuffer,
+    pointerPx: st.pointerPx,
+    layout: nextLayout,
+  });
+  return {
+    labels: nextLabels,
+    anchors: nextAnchors,
+    readoutPos: nextReadout ? { x: nextReadout.x, y: nextReadout.y } : null,
+  };
+}
+
+function useImperativeGizmoSync(args: {
+  readonly deps: MoveGizmoSessionDeps;
+  readonly st: MoveDerivedInput;
+  readonly currentPivotMm: Vec3Mm | null;
+  readonly worldView: WorldViewModule | null;
+  readonly snapStepMm: number | null;
+  readonly snapDeg: number | null;
+  readonly snapScaleStep: number | null;
+}): ImperativeMoveGizmoSync | undefined {
+  const { deps, st, currentPivotMm, worldView, snapStepMm, snapDeg, snapScaleStep } = args;
+  return useMemo<ImperativeMoveGizmoSync | undefined>(() => {
+    if (
+      !isFeatureEnabled('imperativeCameraOverlays') ||
+      !st.open ||
+      !currentPivotMm ||
+      !worldView
+    ) {
+      return undefined;
+    }
+    return {
+      host: deps.runtime.imperativeCamera,
+      project: (camera: CameraState) =>
+        projectImperativeGizmo(camera, {
+          deps,
+          st,
+          currentPivotMm,
+          worldView,
+          snapStepMm,
+          snapDeg,
+          snapScaleStep,
+        }),
+    };
+  }, [currentPivotMm, deps, snapDeg, snapScaleStep, snapStepMm, st, worldView]);
+}
+
+function buildMoveRenderState(
+  st: MoveDerivedInput,
+  snapStepMm: number | null,
+): MoveGizmoRenderState | null {
+  if (!st.open || !st.pivotMm) return null;
+  const hasNonZero =
+    Math.hypot(st.deltaMm.x, st.deltaMm.y, st.deltaMm.z) > 1e-6 ||
+    !isZeroVec3Deg(st.rotationDeg) ||
+    !isIdentityScale(st.scale);
+  return {
+    mode: st.mode,
+    pivotMm: st.pivotMm,
+    customOrigin: st.customOrigin,
+    deltaMm: st.deltaMm,
+    rotationDeg: st.rotationDeg,
+    scale: st.scale,
+    zLocked: st.zLocked,
+    movingHandleIds: st.editingFeatureId ? [] : st.targetHandleIds,
+    hoveredHandle:
+      st.hoveredHandle ?? (st.activeHandle === null && hasNonZero ? st.lastActiveHandle : null),
+    activeHandle: st.activeHandle,
+    snapStepMm,
+  };
+}
+
 export function useMoveDerivedView(
   deps: MoveGizmoSessionDeps,
   st: MoveDerivedInput,
@@ -53,35 +167,19 @@ export function useMoveDerivedView(
   const snapScaleStep = worldView
     ? worldView.resolveScaleSnapStep(st.snapMode, st.modifiers)
     : null;
+  const { camera: fallbackCamera, getCamera, viewport } = deps;
   const layout = useMemo(
     () =>
       st.open && currentPivotMm && worldView
-        ? worldView.computeGizmoScreenLayout(currentPivotMm, deps.camera, deps.viewport)
+        ? worldView.computeGizmoScreenLayout(
+            currentPivotMm,
+            getCamera?.() ?? fallbackCamera,
+            viewport,
+          )
         : null,
-    [currentPivotMm, deps.camera, deps.viewport, st.open, worldView],
+    [currentPivotMm, fallbackCamera, getCamera, st.open, viewport, worldView],
   );
-  const hasNonZero =
-    Math.hypot(st.deltaMm.x, st.deltaMm.y, st.deltaMm.z) > 1e-6 ||
-    !isZeroVec3Deg(st.rotationDeg) ||
-    !isIdentityScale(st.scale);
-  const renderState: MoveGizmoRenderState | null =
-    st.open && st.pivotMm
-      ? {
-          mode: st.mode,
-          pivotMm: st.pivotMm,
-          customOrigin: st.customOrigin,
-          deltaMm: st.deltaMm,
-          rotationDeg: st.rotationDeg,
-          scale: st.scale,
-          zLocked: st.zLocked,
-          movingHandleIds: st.editingFeatureId ? [] : st.targetHandleIds,
-          hoveredHandle:
-            st.hoveredHandle ??
-            (st.activeHandle === null && hasNonZero ? st.lastActiveHandle : null),
-          activeHandle: st.activeHandle,
-          snapStepMm,
-        }
-      : null;
+  const renderState = buildMoveRenderState(st, snapStepMm);
   const labels = useMemo(
     () =>
       layout && worldView
@@ -118,7 +216,16 @@ export function useMoveDerivedView(
     [deps.doc.units, layout, snapDeg, snapScaleStep, snapStepMm, st, worldView],
   );
   const moveHint = hintForMode(st.mode, st.typedBuffer !== null);
-  return { renderState, labels, anchors, activeAxis, readout, moveHint };
+  const imperativeSync = useImperativeGizmoSync({
+    deps,
+    st,
+    currentPivotMm,
+    worldView,
+    snapStepMm,
+    snapDeg,
+    snapScaleStep,
+  });
+  return { renderState, labels, anchors, activeAxis, readout, moveHint, imperativeSync };
 }
 
 export function usePublishMoveGizmoPreview(

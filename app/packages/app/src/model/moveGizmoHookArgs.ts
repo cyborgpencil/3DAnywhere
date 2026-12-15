@@ -12,6 +12,7 @@ export function buildGizmoDragKeyboardArgs(
   deps: {
     readonly gridSizeMm: number;
     readonly camera: CameraState;
+    readonly getCamera?: (() => CameraState) | undefined;
     readonly viewport: { readonly width: number; readonly height: number };
     readonly doc: ProjectDocument;
   },
@@ -46,6 +47,7 @@ export function buildGizmoDragKeyboardArgs(
     uniformScale: st.uniformScale,
     gridSizeMm: deps.gridSizeMm,
     camera: deps.camera,
+    getCamera: deps.getCamera,
     viewport: deps.viewport,
     units: deps.doc.units,
     typedBufferRef: st.typedBufferRef,
@@ -64,6 +66,7 @@ export function buildGizmoDragKeyboardArgs(
 export function buildGizmoPointerHandlerArgs(
   deps: {
     readonly camera: CameraState;
+    readonly getCamera?: (() => CameraState) | undefined;
     readonly viewport: { readonly width: number; readonly height: number };
     readonly gridSizeMm: number;
   },
@@ -100,6 +103,7 @@ export function buildGizmoPointerHandlerArgs(
     uniformScale: st.uniformScale,
     currentPivotMm,
     camera: deps.camera,
+    getCamera: deps.getCamera,
     viewport: deps.viewport,
     snapMode: st.snapMode,
     gridSizeMm: deps.gridSizeMm,

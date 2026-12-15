@@ -43,6 +43,7 @@ import {
   type PlaceImageDraft,
   type ScaleImageDraft,
 } from './imageSessionHelpers';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { registerImageSessionHandlers } from './imageUiBridge';
 import {
   getLoadedProjectImagesFeature,
@@ -242,16 +243,23 @@ function buildProjectImageSessionsResult(args: {
         cancel: args.cancel,
       }),
     renderOverlay: () =>
-      renderProjectImageCanvasOverlay({
-        mod,
-        doc: deps.doc,
-        placeDraft,
-        scaleDraft,
-        hoverPlaneMm: args.hoverPlaneMm,
-        camera: deps.camera,
-        viewport: deps.viewport,
-      }),
+      placeDraft || scaleDraft
+        ? createElement(LiveImageCanvasOverlay, {
+            mod,
+            doc: deps.doc,
+            placeDraft,
+            scaleDraft,
+            hoverPlaneMm: args.hoverPlaneMm,
+            camera: deps.camera,
+            viewport: deps.viewport,
+          })
+        : null,
   };
+}
+
+function LiveImageCanvasOverlay(props: Parameters<typeof renderProjectImageCanvasOverlay>[0]) {
+  const camera = useLiveOverlayCamera(props.camera);
+  return renderProjectImageCanvasOverlay({ ...props, camera });
 }
 
 function useSyncedImageDraftModule(

@@ -229,3 +229,33 @@ export function createInteractionChannel() {
     },
   };
 }
+
+export function createRenderTracker() {
+  let count = 0;
+  return {
+    recordAppRender: () => {
+      count += 1;
+    },
+    getAppRenderCount: () => count,
+    resetAppRenderCount: () => {
+      count = 0;
+    },
+  };
+}
+
+export function resetAuxStores(aux: {
+  readonly modeView: { readonly reset: () => void };
+  readonly modeHost: { readonly reset: () => void };
+  readonly featureHostRegistry: { readonly reset: () => void };
+  readonly compute: { readonly cancelAll: () => void; readonly clearCache: () => void };
+  readonly pickState: { readonly reset: () => void };
+  readonly measureTwoPoint: { readonly reset: () => void };
+}): void {
+  aux.modeView.reset();
+  aux.modeHost.reset();
+  aux.featureHostRegistry.reset();
+  aux.compute.cancelAll();
+  aux.compute.clearCache();
+  aux.pickState.reset();
+  aux.measureTwoPoint.reset();
+}

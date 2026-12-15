@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { CameraState, ProjectDocument } from '@3da/core';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { getActivePlaneFrame, projectSketchToCanvas } from '../sketchProjection';
 
 export function TextPreviewSvg(props: {
@@ -8,7 +9,8 @@ export function TextPreviewSvg(props: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly loops: readonly (readonly { readonly x: number; readonly y: number }[])[];
 }): ReactElement | null {
-  const { doc, camera, viewport, loops } = props;
+  const { doc, viewport, loops } = props;
+  const camera = useLiveOverlayCamera(props.camera);
   if (doc.activeSketchId === null || loops.length === 0) return null;
   const frame = getActivePlaneFrame(doc);
   return (

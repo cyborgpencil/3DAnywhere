@@ -49,6 +49,7 @@ import {
   subscribeSettingsUi,
 } from './settings/settingsBus';
 import type { PwaUpdateController } from './pwaUpdate';
+import { ImperativeCameraProvider } from './camera/useCameraSelectors';
 import { createAppRuntime, type AppRuntime } from './runtime';
 import { useSketchAppController } from './useSketchAppController';
 
@@ -328,6 +329,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     () => runtime ?? createAppRuntime({ enableTestHarness }),
     [runtime, enableTestHarness],
   );
+  activeRuntime.recordAppRender();
   const launchState = useSyncExternalStore(
     activeRuntime.launch.subscribe,
     activeRuntime.launch.getSnapshot,
@@ -371,30 +373,36 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
   const flushAutosave = () => flushRuntimeAutosave(activeRuntime);
 
   return (
-    <SketchScreen
-      {...sketchUiProps}
-      longPressFeedback={longPressFeedback}
-      canvasRef={canvasRef}
-      storageFullBanner={buildStorageFullProps(
-        activeRuntime,
-        launchState.storageFull?.message ?? null,
-        errorsUi.simulatedStorageFull,
-        sketchUiProps.fileMenu?.onExportProject,
-        openSnapshotsMenu,
-      )}
-      recoveryPrompt={buildRecoveryPromptProps(activeRuntime)}
-      updatePrompt={buildUpdatePromptProps(controller, state, settingsUi.simulatedUpdateAvailable)}
-      panelOverlays={<SketchScreenPanels {...sketchUiProps} onFlushAutosave={flushAutosave} />}
-      extraChildren={renderAppExtraChildren({
-        viewChrome,
-        activeRuntime,
-        fileMenu: sketchUiProps.fileMenu,
-        canvasRef,
-        openSnapshotsMenu,
-        openFeaturesPanel,
-        flushAutosave,
-        enableTestHarness,
-      })}
-    />
+    <ImperativeCameraProvider host={activeRuntime.imperativeCamera}>
+      <SketchScreen
+        {...sketchUiProps}
+        longPressFeedback={longPressFeedback}
+        canvasRef={canvasRef}
+        storageFullBanner={buildStorageFullProps(
+          activeRuntime,
+          launchState.storageFull?.message ?? null,
+          errorsUi.simulatedStorageFull,
+          sketchUiProps.fileMenu?.onExportProject,
+          openSnapshotsMenu,
+        )}
+        recoveryPrompt={buildRecoveryPromptProps(activeRuntime)}
+        updatePrompt={buildUpdatePromptProps(
+          controller,
+          state,
+          settingsUi.simulatedUpdateAvailable,
+        )}
+        panelOverlays={<SketchScreenPanels {...sketchUiProps} onFlushAutosave={flushAutosave} />}
+        extraChildren={renderAppExtraChildren({
+          viewChrome,
+          activeRuntime,
+          fileMenu: sketchUiProps.fileMenu,
+          canvasRef,
+          openSnapshotsMenu,
+          openFeaturesPanel,
+          flushAutosave,
+          enableTestHarness,
+        })}
+      />
+    </ImperativeCameraProvider>
   );
 }

@@ -199,6 +199,7 @@ function finishDragShape(args: {
 
 type LayerDragState = {
   readonly props: ModelSelectLayerProps;
+  readonly layerRef: { current: HTMLDivElement | null };
   readonly toolKind: SelectToolKind;
   readonly paintRadius: number;
   readonly activePointerIdRef: { current: number | null };
@@ -239,7 +240,9 @@ function buildMoveHandler(s: LayerDragState) {
       s.setHoverBrush({ centerX: now.x, centerY: now.y, radiusPx: paintRadius });
     }
     if (start === null || activePointerIdRef.current !== event.pointerId) {
-      if (start === null) props.onHover?.(now, 'pointer');
+      if (start === null && (event.buttons & 4) === 0 && props.isTouch?.() !== true) {
+        props.onHover?.(now, 'pointer');
+      }
       return;
     }
     if (toolKind === 'paint') {
@@ -282,6 +285,8 @@ function buildLayerHandlers(s: LayerDragState) {
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>): void => {
       if (event.button !== 0 || props.suppressed) return;
       if (activePointerIdRef.current !== null && activePointerIdRef.current !== event.pointerId) {
+        releaseCaptureSafely(s.layerRef.current, activePointerIdRef.current);
+        hold.end();
         longPress.cancel();
         clearDrag();
         return;
@@ -403,6 +408,7 @@ function useSelectLayerDragState(props: ModelSelectLayerProps) {
 
   const handlers = buildLayerHandlers({
     props,
+    layerRef,
     toolKind,
     paintRadius,
     activePointerIdRef,

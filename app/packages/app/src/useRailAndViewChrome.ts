@@ -1,8 +1,11 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { createElement, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
+import type { DiscreteCameraState } from './camera/useCameraSelectors';
+import { LiveCursorReadout } from './camera/LiveCursorReadout';
 import {
   formatLength,
   is3DSketch,
+  isFeatureEnabled,
   type CameraState,
   type NodeId,
   type ProjectDocument,
@@ -37,17 +40,12 @@ import { getActivePlaneFrame } from './sketchProjection';
 import { useSketchViewChrome } from './useSketchViewChrome';
 import type { buildMovedPlanePreviews } from './worldSketchBuilder';
 
-function useChromeLiveState(runtime: AppRuntime) {
-  const counts = useSyncExternalStore(runtime.subscribeCounts, runtime.getHarnessCounts);
-  const device = useSyncExternalStore(runtime.subscribeInputDevice, runtime.getLastInputDevice);
-  const selection = useSyncExternalStore(
-    runtime.sketchSelection.subscribe,
-    runtime.sketchSelection.getSnapshot,
-  );
-  return { counts, device, selection };
+function subscribeNever(): () => void {
+  return () => undefined;
 }
 
-function formatCursorReadout(
+/** Formats the bottom-status cursor readout string for mouse hover inside the canvas. */
+export function formatCursorReadout(
   device: string,
   point: { readonly x: number; readonly y: number } | null,
   units: ProjectDocument['units'],
@@ -59,12 +57,26 @@ function formatCursorReadout(
   return `X ${fmt(point.x)}  Y ${fmt(point.y)} ${units.displayUnit}`;
 }
 
+function useChromeLiveState(runtime: AppRuntime, imperative: boolean) {
+  const counts = useSyncExternalStore(
+    imperative ? subscribeNever : runtime.subscribeCounts,
+    runtime.getHarnessCounts,
+  );
+  const device = useSyncExternalStore(runtime.subscribeInputDevice, runtime.getLastInputDevice);
+  const selection = useSyncExternalStore(
+    runtime.sketchSelection.subscribe,
+    runtime.sketchSelection.getSnapshot,
+  );
+  return { counts, device, selection };
+}
+
 export type RailAndViewChromeDeps = {
   readonly runtime: AppRuntime;
   readonly rt: {
     readonly doc: ProjectDocument;
     readonly idleNode?: IdleNodeSnapshot | undefined;
     readonly camera: CameraState;
+    readonly discreteCamera?: DiscreteCameraState | undefined;
     readonly lockedFace: ViewCubeFace | null;
     readonly snapTempGrid?: SnapTempGridState | null | undefined;
     readonly viewport: { readonly width: number; readonly height: number };
@@ -143,6 +155,7 @@ export type RailAndViewChromeResult = {
   readonly viewChrome: ReactNode;
   readonly viewTools: ViewToolsProps;
   readonly cursorReadout: string | null;
+  readonly cursorReadoutSlot?: ReactNode | undefined;
   readonly a11ySelectionCount: number;
 };
 
@@ -193,6 +206,7 @@ function useSketchChromeForRail(
     doc: rt.doc,
     idleDrag: rt.idleNode?.dragState,
     camera: rt.camera,
+    discreteProjection: rt.discreteCamera?.projection,
     lockedFace: rt.lockedFace,
     snapTempGrid: rt.snapTempGrid ?? null,
     viewport: rt.viewport,
@@ -250,22 +264,28 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
   const activeSketch =
     rt.doc.activeSketchId !== null ? rt.doc.nodes[rt.doc.activeSketchId] : undefined;
   const viewMode =
-    deps.uiMode === 'sketch' && rt.doc.activeSketchId !== null && !is3DSketch(activeSketch)
+    rt.discreteCamera?.viewMode ??
+    (deps.uiMode === 'sketch' && rt.doc.activeSketchId !== null && !is3DSketch(activeSketch)
       ? viewModeFromCamera(rt.camera, getActivePlaneFrame(rt.doc).normal)
-      : '3d-view';
-  const live = useChromeLiveState(deps.runtime);
+      : '3d-view');
+  const imperative = isFeatureEnabled('imperativeCameraOverlays');
+  const live = useChromeLiveState(deps.runtime, imperative);
   const hideCursor = Boolean(
     deps.openMenu !== 'none' ||
     rt.toolSnapshot?.activeToolId ||
     deps.extrudeOpen ||
     deps.booleanOpen,
   );
-  const cursorReadout = formatCursorReadout(
-    live.device,
-    live.counts.lastHoverMm,
-    rt.doc.units,
-    hideCursor,
-  );
+  const cursorReadout = imperative
+    ? null
+    : formatCursorReadout(live.device, live.counts.lastHoverMm, rt.doc.units, hideCursor);
+  const cursorReadoutSlot = imperative
+    ? createElement(LiveCursorReadout, {
+        runtime: deps.runtime,
+        units: rt.doc.units,
+        hidden: hideCursor,
+      })
+    : undefined;
   const sketchHighlight = useSketchHighlight(live.selection);
   const chrome = useSketchChromeForRail(deps, viewMode, live, cursorReadout, sketchHighlight);
   return {
@@ -274,6 +294,7 @@ export function useRailAndViewChrome(deps: RailAndViewChromeDeps): RailAndViewCh
     viewChrome: chrome.viewChrome,
     viewTools: chrome.viewTools,
     cursorReadout: chrome.cursorReadout,
+    cursorReadoutSlot,
     a11ySelectionCount: chrome.a11ySelectionCount,
   };
 }

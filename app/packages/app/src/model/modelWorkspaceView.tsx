@@ -127,6 +127,7 @@ export type ModelViewBindings = {
   readonly selectEnabled: boolean;
   readonly multi: boolean;
   readonly camera: CameraState;
+  readonly getCamera?: (() => CameraState) | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly allSolids: readonly WorldSolidMesh[];
@@ -318,6 +319,7 @@ function renderSelectLayerContent(
         onFilletPickEdge={v.fillet.onPickEdge}
         multi={pickingModal ? false : v.multi}
         camera={v.camera}
+        getCamera={v.getCamera}
         viewport={v.viewport}
         solids={selectLayerSolids(v, pickingModal, options?.newSketchPick)}
         baseMeshes={v.baseMeshes}

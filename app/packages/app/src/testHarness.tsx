@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+} from 'react';
 import {
   getFeatureFlagSnapshot,
   setDisplayUnitCommand,
@@ -29,7 +36,16 @@ import { clearAllForcedPanelCrashes, triggerPanelCrash } from './errors/panelCra
 import { setSimulatedError, type SimulatedErrorKind } from './errors/errorsBus';
 import { setSimulatedUpdateAvailable } from './settings/settingsBus';
 import type { AppRuntime, ResetForTestOptions } from './runtime';
-import { buildHarnessOverlayAnchors } from './testHarnessOverlays';
+import {
+  buildHarnessOverlayAnchors,
+  summarizeLaunch,
+  summarizeModelRebuild,
+} from './testHarnessOverlays';
+import { useLegacyOrImperativeCamera } from './camera/useCameraSelectors';
+import {
+  buildImperativeCameraStatsJson,
+  useImperativeHarnessSync,
+} from './camera/useImperativeHarnessSync';
 
 export type TestUniversalSnapTargetSnapshot = {
   readonly id: string;
@@ -239,15 +255,6 @@ function summarizeIdleDrag(idleNode: ReturnType<AppRuntime['idleNodeController']
   };
 }
 
-function summarizeLaunch(launchState: ReturnType<AppRuntime['launch']['getSnapshot']>) {
-  return {
-    status: launchState.status,
-    activeProjectId: launchState.activeProjectId,
-    hasRecovery: launchState.recovery !== null,
-    persisted: launchState.persisted,
-  };
-}
-
 async function collectSnapTargetSnapshots(
   runtime: AppRuntime,
 ): Promise<readonly TestUniversalSnapTargetSnapshot[]> {
@@ -354,24 +361,6 @@ function useLiveTestHook(
   ]);
 }
 
-function summarizeModelRebuild(
-  lastRebuild: ReturnType<AppRuntime['model']['rebuild']['getLastResult']>,
-) {
-  if (!lastRebuild) {
-    return null;
-  }
-  return {
-    status: lastRebuild.status,
-    error: lastRebuild.error?.message ?? null,
-    shapes: lastRebuild.shapes.map((sh) => ({
-      featureId: sh.featureId,
-      volumeMm3: sh.volumeMm3,
-      boundingBoxMm: sh.boundingBoxMm,
-      faceCount: sh.faceCount,
-    })),
-  };
-}
-
 function useTestBridgeAsyncState(runtime: AppRuntime) {
   const [storageActionCount, setStorageActionCount] = useState(0);
   const [snapTargets, setSnapTargets] = useState<readonly TestUniversalSnapTargetSnapshot[]>([]);
@@ -428,10 +417,9 @@ function useTestBridgeAsyncState(runtime: AppRuntime) {
   };
 }
 
-/** Lazy dev/test-only bridge exposing read-only state and command events (`?3da-test=1` on live). */
-export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactElement {
+function useTestHarnessBridgeState(runtime: AppRuntime) {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getSnapshot);
-  const camera = useSyncExternalStore(runtime.store.subscribeCamera, runtime.store.getCamera);
+  const camera = useLegacyOrImperativeCamera(runtime);
   const cameraAnimating = useSyncExternalStore(subscribeCameraAnimation, isCameraAnimating);
   const viewport = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const idleNode = useSyncExternalStore(
@@ -455,9 +443,45 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
     runtime.sketchSelection.getSnapshot,
   );
   const asyncState = useTestBridgeAsyncState(runtime);
+  const stateWithoutCamera = {
+    cameraAnimating,
+    viewport,
+    tool,
+    counts,
+    launch: summarizeLaunch(launchState),
+    solver: solverState,
+    idleDrag: summarizeIdleDrag(idleNode),
+    sketchSelection: { entityIds: sketchSelection.entityIds },
+    model: summarizeModelRebuild(lastRebuild),
+    history: runtime.store.getHistorySnapshot(),
+    flagsFrozen: Object.isFrozen(getFeatureFlagSnapshot()),
+    storageActionCount: asyncState.storageActionCount,
+  };
+  return {
+    doc,
+    camera,
+    viewport,
+    idleNode,
+    kernelSupervisor,
+    asyncState,
+    stateWithoutCamera,
+  };
+}
 
-  const launchSummary = summarizeLaunch(launchState);
+/** Lazy dev/test-only bridge exposing read-only state and command events (`?3da-test=1` on live). */
+export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactElement {
+  const { doc, camera, viewport, idleNode, kernelSupervisor, asyncState, stateWithoutCamera } =
+    useTestHarnessBridgeState(runtime);
   const bvhStats = getLoadedWorldView()?.getBvhWorkerStats(true) ?? null;
+  const harnessRef = useRef<HTMLPreElement | null>(null);
+  const statsRef = useRef<HTMLPreElement | null>(null);
+  useImperativeHarnessSync({
+    runtime,
+    harnessRef,
+    statsRef,
+    stateWithoutCamera,
+    selectedPointId: idleNode.selectedPointId,
+  });
 
   return (
     <div hidden>
@@ -477,22 +501,14 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
       <pre data-testid="test-feature-host-state" data-seq={asyncState.featureHostSeq}>
         {JSON.stringify(runtime.featureHostRegistry.getStats())}
       </pre>
-      <pre data-testid="test-harness-state">
+      <pre ref={statsRef} data-testid="test-imperative-camera-stats">
+        {buildImperativeCameraStatsJson(runtime)}
+      </pre>
+      <pre ref={harnessRef} data-testid="test-harness-state">
         {JSON.stringify({
+          ...stateWithoutCamera,
           camera,
-          cameraAnimating,
-          viewport,
-          tool,
-          counts,
-          launch: launchSummary,
-          solver: solverState,
           overlays: buildHarnessOverlayAnchors(doc, camera, viewport, idleNode.selectedPointId),
-          idleDrag: summarizeIdleDrag(idleNode),
-          sketchSelection: { entityIds: sketchSelection.entityIds },
-          model: summarizeModelRebuild(lastRebuild),
-          history: runtime.store.getHistorySnapshot(),
-          flagsFrozen: Object.isFrozen(getFeatureFlagSnapshot()),
-          storageActionCount: asyncState.storageActionCount,
         })}
       </pre>
     </div>

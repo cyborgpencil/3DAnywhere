@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { createDefaultWorkspace, parseWorkspace, type ProjectWorkspace } from '@3da/core';
+import {
+  createDefaultWorkspace,
+  isFeatureEnabled,
+  parseWorkspace,
+  type ProjectWorkspace,
+} from '@3da/core';
 import type { AppRuntime } from '../runtime';
 import { captureWorkspace } from './captureWorkspace';
 import { captureToolPanel } from './toolPanelState';
@@ -79,7 +84,34 @@ function useCurrentWorkspace(deps: WorkspacePersistenceDeps): ProjectWorkspace {
  * The workspace section (schema 2): reports every change for autosave, lets snapshots and
  * exports capture it, and applies a saved workspace when a project is opened.
  */
-export function useWorkspacePersistence(
+function useImperativeCameraWorkspaceReport(
+  runtime: AppRuntime,
+  currentRef: { readonly current: ReturnType<typeof useCurrentWorkspace> },
+  docIdRef: { readonly current: string },
+  blockedCameraReportRef: { readonly current: boolean },
+): void {
+  useEffect(() => {
+    if (!isFeatureEnabled('imperativeCameraOverlays')) return undefined;
+    let timer: number | null = null;
+    const unsub = runtime.store.subscribeCamera(() => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = null;
+        if (blockedCameraReportRef.current) return;
+        runtime.workspace.report(docIdRef.current, {
+          ...currentRef.current,
+          camera: runtime.store.getCamera(),
+        });
+      }, 250);
+    });
+    return () => {
+      unsub();
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [runtime, currentRef, docIdRef, blockedCameraReportRef]);
+}
+
+function buildPersistenceDeps(
   runtime: AppRuntime,
   rt: WorkspacePersistenceDeps['rt'],
   ws: Pick<
@@ -98,8 +130,8 @@ export function useWorkspacePersistence(
     readonly handlers: { readonly requestLeaveOrSwitch: (toolId: string | null) => void };
   },
   showToast: WorkspacePersistenceDeps['showToast'],
-): void {
-  const deps: WorkspacePersistenceDeps = {
+): WorkspacePersistenceDeps {
+  return {
     runtime,
     rt,
     modelUi: ws.modelUi,
@@ -118,20 +150,37 @@ export function useWorkspacePersistence(
     showToast,
     extraToolPanelAdapters: runtime.toolPanelRegistry.collect(),
   };
+}
+
+export function useWorkspacePersistence(
+  runtime: AppRuntime,
+  rt: WorkspacePersistenceDeps['rt'],
+  ws: Parameters<typeof buildPersistenceDeps>[2],
+  ui: Parameters<typeof buildPersistenceDeps>[3],
+  showToast: WorkspacePersistenceDeps['showToast'],
+): void {
+  const deps = buildPersistenceDeps(runtime, rt, ws, ui, showToast);
   const current = useCurrentWorkspace(deps);
   const currentRef = useRef(current);
   currentRef.current = current;
+  const docIdRef = useRef(rt.doc.id);
+  docIdRef.current = rt.doc.id;
   const [deferred, setDeferred] = useState<DeferredRestore | null>(null);
   const appliedRef = useRef<object | null>(null);
   const depsRef = useRef(deps);
   depsRef.current = deps;
   const pending = useSyncExternalStore(runtime.workspace.subscribe, runtime.workspace.getPending);
   useEffect(() => {
-    runtime.workspace.setCapture(() => currentRef.current);
+    runtime.workspace.setCapture(() => ({
+      ...currentRef.current,
+      camera: runtime.store.getCamera(),
+    }));
     return () => {
       runtime.workspace.setCapture(null);
     };
   }, [runtime]);
+  const blockedCameraReportRef = useRef(false);
+  useImperativeCameraWorkspaceReport(runtime, currentRef, docIdRef, blockedCameraReportRef);
   useEffect(() => {
     if (pending === null || pending.docId !== rt.doc.id || appliedRef.current === pending) return;
     // The pending restore is cleared only when the deferred steps finish, so nothing
@@ -141,6 +190,7 @@ export function useWorkspacePersistence(
     setDeferred({ docId: pending.docId, workspace: pending.workspace, startedAt: Date.now() });
   }, [pending, rt.doc.id]);
   const restoring = useDeferredRestore(deps, deferred, setDeferred);
+  blockedCameraReportRef.current = pending !== null || restoring;
   // A project opened without a saved workspace starts with an empty measurement list.
   const lastDocIdRef = useRef(rt.doc.id);
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactElement } from 'react';
 import type { CameraState, UnitSettings, Vec3 } from '@3da/core';
 import { TwoPointOverlay, type TwoPointLineUi } from '@3da/ui';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { getLoadedWorldView, subscribeWorldViewLoaded } from '../world/worldViewLoader';
 import { formatMeasureReadout, measurementLineLabel } from './measureTwoPoint';
 import type { TwoPointStore } from './measureTwoPointStore';
@@ -21,9 +22,14 @@ type Screen = { readonly x: number; readonly y: number };
 export function TwoPointMeasureLayer(props: TwoPointMeasureLayerProps): ReactElement | null {
   const state = useSyncExternalStore(props.store.subscribe, props.store.getState);
   const worldView = useSyncExternalStore(subscribeWorldViewLoaded, getLoadedWorldView);
+  const hasVisibleSaved = state.saved.items.some((item) => item.visible);
+  const camera = useLiveOverlayCamera(
+    props.camera,
+    hasVisibleSaved || state.pending.a !== null || state.pending.b !== null,
+  );
   if (!worldView || props.viewport.width <= 0 || props.viewport.height <= 0) return null;
   const project = (p: Vec3): Screen | null => {
-    const s = worldView.projectWorldToScreen(p, props.camera, props.viewport);
+    const s = worldView.projectWorldToScreen(p, camera, props.viewport);
     return s.visible ? { x: s.x, y: s.y } : null;
   };
   const lines: TwoPointLineUi[] = [];

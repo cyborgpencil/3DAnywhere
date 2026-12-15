@@ -50,11 +50,13 @@ function GlyphButton(props: {
   readonly hold: HoldApi;
   readonly onOpenMenu: (ic: ConstraintIconOverlay) => void;
   readonly onTap: (ic: ConstraintIconOverlay) => void;
+  readonly registerRef?: ((el: HTMLElement | null) => void) | undefined;
 }): ReactElement {
   const { ic, hold } = props;
   const interactive = ic.interactive !== false;
   return (
     <button
+      ref={props.registerRef}
       type="button"
       className={`ci${ic.selected ? ' ci--selected' : ''}${ic.blocked ? ' ci--blocked' : ''}${interactive ? ' ci--interactive' : ''}`}
       style={{ left: `${ic.posPx.x.toFixed(1)}px`, top: `${ic.posPx.y.toFixed(1)}px` }}
@@ -169,8 +171,9 @@ export function ConstraintIcons(props: {
   readonly onTapIcon?: ((id: string) => void) | undefined;
   readonly onDeleteSelected?: (() => void) | undefined;
   readonly onSwapSelected?: (() => void) | undefined;
+  readonly registerRef?: ((id: string, el: HTMLElement | null) => void) | undefined;
 }): ReactElement | null {
-  const { icons, onTapIcon } = props;
+  const { icons, onTapIcon, registerRef } = props;
   const [menuId, setMenuId] = useState<string | null>(null);
   const hold = useHold();
   if (!icons || icons.length === 0) {
@@ -188,7 +191,20 @@ export function ConstraintIcons(props: {
   return (
     <>
       {icons.map((ic) => (
-        <GlyphButton key={ic.id} ic={ic} hold={hold} onOpenMenu={openMenu} onTap={tap} />
+        <GlyphButton
+          key={ic.id}
+          ic={ic}
+          hold={hold}
+          onOpenMenu={openMenu}
+          onTap={tap}
+          registerRef={
+            registerRef
+              ? (el) => {
+                  registerRef(ic.id, el);
+                }
+              : undefined
+          }
+        />
       ))}
       {selected && menuId === selected.id ? (
         <GlyphMenu

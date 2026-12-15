@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
-import type { CameraState } from '@3da/core';
+import { isFeatureEnabled, type CameraState, type ImperativeCameraHost } from '@3da/core';
 import { cameraRotationKey, faceUvAt, type CubeQuad } from './cubeProjection';
 import { ViewCubeFan, type ViewToolsProps } from './ViewCubeFan';
 import { ViewCubeSvg } from './ViewCubeSvg';
@@ -29,6 +29,7 @@ export type ViewCubeClusterProps = {
   readonly onOrbitCancel?: (() => void) | undefined;
   readonly viewTools?: ViewToolsProps | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
+  readonly imperativeCamera?: ImperativeCameraHost | undefined;
 };
 
 const VALID_FACES: ReadonlySet<string> = new Set<ViewCubeFace>([
@@ -218,11 +219,64 @@ function useCubePointer(props: ViewCubeClusterProps): {
   };
 }
 
+function LiveViewCube(props: {
+  readonly camera: CameraState;
+  readonly imperativeCamera: ImperativeCameraHost | undefined;
+  readonly lockedFace: ViewCubeFace | null;
+  readonly grabbing: boolean;
+  readonly onSelectFace: (face: ViewCubeFace, shiftKey: boolean) => void;
+  readonly onPointerDown: (event: CubePointer) => void;
+  readonly onPointerMove: (event: CubePointer) => void;
+  readonly onPointerUp: (event: CubePointer) => void;
+  readonly onPointerCancel: (event: CubePointer) => void;
+}): ReactElement {
+  const { imperativeCamera } = props;
+  const activeImperative = Boolean(
+    imperativeCamera && isFeatureEnabled('imperativeCameraOverlays'),
+  );
+  const [liveCamera, setLiveCamera] = useState<CameraState>(() =>
+    activeImperative && imperativeCamera ? imperativeCamera.getCamera() : props.camera,
+  );
+
+  useEffect(() => {
+    if (!imperativeCamera || !isFeatureEnabled('imperativeCameraOverlays')) return undefined;
+    const sync = (cam: CameraState): void => {
+      const nextKey = cameraRotationKey(cam);
+      setLiveCamera((prev) => (cameraRotationKey(prev) === nextKey ? prev : cam));
+    };
+    sync(imperativeCamera.getCamera());
+    return imperativeCamera.subscribeFrame(sync, 'overlay');
+  }, [imperativeCamera]);
+
+  const effectiveCamera = activeImperative ? liveCamera : props.camera;
+  const rotationKey = cameraRotationKey(effectiveCamera);
+
+  return (
+    <div
+      className={props.grabbing ? 'vcube vcube--grabbing' : 'vcube'}
+      style={{ left: px(CUBE_ORIGIN_IN_CARD.x), top: px(CUBE_ORIGIN_IN_CARD.y) }}
+      data-testid="view-cube"
+      data-cursor={props.grabbing ? 'grabbing' : 'grab'}
+      data-rotation-key={rotationKey}
+      onPointerDown={props.onPointerDown}
+      onPointerMove={props.onPointerMove}
+      onPointerUp={props.onPointerUp}
+      onPointerCancel={props.onPointerCancel}
+    >
+      <ViewCubeSvg
+        camera={effectiveCamera}
+        rotationKey={rotationKey}
+        lockedFace={props.lockedFace}
+        onSelectFace={props.onSelectFace}
+      />
+    </div>
+  );
+}
+
 /** Bottom-right camera-synced SVG view cube (face tap locks in Ortho; drag rotates) and 6-button fan. */
 export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
   const pos = getViewCubeLayout(props.viewport);
   const cube = useCubePointer(props);
-  const rotationKey = cameraRotationKey(props.camera);
   const projectionAttr = props.camera.projection === 'orthographic' ? 'ortho' : 'persp';
 
   return (
@@ -239,24 +293,17 @@ export function ViewCubeCluster(props: ViewCubeClusterProps): ReactElement {
           height: px(CARD_SIZE.height),
         }}
       >
-        <div
-          className={cube.grabbing ? 'vcube vcube--grabbing' : 'vcube'}
-          style={{ left: px(CUBE_ORIGIN_IN_CARD.x), top: px(CUBE_ORIGIN_IN_CARD.y) }}
-          data-testid="view-cube"
-          data-cursor={cube.grabbing ? 'grabbing' : 'grab'}
-          data-rotation-key={rotationKey}
+        <LiveViewCube
+          camera={props.camera}
+          imperativeCamera={props.imperativeCamera}
+          lockedFace={props.lockedFace}
+          grabbing={cube.grabbing}
+          onSelectFace={cube.onSelectFace}
           onPointerDown={cube.onPointerDown}
           onPointerMove={cube.onPointerMove}
           onPointerUp={cube.onPointerUp}
           onPointerCancel={cube.onPointerCancel}
-        >
-          <ViewCubeSvg
-            camera={props.camera}
-            rotationKey={rotationKey}
-            lockedFace={props.lockedFace}
-            onSelectFace={cube.onSelectFace}
-          />
-        </div>
+        />
         {props.viewTools ? (
           <ViewCubeFan viewTools={props.viewTools} onButtonHint={props.onButtonHint} />
         ) : null}

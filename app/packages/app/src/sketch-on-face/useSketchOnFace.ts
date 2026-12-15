@@ -143,6 +143,7 @@ function buildFaceOutputs(
   deps: SketchOnFaceDeps,
   activeFaceChrome: ReturnType<typeof computeActiveFaceChrome>,
   updatedChip: ReturnType<typeof computeUpdatedChip>,
+  updatedNotice: { readonly sketchId: NodeId; readonly featureName: string } | null,
   changePlane: ReturnType<typeof useChangeSketchPlane>,
   newSketchPicker: ReturnType<typeof useNewSketchPicker>,
   autoPlane: ReturnType<typeof useAutoSketchPlane>,
@@ -177,6 +178,7 @@ function buildFaceOutputs(
         deps.setOpenMenu('new-sketch');
       },
       deps.onCreate3DSketch,
+      { deps, updatedNotice },
     ),
     facePlaneError: activeFaceChrome?.errorMessage ?? null,
     referenceBroken: activeFaceChrome?.referenceStatus === 'fixed-copy',
@@ -247,6 +249,7 @@ export function useSketchOnFace(deps: SketchOnFaceDeps) {
     deps,
     activeFaceChrome,
     updatedChip,
+    updatedNotice,
     changePlane,
     newSketchPicker,
     autoPlane,

@@ -198,7 +198,9 @@ function createGizmoPointerHandlers(
     ) {
       state.tapCandidate = null;
     }
-    callbacksRef.current.onHoverPointer(pt);
+    if (event.buttons === 0) {
+      callbacksRef.current.onHoverPointer(pt);
+    }
   };
   const onPointerFinish = (event: Event) => {
     if (consumeMatchingTap(el, state, event, callbacksRef, false)) return;

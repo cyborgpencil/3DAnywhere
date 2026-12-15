@@ -1,5 +1,6 @@
 import { createElement, Fragment, useEffect, type ReactNode } from 'react';
 import type { CameraState, ProjectDocument } from '@3da/core';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import { routeMoveStart } from '../move/moveWiring';
 import type { MoveSession } from '../move/useMoveSession';
@@ -52,6 +53,29 @@ export function usePartAlignForController(deps: {
   return align;
 }
 
+function LiveAlignOverlayLayer(props: {
+  readonly mod: NonNullable<AlignSession['module']>;
+  readonly open: boolean;
+  readonly result: AlignSession['result'];
+  readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+}): ReactNode {
+  const liveCamera = useLiveOverlayCamera(props.camera);
+  const worldView = getLoadedWorldView();
+  const projectPoint = (pt: { readonly x: number; readonly y: number; readonly z: number }) =>
+    worldView
+      ? worldView.projectWorldToScreen(pt, liveCamera, props.viewport)
+      : { x: 0, y: 0, visible: false };
+  return createElement(props.mod.AlignOverlayLayer, {
+    open: props.open,
+    result: props.result,
+    viewport: props.viewport,
+    displayUnit: props.doc.units.displayUnit,
+    projectPoint,
+  });
+}
+
 /** Adds the lazy Align guide overlay (`align-guide-overlay`) and Align panel (`align-panel`). */
 export function withAlignLayer<
   T extends { readonly canvasUnderlay: ReactNode; readonly viewChrome?: ReactNode },
@@ -80,24 +104,20 @@ export function withAlignLayer<
       : node;
   if (!align || !align.open || !align.module) return withSketch(chrome);
   const mod = align.module;
-  const worldView = getLoadedWorldView();
-  const projectPoint = (pt: { readonly x: number; readonly y: number; readonly z: number }) =>
-    worldView
-      ? worldView.projectWorldToScreen(pt, rt.camera, rt.viewport)
-      : { x: 0, y: 0, visible: false };
   return withSketch({
     ...chrome,
     canvasUnderlay: createElement(
       Fragment,
       null,
       chrome.canvasUnderlay,
-      createElement(mod.AlignOverlayLayer, {
+      createElement(LiveAlignOverlayLayer, {
         key: 'align-guide',
+        mod,
         open: align.open,
         result: align.result,
+        doc: rt.doc,
+        camera: rt.camera,
         viewport: rt.viewport,
-        displayUnit: rt.doc.units.displayUnit,
-        projectPoint,
       }),
     ),
     viewChrome: createElement(

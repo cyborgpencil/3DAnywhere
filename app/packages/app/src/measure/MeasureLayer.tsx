@@ -2,6 +2,7 @@ import { useSyncExternalStore, type ReactElement } from 'react';
 import type { CameraState, UnitSettings } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import { MeasureOverlay } from '@3da/ui';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import type { AppRuntime } from '../runtime';
 import type { PlaneFrame } from '../../../features/view-cube/src/index';
 import { projectSketchToCanvas } from '../sketchProjection';
@@ -42,12 +43,16 @@ export function MeasureLayer(props: MeasureLayerProps): ReactElement | null {
     props.partStore ? props.partStore.getSnapshot : getEmptyPartSnapshot,
   );
   const worldView = useSyncExternalStore(subscribeWorldViewLoaded, getLoadedWorldView);
+  const camera = useLiveOverlayCamera(
+    props.camera,
+    Boolean(props.view) || Boolean(partSnap.hovered || partSnap.measured),
+  );
 
   if (props.view) {
     const model = buildSketchMeasureOverlay(
       props.view,
       counts.lastHoverMm,
-      (p) => projectSketchToCanvas(p, props.viewport, props.camera, props.frame),
+      (p) => projectSketchToCanvas(p, props.viewport, camera, props.frame),
       props.units,
     );
     return model ? <MeasureOverlay model={model} /> : null;
@@ -58,7 +63,7 @@ export function MeasureLayer(props: MeasureLayerProps): ReactElement | null {
       solids: props.solids,
       hovered: partSnap.hovered,
       measured: partSnap.measured,
-      project: (p) => worldView.projectWorldToScreen(p, props.camera, props.viewport),
+      project: (p) => worldView.projectWorldToScreen(p, camera, props.viewport),
       units: props.units,
     });
     return elementModel ? <MeasureOverlay model={elementModel} /> : null;

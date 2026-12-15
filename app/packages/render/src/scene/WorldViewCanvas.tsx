@@ -3,8 +3,10 @@ import './worldView.css';
 import type { SelectMode } from './selectionMarksData';
 import type { WorldSceneInput } from './worldSceneDiff';
 import {
+  isFeatureEnabled,
   type CameraState,
   type GhostEmphasis,
+  type ImperativeCameraHost,
   type TimeCursorStore,
   type Vec3,
   type WorldLineSeg,
@@ -100,6 +102,8 @@ export type WorldViewCanvasProps = {
   readonly a11yLabel?: string | undefined;
   /** True when active input or device uses coarse pointer (uses 4 px selection outline). */
   readonly coarsePointer?: boolean | undefined;
+  /** P3-A imperative per-frame camera host bypassing React re-renders during orbit/pan/zoom. */
+  readonly imperativeCamera?: ImperativeCameraHost | undefined;
 };
 
 function worldCanvasA11yProps(props: WorldViewCanvasProps) {
@@ -230,12 +234,21 @@ function useDisplaySceneSubscription(
 function useWorldCanvasLifecycle(args: {
   readonly visible: boolean;
   readonly camera: CameraState;
+  readonly imperativeCamera: ImperativeCameraHost | undefined;
   readonly gpuRetryToken: number | undefined;
   readonly onGpuContextChange: ((snapshot: GpuContextSnapshot) => void) | undefined;
   readonly canvasRef: RefObject<HTMLCanvasElement | null>;
   readonly storeRef: RefObject<WorldRendererStore | null>;
 }): { readonly gpuSnapshot: GpuContextSnapshot; readonly canvasGeneration: number } {
-  const { visible, camera, gpuRetryToken, onGpuContextChange, canvasRef, storeRef } = args;
+  const {
+    visible,
+    camera,
+    imperativeCamera,
+    gpuRetryToken,
+    onGpuContextChange,
+    canvasRef,
+    storeRef,
+  } = args;
   const isVisibleRef = useRef(visible);
   isVisibleRef.current = visible;
   const onGpuContextChangeRef = useRef(onGpuContextChange);
@@ -276,9 +289,13 @@ function useWorldCanvasLifecycle(args: {
     if (!canvas || !visible || !gpuController) return undefined;
     return mountWorldCanvas({
       canvas,
-      initialCamera: camera,
+      initialCamera:
+        imperativeCamera && isFeatureEnabled('imperativeCameraOverlays')
+          ? imperativeCamera.getCamera()
+          : camera,
       storeRef,
       gpuController,
+      imperativeCamera,
       isVisibleRef,
       requestRemount: () => {
         setCanvasGeneration((gen) => gen + 1);
@@ -289,6 +306,51 @@ function useWorldCanvasLifecycle(args: {
   }, [visible, canvasGeneration]);
 
   return { gpuSnapshot, canvasGeneration };
+}
+
+function useImperativeWorldCameraSync(args: {
+  readonly visible: boolean;
+  readonly imperativeCamera: ImperativeCameraHost | undefined;
+  readonly storeRef: RefObject<WorldRendererStore | null>;
+  readonly canvasGeneration: number;
+}): void {
+  const { visible, imperativeCamera, storeRef, canvasGeneration } = args;
+  useEffect(() => {
+    if (!visible || !imperativeCamera || !isFeatureEnabled('imperativeCameraOverlays')) {
+      return undefined;
+    }
+    const syncCamera = (cam: CameraState): void => {
+      const store = storeRef.current;
+      if (!store) return;
+      const wantPersp = cam.projection === 'perspective';
+      if (wantPersp !== store.camera instanceof PerspectiveCamera) {
+        store.camera = createMatchedThreeCamera(cam);
+      }
+      const plan = store.world.updateCamera(cam);
+      if (!plan.redraw) return;
+      syncThreeCamera(store.camera, cam, store.lastViewport);
+      scheduleWorldDraw(store);
+    };
+    syncCamera(imperativeCamera.getCamera());
+    return imperativeCamera.subscribeFrame(syncCamera, 'world');
+  }, [visible, imperativeCamera, storeRef, canvasGeneration]);
+}
+
+function useInteractionAdaptiveQuality(
+  visible: boolean,
+  subscribeInteraction: WorldViewCanvasProps['subscribeInteraction'],
+  storeRef: { readonly current: WorldRendererStore | null },
+): void {
+  useEffect(() => {
+    if (!visible || !subscribeInteraction) return undefined;
+    return subscribeInteraction((event) => {
+      const aq = storeRef.current?.adaptiveQuality;
+      if (!aq) return;
+      if (event === 'start') aq.setPointerActive(true);
+      else if (event === 'end') aq.setPointerActive(false);
+      else aq.pulse();
+    });
+  }, [visible, subscribeInteraction, storeRef]);
 }
 
 /**
@@ -303,45 +365,48 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
   const { gpuSnapshot, canvasGeneration } = useWorldCanvasLifecycle({
     visible,
     camera: props.camera,
+    imperativeCamera: props.imperativeCamera,
     gpuRetryToken: props.gpuRetryToken,
     onGpuContextChange: props.onGpuContextChange,
     canvasRef,
     storeRef,
   });
 
-  useEffect(() => {
-    if (!visible || !subscribeInteraction) return undefined;
-    return subscribeInteraction((event) => {
-      const aq = storeRef.current?.adaptiveQuality;
-      if (!aq) return;
-      if (event === 'start') aq.setPointerActive(true);
-      else if (event === 'end') aq.setPointerActive(false);
-      else aq.pulse();
-    });
-  }, [visible, subscribeInteraction]);
+  useImperativeWorldCameraSync({
+    visible,
+    imperativeCamera: props.imperativeCamera,
+    storeRef,
+    canvasGeneration,
+  });
+
+  useInteractionAdaptiveQuality(visible, subscribeInteraction, storeRef);
 
   useEffect(() => {
     const store = storeRef.current;
     if (!store || !props.visible) return;
+    const liveCamera =
+      props.imperativeCamera && isFeatureEnabled('imperativeCameraOverlays')
+        ? props.imperativeCamera.getCamera()
+        : props.camera;
     store.lastViewport = props.viewport;
     store.lastCoarsePointer = Boolean(props.coarsePointer);
     store.adaptiveQuality.setGizmoActive(Boolean(props.moveGizmo?.activeHandle));
-    const wantPersp = props.camera.projection === 'perspective';
+    const wantPersp = liveCamera.projection === 'perspective';
     if (wantPersp !== store.camera instanceof PerspectiveCamera) {
-      store.camera = createMatchedThreeCamera(props.camera);
+      store.camera = createMatchedThreeCamera(liveCamera);
     }
     const restingDpr = resolveWorldPixelRatio(
       readWindowDpr(),
       false,
       store.qualityProfile.maxPixelRatio,
     );
-    const plan = store.world.update({ ...props, pixelRatio: restingDpr });
+    const plan = store.world.update({ ...props, camera: liveCamera, pixelRatio: restingDpr });
     if (!plan.redraw) return;
     if (plan.viewportChanged) {
       syncRendererPixelRatio(store, false);
       store.renderer.setSize(props.viewport.width, props.viewport.height, false);
     }
-    syncThreeCamera(store.camera, props.camera, props.viewport);
+    syncThreeCamera(store.camera, liveCamera, props.viewport);
     scheduleWorldDraw(store);
   }, [props, canvasGeneration]);
 

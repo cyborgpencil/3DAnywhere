@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { NodeId, Tool } from '@3da/core';
 import { useBackNavigation, type OpenMenuKind, type RenderGhostFlatBody } from '@3da/ui';
 import { DIMENSION_TOOL_ID } from '../../features/dimensions/src/index';
-import { COMMAND_CATALOG } from './commandCatalog';
 import type { useDeviceUiSettings } from './deviceUiSettings';
 import type { ModelWorkspace } from './model/useModelWorkspace';
 import type { MoveSession } from './move/useMoveSession';
@@ -27,6 +26,7 @@ import type { MoveEntityPreview } from './sketchOverlayBuilders';
 import { buildSketchImageRenderables } from './images/imageProjection';
 import { getPreviewImageOverride, subscribeImagePreview } from './images/imageRegistry';
 import { getActivePlaneFrame } from './sketchProjection';
+import type { LiveSketchSceneParams } from './camera/LiveSketchSceneSlot';
 import { useNumberPadControls, type CustomNumberPadBridge } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
 import type { SketchToolHandlers } from './sketchControllerHelpers';
@@ -77,32 +77,30 @@ export function moveEntityPreviewFor(
     : null;
 }
 
-export function viewportModelFor(
+type ViewportUiInputs = {
+  readonly aux: {
+    readonly hint: string | null;
+    readonly constructArmed?: boolean | undefined;
+    readonly measureArmed?: boolean | undefined;
+  };
+  readonly partMeasure?: { readonly hint: string | null } | undefined;
+};
+
+function buildBaseSceneParams(
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   step2: ReturnType<typeof useStep2Controller>,
-  ui: {
-    readonly aux: {
-      readonly hint: string | null;
-      readonly constructArmed?: boolean | undefined;
-      readonly measureArmed?: boolean | undefined;
-    };
-    readonly partMeasure?: { readonly hint: string | null } | undefined;
-  },
+  ui: ViewportUiInputs,
   moveIds: readonly string[],
-  referenceBroken = false,
-  tintByLayer = false,
-  suppressIdleHover = false,
+  referenceBroken: boolean,
+  tintByLayer: boolean,
+  suppressIdleHover: boolean,
   moveEntityPreview?: Parameters<typeof buildSketchViewportModel>[0]['moveEntityPreview'],
-  ghostFlat?: { readonly bodies: readonly RenderGhostFlatBody[]; readonly transform: string },
-  imagePreview: Parameters<typeof buildSketchImageRenderables>[5] = null,
   showGridOverride?: boolean,
   selectedImageIds?: readonly NodeId[],
+  imagePreview: Parameters<typeof buildSketchImageRenderables>[5] = null,
 ) {
-  const selectedImgSet =
-    selectedImageIds && selectedImageIds.length > 0 ? new Set(selectedImageIds) : undefined;
-  const vm = buildSketchViewportModel({
+  return {
     doc: rt.doc,
-    camera: rt.camera,
     viewport: rt.viewport,
     gridSizeMm: rt.snapSettings.gridSizeMm,
     showGrid: showGridOverride ?? rt.snapSettings.showGrid,
@@ -122,13 +120,31 @@ export function viewportModelFor(
     referenceBroken,
     tintByLayer,
     suppressIdleHover,
+    imageEntries: rt.imageEntries,
+    imagePreview,
+    selectedImageIds,
+  };
+}
+
+function viewportModelWithBase(
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  base: ReturnType<typeof buildBaseSceneParams>,
+  ghostFlat?: { readonly bodies: readonly RenderGhostFlatBody[]; readonly transform: string },
+) {
+  const selectedImgSet =
+    base.selectedImageIds && base.selectedImageIds.length > 0
+      ? new Set(base.selectedImageIds)
+      : undefined;
+  const vm = buildSketchViewportModel({
+    ...base,
+    camera: rt.camera,
     images: buildSketchImageRenderables(
       rt.doc,
       getActivePlaneFrame(rt.doc),
       rt.camera,
       rt.viewport,
-      rt.imageEntries,
-      imagePreview,
+      base.imageEntries,
+      base.imagePreview,
       selectedImgSet,
     ),
   });
@@ -143,18 +159,41 @@ export function viewportModelFor(
   };
 }
 
+export function viewportModelFor(
+  rt: ReturnType<typeof useRuntimeSubscriptions>,
+  step2: ReturnType<typeof useStep2Controller>,
+  ui: ViewportUiInputs,
+  moveIds: readonly string[],
+  referenceBroken = false,
+  tintByLayer = false,
+  suppressIdleHover = false,
+  moveEntityPreview?: Parameters<typeof buildSketchViewportModel>[0]['moveEntityPreview'],
+  ghostFlat?: { readonly bodies: readonly RenderGhostFlatBody[]; readonly transform: string },
+  imagePreview: Parameters<typeof buildSketchImageRenderables>[5] = null,
+  showGridOverride?: boolean,
+  selectedImageIds?: readonly NodeId[],
+) {
+  const base = buildBaseSceneParams(
+    rt,
+    step2,
+    ui,
+    moveIds,
+    referenceBroken,
+    tintByLayer,
+    suppressIdleHover,
+    moveEntityPreview,
+    showGridOverride,
+    selectedImageIds,
+    imagePreview,
+  );
+  return viewportModelWithBase(rt, base, ghostFlat);
+}
+
 export function useViewportModelFor(
   runtime: AppRuntime,
   rt: ReturnType<typeof useRuntimeSubscriptions>,
   step2: ReturnType<typeof useStep2Controller>,
-  ui: {
-    readonly aux: {
-      readonly hint: string | null;
-      readonly constructArmed?: boolean | undefined;
-      readonly measureArmed?: boolean | undefined;
-    };
-    readonly partMeasure?: { readonly hint: string | null } | undefined;
-  },
+  ui: ViewportUiInputs,
   uiMode: 'sketch' | 'part',
   modelUi: ModelWorkspace,
   moveIds: readonly string[],
@@ -175,7 +214,7 @@ export function useViewportModelFor(
     modelUi.lastRebuild,
   );
   const imagePreview = useSyncExternalStore(subscribeImagePreview, getPreviewImageOverride);
-  return viewportModelFor(
+  const base = buildBaseSceneParams(
     rt,
     step2,
     ui,
@@ -184,11 +223,13 @@ export function useViewportModelFor(
     machineOpen,
     artworkOpen || machineOpen,
     moveEntityPreview,
-    ghostFlat,
-    imagePreview,
     showGridOverride,
     selectedImageIds,
+    imagePreview,
   );
+  const vm = viewportModelWithBase(rt, base, ghostFlat ?? undefined);
+  const sceneParams: LiveSketchSceneParams = { ...base, ghostFlatBodies: ghostFlat?.bodies };
+  return { ...vm, sceneParams };
 }
 
 export function desktopAssembleFields(
@@ -225,88 +266,7 @@ export function faceRailArgs(sketchOnFace: ReturnType<typeof useSketchOnFace>) {
   };
 }
 
-export type CommandSearchContext = {
-  readonly desktop: boolean;
-  readonly hasSketch: boolean;
-  readonly solidCount: number;
-  readonly canBridge: boolean;
-  readonly canBreakLink?: boolean | undefined;
-};
-
-const SKETCH_ONLY_COMMANDS = new Set([
-  'tool.dimension',
-  'sketch.construct',
-  'sketch.changePlane',
-  'tool.project',
-  'tool.offset',
-  'tool.trim',
-  'tool.mirror',
-  'tool.hatch',
-  'tool.strokeOutline',
-  'tool.combineRegions',
-  'svg.export',
-]);
-
-const SINGLE_BODY_COMMANDS = new Set([
-  'tool.fillet',
-  'tool.chamfer',
-  'tool.hole',
-  'tool.split',
-  'tool.shell',
-  'tool.draft',
-  'tool.pattern',
-  'tool.circPattern',
-  'tool.mirrorBody',
-  'tool.pushPull',
-]);
-
-function disabledReasonFor(id: string, ctx: CommandSearchContext): string | undefined {
-  if (id === 'tool.boolean' && ctx.solidCount < 2) return 'Needs 2 solid bodies';
-  if (SINGLE_BODY_COMMANDS.has(id) && ctx.solidCount < 1) return 'Select a body in Part mode';
-  if (id === 'tool.bridge' && !ctx.canBridge) return 'Needs 2 nodes';
-  if (!ctx.hasSketch && SKETCH_ONLY_COMMANDS.has(id)) return 'Open a sketch first';
-  if (id === 'tool.break-link' && ctx.canBreakLink === false) return 'Select a linked projection';
-  return undefined;
-}
-
-export function commandSearchFor(
-  ui: {
-    readonly setOpenMenu: (menu: OpenMenuKind) => void;
-    readonly aux: {
-      readonly runCommand: (id: string) => void;
-      readonly recentIds?: readonly string[] | undefined;
-    };
-  },
-  desktopOrCtx: boolean | CommandSearchContext,
-) {
-  const ctx: CommandSearchContext =
-    typeof desktopOrCtx === 'boolean'
-      ? {
-          desktop: desktopOrCtx,
-          hasSketch: true,
-          solidCount: 2,
-          canBridge: true,
-          canBreakLink: true,
-        }
-      : desktopOrCtx;
-  const visible = ctx.desktop
-    ? COMMAND_CATALOG
-    : COMMAND_CATALOG.filter((command) => !command.id.startsWith('svg.'));
-  return {
-    commands: visible.map((command) => {
-      const reason = disabledReasonFor(command.id, ctx);
-      return reason ? { ...command, disabled: true, disabledReason: reason } : command;
-    }),
-    recentIds: ui.aux.recentIds,
-    onRun: (id: string) => {
-      ui.setOpenMenu('none');
-      ui.aux.runCommand(id);
-    },
-    onClose: () => {
-      ui.setOpenMenu('none');
-    },
-  };
-}
+export { commandSearchFor, type CommandSearchContext } from './sketchCommandSearch';
 
 export function numericKeysForTool(activeTool: Tool | null): readonly string[] {
   return (

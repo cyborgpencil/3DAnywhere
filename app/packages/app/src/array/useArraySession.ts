@@ -11,6 +11,7 @@ import {
 } from '../../../features/pattern/src/useArraySession';
 import { createAppFeatureHost } from '../featureHost/createAppFeatureHost';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import type { AppRuntime } from '../runtime';
 import { getActivePlaneFrame, projectSketchToCanvas } from '../sketchProjection';
 import { ArrayPanel } from './ArrayPanel';
@@ -53,7 +54,8 @@ function ArrayPreviewSvg(props: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly state: SketchArrayState;
 }): ReactNode {
-  const { doc, camera, viewport, state } = props;
+  const { doc, viewport, state } = props;
+  const camera = useLiveOverlayCamera(props.camera);
   const sketch = doc.activeSketchId !== null ? doc.nodes[doc.activeSketchId] : undefined;
   const frame = getActivePlaneFrame(doc);
   const polylines = buildArrayPreviewPolylines(

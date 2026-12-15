@@ -57,7 +57,9 @@ export function useTraceSession(deps: {
       projectToSketch: (pos) => runtime.projectToSketch(pos),
       handleCanvasTap: (state, pointMm) => {
         const mod = getLoadedSvgModeFeature();
-        return mod ? mod.handleTraceCanvasTap(runtime, camera, state, pointMm) : false;
+        return mod
+          ? mod.handleTraceCanvasTap(runtime, runtime.store.getCamera(), state, pointMm)
+          : false;
       },
       renderChrome: (args) => (
         <LazyTraceChrome

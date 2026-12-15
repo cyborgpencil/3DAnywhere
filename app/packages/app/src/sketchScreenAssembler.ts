@@ -1,11 +1,16 @@
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import {
+  isFeatureEnabled,
   setDisplayUnitCommand,
+  type CameraState,
   type ModeId,
   type NodeId,
   type Tool,
   type WorkspaceNavigation,
 } from '@3da/core';
+import { LiveSketchSceneSlot } from './camera/LiveSketchSceneSlot';
+import { createOverlayProjector } from './overlayProjector';
+import { getActivePlaneFrame } from './sketchProjection';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type {
   BottomTabItem,
@@ -29,7 +34,6 @@ import {
   toggleDesktopSnap,
   type DesktopEditContext,
 } from './desktopActions';
-import { formatViewLabel } from '../../features/view-cube/src/index';
 import { ELLIPSE_TOOL_ID } from '../../features/sketch/src/ellipse/manifest';
 import { MIRROR_TOOL_ID } from '../../features/sketch/src/mirror/manifest';
 import { POLYGON_TOOL_ID } from '../../features/sketch/src/polygon/manifest';
@@ -47,7 +51,10 @@ import {
   type useUiOverlayState,
   type SketchToolHandlers,
 } from './sketchControllerHelpers';
-import { resolveCanvasCursor, type buildSketchViewportModel } from './sketchViewModel';
+import { formatViewLabel } from '../../features/view-cube/src/index';
+import type { buildSketchViewportModel } from './sketchViewModel';
+import { resolveCanvasCursor } from './sketchViewModel';
+import type { useViewportModelFor } from './sketchControllerWiring';
 import type { useRailAndViewChrome } from './useSketchViewChrome';
 import type { useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
@@ -72,7 +79,7 @@ export type AssembleSketchScreenDeps = {
   readonly numericFieldKeys: readonly string[];
   readonly step2: ReturnType<typeof useStep2Controller>;
   readonly ui: ScreenUiWiring;
-  readonly vm: ReturnType<typeof buildSketchViewportModel>;
+  readonly vm: ReturnType<typeof useViewportModelFor> | ReturnType<typeof buildSketchViewportModel>;
   readonly visibleToolLabel: string | null;
   readonly leftTools: readonly RailToolItem[];
   readonly railCallbacks: ReturnType<typeof buildRailAndMenuCallbacks>;
@@ -308,6 +315,34 @@ function buildBaseViewportFields(deps: AssembleSketchScreenDeps) {
   };
 }
 
+function buildImperativeCanvasProps(deps: AssembleSketchScreenDeps) {
+  const { rt, vm, chrome } = deps;
+  if (!isFeatureEnabled('imperativeCameraOverlays') || !('sceneParams' in vm)) {
+    return {};
+  }
+  return {
+    imperativeViewLabel: { host: deps.runtime.imperativeCamera, formatLabel: formatViewLabel },
+    imperativeCanvasOverlays: {
+      host: deps.runtime.imperativeCamera,
+      projectAnchor: (ptMm: { readonly x: number; readonly y: number }, cam: CameraState) =>
+        createOverlayProjector({
+          viewport: rt.viewport,
+          camera: cam,
+          planeFrame: getActivePlaneFrame(deps.runtime.store.getDocument()),
+        }).projectAnchor(ptMm),
+    },
+    liveSketchSceneSlot: createElement(LiveSketchSceneSlot, {
+      runtime: deps.runtime,
+      viewMode: chrome.viewMode,
+      uiMode: deps.uiMode,
+      nodeSizeScale: deps.sizeScale,
+      baseScene: vm.scene,
+      openEndBadges: vm.overlays.openEndBadges,
+      params: vm.sceneParams,
+    }),
+  };
+}
+
 /** Assembles the flat props object consumed by SketchScreen and composeModelScreenProps. */
 export function assembleSketchScreenProps(
   deps: AssembleSketchScreenDeps,
@@ -320,6 +355,7 @@ export function assembleSketchScreenProps(
   return {
     ...buildBaseViewportFields(deps),
     ...canvasContextBindings(deps, desktop, ui, chrome),
+    cursorReadoutSlot: chrome.cursorReadoutSlot,
     hint: vm.hint,
     toast: deps.toast,
     buttonHint: ui.buttonHint,
@@ -358,6 +394,7 @@ export function assembleSketchScreenProps(
     snapSettings: rt.snapSettings,
     scene: vm.scene,
     overlays: vm.overlays,
+    ...buildImperativeCanvasProps(deps),
     canvasUnderlay: chrome.canvasUnderlay,
     viewChrome: chrome.viewChrome,
     a11ySelectionCount: chrome.a11ySelectionCount,
@@ -373,9 +410,7 @@ export function assembleSketchScreenProps(
     ...buildModifyRailProps(deps),
     onOpenCanvasField: (key: string) => {
       deps.clearToast?.();
-      if (ui.popupCollapsed) {
-        ui.setPopupCollapsed(false);
-      }
+      if (ui.popupCollapsed) ui.setPopupCollapsed(false);
       ui.pad.openField(key);
     },
     onSelectIdle: deps.onSelectIdle,

@@ -1,5 +1,11 @@
-import type { ReactElement } from 'react';
-import type { Point2D } from '@3da/core';
+import { useEffect, useRef, type ReactElement } from 'react';
+import {
+  isFeatureEnabled,
+  type CameraState,
+  type ImperativeCameraHost,
+  type Point2D,
+  type Vec2Mm,
+} from '@3da/core';
 import { UiIcon } from '../components/Icons';
 import type { DimensionStyleKind } from './DimensionLeaders';
 import { ConstraintIcons } from './ConstraintIcons';
@@ -9,6 +15,8 @@ export type ProfileTagOverlay = {
   readonly id: string;
   readonly label: string;
   readonly posPx: Point2D;
+  readonly anchorMm?: Vec2Mm | undefined;
+  readonly offsetPx?: Point2D | undefined;
   readonly closed: boolean;
 };
 
@@ -16,6 +24,7 @@ export type StaticDimensionOverlay = {
   readonly id: string;
   readonly text: string;
   readonly posPx: Point2D;
+  readonly anchorMm?: Vec2Mm | undefined;
   readonly locked: boolean;
   readonly reference: boolean;
   readonly style?: DimensionStyleKind | undefined;
@@ -29,6 +38,8 @@ export type ConstraintIconOverlay = {
   readonly glyph: string;
   readonly description: string;
   readonly posPx: Point2D;
+  readonly anchorMm?: Vec2Mm | undefined;
+  readonly offsetPx?: Point2D | undefined;
   readonly selected: boolean;
   readonly interactive?: boolean | undefined;
   readonly blocked?: boolean | undefined;
@@ -42,12 +53,20 @@ export type LiveCanvasFieldOverlay = {
   readonly unit: string;
   readonly locked: boolean;
   readonly posPx: Point2D;
+  readonly anchorMm?: Vec2Mm | undefined;
+  readonly offsetPx?: Point2D | undefined;
   readonly style?: DimensionStyleKind | undefined;
 };
 
 export type OpenEndBadgeOverlay = {
   readonly id: string;
   readonly posPx: Point2D;
+  readonly anchorMm?: Vec2Mm | undefined;
+};
+
+export type CanvasOverlaysImperativeProjection = {
+  readonly host: ImperativeCameraHost;
+  readonly projectAnchor: (ptMm: Vec2Mm, camera: CameraState) => Point2D | null;
 };
 
 export type CanvasOverlaysProps = {
@@ -57,6 +76,8 @@ export type CanvasOverlaysProps = {
   readonly liveFields: readonly LiveCanvasFieldOverlay[];
   readonly openEndBadges: readonly OpenEndBadgeOverlay[];
   readonly selectedNodePosPx: Point2D | null;
+  readonly selectedNodeMm?: Vec2Mm | null | undefined;
+  readonly imperativeProjection?: CanvasOverlaysImperativeProjection | undefined;
   readonly editingFieldKey: string | null;
   readonly editingBuffer: string;
   readonly onTapField: (paramKey: string) => void;
@@ -66,6 +87,8 @@ export type CanvasOverlaysProps = {
   readonly onDeleteSelectedConstraint?: (() => void) | undefined;
   readonly onSwapSelectedConstraint?: (() => void) | undefined;
 };
+
+type RegisterNodeFn = (key: string) => (el: HTMLElement | null) => void;
 
 function resolveDimStyle(dim: StaticDimensionOverlay): DimensionStyleKind {
   if (dim.style) {
@@ -85,6 +108,7 @@ function renderDimensionLabel(
   editingBuffer: string,
   onTapValue?: (id: string) => void,
   onToggleLock?: (id: string) => void,
+  registerNode?: RegisterNodeFn,
 ): ReactElement {
   const st = resolveDimStyle(dim);
   const showLock = st === 'lock' || st === 'free' || st === 'on';
@@ -95,6 +119,7 @@ function renderDimensionLabel(
   return (
     <div
       key={dim.id}
+      ref={registerNode?.(`dim:${dim.id}`)}
       className={`dl dl--${st}${interactive ? ' dl--interactive' : ''}`}
       style={{ left: `${dim.posPx.x.toFixed(1)}px`, top: `${dim.posPx.y.toFixed(1)}px` }}
       data-testid={`dim-label-${dim.id}`}
@@ -147,12 +172,16 @@ function renderStatusBadges({
   profileTags,
   openEndBadges,
   selectedNodePosPx,
-}: Pick<CanvasOverlaysProps, 'profileTags' | 'openEndBadges' | 'selectedNodePosPx'>): ReactElement {
+  registerNode,
+}: Pick<CanvasOverlaysProps, 'profileTags' | 'openEndBadges' | 'selectedNodePosPx'> & {
+  readonly registerNode?: RegisterNodeFn | undefined;
+}): ReactElement {
   return (
     <>
       {profileTags.map((tag) => (
         <div
           key={tag.id}
+          ref={registerNode?.(`profile:${tag.id}`)}
           className={tag.closed ? 'profile-tag' : 'open-path-tag'}
           style={{ left: `${tag.posPx.x.toFixed(1)}px`, top: `${tag.posPx.y.toFixed(1)}px` }}
           data-testid={tag.closed ? `profile-tag-${tag.id}` : 'open-path-tag'}
@@ -164,6 +193,7 @@ function renderStatusBadges({
       {openEndBadges.map((badge) => (
         <div
           key={badge.id}
+          ref={registerNode?.(`open:${badge.id}`)}
           className="snap-badge snap-badge--open"
           style={{
             left: `${badge.posPx.x.toFixed(1)}px`,
@@ -177,6 +207,7 @@ function renderStatusBadges({
 
       {selectedNodePosPx ? (
         <div
+          ref={registerNode?.('selected-node')}
           className="snap-badge snap-badge--sel"
           style={{
             left: `${selectedNodePosPx.x.toFixed(1)}px`,
@@ -191,11 +222,15 @@ function renderStatusBadges({
   );
 }
 
-function renderLiveReadoutChip(field: LiveCanvasFieldOverlay): ReactElement | null {
+function renderLiveReadoutChip(
+  field: LiveCanvasFieldOverlay,
+  registerNode?: RegisterNodeFn,
+): ReactElement | null {
   if (field.paramKey === 'spline-readout') {
     return (
       <div
         key={field.id}
+        ref={registerNode?.(`field:${field.id}`)}
         className="snap-badge"
         style={{
           left: `${field.posPx.x.toFixed(1)}px`,
@@ -216,6 +251,7 @@ function renderLiveReadoutChip(field: LiveCanvasFieldOverlay): ReactElement | nu
     return (
       <div
         key={field.id}
+        ref={registerNode?.(`field:${field.id}`)}
         className="snap-badge"
         style={{
           left: `${field.posPx.x.toFixed(1)}px`,
@@ -239,8 +275,9 @@ function renderLiveField(
   editingFieldKey: string | null | undefined,
   editingBuffer: string,
   onTapField: (paramKey: string) => void,
+  registerNode?: RegisterNodeFn,
 ): ReactElement {
-  const chip = renderLiveReadoutChip(field);
+  const chip = renderLiveReadoutChip(field, registerNode);
   if (chip) return chip;
   const isEditing = editingFieldKey === field.paramKey;
   const extraStyle =
@@ -249,6 +286,7 @@ function renderLiveField(
   return (
     <button
       key={field.id}
+      ref={registerNode?.(`field:${field.id}`)}
       type="button"
       className={cls}
       style={{
@@ -280,17 +318,111 @@ function renderLiveField(
   );
 }
 
+function positionElement(
+  el: HTMLElement | undefined,
+  anchorMm: Vec2Mm | undefined,
+  dx: number,
+  dy: number,
+  camera: CameraState,
+  projectAnchor: CanvasOverlaysImperativeProjection['projectAnchor'],
+): void {
+  if (!el || !anchorMm) return;
+  const pos = projectAnchor(anchorMm, camera);
+  if (!pos) {
+    el.style.visibility = 'hidden';
+    return;
+  }
+  el.style.visibility = '';
+  el.style.left = `${(pos.x + dx).toFixed(1)}px`;
+  el.style.top = `${(pos.y + dy).toFixed(1)}px`;
+}
+
+function projectAllOverlayNodes(
+  nodes: ReadonlyMap<string, HTMLElement>,
+  props: CanvasOverlaysProps,
+  camera: CameraState,
+  projectAnchor: CanvasOverlaysImperativeProjection['projectAnchor'],
+): void {
+  for (const tag of props.profileTags) {
+    positionElement(
+      nodes.get(`profile:${tag.id}`),
+      tag.anchorMm,
+      tag.offsetPx?.x ?? 0,
+      tag.offsetPx?.y ?? 0,
+      camera,
+      projectAnchor,
+    );
+  }
+  for (const badge of props.openEndBadges) {
+    positionElement(nodes.get(`open:${badge.id}`), badge.anchorMm, 0, -24, camera, projectAnchor);
+  }
+  if (props.selectedNodeMm) {
+    positionElement(nodes.get('selected-node'), props.selectedNodeMm, 0, 26, camera, projectAnchor);
+  }
+  for (const dim of props.staticDimensions) {
+    positionElement(nodes.get(`dim:${dim.id}`), dim.anchorMm, 0, 0, camera, projectAnchor);
+  }
+  for (const ic of props.constraintIcons ?? []) {
+    positionElement(
+      nodes.get(`constraint:${ic.id}`),
+      ic.anchorMm,
+      ic.offsetPx?.x ?? 0,
+      ic.offsetPx?.y ?? 0,
+      camera,
+      projectAnchor,
+    );
+  }
+  for (const field of props.liveFields) {
+    positionElement(
+      nodes.get(`field:${field.id}`),
+      field.anchorMm,
+      field.offsetPx?.x ?? 0,
+      field.offsetPx?.y ?? 0,
+      camera,
+      projectAnchor,
+    );
+  }
+}
+
 /** Interactive HTML overlay badges, dimension pills, constraint icons, and live canvas fields. */
 export function CanvasOverlays(props: CanvasOverlaysProps): ReactElement {
+  const nodeMapRef = useRef(new Map<string, HTMLElement>());
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  const registerNode: RegisterNodeFn = (key) => (el) => {
+    if (el) nodeMapRef.current.set(key, el);
+    else nodeMapRef.current.delete(key);
+  };
+
+  useEffect(() => {
+    const proj = props.imperativeProjection;
+    if (!proj || !isFeatureEnabled('imperativeCameraOverlays')) return undefined;
+    const sync = (cam: CameraState): void => {
+      projectAllOverlayNodes(nodeMapRef.current, propsRef.current, cam, proj.projectAnchor);
+    };
+    sync(proj.host.getCamera());
+    return proj.host.subscribeFrame(sync, 'overlay');
+  }, [
+    props.imperativeProjection,
+    props.profileTags,
+    props.openEndBadges,
+    props.selectedNodeMm,
+    props.staticDimensions,
+    props.constraintIcons,
+    props.liveFields,
+  ]);
+
   return (
     <div className="canvas-overlays" data-testid="canvas-overlays">
-      {renderStatusBadges(props)}
+      {renderStatusBadges({ ...props, registerNode })}
       {props.staticDimensions.map((dim) =>
         renderDimensionLabel(
           dim,
           props.editingBuffer,
           props.onTapDimensionValue,
           props.onToggleDimensionLock,
+          registerNode,
         ),
       )}
       <ConstraintIcons
@@ -298,9 +430,18 @@ export function CanvasOverlays(props: CanvasOverlaysProps): ReactElement {
         onTapIcon={props.onTapConstraintIcon}
         onDeleteSelected={props.onDeleteSelectedConstraint}
         onSwapSelected={props.onSwapSelectedConstraint}
+        registerRef={(id, el) => {
+          registerNode(`constraint:${id}`)(el);
+        }}
       />
       {props.liveFields.map((field) =>
-        renderLiveField(field, props.editingFieldKey, props.editingBuffer, props.onTapField),
+        renderLiveField(
+          field,
+          props.editingFieldKey,
+          props.editingBuffer,
+          props.onTapField,
+          registerNode,
+        ),
       )}
     </div>
   );

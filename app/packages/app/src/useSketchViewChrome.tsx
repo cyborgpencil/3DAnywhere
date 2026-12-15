@@ -2,6 +2,7 @@ import { useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import {
   isOppositeBasePlane,
+  type CameraProjection,
   type CameraState,
   type NodeId,
   type ProjectDocument,
@@ -67,7 +68,7 @@ import {
 
 function buildViewTools(deps: {
   readonly runtime: AppRuntime;
-  readonly camera: CameraState;
+  readonly projection: CameraProjection;
   readonly solids: readonly WorldSolidMesh[];
   readonly allSolids?: readonly WorldSolidMesh[] | undefined;
   readonly selectedSolids: readonly ModelSelectionRef[];
@@ -77,7 +78,7 @@ function buildViewTools(deps: {
 }): ViewToolsProps {
   const { runtime } = deps;
   return {
-    projection: deps.camera.projection,
+    projection: deps.projection,
     onSetProjection: (projection) => {
       applySetProjection(runtime, projection);
     },
@@ -183,6 +184,7 @@ function renderViewChrome(deps: {
         camera={deps.camera}
         lockedFace={deps.lockedFace}
         viewTools={deps.viewTools}
+        imperativeCamera={runtime.imperativeCamera}
         onButtonHint={deps.onButtonHint}
         onFacePick={(pick) => {
           const action = cubePickFromUv(pick.face, pick.u, pick.v, pick.shiftKey);
@@ -213,6 +215,7 @@ export type SketchViewChromeDeps = {
   readonly doc: ProjectDocument;
   readonly idleDrag?: IdleNodeSnapshot['dragState'] | undefined;
   readonly camera: CameraState;
+  readonly discreteProjection?: CameraProjection | undefined;
   readonly lockedFace: ViewCubeFace | null;
   readonly snapTempGrid?: SnapTempGridState | null | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
@@ -396,7 +399,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   const a11ySelectionCount = computeUnifiedA11ySelectionCount(deps, underlay.selectedSolids);
   const viewTools = buildViewTools({
     runtime,
-    camera,
+    projection: deps.discreteProjection ?? camera.projection,
     solids: solids ?? [],
     allSolids: deps.allSolids,
     selectedSolids: deps.selectedSolids ?? [],
@@ -432,6 +435,7 @@ function renderWorldUnderlay(
     <>
       <LazyWorldViewCanvas
         visible={u.worldVisible}
+        imperativeCamera={deps.runtime.imperativeCamera}
         coarsePointer={deps.coarsePointer}
         a11yModeLabel={modeDisplayLabel(deps.uiMode ?? 'sketch')}
         a11ySelectionCount={a11ySelectionCount}

@@ -107,7 +107,7 @@ function usePlaceCanvasFacePicker(
       if (!pickingFace || !mod) return false;
       const runPick = (worldMod: NonNullable<ReturnType<typeof getLoadedWorldView>>): void => {
         const hit = worldMod.pickWorldSolid({
-          camera: deps.camera,
+          camera: deps.runtime.store.getCamera(),
           viewport: deps.viewport,
           pointerPx: pointPx,
           solids: deps.solids,
@@ -170,7 +170,7 @@ export function useImageCanvasHandlers(args: {
       const planeMm = mod.screenPointToImagePlane(
         node,
         pointPx,
-        deps.camera,
+        deps.runtime.store.getCamera(),
         deps.viewport,
         projectScreenToPlane,
       );
@@ -187,8 +187,8 @@ export function useImageCanvasHandlers(args: {
       return true;
     },
     [
-      deps.camera,
       deps.doc.nodes,
+      deps.runtime,
       deps.viewport,
       mod,
       pickFaceOnCanvas,
@@ -210,13 +210,13 @@ export function useImageCanvasHandlers(args: {
         mod.screenPointToImagePlane(
           node,
           pointPx,
-          deps.camera,
+          deps.runtime.store.getCamera(),
           deps.viewport,
           projectScreenToPlane,
         ),
       );
     },
-    [deps.camera, deps.doc.nodes, deps.viewport, mod, scaleDraft, setHoverPlaneMm],
+    [deps.doc.nodes, deps.runtime, deps.viewport, mod, scaleDraft, setHoverPlaneMm],
   );
 
   const onCanvasHoverEnd = useCallback((): void => {

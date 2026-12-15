@@ -149,7 +149,8 @@ function useGhostBodyHover(
       }
       if (event.kind !== 'hover') return;
       const l = live.current;
-      const threeD = viewModeFromCamera(l.camera, getActivePlaneFrame(l.doc).normal) === '3d-view';
+      const camera = runtime.store.getCamera();
+      const threeD = viewModeFromCamera(camera, getActivePlaneFrame(l.doc).normal) === '3d-view';
       const sketchItemUnder =
         runtime.sketchSelection.getSnapshot().hoveredEntityId !== null ||
         runtime.idleNodeController.getSnapshot().hoveredPointId !== null;
@@ -163,7 +164,7 @@ function useGhostBodyHover(
         return;
       }
       const hit = mod.pickWorldSolid({
-        camera: l.camera,
+        camera,
         viewport: l.viewport,
         pointerPx: event.position,
         solids: l.ghostSolids,

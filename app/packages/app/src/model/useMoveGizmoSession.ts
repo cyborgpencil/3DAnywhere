@@ -24,6 +24,7 @@ import type {
   WorldSolidMesh,
 } from '@3da/render';
 import type {
+  ImperativeMoveGizmoSync,
   MoveAxisLabelOverlay,
   MoveFieldKey,
   MoveGizmoHandleAnchors,
@@ -62,6 +63,7 @@ export type MoveGizmoSessionDeps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
   readonly camera: CameraState;
+  readonly getCamera?: (() => CameraState) | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly solids: readonly WorldSolidMesh[];
   readonly selectedSolids: readonly ModelSelectionRef[];
@@ -100,6 +102,7 @@ export type MoveGizmoSession = {
   readonly labels: readonly MoveAxisLabelOverlay[];
   readonly anchors: MoveGizmoHandleAnchors | null;
   readonly readout: MoveReadoutOverlay | null;
+  readonly imperativeSync?: ImperativeMoveGizmoSync | undefined;
   readonly getMode: () => GizmoMode;
   readonly getDeltaMm: () => Vec3Mm;
   readonly getRotationDeg: () => Vec3;

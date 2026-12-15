@@ -1,6 +1,18 @@
-import { useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement, type Ref } from 'react';
+import { isFeatureEnabled, type CameraState, type ImperativeCameraHost } from '@3da/core';
 import { useMoveGizmoNativePointer } from './useMoveGizmoNativePointer';
 import './model-chrome.css';
+
+export type ImperativeMoveGizmoProjection = {
+  readonly labels: readonly MoveAxisLabelOverlay[];
+  readonly anchors: MoveGizmoHandleAnchors | null;
+  readonly readoutPos: { readonly x: number; readonly y: number } | null;
+};
+
+export type ImperativeMoveGizmoSync = {
+  readonly host: ImperativeCameraHost;
+  readonly project: (camera: CameraState) => ImperativeMoveGizmoProjection | null;
+};
 
 export type MoveAxisLabelOverlay = {
   readonly axis: 'x' | 'y' | 'z';
@@ -68,6 +80,7 @@ export type MoveGizmoOverlayProps = {
   readonly onRightClickCancel: () => void;
   readonly onCanvasTap?:
     ((point: { x: number; y: number }, mode: 'replace' | 'add' | 'toggle') => void) | undefined;
+  readonly imperativeSync?: ImperativeMoveGizmoSync | undefined;
 };
 
 function clampReadoutPos(
@@ -124,13 +137,16 @@ function buildAnchorDataAttrs(
 function ReadoutChip({
   readout,
   viewport,
+  chipRef,
 }: {
   readonly readout: MoveReadoutOverlay;
   readonly viewport: { readonly width: number; readonly height: number };
+  readonly chipRef?: Ref<HTMLDivElement>;
 }): ReactElement {
   const pos = clampReadoutPos(readout.x, readout.y, viewport);
   return (
     <div
+      ref={chipRef}
       className="move-readout-chip"
       data-testid="move-readout-chip"
       style={{ left: pos.left, top: pos.top }}
@@ -150,10 +166,83 @@ function ReadoutChip({
   );
 }
 
+function applyImperativeGizmoProjection(args: {
+  readonly layerEl: HTMLDivElement | null;
+  readonly labelEls: Readonly<Record<'x' | 'y' | 'z', HTMLSpanElement | null>>;
+  readonly readoutEl: HTMLDivElement | null;
+  readonly mode: 'move' | 'rotate' | 'scale';
+  readonly props: MoveGizmoOverlayProps;
+  readonly projected: ImperativeMoveGizmoProjection;
+}): void {
+  const { layerEl, labelEls, readoutEl, mode, props, projected } = args;
+  if (layerEl) {
+    const attrs = buildAnchorDataAttrs(
+      mode,
+      projected.anchors,
+      props.deltaMm,
+      props.rotationDeg,
+      props.scale,
+    );
+    for (const [k, v] of Object.entries(attrs)) {
+      layerEl.setAttribute(k, v);
+    }
+  }
+  for (const label of projected.labels) {
+    const span = labelEls[label.axis];
+    if (!span) continue;
+    span.style.left = `${String(label.x)}px`;
+    span.style.top = `${String(label.y)}px`;
+    span.style.display = label.visible ? '' : 'none';
+  }
+  if (readoutEl && projected.readoutPos) {
+    const pos = clampReadoutPos(projected.readoutPos.x, projected.readoutPos.y, props.viewport);
+    readoutEl.style.left = `${String(pos.left)}px`;
+    readoutEl.style.top = `${String(pos.top)}px`;
+  }
+}
+
+function useImperativeMoveGizmoSync(args: {
+  readonly active: boolean;
+  readonly imperativeSync: MoveGizmoOverlayProps['imperativeSync'];
+  readonly layerRef: { readonly current: HTMLDivElement | null };
+  readonly labelRefs: { readonly current: Record<'x' | 'y' | 'z', HTMLSpanElement | null> };
+  readonly readoutRef: { readonly current: HTMLDivElement | null };
+  readonly propsRef: { readonly current: MoveGizmoOverlayProps };
+}): void {
+  const { active, imperativeSync, layerRef, labelRefs, readoutRef, propsRef } = args;
+  useEffect(() => {
+    if (!active || !imperativeSync || !isFeatureEnabled('imperativeCameraOverlays')) {
+      return undefined;
+    }
+    const sync = (cam: CameraState): void => {
+      const projected = imperativeSync.project(cam);
+      if (!projected) return;
+      applyImperativeGizmoProjection({
+        layerEl: layerRef.current,
+        labelEls: labelRefs.current,
+        readoutEl: readoutRef.current,
+        mode: propsRef.current.mode ?? 'move',
+        props: propsRef.current,
+        projected,
+      });
+    };
+    sync(imperativeSync.host.getCamera());
+    return imperativeSync.host.subscribeFrame(sync, 'overlay');
+  }, [active, imperativeSync, labelRefs, layerRef, propsRef, readoutRef]);
+}
+
 /** Interactive pointer overlay, axis labels, and live delta readout chip for the 3D Transform gizmo. */
 export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | null {
   const mode = props.mode ?? 'move';
   const layerRef = useRef<HTMLDivElement | null>(null);
+  const labelRefs = useRef<Record<'x' | 'y' | 'z', HTMLSpanElement | null>>({
+    x: null,
+    y: null,
+    z: null,
+  });
+  const readoutRef = useRef<HTMLDivElement | null>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
   useMoveGizmoNativePointer({
     layerRef,
     active: props.active,
@@ -166,6 +255,15 @@ export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | n
     onDragEnd: props.onDragEnd,
     onRightClickCancel: props.onRightClickCancel,
     onCanvasTap: props.onCanvasTap,
+  });
+
+  useImperativeMoveGizmoSync({
+    active: props.active,
+    imperativeSync: props.imperativeSync,
+    layerRef,
+    labelRefs,
+    readoutRef,
+    propsRef,
   });
 
   if (!props.active) return null;
@@ -193,18 +291,27 @@ export function MoveGizmoOverlay(props: MoveGizmoOverlayProps): ReactElement | n
       {...buildAnchorDataAttrs(mode, props.anchors, props.deltaMm, props.rotationDeg, props.scale)}
     >
       {props.labels.map((label) =>
-        label.visible ? (
+        label.visible || props.imperativeSync ? (
           <span
             key={label.axis}
+            ref={(el) => {
+              labelRefs.current[label.axis] = el;
+            }}
             className={`move-gizmo-label move-gizmo-label--${label.axis}${label.highlighted ? ' move-gizmo-label--hi' : ''}`}
-            style={{ left: label.x, top: label.y }}
+            style={{
+              left: label.x,
+              top: label.y,
+              display: label.visible ? undefined : 'none',
+            }}
             aria-hidden="true"
           >
             {label.axis.toUpperCase()}
           </span>
         ) : null,
       )}
-      {props.readout ? <ReadoutChip readout={props.readout} viewport={props.viewport} /> : null}
+      {props.readout ? (
+        <ReadoutChip chipRef={readoutRef} readout={props.readout} viewport={props.viewport} />
+      ) : null}
     </div>
   );
 }

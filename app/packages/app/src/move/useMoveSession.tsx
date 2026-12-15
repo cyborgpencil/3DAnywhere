@@ -1,12 +1,14 @@
-import { useCallback, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, type ReactElement } from 'react';
 import {
   type CameraState,
+  type ImperativeCameraHost,
   type MoveFeature,
   type NodeId,
   type ProjectDocument,
   type ToolEvent,
   type Vec2Mm,
 } from '@3da/core';
+import { useLegacyOrImperativeCamera } from '../camera/useCameraSelectors';
 import type { MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
 import {
   useMoveSessionCore,
@@ -50,6 +52,7 @@ export type SketchMoveGizmoState = {
   readonly planePivotMm: Vec2Mm;
   readonly planeFrame: PlaneFrame;
   readonly camera: CameraState;
+  readonly imperativeCamera?: ImperativeCameraHost | undefined;
   readonly renderState: MoveGizmoRenderState;
 };
 
@@ -222,10 +225,7 @@ function useSketchMoveDerived(
         : NO_IDS,
     [deps.outlinerNodeId, deps.selectedSolids, deps.solids, deps.timelineFeatureId, doc, inSketch],
   );
-  const camera = useSyncExternalStore(
-    deps.runtime.store.subscribeCamera,
-    deps.runtime.store.getCamera,
-  );
+  const camera = useLegacyOrImperativeCamera(deps.runtime);
   const sketchGizmo = useMemo<SketchMoveGizmoState | null>(() => {
     if (!open || !inSketch) return null;
     const pivot = computeSketchMovePivot(doc, entityIds);
@@ -235,6 +235,7 @@ function useSketchMoveDerived(
       planePivotMm: pivot.planePivotMm,
       planeFrame: getActivePlaneFrame(doc),
       camera,
+      imperativeCamera: deps.runtime.imperativeCamera,
       renderState: {
         pivotMm: pivot.worldPivotMm,
         deltaMm: { x: draft.x, y: draft.y, z: draft.z },
@@ -246,7 +247,7 @@ function useSketchMoveDerived(
         snapStepMm: null,
       },
     };
-  }, [camera, doc, draft, entityIds, inSketch, open, planeUnlocked]);
+  }, [camera, deps.runtime.imperativeCamera, doc, draft, entityIds, inSketch, open, planeUnlocked]);
   return { partSolidHandles, sketchGizmo };
 }
 

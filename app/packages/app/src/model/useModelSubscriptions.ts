@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { getComponentNode } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
 import type { SelectionBarMode } from '@3da/ui';
+import { useLegacyOrImperativeCamera } from '../camera/useCameraSelectors';
 import type { AppRuntime } from '../runtime';
 import { isSelectionRefShown } from './partSketchInput';
 import { filtersForMode } from './selectionFilters';
@@ -49,6 +50,31 @@ function useModelRebuildState(model: AppRuntime['model']) {
   };
 }
 
+function sameSelectionRefs(
+  a: readonly ModelSelectionRef[],
+  b: readonly ModelSelectionRef[],
+): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      !x ||
+      !y ||
+      x.kind !== y.kind ||
+      x.handleId !== y.handleId ||
+      x.sketchId !== y.sketchId ||
+      x.faceId !== y.faceId ||
+      x.edgeId !== y.edgeId ||
+      x.vertexId !== y.vertexId
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Subscribes to kernel, document, camera, and selection-filter state for the model workspace. */
 export function useModelSubscriptions(runtime: AppRuntime) {
   const model = runtime.model;
@@ -58,11 +84,14 @@ export function useModelSubscriptions(runtime: AppRuntime) {
     runtime.getLastInputDevice,
   );
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getDocument);
-  const camera = useSyncExternalStore(runtime.store.subscribeCamera, runtime.store.getCamera);
+  const camera = useLegacyOrImperativeCamera(runtime);
   const viewport = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const [appMode, setAppMode] = useState<'sketch' | '3d-view' | 'model'>('sketch');
   const [selectedSolids, setSelectedSolids] = useState<ModelSelectionRef[]>([]);
-  const [hoveredSolids, setHoveredSolids] = useState<ModelSelectionRef[]>([]);
+  const [hoveredSolids, setHoveredSolidsRaw] = useState<ModelSelectionRef[]>([]);
+  const setHoveredSolids = useCallback((next: ModelSelectionRef[]) => {
+    setHoveredSolidsRaw((cur) => (sameSelectionRefs(cur, next) ? cur : next));
+  }, []);
   const [viewportClearSeq, setViewportClearSeq] = useState(0);
   const [selectMode, setSelectMode] = useState<SelectionBarMode>('body');
   const [xray, setXray] = useState(false);
@@ -81,7 +110,7 @@ export function useModelSubscriptions(runtime: AppRuntime) {
         hoveredSolids.filter((ref) => isSelectionRefShown(doc, ref, rebuildState.meshes)),
       );
     }
-  }, [doc, rebuildState.meshes, selectedSolids, hoveredSolids]);
+  }, [doc, rebuildState.meshes, selectedSolids, hoveredSolids, setHoveredSolids]);
   const component = getComponentNode(doc, doc.activeComponentId);
   const onSelectMode = (mode: SelectionBarMode): void => {
     if (mode === selectMode) return;

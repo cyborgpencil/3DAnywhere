@@ -12,6 +12,7 @@ import {
   createDummyPointTool,
   createFeatureHostRegistry,
   createId,
+  createImperativeCameraHost,
   createToolManager,
   createToolRegistry,
   getImageNodes,
@@ -26,6 +27,7 @@ import {
   type DocumentStore,
   type FeatureHostRegistry,
   type IdGenerator,
+  type ImperativeCameraHost,
   type NodeId,
   type NormalizedIntent,
   type PickResult,
@@ -73,7 +75,9 @@ import {
   createInteractionChannel,
   createNavigationPrefsController,
   createReactiveValue,
+  createRenderTracker,
   deleteSelectedIdleNode,
+  resetAuxStores,
   seedActiveSketchInStore,
 } from './runtimeHelpers';
 import { createRuntimeSolverBridge, type RuntimeSolverState } from './runtimeSolver';
@@ -178,6 +182,10 @@ export type AppRuntime = {
     listener: (event: 'start' | 'end' | 'pulse') => void,
   ) => Unsubscribe;
   readonly notifyInteractionPulse: () => void;
+  readonly imperativeCamera: ImperativeCameraHost;
+  readonly recordAppRender: () => void;
+  readonly getAppRenderCount: () => number;
+  readonly resetAppRenderCount: () => void;
   readonly resetForTest: (options?: ResetForTestOptions) => void;
   readonly nextId: IdGenerator;
   readonly model: AppModelRuntime;
@@ -399,24 +407,6 @@ function createAuxRuntimeStores() {
   };
 }
 
-function runFullTestReset(
-  aux: ReturnType<typeof createAuxRuntimeStores>,
-  svc: ReturnType<typeof createRuntimeServices>,
-  sketchSelection: SketchSelection,
-  idGenRef: { current: IdGenerator },
-  tracker: ReturnType<typeof createHarnessTracker>,
-  resetOptions: ResetForTestOptions | undefined,
-): void {
-  aux.modeView.reset();
-  aux.modeHost.reset();
-  aux.featureHostRegistry.reset();
-  aux.compute.cancelAll();
-  aux.compute.clearCache();
-  aux.pickState.reset();
-  aux.measureTwoPoint.reset();
-  resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
-}
-
 function buildRuntimeViewAccessors(
   svc: ReturnType<typeof createRuntimeServices>,
   canvasSizeState: ReturnType<typeof createReactiveValue<CanvasSize>>,
@@ -452,9 +442,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     (a, b) => a.width === b.width && a.height === b.height,
   );
   const deviceState = createReactiveValue<RawPointerDevice>('mouse');
-  const tracker = createHarnessTracker({
-    shouldBatchViewEvents: () => true,
-  });
+  const tracker = createHarnessTracker({ shouldBatchViewEvents: () => true });
   let readSelectedSketchEntityIds: () => readonly NodeId[] = () => [];
   let isRegionSelectToolActive = (): boolean => false;
   const interaction = createInteractionChannel();
@@ -486,6 +474,8 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
   });
   const model = attachAppModel(svc.store, options);
   const aux = createAuxRuntimeStores();
+  const imperativeCamera = createImperativeCameraHost(svc.store);
+  const renders = createRenderTracker();
   return {
     store: svc.store,
     registry: svc.registry,
@@ -503,12 +493,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     getSolverState: svc.solverBridge.getState,
     subscribeSolverState: svc.solverBridge.subscribe,
     ...buildRuntimeViewAccessors(svc, canvasSizeState, deviceState, nav),
-    setActionHandler: hooks.setActionHandler,
-    runAction: hooks.runAction,
-    setTapInterceptor: hooks.setTapInterceptor,
-    setSketch3DEventInterceptor: hooks.setSketch3DEventInterceptor,
-    setToolEventInterceptor: hooks.setToolEventInterceptor,
-    setHoverObserver: hooks.setHoverObserver,
+    ...hooks,
     deleteSelectedIdleNode: deleteIdle,
     dispatchIntent,
     projectToSketch: svc.projectToSketch,
@@ -516,10 +501,16 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     subscribeCounts: tracker.subscribe,
     subscribeInteraction: interaction.subscribe,
     notifyInteractionPulse: interaction.onInteractionPulse,
+    imperativeCamera,
+    ...renders,
     nextId: () => idGenRef.current(),
     model,
     resetForTest: (resetOptions) => {
-      runFullTestReset(aux, svc, sketchSelection, idGenRef, tracker, resetOptions);
+      renders.resetAppRenderCount();
+      imperativeCamera.resetStats();
+      resetAuxStores(aux);
+      resetRuntimeForTest(svc, sketchSelection, idGenRef, tracker, resetOptions);
+      imperativeCamera.flush();
     },
   };
 }

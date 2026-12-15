@@ -305,6 +305,8 @@ export {
   type MoveAxisLabelOverlay,
   type MoveFieldKey,
   type MoveGizmoHandleAnchors,
+  type ImperativeMoveGizmoProjection,
+  type ImperativeMoveGizmoSync,
   type ExtrudeDepthHandleProps,
   type MoveGizmoOverlayProps,
   type MovePanelProps,

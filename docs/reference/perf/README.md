@@ -135,20 +135,24 @@ Measured locally on Three.js `0.187.0` (`1280 × 720`, `1×` DPR, 45-frame spher
   - With total precached JS at `1,447,386 / 1,450,000 B` gz (`~2.6 KB` headroom), adding `three.webgpu.js` would blow past the precache cap by **> 260 KB gz**.
 - **Frame timing & shader compatibility (`45`-frame orbit, `1280 × 720`):**
 
-| Triangles | Backend | Init ms | First frame ms | Orbit median / p95 ms | `onBeforeCompile` called? |
-| --------: | ------- | ------: | -------------: | --------------------: | ------------------------- |
-| 9,940 | `WebGLRenderer` (`WebGL2`) | `15.9` | `27.8` | `16.7 / 17.9` | **Yes** |
-| 9,940 | `WebGPURenderer` (`forceWebGL: true`) | `10.6` | `61.0` | `107.2 / 121.8` | **No (ignored)** |
-| 9,940 | `WebGPURenderer` (native WebGPU) | `4.4` | `19.3` | `16.6 / 18.1` | **No (ignored)** |
-| 99,904 | `WebGLRenderer` (`WebGL2`) | `8.9` | `12.6` | `34.5 / 38.9` | **Yes** |
-| 99,904 | `WebGPURenderer` (`forceWebGL: true`) | `10.6` | `34.1` | `131.4 / 152.6` | **No (ignored)** |
-| 99,904 | `WebGPURenderer` (native WebGPU) | `45.4` | `13.9` | `16.7 / 18.4` | **No (ignored)** |
-| 499,000 | `WebGLRenderer` (`WebGL2`) | `34.9` | `42.4` | `136.4 / 147.4` | **Yes** |
-| 499,000 | `WebGPURenderer` (`forceWebGL: true`) | `13.1` | `74.5` | `233.9 / 259.8` | **No (ignored)** |
-| 499,000 | `WebGPURenderer` (native WebGPU) | `161.7` | `53.4` | `16.5 / 17.7` | **No (ignored)** |
+| Triangles | Backend                               | Init ms | First frame ms | Orbit median / p95 ms | `onBeforeCompile` called? |
+| --------: | ------------------------------------- | ------: | -------------: | --------------------: | ------------------------- |
+|     9,940 | `WebGLRenderer` (`WebGL2`)            |  `15.9` |         `27.8` |         `16.7 / 17.9` | **Yes**                   |
+|     9,940 | `WebGPURenderer` (`forceWebGL: true`) |  `10.6` |         `61.0` |       `107.2 / 121.8` | **No (ignored)**          |
+|     9,940 | `WebGPURenderer` (native WebGPU)      |   `4.4` |         `19.3` |         `16.6 / 18.1` | **No (ignored)**          |
+|    99,904 | `WebGLRenderer` (`WebGL2`)            |   `8.9` |         `12.6` |         `34.5 / 38.9` | **Yes**                   |
+|    99,904 | `WebGPURenderer` (`forceWebGL: true`) |  `10.6` |         `34.1` |       `131.4 / 152.6` | **No (ignored)**          |
+|    99,904 | `WebGPURenderer` (native WebGPU)      |  `45.4` |         `13.9` |         `16.7 / 18.4` | **No (ignored)**          |
+|   499,000 | `WebGLRenderer` (`WebGL2`)            |  `34.9` |         `42.4` |       `136.4 / 147.4` | **Yes**                   |
+|   499,000 | `WebGPURenderer` (`forceWebGL: true`) |  `13.1` |         `74.5` |       `233.9 / 259.8` | **No (ignored)**          |
+|   499,000 | `WebGPURenderer` (native WebGPU)      | `161.7` |         `53.4` |         `16.5 / 17.7` | **No (ignored)**          |
 
 - **`OffscreenCanvas` capability:** `transferControlToOffscreen` is supported (`true`), and CAM heightfield sim already runs in a WebGL2 `OffscreenCanvas` worker (`C37`). Moving the main interactive viewport off-thread was not adopted because Three.js `OrbitControls`/DOM pointer gizmos, `readPixels`/visual capture, and `faceHighlightShader.ts` GLSL hooks (`onBeforeCompile`) remain tightly coupled to the main canvas; the lightweight `renderBackend.ts` seam leaves that path clean for a future `NodeMaterial`/TSL migration.
 - **Decision (`P3-C`):** **Keep `WebGL2` (`WebGLRenderer`)** in production. While native WebGPU cuts `100k–500k` triangle rasterization down to `16.5–16.7 ms` median when a WebGPU adapter exists, `WebGPURenderer`'s `forceWebGL` fallback is **3.8×–6.4× slower** (`107–131 ms` vs `16.7–34.5 ms`) when WebGPU adapters are unavailable, `WebGPURenderer` ignores `faceHighlightShader.ts`'s `onBeforeCompile` GLSL shader hook (`false`), and `three.webgpu.js` (`266,022 B` gz) exceeds the `1,450,000 B` precached JS budget. Shipped the lean `renderBackend.ts` backend abstraction, capability probe, and Figma-style mid-session WebGL2 fallback seam (`worldCanvasMount.ts`) behind `renderBackend` with zero Three.js WebGPU bundle weight.
+
+### 2.10 P3-A Imperative camera & overlays (`imperativeCameraOverlays: false` staged)
+
+Routing camera moves through `@3da/core` `ImperativeCameraHost` (`world` then `overlay` lanes), `@3da/render` `retainedWorldScene.updateCamera` + `WorldViewCanvas`, and imperative `@3da/ui` overlay DOM/SVG updates eliminates React root (`App`) re-renders during continuous orbit, pan, and wheel zoom (`0` `App` re-renders per gesture pass verified in Vitest `imperativeCameraApp.test.tsx` and Playwright `imperative-camera-overlays.spec.ts` under `?flag-imperativeCameraOverlays=1`), while keeping `maxDrawsPerFrame <= 1` and discrete `projection` / `viewMode` React updates intact.
 
 ## 3. How to read these numbers & Phase 2 C36 solver-worker decision
 

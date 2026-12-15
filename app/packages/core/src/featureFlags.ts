@@ -11,7 +11,8 @@ export type FeatureFlagKey =
   | 'paramHooks'
   | 'paramRuggedJar'
   | 'featureHostApi'
-  | 'renderBackend';
+  | 'renderBackend'
+  | 'imperativeCameraOverlays';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -82,6 +83,11 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason:
       'P3-C render backend abstraction, capability probe, and Figma-style WebGL2 mid-session fallback.',
   },
+  imperativeCameraOverlays: {
+    defaultEnabled: false,
+    expiresOn: '2027-02-28',
+    reason: 'P3-A imperative per-frame camera and HTML/SVG overlay projection outside React.',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -97,6 +103,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   paramRuggedJar: FEATURE_FLAG_METADATA.paramRuggedJar.defaultEnabled,
   featureHostApi: FEATURE_FLAG_METADATA.featureHostApi.defaultEnabled,
   renderBackend: FEATURE_FLAG_METADATA.renderBackend.defaultEnabled,
+  imperativeCameraOverlays: FEATURE_FLAG_METADATA.imperativeCameraOverlays.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

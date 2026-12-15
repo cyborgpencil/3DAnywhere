@@ -30,6 +30,7 @@ import {
   type PlaneFrame,
 } from '../../../features/view-cube/src/index';
 import type { BodyMeshView } from '../model/rebuildController';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { LazySketchFaceChrome } from '../panels/LazyPanels';
 import type { AppRuntime } from '../runtime';
 import { projectSketchToCanvas } from '../sketchProjection';
@@ -279,8 +280,29 @@ export function buildFaceChromeElement(
   autoPlaneLabel?: string | null,
   onPickPlane?: () => void,
   onCreate3DSketch?: () => void,
+  liveArgs?: {
+    readonly deps: FaceChromeDeps;
+    readonly updatedNotice: { readonly sketchId: NodeId; readonly featureName: string } | null;
+  },
 ): ReactElement | null {
   if (!activeFaceChrome) return null;
+  if (
+    liveArgs &&
+    !activeFaceChrome.autoMode &&
+    (activeFaceChrome.referenceChip !== null ||
+      activeFaceChrome.outlineSegments.length > 0 ||
+      updatedChip !== null)
+  ) {
+    return createElement(LiveSketchFaceChrome, {
+      deps: liveArgs.deps,
+      updatedNotice: liveArgs.updatedNotice,
+      runtime,
+      onChangePlane,
+      autoPlaneLabel,
+      onPickPlane,
+      onCreate3DSketch,
+    });
+  }
   return createElement(LazySketchFaceChrome, {
     sourceLabel: activeFaceChrome.sourceLabel,
     outlineSegments: activeFaceChrome.outlineSegments,
@@ -295,5 +317,41 @@ export function buildFaceChromeElement(
       lookAtActiveSketch(runtime);
     },
     onChangePlane,
+  });
+}
+
+function LiveSketchFaceChrome(props: {
+  readonly deps: FaceChromeDeps;
+  readonly updatedNotice: { readonly sketchId: NodeId; readonly featureName: string } | null;
+  readonly runtime: AppRuntime;
+  readonly onChangePlane: () => void;
+  readonly autoPlaneLabel?: string | null | undefined;
+  readonly onPickPlane?: (() => void) | undefined;
+  readonly onCreate3DSketch?: (() => void) | undefined;
+}): ReactElement | null {
+  const camera = useLiveOverlayCamera(props.deps.camera);
+  const activeFaceChrome = computeActiveFaceChrome({ ...props.deps, camera });
+  if (!activeFaceChrome) return null;
+  const updatedChip = computeUpdatedChip({
+    doc: props.deps.doc,
+    camera,
+    viewport: props.deps.viewport,
+    updatedNotice: props.updatedNotice,
+    referenceStatus: activeFaceChrome.referenceStatus,
+  });
+  return createElement(LazySketchFaceChrome, {
+    sourceLabel: activeFaceChrome.sourceLabel,
+    outlineSegments: activeFaceChrome.outlineSegments,
+    errorMessage: activeFaceChrome.errorMessage,
+    referenceChip: activeFaceChrome.referenceChip,
+    updatedChip,
+    autoMode: activeFaceChrome.autoMode,
+    autoPlaneLabel: props.autoPlaneLabel,
+    onPickPlane: props.onPickPlane,
+    onCreate3DSketch: props.onCreate3DSketch,
+    onLookAtPlane: () => {
+      lookAtActiveSketch(props.runtime);
+    },
+    onChangePlane: props.onChangePlane,
   });
 }

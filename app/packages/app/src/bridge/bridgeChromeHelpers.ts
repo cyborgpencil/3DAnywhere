@@ -18,11 +18,12 @@ export function renderSketchMoveGizmo(
 ): ReactElement | null {
   const gizmo = move.sketchGizmo;
   if (!gizmo || !assembled) return null;
+  const projectWithCamera = (pt: Vec2Mm, cam: typeof gizmo.camera): Point2D =>
+    projectSketchToCanvas(pt, assembled.viewport, cam, gizmo.planeFrame);
   const toScreen =
     assembled.viewMode === 'sketch'
       ? undefined
-      : (pt: Vec2Mm): Point2D =>
-          projectSketchToCanvas(pt, assembled.viewport, gizmo.camera, gizmo.planeFrame);
+      : (pt: Vec2Mm): Point2D => projectWithCamera(pt, gizmo.camera);
   return createElement(SketchMoveGizmo, {
     open: gizmo.open,
     visible: true,
@@ -31,6 +32,12 @@ export function renderSketchMoveGizmo(
     camera: gizmo.camera,
     viewport: assembled.viewport,
     ...(toScreen ? { toScreen } : {}),
+    ...(gizmo.imperativeCamera
+      ? {
+          imperativeCamera: gizmo.imperativeCamera,
+          projectWithCamera,
+        }
+      : {}),
     onDragDelta: ({ dx, dy }) => {
       move.updateDraft({ x: dx, y: dy });
     },

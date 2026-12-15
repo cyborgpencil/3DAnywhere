@@ -122,6 +122,7 @@ type DragKeyboardCaptureArgs = {
   readonly uniformScale: boolean;
   readonly gridSizeMm: number;
   readonly camera: CameraState;
+  readonly getCamera?: (() => CameraState) | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly units: ProjectDocument['units'];
   readonly typedBufferRef: { current: string | null };
@@ -151,7 +152,8 @@ function recomputeDragSnapForModifiers(
     void loadWorldView().catch(() => undefined);
     return;
   }
-  const currentRay = mod.screenRayAt(drag.lastPointerPx, args.camera, args.viewport);
+  const camera = args.getCamera?.() ?? args.camera;
+  const currentRay = mod.screenRayAt(drag.lastPointerPx, camera, args.viewport);
   if (mod.isScaleHandle(drag.handle)) {
     args.setScaleSync(
       mod.computeGizmoScaleDrag({
@@ -160,7 +162,7 @@ function recomputeDragSnapForModifiers(
         startHitWorldMm: drag.startHitWorldMm,
         pivotAtDragStartMm: drag.pivotAtDragStartMm,
         currentRay,
-        camera: args.camera,
+        camera,
         viewport: args.viewport,
         snapStep: mod.resolveScaleSnapStep(args.snapMode, modifiers),
         uniform: args.uniformScale,
@@ -176,7 +178,7 @@ function recomputeDragSnapForModifiers(
         startHitWorldMm: drag.startHitWorldMm,
         pivotAtDragStartMm: drag.pivotAtDragStartMm,
         currentRay,
-        camera: args.camera,
+        camera,
         snapDeg: mod.resolveAngleSnapDeg(args.snapMode, modifiers),
       }),
     );
@@ -189,7 +191,7 @@ function recomputeDragSnapForModifiers(
       startHitWorldMm: drag.startHitWorldMm,
       pivotAtDragStartMm: drag.pivotAtDragStartMm,
       currentRay,
-      camera: args.camera,
+      camera,
       snapStepMm: mod.resolveSnapStepMm(args.snapMode, args.gridSizeMm, modifiers),
     }),
   );
@@ -235,6 +237,7 @@ export type MovePointerDeps = {
   readonly zLocked?: boolean | undefined;
   readonly currentPivotMm: Vec3Mm | null;
   readonly camera: CameraState;
+  readonly getCamera?: (() => CameraState) | undefined;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly snapMode: GizmoSnapMode;
   readonly gridSizeMm: number;
@@ -268,10 +271,11 @@ function startGizmoDrag(
     void loadWorldView().catch(() => undefined);
     return false;
   }
+  const camera = args.getCamera?.() ?? args.camera;
   const hit = mod.pickGizmoHandle({
     pointerPx: point,
     pivotMm: args.currentPivotMm,
-    camera: args.camera,
+    camera,
     viewport: args.viewport,
     mode: args.mode,
     zLocked: args.zLocked,
@@ -279,9 +283,9 @@ function startGizmoDrag(
   if (!hit) return false;
   const startHit = mod.computeGizmoHandleStartHit({
     handle: hit,
-    ray: mod.screenRayAt(point, args.camera, args.viewport),
+    ray: mod.screenRayAt(point, camera, args.viewport),
     pivotMm: args.currentPivotMm,
-    camera: args.camera,
+    camera,
   });
   if (!startHit) return false;
   args.dragRef.current = {
@@ -319,7 +323,8 @@ function updateGizmoDrag(
     void loadWorldView().catch(() => undefined);
     return;
   }
-  const currentRay = mod.screenRayAt(point, args.camera, args.viewport);
+  const camera = args.getCamera?.() ?? args.camera;
+  const currentRay = mod.screenRayAt(point, camera, args.viewport);
   if (mod.isScaleHandle(drag.handle)) {
     const snapStep = mod.resolveScaleSnapStep(args.snapMode, mods);
     args.setScaleSync(
@@ -329,7 +334,7 @@ function updateGizmoDrag(
         startHitWorldMm: drag.startHitWorldMm,
         pivotAtDragStartMm: drag.pivotAtDragStartMm,
         currentRay,
-        camera: args.camera,
+        camera,
         viewport: args.viewport,
         snapStep,
         uniform: args.uniformScale,
@@ -346,7 +351,7 @@ function updateGizmoDrag(
         startHitWorldMm: drag.startHitWorldMm,
         pivotAtDragStartMm: drag.pivotAtDragStartMm,
         currentRay,
-        camera: args.camera,
+        camera,
         snapDeg,
       }),
     );
@@ -360,7 +365,7 @@ function updateGizmoDrag(
       startHitWorldMm: drag.startHitWorldMm,
       pivotAtDragStartMm: drag.pivotAtDragStartMm,
       currentRay,
-      camera: args.camera,
+      camera,
       snapStepMm: step,
     }),
   );
@@ -379,11 +384,12 @@ export function useMovePointerHandlers(args: MovePointerDeps) {
         void loadWorldView().catch(() => undefined);
         return;
       }
+      const camera = args.getCamera?.() ?? args.camera;
       args.setHoveredHandle(
         mod.pickGizmoHandle({
           pointerPx: point,
           pivotMm: args.currentPivotMm,
-          camera: args.camera,
+          camera,
           viewport: args.viewport,
           mode: args.mode,
           zLocked: args.zLocked,

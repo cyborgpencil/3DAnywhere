@@ -1,6 +1,7 @@
 import { useRef, type ReactElement } from 'react';
 import type { CameraState, DisplayUnit, Vec3Mm } from '@3da/core';
 import { faceCorners, faceNormal, type PolygonMesh } from '@3da/mesh';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { LazyExtrudeDepthHandle } from '../panels/LazyPanels';
 import { getLoadedWorldView } from '../world/worldViewLoader';
 
@@ -54,6 +55,7 @@ function computeFaceSelectionAxis(
 /** Interactive orange canvas arrow for Mesh Extrude Face (`mesh-mode-06`, `mesh-mode-07`). */
 export function MeshExtrudeHandleOverlay(props: MeshExtrudeHandleProps): ReactElement | null {
   const offsetRef = useRef(0);
+  const camera = useLiveOverlayCamera(props.camera);
   const mod = getLoadedWorldView();
   if (!mod) return null;
   const axis = computeFaceSelectionAxis(props.mesh, props.faceIndices, props.direction);
@@ -64,15 +66,11 @@ export function MeshExtrudeHandleOverlay(props: MeshExtrudeHandleProps): ReactEl
     y: axis.baseMm.y + axis.dir.y * tipOffset,
     z: axis.baseMm.z + axis.dir.z * tipOffset,
   };
-  const base = mod.projectWorldToScreen(axis.baseMm, props.camera, props.viewport);
-  const tip = mod.projectWorldToScreen(tipMm, props.camera, props.viewport);
+  const base = mod.projectWorldToScreen(axis.baseMm, camera, props.viewport);
+  const tip = mod.projectWorldToScreen(tipMm, camera, props.viewport);
   if (!base.visible || !tip.visible) return null;
   const reachAt = (point: { x: number; y: number }): number | null =>
-    mod.projectRayOntoAxis(
-      mod.screenRayAt(point, props.camera, props.viewport),
-      axis.baseMm,
-      axis.dir,
-    );
+    mod.projectRayOntoAxis(mod.screenRayAt(point, camera, props.viewport), axis.baseMm, axis.dir);
   const unitSuffix = props.displayUnit === 'in' ? 'in' : 'mm';
   const displayVal = props.displayUnit === 'in' ? props.distanceMm / 25.4 : props.distanceMm;
   return (

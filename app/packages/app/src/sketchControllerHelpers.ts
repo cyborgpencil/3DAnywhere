@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   is3DSketch,
+  isFeatureEnabled,
   setActiveSketchCommand,
   type SketchBasePlaneChoice,
   type ModeId,
@@ -8,31 +9,53 @@ import {
   type ProjectDocument,
   type Tool,
 } from '@3da/core';
+import { viewModeFromCamera } from '../../features/view-cube/src/index';
+import { getActivePlaneFrame } from './sketchProjection';
+import {
+  useDiscreteCameraState,
+  useLegacyOrImperativeCamera,
+  type DiscreteCameraState,
+} from './camera/useCameraSelectors';
 import { setGridShown, setSnapEnabled, toggleSnapType, type SnapTypeKey } from '@3da/sketch';
 import type {
   BackAction,
   BottomTabItem,
   OpenMenuKind,
-  SketchScreenProps,
   ToastMessage,
   useBackNavigation,
 } from '@3da/ui';
 import { defaultIsoCamera, type LookAtSolid } from '../../features/view-cube/src/index';
-import { describeBlockedMove, type IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { getImageEntriesSnapshot, subscribeImages } from './images/imageRegistry';
 export { useUiOverlayState } from './sketchSubToolWorkspaces';
 import { jumpCameraTo } from './cameraAnimation';
 import type { AppRuntime } from './runtime';
-import { getActiveSketchFromDoc } from './sketchOverlayBuilders';
 import { applyFitAll, createSketchOnBasePlane } from './sketchViewCubeHandlers';
 import { ensure3DSketchOrbitCamera } from './sketch3d/create3DSketch';
 import { buildActiveToolPanelProps } from './sketchViewModel';
+import {
+  buildBlockedMovePromptProps,
+  buildLeaveToolPromptProps,
+} from './sketchControllerPromptHelpers';
+export { buildBlockedMovePromptProps, buildLeaveToolPromptProps };
 import type { PendingLeave, useNumberPadControls } from './useSketchNumberPad';
 import type { useStep2Controller } from './useStep2Controller';
 
 export function useRuntimeSubscriptions(runtime: AppRuntime) {
   const doc = useSyncExternalStore(runtime.store.subscribe, runtime.store.getSnapshot);
-  const camera = useSyncExternalStore(runtime.store.subscribeCamera, runtime.store.getCamera);
+  const imperative = isFeatureEnabled('imperativeCameraOverlays');
+  const activeSketch = doc.activeSketchId !== null ? doc.nodes[doc.activeSketchId] : undefined;
+  const activePlaneNormal =
+    doc.activeSketchId !== null && !is3DSketch(activeSketch)
+      ? getActivePlaneFrame(doc).normal
+      : null;
+  const camera = useLegacyOrImperativeCamera(runtime);
+  const subscribedDiscrete = useDiscreteCameraState(runtime, imperative ? activePlaneNormal : null);
+  const discreteCamera: DiscreteCameraState = imperative
+    ? subscribedDiscrete
+    : {
+        projection: camera.projection,
+        viewMode: activePlaneNormal ? viewModeFromCamera(camera, activePlaneNormal) : '3d-view',
+      };
   const toolSnapshot = useSyncExternalStore(
     runtime.toolManager.subscribe,
     runtime.toolManager.getSnapshot,
@@ -65,6 +88,7 @@ export function useRuntimeSubscriptions(runtime: AppRuntime) {
   return {
     doc,
     camera,
+    discreteCamera,
     toolSnapshot,
     snapSettings,
     idleNode,
@@ -137,34 +161,6 @@ export function createBackActionExecutor(
     else if (action === 'prompt-leave-tool') setPendingLeave({ kind: 'deactivate' });
     else if (action === 'leave-tool') requestLeaveOrSwitch(null);
     else if (action === 'prompt-leave-app') setLeaveAppPromptOpen(true);
-  };
-}
-
-export function buildLeaveToolPromptProps(
-  runtime: AppRuntime,
-  pendingLeave: PendingLeave,
-  toolLabel: string,
-  clearPending: () => void,
-): SketchScreenProps['leaveToolPrompt'] {
-  const finish = (force: 'apply' | 'discard') => {
-    const next = pendingLeave;
-    clearPending();
-    if (next?.kind === 'activate') {
-      runtime.toolManager.activate(next.toolId, { force });
-    } else {
-      runtime.toolManager.deactivate({ force });
-    }
-  };
-  return {
-    visible: pendingLeave !== null,
-    toolLabel,
-    onApplyAndLeave: () => {
-      finish('apply');
-    },
-    onDiscardAndLeave: () => {
-      finish('discard');
-    },
-    onKeepEditing: clearPending,
   };
 }
 
@@ -412,37 +408,6 @@ function buildResolvedActivePanel(deps: {
           }),
       }
     : null;
-}
-
-export function buildBlockedMovePromptProps(
-  doc: ProjectDocument,
-  activeToolId: string | null,
-  idleNode: IdleNodeSnapshot,
-  runtime: AppRuntime,
-  showShortcutBadges = false,
-): SketchScreenProps['blockedMovePrompt'] {
-  const pending = idleNode.pendingBlockedFix;
-  if (!pending || activeToolId !== null || doc.activeSketchId !== pending.sketchId) {
-    return undefined;
-  }
-  const sketch = getActiveSketchFromDoc(doc);
-  const desc = describeBlockedMove(sketch, pending.blockerIds, doc.units);
-  if (!desc.primaryBlockerId) {
-    return undefined;
-  }
-  return {
-    visible: true,
-    promptPrefix: desc.promptPrefix,
-    promptHighlight: desc.promptHighlight,
-    promptSuffix: desc.promptSuffix,
-    showShortcutBadges,
-    onApplyFix: () => {
-      runtime.idleNodeController.applyPendingBlockedFix();
-    },
-    onNotNow: () => {
-      runtime.idleNodeController.dismissPendingBlockedFix();
-    },
-  };
 }
 
 export function buildPanelAndDialogProps(deps: {

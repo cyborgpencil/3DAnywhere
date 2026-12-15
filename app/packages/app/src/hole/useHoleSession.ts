@@ -63,19 +63,13 @@ const APP_HOLE_BRIDGE: HoleFeatureBridge = {
   getLoaded: getLoadedHoleFeature,
 };
 
-/** App compat host connecting `useHoleFeatureSession` onto `AppRuntime` ports and snap adapters. */
-export function useHoleSession(deps: HoleSessionDeps): HoleSession {
-  const host = useAppFeatureHost({
-    runtime: deps.runtime,
-    getSelectedSolids: () => deps.selectedSolids,
-    setAppMode: (mode) => {
-      if (mode === 'model') deps.setAppMode('model');
-    },
-    showToast: deps.showToast,
-  });
-
-  const adapters = useMemo<HoleSessionAdapters>(
-    () => ({
+function useHoleSessionAdapters(deps: HoleSessionDeps): HoleSessionAdapters {
+  return useMemo<HoleSessionAdapters>(() => {
+    const withLiveCamera = (): HoleSessionDeps => ({
+      ...deps,
+      camera: deps.runtime.store.getCamera(),
+    });
+    return {
       createInitialDraft: () =>
         createInitialHoleDraft({
           ...deps,
@@ -90,7 +84,7 @@ export function useHoleSession(deps: HoleSessionDeps): HoleSession {
         if (!worldView) return null;
         return projectPointerOntoHolePlane(
           worldView,
-          deps.camera,
+          deps.runtime.store.getCamera(),
           deps.viewport,
           plane,
           pointPx,
@@ -99,7 +93,7 @@ export function useHoleSession(deps: HoleSessionDeps): HoleSession {
       },
       handleCanvasClick: (draftRef, pointPx, selectedPointIndex, setSelectedPointIndex, commit) => {
         handleHoleCanvasClick(
-          deps,
+          withLiveCamera(),
           draftRef,
           pointPx,
           selectedPointIndex,
@@ -108,7 +102,7 @@ export function useHoleSession(deps: HoleSessionDeps): HoleSession {
         );
       },
       handleCanvasHover: (draftRef, pointPx, setHoverState) => {
-        handleHoleCanvasHover(deps, draftRef, pointPx, setHoverState);
+        handleHoleCanvasHover(withLiveCamera(), draftRef, pointPx, setHoverState);
       },
       commitWithModule: (mod, current, editId, onSuccess, storedFeature) => {
         commitHoleWithModule(deps, mod, current, editId, onSuccess, storedFeature);
@@ -119,9 +113,22 @@ export function useHoleSession(deps: HoleSessionDeps): HoleSession {
       clearUniversalSnap,
       useReferenceActions: (draftRef, selectedPointRef, setSelectedPointIndex, commit) =>
         useHoleReferenceActions(deps, draftRef, selectedPointRef, setSelectedPointIndex, commit),
-    }),
-    [deps],
-  );
+    };
+  }, [deps]);
+}
+
+/** App compat host connecting `useHoleFeatureSession` onto `AppRuntime` ports and snap adapters. */
+export function useHoleSession(deps: HoleSessionDeps): HoleSession {
+  const host = useAppFeatureHost({
+    runtime: deps.runtime,
+    getSelectedSolids: () => deps.selectedSolids,
+    setAppMode: (mode) => {
+      if (mode === 'model') deps.setAppMode('model');
+    },
+    showToast: deps.showToast,
+  });
+
+  const adapters = useHoleSessionAdapters(deps);
 
   const session = useHoleFeatureSession(
     useMemo(

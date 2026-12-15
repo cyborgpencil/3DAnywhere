@@ -59,6 +59,7 @@ function renderStatusPill(props: SketchScreenProps): ReactElement {
       uiMode={props.uiMode}
       viewMode={props.viewMode}
       viewLabel={props.viewLabel}
+      imperativeViewLabel={props.imperativeViewLabel}
       lockedFace={props.lockedFace}
       activeToolLabel={props.activeToolLabel}
       activeSessionPill={props.activeSessionPill}
@@ -244,6 +245,7 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
         onToggleSettingsMenu={props.onToggleSettingsMenu}
         onButtonHint={props.onButtonHint}
         cursorReadout={props.cursorReadout}
+        cursorReadoutSlot={props.cursorReadoutSlot}
       />
     </>
   );
@@ -279,26 +281,33 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
       canvasContent={
         <>
           {props.canvasUnderlay}
-          <SketchCanvas
-            scene={props.scene}
-            visible={props.viewMode === 'sketch'}
-            nodeSizeScale={props.sizeScale}
-          />
-          <OffAxisSketchOverlay
-            visible={props.viewMode === '3d-view'}
-            leaders={props.scene.dimensionLeaders}
-            closedRegionsPx={props.uiMode === 'sketch' ? props.scene.closedRegionsPx : undefined}
-            openEndBadges={props.overlays.openEndBadges}
-            snap={props.scene.snap}
-            blockedDrag={props.scene.blockedDrag}
-            nodeSizeScale={props.sizeScale}
-          />
+          {props.liveSketchSceneSlot ?? (
+            <>
+              <SketchCanvas
+                scene={props.scene}
+                visible={props.viewMode === 'sketch'}
+                nodeSizeScale={props.sizeScale}
+              />
+              <OffAxisSketchOverlay
+                visible={props.viewMode === '3d-view'}
+                leaders={props.scene.dimensionLeaders}
+                closedRegionsPx={
+                  props.uiMode === 'sketch' ? props.scene.closedRegionsPx : undefined
+                }
+                openEndBadges={props.overlays.openEndBadges}
+                snap={props.scene.snap}
+                blockedDrag={props.scene.blockedDrag}
+                nodeSizeScale={props.sizeScale}
+              />
+            </>
+          )}
           {props.canvasInteractionLayer}
         </>
       }
     >
       <CanvasOverlays
         {...props.overlays}
+        imperativeProjection={props.imperativeCanvasOverlays}
         editingFieldKey={props.numberPad.state?.fieldKey ?? null}
         editingBuffer={props.numberPad.state?.buffer ?? ''}
         onTapField={props.onOpenCanvasField}
