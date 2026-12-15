@@ -109,6 +109,8 @@ export {
   type SplitFeature,
   type SplitKeep,
   type SplitTool,
+  type TopoGeomKind,
+  type TopoSignature,
   type FeatureBase,
   type FeatureStatus,
   type FolderNode,
@@ -160,6 +162,8 @@ export {
   type SketchBasePlaneChoice,
   type SketchBasePlaneInfo,
 } from './document/basePlanes';
+export * from './document/featureDag';
+
 export {
   createDefaultCamera,
   createDocument,
@@ -476,22 +480,7 @@ export {
   updateScanNodeCommand,
   type ScanUpdatePatch,
 } from './commands/scanCommands';
-export {
-  PARAM_MAX_INSTANCES,
-  type ParamChoiceOption,
-  type ParamDisabledWhen,
-  type ParamFieldKind,
-  type ParamFieldSpec,
-  type ParametricGeneratorKind,
-  type ParametricObjectDefinition,
-  type ParametricObjectInstance,
-  type ParametricPlanRect,
-  type ParametricPlanStep,
-  type ParametricPreset,
-  type ParametricRecipeOp,
-  type ParametricRectExpr,
-  type ParametricValues,
-} from './document/parametricTypes';
+export * from './document/parametricTypes';
 export {
   applyParametricObjectCommand,
   removeParametricObjectCommand,

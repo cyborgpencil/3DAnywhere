@@ -5,6 +5,7 @@ import type {
   FeatureStatus,
   NodeId,
   RollbackTarget,
+  TopoGeomKind,
   Vec2Mm,
   Vec3,
   Vec3Mm,
@@ -135,6 +136,9 @@ export type KernelFaceInfo = {
   readonly role?: string | undefined;
   readonly planar: boolean;
   readonly plane?: KernelFacePlane | undefined;
+  readonly geomType?: TopoGeomKind | undefined;
+  readonly normalizedCentroid?: Vec3 | undefined;
+  readonly splitIndex?: number | undefined;
 };
 
 export type KernelEdgeInfo = {
@@ -143,6 +147,8 @@ export type KernelEdgeInfo = {
   readonly roleA?: string | undefined;
   readonly roleB?: string | undefined;
   readonly tangentChainIds?: readonly number[] | undefined;
+  readonly normalizedCentroid?: Vec3 | undefined;
+  readonly tangent?: Vec3 | undefined;
 };
 
 export type KernelTaggedFace = {
@@ -242,6 +248,13 @@ export type KernelBridgePoint = {
   readonly ownerBodyId?: NodeId | undefined;
 };
 
+export type FeatureBrokenRef = {
+  readonly kind: 'face' | 'edge' | 'body' | 'sketch' | 'plane' | 'axis';
+  readonly refLabel: string;
+  readonly upstreamFeatureId?: NodeId | undefined;
+  readonly reason: string;
+};
+
 export type RebuildRequest = {
   readonly features: readonly Feature[];
   readonly profiles: Readonly<Record<NodeId, KernelProfile2D>>;
@@ -249,6 +262,8 @@ export type RebuildRequest = {
   readonly axes?: Readonly<Record<NodeId, KernelAxisFrame>> | undefined;
   readonly points?: Readonly<Record<NodeId, KernelBridgePoint>> | undefined;
   readonly rollback?: RollbackTarget | undefined;
+  readonly useDagTopo?: boolean | undefined;
+  readonly dagParents?: Readonly<Record<NodeId, readonly NodeId[]>> | undefined;
 };
 
 export type BridgeRayHitInfo = {
@@ -274,6 +289,7 @@ export type FeatureRebuildReport = {
   readonly volumeMm3: number | null;
   readonly message?: string | undefined;
   readonly taggedFaces?: readonly KernelTaggedFace[] | undefined;
+  readonly brokenRef?: FeatureBrokenRef | undefined;
   readonly bridgeHit?: BridgeRayHitInfo | undefined;
   readonly bridgeSelfIntersection?: BridgeSelfIntersectionInfo | undefined;
 };

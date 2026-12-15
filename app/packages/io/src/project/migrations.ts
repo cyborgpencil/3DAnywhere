@@ -19,7 +19,8 @@ type Migration = (document: ProjectDocument) => ProjectDocument;
  * schema 11 adds additive CAM v1 multi-setup, materials, holders, 9 WCS, and 2.5D operation types;
  * schema 12 adds `ScanNode` for 3D point-cloud and reconstructed mesh scans;
  * schema 13 adds optional `BodyNode.geometry` / `meshRef` / `sourceKind` for editable polygon meshes;
- * schema 14 adds `SketchNode.space`, `SketchPointEntity.zMm`, 3D constraints, and `'distance-z'` dimensions.
+ * schema 14 adds `SketchNode.space`, `SketchPointEntity.zMm`, 3D constraints, and `'distance-z'` dimensions;
+ * schema 15 adds additive `TopoSignature` metadata on `FacePlaneSource` and `EdgeRef` for parametric DAG topological naming.
  */
 const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (document) => ({ ...document, schemaVersion: 2 }),
@@ -35,6 +36,7 @@ const MIGRATIONS: Readonly<Record<number, Migration>> = {
   11: (document) => ({ ...document, schemaVersion: 12 }),
   12: (document) => ({ ...document, schemaVersion: 13 }),
   13: (document) => ({ ...document, schemaVersion: 14 }),
+  14: (document) => ({ ...document, schemaVersion: 15 }),
 };
 
 /** True when a stored or opened document is older than this app's schema. */

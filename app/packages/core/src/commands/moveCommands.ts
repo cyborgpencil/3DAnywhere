@@ -1,7 +1,7 @@
 import type { NodeId } from '../document/ids';
 import type { PlaneSource, ProjectDocument, Vec3, Vec3Mm } from '../document/types';
 import { createCommand } from './createCommand';
-import type { Draft } from './immer';
+import { castDraft, type Draft } from './immer';
 import type { Command } from './types';
 
 function requireNode<K extends 'plane' | 'sketch'>(
@@ -54,7 +54,7 @@ export function transformPlaneCommand(
     plane.normal = { ...next.normal };
     plane.xAxis = { ...next.xAxis };
     if (next.source !== undefined) {
-      plane.source = next.source;
+      plane.source = castDraft(next.source);
     }
   });
 }

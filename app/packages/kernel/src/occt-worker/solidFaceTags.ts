@@ -1,6 +1,7 @@
 import type { Edge, Shape3D } from 'replicad';
 import type { CutFeature, ExtrudeFeature, NodeId, RevolveFeature, Vec3, Vec3Mm } from '@3da/core';
 import type {
+  BoundingBoxMm,
   KernelEdgeInfo,
   KernelFaceInfo,
   KernelFacePlane,
@@ -19,38 +20,61 @@ import {
   computeTangentChains,
   type EdgeTangentSample,
 } from '../rebuild/edgeTagging';
+import {
+  assignSplitRoleSuffixes,
+  normalizePointInBox,
+  toTopoGeomKind,
+} from '../rebuild/topoNaming';
 
 function normalize(v: Vec3): Vec3 {
   const len = Math.hypot(v.x, v.y, v.z);
   return len < 1e-12 ? { x: 0, y: 0, z: 1 } : { x: v.x / len, y: v.y / len, z: v.z / len };
 }
 
-/** Inspects every face of an OCCT shape, extracting planar face planes and disposing wrappers. */
-export function inspectShapeFaces(shape: Shape3D): KernelFaceInfo[] {
+function shapeBoundingBox(shape: Shape3D): BoundingBoxMm {
+  const [min, max] = shape.boundingBox.bounds;
+  return {
+    min: { x: min[0], y: min[1], z: min[2] },
+    max: { x: max[0], y: max[1], z: max[2] },
+  };
+}
+
+/** Inspects every face of an OCCT shape, extracting geomType, normalizedCentroid, and planar planes. */
+export function inspectShapeFaces(shape: Shape3D, bbox?: BoundingBoxMm): KernelFaceInfo[] {
+  const box = bbox ?? shapeBoundingBox(shape);
   const faces = shape.faces;
   const result: KernelFaceInfo[] = [];
   try {
     for (const face of faces) {
       const faceId = face.hashCode;
-      if (face.geomType !== 'PLANE') {
-        result.push({ faceId, planar: false });
-        continue;
-      }
-      const centerVec = face.center;
-      const normalVec = face.normalAt();
+      const geomType = toTopoGeomKind(face.geomType);
+      let centerVec: (typeof face)['center'] | undefined;
+      let normalVec: ReturnType<(typeof face)['normalAt']> | undefined;
       try {
+        centerVec = face.center;
         const c = centerVec.toTuple();
+        const centroidPt = { x: c[0], y: c[1], z: c[2] };
+        const normalizedCentroid = normalizePointInBox(centroidPt, box);
+        if (face.geomType !== 'PLANE') {
+          result.push({ faceId, planar: false, geomType, normalizedCentroid });
+          continue;
+        }
+        normalVec = face.normalAt();
         const n = normalVec.toTuple();
         const normal = normalize({ x: n[0], y: n[1], z: n[2] });
         const plane: KernelFacePlane = {
-          originMm: { x: c[0], y: c[1], z: c[2] },
+          originMm: centroidPt,
           normal,
           xAxis: computeFaceXAxis(normal),
         };
-        result.push({ faceId, planar: true, plane });
+        result.push({ faceId, planar: true, geomType, normalizedCentroid, plane });
+      } catch (err) {
+        if (face.geomType === 'PLANE') throw err;
+        // Exotic swept/BSpline faces can throw in OCCT BRepGProp::SurfaceProperties; keep metadata partial.
+        result.push({ faceId, planar: false, geomType });
       } finally {
-        centerVec.delete();
-        normalVec.delete();
+        centerVec?.delete();
+        normalVec?.delete();
       }
     }
   } finally {
@@ -63,18 +87,18 @@ type TaggedFaceCandidate = FaceRoleCandidate & {
   readonly sourceFeatureId?: NodeId | undefined;
 };
 
+const EMPTY_USED_ROLES = new Set<string>();
+
 function assignRolesToFaces(
   faces: readonly KernelFaceInfo[],
   candidates: readonly TaggedFaceCandidate[],
   defaultSourceFeatureId?: NodeId,
 ): KernelFaceInfo[] {
   if (candidates.length === 0) return [...faces];
-  const usedRoles = new Set<string>();
-  return faces.map((f) => {
+  const tagged = faces.map((f) => {
     if (!f.planar || !f.plane) return f;
-    const role = matchFaceToRole(f.plane, candidates, usedRoles);
+    const role = matchFaceToRole(f.plane, candidates, EMPTY_USED_ROLES);
     if (role !== undefined) {
-      usedRoles.add(role);
       const matched = candidates.find((c) => c.role === role);
       const sourceFeatureId = matched?.sourceFeatureId ?? defaultSourceFeatureId;
       return {
@@ -85,6 +109,7 @@ function assignRolesToFaces(
     }
     return f;
   });
+  return assignSplitRoleSuffixes(tagged);
 }
 
 function assignCutFaces(
@@ -93,7 +118,6 @@ function assignCutFaces(
   cutFeatureId: NodeId,
   targetFaces?: readonly KernelFaceInfo[],
 ): KernelFaceInfo[] {
-  const usedCutRoles = new Set<string>();
   const targetCandidates: TaggedFaceCandidate[] = [];
   for (const tf of targetFaces ?? []) {
     if (tf.planar && tf.role !== undefined && tf.plane !== undefined) {
@@ -101,20 +125,19 @@ function assignCutFaces(
         role: `${tf.sourceFeatureId ?? ''}|${tf.role}`,
         plane: tf.plane,
         sourceFeatureId: tf.sourceFeatureId,
+        segStart: tf.plane.originMm,
+        segEnd: tf.plane.originMm,
       });
     }
   }
-  const usedTargetKeys = new Set<string>();
-  return faces.map((f) => {
+  const tagged = faces.map((f) => {
     if (!f.planar || !f.plane) return f;
-    const cutRole = matchFaceToRole(f.plane, cutCandidates, usedCutRoles);
+    const cutRole = matchFaceToRole(f.plane, cutCandidates, EMPTY_USED_ROLES);
     if (cutRole !== undefined) {
-      usedCutRoles.add(cutRole);
       return { ...f, role: cutRole, sourceFeatureId: cutFeatureId };
     }
-    const targetKey = matchFaceToRole(f.plane, targetCandidates, usedTargetKeys);
+    const targetKey = matchFaceToRole(f.plane, targetCandidates, EMPTY_USED_ROLES);
     if (targetKey !== undefined) {
-      usedTargetKeys.add(targetKey);
       const sep = targetKey.indexOf('|');
       const src = sep > 0 ? targetKey.slice(0, sep) : undefined;
       const role = sep >= 0 ? targetKey.slice(sep + 1) : targetKey;
@@ -122,6 +145,7 @@ function assignCutFaces(
     }
     return f;
   });
+  return assignSplitRoleSuffixes(tagged);
 }
 
 /** Tags planar faces of an Extrude or Cut OCCT shape with `cap:start`, `cap:end`, `side:<entityId>`. */
@@ -197,18 +221,18 @@ export function matchCarriedFaces(
         role: key,
         plane: s.plane,
         sourceFeatureId: s.sourceFeatureId,
+        segStart: s.plane.originMm,
+        segEnd: s.plane.originMm,
       };
       candidateByKey.set(key, cand);
       candidates.push(cand);
     }
   }
   if (candidates.length === 0) return [...nextFaces];
-  const used = new Set<string>();
-  return nextFaces.map((f) => {
+  const matchedFaces = nextFaces.map((f) => {
     if (!f.planar || !f.plane) return f;
-    const key = matchFaceToRole(f.plane, candidates, used);
+    const key = matchFaceToRole(f.plane, candidates, EMPTY_USED_ROLES);
     if (key === undefined) return f;
-    used.add(key);
     const matched = candidateByKey.get(key);
     const sep = key.indexOf('|');
     const sourceFeatureId = sep > 0 ? key.slice(0, sep) : undefined;
@@ -223,6 +247,7 @@ export function matchCarriedFaces(
       ...(sourceFeatureId ? { sourceFeatureId } : {}),
     };
   });
+  return assignSplitRoleSuffixes(matchedFaces);
 }
 
 /** Re-maps surviving planar role tags after a Fillet or Chamfer without tagging new fillet faces. */
@@ -311,16 +336,22 @@ export function inspectShapeEdges(
   shape: Shape3D,
   faces: readonly KernelFaceInfo[],
   fallbackFeatureId: NodeId | null,
+  bbox?: BoundingBoxMm,
 ): KernelEdgeInfo[] {
+  const box = bbox ?? shapeBoundingBox(shape);
   const edgeTags = collectEdgeAdjacentFaceTags(shape, faces, fallbackFeatureId);
   const edges = shape.edges;
   const edgeIds: number[] = [];
   const samples: EdgeTangentSample[] = [];
+  const sampleById = new Map<number, EdgeTangentSample>();
   try {
     for (const edge of edges) {
       edgeIds.push(edge.hashCode);
       const sample = sampleEdgeTangent(edge);
-      if (sample !== null) samples.push(sample);
+      if (sample !== null) {
+        samples.push(sample);
+        sampleById.set(sample.edgeId, sample);
+      }
     }
   } finally {
     for (const edge of edges) edge.delete();
@@ -329,7 +360,36 @@ export function inspectShapeEdges(
   return edgeIds.map((edgeId) => {
     const tags = edgeTags.get(edgeId) ?? [];
     const chainIds = chains.get(edgeId);
-    const base: KernelEdgeInfo = chainIds ? { edgeId, tangentChainIds: chainIds } : { edgeId };
+    const sample = sampleById.get(edgeId);
+    const normalizedCentroid = sample
+      ? normalizePointInBox(
+          {
+            x: (sample.start.x + sample.end.x) / 2,
+            y: (sample.start.y + sample.end.y) / 2,
+            z: (sample.start.z + sample.end.z) / 2,
+          },
+          box,
+        )
+      : undefined;
+    const chordTan = sample
+      ? {
+          x: sample.end.x - sample.start.x,
+          y: sample.end.y - sample.start.y,
+          z: sample.end.z - sample.start.z,
+        }
+      : undefined;
+    const tangent =
+      chordTan && Math.hypot(chordTan.x, chordTan.y, chordTan.z) > 1e-6
+        ? normalize(chordTan)
+        : sample
+          ? normalize(sample.startTan)
+          : undefined;
+    const base: KernelEdgeInfo = {
+      edgeId,
+      ...(chainIds ? { tangentChainIds: chainIds } : {}),
+      ...(normalizedCentroid ? { normalizedCentroid } : {}),
+      ...(tangent ? { tangent } : {}),
+    };
     if (tags.length === 2 && tags[0] !== undefined && tags[1] !== undefined) {
       if (tags[0].featureId === tags[1].featureId && tags[0].role !== tags[1].role) {
         return { ...base, ...canonicalEdgeRef(tags[0].featureId, tags[0].role, tags[1].role) };

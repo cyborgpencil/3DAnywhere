@@ -20,6 +20,7 @@ import { tryReplaySchema7Solid } from './solidPartOps';
 import { applySolidLinearPattern } from './solidPattern';
 import { extractTaggedFaces } from '../rebuild/faceTagging';
 import { recordFeatureLineage, shiftFeatureFacesForMove } from '../rebuild/holeHelpers';
+import { computeDagFeaturePrevHash } from '../rebuild/topoNaming';
 import { carryRolesAfterMove, inspectShapeEdges, tagExtrudeOrCutFaces } from './solidFaceTags';
 import { createExtrudedSolid, isSurfaceProfile } from './solidGeometry';
 import {
@@ -431,6 +432,8 @@ function executeRebuild(
   const featureFaces = new Map<NodeId, readonly KernelTaggedFace[]>();
   const lineage = new Map<NodeId, Set<NodeId>>();
   const featureEdgeAnchors = new Map<NodeId, readonly Vec3Mm[]>();
+  const featureCacheKeys = new Map<NodeId, string>();
+  const useDagTopo = request.useDagTopo === true;
   let prevHash = 'root';
   for (let i = 0; i < active.length; i += 1) {
     const feature = active[i];
@@ -438,12 +441,17 @@ function executeRebuild(
       continue;
     }
     if (feature.suppressed) {
+      featureCacheKeys.set(feature.id, `suppressed:${feature.id}`);
       reports.push(skippedReport(feature.id));
       continue;
     }
+    const stepPrevHash = useDagTopo
+      ? computeDagFeaturePrevHash(feature.id, request.dagParents, featureCacheKeys, prevHash)
+      : prevHash;
     if (feature.kind === 'move') {
-      const moveKey = `${feature.id}:${hashFeatureInput(feature, undefined, prevHash)}`;
+      const moveKey = `${feature.id}:${hashFeatureInput(feature, undefined, stepPrevHash)}`;
       prevHash = moveKey;
+      featureCacheKeys.set(feature.id, moveKey);
       const moved = isSolidMove(feature)
         ? applySolidMove(session, feature, built, moveKey, featureFaces, lineage)
         : 0;
@@ -461,9 +469,10 @@ function executeRebuild(
       featureFaces,
       lineage,
       featureEdgeAnchors,
-      prevHash,
+      stepPrevHash,
     );
     prevHash = outcome.nextHash;
+    featureCacheKeys.set(feature.id, outcome.nextHash);
     reports.push(outcome.report);
     onProgress?.((i + 1) / Math.max(1, active.length));
   }

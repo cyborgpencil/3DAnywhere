@@ -32,6 +32,7 @@ export type {
   ExportStepResult,
   ExtrudeRequest,
   ExtrudeResult,
+  FeatureBrokenRef,
   FeatureRebuildReport,
   ImportStepRequest,
   ImportStepResult,
@@ -107,6 +108,17 @@ export {
   type FilteredFeatures,
   type KeepLastGoodState,
 } from './rebuild/helpers';
+export {
+  assignSplitRoleSuffixes,
+  baseRoleName,
+  buildTopoSignatureForEdge,
+  buildTopoSignatureForFace,
+  computeDagFeaturePrevHash,
+  normalizePointInBox,
+  resolveTopoEdge,
+  resolveTopoFace,
+  toTopoGeomKind,
+} from './rebuild/topoNaming';
 
 export {
   createFakeKernel,

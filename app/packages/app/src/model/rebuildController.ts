@@ -1,5 +1,8 @@
 import {
+  buildDagParentMap,
+  buildFeatureDag,
   getComponentNode,
+  isFeatureEnabled,
   type DocumentStore,
   type Feature,
   type NodeId,
@@ -167,6 +170,9 @@ async function runConvergedRebuild(args: {
   readonly skipHeapRecycle?: boolean | undefined;
   readonly isStaleNow: () => boolean;
 }): Promise<RebuildResult> {
+  const dagFields = isFeatureEnabled('parametricDagTopo')
+    ? { useDagTopo: true, dagParents: buildDagParentMap(buildFeatureDag(args.doc)) }
+    : {};
   let input = args.engine.prepareKernelInput(args.doc, args.features, args.initialBuilt);
   let prevSig = profilesPlaneSignature(input);
   let result = await args.kernel.rebuild(
@@ -177,6 +183,7 @@ async function runConvergedRebuild(args: {
       axes: input.axes,
       points: input.points,
       rollback: args.rollback,
+      ...dagFields,
     },
     { lane: args.lane, skipHeapRecycle: args.skipHeapRecycle },
   );
@@ -196,6 +203,7 @@ async function runConvergedRebuild(args: {
         axes: input.axes,
         points: input.points,
         rollback: args.rollback,
+        ...dagFields,
       },
       { lane: args.lane, skipHeapRecycle: args.skipHeapRecycle },
     );

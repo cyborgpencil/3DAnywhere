@@ -332,21 +332,122 @@ describe('project file schema versions (golden per version)', () => {
     expect(opened.workspace?.ghostedIds).toEqual(['k']);
   });
 
-  it('migrates schema 11 documents cleanly to the current schema', () => {
-    const v11 = { ...createDocument({ name: 'MigrateV11' }), schemaVersion: 11 };
-    expect(CURRENT_SCHEMA_VERSION).toBe(14);
-    expect(needsMigration(v11)).toBe(true);
-    const migrated = migrateDocument(v11);
-    expect(migrated.schemaVersion).toBe(14);
-  });
+  it('migrates schema 11..14 documents cleanly to schema 15 and round-trips TopoSignature', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(15);
+    for (const v of [11, 12, 13, 14]) {
+      const older = { ...createDocument({ name: `MigrateV${String(v)}` }), schemaVersion: v };
+      expect(needsMigration(older)).toBe(true);
+      expect(migrateDocument(older).schemaVersion).toBe(15);
+    }
 
-  it('migrates schema 12 and 13 documents cleanly to schema 14 (3D sketch)', () => {
-    const v12 = { ...createDocument({ name: 'MigrateV12' }), schemaVersion: 12 };
-    expect(needsMigration(v12)).toBe(true);
-    expect(migrateDocument(v12).schemaVersion).toBe(14);
+    const doc = createDocument({ name: 'Schema15Topo' });
+    const comp = doc.nodes[doc.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('missing component');
+    const docWithTopo = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        [comp.id]: {
+          ...comp,
+          features: [
+            {
+              id: 'hol-1',
+              kind: 'hole' as const,
+              name: 'Hole 1',
+              suppressed: false,
+              face: {
+                kind: 'face' as const,
+                featureId: 'ex-1',
+                role: 'cap:end#1',
+                topo: {
+                  version: 1 as const,
+                  geomType: 'plane' as const,
+                  normal: { x: 0, y: 0, z: 1 },
+                  normalizedCentroid: { x: 0.75, y: 0.5, z: 1 },
+                  splitIndex: 1,
+                },
+              },
+              pointsMm: [{ x: 10, y: 10 }],
+              holeType: 'simple' as const,
+              diameterMm: 5,
+              depth: 'through' as const,
+            },
+            {
+              id: 'fil-1',
+              kind: 'fillet' as const,
+              mode: 'fillet' as const,
+              name: 'Fillet 1',
+              suppressed: false,
+              edges: [
+                {
+                  featureId: 'ex-1',
+                  roleA: 'cap:end',
+                  roleB: 'side:s1',
+                  topo: {
+                    version: 1 as const,
+                    normal: { x: 1, y: 0, z: 0 },
+                    normalizedCentroid: { x: 0.5, y: 0, z: 1 },
+                    adjacentRoles: ['cap:end', 'side:s1'],
+                  },
+                },
+              ],
+              radiusMm: 2,
+              tangentChain: false,
+            },
+          ],
+        },
+      },
+    };
+    const bytes = packProjectArchive({
+      document: docWithTopo,
+      workspace: createDefaultWorkspace('part'),
+      savedAt: 1,
+    });
+    const reopened = unpackProjectArchive(bytes);
+    expect(reopened.document.schemaVersion).toBe(15);
+    const rComp = reopened.document.nodes[reopened.document.activeComponentId];
+    expect(rComp?.kind).toBe('component');
+    if (rComp?.kind === 'component') {
+      const hole = rComp.features[0];
+      expect(hole?.kind === 'hole' ? hole.face.topo?.splitIndex : -1).toBe(1);
+    }
 
-    const v13 = { ...createDocument({ name: 'MigrateV13' }), schemaVersion: 13 };
-    expect(needsMigration(v13)).toBe(true);
-    expect(migrateDocument(v13).schemaVersion).toBe(14);
+    const badDoc = {
+      format: '3da',
+      schemaVersion: 15,
+      document: {
+        ...docWithTopo,
+        nodes: {
+          ...docWithTopo.nodes,
+          [comp.id]: {
+            ...docWithTopo.nodes[comp.id],
+            features: [
+              {
+                ...comp.features[0],
+                id: 'fil-bad',
+                kind: 'fillet',
+                mode: 'fillet',
+                name: 'Bad Fillet',
+                suppressed: false,
+                edges: [
+                  {
+                    featureId: 'ex-1',
+                    roleA: 'cap:end',
+                    roleB: 'side:s1',
+                    topo: { version: 99 },
+                  },
+                ],
+                radiusMm: 2,
+                tangentChain: false,
+              },
+            ],
+          },
+        },
+      },
+      workspace: null,
+    };
+    expect(() =>
+      unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(badDoc)) })),
+    ).toThrow(/invalid edge reference/);
   });
 });

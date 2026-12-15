@@ -1,6 +1,6 @@
 import type { ProjectDocument } from '@3da/core';
 import { ImportSafetyError } from '../safety/caps';
-import { validateSolidExtraFeature } from './validateSolidExtra';
+import { isValidTopoSignature, validateSolidExtraFeature } from './validateSolidExtra';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -52,6 +52,7 @@ function isValidHoleFeature(feature: unknown): boolean {
   const face = feature.face;
   if (!isRecord(face) || face.kind !== 'face') return false;
   if (!isNonEmptyString(face.featureId) || !isNonEmptyString(face.role)) return false;
+  if (!isValidTopoSignature(face.topo)) return false;
   if (feature.targetBodyId !== undefined && !isNonEmptyString(feature.targetBodyId)) return false;
   const pts = feature.pointsMm;
   if (!Array.isArray(pts) || pts.length === 0 || !pts.every(isValidPoint)) {
@@ -323,6 +324,7 @@ function validateProjectedFrom(value: unknown): void {
     isNonEmptyString(ref.featureId) &&
     isNonEmptyString(ref.roleA) &&
     isNonEmptyString(ref.roleB) &&
+    isValidTopoSignature(ref.topo) &&
     (stale === undefined || typeof stale === 'boolean');
   if (!ok) {
     throw new ImportSafetyError('corrupt', 'Sketch entity has an invalid projectedFrom.');
@@ -376,6 +378,7 @@ function validateSplitFeature(feature: Record<string, unknown>): void {
       tool.face.kind === 'face' &&
       isNonEmptyString(tool.face.featureId) &&
       isNonEmptyString(tool.face.role) &&
+      isValidTopoSignature(tool.face.topo) &&
       typeof tool.offsetMm === 'number' &&
       Number.isFinite(tool.offsetMm) &&
       isOptionalFiniteNumber(tool.tiltUDeg) &&
@@ -446,6 +449,21 @@ function validateConstructionNode(node: Record<string, unknown>): void {
   }
 }
 
+function validateFilletEdges(feature: Record<string, unknown>): void {
+  if (!Array.isArray(feature.edges)) return;
+  for (const edge of feature.edges) {
+    if (
+      !isRecord(edge) ||
+      !isNonEmptyString(edge.featureId) ||
+      !isNonEmptyString(edge.roleA) ||
+      !isNonEmptyString(edge.roleB) ||
+      !isValidTopoSignature(edge.topo)
+    ) {
+      throw new ImportSafetyError('corrupt', 'Fillet feature has an invalid edge reference.');
+    }
+  }
+}
+
 /** Validates feature-specific invariants (e.g. Hole, Revolve, Extrude, Move, construction nodes & layers) in an unpacked `.3da` document. */
 export function validateDocumentFeatures(document: ProjectDocument): void {
   validateMachineExport((document as Record<string, unknown>).machineExport);
@@ -478,6 +496,7 @@ export function validateDocumentFeatures(document: ProjectDocument): void {
         validateExtrudeOrCutFeature(feature);
       if (feature.kind === 'split') validateSplitFeature(feature);
       if (feature.kind === 'move') validateMoveFeature(feature);
+      if (feature.kind === 'fillet') validateFilletEdges(feature);
       validateSolidExtraFeature(feature);
     }
   }

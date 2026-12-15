@@ -9,6 +9,7 @@ import type { MotionProjectData } from './motionTypes';
 import type { ParametricObjectInstance } from './parametricTypes';
 import type { ScanNode } from './scanTypes';
 import type { ImageNode } from './solidExtraTypes';
+import type { EdgeRef, FacePlaneSource, ProjectedFrom } from './topoTypes';
 
 /**
  * Schema 3 adds `ImageNode`; Schema 4 adds `LinearPatternFeature`; Schema 5 adds `camera`/`free`
@@ -22,9 +23,10 @@ import type { ImageNode } from './solidExtraTypes';
  * Schema 10 adds `BridgeFeature`;
  * Schema 11 adds additive CAM v1 multi-setup, materials, holders, 9 WCS, and 2.5D operation types;
  * Schema 12: `ScanNode`; Schema 13: `BodyNode.geometry`/`meshRef`/`sourceKind`;
- * Schema 14: `SketchNode.space` (`'2d'|'3d'`), `SketchPointEntity.zMm`, 3D constraints & `'distance-z'`.
+ * Schema 14: `SketchNode.space` (`'2d'|'3d'`), `SketchPointEntity.zMm`, 3D constraints & `'distance-z'`;
+ * Schema 15: additive `TopoSignature` on `FacePlaneSource` & `EdgeRef` for stable topological naming and parametric DAG.
  */
-export const CURRENT_SCHEMA_VERSION = 14;
+export const CURRENT_SCHEMA_VERSION = 15;
 
 import type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace } from './sketch3dTypes';
 export type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace };
@@ -35,6 +37,13 @@ export * from './meshTypes';
 export * from './parametricTypes';
 export * from './scanTypes';
 export type { ImageMime, ImageNode, ImagePlacement } from './solidExtraTypes';
+export type {
+  EdgeRef,
+  FacePlaneSource,
+  ProjectedFrom,
+  TopoGeomKind,
+  TopoSignature,
+} from './topoTypes';
 
 export type Vec2Mm = {
   readonly x: number;
@@ -54,12 +63,6 @@ export type Vec3 = {
 };
 
 export type BasePlaneName = 'XY' | 'XZ' | 'YZ';
-
-export type FacePlaneSource = {
-  readonly kind: 'face';
-  readonly featureId: NodeId;
-  readonly role: string;
-};
 
 export type PlaneHingeRef =
   | { readonly kind: 'base-axis'; readonly axis: 'x' | 'y' | 'z' }
@@ -213,20 +216,6 @@ export type HoleFeature = FeatureBase & {
   readonly counterboreDepthMm?: number | undefined;
   readonly countersinkDiameterMm?: number | undefined;
   readonly countersinkAngleDeg?: number | undefined;
-};
-
-/** Stable reference to an edge shared by two role-tagged faces of the same Extrude or Cut. */
-export type EdgeRef = {
-  readonly featureId: NodeId;
-  readonly roleA: string;
-  readonly roleB: string;
-};
-
-/** The body edge a linked projected sketch entity follows (Project with Link, `mt-05`). */
-export type ProjectedFrom = {
-  readonly ref: EdgeRef;
-  /** The edge is gone after a rebuild: the entity stays where it was as a fixed copy (amber). */
-  readonly stale?: boolean | undefined;
 };
 
 export type FilletMode = 'fillet' | 'chamfer';

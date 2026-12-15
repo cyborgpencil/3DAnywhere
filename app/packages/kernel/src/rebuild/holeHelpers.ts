@@ -5,6 +5,7 @@ import {
   transformPointTransform,
   type HoleFeature,
   type NodeId,
+  type TopoSignature,
   type Vec2Mm,
   type Vec3,
   type Vec3Mm,
@@ -17,6 +18,7 @@ import type {
   KernelTaggedFace,
 } from '../protocol/types';
 import { computeFaceXAxis } from './faceTagging';
+import { baseRoleName, resolveTopoFace } from './topoNaming';
 
 function normalizeVec(v: Vec3): Vec3 {
   const len = Math.hypot(v.x, v.y, v.z);
@@ -105,39 +107,26 @@ export function validateHoleFeature(feature: HoleFeature): void {
   }
 }
 
-/** Resolves a face plane from the live target solid first, then cached `featureFaces`. */
+/** Resolves a face plane from the live target solid (with topological fallback) first, then cached `featureFaces`. */
 export function resolveTaggedFacePlane(
-  ref: { readonly featureId: NodeId; readonly role: string },
+  ref: {
+    readonly featureId: NodeId;
+    readonly role: string;
+    readonly topo?: TopoSignature | undefined;
+  },
   target: KernelShapeSummary | undefined,
   featureFaces: ReadonlyMap<NodeId, readonly KernelTaggedFace[]> | undefined,
 ): KernelFacePlane | null {
-  const exactLive = target?.faces?.find(
-    (f) =>
-      f.planar &&
-      f.plane !== undefined &&
-      f.role === ref.role &&
-      f.sourceFeatureId === ref.featureId,
-  );
-  if (exactLive?.plane) {
-    return orthonormalizePlane(exactLive.plane);
-  }
-  const legacyLive =
-    target?.featureId === ref.featureId
-      ? target.faces?.find(
-          (f) =>
-            f.planar &&
-            f.plane !== undefined &&
-            f.role === ref.role &&
-            f.sourceFeatureId === undefined,
-        )
-      : undefined;
-  if (legacyLive?.plane) {
-    return orthonormalizePlane(legacyLive.plane);
+  const topoLive = resolveTopoFace(ref, target?.faces, target?.featureId);
+  if (topoLive?.planar && topoLive.plane) {
+    return orthonormalizePlane(topoLive.plane);
   }
   const tagged = featureFaces?.get(ref.featureId);
+  const wantedBase = baseRoleName(ref.role);
   const faceMatch =
     tagged?.find((f) => f.role === ref.role && f.sourceFeatureId === ref.featureId) ??
-    tagged?.find((f) => f.role === ref.role && f.sourceFeatureId === undefined);
+    tagged?.find((f) => f.role === ref.role && f.sourceFeatureId === undefined) ??
+    tagged?.find((f) => baseRoleName(f.role) === wantedBase);
   if (faceMatch) {
     return orthonormalizePlane(faceMatch.plane);
   }

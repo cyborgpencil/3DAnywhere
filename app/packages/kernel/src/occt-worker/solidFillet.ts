@@ -3,6 +3,7 @@ import type { EdgeRef, FilletFeature, NodeId, Vec3Mm } from '@3da/core';
 import { KernelError } from '../api/types';
 import type { KernelEdgeInfo, KernelFaceInfo, KernelShapeSummary } from '../protocol/types';
 import { findEdgeInfoByRef } from '../rebuild/edgeTagging';
+import { resolveTopoEdge, resolveTopoFace } from '../rebuild/topoNaming';
 import { carryRolesAfterFillet, inspectShapeEdges } from './solidFaceTags';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
@@ -55,10 +56,8 @@ function findReferenceFaceId(
   const colon = ref.roleA.indexOf(':');
   const srcFeature = colon > 0 ? ref.roleA.slice(0, colon) : ref.featureId;
   const targetRole = colon > 0 ? ref.roleA.slice(colon + 1) : ref.roleA;
-  const exact = faces.find(
-    (f) => f.role === targetRole && (f.sourceFeatureId ?? srcFeature) === srcFeature,
-  );
-  if (exact) return exact.faceId;
+  const match = resolveTopoFace({ featureId: srcFeature, role: targetRole, topo: ref.topo }, faces);
+  if (match) return match.faceId;
   return faces.find((f) => f.role === targetRole)?.faceId;
 }
 
@@ -99,6 +98,18 @@ function resolveEdgesAcrossBuilt(
         matchedIndex = i;
         matchedEdge = found;
         break;
+      }
+    }
+    if (matchedIndex < 0) {
+      for (let i = 0; i < built.length; i += 1) {
+        const shape = built[i];
+        if (!shape) continue;
+        const found = resolveTopoEdge(ref, shape.edges);
+        if (found) {
+          matchedIndex = i;
+          matchedEdge = found;
+          break;
+        }
       }
     }
     if (matchedIndex < 0 || !matchedEdge) {

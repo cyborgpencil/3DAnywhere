@@ -9,11 +9,67 @@ function isPosNum(v: unknown): v is number {
 }
 
 function isNonEmptyStr(v: unknown): v is string {
-  return typeof v === 'string' && v.length > 0;
+  return typeof v === 'string' && valueLength(v) > 0;
+}
+
+function valueLength(v: string): number {
+  return v.length;
+}
+
+const TOPO_GEOM_KINDS = new Set(['plane', 'cylinder', 'cone', 'sphere', 'torus', 'other']);
+
+function isFiniteVec3(v: unknown): boolean {
+  return (
+    isRec(v) &&
+    typeof v.x === 'number' &&
+    Number.isFinite(v.x) &&
+    typeof v.y === 'number' &&
+    Number.isFinite(v.y) &&
+    typeof v.z === 'number' &&
+    Number.isFinite(v.z)
+  );
+}
+
+/** Validates optional Schema 15 `TopoSignature` metadata on face/edge references. */
+export function isValidTopoSignature(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isRec(value) || value.version !== 1) return false;
+  if (
+    value.geomType !== undefined &&
+    (typeof value.geomType !== 'string' || !TOPO_GEOM_KINDS.has(value.geomType))
+  ) {
+    return false;
+  }
+  if (value.normal !== undefined && !isFiniteVec3(value.normal)) return false;
+  if (value.normalizedCentroid !== undefined && !isFiniteVec3(value.normalizedCentroid)) {
+    return false;
+  }
+  if (
+    value.adjacentRoles !== undefined &&
+    (!Array.isArray(value.adjacentRoles) ||
+      !value.adjacentRoles.every((r) => typeof r === 'string'))
+  ) {
+    return false;
+  }
+  if (
+    value.splitIndex !== undefined &&
+    (typeof value.splitIndex !== 'number' ||
+      !Number.isInteger(value.splitIndex) ||
+      value.splitIndex < 0)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function isFaceRef(v: unknown): boolean {
-  return isRec(v) && v.kind === 'face' && isNonEmptyStr(v.featureId) && isNonEmptyStr(v.role);
+  return (
+    isRec(v) &&
+    v.kind === 'face' &&
+    isNonEmptyStr(v.featureId) &&
+    isNonEmptyStr(v.role) &&
+    isValidTopoSignature(v.topo)
+  );
 }
 
 function validateShellDraft(raw: Record<string, unknown>): boolean {

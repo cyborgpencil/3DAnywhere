@@ -1,4 +1,6 @@
 import type { NodeId } from '../document/ids';
+import { buildFeatureDag, canReorderFeature } from '../document/featureDag';
+import { isFeatureEnabled } from '../featureFlags';
 import type { BridgeFeature } from '../document/bridgeTypes';
 import type {
   BooleanFeature,
@@ -342,7 +344,7 @@ export function updateSplitFeatureCommand(
     component.features[index] = {
       ...current,
       bodyId: patch.bodyId ?? current.bodyId,
-      tool: nextTool,
+      tool: castDraft(nextTool),
       keep: patch.keep ?? current.keep,
     };
   });
@@ -428,6 +430,13 @@ export function reorderFeatureCommand(
   return createCommand('feature.reorder', 'Reorder feature', (draft) => {
     const component = requireComponent(draft, componentId);
     const fromIndex = featureIndex(component, featureId);
+    if (isFeatureEnabled('parametricDagTopo')) {
+      const dag = buildFeatureDag(draft, componentId);
+      const check = canReorderFeature(dag, featureId, toIndex);
+      if (!check.ok) {
+        throw new Error(check.reason);
+      }
+    }
     const [moved] = component.features.splice(fromIndex, 1);
     if (!moved) {
       throw new Error(`Feature "${featureId}" is missing.`);

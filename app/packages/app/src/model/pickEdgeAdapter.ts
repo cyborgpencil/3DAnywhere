@@ -1,4 +1,10 @@
-import type { CameraState, EdgeRef, NodeId } from '@3da/core';
+import {
+  isFeatureEnabled,
+  type CameraState,
+  type EdgeRef,
+  type NodeId,
+  type TopoSignature,
+} from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import { edgeRefKey } from '../../../features/fillet/src/edgeRefs';
 import type { WorldViewModule } from '../world/worldViewLoader';
@@ -40,6 +46,46 @@ function pointToSegDist2D(
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
+function buildPickedEdgeTopo(
+  body: BodyMeshView | undefined,
+  edgeId: number,
+  ref: EdgeRef,
+): TopoSignature | undefined {
+  if (!isFeatureEnabled('parametricDagTopo') || !body) return undefined;
+  const pos = body.mesh.edgePositionsMm;
+  const group = body.mesh.edgeGroups?.find((g) => g.edgeId === edgeId);
+  const bbox = body.mesh.boundingBoxMm;
+  if (!pos || !group || group.count < 2) return undefined;
+  const i0 = group.start * 3;
+  const i1 = (group.start + group.count - 1) * 3;
+  const ax = pos[i0] ?? 0;
+  const ay = pos[i0 + 1] ?? 0;
+  const az = pos[i0 + 2] ?? 0;
+  const bx = pos[i1] ?? 0;
+  const by = pos[i1 + 1] ?? 0;
+  const bz = pos[i1 + 2] ?? 0;
+  const sx = bbox.max.x - bbox.min.x;
+  const sy = bbox.max.y - bbox.min.y;
+  const sz = bbox.max.z - bbox.min.z;
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  const mz = (az + bz) / 2;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dy, dz);
+  return {
+    version: 1,
+    normalizedCentroid: {
+      x: sx > 1e-6 ? (mx - bbox.min.x) / sx : 0.5,
+      y: sy > 1e-6 ? (my - bbox.min.y) / sy : 0.5,
+      z: sz > 1e-6 ? (mz - bbox.min.z) / sz : 0.5,
+    },
+    ...(len > 1e-6 ? { normal: { x: dx / len, y: dy / len, z: dz / len } } : {}),
+    adjacentRoles: [ref.roleA, ref.roleB],
+  };
+}
+
 function classifyPickedEdge(
   meshes: readonly BodyMeshView[],
   handleId: string,
@@ -48,13 +94,21 @@ function classifyPickedEdge(
   const body = meshes.find((m) => m.handleId === handleId);
   const group = body?.mesh.edgeGroups?.find((g) => g.edgeId === edgeId);
   if (group?.ref) {
+    const topo = buildPickedEdgeTopo(body, edgeId, group.ref);
+    const ref: EdgeRef = topo ? { ...group.ref, topo } : group.ref;
     return {
       kind: 'pickable',
       handleId,
       featureId: body?.featureId ?? null,
       edgeId,
-      ref: group.ref,
-      tangentChainRefs: group.tangentChainRefs ?? [],
+      ref,
+      tangentChainRefs: (group.tangentChainRefs ?? []).map((tRef) => {
+        const gMatch = body?.mesh.edgeGroups?.find(
+          (g) => g.ref && edgeRefKey(g.ref) === edgeRefKey(tRef),
+        );
+        const chainTopo = gMatch ? buildPickedEdgeTopo(body, gMatch.edgeId, tRef) : undefined;
+        return chainTopo ? { ...tRef, topo: chainTopo } : tRef;
+      }),
     };
   }
   return { kind: 'unpickable', handleId, edgeId, reason: UNPICKABLE_EDGE_REASON };
