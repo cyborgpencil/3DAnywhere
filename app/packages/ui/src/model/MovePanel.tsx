@@ -77,6 +77,9 @@ export type MovePanelProps = {
   readonly editingBuffer: string;
   readonly activeAxis?: 'x' | 'y' | 'z' | null | undefined;
   readonly canApply: boolean;
+  /** Inline reason shown inside the panel when locked constraints/dimensions block Move OK. */
+  readonly blockedReason?: string | null | undefined;
+  readonly onUnlockBlockers?: (() => void) | undefined;
   readonly showKeypadButton?: boolean | undefined;
   readonly padVisible?: boolean | undefined;
   readonly onTogglePad?: (() => void) | undefined;
@@ -267,6 +270,30 @@ function buildSharedFieldProps(
   };
 }
 
+function MoveBlockedBanner(props: {
+  readonly blockedReason?: string | null | undefined;
+  readonly onUnlockBlockers?: (() => void) | undefined;
+}): ReactElement | null {
+  if (!props.blockedReason) return null;
+  return (
+    <div className="move-blocked-banner" role="status" data-testid="move-blocked-banner">
+      <span className="move-blocked-banner__text" data-testid="move-blocked-reason">
+        {props.blockedReason}
+      </span>
+      {props.onUnlockBlockers ? (
+        <button
+          type="button"
+          className="move-blocked-banner__btn"
+          data-testid="move-unlock-blockers"
+          onClick={props.onUnlockBlockers}
+        >
+          Unlock
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** Floating Transform / Move numeric panel using the shared v2 controls and desktop keyboard rules. */
 export function MovePanel(props: MovePanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
@@ -321,11 +348,16 @@ export function MovePanel(props: MovePanelProps): ReactElement {
           onSnapMode={props.onSnapMode}
         />
       )}
+      <MoveBlockedBanner
+        blockedReason={props.blockedReason}
+        onUnlockBlockers={props.onUnlockBlockers}
+      />
       <DialogActionButtons
         cancelLabel={isTransform ? 'Close' : 'Cancel'}
         cancelTestId="move-cancel"
         applyTestId="move-apply"
         applyDisabled={applyDisabled}
+        disabledReason={props.blockedReason ?? undefined}
         readyGlow={props.canApply && !props.noSelection}
         onCancel={props.onCancel}
         onApply={props.onApply}

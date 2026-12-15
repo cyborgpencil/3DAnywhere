@@ -7,13 +7,13 @@ import {
   useSyncExternalStore,
   type ReactElement,
 } from 'react';
-import type {
-  CameraState,
-  MoveFeature,
-  NodeId,
-  ProjectDocument,
-  ToolEvent,
-  Vec2Mm,
+import {
+  type CameraState,
+  type MoveFeature,
+  type NodeId,
+  type ProjectDocument,
+  type ToolEvent,
+  type Vec2Mm,
 } from '@3da/core';
 import type { MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
 import { computeSketchMovePivot, resolveMoveSolidRefs } from '../model/moveGizmoPivot';
@@ -29,11 +29,13 @@ import type { AppRuntime } from '../runtime';
 import type { CustomNumberPadBridge, useNumberPadControls } from '../useSketchNumberPad';
 import {
   draftFromMoveFeature,
-  evaluateMoveSessionPreview,
   executeMoveCardApply,
-  moveCardHint,
+  resolveMoveStatusHint,
   selectionFromMoveFeature,
+  useMoveBlockedUnlock,
+  useMoveCardPreview,
   usePublishMoveCardSolidPreview,
+  type MoveCardDerivedOpts,
   type MoveSessionLifecycleState,
 } from './moveEditHelpers';
 import { getLoadedMoveFeature, loadMoveFeature, type MoveFeatureModule } from './moveFeatureLoader';
@@ -215,79 +217,69 @@ function buildMovePanelRenderer(data: Parameters<typeof renderMovePanel>[0]) {
       renderMovePanel(data, pad, showKeypadButton, { apply, cancel: () => void cancel() });
 }
 
-function useMoveCardDerived(
-  deps: UseMoveSessionDeps,
-  opts: {
-    readonly open: boolean;
-    readonly inSketch: boolean;
-    readonly planeUnlocked: boolean;
-    readonly onTogglePlaneUnlock: () => void;
-    readonly doc: ProjectDocument;
-    readonly draft: MoveDraft;
-    readonly selection: MoveSelection;
-    readonly editingFeature: MoveFeature | null;
-    readonly blocked: string | null;
-    readonly modForPreview: MoveFeatureModule | null;
-  },
-) {
+function useMoveCardDerived(deps: UseMoveSessionDeps, opts: MoveCardDerivedOpts) {
   const { open, inSketch, planeUnlocked, onTogglePlaneUnlock, doc, draft, selection } = opts;
-  const { editingFeature, blocked, modForPreview } = opts;
-  const { runtime } = deps;
+  const { editingFeature, blocked, onClearBlocked, modForPreview } = opts;
+  const { runtime, showToast } = deps;
   const isWholeSketch = selection.sketches.length > 0 && selection.entities === null;
   const unlockPlane = isWholeSketch && planeUnlocked;
   const zEnabled = editingFeature
     ? editingFeature.targetKind !== 'entity'
     : !inSketch || unlockPlane;
   const rotationEnabled = isWholeSketch || selection.solids.length > 0;
-  const cardPreview = useMemo(
-    () =>
-      evaluateMoveSessionPreview({
-        open,
-        zLocked: !zEnabled,
-        draft,
-        editingFeature,
-        selection,
-        runtime,
-        mod: modForPreview,
-        unlockPlane,
-        rotationEnabled,
-      }),
-    [
-      draft,
-      editingFeature,
-      modForPreview,
-      open,
-      rotationEnabled,
-      runtime,
-      selection,
-      unlockPlane,
-      zEnabled,
-    ],
-  );
+  const cardPreview = useMoveCardPreview({
+    open,
+    zEnabled,
+    rotationEnabled,
+    unlockPlane,
+    draft,
+    editingFeature,
+    selection,
+    runtime,
+    mod: modForPreview,
+  });
   usePublishMoveCardSolidPreview(runtime, open, deps.solids, cardPreview.preview?.solid ?? null);
   const canApply = open && cardPreview.canApply && blocked === null;
-  const hint = open
-    ? (blocked ??
-      cardPreview.blockedHint ??
-      (isEmptyMoveSelection(selection)
-        ? 'Move · select something to move'
-        : moveCardHint(doc, selection, inSketch, unlockPlane, editingFeature)))
-    : null;
+  const { blockedReason, onUnlockBlockers } = useMoveBlockedUnlock({
+    open,
+    doc,
+    cardPreview,
+    selection,
+    editingFeature,
+    blocked,
+    mod: modForPreview,
+    runtime,
+    onClearBlocked,
+    showToast,
+  });
+  const hint = resolveMoveStatusHint({
+    open,
+    blocked,
+    cardPreview,
+    selection,
+    doc,
+    inSketch,
+    unlockPlane,
+    editingFeature,
+  });
   const selectionName = isEmptyMoveSelection(selection)
     ? ''
     : describeMoveSelection(doc, selection);
+  const planeUnlock =
+    isWholeSketch && editingFeature === null
+      ? { unlocked: planeUnlocked, onToggle: onTogglePlaneUnlock }
+      : undefined;
   const renderPanel = open
     ? buildMovePanelRenderer({
         draft,
         zEnabled,
         rotationEnabled,
-        planeUnlock:
-          isWholeSketch && editingFeature === null
-            ? { unlocked: planeUnlocked, onToggle: onTogglePlaneUnlock }
-            : undefined,
+        planeUnlock,
         targetName: selectionName,
         editingName: editingFeature?.name,
         canApply,
+        blockedReason,
+        onUnlockBlockers,
         units: doc.units,
       })
     : (): MoveSession['renderPanel'] => () => null;
@@ -394,6 +386,9 @@ function useMoveSessionState(runtime: AppRuntime) {
   const togglePlaneUnlock = useCallback(() => {
     setPlaneUnlocked((v) => !v);
   }, []);
+  const clearBlocked = useCallback(() => {
+    setBlocked(null);
+  }, []);
   return {
     doc,
     open,
@@ -405,6 +400,7 @@ function useMoveSessionState(runtime: AppRuntime) {
     togglePlaneUnlock,
     blocked,
     setBlocked,
+    clearBlocked,
     openRef,
     applyingRef,
     editingFeatureRef,
@@ -441,6 +437,7 @@ export function useMoveSession(deps: UseMoveSessionDeps): MoveSession {
     selection,
     editingFeature: st.editingFeature,
     blocked: st.blocked,
+    onClearBlocked: st.clearBlocked,
     modForPreview,
   });
   const pickedIds = st.open && inSketch ? picks.entityIds : NO_IDS;

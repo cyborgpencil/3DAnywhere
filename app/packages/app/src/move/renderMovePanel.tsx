@@ -13,6 +13,8 @@ export type MovePanelData = {
   readonly targetName: string;
   readonly editingName?: string | undefined;
   readonly canApply: boolean;
+  readonly blockedReason?: string | null | undefined;
+  readonly onUnlockBlockers?: (() => void) | undefined;
   readonly units: UnitSettings;
 };
 
@@ -53,6 +55,8 @@ export function renderMovePanel(
       editingFieldKey={editing ? padState.fieldKey : null}
       editingBuffer={editing ? padState.buffer : ''}
       canApply={data.canApply && !isInvalid(padState)}
+      blockedReason={data.blockedReason}
+      onUnlockBlockers={data.onUnlockBlockers}
       showKeypadButton={showKeypadButton}
       padVisible={pad.padVisible}
       onTogglePad={pad.togglePadVisible}

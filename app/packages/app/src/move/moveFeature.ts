@@ -2,6 +2,8 @@ import type { ProjectDocument, Vec3Mm } from '@3da/core';
 import {
   applyMoveDelta,
   applyMoveEdit,
+  buildUnlockMoveBlockersCommands,
+  findMoveAnchoringBlockerIds,
   planeToWorldDelta,
   previewMove,
   sketchPlane,
@@ -10,7 +12,15 @@ import { applyMoveDelta as applyGizmoMoveDelta, applyMoveDeltaResult } from '../
 import type { AppRuntime } from '../runtime';
 import type { MoveDraft } from './useMoveDraft';
 
-export { applyMoveDelta, applyMoveDeltaResult, applyMoveEdit, applyGizmoMoveDelta, previewMove };
+export {
+  applyMoveDelta,
+  applyMoveDeltaResult,
+  applyMoveEdit,
+  applyGizmoMoveDelta,
+  buildUnlockMoveBlockersCommands,
+  findMoveAnchoringBlockerIds,
+  previewMove,
+};
 
 /**
  * Pure document version of `draftToWorldDelta`. Inside an active sketch with locked plane,

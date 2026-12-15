@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
+  getSketchNode,
   isZeroVec3Deg,
   type MoveFeature,
   type NodeId,
@@ -8,9 +9,11 @@ import {
   type Vec3Mm,
 } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
+import { describeBlockedMove } from '../../../features/close-gap/src/index';
 import {
   describeMoveSelection,
   EMPTY_MOVE_SELECTION,
+  isEmptyMoveSelection,
   type MoveFailure,
   type MovePreview,
   type MoveSelection,
@@ -341,5 +344,133 @@ export function usePublishMoveCardSolidPreview(
       }
     },
     [runtime],
+  );
+}
+
+const NO_BLOCKER_IDS: readonly NodeId[] = [];
+
+/** Derives inline blocked-move reason and one-click undoable Unlock callback for locked sketch moves. */
+export function useMoveBlockedUnlock(args: {
+  readonly open: boolean;
+  readonly doc: ProjectDocument;
+  readonly cardPreview: MoveCardPreviewState;
+  readonly selection: MoveSelection;
+  readonly editingFeature: MoveFeature | null;
+  readonly blocked: string | null;
+  readonly mod: MoveFeatureModule | null;
+  readonly runtime: AppRuntime;
+  readonly onClearBlocked: () => void;
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+}): {
+  readonly blockedReason: string | null;
+  readonly onUnlockBlockers: (() => void) | undefined;
+} {
+  const { open, doc, cardPreview, selection, editingFeature, blocked, mod } = args;
+  const { runtime, onClearBlocked, showToast } = args;
+  const blockedSketchId =
+    selection.entities?.sketchId ??
+    (editingFeature?.targetKind === 'entity' ? (editingFeature.sketchId ?? null) : null);
+  const anchorFallback = useMemo(() => {
+    if (!open || cardPreview.status !== 'zero' || !selection.entities || !mod) return null;
+    const sketch = getSketchNode(doc, selection.entities.sketchId);
+    if (!sketch) return null;
+    const ids = mod.findMoveAnchoringBlockerIds(sketch, selection.entities.entityIds);
+    return ids.length > 0
+      ? { ids, hintText: describeBlockedMove(sketch, ids, doc.units).hintText }
+      : null;
+  }, [cardPreview.status, doc, mod, open, selection.entities]);
+  const activeBlockerIds =
+    cardPreview.blockerIds.length > 0
+      ? cardPreview.blockerIds
+      : (anchorFallback?.ids ?? NO_BLOCKER_IDS);
+  const blockedReason = blocked ?? cardPreview.blockedHint ?? anchorFallback?.hintText ?? null;
+  const onUnlockBlockers = useMemo(() => {
+    if (!open || !blockedSketchId || activeBlockerIds.length === 0 || !mod) return undefined;
+    return () => {
+      const sketch = getSketchNode(runtime.store.getDocument(), blockedSketchId);
+      if (!sketch) return;
+      const cmds = mod.buildUnlockMoveBlockersCommands(sketch, activeBlockerIds);
+      if (cmds.length === 0) return;
+      runtime.store.dispatchBatch('Unlock move constraints', cmds);
+      onClearBlocked();
+      showToast('Unlocked move constraints', 'success');
+    };
+  }, [activeBlockerIds, blockedSketchId, mod, onClearBlocked, open, runtime.store, showToast]);
+  return { blockedReason, onUnlockBlockers };
+}
+
+export type MoveCardDerivedOpts = {
+  readonly open: boolean;
+  readonly inSketch: boolean;
+  readonly planeUnlocked: boolean;
+  readonly onTogglePlaneUnlock: () => void;
+  readonly doc: ProjectDocument;
+  readonly draft: MoveDraft;
+  readonly selection: MoveSelection;
+  readonly editingFeature: MoveFeature | null;
+  readonly blocked: string | null;
+  readonly onClearBlocked: () => void;
+  readonly modForPreview: MoveFeatureModule | null;
+};
+
+export function useMoveCardPreview(args: {
+  readonly open: boolean;
+  readonly zEnabled: boolean;
+  readonly rotationEnabled: boolean;
+  readonly unlockPlane: boolean;
+  readonly draft: MoveDraft;
+  readonly editingFeature: MoveFeature | null;
+  readonly selection: MoveSelection;
+  readonly runtime: AppRuntime;
+  readonly mod: MoveFeatureModule | null;
+}): MoveCardPreviewState {
+  const {
+    open,
+    zEnabled,
+    rotationEnabled,
+    unlockPlane,
+    draft,
+    editingFeature,
+    selection,
+    runtime,
+    mod,
+  } = args;
+  return useMemo(
+    () =>
+      evaluateMoveSessionPreview({
+        open,
+        zLocked: !zEnabled,
+        draft,
+        editingFeature,
+        selection,
+        runtime,
+        mod,
+        unlockPlane,
+        rotationEnabled,
+      }),
+    [draft, editingFeature, mod, open, rotationEnabled, runtime, selection, unlockPlane, zEnabled],
+  );
+}
+
+export function resolveMoveStatusHint(args: {
+  readonly open: boolean;
+  readonly blocked: string | null;
+  readonly cardPreview: MoveCardPreviewState;
+  readonly selection: MoveSelection;
+  readonly doc: ProjectDocument;
+  readonly inSketch: boolean;
+  readonly unlockPlane: boolean;
+  readonly editingFeature: MoveFeature | null;
+}): string | null {
+  if (!args.open) return null;
+  if (args.blocked !== null) return args.blocked;
+  if (args.cardPreview.blockedHint !== null) return args.cardPreview.blockedHint;
+  if (isEmptyMoveSelection(args.selection)) return 'Move · select something to move';
+  return moveCardHint(
+    args.doc,
+    args.selection,
+    args.inSketch,
+    args.unlockPlane,
+    args.editingFeature,
   );
 }

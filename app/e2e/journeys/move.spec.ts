@@ -182,10 +182,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       const comp = rows.nodes[rows.activeComponentId];
       const extrudeId = comp?.kind === 'component' ? comp.features[0]?.id : undefined;
       expect(extrudeId).toBeDefined();
-      await page
-        .getByTestId(`timeline-item-${extrudeId ?? ''}`)
-        .getByRole('button', { name: 'Extrude 1', exact: true })
-        .click();
+      await page.getByTestId(`timeline-name-${extrudeId ?? ''}`).click();
       await startMove(page, driver, false);
       await expect(page.getByTestId('status-pill')).toContainText('Extrude 1 · Move');
       await page.keyboard.press('Escape');
@@ -224,7 +221,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       expect(Math.min(...xs)).toBeCloseTo(5, 2);
       expect(moveRows(afterEntity).map((r) => r.name)).toEqual([
         'Move 1 · Extrude 1',
-        'Move 2 · 1 entity',
+        'Move 2 · Node 1',
       ]);
       expect(moveRows(afterEntity)[1]).toMatchObject({ targetKind: 'entity' });
 
@@ -245,6 +242,9 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await page.getByTestId('move-x').click();
       await enterNumericValue(page, driver.kind, '10', 'done');
       await expect(page.getByTestId('status-pill')).toContainText('Blocked:');
+      await expect(page.getByTestId('move-blocked-banner')).toBeVisible();
+      await expect(page.getByTestId('move-blocked-reason')).toContainText('Blocked:');
+      await expect(page.getByTestId('move-unlock-blockers')).toBeVisible();
       await expect(page.getByTestId('move-apply')).toBeDisabled();
       await page.getByTestId('move-cancel').click();
       await expect(page.getByTestId('move-panel')).toHaveCount(0);
@@ -391,6 +391,93 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
           },
         )
         .toBeCloseTo(5, 1);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('shows blocked Move reason and Unlock button inline in MovePanel for typed-coordinate locks, unlocks in 1 Undo step, and applies', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'desktop-mouse' && testInfo.project.name !== 'inner-screen-touch',
+      'Desktop & inner-screen blocked-Move inline unlock journey.',
+    );
+    test.setTimeout(120_000);
+    await gotoApp(page);
+    const driver = await createInputDriver(page, testInfo);
+    const harness = createHarnessClient(page);
+    try {
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await page.getByTestId('view-cube-look-at').click();
+      await settledCamera(() => harness.readHarnessState());
+
+      // Place a sketch node at (0, 0) via typed coordinates -> creates locked distance-x and distance-y.
+      await page.getByTestId('rail-tool-sketch.node').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await page.getByTestId('popup-field-x').click();
+      await enterNumericValue(page, driver.kind, '0', 'next');
+      await enterNumericValue(page, driver.kind, '0', 'done');
+      await page.getByTestId('tool-popup-apply').click();
+      if (
+        (await page.getByTestId('rail-tool-sketch.node').getAttribute('aria-pressed')) === 'true'
+      ) {
+        await page.getByTestId('rail-tool-sketch.node').click();
+      }
+
+      // Select the node and open Move (G).
+      const camState = (await harness.readHarnessState()).camera;
+      const pxPerMm = 4 * camState.zoom;
+      await driver.tap({
+        dx: Math.round(-camState.target.x * pxPerMm),
+        dy: Math.round(camState.target.y * pxPerMm),
+      });
+      await expect
+        .poll(async () => (await harness.readHarnessState()).overlays?.selectedNode ?? null)
+        .not.toBeNull();
+
+      await startMove(page, driver, testInfo.project.name === 'desktop-mouse');
+      await page.getByTestId('move-y').click();
+      await enterNumericValue(page, driver.kind, '-10', 'done');
+
+      await expect(page.getByTestId('move-apply')).toBeDisabled();
+      await expect(page.getByTestId('move-blocked-banner')).toBeVisible();
+      await expect(page.getByTestId('move-blocked-reason')).toContainText('Blocked:');
+      const unlockBtn = page.getByTestId('move-unlock-blockers');
+      await expect(unlockBtn).toBeVisible();
+
+      if (testInfo.project.name === 'inner-screen-touch') {
+        const panelBox = await page.getByTestId('move-panel').boundingBox();
+        const btnBox = await unlockBtn.boundingBox();
+        expect(panelBox ? panelBox.x + panelBox.width : 999).toBeLessThanOrEqual(376);
+        expect(btnBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+      } else {
+        await page.screenshot({ path: testInfo.outputPath('built-move-lock-desktop.png') });
+      }
+
+      // Unlock blockers -> inline banner disappears and OK enables without closing MovePanel.
+      await unlockBtn.click();
+      await expect(page.getByTestId('move-blocked-banner')).toHaveCount(0);
+      await expect(page.getByTestId('move-apply')).toBeEnabled();
+
+      // Apply the -10 mm Y move.
+      await page.getByTestId('move-apply').click();
+      await expect(page.getByTestId('move-panel')).toHaveCount(0);
+      const docMoved = await harness.readDocument();
+      const skMoved = docMoved.nodes[docMoved.activeSketchId ?? ''];
+      const pts =
+        skMoved?.kind === 'sketch'
+          ? Object.values(skMoved.entities).filter((e) => e.kind === 'point')
+          : [];
+      expect(pts[0]?.yMm).toBeCloseTo(-10, 2);
+
+      // Undo Move, then Undo Unlock -> point returns to (0, 0) and dimensions re-lock in 1 step each.
+      await page.getByTestId('rail-undo').click();
+      await page.getByTestId('rail-undo').click();
+      const docReverted = await harness.readDocument();
+      const skReverted = docReverted.nodes[docReverted.activeSketchId ?? ''];
+      if (skReverted?.kind !== 'sketch') throw new Error('Sketch missing after Undo');
+      expect(Object.values(skReverted.dimensions).every((d) => d.locked)).toBe(true);
     } finally {
       await driver.dispose();
     }

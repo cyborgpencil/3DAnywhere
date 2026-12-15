@@ -194,4 +194,40 @@ describe('MovePanel separated Transform modes, help & live units', () => {
     });
     expect(byTestId(el, 'opt-help-popover')).not.toBeNull();
   });
+
+  it('shows blockedReason inline with an Unlock button and hides it when unlocked', () => {
+    const onUnlockBlockers = vi.fn();
+    const { host: el, rerender } = renderPanel({
+      mode: undefined,
+      snapMode: undefined,
+      targetName: 'Point 1',
+      canApply: false,
+      blockedReason: 'Blocked: Locked X/Y dimensions on Point 1',
+      onUnlockBlockers,
+    });
+
+    const banner = byTestId(el, 'move-blocked-banner');
+    expect(banner).not.toBeNull();
+    expect(byTestId(el, 'move-blocked-reason')?.textContent).toContain(
+      'Blocked: Locked X/Y dimensions',
+    );
+    const applyBtn = byTestId(el, 'move-apply') as HTMLButtonElement | null;
+    expect(applyBtn?.disabled).toBe(true);
+
+    act(() => {
+      byTestId(el, 'move-unlock-blockers')?.click();
+    });
+    expect(onUnlockBlockers).toHaveBeenCalledTimes(1);
+
+    rerender({
+      mode: undefined,
+      snapMode: undefined,
+      targetName: 'Point 1',
+      canApply: true,
+      blockedReason: null,
+      onUnlockBlockers: undefined,
+    });
+    expect(byTestId(el, 'move-blocked-banner')).toBeNull();
+    expect((byTestId(el, 'move-apply') as HTMLButtonElement | null)?.disabled).toBe(false);
+  });
 });

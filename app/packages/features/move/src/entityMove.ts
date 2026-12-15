@@ -1,6 +1,7 @@
 import {
   deleteSketchConstraintCommand,
   removeSketchDimensionCommand,
+  updateSketchDimensionCommand,
   type Command,
   type NodeId,
   type SketchConstraint,
@@ -380,6 +381,54 @@ function solveUnlockedCurveMove(
     positions: base.positions,
     ...(note ? { note } : {}),
   };
+}
+
+/**
+ * Returns anchoring blocker IDs (fix constraints or locked single-point X/Y dimensions) for a
+ * sketch entity selection, ignoring reference geometry and drawn circles/arcs (which unlock curve
+ * position constraints automatically on Move).
+ */
+export function findMoveAnchoringBlockerIds(
+  sketch: SketchNode,
+  entityIds: readonly NodeId[],
+): readonly NodeId[] {
+  const moved = collectMovedPointIds(sketch, entityIds);
+  if (
+    entityIds.some((id) => sketch.entities[id]?.reference === true) ||
+    [...moved].some((id) => sketch.entities[id]?.reference === true) ||
+    isDrawnCurveSelection(sketch, entityIds)
+  ) {
+    return [];
+  }
+  const anchors = collectRelations(sketch, moved).filter((r) => r.anchoring);
+  return orderBlockers(anchors);
+}
+
+/**
+ * Builds document commands that unlock blocking sketch dimensions (keeping their geometry values)
+ * and remove blocking constraints so a blocked entity Move can proceed in one undo step.
+ */
+export function buildUnlockMoveBlockersCommands(
+  sketch: SketchNode,
+  blockerIds: readonly NodeId[],
+): readonly Command[] {
+  const cmds: Command[] = [];
+  const seen = new Set<NodeId>();
+  for (const id of blockerIds) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const dim = sketch.dimensions[id];
+    if (dim) {
+      if (dim.locked && !dim.reference) {
+        cmds.push(updateSketchDimensionCommand(sketch.id, id, { locked: false }));
+      }
+      continue;
+    }
+    if (sketch.constraints[id]) {
+      cmds.push(deleteSketchConstraintCommand(sketch.id, id));
+    }
+  }
+  return cmds;
 }
 
 /**
