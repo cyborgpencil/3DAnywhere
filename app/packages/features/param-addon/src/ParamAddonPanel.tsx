@@ -25,16 +25,22 @@ import {
 } from './definitionStorage';
 import { LBracketGhostOverlay, type WorldToScreenProjector } from './LBracketGhostOverlay';
 import { ParamAddonForm } from './ParamAddonForm';
-import { ParamAddonLibraryView, ParamAddonProjectInstancesView } from './ParamAddonSavedList';
+import {
+  ParamAddonLibraryView,
+  ParamAddonProjectInstancesView,
+  ParamAddonTabsBar,
+} from './ParamAddonSavedList';
 import {
   createCustomDefinitionFromValues,
   downloadTextFile,
+  ghostPanelDataAttrs,
   useDebouncedParamPreview,
 } from './paramPanelUtils';
 import { SHEET_PRESETS } from './enclosure/enclosureData';
 import type { SheetPresetId } from './enclosure/enclosureTypes';
 import { isAnimatableBoxDefinition } from './ruggedBoxMotionRig';
-import { useParamAddonTargetState, type PanelTab } from './paramAddonTarget';
+import { useParamAddonTargetState } from './paramAddonTarget';
+import type { ParametricGhostMeta } from './useParamAddonSession';
 import './paramAddon.css';
 
 export type ParamAddonPanelProps = {
@@ -53,47 +59,12 @@ export type ParamAddonPanelProps = {
     ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
   readonly onPreviewPlanChange?: ((plan: ApplyParametricObjectInput | null) => void) | undefined;
+  readonly ghostMeta?: ParametricGhostMeta | null | undefined;
   readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
   readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
   readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
   readonly onClose: () => void;
 };
-
-function ParamAddonTabsBar(props: {
-  readonly tab: PanelTab;
-  readonly libraryCount: number;
-  readonly instanceCount: number;
-  readonly onSelectTab: (tab: 'library' | 'project') => void;
-}): ReactElement {
-  return (
-    <div className="paddon-tabs" role="tablist">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={props.tab === 'library'}
-        className={`paddon-tab${props.tab === 'library' ? ' paddon-tab--active' : ''}`}
-        data-testid="param-addon-tab-library"
-        onClick={() => {
-          props.onSelectTab('library');
-        }}
-      >
-        Library ({props.libraryCount})
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={props.tab === 'project'}
-        className={`paddon-tab${props.tab === 'project' ? ' paddon-tab--active' : ''}`}
-        data-testid="param-addon-tab-project"
-        onClick={() => {
-          props.onSelectTab('project');
-        }}
-      >
-        In Project ({props.instanceCount})
-      </button>
-    </div>
-  );
-}
 
 function filterVisibleLibraryDefinitions(
   defs: readonly ParametricObjectDefinition[],
@@ -220,6 +191,7 @@ function ParamAddonConfigureView(props: {
   readonly s: ReturnType<typeof useParamAddonState>;
   readonly instances: readonly ParametricObjectInstance[];
   readonly displayUnit: DisplayUnit;
+  readonly hasActiveGhost?: boolean | undefined;
   readonly onChangeDisplayUnit?: ((unit: DisplayUnit) => void) | undefined;
   readonly busy?: boolean | undefined;
   readonly animatingInstanceId?: NodeId | null | undefined;
@@ -243,6 +215,7 @@ function ParamAddonConfigureView(props: {
       displayUnit={props.displayUnit}
       editingInstanceId={s.editingInstanceId}
       planPreview={s.planPreview}
+      hasActiveGhost={props.hasActiveGhost}
       busy={props.busy}
       canAnimate={canAnimate}
       animating={Boolean(editingInst && props.animatingInstanceId === editingInst.id)}
@@ -298,6 +271,8 @@ function ParamAddonBody(props: {
   readonly s: ReturnType<typeof useParamAddonState>;
   readonly instances: readonly ParametricObjectInstance[];
   readonly displayUnit: DisplayUnit;
+  readonly hasActiveGhost?: boolean | undefined;
+  readonly onPreviewInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
   readonly onChangeDisplayUnit?: ((unit: DisplayUnit) => void) | undefined;
   readonly busy?: boolean | undefined;
   readonly animatingInstanceId?: NodeId | null | undefined;
@@ -319,6 +294,7 @@ function ParamAddonBody(props: {
           Boolean(props.onAnimateInstance) && isAnimatableBoxDefinition(inst.definitionId)
         }
         onAnimateInstance={props.onAnimateInstance}
+        onPreviewInstance={props.onPreviewInstance}
         onEditInstance={(inst) => {
           s.openConfigure(inst.definitionId, inst.values, inst.id);
         }}
@@ -332,6 +308,7 @@ function ParamAddonBody(props: {
         s={s}
         instances={props.instances}
         displayUnit={props.displayUnit}
+        hasActiveGhost={props.hasActiveGhost}
         onChangeDisplayUnit={props.onChangeDisplayUnit}
         busy={props.busy}
         animatingInstanceId={props.animatingInstanceId}
@@ -373,13 +350,20 @@ function ParamAddonBody(props: {
 function renderLBracketGhostOverlay(args: {
   readonly s: ReturnType<typeof useParamAddonState>;
   readonly displayUnit: DisplayUnit;
+  readonly lastValidValues: ParametricValues | null;
   readonly viewport?: { readonly width: number; readonly height: number } | undefined;
   readonly projectWorldToScreen?: WorldToScreenProjector | undefined;
 }): ReactElement | null {
-  const { s, displayUnit, viewport, projectWorldToScreen } = args;
+  const { s, displayUnit, lastValidValues, viewport, projectWorldToScreen } = args;
   if (!viewport || !projectWorldToScreen || s.selectedDef.generator !== 'l-bracket') return null;
-  if (s.tab === 'project' || (s.tab === 'configure' && !s.planPreview.valid)) return null;
-  const overlayValues = s.tab === 'library' ? resolveDefinitionValues(s.selectedDef) : s.values;
+  if (s.tab === 'project') return null;
+  const overlayValues =
+    s.tab === 'library'
+      ? resolveDefinitionValues(s.selectedDef)
+      : s.planPreview.valid
+        ? s.values
+        : lastValidValues;
+  if (!overlayValues) return null;
   return (
     <LBracketGhostOverlay
       values={overlayValues}
@@ -412,11 +396,9 @@ function handleParamAddonKeyDown(
   );
 }
 
-/** Main Parametric Objects Addon dialog (`Library` -> `Configure` -> `In Project`). */
-export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useDialogAutoFocus(panelRef);
-  const displayUnit = props.displayUnit ?? 'mm';
+function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: DisplayUnit) {
+  const [hoveredProjectInstanceId, setHoveredProjectInstanceId] = useState<NodeId | null>(null);
+  const lastValidLBracketRef = useRef<ParametricValues | null>(null);
   const s = useParamAddonState(
     props.componentId,
     props.instances,
@@ -424,20 +406,43 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
     props.initialInstanceId,
     displayUnit,
   );
-  useDebouncedParamPreview(
-    s.tab,
-    s.selectedDef,
-    s.planPreview,
-    props.componentId,
+  if (s.selectedDef.generator === 'l-bracket' && s.planPreview.valid) {
+    lastValidLBracketRef.current = s.values;
+  }
+  useDebouncedParamPreview({
+    tab: s.tab,
+    selectedDef: s.selectedDef,
+    planPreview: s.planPreview,
+    instances: props.instances,
+    allDefinitions: s.allDefinitions,
+    activeProjectInstanceId: hoveredProjectInstanceId,
+    componentId: props.componentId,
     displayUnit,
-    props.onPreviewPlanChange,
-  );
+    onPreviewPlanChange: props.onPreviewPlanChange,
+  });
   const overlay = renderLBracketGhostOverlay({
     s,
     displayUnit,
+    lastValidValues: lastValidLBracketRef.current,
     viewport: props.viewport,
     projectWorldToScreen: props.projectWorldToScreen,
   });
+  const ghostAttrs = ghostPanelDataAttrs(
+    props.ghostMeta,
+    s.tab === 'configure' && !s.planPreview.valid,
+  );
+  return { s, overlay, ghostAttrs, setHoveredProjectInstanceId };
+}
+
+/** Main Parametric Objects Addon dialog (`Library` -> `Configure` -> `In Project`). */
+export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogAutoFocus(panelRef);
+  const displayUnit = props.displayUnit ?? 'mm';
+  const { s, overlay, ghostAttrs, setHoveredProjectInstanceId } = useLiveParamAddonPanelModel(
+    props,
+    displayUnit,
+  );
 
   return (
     <>
@@ -448,6 +453,7 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
         role="dialog"
         aria-label="Parametric objects"
         data-testid="param-addon-panel"
+        {...ghostAttrs}
         className="paddon-panel"
         onKeyDown={(e) => {
           handleParamAddonKeyDown(e, s, props);
@@ -479,6 +485,10 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
           s={s}
           instances={props.instances}
           displayUnit={displayUnit}
+          hasActiveGhost={Boolean(props.ghostMeta)}
+          onPreviewInstance={(inst) => {
+            setHoveredProjectInstanceId(inst.id);
+          }}
           onChangeDisplayUnit={props.onChangeDisplayUnit}
           busy={props.busy}
           animatingInstanceId={props.animatingInstanceId}

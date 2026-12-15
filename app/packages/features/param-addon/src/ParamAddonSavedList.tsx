@@ -165,11 +165,121 @@ export function ParamAddonLibraryView(props: {
   );
 }
 
+export function ParamAddonTabsBar(props: {
+  readonly tab: 'library' | 'configure' | 'project';
+  readonly libraryCount: number;
+  readonly instanceCount: number;
+  readonly onSelectTab: (tab: 'library' | 'project') => void;
+}): ReactElement {
+  return (
+    <div className="paddon-tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.tab === 'library'}
+        className={`paddon-tab${props.tab === 'library' ? ' paddon-tab--active' : ''}`}
+        data-testid="param-addon-tab-library"
+        onClick={() => {
+          props.onSelectTab('library');
+        }}
+      >
+        Library ({props.libraryCount})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.tab === 'project'}
+        className={`paddon-tab${props.tab === 'project' ? ' paddon-tab--active' : ''}`}
+        data-testid="param-addon-tab-project"
+        onClick={() => {
+          props.onSelectTab('project');
+        }}
+      >
+        In Project ({props.instanceCount})
+      </button>
+    </div>
+  );
+}
+
+function ParamAddonProjectCard(props: {
+  readonly inst: ParametricObjectInstance;
+  readonly animatingInstanceId?: string | null | undefined;
+  readonly canAnimate: boolean;
+  readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
+  readonly onPreviewInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
+  readonly onEditInstance: (instance: ParametricObjectInstance) => void;
+  readonly onRemoveInstance: (instanceId: string, deleteGeometry: boolean) => void;
+}): ReactElement {
+  const { inst } = props;
+  return (
+    <div
+      className="paddon-card"
+      data-testid={`param-addon-inst-${inst.id}`}
+      onMouseEnter={() => {
+        props.onPreviewInstance?.(inst);
+      }}
+      onFocus={() => {
+        props.onPreviewInstance?.(inst);
+      }}
+    >
+      <div className="paddon-card__main">
+        <div className="paddon-card__top">
+          <strong>{inst.name}</strong>
+          <span className="paddon-badge">
+            {inst.ownedFeatureIds.length} features · {inst.ownedSketchIds.length} sketches
+          </span>
+        </div>
+        <p>
+          {Object.entries(inst.values)
+            .slice(0, 6)
+            .map(([k, v]) => `${k}=${String(v)}`)
+            .join(' · ')}
+        </p>
+      </div>
+      <div className="paddon-card__tools">
+        {props.onAnimateInstance && props.canAnimate ? (
+          <button
+            type="button"
+            className="paddon-mini-btn paddon-btn--animate"
+            data-testid={`param-addon-instance-animate-${inst.id}`}
+            onClick={() => {
+              props.onAnimateInstance?.(inst);
+            }}
+          >
+            {props.animatingInstanceId === inst.id ? 'Animating…' : 'Animate'}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="paddon-btn paddon-btn--primary"
+          data-testid={`param-addon-instance-edit-${inst.id}`}
+          onClick={() => {
+            props.onEditInstance(inst);
+          }}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          className="paddon-mini-btn paddon-mini-btn--warn"
+          data-testid={`param-addon-instance-remove-${inst.id}`}
+          onClick={() => {
+            props.onRemoveInstance(inst.id, true);
+          }}
+        >
+          Remove
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ParamAddonProjectInstancesView(props: {
   readonly instances: readonly ParametricObjectInstance[];
   readonly animatingInstanceId?: string | null | undefined;
   readonly canAnimateInstance?: ((instance: ParametricObjectInstance) => boolean) | undefined;
   readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
+  readonly onPreviewInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
   readonly onEditInstance: (instance: ParametricObjectInstance) => void;
   readonly onRemoveInstance: (instanceId: string, deleteGeometry: boolean) => void;
 }): ReactElement {
@@ -186,56 +296,16 @@ export function ParamAddonProjectInstancesView(props: {
     <div className="paddon-body">
       <div className="paddon-list">
         {props.instances.map((inst) => (
-          <div key={inst.id} className="paddon-card" data-testid={`param-addon-inst-${inst.id}`}>
-            <div className="paddon-card__main">
-              <div className="paddon-card__top">
-                <strong>{inst.name}</strong>
-                <span className="paddon-badge">
-                  {inst.ownedFeatureIds.length} features · {inst.ownedSketchIds.length} sketches
-                </span>
-              </div>
-              <p>
-                {Object.entries(inst.values)
-                  .slice(0, 6)
-                  .map(([k, v]) => `${k}=${String(v)}`)
-                  .join(' · ')}
-              </p>
-            </div>
-            <div className="paddon-card__tools">
-              {props.onAnimateInstance && props.canAnimateInstance?.(inst) ? (
-                <button
-                  type="button"
-                  className="paddon-mini-btn paddon-btn--animate"
-                  data-testid={`param-addon-instance-animate-${inst.id}`}
-                  onClick={() => {
-                    props.onAnimateInstance?.(inst);
-                  }}
-                >
-                  {props.animatingInstanceId === inst.id ? 'Animating…' : 'Animate'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="paddon-btn paddon-btn--primary"
-                data-testid={`param-addon-instance-edit-${inst.id}`}
-                onClick={() => {
-                  props.onEditInstance(inst);
-                }}
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                className="paddon-mini-btn paddon-mini-btn--warn"
-                data-testid={`param-addon-instance-remove-${inst.id}`}
-                onClick={() => {
-                  props.onRemoveInstance(inst.id, true);
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          </div>
+          <ParamAddonProjectCard
+            key={inst.id}
+            inst={inst}
+            animatingInstanceId={props.animatingInstanceId}
+            canAnimate={Boolean(props.canAnimateInstance?.(inst))}
+            onAnimateInstance={props.onAnimateInstance}
+            onPreviewInstance={props.onPreviewInstance}
+            onEditInstance={props.onEditInstance}
+            onRemoveInstance={props.onRemoveInstance}
+          />
         ))}
       </div>
     </div>

@@ -10,6 +10,10 @@ import { describe, expect, it } from 'vitest';
 import { transformPointEulerDeg } from '@3da/core';
 import {
   addToolPreviewSolids,
+  TOOL_PREVIEW_CUT_EDGE_OPACITY,
+  TOOL_PREVIEW_CUT_EDGE_RENDER_ORDER,
+  TOOL_PREVIEW_CUT_OVERLAY_STYLE,
+  TOOL_PREVIEW_CUT_RENDER_ORDER,
   TOOL_PREVIEW_EDGE_OPACITY,
   TOOL_PREVIEW_EDGE_RENDER_ORDER,
   TOOL_PREVIEW_RENDER_ORDER,
@@ -159,5 +163,29 @@ describe('toolPreviewExtent', () => {
     });
     expect(groupBig.children).toHaveLength(1);
     expect(groupBig.children[0]).toBeInstanceOf(Mesh);
+  });
+
+  it('draws subtractive cutMeshes in translucent coral overlay and falls back for extent', () => {
+    const group = new Group();
+    addToolPreviewSolids(group, {
+      meshes: [BOX_MESH],
+      cutMeshes: [BOX_MESH],
+      tone: 'add',
+    });
+    expect(group.children).toHaveLength(4);
+    const cutFill = group.children[2] as Mesh;
+    const cutEdges = group.children[3] as LineSegments;
+    expect(cutFill.renderOrder).toBe(TOOL_PREVIEW_CUT_RENDER_ORDER);
+    expect(cutEdges.renderOrder).toBe(TOOL_PREVIEW_CUT_EDGE_RENDER_ORDER);
+    expect(cutFill.userData).toEqual({ kind: 'tool-preview', pickable: false });
+    expect(cutEdges.userData).toEqual({ kind: 'tool-preview', pickable: false });
+    const cutMat = cutFill.material as MeshBasicMaterial;
+    const cutEdgeMat = cutEdges.material as LineBasicMaterial;
+    expect(cutMat.color.getHex()).toBe(TOOL_PREVIEW_CUT_OVERLAY_STYLE.color);
+    expect(cutMat.opacity).toBe(TOOL_PREVIEW_CUT_OVERLAY_STYLE.opacity);
+    expect(cutEdgeMat.color.getHex()).toBe(TOOL_PREVIEW_CUT_OVERLAY_STYLE.color);
+    expect(cutEdgeMat.opacity).toBe(TOOL_PREVIEW_CUT_EDGE_OPACITY);
+
+    expect(toolPreviewExtent({ meshes: [], cutMeshes: [BOX_MESH], tone: 'add' })).toBe('10.0x10.0');
   });
 });

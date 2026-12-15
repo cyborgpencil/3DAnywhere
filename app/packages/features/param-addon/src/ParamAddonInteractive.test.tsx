@@ -71,6 +71,7 @@ describe('ParamAddonPanel interactive ghost & help', () => {
             onAnimatePlan={merged.onAnimatePlan}
             onApplyPlan={merged.onApplyPlan ?? onApplyPlan}
             onPreviewPlanChange={merged.onPreviewPlanChange}
+            ghostMeta={merged.ghostMeta}
             onRemoveInstance={merged.onRemoveInstance ?? onRemoveInstance}
             onExportJson={merged.onExportJson}
             onExportCsv={merged.onExportCsv}
@@ -148,6 +149,88 @@ describe('ParamAddonPanel interactive ghost & help', () => {
         vi.advanceTimersByTime(80);
       });
       expect(onPreviewPlanChange).toHaveBeenCalledWith(null);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps last valid ghost visible during invalid intermediate edits and previews In Project instances', () => {
+    vi.useFakeTimers();
+    try {
+      const onPreviewPlanChange = vi.fn();
+      const firstInst = {
+        id: 'p_inst_1',
+        definitionId: 'nut',
+        name: 'Hex Nut 1',
+        values: { nutClearanceMm: 0.2, modelThreads: false },
+        componentId: 'comp-1',
+        ownedPlaneIds: [],
+        ownedSketchIds: [],
+        ownedFeatureIds: [],
+        updatedAt: 1,
+      };
+      const secondInst = {
+        id: 'p_inst_2',
+        definitionId: 'l-bracket',
+        name: 'L-Bracket 2',
+        values: { legA: 140, legB: 100 },
+        componentId: 'comp-1',
+        ownedPlaneIds: [],
+        ownedSketchIds: [],
+        ownedFeatureIds: [],
+        updatedAt: 2,
+      };
+      renderPanel({
+        instances: [firstInst, secondInst],
+        initialDefinitionId: 'parametric-enclosure',
+        displayUnit: 'mm',
+        ghostMeta: {
+          revision: 1,
+          fingerprint: 'a132:c848:deadbeef',
+          addTriangles: 132,
+          cutTriangles: 848,
+        },
+        onPreviewPlanChange,
+      });
+      const rootEl = container;
+      if (!rootEl) throw new Error('missing container');
+
+      act(() => {
+        vi.advanceTimersByTime(80);
+      });
+      expect(onPreviewPlanChange).toHaveBeenCalled();
+      onPreviewPlanChange.mockClear();
+
+      // Enter an out-of-range invalid W (10 mm < min): ghost must NOT be cleared to null
+      const wInput = queryByTestId(rootEl, 'param-addon-field-W') as HTMLInputElement;
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      act(() => {
+        descriptor?.set?.call(wInput, '10');
+        wInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      act(() => {
+        vi.advanceTimersByTime(80);
+      });
+      expect(onPreviewPlanChange).not.toHaveBeenCalledWith(null);
+      expect(queryByTestId(rootEl, 'param-addon-panel').getAttribute('data-ghost-stale')).toBe(
+        'true',
+      );
+      expect(queryByTestId(rootEl, 'param-addon-ghost-badge').textContent).toContain('Live ghost');
+
+      // Back to Library -> In Project previews existing instance instead of clearing to null
+      act(() => {
+        queryByTestId(rootEl, 'param-addon-back-library').click();
+      });
+      act(() => {
+        queryByTestId(rootEl, 'param-addon-tab-project').click();
+      });
+      onPreviewPlanChange.mockClear();
+      act(() => {
+        vi.advanceTimersByTime(80);
+      });
+      const lastCall = onPreviewPlanChange.mock.calls.at(-1)?.[0] as
+        { readonly definitionId?: string } | null | undefined;
+      expect(lastCall?.definitionId).toBe('nut');
     } finally {
       vi.useRealTimers();
     }

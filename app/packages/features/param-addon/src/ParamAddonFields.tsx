@@ -124,7 +124,9 @@ function ParamAddonSliderNumberInput({
     max: field.max,
     disabled,
     onChange: (e: { target: { value: string } }) => {
-      const num = Number(e.target.value);
+      const raw = e.target.value;
+      if (raw.trim() === '') return;
+      const num = Number(raw);
       if (Number.isFinite(num)) {
         onChangeField(field.key, field.kind === 'integer' ? Math.round(num) : num);
       }

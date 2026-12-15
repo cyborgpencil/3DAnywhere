@@ -58,6 +58,8 @@ export type ToolPreviewTone = 'add' | 'remove';
 
 export type ToolPreviewSpec = {
   readonly meshes: readonly WorldSolidMeshData[];
+  /** Optional subtractive cut overlays (holes, bores, cavities, windows) drawn in coral over add ghosts. */
+  readonly cutMeshes?: readonly WorldSolidMeshData[] | undefined;
   readonly tone: ToolPreviewTone;
   /** Optional world-space translation applied via Three.js object position without copying buffers. */
   readonly offsetMm?: Vec3Mm | undefined;

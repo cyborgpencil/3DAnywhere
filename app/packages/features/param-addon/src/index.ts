@@ -68,7 +68,12 @@ export {
 export { buildHookSpineContour, buildRoundHookPlan } from './hookRoundPlan';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
 export { resolveDefinitionTooltip, resolveParamFieldHelp } from './paramFieldHelp';
-export { buildParametricGhostMeshes, type ParametricGhostMeshData } from './parametricGhostMesh';
+export {
+  buildParametricGhostMeshes,
+  buildParametricGhostPreview,
+  type ParametricGhostMeshData,
+  type ParametricGhostPreviewData,
+} from './parametricGhostMesh';
 export { evaluateParametricEnclosure } from './enclosure/enclosurePlan';
 export { buildRuggedBox, readRuggedDims, screwDims } from './ruggedBoxPlan';
 export { buildRuggedBoxMotionRig, isAnimatableBoxDefinition } from './ruggedBoxMotionRig';

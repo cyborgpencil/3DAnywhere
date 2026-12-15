@@ -29,9 +29,13 @@ export const TOOL_PREVIEW_STYLE: Readonly<
   remove: { color: 0xe5534b, opacity: 0.5 },
 };
 
+export const TOOL_PREVIEW_CUT_OVERLAY_STYLE = { color: 0xe5534b, opacity: 0.24 } as const;
 export const TOOL_PREVIEW_EDGE_OPACITY = 0.9;
+export const TOOL_PREVIEW_CUT_EDGE_OPACITY = 0.78;
 export const TOOL_PREVIEW_RENDER_ORDER = 10;
 export const TOOL_PREVIEW_EDGE_RENDER_ORDER = 11;
+export const TOOL_PREVIEW_CUT_RENDER_ORDER = 12;
+export const TOOL_PREVIEW_CUT_EDGE_RENDER_ORDER = 13;
 
 function buildPreviewEdgesGeometry(
   meshData: WorldSolidMeshData,
@@ -59,6 +63,9 @@ function addMeshContainer(
   style: { readonly color: number; readonly opacity: number },
   target: Object3D,
   off: { readonly x: number; readonly y: number; readonly z: number },
+  edgeOpacity = TOOL_PREVIEW_EDGE_OPACITY,
+  fillRenderOrder = TOOL_PREVIEW_RENDER_ORDER,
+  edgeRenderOrder = TOOL_PREVIEW_EDGE_RENDER_ORDER,
 ): void {
   const geom = new BufferGeometry();
   geom.setAttribute('position', new BufferAttribute(meshData.positionsMm, 3));
@@ -75,7 +82,7 @@ function addMeshContainer(
     }),
   );
   fill.position.set(off.x, off.y, off.z);
-  fill.renderOrder = TOOL_PREVIEW_RENDER_ORDER;
+  fill.renderOrder = fillRenderOrder;
   fill.userData = { kind: 'tool-preview', pickable: false };
   target.add(fill);
 
@@ -86,12 +93,12 @@ function addMeshContainer(
     new LineBasicMaterial({
       color: style.color,
       transparent: true,
-      opacity: TOOL_PREVIEW_EDGE_OPACITY,
+      opacity: edgeOpacity,
       depthWrite: false,
     }),
   );
   edges.position.set(off.x, off.y, off.z);
-  edges.renderOrder = TOOL_PREVIEW_EDGE_RENDER_ORDER;
+  edges.renderOrder = edgeRenderOrder;
   edges.userData = { kind: 'tool-preview', pickable: false };
   target.add(edges);
 }
@@ -104,7 +111,7 @@ export function addToolPreviewSolids(
   group: Object3D,
   spec: ToolPreviewSpec | null | undefined,
 ): void {
-  if (!spec || spec.meshes.length === 0) return;
+  if (!spec || (spec.meshes.length === 0 && (spec.cutMeshes?.length ?? 0) === 0)) return;
   const style = TOOL_PREVIEW_STYLE[spec.tone];
   const off = spec.offsetMm ?? { x: 0, y: 0, z: 0 };
   const rot = spec.rotationDeg;
@@ -133,6 +140,18 @@ export function addToolPreviewSolids(
     if (meshData.indices.length < 3 || meshData.positionsMm.length < 9) continue;
     addMeshContainer(meshData, style, target, meshOff);
   }
+  for (const cutMesh of spec.cutMeshes ?? []) {
+    if (cutMesh.indices.length < 3 || cutMesh.positionsMm.length < 9) continue;
+    addMeshContainer(
+      cutMesh,
+      TOOL_PREVIEW_CUT_OVERLAY_STYLE,
+      target,
+      meshOff,
+      TOOL_PREVIEW_CUT_EDGE_OPACITY,
+      TOOL_PREVIEW_CUT_RENDER_ORDER,
+      TOOL_PREVIEW_CUT_EDGE_RENDER_ORDER,
+    );
+  }
 }
 
 /**
@@ -141,11 +160,12 @@ export function addToolPreviewSolids(
  * covers only the picked profiles.
  */
 export function toolPreviewExtent(spec: ToolPreviewSpec | null | undefined): string {
+  const sourceMeshes = spec && spec.meshes.length > 0 ? spec.meshes : (spec?.cutMeshes ?? []);
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const mesh of spec?.meshes ?? []) {
+  for (const mesh of sourceMeshes) {
     const p = mesh.positionsMm;
     for (let i = 0; i + 2 < p.length; i += 3) {
       const x = p[i] ?? 0;

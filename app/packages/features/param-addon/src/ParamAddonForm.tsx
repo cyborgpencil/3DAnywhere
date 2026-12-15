@@ -285,6 +285,7 @@ export type ParamAddonFormProps = {
   readonly displayUnit?: DisplayUnit | undefined;
   readonly editingInstanceId: string | null;
   readonly planPreview: ParametricPlanResult;
+  readonly hasActiveGhost?: boolean | undefined;
   readonly busy?: boolean | undefined;
   readonly canAnimate?: boolean | undefined;
   readonly animating?: boolean | undefined;
@@ -316,7 +317,7 @@ export function ParamAddonForm(props: ParamAddonFormProps): ReactElement {
       <ParamAddonFormHeader
         name={props.definition.name}
         editing={Boolean(props.editingInstanceId)}
-        hasGhost={props.planPreview.valid}
+        hasGhost={props.planPreview.valid || Boolean(props.hasActiveGhost)}
         onBackToLibrary={props.onBackToLibrary}
       />
       <OptionHelpPopover

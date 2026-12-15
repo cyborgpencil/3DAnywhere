@@ -14,6 +14,14 @@ import {
 } from '@3da/core';
 import type { RailFlyoutItem } from '@3da/ui';
 import { BOLT_MANIFEST, NUT_MANIFEST, PARAM_ADDON_MANIFEST } from './manifest';
+import type { ParametricGhostPreviewData } from './parametricGhostMesh';
+
+export type ParametricGhostMeta = {
+  readonly revision: number;
+  readonly fingerprint: string;
+  readonly addTriangles: number;
+  readonly cutTriangles: number;
+};
 
 export type ParamAddonModuleShape = {
   readonly buildRuggedBoxMotionRig: (
@@ -23,6 +31,9 @@ export type ParamAddonModuleShape = {
   readonly buildParametricGhostMeshes: (
     plan: ApplyParametricObjectInput,
   ) => readonly WorldSolidMeshData[];
+  readonly buildParametricGhostPreview?:
+    | ((plan: ApplyParametricObjectInput | null | undefined) => ParametricGhostPreviewData)
+    | undefined;
 };
 
 function buildAddonFlyoutItems(
@@ -138,11 +149,14 @@ function useParamAddonGhostPreview<TMod extends ParamAddonModuleShape>(
 ) {
   const ownedRef = useRef(false);
   const seqRef = useRef(0);
+  const revRef = useRef(0);
   const openRef = useRef(open);
   openRef.current = open;
+  const [ghostMeta, setGhostMeta] = useState<ParametricGhostMeta | null>(null);
 
   const clearGhost = useCallback(() => {
     seqRef.current += 1;
+    setGhostMeta(null);
     if (ownedRef.current) {
       ownedRef.current = false;
       host.viewport.clearExternalToolPreview();
@@ -158,13 +172,36 @@ function useParamAddonGhostPreview<TMod extends ParamAddonModuleShape>(
       const seq = (seqRef.current += 1);
       void loadModule().then((addon) => {
         if (seq !== seqRef.current || !openRef.current) return;
-        const meshes = addon.buildParametricGhostMeshes(plan);
-        if (meshes.length === 0) {
+        const preview = addon.buildParametricGhostPreview
+          ? addon.buildParametricGhostPreview(plan)
+          : (() => {
+              const meshes = addon.buildParametricGhostMeshes(plan);
+              const addTriangles = meshes.reduce((sum, m) => sum + m.triangleCount, 0);
+              return {
+                meshes,
+                cutMeshes: [] as readonly WorldSolidMeshData[],
+                addTriangles,
+                cutTriangles: 0,
+                fingerprint: `legacy:${String(seq)}:${String(addTriangles)}`,
+              };
+            })();
+        if (preview.meshes.length === 0 && preview.cutMeshes.length === 0) {
           clearGhost();
           return;
         }
         ownedRef.current = true;
-        host.viewport.setExternalToolPreview({ tone: 'add', meshes });
+        host.viewport.setExternalToolPreview({
+          tone: 'add',
+          meshes: preview.meshes,
+          ...(preview.cutMeshes.length > 0 ? { cutMeshes: preview.cutMeshes } : {}),
+        });
+        revRef.current += 1;
+        setGhostMeta({
+          revision: revRef.current,
+          fingerprint: preview.fingerprint,
+          addTriangles: preview.addTriangles,
+          cutTriangles: preview.cutTriangles,
+        });
       });
     },
     [clearGhost, host.viewport, loadModule],
@@ -180,7 +217,7 @@ function useParamAddonGhostPreview<TMod extends ParamAddonModuleShape>(
     };
   }, [clearGhost]);
 
-  return { clearGhost, onPreviewPlanChange };
+  return { clearGhost, ghostMeta, onPreviewPlanChange };
 }
 
 function useAddonPanelOpeners() {
@@ -230,7 +267,7 @@ export function useParamAddonSession<TMod extends ParamAddonModuleShape>(deps: {
 }) {
   const { host, doc, loadModule, onStartBoxPreview } = deps;
   const openers = useAddonPanelOpeners();
-  const { clearGhost, onPreviewPlanChange } = useParamAddonGhostPreview(
+  const { clearGhost, ghostMeta, onPreviewPlanChange } = useParamAddonGhostPreview(
     host,
     loadModule,
     openers.open,
@@ -294,6 +331,7 @@ export function useParamAddonSession<TMod extends ParamAddonModuleShape>(deps: {
     onRemoveInstance,
     onChangeDisplayUnit,
     onPreviewPlanChange,
+    ghostMeta,
     ...flyout,
   };
 }

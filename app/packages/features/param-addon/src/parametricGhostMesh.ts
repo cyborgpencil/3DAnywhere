@@ -11,6 +11,8 @@ import type {
 } from '@3da/core';
 import {
   appendSweepFeature,
+  finalizeGhostAcc,
+  fingerprintGhostAccumulators,
   pushTri,
   resolveCustomPlaneFrame,
   sampleArc3Pt,
@@ -23,6 +25,14 @@ export type ParametricGhostMeshData = {
   readonly indices: Uint32Array;
   readonly normals: Float32Array;
   readonly triangleCount: number;
+};
+
+export type ParametricGhostPreviewData = {
+  readonly meshes: readonly ParametricGhostMeshData[];
+  readonly cutMeshes: readonly ParametricGhostMeshData[];
+  readonly addTriangles: number;
+  readonly cutTriangles: number;
+  readonly fingerprint: string;
 };
 
 type Frame3D = {
@@ -292,6 +302,68 @@ function resampleLoop(raw: readonly Vec2Mm[], count: number): Vec2Mm[] {
   return out;
 }
 
+function appendLoftCap(
+  acc: GhostMeshAcc,
+  pts2D: Vec2Mm[] | null,
+  frame: Frame3D | null,
+  flip: boolean,
+): void {
+  if (!pts2D || !frame) return;
+  const tris = triangulateCCW(pts2D);
+  const pts3 = pts2D.map((pt) => to3D(frame, pt, 0));
+  for (let i = 0; i + 2 < tris.length; i += 3) {
+    const i0 = tris[i];
+    const i1 = tris[i + 1];
+    const i2 = tris[i + 2];
+    if (i0 === undefined || i1 === undefined || i2 === undefined) continue;
+    const p0 = pts3[i0];
+    const p1 = pts3[i1];
+    const p2 = pts3[i2];
+    if (p0 && p1 && p2) pushTri(acc, p0, p1, p2, flip);
+  }
+}
+
+function appendLoftSectionChain(
+  acc: GhostMeshAcc,
+  sections: readonly { readonly frame: Frame3D; readonly loop: readonly Vec2Mm[] }[],
+): void {
+  const SAMPLES = 20;
+  const rings: Vec3[][] = [];
+  let first2D: Vec2Mm[] | null = null;
+  let firstFrame: Frame3D | null = null;
+  let last2D: Vec2Mm[] | null = null;
+  let lastFrame: Frame3D | null = null;
+  for (const sec of sections) {
+    const sampled = resampleLoop(sec.loop, SAMPLES);
+    if (sampled.length < 3) continue;
+    if (!first2D) {
+      first2D = sampled;
+      firstFrame = sec.frame;
+    }
+    last2D = sampled;
+    lastFrame = sec.frame;
+    rings.push(sampled.map((pt) => to3D(sec.frame, pt, 0)));
+  }
+  for (let r = 0; r + 1 < rings.length; r += 1) {
+    const a = rings[r];
+    const b = rings[r + 1];
+    if (!a || !b || a.length !== b.length) continue;
+    for (let i = 0; i < a.length; i += 1) {
+      const j = (i + 1) % a.length;
+      const a0 = a[i];
+      const a1 = a[j];
+      const b0 = b[i];
+      const b1 = b[j];
+      if (a0 && a1 && b0 && b1) {
+        pushTri(acc, a0, a1, b1, false);
+        pushTri(acc, a0, b1, b0, false);
+      }
+    }
+  }
+  appendLoftCap(acc, first2D, firstFrame, true);
+  appendLoftCap(acc, last2D, lastFrame, false);
+}
+
 function appendLoftFeature(
   acc: GhostMeshAcc,
   feature: ParametricFeatureBuildSpec,
@@ -300,91 +372,45 @@ function appendLoftFeature(
 ): void {
   const ids = feature.profileSketchIds ?? [feature.sketchId];
   if (ids.length < 2) return;
-  const rings: Vec3[][] = [];
-  let first2D: Vec2Mm[] | null = null;
-  let firstFrame: Frame3D | null = null;
-  let last2D: Vec2Mm[] | null = null;
-  let lastFrame: Frame3D | null = null;
-  const SAMPLES = 20;
+  const resolved: { readonly frame: Frame3D; readonly loops: readonly Vec2Mm[][] }[] = [];
   for (const sid of ids) {
     const sk = sketches.get(sid);
     if (!sk) continue;
     const loops = sketchToLoops(sk);
-    const primary = loops[0];
-    if (!primary) continue;
+    if (loops.length === 0) continue;
     const fr = (sk.planeId ? frames.get(sk.planeId) : undefined) ?? BASE_FRAMES[sk.base ?? 'XY'];
-    const sampled = resampleLoop(primary, SAMPLES);
-    if (sampled.length < 3) continue;
-    if (!first2D) {
-      first2D = sampled;
-      firstFrame = fr;
-    }
-    last2D = sampled;
-    lastFrame = fr;
-    rings.push(sampled.map((pt) => to3D(fr, pt, 0)));
+    resolved.push({ frame: fr, loops });
   }
-  for (let r = 0; r + 1 < rings.length; r += 1) {
-    const a = rings[r];
-    const b = rings[r + 1];
-    if (!a || !b || a.length !== b.length) continue;
-    const n = a.length;
-    for (let i = 0; i < n; i += 1) {
-      const j = (i + 1) % n;
-      const a0 = a[i];
-      const a1 = a[j];
-      const b0 = b[i];
-      const b1 = b[j];
-      if (!a0 || !a1 || !b0 || !b1) continue;
-      pushTri(acc, a0, a1, b1, false);
-      pushTri(acc, a0, b1, b0, false);
-    }
-  }
-  if (first2D && firstFrame) {
-    const tris = triangulateCCW(first2D);
-    const pts3 = first2D.map((pt) => to3D(firstFrame, pt, 0));
-    for (let i = 0; i + 2 < tris.length; i += 3) {
-      const i0 = tris[i];
-      const i1 = tris[i + 1];
-      const i2 = tris[i + 2];
-      if (i0 === undefined || i1 === undefined || i2 === undefined) continue;
-      const p0 = pts3[i0];
-      const p1 = pts3[i1];
-      const p2 = pts3[i2];
-      if (p0 && p1 && p2) pushTri(acc, p0, p1, p2, true);
-    }
-  }
-  if (last2D && lastFrame) {
-    const tris = triangulateCCW(last2D);
-    const pts3 = last2D.map((pt) => to3D(lastFrame, pt, 0));
-    for (let i = 0; i + 2 < tris.length; i += 3) {
-      const i0 = tris[i];
-      const i1 = tris[i + 1];
-      const i2 = tris[i + 2];
-      if (i0 === undefined || i1 === undefined || i2 === undefined) continue;
-      const p0 = pts3[i0];
-      const p1 = pts3[i1];
-      const p2 = pts3[i2];
-      if (p0 && p1 && p2) pushTri(acc, p0, p1, p2, false);
-    }
+  if (resolved.length < 2) return;
+  const loopCount = Math.min(...resolved.map((item) => item.loops.length));
+  for (let loopIdx = 0; loopIdx < loopCount; loopIdx += 1) {
+    const sections = resolved.map((item) => ({
+      frame: item.frame,
+      loop: item.loops[loopIdx] as readonly Vec2Mm[],
+    }));
+    appendLoftSectionChain(acc, sections);
   }
 }
 
 /**
  * Synthesizes fast low-detail preview meshes directly from a parametric build plan without
- * invoking OCCT, keeping interactive ghost updates smooth across every parametric generator.
+ * invoking OCCT, capturing both additive geometry and subtractive cut features plus a change fingerprint.
  */
-export function buildParametricGhostMeshes(
+export function buildParametricGhostPreview(
   plan: ApplyParametricObjectInput | null | undefined,
-): readonly ParametricGhostMeshData[] {
-  if (!plan || plan.features.length === 0) return [];
+): ParametricGhostPreviewData {
+  if (!plan || plan.features.length === 0) {
+    return { meshes: [], cutMeshes: [], addTriangles: 0, cutTriangles: 0, fingerprint: '' };
+  }
   const frames = new Map<string, Frame3D>();
   for (const p of plan.planes) frames.set(p.id, planeFrame(p));
   const sketches = new Map<string, ParametricSketchBuildSpec>();
   for (const s of plan.sketches) sketches.set(s.id, s);
 
-  const acc: GhostMeshAcc = { positions: [], normals: [], indices: [] };
+  const addAcc: GhostMeshAcc = { positions: [], normals: [], indices: [] };
+  const cutAcc: GhostMeshAcc = { positions: [], normals: [], indices: [] };
   for (const feat of plan.features) {
-    if (feat.op === 'cut') continue;
+    const acc = feat.op === 'cut' ? cutAcc : addAcc;
     if (feat.kind === 'sweep' && feat.pathSketchId) {
       appendSweepFeature(acc, feat, sketches, frames, BASE_FRAMES);
       continue;
@@ -402,13 +428,20 @@ export function buildParametricGhostMeshes(
       appendExtrudedLoop(acc, fr, loop, signedDist);
     }
   }
-  if (acc.indices.length < 3) return [];
-  return [
-    {
-      positionsMm: new Float32Array(acc.positions),
-      normals: new Float32Array(acc.normals),
-      indices: new Uint32Array(acc.indices),
-      triangleCount: acc.indices.length / 3,
-    },
-  ];
+  const addMesh = finalizeGhostAcc(addAcc);
+  const cutMesh = finalizeGhostAcc(cutAcc);
+  return {
+    meshes: addMesh ? [addMesh] : [],
+    cutMeshes: cutMesh ? [cutMesh] : [],
+    addTriangles: addMesh?.triangleCount ?? 0,
+    cutTriangles: cutMesh?.triangleCount ?? 0,
+    fingerprint: fingerprintGhostAccumulators(addAcc, cutAcc),
+  };
+}
+
+/** Synthesizes fast low-detail additive preview meshes for callers that only need solid bodies. */
+export function buildParametricGhostMeshes(
+  plan: ApplyParametricObjectInput | null | undefined,
+): readonly ParametricGhostMeshData[] {
+  return buildParametricGhostPreview(plan).meshes;
 }

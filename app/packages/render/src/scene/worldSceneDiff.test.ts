@@ -169,6 +169,13 @@ describe('planWorldSceneUpdate', () => {
     expect(
       planWorldSceneUpdate(withPreview, { ...withPreview, toolPreview: null }).rebuild,
     ).toEqual(['overlay']);
+    const cutMesh = { ...solid.mesh };
+    expect(
+      planWorldSceneUpdate(withPreview, {
+        ...withPreview,
+        toolPreview: { ...addSpec, cutMeshes: [cutMesh] },
+      }).rebuild,
+    ).toEqual(['overlay']);
 
     const planePreview = {
       frame: { origin: v(0, 0, 10), normal: v(0, 0, 1), xAxis: v(1, 0, 0), yAxis: v(0, 1, 0) },

@@ -21,6 +21,53 @@ export type GhostMeshAcc = {
   readonly indices: number[];
 };
 
+export type BuiltGhostMesh = {
+  readonly positionsMm: Float32Array;
+  readonly indices: Uint32Array;
+  readonly normals: Float32Array;
+  readonly triangleCount: number;
+};
+
+/** Converts accumulated vertex/index buffers into a typed-array solid preview mesh (or null if empty). */
+export function finalizeGhostAcc(acc: GhostMeshAcc): BuiltGhostMesh | null {
+  if (acc.indices.length < 3) return null;
+  return {
+    positionsMm: new Float32Array(acc.positions),
+    normals: new Float32Array(acc.normals),
+    indices: new Uint32Array(acc.indices),
+    triangleCount: acc.indices.length / 3,
+  };
+}
+
+function hashNumbersFnv1a(seed: number, values: readonly number[]): number {
+  let h = seed >>> 0;
+  for (let i = 0; i < values.length; i += 1) {
+    const q = Math.round((values[i] ?? 0) * 100) | 0;
+    h ^= q & 0xff;
+    h = Math.imul(h, 0x01000193) >>> 0;
+    h ^= (q >>> 8) & 0xff;
+    h = Math.imul(h, 0x01000193) >>> 0;
+    h ^= (q >>> 16) & 0xff;
+    h = Math.imul(h, 0x01000193) >>> 0;
+    h ^= (q >>> 24) & 0xff;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+/** Computes a deterministic fingerprint over additive + subtractive vertex positions & triangle counts. */
+export function fingerprintGhostAccumulators(addAcc: GhostMeshAcc, cutAcc: GhostMeshAcc): string {
+  const addTris = Math.floor(addAcc.indices.length / 3);
+  const cutTris = Math.floor(cutAcc.indices.length / 3);
+  if (addTris === 0 && cutTris === 0) return '';
+  let h = 0x811c9dc5;
+  h = hashNumbersFnv1a(h, [addTris, cutTris]);
+  h = hashNumbersFnv1a(h, addAcc.positions);
+  h = hashNumbersFnv1a(h, [0x7fffffff]);
+  h = hashNumbersFnv1a(h, cutAcc.positions);
+  return `a${String(addTris)}:c${String(cutTris)}:${h.toString(16).padStart(8, '0')}`;
+}
+
 function norm3(v: Vec3): Vec3 {
   const len = Math.hypot(v.x, v.y, v.z);
   return len > 1e-8 ? { x: v.x / len, y: v.y / len, z: v.z / len } : { x: 0, y: 0, z: 1 };

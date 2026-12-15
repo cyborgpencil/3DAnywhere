@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import type {
   ApplyParametricObjectInput,
   DisplayUnit,
+  NodeId,
   ParametricObjectDefinition,
+  ParametricObjectInstance,
 } from '@3da/core';
-import { resolveDefinitionValues } from './builtinDefinitions';
+import { findParametricDefinitionById, resolveDefinitionValues } from './builtinDefinitions';
 import { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
 
 export function downloadTextFile(fileName: string, text: string): void {
@@ -38,14 +40,29 @@ export function createCustomDefinitionFromValues(
   };
 }
 
-export function useDebouncedParamPreview(
-  tab: 'library' | 'configure' | 'project',
-  selectedDef: ParametricObjectDefinition,
-  planPreview: ParametricPlanResult,
-  componentId: string,
-  displayUnit: DisplayUnit,
-  onPreviewPlanChange?: (plan: ApplyParametricObjectInput | null) => void,
-): void {
+export function useDebouncedParamPreview(args: {
+  readonly tab: 'library' | 'configure' | 'project';
+  readonly selectedDef: ParametricObjectDefinition;
+  readonly planPreview: ParametricPlanResult;
+  readonly instances: readonly ParametricObjectInstance[];
+  readonly allDefinitions: readonly ParametricObjectDefinition[];
+  readonly activeProjectInstanceId: NodeId | null;
+  readonly componentId: string;
+  readonly displayUnit: DisplayUnit;
+  readonly onPreviewPlanChange?: ((plan: ApplyParametricObjectInput | null) => void) | undefined;
+}): void {
+  const {
+    tab,
+    selectedDef,
+    planPreview,
+    instances,
+    allDefinitions,
+    activeProjectInstanceId,
+    componentId,
+    displayUnit,
+    onPreviewPlanChange,
+  } = args;
+
   const libraryPlan = useMemo(
     () =>
       tab === 'library'
@@ -56,21 +73,40 @@ export function useDebouncedParamPreview(
         : null,
     [componentId, displayUnit, selectedDef, tab],
   );
-  const activePreviewPlan =
-    tab === 'configure' ? planPreview.input : tab === 'library' ? libraryPlan : null;
+
+  const projectPlan = useMemo(() => {
+    if (tab !== 'project' || instances.length === 0) return null;
+    const inst =
+      (activeProjectInstanceId
+        ? instances.find((item) => item.id === activeProjectInstanceId)
+        : undefined) ?? instances[0];
+    if (!inst) return null;
+    const def = findParametricDefinitionById(allDefinitions, inst.definitionId);
+    if (!def) return null;
+    return buildParametricPlan(def, resolveDefinitionValues(def, inst.values), {
+      instanceId: inst.id,
+      componentId: inst.componentId || componentId,
+      displayUnit,
+    }).input;
+  }, [activeProjectInstanceId, allDefinitions, componentId, displayUnit, instances, tab]);
+
   const previewCbRef = useRef(onPreviewPlanChange);
   previewCbRef.current = onPreviewPlanChange;
 
+  const isInvalidConfigure = tab === 'configure' && planPreview.input === null;
+  const targetPlan =
+    tab === 'configure' ? planPreview.input : tab === 'library' ? libraryPlan : projectPlan;
+
   useEffect(() => {
     const cb = previewCbRef.current;
-    if (!cb) return undefined;
+    if (!cb || isInvalidConfigure) return undefined;
     const timer = setTimeout(() => {
-      cb(activePreviewPlan);
+      cb(targetPlan);
     }, 60);
     return () => {
       clearTimeout(timer);
     };
-  }, [activePreviewPlan]);
+  }, [isInvalidConfigure, targetPlan]);
 
   useEffect(
     () => () => {
@@ -78,4 +114,26 @@ export function useDebouncedParamPreview(
     },
     [],
   );
+}
+
+/** Resolves stable ghost status data attributes for telemetry & interactive verification. */
+export function ghostPanelDataAttrs(
+  ghostMeta:
+    | {
+        readonly revision: number;
+        readonly fingerprint: string;
+        readonly addTriangles: number;
+        readonly cutTriangles: number;
+      }
+    | null
+    | undefined,
+  stale: boolean,
+): Readonly<Record<string, string>> {
+  return {
+    'data-ghost-revision': ghostMeta ? String(ghostMeta.revision) : '0',
+    'data-ghost-fingerprint': ghostMeta?.fingerprint ?? '',
+    'data-ghost-add-tris': ghostMeta ? String(ghostMeta.addTriangles) : '0',
+    'data-ghost-cut-tris': ghostMeta ? String(ghostMeta.cutTriangles) : '0',
+    'data-ghost-stale': stale && Boolean(ghostMeta) ? 'true' : 'false',
+  };
 }

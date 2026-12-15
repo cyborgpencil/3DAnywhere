@@ -270,7 +270,8 @@ function toolPreviewEq(
       optionalVecEq(a.rotationDeg, b.rotationDeg) &&
       optionalVecEq(a.scale, b.scale) &&
       optionalVecEq(a.pivotMm, b.pivotMm) &&
-      listEq(a.meshes, b.meshes, (x, y) => x === y))
+      listEq(a.meshes, b.meshes, (x, y) => x === y) &&
+      listEq(a.cutMeshes ?? [], b.cutMeshes ?? [], (x, y) => x === y))
   );
 }
 

@@ -63,6 +63,7 @@ export function useParamAddonSession(deps: {
         onAnimatePlan={core.onAnimatePlan}
         onApplyPlan={core.onApplyPlan}
         onPreviewPlanChange={core.onPreviewPlanChange}
+        ghostMeta={core.ghostMeta}
         onRemoveInstance={core.onRemoveInstance}
         onClose={core.closePanel}
       />
