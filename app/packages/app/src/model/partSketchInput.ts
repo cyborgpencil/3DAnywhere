@@ -53,12 +53,15 @@ export function isSelectionRefShown(
   }
   if (ref.handleId.startsWith('mesh:') || ref.handleId.startsWith('import:')) {
     const id = ref.handleId.slice(ref.handleId.indexOf(':') + 1);
-    if (doc.nodes[id]) return isNodeShown(doc, id);
+    return doc.nodes[id] ? isNodeShown(doc, id) : true;
   }
   if (doc.nodes[ref.handleId]) {
     return isNodeShown(doc, ref.handleId);
   }
   const view = views?.find((item) => item.handleId === ref.handleId);
+  if (views && views.length > 0 && !view) {
+    return false;
+  }
   if (view?.featureId) {
     const bodyId = resolveBodyNodeForFeature(doc, view.featureId);
     if (bodyId) return isNodeShown(doc, bodyId);

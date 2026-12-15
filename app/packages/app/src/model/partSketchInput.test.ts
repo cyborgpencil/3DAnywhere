@@ -238,6 +238,26 @@ describe('partSketchInput (Item 11)', () => {
         views,
       ),
     ).toBe(true);
+    expect(
+      isSelectionRefShown(
+        store.getDocument(),
+        {
+          kind: 'body',
+          handleId: 'h-stale-replaced',
+        },
+        views,
+      ),
+    ).toBe(false);
+    expect(
+      isSelectionRefShown(
+        store.getDocument(),
+        {
+          kind: 'body',
+          handleId: 'mesh:m-1',
+        },
+        views,
+      ),
+    ).toBe(true);
 
     // Hiding Body 1 hides the Move-modified solid view & selection ref.
     store.dispatch(setNodeVisibilityCommand('b-1', false));

@@ -145,6 +145,19 @@ test.describe('Transform gizmo anchoring & Parametric Hook render journey', () =
       await expect(page.getByTestId('param-addon-editing-badge')).toBeVisible();
       await page.getByTestId('param-addon-preset-round-s-hook').click();
       await page.getByTestId('param-addon-generate').click();
+      await expect
+        .poll(
+          async () => {
+            const doc = await harness.readDocument();
+            const st = await harness.readHarnessState();
+            const comp = Object.values(doc.nodes).find((n) => n.kind === 'component');
+            const sweepFeat = comp?.features.find((f) => f.kind === 'sweep');
+            if (!sweepFeat || st.model?.status !== 'ok') return false;
+            return st.model.shapes.some((s) => s.featureId === sweepFeat.id);
+          },
+          { timeout: 60_000 },
+        )
+        .toBe(true);
       await expectOkHookShape(harness);
 
       // Sketch mode CTA never offers an internal cap circle sketch
@@ -155,9 +168,20 @@ test.describe('Transform gizmo anchoring & Parametric Hook render journey', () =
       await page.getByTestId('mode-part').click();
 
       // 3. Part Move / Rotate / Scale gizmos stay anchored at hook center, follow drag, & survive commit
+      await expect(canvas).toBeVisible();
       const canvasBox = await canvas.boundingBox();
       if (!canvasBox) throw new Error('world-view-canvas missing');
-      await driver.tap({ dx: 0, dy: 0 });
+      await expect
+        .poll(
+          async () => {
+            if ((await canvas.getAttribute('data-selected-count')) !== '1') {
+              await driver.tap({ dx: 0, dy: 0 });
+            }
+            return canvas.getAttribute('data-selected-count');
+          },
+          { timeout: 15_000, intervals: [250, 500, 1000] },
+        )
+        .toBe('1');
       await page.getByTestId('rail-move').click();
       await expect(page.getByTestId('move-panel')).toBeVisible();
       const moveStartCenter = await expectGizmoNotStuckLeft(page, canvasBox.width);
