@@ -12,6 +12,17 @@ export {
   resolveWorldPixelRatio,
 } from './scene/worldLook';
 export {
+  LOW_QUALITY_PIXEL_RATIO,
+  REPEAT_LOSS_FALLBACK_THRESHOLD,
+  createGpuContextController,
+  gpuQualityProfile,
+  type GpuContextController,
+  type GpuContextSnapshot,
+  type GpuContextStatus,
+  type GpuQualityMode,
+  type GpuQualityProfile,
+} from './scene/gpuContextState';
+export {
   createFrameScheduler,
   type FrameScheduler,
   type FrameSchedulerOptions,

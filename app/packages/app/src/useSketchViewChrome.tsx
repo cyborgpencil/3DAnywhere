@@ -9,6 +9,7 @@ import {
 } from '@3da/core';
 import type {
   CamOverlaySpec,
+  GpuContextSnapshot,
   ModelSelectionRef,
   MoveGizmoRenderState,
   PrintabilityOverlayVisual,
@@ -49,13 +50,11 @@ import {
 } from './sketchViewCubeHandlers';
 import type {
   buildMovedPlanePreviews,
-  buildMovedSketchPreviewLinework,
   buildWorldSketchModel,
   WorldSketchHighlight,
 } from './worldSketchBuilder';
-import type { buildWorldImageQuads } from './images/imageProjection';
 import { LazyWorldViewCanvas } from './world/LazyWorldViewCanvas';
-import type { ghostSketchLinework } from './modeView/modeViewScene';
+import { useGpuContextNotice } from './world/useGpuContextNotice';
 import { useModeScene } from './modeView/useModeView';
 import { resolveWorldUnderlayState } from './modeView/worldUnderlayState';
 import { useMovePreviewLayers, useWorldImages } from './useWorldPreviewLayers';
@@ -290,6 +289,7 @@ function buildViewChromeForDeps(
   deps: SketchViewChromeDeps,
   viewTools: ViewToolsProps,
   cubeDragCameraRef: { current: CameraState | null },
+  gpuNotice: ReactNode,
 ): ReactNode {
   const chrome = renderViewChrome({
     runtime: deps.runtime,
@@ -317,10 +317,11 @@ function buildViewChromeForDeps(
     cubeDragCameraRef,
   });
   return withShortcutHelp(
-    deps.sketch3dHudChrome ? (
+    deps.sketch3dHudChrome || gpuNotice ? (
       <>
         {chrome}
         {deps.sketch3dHudChrome}
+        {gpuNotice}
       </>
     ) : (
       chrome
@@ -366,7 +367,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     selectedSketchIds,
   );
   const cubeDragCameraRef = useRef<CameraState | null>(null);
-  const canvasUnderlay = renderWorldUnderlay(deps, {
+  const underlay = resolveWorldUnderlayState(deps, {
     model,
     solids,
     ghostSketches,
@@ -374,6 +375,18 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     previewPlanes,
     worldImages,
   });
+  const { gpuRetryToken, onGpuContextChange, gpuNotice } = useGpuContextNotice({
+    worldVisible: underlay.worldVisible,
+    mode: deps.uiMode,
+    showToast: deps.showToast,
+  });
+  const canvasUnderlay = renderWorldUnderlay(
+    deps,
+    underlay,
+    model.renderFrame,
+    gpuRetryToken,
+    onGpuContextChange,
+  );
   const viewTools = buildViewTools({
     runtime,
     camera,
@@ -386,7 +399,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   });
   return {
     canvasUnderlay,
-    viewChrome: buildViewChromeForDeps(deps, viewTools, cubeDragCameraRef),
+    viewChrome: buildViewChromeForDeps(deps, viewTools, cubeDragCameraRef, gpuNotice),
     viewTools,
     cursorReadout: deps.cursorReadout ?? null,
   };
@@ -394,16 +407,11 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
 
 function renderWorldUnderlay(
   deps: Parameters<typeof useSketchViewChrome>[0],
-  scene: {
-    readonly model: ReturnType<typeof buildWorldSketchModel>;
-    readonly solids: readonly WorldSolidMesh[] | undefined;
-    readonly ghostSketches: ReturnType<typeof ghostSketchLinework>;
-    readonly movedSketches: ReturnType<typeof buildMovedSketchPreviewLinework> | null;
-    readonly previewPlanes: ReturnType<typeof buildMovedPlanePreviews> | undefined;
-    readonly worldImages: ReturnType<typeof buildWorldImageQuads>;
-  },
+  u: ReturnType<typeof resolveWorldUnderlayState>,
+  frame: ReturnType<typeof buildWorldSketchModel>['renderFrame'],
+  gpuRetryToken: number,
+  onGpuContextChange: (snapshot: GpuContextSnapshot) => void,
 ): ReactElement {
-  const u = resolveWorldUnderlayState(deps, scene);
   return (
     <>
       <LazyWorldViewCanvas
@@ -419,7 +427,7 @@ function renderWorldUnderlay(
         }
         camera={deps.camera}
         viewport={deps.viewport}
-        frame={scene.model.renderFrame}
+        frame={frame}
         gridSizeMm={deps.gridSizeMm}
         lines={u.lines}
         polylines={u.polylines}
@@ -443,6 +451,8 @@ function renderWorldUnderlay(
         showGrid={u.showGrid}
         tempSnapGrid={u.tempSnapGrid}
         subscribeInteraction={deps.runtime.subscribeInteraction}
+        gpuRetryToken={gpuRetryToken}
+        onGpuContextChange={onGpuContextChange}
       />
       <SelectShapesOverlay
         box={deps.selectBox ?? null}

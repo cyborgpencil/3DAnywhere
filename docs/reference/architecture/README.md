@@ -1,7 +1,7 @@
 # 3D Anywhere architecture review and fix plan (2026-12-14)
 
 Reviewed commit: `c56692f` on main (2026-12-14, "harden C36 solver worker and enable solverWorker by default").
-Status update: `P1-A` (`frameScheduler`), `P1-B` (`adaptiveDpr`), `P1-C` (`bvhWorker`), and `P1-E` (start-up bundle trim, **`457,819 B`** initial-load gzip JS + `bundle-report.ts` CI treemap) are built (2026-12-14).
+Status update: `P1-A` (`frameScheduler`), `P1-B` (`adaptiveDpr`), `P1-C` (`bvhWorker`), `P1-D` (`crashContainment`), `P1-E` (start-up bundle trim, **`457,819 B`** initial-load gzip JS + `bundle-report.ts` CI treemap), `P1-F` (`memoryFlagGuards`), and `P2-B` (GPU context loss handling, repeat-loss `1x`/AA-off fallback, hidden-view WebGL release) are built (2026-12-14).
 Method: read-only shallow clone, code reading with grep and file reads, local production build (`vite build`, 11 s including `npm ci`), budget script, source-map breakdown of the entry chunk, and the recorded perf numbers in [`docs/reference/perf/README.md`](../perf/README.md).
 
 ## 1. Executive summary

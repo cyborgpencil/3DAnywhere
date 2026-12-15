@@ -1,31 +1,37 @@
-import { useEffect, useMemo, useRef, type ReactElement, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
 import './worldView.css';
 import type { SelectMode } from './selectionMarksData';
 import type { WorldSceneInput } from './worldSceneDiff';
 import { isFeatureEnabled, type CameraState, type TimeCursorStore, type Vec3 } from '@3da/core';
-import { PerspectiveCamera, Scene, WebGLRenderer, type Camera } from 'three';
+import { PerspectiveCamera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
 import type { PrintabilityOverlayVisual } from './printabilityOverlay';
-import {
-  ADAPTIVE_RESTORE_DELAY_MS,
-  createAdaptiveQualityController,
-  type AdaptiveQualityController,
-} from './adaptiveQuality';
 import { createDisplaySceneLoop, type DisplayScene } from './displayScene';
 import {
-  createFrameScheduler,
-  type FrameScheduler,
-  type FrameSchedulerStats,
-} from './frameScheduler';
-import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
+  createGpuContextController,
+  type GpuContextController,
+  type GpuContextSnapshot,
+} from './gpuContextState';
 import type { WorldPlanePreview } from './planePreview';
 import type { WorldImageQuad } from './retainedImages';
 import type { WorldScanCloud } from './retainedPoints';
 import { toolPreviewExtent, type ToolPreviewSpec } from './toolPreviewSolids';
-import { configureWorldRenderer, resolveWorldPixelRatio, studioBackground } from './worldLook';
+import {
+  mountWorldCanvas,
+  readWindowDpr,
+  scheduleWorldDraw,
+  syncRendererPixelRatio,
+  type WorldCanvasElement,
+  type WorldCanvasRenderStats,
+  type WorldRendererStore,
+} from './worldCanvasMount';
+import { resolveWorldPixelRatio } from './worldLook';
 import type { ModelSelectionRef, WorldSolidMesh } from './worldSolids';
+
+export type { WorldCanvasElement, WorldCanvasRenderStats };
+
 export type RenderPlaneFrame = {
   readonly origin: Vec3;
   readonly normal: Vec3;
@@ -103,6 +109,10 @@ export type WorldViewCanvasProps = {
   /** Optional stream of orbit/drag start, end, and wheel/view-cube pulse events for `adaptiveDpr`. */
   readonly subscribeInteraction?:
     ((listener: (event: WorldInteractionEvent) => void) => () => void) | undefined;
+  /** Called whenever WebGL context status, loss count, or quality fallback changes. */
+  readonly onGpuContextChange?: ((snapshot: GpuContextSnapshot) => void) | undefined;
+  /** Incrementing token from the Retry action to recreate the canvas & WebGL context. */
+  readonly gpuRetryToken?: number | undefined;
 };
 
 function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string) {
@@ -165,88 +175,6 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
   };
 }
 
-export type WorldCanvasRenderStats = FrameSchedulerStats & {
-  readonly pixelRatio: number;
-  readonly restingPixelRatio: number;
-  readonly isInteracting: boolean;
-  readonly reset: () => void;
-};
-
-export type WorldCanvasElement = HTMLCanvasElement & {
-  renderStats?: WorldCanvasRenderStats | undefined;
-};
-
-type WorldRendererStore = {
-  renderer: WebGLRenderer;
-  camera: Camera;
-  world: RetainedWorldScene;
-  scene: Scene;
-  scheduler: FrameScheduler;
-  adaptiveQuality: AdaptiveQualityController;
-};
-
-function readWindowDpr(): number {
-  return typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-}
-
-function isDocumentHidden(): boolean {
-  return isFeatureEnabled('adaptiveDpr') && typeof document !== 'undefined' && document.hidden;
-}
-
-function renderWorldStore(store: WorldRendererStore): void {
-  store.renderer.render(store.scene, store.camera);
-}
-
-function scheduleWorldDraw(store: WorldRendererStore): void {
-  if (isFeatureEnabled('frameScheduler')) {
-    store.scheduler.invalidate();
-  } else if (isDocumentHidden()) {
-    store.scheduler.recordHiddenSkip();
-  } else {
-    store.scheduler.recordUnscheduledDraw();
-    renderWorldStore(store);
-  }
-}
-
-function syncRendererPixelRatio(store: WorldRendererStore, redrawOnChange: boolean): void {
-  const interactive = isFeatureEnabled('adaptiveDpr') && store.adaptiveQuality.isInteractive();
-  const target = resolveWorldPixelRatio(readWindowDpr(), interactive);
-  if (Math.abs(store.renderer.getPixelRatio() - target) <= 1e-4) return;
-  store.renderer.setPixelRatio(target);
-  if (redrawOnChange) {
-    scheduleWorldDraw(store);
-  }
-}
-
-function attachCanvasStats(canvas: WorldCanvasElement, store: WorldRendererStore): void {
-  canvas.renderStats = {
-    get drawCount() {
-      return store.scheduler.getStats().drawCount;
-    },
-    get rafDraws() {
-      return store.scheduler.getStats().rafDraws;
-    },
-    get maxDrawsPerFrame() {
-      return store.scheduler.getStats().maxDrawsPerFrame;
-    },
-    get skippedHiddenDraws() {
-      return store.scheduler.getStats().skippedHiddenDraws;
-    },
-    get pixelRatio() {
-      return store.renderer.getPixelRatio();
-    },
-    get restingPixelRatio() {
-      return resolveWorldPixelRatio(readWindowDpr(), false);
-    },
-    get isInteracting() {
-      return store.adaptiveQuality.isInteractive();
-    },
-    reset: () => {
-      store.scheduler.resetStats();
-    },
-  };
-}
-
 function useDisplaySceneSubscription(
   visible: boolean,
   storeRef: RefObject<WorldRendererStore | null>,
@@ -277,75 +205,68 @@ function useDisplaySceneSubscription(
   }, [visible, storeRef, displayScene, timeCursor, onTimeCursorTick]);
 }
 
-function mountWorldCanvas(
-  canvas: WorldCanvasElement,
-  initialCamera: CameraState,
-  storeRef: RefObject<WorldRendererStore | null>,
-): (() => void) | undefined {
-  let renderer: WebGLRenderer;
-  try {
-    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false });
-  } catch {
-    return undefined;
-  }
-  configureWorldRenderer(renderer, readWindowDpr());
-  const scene = new Scene();
-  scene.background = studioBackground();
-  const camera = createMatchedThreeCamera(initialCamera);
-  const world = createRetainedWorldScene(scene);
-  const scheduler = createFrameScheduler({
-    draw: () => {
-      const store = storeRef.current;
-      if (store) renderWorldStore(store);
-    },
-    isHidden: isDocumentHidden,
+function useWorldCanvasLifecycle(args: {
+  readonly visible: boolean;
+  readonly camera: CameraState;
+  readonly gpuRetryToken: number | undefined;
+  readonly onGpuContextChange: ((snapshot: GpuContextSnapshot) => void) | undefined;
+  readonly canvasRef: RefObject<HTMLCanvasElement | null>;
+  readonly storeRef: RefObject<WorldRendererStore | null>;
+}): { readonly gpuSnapshot: GpuContextSnapshot; readonly canvasGeneration: number } {
+  const { visible, camera, gpuRetryToken, onGpuContextChange, canvasRef, storeRef } = args;
+  const isVisibleRef = useRef(visible);
+  isVisibleRef.current = visible;
+  const onGpuContextChangeRef = useRef(onGpuContextChange);
+  onGpuContextChangeRef.current = onGpuContextChange;
+  const [canvasGeneration, setCanvasGeneration] = useState(0);
+  const gpuControllerRef = useRef<GpuContextController | null>(null);
+  const [gpuSnapshot, setGpuSnapshot] = useState<GpuContextSnapshot>(() => {
+    const controller = createGpuContextController((next) => {
+      setGpuSnapshot(next);
+      onGpuContextChangeRef.current?.(next);
+    });
+    gpuControllerRef.current = controller;
+    return controller.getSnapshot();
   });
-  const adaptiveQuality = createAdaptiveQualityController({
-    isEnabled: () => isFeatureEnabled('adaptiveDpr'),
-    restoreDelayMs: ADAPTIVE_RESTORE_DELAY_MS,
-    onInteractiveChange: () => {
-      const active = storeRef.current;
-      if (active) syncRendererPixelRatio(active, true);
-    },
-  });
-  const store: WorldRendererStore = { renderer, scene, camera, world, scheduler, adaptiveQuality };
-  storeRef.current = store;
-  attachCanvasStats(canvas, store);
-  const flushNow = (): void => {
-    const active = storeRef.current;
-    if (!active) return;
-    active.adaptiveQuality.restoreImmediate();
-    syncRendererPixelRatio(active, false);
-    if (isFeatureEnabled('frameScheduler')) {
-      active.scheduler.flush();
-    } else {
-      active.scheduler.recordUnscheduledDraw();
-      renderWorldStore(active);
+
+  const prevVisibleRef = useRef(visible);
+  useEffect(() => {
+    if (prevVisibleRef.current && !visible) {
+      // Fresh hidden <canvas> ensures zero lingering WebGL context on the DOM node.
+      setCanvasGeneration((gen) => gen + 1);
     }
-  };
-  const onVisibilityChange = (): void => {
-    const active = storeRef.current;
-    if (!active || isDocumentHidden()) return;
-    if (isFeatureEnabled('frameScheduler')) {
-      active.scheduler.resume();
-    } else if (active.scheduler.isDirty()) {
-      active.scheduler.flush();
+    prevVisibleRef.current = visible;
+  }, [visible]);
+
+  const prevRetryTokenRef = useRef(gpuRetryToken ?? 0);
+  useEffect(() => {
+    const next = gpuRetryToken ?? 0;
+    if (next > 0 && next !== prevRetryTokenRef.current) {
+      prevRetryTokenRef.current = next;
+      gpuControllerRef.current?.beginRetry();
+      setCanvasGeneration((gen) => gen + 1);
     }
-  };
-  canvas.addEventListener('webglcontextrestored', flushNow);
-  canvas.addEventListener('3da:prepare-capture', flushNow);
-  document.addEventListener('visibilitychange', onVisibilityChange);
-  return () => {
-    canvas.removeEventListener('webglcontextrestored', flushNow);
-    canvas.removeEventListener('3da:prepare-capture', flushNow);
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-    adaptiveQuality.dispose();
-    scheduler.dispose();
-    delete canvas.renderStats;
-    world.dispose();
-    renderer.dispose();
-    storeRef.current = null;
-  };
+  }, [gpuRetryToken]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const gpuController = gpuControllerRef.current;
+    if (!canvas || !visible || !gpuController) return undefined;
+    return mountWorldCanvas({
+      canvas,
+      initialCamera: camera,
+      storeRef,
+      gpuController,
+      isVisibleRef,
+      requestRemount: () => {
+        setCanvasGeneration((gen) => gen + 1);
+      },
+    });
+    // Recreate the renderer when the world view becomes visible or Retry/fallback remounts it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, canvasGeneration]);
+
+  return { gpuSnapshot, canvasGeneration };
 }
 
 /**
@@ -357,14 +278,14 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
   const { visible, subscribeInteraction } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const storeRef = useRef<WorldRendererStore | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !visible) return undefined;
-    return mountWorldCanvas(canvas, props.camera, storeRef);
-    // Recreate the renderer when the world view becomes visible.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  const { gpuSnapshot, canvasGeneration } = useWorldCanvasLifecycle({
+    visible,
+    camera: props.camera,
+    gpuRetryToken: props.gpuRetryToken,
+    onGpuContextChange: props.onGpuContextChange,
+    canvasRef,
+    storeRef,
+  });
 
   useEffect(() => {
     if (!visible || !subscribeInteraction) return undefined;
@@ -385,7 +306,11 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
     if (wantPersp !== store.camera instanceof PerspectiveCamera) {
       store.camera = createMatchedThreeCamera(props.camera);
     }
-    const restingDpr = resolveWorldPixelRatio(readWindowDpr(), false);
+    const restingDpr = resolveWorldPixelRatio(
+      readWindowDpr(),
+      false,
+      store.qualityProfile.maxPixelRatio,
+    );
     const plan = store.world.update({ ...props, pixelRatio: restingDpr });
     if (!plan.redraw) return;
     if (plan.viewportChanged) {
@@ -394,7 +319,7 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
     }
     syncThreeCamera(store.camera, props.camera, props.viewport);
     scheduleWorldDraw(store);
-  }, [props]);
+  }, [props, canvasGeneration]);
 
   useDisplaySceneSubscription(
     props.visible,
@@ -409,9 +334,14 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
 
   return (
     <canvas
+      key={canvasGeneration}
       ref={canvasRef}
       className={`world-view${props.visible ? ' world-view--active' : ''}`}
       data-testid="world-view-canvas"
+      data-webgl-context={gpuSnapshot.status}
+      data-quality-mode={gpuSnapshot.qualityMode}
+      data-context-loss-count={gpuSnapshot.lossCount}
+      data-context-released-count={gpuSnapshot.releasedCount}
       {...dataAttrs}
       width={Math.max(1, Math.floor(props.viewport.width))}
       height={Math.max(1, Math.floor(props.viewport.height))}

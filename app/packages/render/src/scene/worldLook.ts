@@ -80,16 +80,24 @@ export const MAX_WORLD_PIXEL_RATIO = 2;
 /** Target pixel ratio while orbiting, dragging, or pulsing zoom under `adaptiveDpr`. */
 export const INTERACTIVE_WORLD_PIXEL_RATIO = 1.25;
 
-/** Resolves the target WebGL pixel ratio from `devicePixelRatio` and active interaction state. */
-export function resolveWorldPixelRatio(devicePixelRatio: number, interactive: boolean): number {
+/** Resolves the target WebGL pixel ratio from `devicePixelRatio`, interaction, and quality cap. */
+export function resolveWorldPixelRatio(
+  devicePixelRatio: number,
+  interactive: boolean,
+  maxPixelRatio = MAX_WORLD_PIXEL_RATIO,
+): number {
   const safeDpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
-  const resting = Math.min(safeDpr, MAX_WORLD_PIXEL_RATIO);
+  const resting = Math.min(safeDpr, maxPixelRatio);
   return interactive ? Math.min(resting, INTERACTIVE_WORLD_PIXEL_RATIO) : resting;
 }
 
-/** Antialias is set by the renderer constructor; cap the pixel ratio at 2. */
-export function configureWorldRenderer(renderer: WebGLRenderer, pixelRatio: number): void {
-  renderer.setPixelRatio(resolveWorldPixelRatio(pixelRatio, false));
+/** Antialias is set by the renderer constructor; cap the pixel ratio by quality profile. */
+export function configureWorldRenderer(
+  renderer: WebGLRenderer,
+  pixelRatio: number,
+  maxPixelRatio = MAX_WORLD_PIXEL_RATIO,
+): void {
+  renderer.setPixelRatio(resolveWorldPixelRatio(pixelRatio, false, maxPixelRatio));
   renderer.setClearColor(new Color(0x17191c), 1);
 }
 
@@ -193,6 +201,12 @@ function addContactBlob(scene: Object3D, bounds: Aabb): void {
   );
   mesh.renderOrder = 1;
   scene.add(mesh);
+}
+
+/** Marks cached procedural textures dirty so a restored or recreated WebGL context re-uploads them. */
+export function refreshWorldLookTextures(): void {
+  if (backgroundTexture) backgroundTexture.needsUpdate = true;
+  if (contactTexture) contactTexture.needsUpdate = true;
 }
 
 /** Key, fill, hemisphere, and a soft contact-shadow catcher. No flat ambient. */

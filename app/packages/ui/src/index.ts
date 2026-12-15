@@ -356,4 +356,10 @@ export {
   type TwoPointLineUi,
   type TwoPointOverlayProps,
 } from './overlays/MeasureCard';
-export { PanelErrorCard, type PanelErrorCardProps, type PanelErrorPlacement } from './errors';
+export {
+  GpuContextLostNotice,
+  PanelErrorCard,
+  type GpuContextLostNoticeProps,
+  type PanelErrorCardProps,
+  type PanelErrorPlacement,
+} from './errors';
