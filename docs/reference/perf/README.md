@@ -79,6 +79,24 @@ Run command: `npm run perf:frame` (`frameTime.perf.spec.ts`, `1280 × 720`, 90 m
 
 Coalescing `WorldViewCanvas` renders through `createFrameScheduler` (`invalidate()` / `flush()`) and batching `documentStore` camera notifications (`createCameraNotifyBatcher`) plus harness view-gesture notifications to at most once per animation frame limits WebGL draws to **`<= 1` draw per vsync** (`maxDrawsPerFrame <= 1` verified under a 30-event single-frame orbit burst in `e2e/journeys/frame-scheduler.spec.ts`) and cuts 100k-triangle orbit median frame time by **25.0%** (`66.66 ms -> 49.99 ms`).
 
+### 2.6 Adaptive quality (`adaptiveDpr` OFF vs ON, HiDPI `2×` SwiftShader)
+
+Run command: `PERF_DPR=2 npx playwright test --config playwright.perf.config.ts e2e/perf/frameTime.perf.spec.ts` (`1280 × 720` viewport at `deviceScaleFactor: 2`, 90 middle-drag orbit moves over a synthetic indexed sphere STL) comparing fixed `2×` (`?flag-adaptiveDpr=0`) vs `adaptiveDpr: true` (drops to `1.25×` while interacting, restores crisp `min(dpr, 2)` after `120 ms` settle or synchronously on `3da:prepare-capture`, and skips draws while `document.hidden`), alongside a fixed `1.25×` (`PERF_DPR=1.25`) control:
+
+| Triangles | Mode                        | Frames |          Median ms |              p95 ms | Max ms |      Long tasks (total ms) |
+| --------: | --------------------------- | -----: | -----------------: | ------------------: | -----: | -------------------------: |
+|    10,000 | `adaptiveDpr: false` (`2×`) |    181 |              33.34 |              116.66 | 133.33 |                 90 (9,008) |
+|    10,000 | `adaptiveDpr: true` (`2×`)  |     92 |              50.00 | **100.00 (-14.3%)** | 183.33 |  **42 (2,941 ms, -67.4%)** |
+|    10,000 | Control (`1.25×` fixed)     |    181 |              33.33 |               50.00 |  66.67 |                 58 (3,114) |
+|    99,856 | `adaptiveDpr: false` (`2×`) |    182 |             149.99 |              183.32 | 233.32 |                92 (15,613) |
+|    99,856 | `adaptiveDpr: true` (`2×`)  |    141 | **83.33 (-44.4%)** | **133.33 (-27.3%)** | 199.99 | **93 (10,651 ms, -31.8%)** |
+|    99,856 | Control (`1.25×` fixed)     |    182 |              83.32 |               99.99 | 149.99 |                 92 (8,618) |
+|   501,264 | `adaptiveDpr: false` (`2×`) |    165 |             249.99 |              283.32 | 449.98 |                92 (25,461) |
+|   501,264 | `adaptiveDpr: true` (`2×`)  |    153 |             266.65 |              299.98 | 449.99 |                93 (25,860) |
+|   501,264 | Control (`1.25×` fixed)     |     93 |             266.66 |              316.65 | 399.98 |         93 (25,026, -1.7%) |
+
+Lowering interactive DPR from `2.0` to `1.25` cuts shaded framebuffer pixels by **60.9%** (`3.69M -> 1.44M` px on `1280 × 720` `2×` desktop; `2.51M -> 0.98M` px on `752 × 835` `3× -> 2×` inner screen), reducing `10k` HiDPI long-task time by **67.4%** and `100k` HiDPI median/p95 by **44.4% / 27.3%**. At `501,264` triangles under CPU SwiftShader, geometry is sub-pixel vertex-transform bound (~98% of frame cost in both `adaptiveDpr` and the fixed `1.25×` control). Resting frames restore to full `min(dpr, 2)` and match `?flag-adaptiveDpr=0` pixel-for-pixel (`e2e/journeys/adaptive-dpr.spec.ts`), while standard `1×` orbit median stays identical (`16.67 / 49.99 / 166.66 ms`).
+
 ## 3. How to read these numbers & Phase 2 C36 solver-worker decision
 
 1. **Frame times (`frame-time.json`):** Headless Chromium uses SwiftShader (software WebGL), so the absolute frame times (`83.34 ms` p95 at 100k triangles) reflect software rasterization rather than a real GPU. Use them only to catch relative regressions across runs; use `/spike` on a desktop GPU (`<= 16.7 ms` p95 at 100k) and the phone inner screen (`<= 33.3 ms` p95 guess at 50k; `docs/reference/wasm-phase0/README.md`) to evaluate real frame rate.

@@ -64,7 +64,7 @@ async function loadPartSphere(page: Page, name: string): Promise<Locator> {
   return canvas;
 }
 
-test.describe('P1-B adaptive quality (adaptiveDpr)', () => {
+test.describe('P1-B adaptive quality (adaptiveDpr default ON)', () => {
   test.use({ actionTimeout: 15_000 });
 
   test('lowers pixel ratio to 1.25 while interacting and restores crisp full DPR at rest', async ({
@@ -81,7 +81,7 @@ test.describe('P1-B adaptive quality (adaptiveDpr)', () => {
     const targetPage = hiDpiDesktop ? await hiDpiDesktop.newPage() : page;
     try {
       const assertClean = attachErrorCollector(targetPage);
-      await gotoApp(targetPage, '/?3da-test=1&flag-adaptiveDpr=1');
+      await gotoApp(targetPage, '/?3da-test=1');
       const canvas = await loadPartSphere(targetPage, 'adaptive-dpr-drag.stl');
       await targetPage.waitForTimeout(200);
 
@@ -195,7 +195,7 @@ test.describe('P1-B adaptive quality (adaptiveDpr)', () => {
         });
       };
 
-      const pngOn = await captureAfterOrbit(pageOn, '/?3da-test=1&flag-adaptiveDpr=1');
+      const pngOn = await captureAfterOrbit(pageOn, '/?3da-test=1');
       const pngOff = await captureAfterOrbit(pageOff, '/?3da-test=1&flag-adaptiveDpr=0');
       expect(pngOn).toBe(pngOff);
 
@@ -212,7 +212,7 @@ test.describe('P1-B adaptive quality (adaptiveDpr)', () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop hidden-tab skip check.');
     const assertClean = attachErrorCollector(page);
-    await gotoApp(page, '/?3da-test=1&flag-adaptiveDpr=1');
+    await gotoApp(page, '/?3da-test=1');
     const canvas = await loadPartSphere(page, 'hidden-skip.stl');
     await page.waitForTimeout(200);
 

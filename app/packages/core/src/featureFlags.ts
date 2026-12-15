@@ -62,7 +62,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   solverWorker: true,
   frameScheduler: true,
   /** P1-B: lower DPR during orbit/drag/gizmo interaction, restore at rest, skip draws while hidden. */
-  adaptiveDpr: false,
+  adaptiveDpr: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();
