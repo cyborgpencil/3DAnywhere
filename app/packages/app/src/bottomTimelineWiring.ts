@@ -24,7 +24,7 @@ export type BottomTimelineWiringDeps = {
   readonly onAddSketch: () => void;
   readonly openSketchById: (sketchId: NodeId) => void;
   readonly onSelectModePart: () => void;
-  readonly openParamPanel: (definitionId?: string) => void;
+  readonly openParamPanel: (definitionId?: string, instanceId?: NodeId) => void;
   readonly onAnimateInstance?: ((inst: ParametricObjectInstance) => void) | undefined;
   readonly onOpenFeatureMenu?: BottomTimelineData['onOpenFeatureMenu'];
   readonly onOpenParametricMenu?: BottomTimelineData['onOpenParametricMenu'];
@@ -41,11 +41,16 @@ function findTargetSketch(
       return { id: node.id, name: node.name };
     }
   }
+  const ownedSketches = new Set<NodeId>();
+  for (const inst of doc.parametricObjects ?? []) {
+    for (const sid of inst.ownedSketchIds) ownedSketches.add(sid);
+  }
   const comp = doc.nodes[doc.activeComponentId];
   if (comp?.kind !== 'component') return null;
   for (let i = comp.childIds.length - 1; i >= 0; i -= 1) {
     const id = comp.childIds[i];
-    const node = id ? doc.nodes[id] : undefined;
+    if (!id || ownedSketches.has(id)) continue;
+    const node = doc.nodes[id];
     if (node?.kind === 'sketch') {
       return { id: node.id, name: node.name };
     }
@@ -173,7 +178,7 @@ function buildInstanceActions(
     shortLabel: 'Params',
     tooltip: `Edit ${inst.name} parameters`,
     onAction: () => {
-      deps.openParamPanel(inst.definitionId);
+      deps.openParamPanel(inst.definitionId, inst.id);
     },
   });
   return actions;
@@ -257,7 +262,7 @@ export function buildBottomTimelineProps(deps: BottomTimelineWiringDeps): Bottom
     onEditFeature: deps.timeline.onEdit,
     onEditParametricObject: (instanceId) => {
       const inst = instances.find((item) => item.id === instanceId);
-      deps.openParamPanel(inst?.definitionId);
+      deps.openParamPanel(inst?.definitionId, inst?.id);
     },
     onSetRollback: deps.timeline.onSetRollback ?? noopRollback,
     onOpenFeatureMenu: deps.onOpenFeatureMenu,
@@ -281,7 +286,7 @@ export function buildControllerBottomTimeline(args: {
   readonly onCreateSketchOnFace?: (() => boolean) | undefined;
   readonly openSketchById: (sketchId: NodeId) => void;
   readonly onSelectModePart: () => void;
-  readonly openParamPanel: (definitionId?: string) => void;
+  readonly openParamPanel: (definitionId?: string, instanceId?: NodeId) => void;
   readonly onAnimateInstance?: ((inst: ParametricObjectInstance) => void) | undefined;
   readonly onOpenFeatureMenu?: BottomTimelineData['onOpenFeatureMenu'];
   readonly onOpenParametricMenu?: BottomTimelineData['onOpenParametricMenu'];

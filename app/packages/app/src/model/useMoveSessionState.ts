@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { IDENTITY_SCALE, type MoveFeature, type Vec3, type Vec3Mm } from '@3da/core';
+import type { RebuildResult } from '@3da/kernel';
 import type {
   GizmoHandleId,
   GizmoMode,
@@ -27,6 +28,7 @@ export function useMoveTransientRefs() {
   const dragRef = useRef<DragOrigin | null>(null);
   const applyingRef = useRef(false);
   const pendingReselectRef = useRef<readonly string[] | null>(null);
+  const pendingReselectAfterResultRef = useRef<RebuildResult | null>(null);
   const targetFeatureIdsRef = useRef<readonly string[]>([]);
   return {
     deltaRef,
@@ -41,6 +43,7 @@ export function useMoveTransientRefs() {
     dragRef,
     applyingRef,
     pendingReselectRef,
+    pendingReselectAfterResultRef,
     targetFeatureIdsRef,
   };
 }

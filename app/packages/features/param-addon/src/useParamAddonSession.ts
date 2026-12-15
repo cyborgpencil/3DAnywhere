@@ -186,20 +186,24 @@ function useParamAddonGhostPreview<TMod extends ParamAddonModuleShape>(
 function useAddonPanelOpeners() {
   const [open, setOpen] = useState(false);
   const [initialDefId, setInitialDefId] = useState<string | null>(null);
+  const [initialInstanceId, setInitialInstanceId] = useState<NodeId | null>(null);
 
-  const openPanel = useCallback((definitionId?: string) => {
+  const openPanel = useCallback((definitionId?: string, instanceId?: NodeId) => {
     setInitialDefId(definitionId ?? null);
+    setInitialInstanceId(instanceId ?? null);
     setOpen(true);
   }, []);
 
   const closePanel = useCallback(() => {
     setOpen(false);
     setInitialDefId(null);
+    setInitialInstanceId(null);
   }, []);
 
   return {
     open,
     initialDefId,
+    initialInstanceId,
     openPanel,
     openBolt: useCallback(() => {
       openPanel(BOLT_MANIFEST.definitionId);

@@ -68,7 +68,7 @@ export type FeaturePopupControllerContext = {
   readonly solids: readonly WorldSolidMesh[];
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
-  readonly openParamPanel: (definitionId?: string) => void;
+  readonly openParamPanel: (definitionId?: string, instanceId?: NodeId) => void;
   readonly cancelTargets: FeatureCancelTargets;
   readonly onClearSelectedFeature?: (() => void) | undefined;
 };
@@ -267,7 +267,7 @@ function buildParametricPopupProps(args: {
     preferredSide: menu.preferredSide,
     coarse: menu.coarse,
     onEdit: () => {
-      ctx.openParamPanel(inst.definitionId);
+      ctx.openParamPanel(inst.definitionId, inst.id);
     },
     onRename: (nextName) => {
       ctx.runtime.store.dispatch(renameParametricObjectCommand(inst.id, nextName));

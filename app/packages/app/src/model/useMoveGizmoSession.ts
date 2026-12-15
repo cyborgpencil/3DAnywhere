@@ -315,6 +315,7 @@ function useSyncGizmoSetup(
     customOriginRef: st.customOriginRef,
     defaultPivotRef: st.defaultPivotRef,
     pendingReselectRef: st.pendingReselectRef,
+    pendingReselectAfterResultRef: st.pendingReselectAfterResultRef,
     editingFeatureId: st.editingFeature?.id ?? null,
     selectedPivot,
     setSelectedSolids: deps.setSelectedSolids,

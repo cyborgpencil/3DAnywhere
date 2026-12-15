@@ -8,6 +8,7 @@ import {
   type Vec3,
   type Vec3Mm,
 } from '@3da/core';
+import type { RebuildResult } from '@3da/kernel';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import {
   getLoadedMoveFeature,
@@ -139,6 +140,7 @@ type PersistentSyncArgs = {
   readonly customOriginRef: { current: CustomOriginPoint | null };
   readonly defaultPivotRef: { current: Vec3Mm | null };
   readonly pendingReselectRef: { current: readonly string[] | null };
+  readonly pendingReselectAfterResultRef: { current: RebuildResult | null };
   readonly editingFeatureId: string | null;
   readonly selectedPivot: Vec3Mm | null;
   readonly setSelectedSolids: (fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void;
@@ -151,11 +153,35 @@ type PersistentSyncArgs = {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
+function matchPendingReselectSolids(
+  doc: ProjectDocument,
+  solids: readonly WorldSolidMesh[],
+  pending: readonly string[],
+): ModelSelectionRef[] {
+  const direct = solids.filter((s) => s.featureId !== null && pending.includes(s.featureId));
+  if (direct.length > 0) {
+    return direct.map((s): ModelSelectionRef => ({ kind: 'body', handleId: s.handleId }));
+  }
+  const ownedIds = new Set<string>();
+  for (const inst of doc.parametricObjects ?? []) {
+    if (inst.ownedFeatureIds.some((id) => pending.includes(id))) {
+      for (const id of inst.ownedFeatureIds) ownedIds.add(id);
+    }
+  }
+  if (ownedIds.size === 0) return [];
+  return solids
+    .filter((s) => s.featureId !== null && ownedIds.has(s.featureId))
+    .map((s): ModelSelectionRef => ({ kind: 'body', handleId: s.handleId }));
+}
+
 function usePendingReselectEffect(args: PersistentSyncArgs): void {
   const {
     open,
+    runtime,
+    doc,
     solids,
     pendingReselectRef,
+    pendingReselectAfterResultRef,
     editingFeatureId,
     setSelectedSolids,
     setTargetHandleIds,
@@ -167,11 +193,16 @@ function usePendingReselectEffect(args: PersistentSyncArgs): void {
   useEffect(() => {
     const pending = pendingReselectRef.current;
     if (!pending || pending.length === 0) return;
-    const matched = solids
-      .filter((s) => s.featureId !== null && pending.includes(s.featureId))
-      .map((s): ModelSelectionRef => ({ kind: 'body', handleId: s.handleId }));
+    if (
+      pendingReselectAfterResultRef.current !== null &&
+      runtime.model.rebuild.getLastResult() === pendingReselectAfterResultRef.current
+    ) {
+      return;
+    }
+    const matched = matchPendingReselectSolids(doc, solids, pending);
     if (matched.length === 0) return;
     pendingReselectRef.current = null;
+    pendingReselectAfterResultRef.current = null;
     const nextHandles = matched.map((m) => m.handleId);
     setSelectedSolids(() => matched);
     if (open && editingFeatureId === null) {
@@ -183,9 +214,12 @@ function usePendingReselectEffect(args: PersistentSyncArgs): void {
       setPivotMm(center);
     }
   }, [
+    doc,
     editingFeatureId,
     open,
+    pendingReselectAfterResultRef,
     pendingReselectRef,
+    runtime,
     setCustomOriginSync,
     setDefaultPivotSync,
     setPivotMm,
@@ -232,6 +266,7 @@ function handleTargetSelectionSwitch(
       selectedSolids: prevSelected,
       targetHandleIds: prevHandles,
     });
+    args.pendingReselectAfterResultRef.current = args.runtime.model.rebuild.getLastResult();
     args.pendingReselectRef.current = nextFeatureIds.length > 0 ? nextFeatureIds : null;
     autoApplyPrevious({
       runtime: args.runtime,

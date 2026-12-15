@@ -63,6 +63,7 @@ describe('ParamAddonPanel', () => {
           componentId="comp-1"
           instances={overrides.instances ?? []}
           initialDefinitionId={overrides.initialDefinitionId}
+          initialInstanceId={overrides.initialInstanceId}
           displayUnit={overrides.displayUnit}
           onChangeDisplayUnit={overrides.onChangeDisplayUnit}
           animatingInstanceId={overrides.animatingInstanceId}

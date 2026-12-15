@@ -53,6 +53,7 @@ export function useParamAddonSession(deps: {
         componentId={doc.activeComponentId}
         instances={doc.parametricObjects ?? []}
         initialDefinitionId={core.initialDefId}
+        initialInstanceId={core.initialInstanceId}
         displayUnit={doc.units.displayUnit}
         viewport={viewport}
         projectWorldToScreen={projectWorldToScreen}

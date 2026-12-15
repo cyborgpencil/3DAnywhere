@@ -50,14 +50,29 @@ export function buildMovePreviewFeatureList(
 export function computeMoveEditBasePivot(
   solids: readonly WorldSolidMesh[],
   feature: MoveFeature,
+  doc?: ProjectDocument,
 ): { readonly handles: string[]; readonly basePivotMm: Vec3Mm } {
-  const handles = solids
+  const direct = solids
     .filter(
       (s) =>
         s.featureId !== null &&
         feature.targetIds.includes(s.handleId === s.featureId ? s.handleId : s.featureId),
     )
     .map((s) => s.handleId);
+  const handles =
+    direct.length > 0 || !doc
+      ? direct
+      : (() => {
+          const owned = new Set<string>();
+          for (const inst of doc.parametricObjects ?? []) {
+            if (inst.ownedFeatureIds.some((id) => feature.targetIds.includes(id))) {
+              for (const id of inst.ownedFeatureIds) owned.add(id);
+            }
+          }
+          return solids
+            .filter((s) => s.featureId !== null && owned.has(s.featureId))
+            .map((s) => s.handleId);
+        })();
   const afterPivot = computeSolidsAabbCenter(solids, handles) ?? { x: 0, y: 0, z: 0 };
   const basePivotMm = feature.pivotMm
     ? inverseTransformPointTransform(
@@ -112,13 +127,16 @@ export function moveValuesDiffer(
 function clearEditPreview(
   runtime: AppRuntime,
   activeRef: { current: boolean },
-  clearStore: boolean,
+  ownedStoreRef: { current: boolean },
 ): void {
   if (activeRef.current) {
     activeRef.current = false;
     runtime.model.rebuild.clearPreview();
   }
-  if (clearStore) runtime.model.externalToolPreview.set(null);
+  if (ownedStoreRef.current) {
+    ownedStoreRef.current = false;
+    runtime.model.externalToolPreview.set(null);
+  }
 }
 
 type MoveEditPreviewArgs = {
@@ -151,6 +169,7 @@ export function useMoveEditPreview(args: MoveEditPreviewArgs): void {
     priorMeshes,
   } = args;
   const activeRef = useRef(false);
+  const ownedStoreRef = useRef(false);
   const changed =
     open &&
     editingFeatureId !== null &&
@@ -168,12 +187,13 @@ export function useMoveEditPreview(args: MoveEditPreviewArgs): void {
   useEffect(() => {
     const store = runtime.model.externalToolPreview;
     if (!open || editingFeatureId === null || !changed) {
-      clearEditPreview(runtime, activeRef, true);
+      clearEditPreview(runtime, activeRef, ownedStoreRef);
       return;
     }
     const comp = getComponentNode(doc, doc.activeComponentId);
     const features = comp?.features ?? [];
     activeRef.current = true;
+    ownedStoreRef.current = true;
     store.set({ editingFeatureId, tone: 'add', meshes: priorMeshes });
     void runtime.model.rebuild
       .preview(
@@ -203,7 +223,7 @@ export function useMoveEditPreview(args: MoveEditPreviewArgs): void {
 
   useEffect(
     () => () => {
-      clearEditPreview(runtime, activeRef, true);
+      clearEditPreview(runtime, activeRef, ownedStoreRef);
     },
     [runtime],
   );

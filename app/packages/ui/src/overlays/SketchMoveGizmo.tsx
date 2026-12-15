@@ -47,6 +47,14 @@ function GizmoAxisArrow(props: {
         y1={props.start.y}
         x2={props.end.x}
         y2={props.end.y}
+        stroke="transparent"
+        strokeWidth={14}
+      />
+      <line
+        x1={props.start.x}
+        y1={props.start.y}
+        x2={props.end.x}
+        y2={props.end.y}
         stroke={props.color}
         strokeWidth={3}
       />
@@ -222,7 +230,7 @@ export function SketchMoveGizmo(props: SketchMoveGizmoProps): ReactElement | nul
       data-testid="move-gizmo-layer"
       data-gizmo-mode="sketch-2d"
       data-gizmo-dragging={dragAxis ?? ''}
-      style={{ pointerEvents: 'none' }}
+      style={{ pointerEvents: 'none', zIndex: 10 }}
     >
       <SketchGizmoSvg
         viewport={props.viewport}

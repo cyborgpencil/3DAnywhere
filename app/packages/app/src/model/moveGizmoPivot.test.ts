@@ -178,4 +178,87 @@ describe('moveGizmoPivot (B4)', () => {
     expect(basePivotMm.y).toBeCloseTo(5, 5);
     expect(basePivotMm.z).toBeCloseTo(15, 5);
   });
+
+  it('centers whole-sketch Move on non-reference sketch bounds and resolves parametric Outliner/edit targets', () => {
+    const store = createDocumentStore(createDocument({ name: 'Whole sketch pivot' }));
+    store.dispatch(createSketchCommand({ id: 'sk-off' }));
+    store.dispatch(
+      addSketchEntityCommand('sk-off', {
+        id: 'cp',
+        kind: 'point',
+        xMm: 60,
+        yMm: 40,
+        construction: false,
+      }),
+    );
+    store.dispatch(
+      addSketchEntityCommand('sk-off', {
+        id: 'c1',
+        kind: 'circle',
+        centerPointId: 'cp',
+        diameterMm: 20,
+        construction: false,
+      }),
+    );
+    store.dispatch(
+      addSketchEntityCommand('sk-off', {
+        id: 'ref-p',
+        kind: 'point',
+        xMm: -200,
+        yMm: -200,
+        construction: true,
+        reference: true,
+      }),
+    );
+    expect(computeSketchMovePivot(store.getDocument(), null)?.planePivotMm).toEqual({
+      x: 60,
+      y: 40,
+    });
+
+    const baseDoc = createDocument({ name: 'Param move target' });
+    const paramDoc = {
+      ...baseDoc,
+      parametricObjects: [
+        {
+          id: 'inst-hook',
+          definitionId: 'hook-gen',
+          name: 'Parametric Hook',
+          componentId: baseDoc.activeComponentId,
+          values: {},
+          ownedPlaneIds: [],
+          ownedSketchIds: ['sk-cap'],
+          ownedFeatureIds: ['feat-sweep', 'feat-cap'],
+          updatedAt: 1,
+        },
+      ],
+    };
+    const hookSolid: WorldSolidMesh = {
+      handleId: 'h-hook',
+      featureId: 'feat-cap',
+      mesh: {
+        positionsMm: new Float32Array([10, 0, 0, 50, 20, 6]),
+        normals: new Float32Array([0, 0, 1, 0, 0, 1]),
+        indices: new Uint32Array([0, 1, 0]),
+        triangleCount: 1,
+      },
+    };
+    expect(resolveMoveSolidRefs(paramDoc, [hookSolid], [], 'param:inst-hook', null)).toEqual([
+      { kind: 'body', handleId: 'h-hook' },
+    ]);
+    const editRes = computeMoveEditBasePivot(
+      [hookSolid],
+      {
+        id: 'mv-hook',
+        kind: 'move',
+        name: 'Move 1',
+        suppressed: false,
+        targetKind: 'solid',
+        targetIds: ['feat-sweep'],
+        deltaMm: { x: 10, y: 0, z: 0 },
+      },
+      paramDoc,
+    );
+    expect(editRes.handles).toEqual(['h-hook']);
+    expect(editRes.basePivotMm).toEqual({ x: 20, y: 10, z: 3 });
+  });
 });

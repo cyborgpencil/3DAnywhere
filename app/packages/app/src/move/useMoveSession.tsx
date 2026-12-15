@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import {
   type CameraState,
   type MoveFeature,
@@ -222,6 +222,10 @@ function useSketchMoveDerived(
         : NO_IDS,
     [deps.outlinerNodeId, deps.selectedSolids, deps.solids, deps.timelineFeatureId, doc, inSketch],
   );
+  const camera = useSyncExternalStore(
+    deps.runtime.store.subscribeCamera,
+    deps.runtime.store.getCamera,
+  );
   const sketchGizmo = useMemo<SketchMoveGizmoState | null>(() => {
     if (!open || !inSketch) return null;
     const pivot = computeSketchMovePivot(doc, entityIds);
@@ -230,7 +234,7 @@ function useSketchMoveDerived(
       open: true,
       planePivotMm: pivot.planePivotMm,
       planeFrame: getActivePlaneFrame(doc),
-      camera: deps.runtime.store.getCamera(),
+      camera,
       renderState: {
         pivotMm: pivot.worldPivotMm,
         deltaMm: { x: draft.x, y: draft.y, z: draft.z },
@@ -242,7 +246,7 @@ function useSketchMoveDerived(
         snapStepMm: null,
       },
     };
-  }, [deps.runtime.store, doc, draft, entityIds, inSketch, open, planeUnlocked]);
+  }, [camera, doc, draft, entityIds, inSketch, open, planeUnlocked]);
   return { partSolidHandles, sketchGizmo };
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import {
   isFeatureEnabled,
   type ApplyParametricObjectInput,
@@ -34,12 +34,14 @@ import {
 import { SHEET_PRESETS } from './enclosure/enclosureData';
 import type { SheetPresetId } from './enclosure/enclosureTypes';
 import { isAnimatableBoxDefinition } from './ruggedBoxMotionRig';
+import { useParamAddonTargetState, type PanelTab } from './paramAddonTarget';
 import './paramAddon.css';
 
 export type ParamAddonPanelProps = {
   readonly componentId: NodeId;
   readonly instances: readonly ParametricObjectInstance[];
   readonly initialDefinitionId?: string | null | undefined;
+  readonly initialInstanceId?: NodeId | null | undefined;
   readonly displayUnit?: DisplayUnit | undefined;
   readonly viewport?: { readonly width: number; readonly height: number } | undefined;
   readonly projectWorldToScreen?: WorldToScreenProjector | undefined;
@@ -56,8 +58,6 @@ export type ParamAddonPanelProps = {
   readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
   readonly onClose: () => void;
 };
-
-type PanelTab = 'library' | 'configure' | 'project';
 
 function ParamAddonTabsBar(props: {
   readonly tab: PanelTab;
@@ -104,7 +104,9 @@ function filterVisibleLibraryDefinitions(
 
 function useParamAddonState(
   componentId: NodeId,
+  instances: readonly ParametricObjectInstance[],
   initialDefinitionId?: string | null,
+  initialInstanceId?: NodeId | null,
   displayUnit: DisplayUnit = 'mm',
 ) {
   const [savedDefs, setSavedDefs] = useState<readonly ParametricObjectDefinition[]>(() =>
@@ -114,29 +116,25 @@ function useParamAddonState(
     () => [...BUILTIN_PARAMETRIC_DEFINITIONS, ...savedDefs],
     [savedDefs],
   );
-  const startDef = initialDefinitionId
-    ? findParametricDefinitionById(allDefinitions, initialDefinitionId)
-    : undefined;
-  const [tab, setTab] = useState<PanelTab>(startDef ? 'configure' : 'library');
-  const [selectedDefId, setSelectedDefId] = useState<string>(startDef?.id ?? BOLT_DEFINITION.id);
-  const [editingInstanceId, setEditingInstanceId] = useState<NodeId | null>(null);
+  const targetState = useParamAddonTargetState({
+    allDefinitions,
+    instances,
+    initialDefinitionId,
+    initialInstanceId,
+  });
+  const {
+    tab,
+    setTab,
+    selectedDefId,
+    setSelectedDefId,
+    editingInstanceId,
+    setEditingInstanceId,
+    values,
+    setValues,
+  } = targetState;
   const [importError, setImportError] = useState<string | null>(null);
-
   const selectedDef =
     findParametricDefinitionById(allDefinitions, selectedDefId) ?? BOLT_DEFINITION;
-  const [values, setValues] = useState<Record<string, number | string | boolean>>(() =>
-    resolveDefinitionValues(startDef ?? selectedDef),
-  );
-
-  useEffect(() => {
-    if (!initialDefinitionId) return;
-    const target = findParametricDefinitionById(allDefinitions, initialDefinitionId);
-    if (!target) return;
-    setSelectedDefId(target.id);
-    setValues(resolveDefinitionValues(target));
-    setEditingInstanceId(null);
-    setTab('configure');
-  }, [allDefinitions, initialDefinitionId]);
 
   const openConfigure = (defId: string, overrideValues?: ParametricValues, instanceId?: NodeId) => {
     const target = findParametricDefinitionById(allDefinitions, defId) ?? BOLT_DEFINITION;
@@ -419,7 +417,13 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(panelRef);
   const displayUnit = props.displayUnit ?? 'mm';
-  const s = useParamAddonState(props.componentId, props.initialDefinitionId, displayUnit);
+  const s = useParamAddonState(
+    props.componentId,
+    props.instances,
+    props.initialDefinitionId,
+    props.initialInstanceId,
+    displayUnit,
+  );
   useDebouncedParamPreview(
     s.tab,
     s.selectedDef,

@@ -10,6 +10,7 @@ import {
   type Vec3,
   type Vec3Mm,
 } from '@3da/core';
+import type { RebuildResult } from '@3da/kernel';
 import type {
   GizmoAxis,
   GizmoMode,
@@ -70,6 +71,8 @@ export type GizmoLifecycleDeps = {
   readonly doc: ProjectDocument;
   readonly solids: readonly WorldSolidMesh[];
   readonly selectedSolids: readonly ModelSelectionRef[];
+  readonly setSelectedSolids?:
+    ((fn: (current: ModelSelectionRef[]) => ModelSelectionRef[]) => void) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly setAppMode?: ((mode: 'model') => void) | undefined;
   readonly onBeforeOpen: () => void;
@@ -88,6 +91,7 @@ export type GizmoLifecycleState = {
   readonly applyingRef: { current: boolean };
   readonly editingFeatureRef: { current: MoveFeature | null };
   readonly pendingReselectRef: { current: readonly string[] | null };
+  readonly pendingReselectAfterResultRef: { current: RebuildResult | null };
   readonly setOpen: (v: boolean) => void;
   readonly setMode: (m: GizmoMode) => void;
   readonly setEditingFeature: (f: MoveFeature | null) => void;
@@ -129,6 +133,9 @@ export function executeOpenMove(
   if (deps.doc.activeSketchId !== null || resolvedPivot === null || handles.length === 0) {
     deps.showToast('Select a solid to move', 'warn');
     return;
+  }
+  if (overrideHandles && overrideHandles.length > 0) {
+    deps.setSelectedSolids?.(() => handles.map((handleId) => ({ kind: 'body', handleId })));
   }
   deps.onBeforeOpen();
   void loadWorldView().catch(() => undefined);
@@ -172,7 +179,7 @@ export function executeOpenEditMove(
   deps.onBeforeOpen();
   void loadWorldView().catch(() => undefined);
   void loadMoveFeature().catch(() => undefined);
-  const { handles, basePivotMm } = computeMoveEditBasePivot(deps.solids, feature);
+  const { handles, basePivotMm } = computeMoveEditBasePivot(deps.solids, feature, deps.doc);
   const prior = handles
     .map((id) => deps.solids.find((s) => s.handleId === id))
     .filter((s): s is WorldSolidMesh => s !== undefined);
@@ -236,7 +243,10 @@ function commitGizmoMove(
       deps.showToast(res.message, 'warn');
       return;
     }
-    if (editing.targetIds.length > 0) st.pendingReselectRef.current = editing.targetIds;
+    if (editing.targetIds.length > 0) {
+      st.pendingReselectAfterResultRef.current = deps.runtime.model.rebuild.getLastResult();
+      st.pendingReselectRef.current = editing.targetIds;
+    }
     st.closeSession();
     deps.showToast('Transform applied');
     return;
@@ -258,7 +268,10 @@ function commitGizmoMove(
     deps.showToast(res.message, 'warn');
     return;
   }
-  if (featureIds.length > 0) st.pendingReselectRef.current = featureIds;
+  if (featureIds.length > 0) {
+    st.pendingReselectAfterResultRef.current = deps.runtime.model.rebuild.getLastResult();
+    st.pendingReselectRef.current = featureIds;
+  }
   st.closeSession();
   deps.showToast('Transform applied');
 }

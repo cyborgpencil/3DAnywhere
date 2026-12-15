@@ -1,5 +1,12 @@
-import { getSketchNode, type ProjectDocument, type Vec2Mm, type Vec3Mm } from '@3da/core';
+import {
+  getSketchNode,
+  type ProjectDocument,
+  type SketchEntity,
+  type Vec2Mm,
+  type Vec3Mm,
+} from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
+import { findSolidsForOutlinerRow } from '../outliner/outlinerSelectionSync';
 import { getActivePlaneFrame } from '../sketchProjection';
 
 /** Synchronous AABB center over selected solid meshes (usable before async worldView chunk loads). */
@@ -99,14 +106,14 @@ export function resolveMoveSolidRefs(
     return fromSelected.map((handleId) => ({ kind: 'body', handleId }));
   }
   if (outlinerNodeId) {
+    const rowSolids = findSolidsForOutlinerRow(doc, solids, outlinerNodeId);
+    if (rowSolids.length > 0) {
+      return rowSolids.map((s) => ({ kind: 'body', handleId: s.handleId }));
+    }
     const node = doc.nodes[outlinerNodeId];
-    if (node?.kind === 'body') {
-      const byBody = solids.filter((s) => s.bodyId === outlinerNodeId);
-      if (byBody.length > 0) return byBody.map((s) => ({ kind: 'body', handleId: s.handleId }));
-      if (node.sourceFeatureId) {
-        const bySrc = solids.filter((s) => s.featureId === node.sourceFeatureId);
-        if (bySrc.length > 0) return bySrc.map((s) => ({ kind: 'body', handleId: s.handleId }));
-      }
+    if (node?.kind === 'body' && node.sourceFeatureId) {
+      const bySrc = solids.filter((s) => s.featureId === node.sourceFeatureId);
+      if (bySrc.length > 0) return bySrc.map((s) => ({ kind: 'body', handleId: s.handleId }));
     }
   }
   if (timelineFeatureId) {
@@ -116,7 +123,46 @@ export function resolveMoveSolidRefs(
   return [];
 }
 
-/** Computes plane + world pivot for the active sketch's selected entities (or sketch origin). */
+function accumulateSketchEntityBounds(
+  entities: Readonly<Record<string, SketchEntity>>,
+  ent: SketchEntity,
+  expand: (x: number, y: number) => void,
+): void {
+  const expandPointId = (ptId: string): void => {
+    const pt = entities[ptId];
+    if (pt?.kind === 'point') expand(pt.xMm, pt.yMm);
+  };
+  if (ent.kind === 'point') {
+    expand(ent.xMm, ent.yMm);
+  } else if (ent.kind === 'line') {
+    expandPointId(ent.startPointId);
+    expandPointId(ent.endPointId);
+  } else if (ent.kind === 'circle') {
+    const center = entities[ent.centerPointId];
+    if (center?.kind === 'point') {
+      const r = Number.isFinite(ent.diameterMm) && ent.diameterMm > 0 ? ent.diameterMm / 2 : 0;
+      expand(center.xMm - r, center.yMm - r);
+      expand(center.xMm + r, center.yMm + r);
+    }
+  } else if (ent.kind === 'ellipse') {
+    const center = entities[ent.centerPointId];
+    if (center?.kind === 'point') {
+      const rad = (ent.angleDeg * Math.PI) / 180;
+      const ex = Math.hypot(ent.majorRadiusMm * Math.cos(rad), ent.minorRadiusMm * Math.sin(rad));
+      const ey = Math.hypot(ent.majorRadiusMm * Math.sin(rad), ent.minorRadiusMm * Math.cos(rad));
+      expand(center.xMm - ex, center.yMm - ey);
+      expand(center.xMm + ex, center.yMm + ey);
+    }
+  } else if (ent.kind === 'arc') {
+    expandPointId(ent.startPointId);
+    expandPointId(ent.midPointId);
+    expandPointId(ent.endPointId);
+  } else {
+    for (const cid of ent.controlPointIds) expandPointId(cid);
+  }
+}
+
+/** Computes plane + world pivot for the active sketch's selected entities or whole-sketch AABB center. */
 export function computeSketchMovePivot(
   doc: ProjectDocument,
   entityIds: readonly string[] | null,
@@ -124,35 +170,29 @@ export function computeSketchMovePivot(
   if (doc.activeSketchId === null) return null;
   const sketch = getSketchNode(doc, doc.activeSketchId);
   if (!sketch) return null;
-  const ptIds = new Set<string>();
-  for (const id of entityIds ?? []) {
-    const ent = sketch.entities[id];
-    if (!ent) continue;
-    if (ent.kind === 'point') ptIds.add(ent.id);
-    else if (ent.kind === 'line') {
-      ptIds.add(ent.startPointId);
-      ptIds.add(ent.endPointId);
-    } else if (ent.kind === 'circle' || ent.kind === 'ellipse') {
-      ptIds.add(ent.centerPointId);
-    } else if (ent.kind === 'arc') {
-      ptIds.add(ent.startPointId);
-      ptIds.add(ent.endPointId);
-    } else {
-      for (const cid of ent.controlPointIds) ptIds.add(cid);
-    }
-  }
-  let sumX = 0;
-  let sumY = 0;
+  const targets: SketchEntity[] =
+    entityIds && entityIds.length > 0
+      ? entityIds
+          .map((id) => sketch.entities[id])
+          .filter((ent): ent is SketchEntity => ent !== undefined)
+      : Object.values(sketch.entities).filter((ent) => ent.reference !== true);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
   let count = 0;
-  for (const ptId of ptIds) {
-    const pt = sketch.entities[ptId];
-    if (pt?.kind === 'point') {
-      sumX += pt.xMm;
-      sumY += pt.yMm;
-      count += 1;
-    }
+  const expand = (x: number, y: number): void => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    count += 1;
+  };
+  for (const ent of targets) {
+    accumulateSketchEntityBounds(sketch.entities, ent, expand);
   }
-  const planePivotMm = count > 0 ? { x: sumX / count, y: sumY / count } : { x: 0, y: 0 };
+  const planePivotMm = count > 0 ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 } : { x: 0, y: 0 };
   const frame = getActivePlaneFrame(doc);
   const worldPivotMm: Vec3Mm = {
     x: frame.origin.x + frame.xAxis.x * planePivotMm.x + frame.yAxis.x * planePivotMm.y,
