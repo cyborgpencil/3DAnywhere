@@ -38,6 +38,7 @@ export const LazyExtrudeDepthHandle = makeLazyPanel('ExtrudeDepthHandle');
 export const LazyExtrudePanel = makeLazyPanel('ExtrudePanel');
 export const LazyFeaturesPanel = makeLazyPanel('FeaturesPanel');
 export const LazyFilesMenu = makeLazyPanel('FilesMenu');
+export const LazyImport3dDialog = makeLazyPanel('Import3dDialog');
 export const LazyLeaveAppDialog = makeLazyPanel('LeaveAppDialog');
 export const LazyLeaveToolDialog = makeLazyPanel('LeaveToolDialog');
 export const LazyModelSelectLayer = makeLazyPanel('ModelSelectLayer');

@@ -7,6 +7,8 @@ import type {
   ExportStepResult,
   ExtrudeRequest,
   ExtrudeResult,
+  ImportIgesRequest,
+  ImportIgesResult,
   ImportStepRequest,
   ImportStepResult,
   KernelRequestId,
@@ -125,6 +127,10 @@ export function createOcctAppKernel(options: OcctAppKernelOptions = {}): OcctApp
       request: ImportStepRequest,
       callOptions?: KernelCallOptions,
     ): Promise<ImportStepResult> => bridge.send('importStep', request, callOptions),
+    importIges: (
+      request: ImportIgesRequest,
+      callOptions?: KernelCallOptions,
+    ): Promise<ImportIgesResult> => bridge.send('importIges', request, callOptions),
     exportStep: (
       request: ExportStepRequest,
       callOptions?: KernelCallOptions,

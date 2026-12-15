@@ -70,7 +70,7 @@ function parseAsciiStl(text: string, scale: number): ImportedMesh {
   const vertices: number[] = [];
   const indices: number[] = [];
   const vertexPattern =
-    /vertex\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d)?)/gi;
+    /vertex\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/gi;
   let match = vertexPattern.exec(text);
   while (match) {
     const x = Number(match[1]);

@@ -65,6 +65,14 @@ function FilesPrimaryActions(props: FilesMenuProps): ReactElement {
       ) : null}
       <MenuActionItem testId="files-new-project" label="New project" onClick={props.onNewProject} />
       <MenuActionItem testId="files-open" label="Open / Import…" onClick={props.onOpenImport} />
+      {props.onOpenImport3d ? (
+        <MenuActionItem
+          testId="files-import-3d"
+          label="Import 3D…"
+          tooltip="Import STL, STEP, IGES, 3MF, OBJ, PLY, or glTF/GLB with units selection"
+          onClick={closeThen(props.onClose, props.onOpenImport3d)}
+        />
+      ) : null}
       <MenuActionItem
         testId="files-save"
         label="Save"

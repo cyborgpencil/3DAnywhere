@@ -113,7 +113,10 @@ export {
   type OrientationId,
 } from './print/layFlatLayout';
 
-export { parseThreeMf, writeThreeMf } from './threemf/threeMfCodec';
+export { parseThreeMf, writeThreeMf, detectThreeMfUnit } from './threemf/threeMfCodec';
+export { parseObjMesh } from './mesh/objCodec';
+export { parsePlyMesh } from './mesh/plyCodec';
+export { parseGltfMesh } from './mesh/gltfCodec';
 
 export {
   DEFAULT_APP_VERSION,
@@ -217,7 +220,16 @@ export {
   type ShareExportResult,
   type ShareOrDownloadResult,
 } from './project/share';
-export { detectImportKind, fileNameWithExtension, type ImportFileKind } from './project/detectKind';
+export {
+  detectImportKind,
+  fileNameWithExtension,
+  inspectImport3dHeader,
+  IMPORT_UNIT_TO_MM,
+  type Import3dInspection,
+  type Import3dKind,
+  type ImportFileKind,
+  type ImportUnit,
+} from './project/detectKind';
 export {
   imageAttachmentPath,
   imageExtensionForMime,

@@ -22,6 +22,8 @@ import type {
   ExtrudeRequest,
   ExtrudeResult,
   FeatureRebuildReport,
+  ImportIgesRequest,
+  ImportIgesResult,
   ImportStepRequest,
   ImportStepResult,
   KernelHandleId,
@@ -334,6 +336,20 @@ function performImportStep(state: FakeKernelState, request: ImportStepRequest): 
   return { shapes: imported };
 }
 
+function performImportIges(state: FakeKernelState, request: ImportIgesRequest): ImportIgesResult {
+  if (request.bytes.byteLength === 0) {
+    throw new KernelError('invalid-input', 'The IGES file is empty.');
+  }
+  const decoded = decodeFakeStep(request.bytes);
+  const imported: KernelShapeSummary[] = decoded.map((item) => {
+    const handleId = allocHandleId(state);
+    const summary: KernelShapeSummary = { ...item, handleId };
+    state.shapes.set(handleId, summary);
+    return summary;
+  });
+  return { shapes: imported };
+}
+
 function performExportStep(state: FakeKernelState, request: ExportStepRequest): ExportStepResult {
   if (request.handleIds.length === 0) {
     throw new KernelError('invalid-input', 'At least one handle is required to export STEP.');
@@ -412,6 +428,8 @@ export function createFakeKernel(options?: FakeKernelOptions): Kernel {
       ),
     importStep: (req, opts) =>
       runKernelOp(state, 'job', 'importStep', opts, () => performImportStep(state, req)),
+    importIges: (req, opts) =>
+      runKernelOp(state, 'job', 'importIges', opts, () => performImportIges(state, req)),
     exportStep: (req, opts) =>
       runKernelOp(state, 'job', 'exportStep', opts, () => performExportStep(state, req)),
     exportMesh: (req, opts) =>

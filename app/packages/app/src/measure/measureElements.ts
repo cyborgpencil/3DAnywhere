@@ -45,8 +45,9 @@ export type FaceMeasureReadout = {
   readonly labelText: string;
 };
 
-/** True when `solid` carries B-rep edge/face groups from the kernel (not an imported STL/3MF mesh). */
+/** True when `solid` carries B-rep edge/face groups from the kernel (not a polygon/imported mesh). */
 export function hasKernelElements(solid: WorldSolidMesh): boolean {
+  if (solid.handleId.startsWith('mesh:')) return false;
   return (solid.mesh.edgeGroups?.length ?? 0) > 0 || (solid.mesh.faceGroups?.length ?? 0) > 0;
 }
 

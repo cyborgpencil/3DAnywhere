@@ -129,11 +129,25 @@ export async function runImportStep(
   session: SolidSession,
   request: ImportStepRequest,
 ): Promise<ImportStepResult> {
+  if (request.bytes.byteLength === 0) {
+    throw new KernelError('invalid-input', 'The STEP file is empty.');
+  }
   const copy = new Uint8Array(request.bytes);
   const blob = new Blob([copy]);
-  const imported = await importSTEP(blob);
-  const shapes = Array.isArray(imported) ? imported : [imported];
-  const summaries = shapes.map((shape) => summarizeShape(session, shape as Shape3D, null));
+  let imported: Shape3D | Shape3D[];
+  try {
+    imported = (await importSTEP(blob)) as Shape3D | Shape3D[];
+  } catch {
+    throw new KernelError('invalid-input', 'Could not read STEP geometry.');
+  }
+  const rawShapes = Array.isArray(imported) ? imported : [imported];
+  const scaleFactor = request.unitScale;
+  const shapes = rawShapes.map((shape) =>
+    scaleFactor !== undefined && scaleFactor > 0 && Math.abs(scaleFactor - 1) > 1e-6
+      ? shape.scale(scaleFactor, [0, 0, 0])
+      : shape,
+  );
+  const summaries = shapes.map((shape) => summarizeShape(session, shape, null));
   return { shapes: summaries };
 }
 

@@ -24,6 +24,7 @@ export type KernelOpKind =
   | 'tessellate'
   | 'tessellateBatch'
   | 'importStep'
+  | 'importIges'
   | 'exportStep'
   | 'exportMesh'
   | 'measureElement';
@@ -325,9 +326,20 @@ export type TessellateBatchResult = {
 export type ImportStepRequest = {
   readonly bytes: Uint8Array;
   readonly fileName?: string | undefined;
+  readonly unitScale?: number | undefined;
 };
 
 export type ImportStepResult = {
+  readonly shapes: readonly KernelShapeSummary[];
+};
+
+export type ImportIgesRequest = {
+  readonly bytes: Uint8Array;
+  readonly fileName?: string | undefined;
+  readonly unitScale?: number | undefined;
+};
+
+export type ImportIgesResult = {
   readonly shapes: readonly KernelShapeSummary[];
 };
 
@@ -417,6 +429,13 @@ export type KernelWorkerRequestMessage =
       readonly kind: 'request';
       readonly requestId: KernelRequestId;
       readonly lane: KernelRequestLane;
+      readonly op: 'importIges';
+      readonly payload: ImportIgesRequest;
+    }
+  | {
+      readonly kind: 'request';
+      readonly requestId: KernelRequestId;
+      readonly lane: KernelRequestLane;
       readonly op: 'exportStep';
       readonly payload: ExportStepRequest;
     }
@@ -480,6 +499,13 @@ export type KernelWorkerResponseMessage =
       readonly requestId: KernelRequestId;
       readonly op: 'importStep';
       readonly payload: ImportStepResult;
+      readonly wasmHeapBytes?: number | undefined;
+    }
+  | {
+      readonly kind: 'result';
+      readonly requestId: KernelRequestId;
+      readonly op: 'importIges';
+      readonly payload: ImportIgesResult;
       readonly wasmHeapBytes?: number | undefined;
     }
   | {

@@ -2,7 +2,7 @@ import type { NodeId } from '@3da/core';
 import type { ImportedMesh } from '@3da/io';
 import type { WorldSolidMesh } from '@3da/render';
 
-export type ImportFormat = 'stl' | '3mf' | 'step';
+export type ImportFormat = 'stl' | '3mf' | 'step' | 'iges';
 
 export type ImportedBodyRecord = {
   readonly bodyId: NodeId;
@@ -11,6 +11,7 @@ export type ImportedBodyRecord = {
   readonly mesh: ImportedMesh;
   readonly sourceBytes: Uint8Array;
   readonly kernelHandleId?: string | undefined;
+  readonly kernelMesh?: WorldSolidMesh['mesh'] | undefined;
 };
 
 const listeners = new Set<() => void>();
@@ -47,8 +48,15 @@ export function subscribeImportedBodies(listener: () => void): () => void {
   };
 }
 
-/** Builds a world-solid mesh from an imported body, with flat normals. */
+/** Builds a world-solid mesh from an imported body, preserving OCCT normals/edges when present. */
 export function importedBodyToSolid(record: ImportedBodyRecord): WorldSolidMesh {
+  if (record.kernelMesh) {
+    return {
+      handleId: record.kernelHandleId ?? record.bodyId,
+      featureId: null,
+      mesh: record.kernelMesh,
+    };
+  }
   const { mesh } = record;
   const normals = new Float32Array(mesh.positionsMm.length);
   const p = mesh.positionsMm;

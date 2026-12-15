@@ -21,8 +21,9 @@ export function useFileWorkspace(
   onExtrudeSvgSketch?: (target: { readonly sketchId: NodeId; readonly fileName: string }) => void,
   clearToast?: () => void,
   solids?: readonly WorldSolidMesh[],
+  onEnterPartMode?: () => void,
 ): ProjectFilesWorkspace {
-  const files = useProjectFiles(runtime, showToast, clearToast);
+  const files = useProjectFiles(runtime, showToast, clearToast, onEnterPartMode);
   const printability = usePrintabilityCheck(solids ?? EMPTY_SOLIDS);
   const canvas = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const desktop = canvas.width >= 1000;

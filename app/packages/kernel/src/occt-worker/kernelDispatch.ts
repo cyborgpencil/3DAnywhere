@@ -17,6 +17,7 @@ import {
   runTessellate,
   runTessellateBatch,
 } from './solidIo';
+import { runImportIges } from './solidIges';
 
 const session = createSolidSession();
 const cancelledIds = new Set<KernelRequestId>();
@@ -91,6 +92,54 @@ function postProgress(
   });
 }
 
+async function executeIoOrMeasureOp(
+  request: Extract<
+    KernelWorkerRequestMessage,
+    {
+      kind: 'request';
+      op: 'importStep' | 'importIges' | 'exportStep' | 'exportMesh' | 'measureElement';
+    }
+  >,
+): Promise<Extract<KernelWorkerResponseMessage, { kind: 'result' }>> {
+  switch (request.op) {
+    case 'importStep':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'importStep',
+        payload: await runImportStep(session, request.payload),
+      };
+    case 'importIges':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'importIges',
+        payload: runImportIges(session, request.payload),
+      };
+    case 'exportStep':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'exportStep',
+        payload: await runExportStep(session, request.payload),
+      };
+    case 'exportMesh':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'exportMesh',
+        payload: runExportMesh(session, request.payload),
+      };
+    case 'measureElement':
+      return {
+        kind: 'result',
+        requestId: request.requestId,
+        op: 'measureElement',
+        payload: runMeasureElement(session, request.payload),
+      };
+  }
+}
+
 async function executeOp(
   request: Extract<KernelWorkerRequestMessage, { kind: 'request' }>,
 ): Promise<Extract<KernelWorkerResponseMessage, { kind: 'result' }>> {
@@ -138,33 +187,11 @@ async function executeOp(
         payload: runTessellateBatch(session, request.payload),
       };
     case 'importStep':
-      return {
-        kind: 'result',
-        requestId: request.requestId,
-        op: 'importStep',
-        payload: await runImportStep(session, request.payload),
-      };
+    case 'importIges':
     case 'exportStep':
-      return {
-        kind: 'result',
-        requestId: request.requestId,
-        op: 'exportStep',
-        payload: await runExportStep(session, request.payload),
-      };
     case 'exportMesh':
-      return {
-        kind: 'result',
-        requestId: request.requestId,
-        op: 'exportMesh',
-        payload: runExportMesh(session, request.payload),
-      };
     case 'measureElement':
-      return {
-        kind: 'result',
-        requestId: request.requestId,
-        op: 'measureElement',
-        payload: runMeasureElement(session, request.payload),
-      };
+      return executeIoOrMeasureOp(request);
   }
 }
 

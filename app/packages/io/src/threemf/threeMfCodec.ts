@@ -20,6 +20,15 @@ const UNIT_TO_MM: Readonly<Record<string, number>> = {
   meter: 1000,
 };
 
+const UNIT_TO_IMPORT_UNIT: Readonly<Record<string, 'mm' | 'cm' | 'm' | 'in' | 'ft'>> = {
+  millimeter: 'mm',
+  centimetre: 'cm',
+  centimeter: 'cm',
+  meter: 'm',
+  inch: 'in',
+  foot: 'ft',
+};
+
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -68,7 +77,7 @@ function findModelXml(files: Record<string, Uint8Array>): string {
 }
 
 function unitScale(xml: string): number {
-  const match = /unit\s*=\s*"([a-z]+)"/i.exec(xml);
+  const match = /\bunit\s*=\s*["']([a-z]+)["']/i.exec(xml);
   const unit = (match?.[1] ?? 'millimeter').toLowerCase();
   const scale = UNIT_TO_MM[unit];
   if (scale === undefined) {
@@ -77,38 +86,54 @@ function unitScale(xml: string): number {
   return scale;
 }
 
-function parseVertices(xml: string, scale: number): number[] {
-  const positions: number[] = [];
-  const pattern = /<vertex\b[^>]*\bx="([^"]+)"[^>]*\by="([^"]+)"[^>]*\bz="([^"]+)"/gi;
+function readAttr(attrs: string, name: string): string | null {
+  const pattern = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
+  const match = pattern.exec(attrs);
+  return match?.[1] ?? match?.[2] ?? null;
+}
+
+function parseVertices(xml: string, scale: number, out: number[]): number {
+  const pattern = /<vertex\b([^>]*)\/?>/gi;
+  let added = 0;
   let match = pattern.exec(xml);
   while (match) {
-    const x = Number(match[1]);
-    const y = Number(match[2]);
-    const z = Number(match[3]);
+    const attrs = match[1] ?? '';
+    const x = Number(readAttr(attrs, 'x'));
+    const y = Number(readAttr(attrs, 'y'));
+    const z = Number(readAttr(attrs, 'z'));
     if (![x, y, z].every(Number.isFinite)) {
       throw new ImportSafetyError('corrupt', 'The 3MF model has a non-numeric vertex.');
     }
-    positions.push(x * scale, y * scale, z * scale);
+    out.push(x * scale, y * scale, z * scale);
+    added += 1;
     match = pattern.exec(xml);
   }
-  return positions;
+  return added;
 }
 
-function parseTriangles(xml: string, vertexCount: number): number[] {
-  const indices: number[] = [];
-  const pattern = /<triangle\b[^>]*\bv1="([^"]+)"[^>]*\bv2="([^"]+)"[^>]*\bv3="([^"]+)"/gi;
+function parseTriangles(
+  xml: string,
+  vertexOffset: number,
+  objectVertexCount: number,
+  out: number[],
+): void {
+  const pattern = /<triangle\b([^>]*)\/?>/gi;
   let match = pattern.exec(xml);
   while (match) {
-    const a = Number(match[1]);
-    const b = Number(match[2]);
-    const c = Number(match[3]);
-    if (![a, b, c].every((value) => Number.isInteger(value) && value >= 0 && value < vertexCount)) {
+    const attrs = match[1] ?? '';
+    const a = Number(readAttr(attrs, 'v1'));
+    const b = Number(readAttr(attrs, 'v2'));
+    const c = Number(readAttr(attrs, 'v3'));
+    if (
+      ![a, b, c].every(
+        (value) => Number.isInteger(value) && value >= 0 && value < objectVertexCount,
+      )
+    ) {
       throw new ImportSafetyError('corrupt', 'The 3MF model has an out-of-range triangle.');
     }
-    indices.push(a, b, c);
+    out.push(vertexOffset + a, vertexOffset + b, vertexOffset + c);
     match = pattern.exec(xml);
   }
-  return indices;
 }
 
 function assertComponentNesting(xml: string): void {
@@ -121,14 +146,41 @@ function assertComponentNesting(xml: string): void {
   }
 }
 
-/** Parses a 3MF package into a millimetre mesh, applying the file's unit. */
-export function parseThreeMf(bytes: Uint8Array): ImportedMesh {
+/** Reads the declared unit attribute from a 3MF archive if it maps to a supported UI unit. */
+export function detectThreeMfUnit(bytes: Uint8Array): 'mm' | 'cm' | 'm' | 'in' | 'ft' | null {
+  try {
+    const xml = findModelXml(unzipSafe(bytes));
+    const match = /\bunit\s*=\s*["']([a-z]+)["']/i.exec(xml);
+    const raw = (match?.[1] ?? 'millimeter').toLowerCase();
+    return UNIT_TO_IMPORT_UNIT[raw] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Parses a single- or multi-object 3MF package into a millimetre mesh, applying file or custom units. */
+export function parseThreeMf(bytes: Uint8Array, unitScaleOverride?: number): ImportedMesh {
   const files = unzipSafe(bytes);
   const xml = findModelXml(files);
   assertComponentNesting(xml);
-  const scale = unitScale(xml);
-  const positions = parseVertices(xml, scale);
-  const indices = parseTriangles(xml, positions.length / 3);
+  const scale = unitScaleOverride ?? unitScale(xml);
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const objectPattern = /<object\b[^>]*>([\s\S]*?)<\/object>/gi;
+  let objMatch = objectPattern.exec(xml);
+  let sawObject = false;
+  while (objMatch) {
+    sawObject = true;
+    const block = objMatch[1] ?? '';
+    const vertexOffset = positions.length / 3;
+    const objVerts = parseVertices(block, scale, positions);
+    parseTriangles(block, vertexOffset, objVerts, indices);
+    objMatch = objectPattern.exec(xml);
+  }
+  if (!sawObject) {
+    const count = parseVertices(xml, scale, positions);
+    parseTriangles(xml, 0, count, indices);
+  }
   const triangleCount = indices.length / 3;
   if (triangleCount === 0) {
     throw new ImportSafetyError('corrupt', 'The 3MF model does not contain a mesh.');

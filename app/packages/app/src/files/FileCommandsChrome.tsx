@@ -1,9 +1,10 @@
 import type { ChangeEvent, ReactElement, RefObject } from 'react';
 import type { NodeId } from '@3da/core';
-import type { FileMenuProject } from '@3da/ui';
+import type { FileMenuProject, Import3dDialogProps } from '@3da/ui';
 import {
   LazyAboutDialog,
   LazyConfirmFileDialog,
+  LazyImport3dDialog,
   LazyRenameProjectDialog,
   LazySaveAsProjectDialog,
 } from '../panels/LazyPanels';
@@ -38,6 +39,7 @@ export type FileCommandsChromeProps = {
   readonly onCancelRestore: () => void;
   readonly aboutOpen: boolean;
   readonly onCloseAbout: () => void;
+  readonly import3d: Omit<Import3dDialogProps, 'visible'> & { readonly open: boolean };
   readonly appVersion: string;
 };
 
@@ -81,7 +83,7 @@ export function FileCommandsChrome(props: FileCommandsChromeProps): ReactElement
         ref={props.inputRef}
         type="file"
         hidden
-        accept=".3da,.stl,.3mf,.step,.stp,.png,.jpg,.jpeg,.webp"
+        accept=".3da,.stl,.3mf,.step,.stp,.iges,.igs,.obj,.ply,.gltf,.glb,.png,.jpg,.jpeg,.webp"
         data-testid="file-open-input"
         onChange={props.onFileChange}
       />
@@ -129,6 +131,19 @@ export function FileCommandsChrome(props: FileCommandsChromeProps): ReactElement
       ) : null}
       {props.aboutOpen ? (
         <LazyAboutDialog visible appVersion={props.appVersion} onClose={props.onCloseAbout} />
+      ) : null}
+      {props.import3d.open ? (
+        <LazyImport3dDialog
+          visible
+          busy={props.import3d.busy}
+          error={props.import3d.error}
+          stagedFile={props.import3d.stagedFile}
+          units={props.import3d.units}
+          onPickFile={props.import3d.onPickFile}
+          onChangeUnits={props.import3d.onChangeUnits}
+          onConfirm={props.import3d.onConfirm}
+          onCancel={props.import3d.onCancel}
+        />
       ) : null}
     </>
   );

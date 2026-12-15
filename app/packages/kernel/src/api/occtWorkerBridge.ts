@@ -39,6 +39,7 @@ export const DEFAULT_LANE: Record<KernelOpKind, KernelRequestLane> = {
   tessellate: 'preview',
   tessellateBatch: 'preview',
   importStep: 'job',
+  importIges: 'job',
   exportStep: 'job',
   exportMesh: 'job',
   measureElement: 'job',

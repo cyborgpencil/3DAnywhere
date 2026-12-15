@@ -516,3 +516,5 @@ export {
   type ImperativeCameraStats,
 } from './camera/imperativeCameraHost';
 export * from './featureHost/index';
+export { parseObjRaw, type ParsedRawMeshData } from './tools/objRawParser';
+export { parsePlyRaw } from './tools/plyRawParser';

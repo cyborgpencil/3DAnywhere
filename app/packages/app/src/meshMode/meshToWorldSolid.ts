@@ -86,9 +86,12 @@ export function polygonMeshToWorldData(
   if (!cached) {
     const tri = triangulate(mesh);
     const faceCount = faceCountOf(mesh);
-    const faceGroups = buildFaceGroups(tri.triToFace, faceCount);
-    const { edgePositionsMm, edgeGroups } = buildEdgeSegments(mesh);
-    const faceCentersMm = buildFaceCenters(mesh);
+    const highFacet = faceCount > 25_000;
+    const faceGroups = highFacet ? [] : buildFaceGroups(tri.triToFace, faceCount);
+    const edgeData = highFacet
+      ? { edgePositionsMm: new Float32Array(0), edgeGroups: [] as WorldMeshEdgeGroup[] }
+      : buildEdgeSegments(mesh);
+    const faceCentersMm = highFacet ? undefined : buildFaceCenters(mesh);
     cached = {
       ...(meshVersion ? { meshVersion } : {}),
       positionsMm: mesh.positionsMm,
@@ -96,9 +99,9 @@ export function polygonMeshToWorldData(
       indices: tri.indices,
       triangleCount: tri.indices.length / 3,
       faceGroups,
-      edgePositionsMm,
-      edgeGroups,
-      faceCentersMm,
+      edgePositionsMm: edgeData.edgePositionsMm,
+      edgeGroups: edgeData.edgeGroups,
+      ...(faceCentersMm !== undefined ? { faceCentersMm } : {}),
     };
     dataCache.set(mesh, cached);
   }

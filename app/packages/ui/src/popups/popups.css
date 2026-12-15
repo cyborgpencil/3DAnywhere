@@ -2063,3 +2063,105 @@
     min-height: 44px;
   }
 }
+
+.import3d-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(390px, calc(100vw - 24px));
+  z-index: 62;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.import3d-dialog__formats {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 5px 8px;
+  text-align: center;
+}
+
+.import3d-dialog__picker {
+  display: flex;
+}
+
+.import3d-dialog__browse {
+  width: 100%;
+  justify-content: center;
+}
+
+.import3d-dialog__summary {
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.import3d-dialog__file {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import3d-dialog__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--color-accent);
+}
+
+.import3d-dialog__select {
+  min-width: 158px;
+  min-height: 30px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 4px 8px;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+.import3d-dialog__select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.import3d-dialog__error {
+  border: 1px solid #d94b4b;
+  background: rgba(217, 75, 75, 0.14);
+  color: #ffb8b8;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+@media (max-width: 999px), (pointer: coarse) {
+  .import3d-dialog {
+    left: var(--numpad-right, 76px);
+    top: 52px;
+    transform: none;
+    width: min(286px, calc(50vw - var(--numpad-right, 76px) - 10px));
+    max-width: calc(50vw - 16px);
+    max-height: calc(100% - 120px);
+  }
+
+  .import3d-dialog .dlg-btn,
+  .import3d-dialog__select,
+  .import3d-dialog__browse {
+    min-height: 44px;
+  }
+}

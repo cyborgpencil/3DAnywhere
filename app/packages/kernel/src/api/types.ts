@@ -9,6 +9,8 @@ import type {
   ExportStepResult,
   ExtrudeRequest,
   ExtrudeResult,
+  ImportIgesRequest,
+  ImportIgesResult,
   ImportStepRequest,
   ImportStepResult,
   KernelErrorCode,
@@ -154,6 +156,10 @@ export type Kernel = {
     request: ImportStepRequest,
     options?: KernelCallOptions,
   ) => Promise<ImportStepResult>;
+  readonly importIges: (
+    request: ImportIgesRequest,
+    options?: KernelCallOptions,
+  ) => Promise<ImportIgesResult>;
   readonly exportStep: (
     request: ExportStepRequest,
     options?: KernelCallOptions,

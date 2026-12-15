@@ -8,6 +8,7 @@ export {
   ExtrudePanel,
   FeaturesPanel,
   FilesMenu,
+  Import3dDialog,
   LeaveAppDialog,
   LeaveToolDialog,
   ModelSelectLayer,

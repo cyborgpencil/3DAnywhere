@@ -7,5 +7,6 @@ export {
   exportProjectArchive,
   exportStepFile,
   importBytes,
+  import3dModelBytes,
   reloadMeshAttachments,
 } from './fileTransfer';

@@ -1,5 +1,5 @@
 import type { ChangeEvent, RefObject } from 'react';
-import type { FileMenuProject } from '@3da/ui';
+import type { FileMenuProject, Import3dDialogProps } from '@3da/ui';
 import type { FileCommandsChromeProps } from './FileCommandsChrome';
 import type { AppRuntime } from '../runtime';
 import {
@@ -38,6 +38,7 @@ export type FileChromeState = {
   readonly run: (work: () => Promise<void>, fallback: string) => void;
   readonly aboutOpen: boolean;
   readonly setAboutOpen: (value: boolean) => void;
+  readonly import3d: Omit<Import3dDialogProps, 'visible'> & { readonly open: boolean };
 };
 
 function normalizeProjectMatchName(name: string): string {
@@ -153,6 +154,7 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
     onCloseAbout: () => {
       state.setAboutOpen(false);
     },
+    import3d: state.import3d,
     appVersion: '0.0.0',
   };
 }

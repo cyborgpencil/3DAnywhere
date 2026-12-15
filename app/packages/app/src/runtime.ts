@@ -1,6 +1,7 @@
 import { clearImageRegistry } from './images/imageRegistry';
 import { reloadProjectImages } from './images/imageTransfer';
 import { clearScanRegistry, reloadProjectScans } from './scanMode/scanRegistry';
+import { setImportedBodies } from './files/importRegistry';
 import { clearMeshRegistry, reloadProjectMeshes } from './meshMode/meshRegistry';
 import { createWorkspaceBridge, type WorkspaceBridge } from './workspaceState/workspaceBridge';
 import {
@@ -365,7 +366,10 @@ function resetRuntimeForTest(
   svc.normalizer.reset();
   resetGizmoCameraLocks();
   idGenRef.current = resetOptions?.deterministicIds ? createSequentialIdGenerator() : createId;
-  svc.store.replaceDocument(createDocument({ idGenerator: idGenRef.current }), 'Test reset');
+  const nextDoc = createDocument({ idGenerator: idGenRef.current });
+  svc.store.replaceDocument(nextDoc, 'Test reset');
+  syncOpenedImages(svc.storage, nextDoc);
+  setImportedBodies([]);
   if (resetOptions?.withActiveSketch !== false)
     seedActiveSketchInStore(svc.store, idGenRef.current);
   svc.store.setCamera(createDefaultCamera());

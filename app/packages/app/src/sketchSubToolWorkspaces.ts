@@ -155,6 +155,9 @@ export function useSubToolWorkspaces(args: SubToolWorkspacesArgs) {
     },
     clearToast,
     modelUi.solids,
+    () => {
+      modelUi.setAppMode('model');
+    },
   );
   const machineExport = useMachineExport(
     runtime,

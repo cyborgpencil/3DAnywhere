@@ -19,6 +19,7 @@ export type FileMenuDraft = {
   readonly recent: FileActionsMenuProps['recentProjects'];
   readonly snapshots: FileActionsMenuProps['snapshots'];
   readonly onOpenImport: () => void;
+  readonly onOpenImport3d?: (() => void) | undefined;
   readonly onImportImage?: (() => void) | undefined;
   readonly onSaveProject?: (() => void) | undefined;
   readonly onSaveAsProject?: (() => void) | undefined;
@@ -112,6 +113,7 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     },
     onOpenProjects: openProjectScreen,
     onOpenImport: draft.onOpenImport,
+    onOpenImport3d: draft.onOpenImport3d,
     onImportImage: draft.onImportImage,
     onSaveProject: draft.onSaveProject,
     onSaveAsProject: draft.onSaveAsProject,

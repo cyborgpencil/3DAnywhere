@@ -1,4 +1,4 @@
-import { SCAN_MAX_POINTS } from '@3da/core';
+import { SCAN_MAX_POINTS, parseObjRaw } from '@3da/core';
 import { buildPointCloudData } from './scanParsers';
 import type { ScanPointCloudData } from './scanTypes';
 
@@ -8,64 +8,14 @@ function clampByte(n: number): number {
 
 /** Parses ASCII Wavefront OBJ vertices, normals, vertex colors, and triangle/quad faces. */
 export function parseObjScan(bytes: Uint8Array, scaleMm: number): ScanPointCloudData {
-  const posList: number[] = [];
-  const colList: number[] = [];
-  const normList: number[] = [];
-  const idxList: number[] = [];
-  let hasColors = false;
-  for (const raw of new TextDecoder().decode(bytes).split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const parts = line.split(/\s+/);
-    if (parts[0] === 'v' && parts.length >= 4) {
-      const x = Number.parseFloat(parts[1] ?? '');
-      const y = Number.parseFloat(parts[2] ?? '');
-      const z = Number.parseFloat(parts[3] ?? '');
-      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-      if (posList.length / 3 >= SCAN_MAX_POINTS) {
-        throw new Error(`Scan exceeds ${SCAN_MAX_POINTS.toLocaleString('en-US')} point limit.`);
-      }
-      posList.push(x * scaleMm, y * scaleMm, z * scaleMm);
-      if (parts.length >= 7) {
-        hasColors = true;
-        const r = Number.parseFloat(parts[4] ?? '0.8');
-        const g = Number.parseFloat(parts[5] ?? '0.8');
-        const b = Number.parseFloat(parts[6] ?? '0.8');
-        const mul = r <= 1 && g <= 1 && b <= 1 ? 255 : 1;
-        colList.push(clampByte(r * mul), clampByte(g * mul), clampByte(b * mul));
-      }
-    } else if (parts[0] === 'vn' && parts.length >= 4) {
-      const nx = Number.parseFloat(parts[1] ?? '0');
-      const ny = Number.parseFloat(parts[2] ?? '0');
-      const nz = Number.parseFloat(parts[3] ?? '1');
-      if (Number.isFinite(nx) && Number.isFinite(ny) && Number.isFinite(nz)) {
-        normList.push(nx, ny, nz);
-      }
-    } else if (parts[0] === 'f' && parts.length >= 4) {
-      const vIdx: number[] = [];
-      for (let i = 1; i < parts.length; i += 1) {
-        const rawIdx = Number.parseInt(parts[i]?.split('/')[0] ?? '', 10);
-        if (Number.isInteger(rawIdx) && rawIdx !== 0) {
-          vIdx.push(rawIdx > 0 ? rawIdx - 1 : posList.length / 3 + rawIdx);
-        }
-      }
-      const v0 = vIdx[0];
-      if (v0 === undefined) continue;
-      for (let i = 1; i + 1 < vIdx.length; i += 1) {
-        const va = vIdx[i];
-        const vb = vIdx[i + 1];
-        if (va !== undefined && vb !== undefined) idxList.push(v0, va, vb);
-      }
-    }
-  }
-  if (posList.length < 3) throw new Error('OBJ file contains no valid vertices.');
-  const positions = new Float32Array(posList);
-  const colors =
-    hasColors && colList.length === posList.length ? new Uint8Array(colList) : undefined;
-  const normals = normList.length === posList.length ? new Float32Array(normList) : undefined;
-  const mesh =
-    idxList.length >= 3 ? { positions, indices: new Uint32Array(idxList), normals } : undefined;
-  return buildPointCloudData(positions, normals, colors, mesh);
+  const raw = parseObjRaw(bytes, scaleMm, {
+    maxVertices: SCAN_MAX_POINTS,
+    errorMessageLimit: `Scan exceeds ${SCAN_MAX_POINTS.toLocaleString('en-US')} point limit.`,
+  });
+  const mesh = raw.indices
+    ? { positions: raw.positions, indices: raw.indices, normals: raw.normals }
+    : undefined;
+  return buildPointCloudData(raw.positions, raw.normals, raw.colors, mesh);
 }
 
 /** Parses whitespace-, comma-, or semicolon-separated XYZ / XYZRGB ASCII point clouds. */

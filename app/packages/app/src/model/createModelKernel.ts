@@ -69,6 +69,7 @@ function wrapOcctKernel(
       return { meshes };
     },
     importStep: async (request, opts) => (await started()).importStep(request, opts),
+    importIges: async (request, opts) => (await started()).importIges(request, opts),
     exportStep: async (request, opts) => (await started()).exportStep(request, opts),
     exportMesh: async (request, opts) => (await started()).exportMesh(request, opts),
     measureElement: async (request, opts) => (await started()).measureElement(request, opts),

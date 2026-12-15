@@ -53,6 +53,14 @@ function ProjectMenuItems(
         label="Open / Import…"
         onClick={closeThen(c, props.onOpenImport)}
       />
+      {props.onOpenImport3d ? (
+        <MenuActionItem
+          testId="settings-import-3d"
+          label="Import 3D…"
+          tooltip="Import STL, STEP, IGES, 3MF, OBJ, PLY, or glTF/GLB with units selection"
+          onClick={closeThen(c, props.onOpenImport3d)}
+        />
+      ) : null}
       <MenuActionItem
         testId="settings-save"
         label="Save"

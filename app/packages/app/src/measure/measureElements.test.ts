@@ -47,6 +47,7 @@ function makeImportedMesh(): WorldSolidMesh {
 describe('measureElements', () => {
   it('distinguishes modelled solids with kernel groups from imported STL/3MF meshes', () => {
     expect(hasKernelElements(makeBoxSolid())).toBe(true);
+    expect(hasKernelElements({ ...makeBoxSolid(), handleId: 'mesh:body-1' })).toBe(false);
     expect(hasKernelElements(makeImportedMesh())).toBe(false);
     expect(measureRailTooltip(false, true, false)).toBe(
       'Edge length and face area need a modelled solid',

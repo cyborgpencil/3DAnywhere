@@ -34,6 +34,8 @@ export type {
   ExtrudeResult,
   FeatureBrokenRef,
   FeatureRebuildReport,
+  ImportIgesRequest,
+  ImportIgesResult,
   ImportStepRequest,
   ImportStepResult,
   KernelAxisFrame,

@@ -35,6 +35,7 @@ import {
 } from './exportPrefs';
 import { buildFileChromeProps } from './fileChromeProps';
 import { buildFileMenu } from './fileMenuBuilder';
+import { useImport3dDialog } from './import3d/useImport3dDialog';
 import { loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
 import {
   canSaveOpenProjectDirectly,
@@ -388,11 +389,26 @@ function buildErrorReportMenuProps(
   };
 }
 
+function toImport3dChromeProps(dialog: ReturnType<typeof useImport3dDialog>) {
+  return {
+    open: dialog.open,
+    busy: dialog.busy,
+    error: dialog.error,
+    stagedFile: dialog.stagedInfo,
+    units: dialog.units,
+    onPickFile: dialog.pickFile,
+    onChangeUnits: dialog.changeUnits,
+    onConfirm: dialog.confirmImport,
+    onCancel: dialog.closeDialog,
+  };
+}
+
 /** Owns the Settings/Files menu file commands, hidden file input, and confirm dialogs. */
 export function useProjectFiles(
   runtime: AppRuntime,
   showToast: ShowToast,
   clearToast?: () => void,
+  onEnterPartMode?: () => void,
 ): ProjectFilesWorkspace {
   const inputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -421,6 +437,7 @@ export function useProjectFiles(
   };
   const onImageFileChange = useImagePickerBridge(runtime, imageInputRef, showToast, run);
   const onFileChange = useProjectImportHandler(runtime, showToast);
+  const import3dDialog = useImport3dDialog(runtime, showToast, onEnterPartMode);
   const fileMenu = buildFileMenu({
     runtime,
     showToast,
@@ -428,6 +445,7 @@ export function useProjectFiles(
     run,
     recent: lists.recent,
     snapshots: lists.snapshots,
+    onOpenImport3d: import3dDialog.openDialog,
     ...buildMenuPickerHandlers({ runtime, inputRef, imageInputRef, ...modal }),
     ...buildSaveProjectHandlers({
       runtime,
@@ -459,6 +477,7 @@ export function useProjectFiles(
         runtime,
         showToast,
         run,
+        import3d: toImport3dChromeProps(import3dDialog),
       })}
     />
   );

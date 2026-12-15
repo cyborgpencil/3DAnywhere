@@ -36,6 +36,12 @@ export {
 } from './fileMenuTypes';
 export { FilesMenu, type FilesMenuProps } from './FilesMenu';
 export {
+  Import3dDialog,
+  type Import3dDialogProps,
+  type Import3dStagedInfo,
+  type Import3dUnit,
+} from './Import3dDialog';
+export {
   PopupConstrainGrid,
   PopupOverConstraintBanner,
   PopupPicksSection,

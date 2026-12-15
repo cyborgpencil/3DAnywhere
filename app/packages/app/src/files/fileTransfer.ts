@@ -1,9 +1,7 @@
 import {
   CURRENT_SCHEMA_VERSION,
-  addNodeCommand,
   createDefaultWorkspace,
   getMeshBodies,
-  type BodyNode,
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
@@ -23,7 +21,6 @@ import {
   unpackProjectArchive,
   writeBinaryStl,
   writeThreeMf,
-  type ImportedMesh,
   type LayFlatInput,
 } from '@3da/io';
 import { clearImageRegistry, getLiveImageAttachments } from '../images/imageRegistry';
@@ -40,56 +37,13 @@ import {
   reloadProjectMeshes,
 } from '../meshMode/meshRegistry';
 import type { AppRuntime } from '../runtime';
-import {
-  getImportedBodies,
-  setImportedBodies,
-  upsertImportedBody,
-  type ImportFormat,
-  type ImportedBodyRecord,
-} from './importRegistry';
+import { import3dModelBytes } from './import3d/import3dService';
+import { getImportedBodies, setImportedBodies, type ImportedBodyRecord } from './importRegistry';
 import type { ShowToast } from './projectFileActions';
 
 const APP_VERSION = DEFAULT_APP_VERSION;
 
-function nextImportName(doc: ProjectDocument): string {
-  const count = Object.values(doc.nodes).filter(
-    (node) => node.kind === 'body' && node.sourceFeatureId === null,
-  ).length;
-  return `Import ${String(count + 1)}`;
-}
-
-function addImportedBody(
-  runtime: AppRuntime,
-  format: ImportFormat,
-  fileName: string,
-  mesh: ImportedMesh,
-  sourceBytes: Uint8Array,
-  kernelHandleId?: string,
-): NodeId {
-  const doc = runtime.store.getDocument();
-  const bodyId = runtime.nextId();
-  const body: BodyNode = {
-    id: bodyId,
-    kind: 'body',
-    name: nextImportName(doc),
-    parentId: doc.activeComponentId,
-    visible: true,
-    locked: false,
-    sourceFeatureId: null,
-  };
-  runtime.store.dispatch(addNodeCommand(body));
-  const record: ImportedBodyRecord = {
-    bodyId,
-    format,
-    fileName,
-    mesh,
-    sourceBytes,
-    kernelHandleId,
-  };
-  upsertImportedBody(record);
-  void runtime.storage.writeAttachment(doc.id, `${bodyId}.${format}`, sourceBytes);
-  return bodyId;
-}
+export { import3dModelBytes };
 
 /** Parses stored STL/3MF attachments into imported body records for an opened document. */
 export async function reloadMeshAttachments(
@@ -100,14 +54,10 @@ export async function reloadMeshAttachments(
   const next: ImportedBodyRecord[] = [];
   for (const name of meshNames) {
     const bytes = await runtime.storage.readAttachment(doc.id, name);
-    if (!bytes) {
-      continue;
-    }
+    if (!bytes) continue;
     const bodyId = name.split('.')[0] as NodeId;
     const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : '';
-    if ((ext !== 'stl' && ext !== '3mf') || doc.nodes[bodyId]?.kind !== 'body') {
-      continue;
-    }
+    if ((ext !== 'stl' && ext !== '3mf') || doc.nodes[bodyId]?.kind !== 'body') continue;
     const mesh = ext === '3mf' ? parseThreeMf(bytes) : parseStl(bytes);
     next.push({ bodyId, format: ext, fileName: name, mesh, sourceBytes: bytes });
   }
@@ -153,6 +103,35 @@ async function importProjectArchive(
       const mesh = ext === '3mf' ? parseThreeMf(data) : parseStl(data);
       imported.push({ bodyId, format: ext, fileName: base, mesh, sourceBytes: data });
       await runtime.storage.writeAttachment(opened.document.id, `${bodyId}.${ext}`, data);
+    } else if (
+      (ext === 'step' || ext === 'iges') &&
+      opened.document.nodes[bodyId]?.kind === 'body'
+    ) {
+      await runtime.storage.writeAttachment(opened.document.id, `${bodyId}.${ext}`, data);
+      const handle = runtime.model.kernelHandle;
+      await handle.init();
+      if (handle.getStatus() === 'ready') {
+        const res =
+          ext === 'step'
+            ? await handle.kernel.importStep({ bytes: data, fileName: base }, { lane: 'job' })
+            : await handle.kernel.importIges({ bytes: data, fileName: base }, { lane: 'job' });
+        const first = res.shapes[0];
+        if (first) {
+          const tess = await handle.kernel.tessellate({
+            handleId: first.handleId,
+            quality: 'standard',
+          });
+          imported.push({
+            bodyId,
+            format: ext,
+            fileName: base,
+            mesh: meshFromTessellation(tess.mesh.positionsMm, tess.mesh.indices),
+            sourceBytes: data,
+            kernelHandleId: first.handleId,
+            kernelMesh: tess.mesh,
+          });
+        }
+      }
     }
   }
   setImportedBodies(imported);
@@ -164,38 +143,7 @@ async function importProjectArchive(
   showToast(`Opened ${opened.document.name}`);
 }
 
-async function importStepFile(
-  runtime: AppRuntime,
-  fileName: string,
-  bytes: Uint8Array,
-  showToast: ShowToast,
-): Promise<void> {
-  const handle = runtime.model.kernelHandle;
-  await handle.init();
-  if (handle.getStatus() !== 'ready') {
-    showToast(handle.getErrorMessage() ?? 'Model kernel is not ready.', 'warn');
-    return;
-  }
-  const result = await handle.kernel.importStep({ bytes }, { lane: 'job' });
-  if (result.shapes.length === 0) {
-    showToast('The STEP file did not contain a solid.', 'warn');
-    return;
-  }
-  for (const shape of result.shapes) {
-    const tess = await handle.kernel.tessellate({ handleId: shape.handleId, quality: 'standard' });
-    addImportedBody(
-      runtime,
-      'step',
-      fileName,
-      meshFromTessellation(tess.mesh.positionsMm, tess.mesh.indices),
-      bytes,
-      shape.handleId,
-    );
-  }
-  showToast(`Imported ${fileName}`);
-}
-
-/** Imports `.3da`, STL, 3MF, or STEP bytes into the active project. */
+/** Imports `.3da`, 3D CAD/mesh files, or reference image bytes into the active project. */
 export async function importBytes(
   runtime: AppRuntime,
   fileName: string,
@@ -207,21 +155,11 @@ export async function importBytes(
     await importProjectArchive(runtime, bytes, showToast);
     return;
   }
-  if (kind === 'stl') {
-    addImportedBody(runtime, 'stl', fileName, parseStl(bytes), bytes);
-    showToast(`Imported ${fileName}`);
-    return;
-  }
-  if (kind === '3mf') {
-    addImportedBody(runtime, '3mf', fileName, parseThreeMf(bytes), bytes);
-    showToast(`Imported ${fileName}`);
-    return;
-  }
   if (kind === 'image') {
     await importImageBytes(runtime, fileName, bytes, showToast);
     return;
   }
-  await importStepFile(runtime, fileName, bytes, showToast);
+  await import3dModelBytes(runtime, fileName, bytes, showToast, { frameCamera: false });
 }
 
 /** Packs the active project and imported attachments into a `.3da` File. */
@@ -310,9 +248,7 @@ export function buildMeshExport(
       colorHex: styles?.[body.id]?.colorHex,
     });
   }
-  if (items.length === 0) {
-    return null;
-  }
+  if (items.length === 0) return null;
   const layFlat = options?.layFlat ?? true;
   const arranged = layFlat
     ? layFlatForPrint(items, { preserveAssembly: options?.preserveAssembly })
@@ -369,9 +305,7 @@ export async function buildStepExport(runtime: AppRuntime): Promise<File | null>
       .map((record) => record.kernelHandleId)
       .filter((id): id is string => id !== undefined),
   ];
-  if (handleIds.length === 0 || handle.getStatus() !== 'ready') {
-    return null;
-  }
+  if (handleIds.length === 0 || handle.getStatus() !== 'ready') return null;
   const result = await handle.kernel.exportStep({ handleIds }, { lane: 'job' });
   const copy = new Uint8Array(result.bytes.byteLength);
   copy.set(result.bytes);
@@ -392,7 +326,7 @@ export async function exportStepFile(
     showToast(
       hasMesh
         ? 'STEP export only supports solid bodies (mesh bodies export as STL or 3MF).'
-        : 'STEP export needs a solid body (Extrude or imported STEP).',
+        : 'STEP export needs a solid body (Extrude, imported STEP, or IGES).',
       'warn',
     );
     return;

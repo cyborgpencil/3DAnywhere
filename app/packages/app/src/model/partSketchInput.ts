@@ -108,7 +108,11 @@ export function toWorldSolids(
     ];
   });
   const fromImports = imported
-    .filter((record) => includeHidden || isNodeShown(doc, record.bodyId))
+    .filter(
+      (record) =>
+        doc.nodes[record.bodyId]?.kind === 'body' &&
+        (includeHidden || isNodeShown(doc, record.bodyId)),
+    )
     .map((record) => {
       const style = styles?.[record.bodyId];
       return {
