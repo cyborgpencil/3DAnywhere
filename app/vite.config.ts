@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { SHARED_MODULE_WORKERS, sharedModuleWorkersPlugin } from './tools/sharedWorkersPlugin.ts';
 
 /** Largest single file the service worker precaches; the OCCT WASM (~23 MB) must fit. */
 const PRECACHE_MAX_FILE_BYTES = 40 * 1024 * 1024;
@@ -60,6 +61,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    sharedModuleWorkersPlugin(SHARED_MODULE_WORKERS),
     react(),
     VitePWA({
       registerType: 'prompt', // never reload under the user mid-edit; ask first

@@ -9,6 +9,7 @@ import {
   assertSingleOcctEngine,
   assertTestHarnessNotPrecached,
   assertWithinBudget,
+  assertWorkersIsolatedFromAppEntry,
   engineAssetNames,
   gzipSumOf,
   htmlEntryNames,
@@ -170,5 +171,52 @@ describe('initial-load graph', () => {
     } finally {
       rmSync(tmpDist, { recursive: true, force: true });
     }
+  });
+
+  it('ensures shared worker chunks stay isolated from app entry/React/test chunks and all transitive deps are precached', () => {
+    const sizes: AssetSize[] = [
+      { name: 'bvhPick.worker-a1.js', rawBytes: 100, gzipBytes: 50, kind: 'js' },
+      { name: 'worldSolids-b2.js', rawBytes: 100, gzipBytes: 50, kind: 'js' },
+      { name: 'main-c3.js', rawBytes: 100, gzipBytes: 50, kind: 'js' },
+      { name: 'jsx-runtime-d4.js', rawBytes: 100, gzipBytes: 50, kind: 'js' },
+    ];
+    const fullSw = '"assets/bvhPick.worker-a1.js","assets/worldSolids-b2.js"';
+
+    expect(() => {
+      assertWorkersIsolatedFromAppEntry(
+        fullSw,
+        (name) => (name === 'bvhPick.worker-a1.js' ? 'import"./worldSolids-b2.js";' : ''),
+        sizes,
+      );
+    }).not.toThrow();
+
+    expect(() => {
+      assertWorkersIsolatedFromAppEntry(
+        '"assets/bvhPick.worker-a1.js"',
+        (name) => (name === 'bvhPick.worker-a1.js' ? 'import"./worldSolids-b2.js";' : ''),
+        sizes,
+      );
+    }).toThrow(/missing from sw\.js precache: worldSolids-b2\.js/);
+
+    expect(() => {
+      assertWorkersIsolatedFromAppEntry(
+        `${fullSw},"assets/main-c3.js"`,
+        (name) => (name === 'bvhPick.worker-a1.js' ? 'import"./main-c3.js";' : ''),
+        sizes,
+      );
+    }).toThrow(/disallowed app chunk main-c3\.js/);
+
+    expect(() => {
+      assertWorkersIsolatedFromAppEntry(
+        `${fullSw},"assets/jsx-runtime-d4.js"`,
+        (name) =>
+          name === 'bvhPick.worker-a1.js'
+            ? 'import"./worldSolids-b2.js";'
+            : name === 'worldSolids-b2.js'
+              ? 'import"./jsx-runtime-d4.js";'
+              : '',
+        sizes,
+      );
+    }).toThrow(/disallowed app chunk jsx-runtime-d4\.js/);
   });
 });

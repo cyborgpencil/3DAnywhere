@@ -179,6 +179,40 @@ export function assertSingleOcctEngine(
   }
 }
 
+const DISALLOWED_WORKER_IMPORT_RE = /^(?:main|jsx-runtime|spike|testHarness)-[^/]+\.js$/;
+
+/** Ensures emitted worker chunks do not statically pull app-entry/React/test chunks and that every worker dependency is precached. */
+export function assertWorkersIsolatedFromAppEntry(
+  swSource: string,
+  readSource: (name: string) => string,
+  sizes: readonly AssetSize[],
+): void {
+  const knownJs = new Set(sizes.filter((item) => item.kind === 'js').map((item) => item.name));
+  const workers = [...knownJs].filter((name) => isWorkerAsset(name));
+  for (const workerName of workers) {
+    const visited = new Set<string>([workerName]);
+    const queue = [workerName];
+    for (let current = queue.pop(); current !== undefined; current = queue.pop()) {
+      if (!swSource.includes(`"assets/${current}"`)) {
+        throw new Error(
+          `Worker dependency missing from sw.js precache: ${current} (required by ${workerName}).`,
+        );
+      }
+      for (const dep of staticImportNames(readSource(current))) {
+        if (DISALLOWED_WORKER_IMPORT_RE.test(dep)) {
+          throw new Error(
+            `Worker chunk ${workerName} statically imports disallowed app chunk ${dep} (via ${current}).`,
+          );
+        }
+        if (knownJs.has(dep) && !visited.has(dep)) {
+          visited.add(dep);
+          queue.push(dep);
+        }
+      }
+    }
+  }
+}
+
 function main(): void {
   const dist = join(process.cwd(), 'dist');
   const dir = join(dist, 'assets');
@@ -209,6 +243,11 @@ function main(): void {
   assertEngineInPrecache(swSource, engine);
   assertSingleOcctEngine(dist, swSource, sizes);
   assertTestHarnessNotPrecached(swSource, sizes);
+  assertWorkersIsolatedFromAppEntry(
+    swSource,
+    (name) => readFileSync(join(dir, name), 'utf8'),
+    sizes,
+  );
   process.stdout.write(`offline precache covers engine: ${engine.join(', ')}\n`);
 }
 
