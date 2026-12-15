@@ -276,6 +276,7 @@ export {
   type SessionUndoStackOptions,
 } from './store/sessionUndo';
 
+export * from './store/undoGuard';
 export {
   createDocumentStore,
   type CameraChangeEvent,
@@ -438,13 +439,7 @@ export {
   setMotionKeyCommand,
   updateMotionJointCommand,
 } from './commands/motionCommands';
-export {
-  DEFAULT_FEATURE_FLAGS,
-  isFeatureEnabled,
-  resetFeatureFlags,
-  setFeatureFlagOverride,
-  type FeatureFlagKey,
-} from './featureFlags';
+export * from './featureFlags';
 export {
   SCAN_MAX_BYTES,
   SCAN_MAX_COUNT,

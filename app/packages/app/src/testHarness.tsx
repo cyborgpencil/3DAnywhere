@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
 import {
+  getFeatureFlagSnapshot,
   isFeatureEnabled,
   setDisplayUnitCommand,
   type DisplayUnit,
+  type HistorySnapshot,
   type LeaveToolForce,
   type ProjectDocument,
 } from '@3da/core';
@@ -62,6 +64,8 @@ export type LiveTestHookHandle = {
       readonly persisted: boolean | null;
     };
     readonly solver: ReturnType<AppRuntime['getSolverState']>;
+    readonly history: HistorySnapshot;
+    readonly flagsFrozen: boolean;
     readonly bvhWorker?:
       | ReturnType<NonNullable<ReturnType<typeof getLoadedWorldView>>['getBvhWorkerStats']>
       | null
@@ -244,6 +248,8 @@ function useLiveTestHook(
           tool: runtime.toolManager.getSnapshot(),
           launch: Object.freeze(summarizeLaunch(runtime.launch.getSnapshot())),
           solver: runtime.getSolverState(),
+          history: runtime.store.getHistorySnapshot(),
+          flagsFrozen: Object.isFrozen(getFeatureFlagSnapshot()),
           bvhWorker: getLoadedWorldView()?.getBvhWorkerStats(isFeatureEnabled('bvhWorker')) ?? null,
         }),
     });
@@ -360,6 +366,8 @@ export function TestHarnessBridge({ runtime }: TestHarnessBridgeProps): ReactEle
           idleDrag: summarizeIdleDrag(idleNode),
           sketchSelection: { entityIds: sketchSelection.entityIds },
           model: summarizeModelRebuild(lastRebuild),
+          history: runtime.store.getHistorySnapshot(),
+          flagsFrozen: Object.isFrozen(getFeatureFlagSnapshot()),
           storageActionCount,
         })}
       </pre>

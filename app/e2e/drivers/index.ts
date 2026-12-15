@@ -3,6 +3,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import type {
   CameraState,
   DisplayUnit,
+  HistorySnapshot,
   Point2D,
   ProjectDocument,
   ToolLeaveState,
@@ -121,6 +122,8 @@ export type HarnessSnapshot = {
   } | null;
   readonly storageActionCount: number;
   readonly sketchSelection?: { readonly entityIds: readonly string[] };
+  readonly history?: HistorySnapshot;
+  readonly flagsFrozen?: boolean;
 };
 
 export type HarnessUniversalSnapTarget = {

@@ -4,6 +4,8 @@ import { clearScanRegistry, reloadProjectScans } from './scanMode/scanRegistry';
 import { clearMeshRegistry, reloadProjectMeshes } from './meshMode/meshRegistry';
 import { createWorkspaceBridge, type WorkspaceBridge } from './workspaceState/workspaceBridge';
 import {
+  DEFAULT_MAX_UNDO_BYTES,
+  DEFAULT_MAX_UNDO_DEPTH,
   createDefaultCamera,
   createDocument,
   createDocumentStore,
@@ -263,7 +265,10 @@ function createRuntimeServices(
   canvasSizeState: ReturnType<typeof createReactiveValue<CanvasSize>>,
   deps: RuntimeServiceDeps,
 ) {
+  const memoryGuarded = isFeatureEnabled('memoryFlagGuards');
   const store = createDocumentStore(createInitialSketchDocument(), {
+    maxUndoDepth: memoryGuarded ? DEFAULT_MAX_UNDO_DEPTH : undefined,
+    maxUndoBytes: memoryGuarded ? DEFAULT_MAX_UNDO_BYTES : undefined,
     shouldBatchCameraNotify: () => isFeatureEnabled('frameScheduler'),
   });
   const storage = options?.storage ?? createDefaultProjectStorage();

@@ -30,6 +30,7 @@ export type HistorySnapshot = {
   readonly canRedo: boolean;
   readonly undoDepth: number;
   readonly redoDepth: number;
+  readonly undoBytes: number;
   readonly sessionCanUndo: boolean;
   readonly sessionCanRedo: boolean;
   readonly nextUndoLabel: string | null;
@@ -61,7 +62,8 @@ export type Transaction = {
 
 export type DocumentStoreOptions = {
   readonly initialCamera?: CameraState;
-  readonly maxUndoDepth?: number;
+  readonly maxUndoDepth?: number | undefined;
+  readonly maxUndoBytes?: number | undefined;
   readonly batchCameraNotify?: boolean | undefined;
   readonly shouldBatchCameraNotify?: (() => boolean) | undefined;
   readonly requestCameraFrame?: ((callback: () => void) => number) | undefined;

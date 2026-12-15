@@ -6,6 +6,11 @@ import type { CameraState, ProjectDocument } from '../document/types';
 import { createEventEmitter, type Unsubscribe } from '../events/emitter';
 import { extractChangedNodeIds } from './changedNodes';
 import { createCameraNotifyBatcher, type CameraNotifyBatcher } from './cameraNotifyBatcher';
+import {
+  estimateHistoryEntryBytes,
+  resolveUndoGuardLimits,
+  trimUndoStackEntries,
+} from './undoGuard';
 import type {
   ChangeSource,
   DocumentChangeEvent,
@@ -40,8 +45,11 @@ type StoreRuntime = {
   doc: ProjectDocument;
   camera: CameraState;
   readonly maxUndoDepth: number | undefined;
+  readonly maxUndoBytes: number | undefined;
   readonly undoStack: HistoryEntry[];
   readonly redoStack: HistoryEntry[];
+  readonly undoEntryBytes: WeakMap<HistoryEntry, number>;
+  undoStackBytes: number;
   activeTxOpen: boolean;
   historyMetaProvider: HistoryMetaProvider | null;
   sessionUndo: SessionUndoHandler | null;
@@ -61,11 +69,20 @@ function getHistorySnapshot(rt: StoreRuntime): HistorySnapshot {
     canRedo: rt.redoStack.length > 0,
     undoDepth: rt.undoStack.length,
     redoDepth: rt.redoStack.length,
+    undoBytes: rt.undoStackBytes,
     sessionCanUndo: rt.sessionUndo?.canUndo() ?? false,
     sessionCanRedo: rt.sessionUndo?.canRedo() ?? false,
     nextUndoLabel: topUndo?.label ?? null,
     nextRedoLabel: topRedo?.label ?? null,
   };
+}
+
+function measureEntryBytes(rt: StoreRuntime, entry: HistoryEntry): number {
+  const cached = rt.undoEntryBytes.get(entry);
+  if (cached !== undefined) return cached;
+  const computed = estimateHistoryEntryBytes(entry);
+  rt.undoEntryBytes.set(entry, computed);
+  return computed;
 }
 
 function notifyNodeListeners(rt: StoreRuntime, changedNodeIds: ReadonlySet<NodeId>): void {
@@ -110,11 +127,13 @@ function publishDocumentChange(
 
 function pushUndoEntry(rt: StoreRuntime, entry: HistoryEntry): void {
   rt.undoStack.push(entry);
-  if (rt.maxUndoDepth !== undefined && rt.maxUndoDepth >= 0) {
-    while (rt.undoStack.length > rt.maxUndoDepth) {
-      rt.undoStack.shift();
-    }
-  }
+  rt.undoStackBytes += measureEntryBytes(rt, entry);
+  rt.undoStackBytes = trimUndoStackEntries(
+    rt.undoStack,
+    rt.undoEntryBytes,
+    rt.undoStackBytes,
+    resolveUndoGuardLimits(rt.maxUndoDepth, rt.maxUndoBytes),
+  );
   rt.redoStack.length = 0;
 }
 
@@ -272,6 +291,7 @@ function performUndo(rt: StoreRuntime): UndoResult {
   if (!entry) {
     return 'noop';
   }
+  rt.undoStackBytes = Math.max(0, rt.undoStackBytes - measureEntryBytes(rt, entry));
   const previousDocument = rt.doc;
   const nextDoc = applyStatePatches(previousDocument, entry.inversePatches);
   rt.doc = nextDoc;
@@ -306,6 +326,13 @@ function performRedo(rt: StoreRuntime): RedoResult {
   const nextDoc = applyStatePatches(previousDocument, entry.patches);
   rt.doc = nextDoc;
   rt.undoStack.push(entry);
+  rt.undoStackBytes += measureEntryBytes(rt, entry);
+  rt.undoStackBytes = trimUndoStackEntries(
+    rt.undoStack,
+    rt.undoEntryBytes,
+    rt.undoStackBytes,
+    resolveUndoGuardLimits(rt.maxUndoDepth, rt.maxUndoBytes),
+  );
   const changedNodeIds = extractChangedNodeIds(entry.patches, previousDocument, nextDoc);
   publishDocumentChange(
     rt,
@@ -371,6 +398,7 @@ function replaceStoredDocument(rt: StoreRuntime, nextDoc: ProjectDocument, label
   rt.doc = nextDoc;
   rt.undoStack.length = 0;
   rt.redoStack.length = 0;
+  rt.undoStackBytes = 0;
   const changedNodeIds = new Set<NodeId>([
     ...Object.keys(previousDocument.nodes),
     ...Object.keys(nextDoc.nodes),
@@ -432,8 +460,11 @@ export function createDocumentStore(
     doc: initialDoc ?? createDocument(),
     camera: options?.initialCamera ?? createDefaultCamera(),
     maxUndoDepth: options?.maxUndoDepth,
+    maxUndoBytes: options?.maxUndoBytes,
     undoStack: [],
     redoStack: [],
+    undoEntryBytes: new WeakMap<HistoryEntry, number>(),
+    undoStackBytes: 0,
     activeTxOpen: false,
     historyMetaProvider: null,
     sessionUndo: null,
