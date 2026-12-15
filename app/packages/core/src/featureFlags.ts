@@ -77,7 +77,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   /** Show 3D Text / Emboss & Deboss tool in Sketch Shapes & Part More. */
   textEmboss: false,
   /** P1-F: default 200-entry + patch-size undo cap and frozen start-up feature-flag snapshot. */
-  memoryFlagGuards: false,
+  memoryFlagGuards: true,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

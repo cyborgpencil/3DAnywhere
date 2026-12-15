@@ -641,7 +641,7 @@ What is left in the entry graph is what must run synchronously or at first paint
 
 ### 19.6 Persistence and history
 
-Immer patches, 10 snapshots and OPFS plus IndexedDB stay. Animation keyframes and CAM operations are small document data and go in the timeline and history. Playback state (`TimeCursorStore` in `core/src/store/timeCursor.ts`), simulation results, toolpath previews and G-code text are derived or ephemeral view data, cached by input hash or held in memory, never part of undo and never written by autosave while they run. The optional mesh cache in the `.3da` file is the place for a derived-data cache if one is needed.
+Immer patches, 10 snapshots and OPFS plus IndexedDB stay. With `P1-F` (`memoryFlagGuards: true` default), document undo history is bounded at `200` entries and `8 MiB` estimated patch bytes (`core/src/store/undoGuard.ts`, wired in `app/src/runtime.ts`), and `core/src/featureFlags.ts` reads URL/storage overrides once at start into a frozen snapshot (`getFeatureFlagSnapshot()`) while keeping test overrides active. Animation keyframes and CAM operations are small document data and go in the timeline and history. Playback state (`TimeCursorStore` in `core/src/store/timeCursor.ts`), simulation results, toolpath previews and G-code text are derived or ephemeral view data, cached by input hash or held in memory, never part of undo and never written by autosave while they run. The optional mesh cache in the `.3da` file is the place for a derived-data cache if one is needed.
 
 ### 19.7 Not verified
 
