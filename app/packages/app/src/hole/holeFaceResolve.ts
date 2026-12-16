@@ -13,6 +13,7 @@ import { pickFacePointAt } from '../model/pickFaceAdapter';
 import { attachFaceTopoSignature } from '../model/pickFaceTopo';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { WorldViewModule } from '../world/worldViewLoader';
+import { getLoadedHoleFeature } from './holeFeatureLoader';
 import type { HoleSessionDeps } from './useHoleSession';
 
 function roundCoordMm(value: number): number {
@@ -266,6 +267,54 @@ export function resolvePickedHoleFace(
     plane: curvedPlane,
     pointMm: hit.pointMm,
     targetBboxMm,
+  };
+}
+
+/** Resolves a cylindrical boss face click for `external-thread` mode. */
+export function resolvePickedCylinderBoss(
+  deps: HoleSessionDeps,
+  worldView: WorldViewModule,
+  pointPx: { readonly x: number; readonly y: number },
+) {
+  const hit = pickFacePointAt(worldView, {
+    camera: deps.camera,
+    viewport: deps.viewport,
+    point: pointPx,
+    solids: deps.solids,
+  });
+  if (!hit || hit.ref.faceId === undefined) return null;
+  const solid = deps.meshes.find((s) => s.handleId === hit.ref.handleId);
+  if (!solid) return null;
+  const loaded = getLoadedHoleFeature();
+  const cylinderAxis = loaded?.estimateCylinderFromFaceGroup(
+    solid.mesh,
+    hit.ref.faceId,
+    hit.pointMm,
+  );
+  if (!cylinderAxis) return null;
+  const targetBodyId = solid.featureId ?? deps.features[0]?.id ?? 'body-0';
+  const owner = solid.featureId ? (findFeatureName(deps.doc, solid.featureId) ?? 'Body') : 'Body';
+  const plane = orthonormalizeHolePlane({
+    originMm: cylinderAxis.originMm,
+    normal: {
+      x: -cylinderAxis.axis.x,
+      y: -cylinderAxis.axis.y,
+      z: -cylinderAxis.axis.z,
+    },
+    xAxis: Math.abs(cylinderAxis.axis.z) < 0.9 ? { x: 0, y: 0, z: 1 } : { x: 1, y: 0, z: 0 },
+  });
+  return {
+    face: attachFaceTopoSignature(
+      { kind: 'face' as const, featureId: targetBodyId, role: `cyl:${String(hit.ref.faceId)}` },
+      deps.lastRebuild,
+      solid.featureId,
+      hit.ref.faceId,
+    ),
+    targetBodyId,
+    directFacePlane: plane,
+    faceLabel: `${owner} · Cylinder Ø ${String(roundCoordMm(cylinderAxis.radiusMm * 2))} mm`,
+    plane,
+    cylinderAxis,
   };
 }
 

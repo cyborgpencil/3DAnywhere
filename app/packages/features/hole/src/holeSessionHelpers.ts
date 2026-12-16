@@ -64,10 +64,32 @@ export function holeValidationError(draft: HoleDraft | null): string | undefined
       return 'Countersink angle must be between 0° and 180°.';
     }
   }
+  if (draft.holeType === 'external-thread' && !draft.thread?.cylinderAxis) {
+    return 'Click a cylindrical face on a boss for External thread.';
+  }
+  if (draft.holeType === 'threaded' && draft.thread?.entryMode === 'countersink') {
+    const minorDiaMm = draft.thread.resolvedSpec?.minorDiaMm ?? draft.diameterMm;
+    if (
+      !Number.isFinite(draft.countersinkDiameterMm) ||
+      draft.countersinkDiameterMm <= minorDiaMm
+    ) {
+      return 'Countersink diameter must exceed minor bore diameter.';
+    }
+  }
   return undefined;
 }
 
 export function buildPreviewHoleFeature(draft: HoleDraft): HoleFeature {
+  const isThreadMode = draft.holeType === 'threaded' || draft.holeType === 'external-thread';
+  const threadSpec = isThreadMode ? draft.thread?.resolvedSpec : undefined;
+  const diameterMm = threadSpec
+    ? draft.holeType === 'external-thread'
+      ? threadSpec.majorDiaMm
+      : threadSpec.minorDiaMm
+    : draft.diameterMm;
+  const hasCountersink =
+    draft.holeType === 'countersink' ||
+    (draft.holeType === 'threaded' && threadSpec?.entryMode === 'countersink');
   return {
     id: 'preview-hole',
     name: 'Preview',
@@ -78,15 +100,16 @@ export function buildPreviewHoleFeature(draft: HoleDraft): HoleFeature {
     ...(draft.directFacePlane ? { facePlane: draft.directFacePlane } : {}),
     pointsMm: draft.pointsMm.map((pt) => ({ ...pt })),
     holeType: draft.holeType,
-    diameterMm: draft.diameterMm,
+    diameterMm,
     depth: draft.depthMode === 'through' ? 'through' : draft.distanceDepthMm,
+    ...(threadSpec ? { threadSpec } : {}),
     ...(draft.holeType === 'counterbore'
       ? {
           counterboreDiameterMm: draft.counterboreDiameterMm,
           counterboreDepthMm: draft.counterboreDepthMm,
         }
       : {}),
-    ...(draft.holeType === 'countersink'
+    ...(hasCountersink
       ? {
           countersinkDiameterMm: draft.countersinkDiameterMm,
           countersinkAngleDeg: draft.countersinkAngleDeg,
@@ -124,6 +147,7 @@ function holeSignature(feature: HoleFeature): string {
     feature.counterboreDepthMm ?? null,
     feature.countersinkDiameterMm ?? null,
     feature.countersinkAngleDeg ?? null,
+    feature.threadSpec ?? null,
   ]);
 }
 

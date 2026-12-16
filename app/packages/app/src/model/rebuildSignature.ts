@@ -181,6 +181,7 @@ function modifierFeatureSignature(feature: ModifierFeature) {
       suppressed: feature.suppressed,
       face: feature.face,
       targetBodyId: feature.targetBodyId ?? null,
+      facePlane: feature.facePlane ?? null,
       pointsMm: feature.pointsMm,
       holeType: feature.holeType,
       diameterMm: feature.diameterMm,
@@ -189,6 +190,7 @@ function modifierFeatureSignature(feature: ModifierFeature) {
       counterboreDepthMm: feature.counterboreDepthMm ?? null,
       countersinkDiameterMm: feature.countersinkDiameterMm ?? null,
       countersinkAngleDeg: feature.countersinkAngleDeg ?? null,
+      threadSpec: feature.threadSpec ?? null,
     };
   }
   if (feature.kind === 'linear-pattern') {

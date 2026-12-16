@@ -37,7 +37,7 @@ const BARREL_TREESHAKE = {
       sideEffects: false,
     },
     {
-      test: /[\\/]packages[\\/]core[\\/]src[\\/](?:document[\\/]|tools[\\/]|math[\\/]|commands[\\/]immer\.ts)/,
+      test: /[\\/]packages[\\/]core[\\/]src[\\/](?:document[\\/]|tools[\\/]|math[\\/]|threads[\\/]|commands[\\/]immer\.ts)/,
       sideEffects: false,
     },
   ],

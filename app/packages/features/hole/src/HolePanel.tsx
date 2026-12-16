@@ -14,9 +14,11 @@ import {
   type SharedFieldHandlers,
 } from './HolePanelSections';
 import { HoleReferenceRows } from './HoleReferenceSections';
+import { HoleThreadRows } from './HoleThreadSections';
 import { formatHoleSummary } from './holePlaneMath';
 import { holeSpacingWarning } from './holeReferenceMath';
-import type { HoleDraft, HoleFieldKey } from './types';
+import { defaultHoleThreadDraft, resolveHoleThreadSpec } from './holeThreadResolve';
+import type { HoleDraft, HoleFieldKey, HoleThreadDraft } from './types';
 import './hole-panel.css';
 
 export type HolePanelProps = {
@@ -47,6 +49,7 @@ export type HolePanelProps = {
   readonly onTogglePickReference2?: (() => void) | undefined;
   readonly onClearReference2?: (() => void) | undefined;
   readonly onFlipReference2?: (() => void) | undefined;
+  readonly onThreadChange?: ((nextThread: HoleThreadDraft) => void) | undefined;
   readonly onApply: () => void;
   readonly onCancel: () => void;
 };
@@ -267,6 +270,66 @@ function HolePanelFooterChrome({
   );
 }
 
+function applyThreadTypeSelection(
+  props: HolePanelProps,
+  holeType: HolePanelProps['draft']['holeType'],
+): void {
+  if (holeType === 'threaded' || holeType === 'external-thread') {
+    const cur = props.draft.thread ?? defaultHoleThreadDraft();
+    const resolved = resolveHoleThreadSpec(cur, holeType);
+    props.onThreadChange?.({
+      ...cur,
+      ...(holeType === 'threaded' && cur.cylinderAxis ? { cylinderAxis: null } : {}),
+      resolvedSpec: resolved.spec,
+    });
+  }
+  props.onTypeChange(holeType);
+}
+
+function applyThreadDraftPatch(
+  props: HolePanelProps,
+  patch: Partial<NonNullable<HolePanelProps['draft']['thread']>>,
+): void {
+  const cur = props.draft.thread ?? defaultHoleThreadDraft();
+  const merged = { ...cur, ...patch };
+  const mode = props.draft.holeType === 'external-thread' ? 'external-thread' : 'threaded';
+  const resolved = resolveHoleThreadSpec(merged, mode);
+  props.onThreadChange?.({ ...merged, resolvedSpec: resolved.spec });
+}
+
+function HolePointPlacementFields({
+  props,
+  shared,
+  selectedPoint,
+}: {
+  readonly props: HolePanelProps;
+  readonly shared: ReturnType<typeof createHoleSharedHandlers>;
+  readonly selectedPoint: HolePanelProps['draft']['pointsMm'][number] | undefined;
+}): ReactElement | null {
+  if (props.draft.holeType === 'external-thread') return null;
+  return (
+    <>
+      <HolePointsRow
+        draft={props.draft}
+        selectedPointIndex={props.selectedPointIndex}
+        onSelectPoint={props.onSelectPoint}
+        onRemovePoint={props.onRemovePoint}
+      />
+      <HoleReferenceRows
+        draft={props.draft}
+        shared={shared}
+        onTogglePickReference={props.onTogglePickReference}
+        onClearReference={props.onClearReference}
+        onFlipReference={props.onFlipReference}
+        onTogglePickReference2={props.onTogglePickReference2}
+        onClearReference2={props.onClearReference2}
+        onFlipReference2={props.onFlipReference2}
+      />
+      <HolePointCoordRows selectedPoint={selectedPoint} shared={shared} />
+    </>
+  );
+}
+
 /** Main UI v2 floating Hole card matching solid-09-hole-panel.html and param-interactive-02. */
 export function HolePanel(props: HolePanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
@@ -315,26 +378,21 @@ export function HolePanel(props: HolePanelProps): ReactElement {
       <HolePrimaryRows
         draft={props.draft}
         shared={shared}
-        onTypeChange={props.onTypeChange}
+        onTypeChange={(holeType) => {
+          applyThreadTypeSelection(props, holeType);
+        }}
         onDepthModeChange={props.onDepthModeChange}
       />
-      <HolePointsRow
-        draft={props.draft}
-        selectedPointIndex={props.selectedPointIndex}
-        onSelectPoint={props.onSelectPoint}
-        onRemovePoint={props.onRemovePoint}
-      />
-      <HoleReferenceRows
-        draft={props.draft}
-        shared={shared}
-        onTogglePickReference={props.onTogglePickReference}
-        onClearReference={props.onClearReference}
-        onFlipReference={props.onFlipReference}
-        onTogglePickReference2={props.onTogglePickReference2}
-        onClearReference2={props.onClearReference2}
-        onFlipReference2={props.onFlipReference2}
-      />
-      <HolePointCoordRows selectedPoint={selectedPoint} shared={shared} />
+      {props.onThreadChange ? (
+        <HoleThreadRows
+          draft={props.draft}
+          shared={shared}
+          onThreadChange={(patch) => {
+            applyThreadDraftPatch(props, patch);
+          }}
+        />
+      ) : null}
+      <HolePointPlacementFields props={props} shared={shared} selectedPoint={selectedPoint} />
       <HolePanelFooterChrome
         draft={props.draft}
         displayUnit={props.displayUnit}

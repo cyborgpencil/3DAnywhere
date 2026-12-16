@@ -2,6 +2,7 @@ import { displayToMm, mmToDisplay, type UnitSettings } from '@3da/core';
 import { parseNumberPadValue, type NumberPadFieldSpec, type NumberPadState } from '@3da/ui';
 import type { HoleDraft, HoleFieldKey } from '../../../features/hole/src/index';
 import type { CustomNumberPadBridge } from '../useSketchNumberPad';
+import { getLoadedHoleFeature } from './holeFeatureLoader';
 
 const HOLE_FIELD_KEYS: readonly HoleFieldKey[] = [
   'hole-diameter',
@@ -17,6 +18,13 @@ const HOLE_FIELD_KEYS: readonly HoleFieldKey[] = [
   'hole-ref-offset',
   'hole-ref-offset-y',
   'hole-ref2-offset',
+  'hole-thread-major',
+  'hole-thread-pitch',
+  'hole-thread-flank',
+  'hole-thread-starts',
+  'hole-thread-clearance',
+  'hole-thread-crest',
+  'hole-thread-root',
 ];
 
 export function isHoleFieldKey(key: string): key is HoleFieldKey {
@@ -35,8 +43,21 @@ function visibleHoleFieldKeys(
   selectedPointIndex: number | null,
 ): HoleFieldKey[] {
   if (!draft) return [];
-  const keys: HoleFieldKey[] = ['hole-diameter'];
-  if (draft.holeType === 'counterbore') {
+  const isThreadMode = draft.holeType === 'threaded' || draft.holeType === 'external-thread';
+  const keys: HoleFieldKey[] = isThreadMode ? [] : ['hole-diameter'];
+  if (isThreadMode && draft.thread) {
+    if (draft.thread.system === 'custom') {
+      keys.push('hole-thread-major', 'hole-thread-pitch', 'hole-thread-flank');
+    }
+    keys.push('hole-thread-starts');
+    if (draft.thread.fitPreset === 'custom') {
+      keys.push('hole-thread-clearance');
+    }
+    keys.push('hole-thread-crest', 'hole-thread-root');
+    if (draft.holeType === 'threaded' && draft.thread.entryMode === 'countersink') {
+      keys.push('hole-cs-diameter', 'hole-cs-angle');
+    }
+  } else if (draft.holeType === 'counterbore') {
     keys.push('hole-cb-diameter', 'hole-cb-depth');
   } else if (draft.holeType === 'countersink') {
     keys.push('hole-cs-diameter', 'hole-cs-angle');
@@ -44,25 +65,27 @@ function visibleHoleFieldKeys(
   if (draft.depthMode === 'distance') {
     keys.push('hole-depth');
   }
-  keys.push('hole-count');
-  if ((draft.holeCount ?? draft.pointsMm.length) >= 2) {
-    keys.push('hole-spacing');
-  }
-  keys.push('hole-ref-offset');
-  if (
-    draft.reference &&
-    !draft.reference2 &&
-    draft.reference.kind !== 'edge' &&
-    draft.reference.kind !== 'face' &&
-    draft.reference.kind !== 'hole-center'
-  ) {
-    keys.push('hole-ref-offset-y');
-  }
-  if (draft.reference && draft.reference2) {
-    keys.push('hole-ref2-offset');
-  }
-  if (selectedPointIndex !== null && draft.pointsMm[selectedPointIndex]) {
-    keys.push('hole-pt-x', 'hole-pt-y');
+  if (draft.holeType !== 'external-thread') {
+    keys.push('hole-count');
+    if ((draft.holeCount ?? draft.pointsMm.length) >= 2) {
+      keys.push('hole-spacing');
+    }
+    keys.push('hole-ref-offset');
+    if (
+      draft.reference &&
+      !draft.reference2 &&
+      draft.reference.kind !== 'edge' &&
+      draft.reference.kind !== 'face' &&
+      draft.reference.kind !== 'hole-center'
+    ) {
+      keys.push('hole-ref-offset-y');
+    }
+    if (draft.reference && draft.reference2) {
+      keys.push('hole-ref2-offset');
+    }
+    if (selectedPointIndex !== null && draft.pointsMm[selectedPointIndex]) {
+      keys.push('hole-pt-x', 'hole-pt-y');
+    }
   }
   return keys;
 }
@@ -116,6 +139,49 @@ function holeOffsetSpec(
     allowNegative: true,
     initialValue: mmToDisplay(mm, units.displayUnit),
   };
+}
+
+function threadHoleSpecForKey(
+  key: string,
+  draft: HoleDraft,
+  lengthSpec: (label: string, mm: number) => NumberPadFieldSpec,
+): NumberPadFieldSpec | null {
+  switch (key) {
+    case 'hole-thread-major':
+      return lengthSpec('Major Ø', draft.thread?.customMajorDiaMm ?? 10);
+    case 'hole-thread-pitch':
+      return lengthSpec('Pitch', draft.thread?.customPitchMm ?? 1.5);
+    case 'hole-thread-flank':
+      return {
+        key,
+        label: 'Flank angle',
+        unit: '°',
+        precision: 0.1,
+        allowNegative: false,
+        min: 10,
+        max: 90,
+        initialValue: draft.thread?.flankAngleDeg ?? 60,
+      };
+    case 'hole-thread-starts':
+      return {
+        key,
+        label: 'Starts',
+        unit: '',
+        precision: 1,
+        allowNegative: false,
+        min: 1,
+        max: 8,
+        initialValue: draft.thread?.starts ?? 1,
+      };
+    case 'hole-thread-clearance':
+      return lengthSpec('Clearance', draft.thread?.radialClearanceMm ?? 0.2);
+    case 'hole-thread-crest':
+      return lengthSpec('Crest trunc.', draft.thread?.crestTruncationMm ?? 0.1);
+    case 'hole-thread-root':
+      return lengthSpec('Root clear.', draft.thread?.rootClearanceMm ?? 0.1);
+    default:
+      return null;
+  }
 }
 
 function holeSpecForKey(
@@ -177,12 +243,11 @@ function holeSpecForKey(
         initialValue: draft.countersinkAngleDeg,
       };
     default:
-      return null;
+      return threadHoleSpecForKey(key, draft, lengthSpec);
   }
 }
 
-/** Builds the NumberPad bridge for the active Hole dialog. */
-export function createHoleNumberPadBridge(deps: {
+type HolePadDeps = {
   readonly isOpen: () => boolean;
   readonly getDraft: () => HoleDraft | null;
   readonly getSelectedPointIndex: () => number | null;
@@ -193,7 +258,50 @@ export function createHoleNumberPadBridge(deps: {
   readonly updateHoleSpacing?: ((spacingMm: number) => void) | undefined;
   readonly updateReferenceOffset?: ((offsetMm: number, offsetYMm?: number) => void) | undefined;
   readonly updateReference2Offset?: ((offsetMm: number) => void) | undefined;
-}): CustomNumberPadBridge {
+};
+
+function applyThreadPadValue(deps: HolePadDeps, key: string, value: number, mm: number): boolean {
+  if (
+    key !== 'hole-thread-flank' &&
+    key !== 'hole-thread-starts' &&
+    key !== 'hole-thread-major' &&
+    key !== 'hole-thread-pitch' &&
+    key !== 'hole-thread-clearance' &&
+    key !== 'hole-thread-crest' &&
+    key !== 'hole-thread-root'
+  ) {
+    return false;
+  }
+  const draft = deps.getDraft();
+  const cur = draft?.thread;
+  if (!cur) return true;
+  const patch =
+    key === 'hole-thread-starts'
+      ? { starts: Math.max(1, Math.min(8, Math.round(value))) }
+      : key === 'hole-thread-flank'
+        ? { flankAngleDeg: Math.max(10, Math.min(90, value)) }
+        : key === 'hole-thread-major'
+          ? { customMajorDiaMm: mm, sizeAutoMatched: false }
+          : key === 'hole-thread-pitch'
+            ? { customPitchMm: mm, sizeAutoMatched: false }
+            : key === 'hole-thread-clearance'
+              ? { radialClearanceMm: Math.max(0, Math.min(1, mm)) }
+              : key === 'hole-thread-crest'
+                ? { crestTruncationMm: Math.max(0, Math.min(1, mm)) }
+                : { rootClearanceMm: Math.max(0, Math.min(1, mm)) };
+  const next = { ...cur, ...patch };
+  const loaded = getLoadedHoleFeature();
+  const mode = draft.holeType === 'external-thread' ? 'external-thread' : 'threaded';
+  deps.updateDraft({
+    thread: loaded
+      ? { ...next, resolvedSpec: loaded.resolveHoleThreadSpec(next, mode).spec }
+      : next,
+  });
+  return true;
+}
+
+/** Builds the NumberPad bridge for the active Hole dialog. */
+export function createHoleNumberPadBridge(deps: HolePadDeps): CustomNumberPadBridge {
   return {
     isActive: deps.isOpen,
     getFieldKeys: () => visibleHoleFieldKeys(deps.getDraft(), deps.getSelectedPointIndex()),
@@ -213,6 +321,7 @@ export function createHoleNumberPadBridge(deps: {
         return;
       }
       const mm = displayToMm(value, deps.getUnits().displayUnit);
+      if (applyThreadPadValue(deps, key, value, mm)) return;
       if (key === 'hole-diameter') deps.updateDraft({ diameterMm: mm });
       else if (key === 'hole-spacing') deps.updateHoleSpacing?.(mm);
       else if (key === 'hole-depth') deps.updateDraft({ distanceDepthMm: mm });

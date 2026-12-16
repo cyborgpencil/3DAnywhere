@@ -101,5 +101,11 @@ export function formatHoleSummary(draft: HoleDraft, unit: DisplayUnit, precision
     const csDia = formatLength(draft.countersinkDiameterMm, unit, { precision });
     return `Ø ${dia} · C'sink Ø ${csDia} × ${String(Math.round(draft.countersinkAngleDeg))}° · ${depthText}`;
   }
+  if (draft.holeType === 'threaded' || draft.holeType === 'external-thread') {
+    const label = draft.thread?.sizeLabel ?? 'M10';
+    return draft.holeType === 'external-thread'
+      ? `${label} Ext. Thread · ${depthText}`
+      : `${label} Threaded · ${depthText}`;
+  }
   return `Ø ${dia} · ${depthText}`;
 }

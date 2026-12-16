@@ -1,7 +1,7 @@
 import type { DisplayUnit } from '@3da/core';
 import type { NumberPadKey } from '@3da/ui';
 import type { ReactElement } from 'react';
-import type { HoleFieldKey } from '../../../features/hole/src/index';
+import type { HoleFieldKey, HoleThreadDraft } from '../../../features/hole/src/index';
 import { LazyHolePanel } from './LazyHolePanel';
 import type { HoleSession } from './useHoleSession';
 
@@ -46,6 +46,9 @@ export function HolePanelChrome(props: {
       onPadDone={props.onPadDone}
       onTypeChange={(holeType) => {
         props.hole.updateDraft({ holeType });
+      }}
+      onThreadChange={(nextThread: HoleThreadDraft) => {
+        props.hole.updateDraft({ thread: nextThread });
       }}
       onDepthModeChange={(depthMode) => {
         props.hole.updateDraft({ depthMode });

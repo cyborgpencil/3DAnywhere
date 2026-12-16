@@ -92,9 +92,15 @@ export type PlaneSource =
   | { readonly kind: 'camera' }
   | { readonly kind: 'free' };
 
-export type HoleType = 'simple' | 'counterbore' | 'countersink';
+import type { HoleDepth, HoleThreadSpec, HoleType } from './holeTypes';
 
-export type HoleDepth = 'through' | number;
+export type {
+  HoleCylinderAxisSpec,
+  HoleDepth,
+  HoleThreadEntryMode,
+  HoleThreadSpec,
+  HoleType,
+} from './holeTypes';
 
 export type FeatureStatus = 'ok' | 'warning' | 'failed';
 
@@ -219,6 +225,7 @@ export type HoleFeature = FeatureBase & {
   readonly counterboreDepthMm?: number | undefined;
   readonly countersinkDiameterMm?: number | undefined;
   readonly countersinkAngleDeg?: number | undefined;
+  readonly threadSpec?: HoleThreadSpec | undefined;
 };
 
 export type FilletMode = 'fillet' | 'chamfer';
@@ -603,13 +610,4 @@ export type ProjectDocument = {
   readonly parametricObjects?: readonly ParametricObjectInstance[] | undefined;
 };
 
-export type CameraProjection = 'orthographic' | 'perspective';
-
-/** Ephemeral camera/view state kept separate from ProjectDocument and undo history. */
-export type CameraState = {
-  readonly position: Vec3;
-  readonly target: Vec3;
-  readonly up: Vec3;
-  readonly projection: CameraProjection;
-  readonly zoom: number;
-};
+export type { CameraProjection, CameraState } from './cameraTypes';

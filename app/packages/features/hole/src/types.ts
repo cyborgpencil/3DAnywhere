@@ -1,4 +1,15 @@
-import type { FacePlaneSource, HoleType, NodeId, Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
+import type {
+  FacePlaneSource,
+  HoleCylinderAxisSpec,
+  HoleThreadEntryMode,
+  HoleThreadSpec,
+  HoleType,
+  NodeId,
+  ThreadFitPreset,
+  Vec2Mm,
+  Vec3,
+  Vec3Mm,
+} from '@3da/core';
 
 export type HoleFacePlane = {
   readonly originMm: Vec3Mm;
@@ -19,6 +30,29 @@ export type HoleReferenceSpec = {
   readonly normalSign?: 1 | -1 | undefined;
 };
 
+export type HoleThreadDraft = {
+  readonly system: 'metric' | 'sae' | 'tr' | 'acme' | 'custom';
+  readonly sizeLabel: string;
+  readonly threadSeries: 'coarse' | 'fine';
+  readonly customMajorDiaMm: number;
+  readonly customPitchMm: number;
+  readonly starts: number;
+  readonly leftHand: boolean;
+  readonly flankAngleDeg: number;
+  readonly crestFlatMm: number;
+  readonly rootFlatMm: number;
+  readonly fitPreset: ThreadFitPreset;
+  readonly radialClearanceMm: number;
+  readonly matesWithMetal: boolean;
+  readonly crestTruncationMm: number;
+  readonly rootClearanceMm: number;
+  readonly firstTurnChamfer: boolean;
+  readonly entryMode: HoleThreadEntryMode;
+  readonly sizeAutoMatched?: boolean | undefined;
+  readonly cylinderAxis?: HoleCylinderAxisSpec | null | undefined;
+  readonly resolvedSpec?: HoleThreadSpec | undefined;
+};
+
 export type HoleDraft = {
   readonly face: FacePlaneSource | null;
   readonly targetBodyId: NodeId | null;
@@ -35,6 +69,7 @@ export type HoleDraft = {
   readonly counterboreDepthMm: number;
   readonly countersinkDiameterMm: number;
   readonly countersinkAngleDeg: number;
+  readonly thread?: HoleThreadDraft | undefined;
   readonly reference?: HoleReferenceSpec | null | undefined;
   readonly referencePicking?: boolean | undefined;
   readonly referencePickSlot?: 1 | 2 | null | undefined;
@@ -65,7 +100,14 @@ export type HoleFieldKey =
   | 'hole-pt-y'
   | 'hole-ref-offset'
   | 'hole-ref-offset-y'
-  | 'hole-ref2-offset';
+  | 'hole-ref2-offset'
+  | 'hole-thread-major'
+  | 'hole-thread-pitch'
+  | 'hole-thread-flank'
+  | 'hole-thread-starts'
+  | 'hole-thread-clearance'
+  | 'hole-thread-crest'
+  | 'hole-thread-root';
 
 export type HoleValidationResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: string };

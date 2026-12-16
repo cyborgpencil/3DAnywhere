@@ -1,5 +1,5 @@
 import type { ReactElement, RefObject } from 'react';
-import { mmToDisplay, type DisplayUnit, type HoleType } from '@3da/core';
+import { isFeatureEnabled, mmToDisplay, type DisplayUnit, type HoleType } from '@3da/core';
 import {
   DialogNumericRow,
   DialogSegmentedRow,
@@ -7,13 +7,24 @@ import {
   type NumberPadKey,
   type OptionHelpEntry,
 } from '@3da/ui';
-import type { HoleDraft, HoleFieldKey } from './types';
+import type { HoleDraft, HoleFieldKey, HoleThreadDraft } from './types';
 
-export const TYPE_OPTIONS = [
+export const BASE_TYPE_OPTIONS = [
   { value: 'simple', label: 'Simple', testId: 'hole-type-simple' },
   { value: 'counterbore', label: 'Counterbore', testId: 'hole-type-counterbore' },
   { value: 'countersink', label: 'Countersink', testId: 'hole-type-countersink' },
 ] as const;
+
+export const THREAD_TYPE_OPTIONS = [
+  { value: 'threaded', label: 'Threaded', testId: 'hole-type-threaded' },
+  { value: 'external-thread', label: 'Ext. Thread', testId: 'hole-type-external-thread' },
+] as const;
+
+export function getTypeOptions() {
+  return isFeatureEnabled('paramThreadsPlus')
+    ? [...BASE_TYPE_OPTIONS, ...THREAD_TYPE_OPTIONS]
+    : [...BASE_TYPE_OPTIONS];
+}
 
 export const DEPTH_OPTIONS = [
   { value: 'through', label: 'Through all', testId: 'hole-depth-through' },
@@ -292,8 +303,10 @@ export function HolePrimaryRows({
   readonly onTypeChange: (value: HoleType) => void;
   readonly onDepthModeChange: (value: 'through' | 'distance') => void;
 }): ReactElement {
-  const typeHelp =
-    'Simple straight bore, Counterbore (flat socket seat), or Countersink (chamfered cone).';
+  const isThreadMode = draft.holeType === 'threaded' || draft.holeType === 'external-thread';
+  const typeHelp = isFeatureEnabled('paramThreadsPlus')
+    ? 'Simple, Counterbore, Countersink, Threaded hole, or External thread on a cylindrical boss.'
+    : 'Simple straight bore, Counterbore (flat socket seat), or Countersink (chamfered cone).';
   return (
     <>
       <DialogSegmentedRow
@@ -311,24 +324,29 @@ export function HolePrimaryRows({
           />
         }
         testId="hole-type"
-        options={TYPE_OPTIONS}
+        options={getTypeOptions()}
         selectedValue={draft.holeType}
         onSelect={(val) => {
           onTypeChange(val as HoleType);
         }}
       />
-      {holeNumericRow(shared, {
-        fieldKey: 'hole-diameter',
-        label: 'Diameter',
-        helpText: `Finished bore diameter in ${shared.displayUnit}.`,
-        testId: 'hole-diameter',
-        inputTestId: 'hole-diameter-input',
-        value: mmToDisplay(draft.diameterMm, shared.displayUnit),
-        unit: shared.displayUnit,
-      })}
+      {!isThreadMode
+        ? holeNumericRow(shared, {
+            fieldKey: 'hole-diameter',
+            label: 'Diameter',
+            helpText: `Finished bore diameter in ${shared.displayUnit}.`,
+            testId: 'hole-diameter',
+            inputTestId: 'hole-diameter-input',
+            value: mmToDisplay(draft.diameterMm, shared.displayUnit),
+            unit: shared.displayUnit,
+          })
+        : null}
       <HoleSubtypeRows draft={draft} shared={shared} />
       <HoleDepthRows draft={draft} shared={shared} onDepthModeChange={onDepthModeChange} />
-      <HolePatternRows draft={draft} shared={shared} />
+      {draft.holeType !== 'external-thread' ? (
+        <HolePatternRows draft={draft} shared={shared} />
+      ) : null}
     </>
   );
 }
+export type { HoleThreadDraft };

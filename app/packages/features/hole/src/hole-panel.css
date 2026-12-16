@@ -229,3 +229,43 @@
   pointer-events: auto;
   cursor: move;
 }
+.hole-panel .dlg-seg {
+  flex-wrap: wrap;
+}
+.hole-thread-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--color-line);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.hole-thread-select {
+  flex: 1;
+  min-width: 0;
+  min-height: 26px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 11.5px;
+}
+.hole-thread-check input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+@media (max-width: 999px), (pointer: coarse) {
+  .hole-thread-select {
+    min-height: 44px;
+  }
+  .hole-panel .dlg-seg__opt {
+    min-height: 44px;
+  }
+  .hole-thread-check {
+    min-height: 44px;
+  }
+}

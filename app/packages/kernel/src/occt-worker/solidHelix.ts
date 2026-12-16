@@ -130,14 +130,14 @@ function alignHelixWireToXAxis(
   centerMm: Vec3Mm,
   axis: Vec3Mm,
   targetXRaw: Vec3Mm | undefined,
-): void {
-  if (!targetXRaw) return;
+): ReturnType<typeof makeHelix> {
+  if (!targetXRaw) return spineWire;
   const dotA = targetXRaw.x * axis.x + targetXRaw.y * axis.y + targetXRaw.z * axis.z;
   const tx = targetXRaw.x - dotA * axis.x;
   const ty = targetXRaw.y - dotA * axis.y;
   const tz = targetXRaw.z - dotA * axis.z;
   const tLen = Math.hypot(tx, ty, tz);
-  if (!(tLen > 1e-6)) return;
+  if (!(tLen > 1e-6)) return spineWire;
   const startP = spineWire.startPoint;
   const [sx0, sy0, sz0] = startP.toTuple();
   startP.delete();
@@ -149,7 +149,7 @@ function alignHelixWireToXAxis(
   const ry = dy - dotAx * axis.y;
   const rz = dz - dotAx * axis.z;
   const rLen = Math.hypot(rx, ry, rz);
-  if (!(rLen > 1e-6)) return;
+  if (!(rLen > 1e-6)) return spineWire;
   const ux = rx / rLen;
   const uy = ry / rLen;
   const uz = rz / rLen;
@@ -163,8 +163,9 @@ function alignHelixWireToXAxis(
   const sinA = cx * axis.x + cy * axis.y + cz * axis.z;
   const angleDeg = (Math.atan2(sinA, cosA) * 180) / Math.PI;
   if (Math.abs(angleDeg) > 1e-3) {
-    spineWire.rotate(angleDeg, asTuple(centerMm), asTuple(axis));
+    return spineWire.rotate(angleDeg, asTuple(centerMm), asTuple(axis));
   }
+  return spineWire;
 }
 
 /**
@@ -211,7 +212,7 @@ export function buildHelixSweepStarts(
   const profSketch = drawingFromClosedContour(profLoop).sketchOnPlane(
     resolvePlane(prof, shiftedProfOrigin),
   ) as Sketch;
-  const spineWire = makeHelix(
+  let spineWire = makeHelix(
     leadMm,
     sweepHeightMm,
     helix.radiusMm,
@@ -221,7 +222,7 @@ export function buildHelixSweepStarts(
   );
   let baseSolid: Shape3D;
   try {
-    alignHelixWireToXAxis(spineWire, helixStartCenter, axis, prof.planeXAxis);
+    spineWire = alignHelixWireToXAxis(spineWire, helixStartCenter, axis, prof.planeXAxis);
     const raw = buildPipeShellSolid(profSketch, spineWire, axis, feature.id);
     baseSolid = trimHelixStartToCylinder(raw, helix, axis, feature.id);
   } finally {

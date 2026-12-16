@@ -95,8 +95,11 @@ export {
   type FilletFeature,
   type FilletMode,
   type GeometryFeature,
+  type HoleCylinderAxisSpec,
   type HoleDepth,
   type HoleFeature,
+  type HoleThreadEntryMode,
+  type HoleThreadSpec,
   type HoleType,
   type ImageMime,
   type ImageNode,
@@ -512,13 +515,8 @@ export {
   resetGizmoCameraLocks,
   subscribeGizmoCameraLock,
 } from './gizmoCameraLock';
-export {
-  createImperativeCameraHost,
-  type ImperativeCameraFrameListener,
-  type ImperativeCameraHost,
-  type ImperativeCameraLane,
-  type ImperativeCameraStats,
-} from './camera/imperativeCameraHost';
+export * from './camera/imperativeCameraHost';
 export * from './featureHost/index';
 export { parseObjRaw, type ParsedRawMeshData } from './tools/objRawParser';
 export { parsePlyRaw } from './tools/plyRawParser';
+export * from './threads/index';

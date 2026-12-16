@@ -19,8 +19,13 @@ import { clearUniversalSnap, probeUniversalSnap } from '../snap/universalSnapHel
 import { getLoadedWorldView, loadWorldView, type WorldViewModule } from '../world/worldViewLoader';
 import type { HoleHoverState } from './HoleCanvasOverlay';
 import { estimateFaceSpan2DMm } from './holeFaceReferencePick';
-import { findFeatureName, resolvePickedHoleFace, worldToFace2D } from './holeFaceResolve';
-import type { getLoadedHoleFeature } from './holeFeatureLoader';
+import {
+  findFeatureName,
+  resolvePickedCylinderBoss,
+  resolvePickedHoleFace,
+  worldToFace2D,
+} from './holeFaceResolve';
+import { getLoadedHoleFeature } from './holeFeatureLoader';
 import { pickCanvasHoleReference, resolveUniversalSnapHoleReference } from './holeReferencePick';
 import type { HoleSessionDeps } from './useHoleSession';
 
@@ -96,6 +101,104 @@ function handleHoleReferenceClick(
   commitDraftState(pickedRef.nextDraft);
 }
 
+function applyExternalThreadBossClick(
+  deps: HoleSessionDeps,
+  worldView: WorldViewModule,
+  pointPx: { readonly x: number; readonly y: number },
+  current: HoleDraft,
+  setSelectedPointIndex: (index: number | null) => void,
+  commitDraftState: (next: HoleDraft | null) => void,
+): void {
+  const boss = resolvePickedCylinderBoss(deps, worldView, pointPx);
+  if (!boss) {
+    deps.showToast('Click a cylindrical face on a boss for External thread', 'warn');
+    return;
+  }
+  const loaded = getLoadedHoleFeature();
+  const baseThread = current.thread ?? loaded?.defaultHoleThreadDraft();
+  const nextThread =
+    baseThread && loaded && baseThread.sizeAutoMatched !== true
+      ? loaded.matchClosestThreadForDiameter(boss.cylinderAxis.radiusMm * 2, baseThread)
+      : baseThread;
+  const mergedThread = nextThread ? { ...nextThread, cylinderAxis: boss.cylinderAxis } : undefined;
+  const resolvedThread =
+    mergedThread && loaded
+      ? {
+          ...mergedThread,
+          resolvedSpec: loaded.resolveHoleThreadSpec(mergedThread, 'external-thread').spec,
+        }
+      : mergedThread;
+  setSelectedPointIndex(0);
+  commitDraftState({
+    ...current,
+    face: boss.face,
+    targetBodyId: boss.targetBodyId,
+    faceLabel: boss.faceLabel,
+    facePlane: boss.plane,
+    directFacePlane: boss.directFacePlane,
+    holeCount: 1,
+    pointsMm: [{ x: 0, y: 0 }],
+    ...(resolvedThread ? { thread: resolvedThread } : {}),
+  });
+}
+
+function applyPlanarHoleClick(
+  deps: HoleSessionDeps,
+  worldView: WorldViewModule,
+  pointPx: { readonly x: number; readonly y: number },
+  current: HoleDraft,
+  setSelectedPointIndex: (index: number | null) => void,
+  commitDraftState: (next: HoleDraft | null) => void,
+): void {
+  const snapMatch = probeHoleSnap(deps, worldView, pointPx);
+  const picked = resolvePickedHoleFace(deps, worldView, pointPx);
+  if (!picked) {
+    deps.showToast('Click any face on a body to place a hole', 'warn');
+    return;
+  }
+  const sameFace = current.face !== null && isSameHoleFace(current.face, picked.face);
+  const allowFaceSwitch = current.pointsMm.length <= 1 && !current.reference && !current.reference2;
+  if (current.pointsMm.length > 0 && current.face && !sameFace && !allowFaceSwitch) {
+    deps.showToast('All holes in one feature must be on the same face', 'warn');
+    return;
+  }
+  const clickedWorldMm =
+    snapMatch && isWorldPointOnHolePlane(picked.plane, snapMatch.target.worldMm)
+      ? snapMatch.target.worldMm
+      : picked.pointMm;
+  const clickedPt = worldToFace2D(picked.plane, clickedWorldMm);
+  const faceSpanMm =
+    (sameFace ? current.faceSpanMm : undefined) ??
+    estimateFaceSpan2DMm(deps.meshes, picked.targetBodyId, picked.plane);
+  const count = current.holeCount ?? 1;
+  const replacingSingleHoleOnNewFace = current.pointsMm.length > 0 && !sameFace && allowFaceSwitch;
+  const nextPoints =
+    (current.pointsMm.length === 0 || replacingSingleHoleOnNewFace) && count >= 2
+      ? applyHoleSpacingPattern(
+          clickedPt,
+          count,
+          current.holeSpacingMm ?? 15,
+          current.spacingDirection2d ?? { x: 1, y: 0 },
+        )
+      : replacingSingleHoleOnNewFace || current.pointsMm.length === 0
+        ? [clickedPt]
+        : [...current.pointsMm, clickedPt];
+  setSelectedPointIndex(
+    replacingSingleHoleOnNewFace || current.pointsMm.length === 0 ? 0 : current.pointsMm.length,
+  );
+  commitDraftState({
+    ...current,
+    face: picked.face,
+    targetBodyId: picked.targetBodyId,
+    faceLabel: picked.faceLabel,
+    facePlane: picked.plane,
+    directFacePlane: picked.directFacePlane,
+    faceSpanMm,
+    holeCount: nextPoints.length,
+    pointsMm: nextPoints,
+  });
+}
+
 export function handleHoleCanvasClick(
   deps: HoleSessionDeps,
   draftRef: { current: HoleDraft | null },
@@ -119,55 +222,25 @@ export function handleHoleCanvasClick(
       );
       return;
     }
-    const snapMatch = probeHoleSnap(deps, worldView, pointPx);
-    const picked = resolvePickedHoleFace(deps, worldView, pointPx);
-    if (!picked) {
-      deps.showToast('Click any face on a body to place a hole', 'warn');
+    if (current.holeType === 'external-thread') {
+      applyExternalThreadBossClick(
+        deps,
+        worldView,
+        pointPx,
+        current,
+        setSelectedPointIndex,
+        commitDraftState,
+      );
       return;
     }
-    const sameFace = current.face !== null && isSameHoleFace(current.face, picked.face);
-    const allowFaceSwitch =
-      current.pointsMm.length <= 1 && !current.reference && !current.reference2;
-    if (current.pointsMm.length > 0 && current.face && !sameFace && !allowFaceSwitch) {
-      deps.showToast('All holes in one feature must be on the same face', 'warn');
-      return;
-    }
-    const clickedWorldMm =
-      snapMatch && isWorldPointOnHolePlane(picked.plane, snapMatch.target.worldMm)
-        ? snapMatch.target.worldMm
-        : picked.pointMm;
-    const clickedPt = worldToFace2D(picked.plane, clickedWorldMm);
-    const faceSpanMm =
-      (sameFace ? current.faceSpanMm : undefined) ??
-      estimateFaceSpan2DMm(deps.meshes, picked.targetBodyId, picked.plane);
-    const count = current.holeCount ?? 1;
-    const replacingSingleHoleOnNewFace =
-      current.pointsMm.length > 0 && !sameFace && allowFaceSwitch;
-    const nextPoints =
-      (current.pointsMm.length === 0 || replacingSingleHoleOnNewFace) && count >= 2
-        ? applyHoleSpacingPattern(
-            clickedPt,
-            count,
-            current.holeSpacingMm ?? 15,
-            current.spacingDirection2d ?? { x: 1, y: 0 },
-          )
-        : replacingSingleHoleOnNewFace || current.pointsMm.length === 0
-          ? [clickedPt]
-          : [...current.pointsMm, clickedPt];
-    setSelectedPointIndex(
-      replacingSingleHoleOnNewFace || current.pointsMm.length === 0 ? 0 : current.pointsMm.length,
+    applyPlanarHoleClick(
+      deps,
+      worldView,
+      pointPx,
+      current,
+      setSelectedPointIndex,
+      commitDraftState,
     );
-    commitDraftState({
-      ...current,
-      face: picked.face,
-      targetBodyId: picked.targetBodyId,
-      faceLabel: picked.faceLabel,
-      facePlane: picked.plane,
-      directFacePlane: picked.directFacePlane,
-      faceSpanMm,
-      holeCount: nextPoints.length,
-      pointsMm: nextPoints,
-    });
   };
   const mod = getLoadedWorldView();
   if (mod) handleWith(mod);

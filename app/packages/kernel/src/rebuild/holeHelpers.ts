@@ -105,6 +105,23 @@ export function validateHoleFeature(feature: HoleFeature): void {
       );
     }
   }
+  if (feature.holeType === 'threaded' || feature.holeType === 'external-thread') {
+    const ts = feature.threadSpec;
+    if (!ts || !Number.isFinite(ts.majorDiaMm) || !Number.isFinite(ts.minorDiaMm)) {
+      throw new KernelError(
+        'invalid-input',
+        'Threaded hole requires a valid threadSpec.',
+        feature.id,
+      );
+    }
+    if (ts.minorDiaMm <= 0 || ts.minorDiaMm >= ts.majorDiaMm || ts.pitchMm <= 0) {
+      throw new KernelError(
+        'invalid-input',
+        'Thread major diameter must exceed minor diameter with positive pitch.',
+        feature.id,
+      );
+    }
+  }
 }
 
 /** Resolves a face plane from the live target solid (with topological fallback) first, then cached `featureFaces`. */
@@ -270,6 +287,19 @@ export function estimateSingleHoleVolumeMm3(
   feature: HoleFeature,
   effectiveDepthMm: number,
 ): number {
+  if (feature.holeType === 'external-thread' && feature.threadSpec) {
+    const rMaj = feature.threadSpec.majorDiaMm / 2;
+    const rMin = feature.threadSpec.minorDiaMm / 2;
+    const bossLen = feature.threadSpec.cylinderAxis?.lengthMm ?? effectiveDepthMm;
+    const len = feature.depth === 'through' ? bossLen : Math.min(feature.depth, bossLen);
+    return Math.PI * (rMaj * rMaj - rMin * rMin) * 0.45 * Math.max(0.5, len);
+  }
+  if (feature.holeType === 'threaded' && feature.threadSpec) {
+    const rMin = feature.threadSpec.minorDiaMm / 2;
+    const rMaj = feature.threadSpec.majorDiaMm / 2;
+    const rEff = (rMin + rMaj) * 0.5;
+    return Math.PI * rEff * rEff * effectiveDepthMm;
+  }
   const r = feature.diameterMm / 2;
   const bore = Math.PI * r * r * effectiveDepthMm;
   if (feature.holeType === 'counterbore') {

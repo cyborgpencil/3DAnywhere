@@ -1,6 +1,7 @@
-import type { Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
+import type { HoleThreadSpec, Vec2Mm, Vec3, Vec3Mm } from '@3da/core';
 import { face2DToWorldPoint, orthonormalizeHolePlane } from './holePlaneMath';
 import { applyHoleSpacingPattern } from './holeReferenceMath';
+import { defaultHoleThreadDraft, resolveHoleThreadSpec } from './holeThreadResolve';
 import type { HoleDraft, HoleFacePlane } from './types';
 
 export type HoleGhostSolidMeshData = {
@@ -122,6 +123,119 @@ function estimateGhostDepthMm(
   return Math.max(4, projected > 0.5 ? projected : Math.hypot(spanX, spanY, spanZ) || 24);
 }
 
+function appendThreadPreviewRings(
+  meshes: HoleGhostSolidMeshData[],
+  topPos: Vec3Mm,
+  normal: Vec3,
+  xAxis: Vec3,
+  yAxis: Vec3,
+  radiusMm: number,
+  depthMm: number,
+  pitchMm: number,
+): void {
+  const maxRings = 20;
+  const stepMm = Math.max(pitchMm, depthMm / maxRings);
+  const bandH = Math.min(stepMm * 0.45, Math.max(0.25, pitchMm * 0.5));
+  for (let z = stepMm * 0.35; z + bandH <= depthMm + 0.05 && meshes.length < 48; z += stepMm) {
+    const pos: Vec3Mm = {
+      x: topPos.x - normal.x * z,
+      y: topPos.y - normal.y * z,
+      z: topPos.z - normal.z * z,
+    };
+    meshes.push(buildCylinderMesh(pos, normal, xAxis, yAxis, radiusMm, radiusMm, bandH, 16));
+  }
+}
+
+function buildExternalThreadGhost(
+  draft: HoleDraft,
+  spec: HoleThreadSpec,
+): HoleGhostSolidMeshData[] {
+  const cyl = draft.thread?.cylinderAxis;
+  if (!cyl) return [];
+  const normal = normalize({ x: -cyl.axis.x, y: -cyl.axis.y, z: -cyl.axis.z });
+  const ref = Math.abs(normal.z) < 0.9 ? { x: 0, y: 0, z: 1 } : { x: 1, y: 0, z: 0 };
+  const xAxis = normalize(cross(ref, normal));
+  const yAxis = normalize(cross(normal, xAxis));
+  const depthMm =
+    draft.depthMode === 'through'
+      ? Math.max(0.5, cyl.lengthMm)
+      : Math.min(Math.max(0.5, draft.distanceDepthMm), cyl.lengthMm);
+  const meshes: HoleGhostSolidMeshData[] = [];
+  appendThreadPreviewRings(
+    meshes,
+    cyl.originMm,
+    normal,
+    xAxis,
+    yAxis,
+    spec.majorDiaMm * 0.5 + 0.1,
+    depthMm,
+    spec.pitchMm,
+  );
+  return meshes;
+}
+
+function appendHoleEntryGhost(
+  meshes: HoleGhostSolidMeshData[],
+  topPos: Vec3Mm,
+  normal: Vec3,
+  xAxis: Vec3,
+  yAxis: Vec3,
+  draft: HoleDraft,
+  threadSpec: ReturnType<typeof resolveHoleThreadSpec>['spec'] | null,
+  rBore: number,
+  depthMm: number,
+): void {
+  if (threadSpec) {
+    appendThreadPreviewRings(
+      meshes,
+      topPos,
+      normal,
+      xAxis,
+      yAxis,
+      threadSpec.majorDiaMm * 0.5,
+      depthMm,
+      threadSpec.pitchMm,
+    );
+    if (threadSpec.entryMode === 'chamfer' && threadSpec.firstTurnChamfer) {
+      const rCs = threadSpec.majorDiaMm * 0.5 + Math.min(0.45, 0.3 * threadSpec.pitchMm);
+      meshes.push(
+        buildCylinderMesh(topPos, normal, xAxis, yAxis, rCs, rBore, Math.max(0.3, rCs - rBore)),
+      );
+    } else if (threadSpec.entryMode === 'countersink' && draft.countersinkDiameterMm > rBore * 2) {
+      const rCs = draft.countersinkDiameterMm * 0.5;
+      const tanHalf = Math.tan((draft.countersinkAngleDeg * Math.PI) / 360);
+      if (tanHalf > 1e-4) {
+        meshes.push(
+          buildCylinderMesh(
+            topPos,
+            normal,
+            xAxis,
+            yAxis,
+            rCs,
+            rBore,
+            Math.min((rCs - rBore) / tanHalf, depthMm),
+          ),
+        );
+      }
+    }
+    return;
+  }
+  if (draft.holeType === 'counterbore' && draft.counterboreDiameterMm > draft.diameterMm) {
+    const rCb = draft.counterboreDiameterMm * 0.5;
+    const dCb = Math.min(Math.max(0.5, draft.counterboreDepthMm), depthMm);
+    meshes.push(buildCylinderMesh(topPos, normal, xAxis, yAxis, rCb, rCb, dCb + 0.05));
+    return;
+  }
+  if (draft.holeType === 'countersink' && draft.countersinkDiameterMm > draft.diameterMm) {
+    const rCs = draft.countersinkDiameterMm * 0.5;
+    const tanHalf = Math.tan((draft.countersinkAngleDeg * Math.PI) / 360);
+    if (tanHalf > 1e-4) {
+      const dCs = Math.min((rCs - rBore) / tanHalf, depthMm);
+      meshes.push(buildCylinderMesh(topPos, normal, xAxis, yAxis, rCs, rBore, dCs + 0.05));
+    }
+  }
+}
+
 /**
  * Builds procedural translucent cyan (`#2ec4c6`) 3D ghost cylinder meshes oriented strictly along the
  * face plane normal — used live during hover (before first click) and throughout hole configuration.
@@ -131,6 +245,13 @@ export function buildHoleGhostMeshes(
   targetBboxMm?: { readonly min: Vec3Mm; readonly max: Vec3Mm } | null,
   hover?: HoleGhostHoverInput | null,
 ): HoleGhostSolidMeshData[] {
+  if (draft.holeType === 'external-thread') {
+    const { spec } = resolveHoleThreadSpec(
+      draft.thread ?? defaultHoleThreadDraft(),
+      'external-thread',
+    );
+    return buildExternalThreadGhost(draft, spec);
+  }
   const planeRaw = draft.pointsMm.length > 0 && draft.facePlane ? draft.facePlane : hover?.plane;
   if (!planeRaw) return [];
   const plane = orthonormalizeHolePlane(planeRaw);
@@ -153,34 +274,24 @@ export function buildHoleGhostMeshes(
   }
   if (points.length === 0) return [];
 
-  const rBore = Math.max(0.25, draft.diameterMm * 0.5);
+  const threadSpec =
+    draft.holeType === 'threaded'
+      ? resolveHoleThreadSpec(draft.thread ?? defaultHoleThreadDraft(), 'threaded').spec
+      : null;
+  const rBore = threadSpec ? threadSpec.minorDiaMm * 0.5 : Math.max(0.25, draft.diameterMm * 0.5);
   const bbox = targetBboxMm ?? hover?.targetBboxMm;
   const depthMm = estimateGhostDepthMm(draft, normal, bbox);
   const meshes: HoleGhostSolidMeshData[] = [];
 
   for (const pt of points) {
     const entry = face2DToWorldPoint(plane, pt);
-    // Lift entry slightly (0.05 mm) along face normal so ghost rim avoids z-fighting on planar faces.
     const topPos: Vec3Mm = {
       x: entry.x + normal.x * 0.05,
       y: entry.y + normal.y * 0.05,
       z: entry.z + normal.z * 0.05,
     };
     meshes.push(buildCylinderMesh(topPos, normal, xAxis, yAxis, rBore, rBore, depthMm + 0.1));
-
-    if (draft.holeType === 'counterbore' && draft.counterboreDiameterMm > draft.diameterMm) {
-      const rCb = draft.counterboreDiameterMm * 0.5;
-      const dCb = Math.min(Math.max(0.5, draft.counterboreDepthMm), depthMm);
-      meshes.push(buildCylinderMesh(topPos, normal, xAxis, yAxis, rCb, rCb, dCb + 0.05));
-    } else if (draft.holeType === 'countersink' && draft.countersinkDiameterMm > draft.diameterMm) {
-      const rCs = draft.countersinkDiameterMm * 0.5;
-      const halfRad = (draft.countersinkAngleDeg * Math.PI) / 360;
-      const tanHalf = Math.tan(halfRad);
-      if (tanHalf > 1e-4) {
-        const dCs = Math.min((rCs - rBore) / tanHalf, depthMm);
-        meshes.push(buildCylinderMesh(topPos, normal, xAxis, yAxis, rCs, rBore, dCs + 0.05));
-      }
-    }
+    appendHoleEntryGhost(meshes, topPos, normal, xAxis, yAxis, draft, threadSpec, rBore, depthMm);
   }
   return meshes;
 }

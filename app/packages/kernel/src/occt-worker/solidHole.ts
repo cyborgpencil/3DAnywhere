@@ -17,6 +17,7 @@ import {
   validateHoleFeature,
 } from '../rebuild/holeHelpers';
 import { carryRolesAfterMove, inspectShapeEdges } from './solidFaceTags';
+import { buildThreadedHoleCutters, runSolidThreadedHole } from './solidHoleThread';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
 const OVER_CUT_MM = 0.25;
@@ -132,7 +133,11 @@ export function buildHoleCutterSolids(
   feature: HoleFeature,
   target: KernelShapeSummary,
   facePlane: Parameters<typeof holePointWorld>[0],
+  targetShape?: Shape3D,
 ): Shape3D[] {
+  if ((feature.holeType === 'threaded' || feature.holeType === 'external-thread') && targetShape) {
+    return buildThreadedHoleCutters(targetShape, feature, target, facePlane);
+  }
   const effectiveDepthMm = computeEffectiveHoleDepthMm(feature, target.boundingBoxMm);
   const cutters: Shape3D[] = [];
   for (const pt of feature.pointsMm) {
@@ -163,6 +168,9 @@ export function applySolidHole(
   featureFaces: ReadonlyMap<NodeId, readonly KernelTaggedFace[]>,
   lineage: ReadonlyMap<NodeId, ReadonlySet<NodeId>>,
 ): { readonly shape: KernelShapeSummary; readonly targetIndex: number } {
+  if (feature.holeType === 'threaded' || feature.holeType === 'external-thread') {
+    return runSolidThreadedHole(session, feature, built, featureFaces, lineage);
+  }
   validateHoleFeature(feature);
   const { facePlane, targetIndex, target } = resolveHoleFaceAndTarget(
     feature,
