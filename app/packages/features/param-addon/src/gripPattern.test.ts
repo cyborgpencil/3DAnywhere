@@ -18,9 +18,44 @@ describe('grip pattern infrastructure and test cylinder', () => {
   it('registers built-in tiles and supports pure-data extension tiles', () => {
     const ids = listGripTileSpecs().map((t) => t.id);
     expect(ids).toContain('diamond');
+    expect(ids).toContain('heart');
     expect(ids).toContain('ridges');
     expect(ids).toContain('dots');
     expect(ids).toContain('none');
+
+    const heart = getGripTileSpec('heart');
+    expect(heart.rowStagger).toBe(0.5);
+    expect(heart.contour).not.toBeNull();
+    expect(heart.polygon?.length).toBeGreaterThanOrEqual(8);
+    // Point-up contour: apex near +0.43, body inside, bottom lobes inside, cleft/above outside.
+    expect(evaluateTileRelief(heart, 0, 0.32)).toBeGreaterThan(0.2);
+    expect(evaluateTileRelief(heart, 0, 0.08)).toBeGreaterThan(0.9);
+    expect(evaluateTileRelief(heart, 0.21, -0.2)).toBeGreaterThan(0.5);
+    expect(evaluateTileRelief(heart, -0.21, -0.2)).toBeGreaterThan(0.5);
+    expect(evaluateTileRelief(heart, 0, -0.35)).toBeLessThanOrEqual(heart.valleyBias + 1e-6);
+    expect(evaluateTileRelief(heart, 0, 0.48)).toBeLessThanOrEqual(heart.valleyBias + 1e-6);
+    expect(evaluateTileRelief(heart, 0.2, -0.15)).toBeCloseTo(
+      evaluateTileRelief(heart, -0.2, -0.15),
+      6,
+    );
+
+    const heartSpec = resolveGripPattern(28, 39.25, {
+      pattern: 'heart',
+      relief: 'raised',
+      spacingMode: 'pitch',
+      pitchAroundMm: 2,
+      countAround: 88,
+      pitchAlongMm: 2,
+      rows: 12,
+      depthMm: 0.5,
+      helixAngleDeg: 0,
+      bandStartMm: 2,
+      bandHeightMm: 35,
+      marginBottomMm: 1.5,
+      marginTopMm: 1.5,
+    });
+    const heartSections = buildGripRingSections(heartSpec);
+    expect(heartSections.length).toBeGreaterThan(8);
 
     const chevron = registerGripTile({
       id: 'chevron-test',
@@ -114,20 +149,23 @@ describe('grip pattern infrastructure and test cylinder', () => {
     };
 
     const gDiamond = makeGhost({});
+    const gHeart = makeGhost({ gripPattern: 'heart', gripHelixDeg: 0 });
     const gRidges = makeGhost({ gripPattern: 'ridges' });
     const gDots = makeGhost({ gripPattern: 'dots' });
     const gCut = makeGhost({ gripRelief: 'cut' });
     const gNone = makeGhost({ gripPattern: 'none' });
 
     expect(gDiamond.addTriangles).toBeGreaterThan(4000);
+    expect(gHeart.addTriangles).toBeGreaterThan(4000);
     expect(
       new Set([
         gDiamond.fingerprint,
+        gHeart.fingerprint,
         gRidges.fingerprint,
         gDots.fingerprint,
         gCut.fingerprint,
         gNone.fingerprint,
       ]).size,
-    ).toBe(5);
+    ).toBe(6);
   });
 });

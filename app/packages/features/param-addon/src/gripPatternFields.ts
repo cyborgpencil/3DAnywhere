@@ -12,12 +12,13 @@ function buildPatternSelectionFields(defaults: Partial<GripPatternParams>): Para
   return [
     {
       key: 'gripPattern',
-      label: 'Pattern',
+      label: 'Grip design',
       section: sect,
       kind: 'choice',
       defaultValue: defaults.pattern ?? 'diamond',
       options: [
         { value: 'diamond', label: 'Diamond knurl' },
+        { value: 'heart', label: 'Raised hearts' },
         { value: 'ridges', label: 'Ridges (flutes)' },
         { value: 'dots', label: 'Raised dots' },
         { value: 'none', label: 'None (smooth)' },

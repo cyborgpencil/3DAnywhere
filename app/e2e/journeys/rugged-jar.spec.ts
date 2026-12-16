@@ -92,9 +92,28 @@ test.describe('Rugged Jar Phase 1B — Jar Body, Threaded Lid & TPU Gasket journ
     await expect(page.getByTestId('param-addon-summary')).toContainText('2 bodies');
     await expect.poll(async () => panel.getAttribute('data-ghost-fingerprint')).not.toBe(fpMedium);
 
-    // Re-enable TPU gasket & generate Small 56 mm print plate
+    // Re-enable TPU gasket & verify live Grip design switch + live tile preview to Raised hearts
     await page.getByTestId('param-addon-field-includeGasket').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('3 bodies');
+
+    const tilePreview = page.getByTestId('param-addon-grip-tile-preview');
+    await expect(tilePreview).toBeVisible();
+    await expect(tilePreview).toHaveAttribute('data-grip-pattern', 'diamond');
+
+    const gripSelect = page.getByTestId('param-addon-field-gripPattern');
+    const optionValues = await gripSelect
+      .locator('option')
+      .evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value));
+    expect(optionValues).toEqual(['diamond', 'heart', 'ridges', 'dots', 'none']);
+
+    const fpBeforeHeart = await panel.getAttribute('data-ghost-fingerprint');
+    await gripSelect.selectOption('heart');
+    await expect(tilePreview).toHaveAttribute('data-grip-pattern', 'heart');
+    await expect(tilePreview.locator('polygon').first()).toBeVisible();
+    await expect
+      .poll(async () => panel.getAttribute('data-ghost-fingerprint'))
+      .not.toBe(fpBeforeHeart);
+
     await page.getByTestId('param-addon-generate').click();
     await expectOkShapes(harness, 3);
     await saveShot(page, 'app-01-desktop.png');
@@ -130,6 +149,11 @@ test.describe('Rugged Jar Phase 1B — Jar Body, Threaded Lid & TPU Gasket journ
     await page.getByTestId('param-addon-def-rugged-jar').click();
     await page.getByTestId('param-addon-configure').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('3 bodies');
+    await page.getByTestId('param-addon-field-gripPattern').selectOption('heart');
+    await expect(page.getByTestId('param-addon-grip-tile-preview')).toHaveAttribute(
+      'data-grip-pattern',
+      'heart',
+    );
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();

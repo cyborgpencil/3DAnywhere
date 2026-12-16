@@ -128,3 +128,4 @@ export {
   type WorldToScreenProjector,
 } from './LBracketGhostOverlay';
 export { ParamAddonPanel, type ParamAddonPanelProps } from './ParamAddonPanel';
+export { GripTilePreview, type GripTilePreviewProps } from './GripTilePreview';

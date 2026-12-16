@@ -1,6 +1,6 @@
 import type { ParametricContourBuildSpec, Vec2Mm } from '@3da/core';
 
-export type BuiltinGripPatternId = 'diamond' | 'ridges' | 'dots' | 'none';
+export type BuiltinGripPatternId = 'diamond' | 'heart' | 'ridges' | 'dots' | 'none';
 export type GripPatternId = BuiltinGripPatternId | (string & {});
 export type GripReliefMode = 'raised' | 'cut';
 export type GripSpacingMode = 'pitch' | 'count';

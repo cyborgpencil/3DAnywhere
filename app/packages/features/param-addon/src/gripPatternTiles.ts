@@ -67,6 +67,17 @@ const DIAMOND_CONTOUR: ParametricContourBuildSpec = {
   ],
 };
 
+// Closed point-up heart contour in normalized tile coords (+y aligns with +Z cylinder axis).
+const HEART_CONTOUR: ParametricContourBuildSpec = {
+  start: { x: 0, y: 0.43 },
+  segments: [
+    { kind: 'line', to: { x: 0.42, y: -0.07 } },
+    { kind: 'arc', mid: { x: 0.21, y: -0.39 }, to: { x: 0, y: -0.22 } },
+    { kind: 'arc', mid: { x: -0.21, y: -0.39 }, to: { x: -0.42, y: -0.07 } },
+    { kind: 'line', to: { x: 0, y: 0.43 } },
+  ],
+};
+
 const RIDGE_CONTOUR: ParametricContourBuildSpec = {
   start: { x: -0.24, y: -0.49 },
   segments: [
@@ -118,6 +129,18 @@ registerGripTile({
   rowStagger: 0.5,
   bevelFraction: 0.24,
   helixMode: 'cross-knurl',
+  samplesPerTile: 2,
+  slicesPerRow: 2,
+  valleyBias: 0.12,
+});
+
+registerGripTile({
+  id: 'heart',
+  label: 'Raised hearts',
+  contour: HEART_CONTOUR,
+  rowStagger: 0.5,
+  bevelFraction: 0.22,
+  helixMode: 'twist',
   samplesPerTile: 2,
   slicesPerRow: 2,
   valleyBias: 0.12,

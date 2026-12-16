@@ -1,6 +1,6 @@
 # Rugged Jar & Grip Pattern Infrastructure Reference
 
-Status: **Phase 1A & Phase 1B built** behind default-OFF feature flag `paramRuggedJar: false` (`?flag-paramRuggedJar=1` preview). Covers shared cylindrical unrolled grip-pattern infrastructure (`gripPatternTypes.ts`, `gripPatternTiles.ts`, `gripPatternFields.ts`, `gripPatternPlan.ts`), `Grip Pattern Cylinder` test generator (`gripCylinderDefinition.ts`, `gripCylinderPlan.ts`), and `Rugged Jar` body/lid/gasket generator (`ruggedJarDims.ts`, `ruggedJarDefinition.ts`, `ruggedJarPlan.ts`). Phase 2 (raised heart design switch) follows on this shared layer.
+Status: **Phase 1A, Phase 1B & Phase 2 built** behind default-OFF feature flag `paramRuggedJar: false` (`?flag-paramRuggedJar=1` preview). Covers shared cylindrical unrolled grip-pattern infrastructure (`gripPatternTypes.ts`, `gripPatternTiles.ts`, `gripPatternFields.ts`, `gripPatternPlan.ts`), `Grip Pattern Cylinder` test generator (`gripCylinderDefinition.ts`, `gripCylinderPlan.ts`), `Rugged Jar` body/lid/gasket generator (`ruggedJarDims.ts`, `ruggedJarDefinition.ts`, `ruggedJarPlan.ts`), and Phase 2 registry-only `'heart'` (`Raised hearts`) switch + live 2D `GripTilePreview`.
 
 ## 1. Source Models & Estimates
 
@@ -15,8 +15,8 @@ Status: **Phase 1A & Phase 1B built** behind default-OFF feature flag `paramRugg
 - Coordinates unroll a cylinder band `[activeStartZ, activeEndZ]` into normalized tile cell space `uCell, vCell ∈ [-0.5, 0.5]²` along circumference `(R·θ)` and axial height `(z)`.
 - Tile registry (`gripPatternTiles.ts`, `registerGripTile`) stores closed 2D `ParametricContourBuildSpec` contours (lines + 3-point arcs), row stagger (`0.5` half-pitch stagger vs `0`), bevel plateau width, helix mode, and ring/slice sampling density.
 - Exact 2D polygon signed-distance evaluation (`evaluateTileRelief`) maps any registered 2D tile contour (including concave contours in future phases) directly into cylindrical radii without writing new geometry builders.
-- Built-in tiles in Phase 1A: `diamond` (default), `ridges`, `dots`, and `none` (`heart` registers purely as contour data in Phase 2).
-- Shared field builder (`buildGripPatternFields` in `gripPatternFields.ts`): `gripPattern`, `gripRelief` (`raised` / `cut`), `gripSpacingMode` (`pitch` / `count`), `gripPitchAround`, `gripCountAround`, `gripPitchAlong`, `gripRows`, `gripDepth`, `gripHelixDeg` (`-60°..+60°` slider), `gripBandStart`, `gripBandHeight`, `gripMarginBottom`, and `gripMarginTop`.
+- Built-in tiles (`gripPatternTiles.ts`): `diamond` (default), `heart` (`Raised hearts`, Phase 2 pure-data contour), `ridges`, `dots`, and `none`.
+- Shared field builder (`buildGripPatternFields` in `gripPatternFields.ts`): `gripPattern` (`Grip design` selector), `gripRelief` (`raised` / `cut`), `gripSpacingMode` (`pitch` / `count`), `gripPitchAround`, `gripCountAround`, `gripPitchAlong`, `gripRows`, `gripDepth`, `gripHelixDeg` (`-60°..+60°` slider), `gripBandStart`, `gripBandHeight`, `gripMarginBottom`, and `gripMarginTop`.
 
 ## 3. OCCT Performance Spike & Chosen Geometry Strategy
 
@@ -40,8 +40,13 @@ Measured directly against real `replicad-opencascadejs` 1.2.1 on Small (`56 × 3
   - Dual layout modes: `'plate'` (default: upright knurled Jar at `(0, 0)`, upside-down knurled Lid at `(outerDiameter + 10, 0)` with open threaded mouth & gasket groove facing `+Z`, and TPU Gasket ring at `(outerDiameter * 2 + 12, 0)` for support-free slicing) and `'assembled'` (lid and gasket seated on jar).
 - **Boolean consolidation & sampling performance:** Coaxial circular features collapse into one unified `Jar Threaded Neck & Rim` (`add`), one `Jar Cavity & Floor Dome` (`cut`), and one `Lid Cavity, Threads & Groove` (`cut`) loft (reducing OCCT booleans on knurled solids from `9` down to `4`), with jar/lid knurl resolution bounded at `maxRingPoints: 144`, `maxAxialSlices: 32`. Full 3-body Small `56 × 39.25 mm` diamond-knurled jar + lid + gasket rebuilds in `23.8 s` locally (under parallel Vitest load; `0.8 s` smooth) with **`0` open boundary edges** across all three solids and clean STL/3MF export.
 
-## 5. Open Questions (Recorded in `design/DESIGN.md`)
+## 5. Phase 2: Raised Hearts Switch & Live Tile Preview
+
+- **Registry-only `'heart'` tile (`gripPatternTiles.ts`, zero geometry builder edits):** `HEART_CONTOUR` defines a closed point-up contour inside `[-0.5, 0.5]²` (top apex `(0, 0.43)`, flanks `(±0.42, -0.07)`, lower-lobe 3-point arcs through `(±0.21, -0.39)` to concave cleft `(0, -0.22)`), registered directly via `registerGripTile` (`rowStagger: 0.5`, `bevelFraction: 0.22`, `helixMode: 'twist'`, `samplesPerTile: 2`, `slicesPerRow: 2`, `valleyBias: 0.12`). Both default `35°` helix switches and `0°` (`Raised Hearts` preset) emit watertight `0`-open-edge 3-body solids through the untouched `gripPatternPlan.ts` loft builder (`17.1 s` real-OCCT rebuild, `25,956` triangles, `1,297,884 B` binary STL across Jar + Lid + Gasket).
+- **`Grip design` selector & `GripTilePreview.tsx`:** `gripPatternFields.ts` labels `gripPattern` as `'Grip design'` (`diamond`, `heart`, `ridges`, `dots`, `none`), `ruggedJarDefinition.ts` adds the `'raised-hearts'` preset (`56 × 39.25 mm`, `gripHelixDeg: 0`), and `GripTilePreview.tsx` renders a live Y-inverted `3 × 2` staggered SVG preview directly from `getGripTileSpec()` inside `ParamAddonForm.tsx`.
+
+## 6. Open Questions (Recorded in `design/DESIGN.md`)
 
 - Exact source knurl pitch, depth, and helix angle (`2.0 mm`, `0.5 mm`, `35°`) are photo estimates — confirm against a physical test print.
 - Thread profile for the Rugged Jar neck/lid (`3.5 mm` pitch, `4` turns, `0.3 mm` clearance, beveled neck rim, shallow floor dome/dish) is a smooth single-start trapezoid guess; when `lidHeight = 10 mm`, turns clamp to fit `availThreadH` unless `Small Tall Lid` (`20 mm`) is selected.
-- Heart tile layout in Phase 2 (`heart` point up in half-pitch offset rows at `2.0 mm` pitch) remains a Phase 2 design choice to confirm in print tests.
+- Heart tile layout (`heart` point-up contour, half-pitch offset rows at `2.0 mm` pitch, `samplesPerTile: 2`, `slicesPerRow: 2`, `valleyBias: 0.12`, `GripTilePreview` card layout) is a Phase 2 design choice to confirm in physical test prints.

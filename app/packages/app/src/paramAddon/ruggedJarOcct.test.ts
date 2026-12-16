@@ -147,4 +147,56 @@ describe('Rugged Jar Phase 1B OCCT watertight solids & exports', () => {
     expect(assembledThree.res.status, assembledThree.res.error?.message ?? '').toBe('ok');
     expect(assembledThree.res.shapes).toHaveLength(3);
   }, 120_000);
+
+  it('builds 3-body Small 56 mm raised-hearts jar + lid + TPU gasket watertight and export-clean', async () => {
+    const heartHelix = await rebuildRuggedJarInOcct({
+      gripPattern: 'heart',
+      includeGasket: true,
+    });
+    expect(heartHelix.res.status, heartHelix.res.error?.message ?? '').toBe('ok');
+    expect(heartHelix.res.shapes).toHaveLength(3);
+    for (let i = 0; i < heartHelix.meshes.length; i += 1) {
+      const m = heartHelix.meshes[i];
+      if (!m) continue;
+      expect(countOpenBoundaryEdges(m.positionsMm, m.indices), `heart-35 body ${String(i)}`).toBe(
+        0,
+      );
+    }
+
+    const { res, rebuildMs, meshes } = await rebuildRuggedJarInOcct({
+      gripPattern: 'heart',
+      gripHelixDeg: 0,
+      includeGasket: true,
+    });
+    expect(res.status, res.error?.message ?? '').toBe('ok');
+    expect(res.shapes).toHaveLength(3);
+    expect(meshes).toHaveLength(3);
+    expect(
+      rebuildMs,
+      `3-body Heart Rugged Jar rebuild took ${rebuildMs.toFixed(0)}ms`,
+    ).toBeLessThan(60_000);
+
+    const imported = meshes.map((m, idx) => {
+      expect(res.shapes[idx]?.volumeMm3 ?? 0, `heart body ${String(idx)} volume`).toBeGreaterThan(
+        500,
+      );
+      expect(
+        countOpenBoundaryEdges(m.positionsMm, m.indices),
+        `heart body ${String(idx)} open edges`,
+      ).toBe(0);
+      return { mesh: meshFromTessellation(m.positionsMm, m.indices) };
+    });
+
+    const laid = layFlatForPrint(imported);
+    expect(laid.meshes).toHaveLength(3);
+    const totalTris = laid.meshes.reduce((acc, m) => acc + m.triangleCount, 0);
+    const stlBytes = writeBinaryStl(laid.meshes, 'rugged-jar-hearts-plate');
+    const stl = parseStl(stlBytes);
+    expect(stl.triangleCount).toBe(totalTris);
+    const mf = parseThreeMf(writeThreeMf(laid.meshes, 'rugged-jar-hearts-plate'));
+    expect(mf.triangleCount).toBe(totalTris);
+    console.info(
+      `[ruggedJarOcct hearts] rebuildMs=${rebuildMs.toFixed(1)} totalTris=${String(totalTris)} stlBytes=${String(stlBytes.byteLength)}`,
+    );
+  }, 120_000);
 });

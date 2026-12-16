@@ -106,6 +106,7 @@ describe('Grip Pattern Cylinder OCCT watertight solids & exports', () => {
       readonly maxRebuildMs?: number;
     }[] = [
       { label: '56mm raised diamond', overrides: {}, maxRebuildMs: 15_000 },
+      { label: '56mm raised hearts', overrides: { gripPattern: 'heart', gripHelixDeg: 0 } },
       { label: 'helical ridges', overrides: { gripPattern: 'ridges', gripHelixDeg: 30 } },
       {
         label: 'raised dots',

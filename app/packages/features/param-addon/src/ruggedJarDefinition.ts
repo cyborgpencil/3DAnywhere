@@ -244,6 +244,27 @@ export const RUGGED_JAR_DEFINITION: ParametricObjectDefinition = {
       },
     },
     {
+      id: 'raised-hearts',
+      label: 'Raised Hearts (56 × 39.25 mm)',
+      values: {
+        outerDiameter: 56,
+        height: 39.25,
+        lidHeight: 10,
+        wallThickness: 2.4,
+        floorThickness: 2.4,
+        threadPitch: 3.5,
+        threadTurns: 4,
+        threadClearance: 0.3,
+        includeGasket: true,
+        gripPattern: 'heart',
+        gripRelief: 'raised',
+        gripPitchAround: 2.0,
+        gripPitchAlong: 2.0,
+        gripDepth: 0.5,
+        gripHelixDeg: 0,
+      },
+    },
+    {
       id: 'smooth-jar',
       label: 'Smooth Jar (No Knurl)',
       values: {

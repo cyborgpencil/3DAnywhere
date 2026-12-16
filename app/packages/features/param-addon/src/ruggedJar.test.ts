@@ -85,4 +85,33 @@ describe('Rugged Jar Phase 1B planner & thread/gasket geometry', () => {
     expect(tallGeom.actualPitch).toBe(3.5);
     expect(tallGeom.warnings).toEqual([]);
   });
+
+  it('switches Rugged Jar grip design between diamond and raised hearts on jar and lid', () => {
+    const gripField = RUGGED_JAR_DEFINITION.fields.find((f) => f.key === 'gripPattern');
+    expect(gripField?.label).toBe('Grip design');
+    expect(gripField?.options?.map((o) => o.value)).toEqual([
+      'diamond',
+      'heart',
+      'ridges',
+      'dots',
+      'none',
+    ]);
+    expect(RUGGED_JAR_DEFINITION.presets?.some((p) => p.id === 'raised-hearts')).toBe(true);
+
+    const diamondPlan = buildParametricPlan(RUGGED_JAR_DEFINITION, {}, { componentId: 'comp-1' });
+    const heartPlan = buildParametricPlan(
+      RUGGED_JAR_DEFINITION,
+      { gripPattern: 'heart', gripHelixDeg: 0 },
+      { componentId: 'comp-1' },
+    );
+    expect(heartPlan.valid).toBe(true);
+    expect(heartPlan.summaryLines[0]).toContain('3 bodies');
+    expect(heartPlan.input?.features.some((f) => f.name.startsWith('Jar Grip Body'))).toBe(true);
+    expect(heartPlan.input?.features.some((f) => f.name.startsWith('Lid Grip Body'))).toBe(true);
+
+    const gDiamond = buildParametricGhostPreview(diamondPlan.input);
+    const gHeart = buildParametricGhostPreview(heartPlan.input);
+    expect(gHeart.addTriangles).toBeGreaterThan(2000);
+    expect(gHeart.fingerprint).not.toBe(gDiamond.fingerprint);
+  });
 });

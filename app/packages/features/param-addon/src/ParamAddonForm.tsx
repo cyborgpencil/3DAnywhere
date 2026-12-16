@@ -8,6 +8,7 @@ import {
 import { OptionHelpPopover, useLongPressHelp, type OptionHelpEntry } from '@3da/ui';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import { EnclosureOutputsPanel } from './enclosure/EnclosureOutputsPanel';
+import { GripTilePreview } from './GripTilePreview';
 import { ParamAddonFieldsGrid, type ParamSectionAction } from './ParamAddonFields';
 import { copyLegAToLegBValues } from './lBracketDefinition';
 import { computeAutoFitLegValues } from './lBracketHoles';
@@ -344,6 +345,7 @@ export function ParamAddonForm(props: ParamAddonFormProps): ReactElement {
     props.values,
     props.onBatchChangeFields,
   );
+  const hasGripPattern = props.definition.fields.some((f) => f.key === 'gripPattern');
   return (
     <div className="paddon-body">
       <ParamAddonFormHeader
@@ -376,6 +378,7 @@ export function ParamAddonForm(props: ParamAddonFormProps): ReactElement {
         bindLongPress={bindLongPress}
         onChangeField={props.onChangeField}
       />
+      {hasGripPattern ? <GripTilePreview values={props.values} displayUnit={displayUnit} /> : null}
       <ParamAddonPreviewSection
         planPreview={props.planPreview}
         displayUnit={displayUnit}
