@@ -260,6 +260,21 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
   't-track.lipThickness': { profilePreset: 'custom' },
   't-track.cutterClearance': { mode: 'cutter' },
   't-track.cutterOvercut': { mode: 'cutter' },
+  't-track-insert.trackWidth': { profilePreset: 'custom', insertType: 'end-cap' },
+  't-track-insert.depth': { profilePreset: 'custom' },
+  't-track-insert.slotInnerWidth': { profilePreset: 'custom', trackWidth: 26 },
+  't-track-insert.slotOpening': { profilePreset: 'custom' },
+  't-track-insert.wallUnderLip': { profilePreset: 'custom' },
+  't-track-insert.lipThickness': { profilePreset: 'custom' },
+  't-track-insert.neckWidth': { insertType: 'stop-block', neckWidth: 7.4 },
+  't-track-insert.stopHeight': { insertType: 'stop-block' },
+  't-track-insert.holeSpacing': {
+    insertType: 'insert-plate',
+    length: 120,
+    holeSpacing: 30,
+    endHoleOffset: 20,
+  },
+  't-track-insert.endHoleOffset': { insertType: 'insert-plate', length: 80 },
 };
 
 /** Fields verified to be BOM / Cut-List / UI metadata only (or equivalent variant when independent). */
@@ -285,6 +300,7 @@ const NON_GEOMETRIC_METADATA_FIELDS: Readonly<Record<string, ReadonlySet<string>
   ]),
   'case-with-inserts': new Set(['hardwareBolts']),
   'rugged-box': new Set(['screwSize', 'hingeSide']),
+  't-track-insert': new Set(['lipThickness']),
 };
 
 const EXPLICIT_CHOICE_ALT: Readonly<Record<string, string>> = {

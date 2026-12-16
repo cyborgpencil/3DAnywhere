@@ -17,6 +17,7 @@ export {
   RUGGED_BOX_DEFINITION,
   TRACK_SLIDES_DEFINITION,
   T_TRACK_DEFINITION,
+  T_TRACK_INSERT_DEFINITION,
   HOOK_DEFINITION,
   GRIP_CYLINDER_DEFINITION,
   RUGGED_JAR_DEFINITION,
@@ -72,6 +73,21 @@ export {
   type TTrackDims,
   type TTrackMode,
 } from './tTrackPlan';
+export {
+  buildTTrackInsertPlan,
+  readTTrackInsertDims,
+  validateTTrackInsertDims,
+} from './tTrackInsertPlan';
+export {
+  buildTInsertCrossSection,
+  hexPocketContour,
+  resolveInsertFastener,
+  resolveInsertHoleXs,
+  type ResolvedInsertFastener,
+  type TTrackInsertDims,
+  type TTrackInsertFastenerSize,
+  type TTrackInsertType,
+} from './tTrackInsertShapes';
 export {
   TTRACK_PROFILES,
   TTRACK_PROFILE_OPTIONS,

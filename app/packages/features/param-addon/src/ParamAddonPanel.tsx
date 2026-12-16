@@ -69,20 +69,15 @@ export type ParamAddonPanelProps = {
 function filterVisibleLibraryDefinitions(
   defs: readonly ParametricObjectDefinition[],
 ): readonly ParametricObjectDefinition[] {
-  const hooksEnabled = isFeatureEnabled('paramHooks');
-  const ruggedJarEnabled = isFeatureEnabled('paramRuggedJar');
-  const tTrackEnabled = isFeatureEnabled('paramTTrack');
-  return defs.filter((def) => {
-    if (!hooksEnabled && def.generator === 'hook') return false;
-    if (!tTrackEnabled && def.generator === 't-track') return false;
-    if (
-      !ruggedJarEnabled &&
-      (def.generator === 'grip-cylinder' || def.generator === 'rugged-jar')
-    ) {
-      return false;
-    }
-    return true;
-  });
+  const hooks = isFeatureEnabled('paramHooks');
+  const jar = isFeatureEnabled('paramRuggedJar');
+  const track = isFeatureEnabled('paramTTrack');
+  return defs.filter(
+    (d) =>
+      (hooks || d.generator !== 'hook') &&
+      (track || (d.generator !== 't-track' && d.generator !== 't-track-insert')) &&
+      (jar || (d.generator !== 'grip-cylinder' && d.generator !== 'rugged-jar')),
+  );
 }
 
 function useParamAddonState(

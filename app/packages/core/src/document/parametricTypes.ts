@@ -79,6 +79,7 @@ export type ParametricGeneratorKind =
   | 'clamp'
   | 'track-slide'
   | 't-track'
+  | 't-track-insert'
   | 'clip'
   | 'hook'
   | 'grip-cylinder'

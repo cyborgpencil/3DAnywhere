@@ -11,6 +11,7 @@ import { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 import { ORGANIZER_BIN_DEFINITION } from './organizerBinDefinition';
 import { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 import { T_TRACK_DEFINITION } from './tTrackDefinition';
+import { T_TRACK_INSERT_DEFINITION } from './tTrackInsertDefinition';
 import { HOOK_DEFINITION } from './hookDefinition';
 import { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
 import { RUGGED_JAR_DEFINITION } from './ruggedJarDefinition';
@@ -29,6 +30,7 @@ export { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
 export { ORGANIZER_BIN_DEFINITION } from './organizerBinDefinition';
 export { TRACK_SLIDES_DEFINITION } from './trackSlidesDefinition';
 export { T_TRACK_DEFINITION } from './tTrackDefinition';
+export { T_TRACK_INSERT_DEFINITION } from './tTrackInsertDefinition';
 export { HOOK_DEFINITION } from './hookDefinition';
 export { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
 export { RUGGED_JAR_DEFINITION } from './ruggedJarDefinition';
@@ -275,6 +277,7 @@ export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition
   CLAMPS_DEFINITION,
   TRACK_SLIDES_DEFINITION,
   T_TRACK_DEFINITION,
+  T_TRACK_INSERT_DEFINITION,
   CLIP_DEFINITION,
   HOOK_DEFINITION,
   GRIP_CYLINDER_DEFINITION,

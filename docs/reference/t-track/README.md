@@ -1,6 +1,6 @@
 # Parametric T-Track & T-Track Inserts Reference
 
-Status: **T-Track Profile Tool built** behind default-OFF feature flag `paramTTrack: false` (`?flag-paramTTrack=1` preview). T-Track Inserts follow in the next phase sharing the same `tTrackProfiles.ts` table.
+Status: **T-Track Profile Tool and T-Track Inserts Tool built** behind default-OFF feature flag `paramTTrack: false` (`?flag-paramTTrack=1` preview).
 
 ## 1. Standard Profiles & Measurements
 
@@ -15,15 +15,19 @@ Status: **T-Track Profile Tool built** behind default-OFF feature flag `paramTTr
 
 ## 2. Implementation Architecture
 
-- **Shared profile registry (`tTrackProfiles.ts`):** Exports `TTRACK_PROFILES`, `TTRACK_PROFILE_OPTIONS`, `resolveTTrackProfileDims()`, and `buildTTrackProfileFields()` so both `Parametric T-Track` and upcoming `T-Track Insert` share identical slot geometry.
-- **Generator (`tTrackDefinition.ts`, `tTrackPlan.ts`):**
+- **Shared profile registry (`tTrackProfiles.ts`):** Exports `TTRACK_PROFILES`, `TTRACK_PROFILE_OPTIONS`, `resolveTTrackProfileDims()`, and `buildTTrackProfileFields()` so both `Parametric T-Track` and `Parametric T-Track Insert` share identical slot geometry.
+- **T-Track Profile Generator (`tTrackDefinition.ts`, `tTrackPlan.ts`):**
   - Closed 12-vertex CCW T-track contour on `YZ` extruded `+X` (`length` `300 mm` default, `Z = 0` bottom bed).
   - Symmetric floor mounting holes (`HoleFeature`, `holeType: 'countersink'`) placed at `z = wallUnderLip` along `y = 0` (`25 mm` end offsets, `100 mm` spacing -> `4` holes at `25, 108.333, 191.667, 275 mm` on a `300 mm` track).
   - Negative `Groove cutter` mode emits a solid dado routing cutter block widened by `2 × cutterClearance` (`0.2 mm`/side) and heightened by `cutterOvercut` (`0.2 mm`) for cutting matching tabletop grooves.
-- **Real OCCT verification (`tTrackOcct.test.ts`):** Default `300 mm` Universal T-Track with `4` countersunk holes rebuilds in `425.1 ms` (`3,084` triangles, `154,284 B` binary STL, **`0` open boundary edges**); `Miter 3/4 in` and `Universal Groove Cutter` also build watertight (`0` open edges).
+- **T-Track Inserts Generator (`tTrackInsertDefinition.ts`, `tTrackInsertPlan.ts`, `tTrackInsertShapes.ts`):**
+  - Reuses `buildTTrackProfileFields()` + `resolveTTrackProfileDims()` (`tTrackProfiles.ts`) and `resolveBoltSpec()` (`boltTables.ts` for `M6`, `M8`, `1/4-20`, `5/16-18`) with default `0.25 mm`/side slip clearance (`13.5 mm` head width & `8.0 mm` neck on Universal).
+  - Supports 7 insert types behind `paramTTrack: false`: `T-Bolt Slider`, `Threaded Insert Plate` (`80 mm`, holes every `40 mm` / `20 mm` end offset per MakerWorld 965551), `Stop Block`, `Hold-Down Clamp`, `End Cap`, `Track Connector`, and `Miter Bar Slider`.
+  - When a large fastener bore (`M8`, `5/16-18`) exceeds narrow track neck width, automatically emits a low-profile flat T-nut bar inside the wide lower pocket (and preserves full inverted-T + bottom hex pockets on wider profiles such as `Miter 3/4 in` or `M6` / `1/4-20` on Universal).
+- **Real OCCT verification (`tTrackOcct.test.ts`, `tTrackInsertOcct.test.ts`):** Default `300 mm` Universal T-Track rebuilds in `425.1 ms` (`3,084` tris, `154,284 B` STL, `0` open edges); all 7 insert types + M8 flat/Miter variants rebuild cleanly (`19.9..311.7 ms`, `0` open edges, `layFlatForPrint` + binary STL + 3MF verified).
 
 ## 3. Open Questions (Recorded in `design/DESIGN.md`)
 
 - Confirm `mm` vs inch UI display default for `Universal 3/4 × 3/8 in` (currently stored in `mm`, toggling live with right-rail `mm/in`).
 - Measure a physical 3/4 in aluminum T-track to confirm guessed slot inner width (`14.0 mm`), top opening (`8.5 mm`), floor thickness (`2.5 mm`), and lip thickness (`2.2 mm`).
-- T-Track Inserts scope order (T-bolt slider, threaded insert plate, stop block, hold-down clamp, end cap, connector, miter bar slider) follows in Phase 2 using `tTrackProfiles.ts`.
+- Confirm printable slip clearance (`0.25 mm`/side default) and whether M8 / 5/16-18 on narrow Universal tracks should default to a flat T-nut head or a proud above-track collar.
