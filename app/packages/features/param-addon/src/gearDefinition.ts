@@ -1,12 +1,13 @@
 import type { ParametricObjectDefinition } from '@3da/core';
 import { GEAR_DEFAULTS } from './gearInvolute';
+import { GEAR_PAIR_FIELDS, GEAR_RACK_FIELDS, GEAR_RACK_PAIR_PRESETS } from './gearPairFields';
 
 export const GEAR_DEFINITION: ParametricObjectDefinition = {
   id: 'gear',
   name: 'Parametric Gear',
   category: 'Bearings & Gears',
   description:
-    'ISO 53 involute gear (Spur, Helical & Herringbone) with Module or Pitch Diameter drive, pressure angle (20° / 14.5°), profile shift undercut check, Ease backlash slider, 0.3 mm edge chamfers, D-flat/keyway/hex/round bore, hub & lightening holes.',
+    'ISO 53 involute gear (Spur, Helical, Herringbone, Linear Rack & Mating-Pair Helper) with Module or Pitch Diameter drive, pressure angle (20° / 14.5°), profile shift undercut check, Ease backlash slider, 0.3 mm edge chamfers, D-flat/keyway/hex/round bore, hub & lightening holes.',
   bodyCountEstimate: 1,
   builtin: true,
   generator: 'gear',
@@ -21,9 +22,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
         { value: 'spur', label: 'Spur (straight)' },
         { value: 'helical', label: 'Helical' },
         { value: 'herringbone', label: 'Herringbone (chevron)' },
+        { value: 'rack', label: 'Rack (linear)' },
       ],
       helpText:
-        'Straight spur teeth, single-hand helical twist, or symmetric opposite-hand herringbone chevron.',
+        'Straight spur teeth, single-hand helical twist, opposite-hand herringbone chevron, or linear toothed rack.',
     },
     {
       key: 'helixAngle',
@@ -61,6 +63,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
         { value: 'module', label: 'Module + Teeth' },
         { value: 'pitch-diameter', label: 'Pitch diameter + Teeth' },
       ],
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText: 'Drive gear geometry either from ISO metric module or from target pitch diameter.',
     },
     {
@@ -84,7 +87,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 8,
       max: 300,
       step: 1,
-      showWhen: { key: 'sizeMode', in: ['pitch-diameter'] },
+      showWhen: [
+        { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
+        { key: 'sizeMode', in: ['pitch-diameter'] },
+      ],
       helpText: 'Reference pitch circle diameter (derived module = pitch diameter / teeth).',
     },
     {
@@ -132,9 +138,12 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: -0.4,
       max: 0.8,
       step: 0.05,
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText:
         'Dimensionless profile shift coefficient x; raise positively to avoid undercut under 17 teeth.',
     },
+    ...GEAR_RACK_FIELDS,
+    ...GEAR_PAIR_FIELDS,
     {
       key: 'easeBacklash',
       label: 'Ease / backlash (mm)',
@@ -227,6 +236,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       kind: 'boolean',
       section: 'Bore & Hub',
       defaultValue: false,
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText: 'Adds a raised cylindrical shaft hub on top of the gear face.',
     },
     {
@@ -238,7 +248,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 6,
       max: 150,
       step: 0.5,
-      showWhen: { key: 'hubEnabled', in: [true] },
+      showWhen: [
+        { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
+        { key: 'hubEnabled', in: [true] },
+      ],
       helpText: 'Outer diameter of the raised hub boss.',
     },
     {
@@ -250,7 +263,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 1,
       max: 60,
       step: 0.5,
-      showWhen: { key: 'hubEnabled', in: [true] },
+      showWhen: [
+        { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
+        { key: 'hubEnabled', in: [true] },
+      ],
       helpText: 'Axial height of the hub protruding past the gear face.',
     },
     {
@@ -262,6 +278,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 0,
       max: 8,
       step: 1,
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText: 'Number of evenly spaced weight-relief holes punched in the gear web.',
     },
   ],
@@ -369,5 +386,6 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
         lighteningHoles: 0,
       },
     },
+    ...GEAR_RACK_PAIR_PRESETS,
   ],
 };

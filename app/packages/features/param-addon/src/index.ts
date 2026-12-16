@@ -181,6 +181,7 @@ export type {
   GripRingSection,
 } from './gripPatternTypes';
 export { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
+export { computePairCenterDistance, formatPairRatio, resolveMateHand } from './gearPairFields';
 export { resolveDefinitionTooltip, resolveParamFieldHelp } from './paramFieldHelp';
 export {
   buildParametricGhostMeshes,

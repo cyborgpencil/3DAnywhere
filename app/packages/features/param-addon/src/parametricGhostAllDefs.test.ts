@@ -296,6 +296,14 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
   'gear.lighteningHoles': { teeth: 32, boreDia: 6, lighteningHoles: 4 },
   'gear.helixAngle': { gearType: 'helical', helixAngle: 20 },
   'gear.helixHand': { gearType: 'helical', helixAngle: 20 },
+  'gear.rackLength': { gearType: 'rack', rackLength: 60 },
+  'gear.rackHeight': { gearType: 'rack', rackHeight: 10 },
+  'gear.rackMountHoles': { gearType: 'rack', rackMountHoles: false },
+  'gear.rackIncludePinion': { gearType: 'rack', rackIncludePinion: true },
+  'gear.pairEnabled': { pairEnabled: true },
+  'gear.pairTeeth2': { pairEnabled: true, pairTeeth2: 36 },
+  'gear.pairIncludePlate': { pairEnabled: true, pairIncludePlate: true },
+  'gear.pairPlateThickness': { pairEnabled: true, pairIncludePlate: true, pairPlateThickness: 6 },
 };
 
 /** Fields verified to be BOM / Cut-List / UI metadata only (or equivalent variant when independent). */

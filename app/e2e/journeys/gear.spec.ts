@@ -31,18 +31,27 @@ async function waitForKernel(page: Page): Promise<void> {
   });
 }
 
-async function expectOneGearSolidWithOd(harness: HarnessClient, odMm: number): Promise<void> {
+async function expectGearSolidCountAndSpan(
+  harness: HarnessClient,
+  count: number,
+  expectedSpanXMm: number,
+): Promise<void> {
   await expect
     .poll(
       async () => {
         const model = (await harness.readHarnessState()).model;
-        if (model?.status !== 'ok' || model.shapes.length !== 1) return -1;
-        const b = model.shapes[0]?.boundingBoxMm;
-        return b ? Math.round((b.max.x - b.min.x) * 10) / 10 : -1;
+        if (model?.status !== 'ok' || model.shapes.length !== count) return -1;
+        let minX = Number.POSITIVE_INFINITY;
+        let maxX = Number.NEGATIVE_INFINITY;
+        for (const s of model.shapes) {
+          minX = Math.min(minX, s.boundingBoxMm.min.x);
+          maxX = Math.max(maxX, s.boundingBoxMm.max.x);
+        }
+        return Math.round((maxX - minX) * 100) / 100;
       },
       { timeout: 60_000 },
     )
-    .toBeCloseTo(odMm, 1);
+    .toBeCloseTo(expectedSpanXMm, 1);
 }
 
 test.use({ actionTimeout: 15_000 });
@@ -105,8 +114,13 @@ test.describe('Parametric Spur Gear (ISO 53 involute) journey', () => {
     await expect(page.getByTestId('param-addon-summary')).toContainText('Outside Ø 33 mm');
     await expect(page.getByTestId('param-addon-summary')).toContainText('5 mm D-flat');
 
+    await page.getByTestId('param-addon-preset-pair-20-40-spur').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Ratio 1:2.00');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Center 45.15 mm');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('3 watertight solids');
+
     await page.getByTestId('param-addon-generate').click();
-    await expectOneGearSolidWithOd(harness, 33.0);
+    await expectGearSolidCountAndSpan(harness, 3, 93.1);
     await saveShot(page, 'app-01-desktop.png');
 
     await page.getByTestId('bottom-files').click();
@@ -141,6 +155,10 @@ test.describe('Parametric Spur Gear (ISO 53 involute) journey', () => {
     await page.getByTestId('param-addon-configure').click();
     await page.getByTestId('param-addon-preset-herringbone-20t-25deg').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('Herringbone 25°');
+    await page.getByTestId('param-addon-preset-rack-60mm-m15').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Linear Rack');
+    await page.getByTestId('param-addon-field-rackIncludePinion').check();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('2 watertight solids');
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();
@@ -149,7 +167,7 @@ test.describe('Parametric Spur Gear (ISO 53 involute) journey', () => {
     if (box) expect(box.x + box.width).toBeLessThanOrEqual(376);
 
     await page.getByTestId('param-addon-generate').click();
-    await expectOneGearSolidWithOd(harness, 36.1);
+    await expectGearSolidCountAndSpan(harness, 2, 60.0);
     await saveShot(page, 'app-02-inner.png');
 
     expect(errors).toEqual([]);

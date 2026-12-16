@@ -1,7 +1,11 @@
 import type { ParametricContourBuildSpec, ParametricContourSegment } from '@3da/core';
 import { r3 } from './ruggedBoxDims';
 
-export type GearType = 'spur' | 'helical' | 'herringbone';
+export type GearType = 'spur' | 'helical' | 'herringbone' | 'rack';
+
+export function isHelicalGearType(gearType: GearType): boolean {
+  return gearType === 'helical' || gearType === 'herringbone';
+}
 export type GearHelixHand = 'right' | 'left';
 export type GearSizeMode = 'module' | 'pitch-diameter';
 export type GearPressureAngle = '20' | '14.5';
@@ -91,7 +95,8 @@ function numVal(
 
 export function readGearDims(v: Readonly<Record<string, number | string | boolean>>): GearDims {
   const rawType = v.gearType;
-  const gearType: GearType = rawType === 'helical' || rawType === 'herringbone' ? rawType : 'spur';
+  const gearType: GearType =
+    rawType === 'helical' || rawType === 'herringbone' || rawType === 'rack' ? rawType : 'spur';
   const helixHand: GearHelixHand = v.helixHand === 'left' ? 'left' : 'right';
   const sizeMode: GearSizeMode = v.sizeMode === 'pitch-diameter' ? 'pitch-diameter' : 'module';
   const pressureAngleDeg: 20 | 14.5 = v.pressureAngle === '14.5' ? 14.5 : 20;
@@ -129,7 +134,7 @@ export function involuteAlpha(phiRad: number): number {
 
 export function computeGearGeometry(dims: GearDims): GearGeometry {
   const z = Math.max(3, dims.teeth);
-  const isHelical = dims.gearType !== 'spur';
+  const isHelical = isHelicalGearType(dims.gearType);
   const helixAngleRad = isHelical ? (dims.helixAngleDeg * Math.PI) / 180 : 0;
   const cosB = Math.cos(helixAngleRad);
   const tanB = Math.tan(helixAngleRad);
@@ -237,7 +242,7 @@ export function validateGearDims(geo: GearGeometry): {
   if (d.teeth < 6 || d.teeth > 100) errors.push('Tooth count must be between 6 and 100.');
   if (geo.moduleMm < 0.4 || geo.moduleMm > 12) errors.push('Effective module must be 0.4..12 mm.');
   if (d.faceWidth < 1.5 || d.faceWidth > 100) errors.push('Face width must be 1.5..100 mm.');
-  if (d.gearType !== 'spur' && (d.helixAngleDeg < 5 || d.helixAngleDeg > 45)) {
+  if (isHelicalGearType(d.gearType) && (d.helixAngleDeg < 5 || d.helixAngleDeg > 45)) {
     errors.push('Helix angle must be between 5 and 45 degrees.');
   }
   if (d.gearType === 'herringbone' && d.faceWidth * 0.5 <= d.toothChamfer + 0.5) {
@@ -265,17 +270,38 @@ export function validateGearDims(geo: GearGeometry): {
   return { errors, warnings };
 }
 
-function polarPoint(radius: number, angleRad: number): { readonly x: number; readonly y: number } {
-  return { x: r3(radius * Math.cos(angleRad)), y: r3(radius * Math.sin(angleRad)) };
+function translatePt(
+  x: number,
+  y: number,
+  cx: number,
+  cy: number,
+): { readonly x: number; readonly y: number } {
+  return { x: r3(cx + x), y: r3(cy + y) };
+}
+
+function polarPoint(
+  radius: number,
+  angleRad: number,
+  cx = 0,
+  cy = 0,
+): { readonly x: number; readonly y: number } {
+  return translatePt(radius * Math.cos(angleRad), radius * Math.sin(angleRad), cx, cy);
 }
 
 /** Builds a strictly star-shaped, CCW involute spur gear perimeter with uniform vertex count. */
 export function buildSpurGearContour(
   geo: GearGeometry,
-  opts?: { readonly insetMm?: number | undefined; readonly rotationRad?: number | undefined },
+  opts?: {
+    readonly insetMm?: number | undefined;
+    readonly rotationRad?: number | undefined;
+    readonly cx?: number | undefined;
+    readonly cy?: number | undefined;
+  },
 ): ParametricContourBuildSpec {
   const c = opts?.insetMm ?? 0;
   const rot = opts?.rotationRad ?? 0;
+  const cx = opts?.cx ?? 0;
+  const cy = opts?.cy ?? 0;
   const z = geo.dims.teeth;
   const m = geo.transverseModuleMm;
   const raEff = geo.ra - c;
@@ -316,26 +342,26 @@ export function buildSpurGearContour(
   for (let k = 0; k < z; k += 1) {
     const cAng = rot + (2 * Math.PI * k) / z;
     // Valley midpoint & right concave root fillet
-    pts.push(polarPoint(rfEff, cAng - pitchHalfPitch));
-    pts.push(polarPoint(rfEff, cAng - angRootEnd));
+    pts.push(polarPoint(rfEff, cAng - pitchHalfPitch, cx, cy));
+    pts.push(polarPoint(rfEff, cAng - angRootEnd, cx, cy));
     // Right involute flank (bottom to tip)
     for (let i = 0; i < flankSamples; i += 1) {
       const r = rFilletEnd + ((rTop - rFilletEnd) * i) / (flankSamples - 1);
       const a = Math.min(pitchHalfPitch - 0.004, Math.max(0.001, halfAngAt(r)));
-      pts.push(polarPoint(r, cAng - a));
+      pts.push(polarPoint(r, cAng - a, cx, cy));
     }
     // Exact tooth crest midpoint -> preserves exact OD (e.g., 33.000 mm)
-    pts.push(polarPoint(rTop, cAng));
+    pts.push(polarPoint(rTop, cAng, cx, cy));
     // Left involute flank (tip to bottom)
     for (let i = flankSamples - 1; i >= 0; i -= 1) {
       const r = rFilletEnd + ((rTop - rFilletEnd) * i) / (flankSamples - 1);
       const a = Math.min(pitchHalfPitch - 0.004, Math.max(0.001, halfAngAt(r)));
-      pts.push(polarPoint(r, cAng + a));
+      pts.push(polarPoint(r, cAng + a, cx, cy));
     }
     // Left concave root fillet
-    pts.push(polarPoint(rfEff, cAng + angRootEnd));
+    pts.push(polarPoint(rfEff, cAng + angRootEnd, cx, cy));
   }
-  const start = pts[0] ?? { x: 0, y: 0 };
+  const start = pts[0] ?? translatePt(0, 0, cx, cy);
   const segments: ParametricContourSegment[] = [
     ...pts.slice(1).map((p) => ({ kind: 'line' as const, to: p })),
     { kind: 'line' as const, to: start },
@@ -350,6 +376,8 @@ export const buildGearSectionContour = buildSpurGearContour;
 export function buildDFlatBoreContour(
   boreDia: number,
   flatDepth: number,
+  cx = 0,
+  cy = 0,
 ): ParametricContourBuildSpec {
   const R = boreDia / 2;
   const xFlat = R - flatDepth;
@@ -357,14 +385,14 @@ export function buildDFlatBoreContour(
   const phi = Math.atan2(yFlat, xFlat);
   const topMidAng = 0.5 * (phi + Math.PI);
   const botMidAng = 0.5 * (Math.PI + (2 * Math.PI - phi));
-  const topPt = { x: r3(xFlat), y: r3(yFlat) };
-  const botPt = { x: r3(xFlat), y: r3(-yFlat) };
-  const leftPt = { x: r3(-R), y: 0 };
+  const topPt = translatePt(xFlat, yFlat, cx, cy);
+  const botPt = translatePt(xFlat, -yFlat, cx, cy);
+  const leftPt = translatePt(-R, 0, cx, cy);
   return {
     start: topPt,
     segments: [
-      { kind: 'arc', mid: polarPoint(R, topMidAng), to: leftPt },
-      { kind: 'arc', mid: polarPoint(R, botMidAng), to: botPt },
+      { kind: 'arc', mid: polarPoint(R, topMidAng, cx, cy), to: leftPt },
+      { kind: 'arc', mid: polarPoint(R, botMidAng, cx, cy), to: botPt },
       { kind: 'line', to: topPt },
     ],
   };
@@ -375,6 +403,8 @@ export function buildKeywayBoreContour(
   boreDia: number,
   keywayWidth: number,
   keywayDepth: number,
+  cx = 0,
+  cy = 0,
 ): ParametricContourBuildSpec {
   const R = boreDia / 2;
   const hw = keywayWidth / 2;
@@ -384,15 +414,15 @@ export function buildKeywayBoreContour(
   const angLeft = Math.PI - phi0;
   const midLeftAng = 0.5 * (angLeft + 1.5 * Math.PI);
   const midRightAng = 0.5 * (1.5 * Math.PI + 2 * Math.PI + phi0);
-  const start = { x: r3(hw), y: r3(ySlot) };
+  const start = translatePt(hw, ySlot, cx, cy);
   return {
     start,
     segments: [
-      { kind: 'line', to: { x: r3(hw), y: r3(yTop) } },
-      { kind: 'line', to: { x: r3(-hw), y: r3(yTop) } },
-      { kind: 'line', to: { x: r3(-hw), y: r3(ySlot) } },
-      { kind: 'arc', mid: polarPoint(R, midLeftAng), to: { x: 0, y: r3(-R) } },
-      { kind: 'arc', mid: polarPoint(R, midRightAng), to: start },
+      { kind: 'line', to: translatePt(hw, yTop, cx, cy) },
+      { kind: 'line', to: translatePt(-hw, yTop, cx, cy) },
+      { kind: 'line', to: translatePt(-hw, ySlot, cx, cy) },
+      { kind: 'arc', mid: polarPoint(R, midLeftAng, cx, cy), to: translatePt(0, -R, cx, cy) },
+      { kind: 'arc', mid: polarPoint(R, midRightAng, cx, cy), to: start },
     ],
   };
 }
