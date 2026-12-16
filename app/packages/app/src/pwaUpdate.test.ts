@@ -251,5 +251,6 @@ describe('createPwaUpdateController', () => {
       }
     }
     expect(formatAppVersion('0.0.0', 'abc1234')).toBe('0.0.0 (abc1234)');
+    expect(formatAppVersion('0.0.0', 'abc1234', '295')).toBe('0.0.0 (#295 · abc1234)');
   });
 });

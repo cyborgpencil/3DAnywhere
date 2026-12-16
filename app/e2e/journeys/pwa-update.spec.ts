@@ -1,7 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHarnessClient, gotoApp } from '../drivers';
 
-const VERSION_HASH_RE = /v\d+\.\d+\.\d+ \(([0-9a-f]{7}|dev)\)/i;
+const IS_REMOTE_LIVE = Boolean(
+  process.env.PLAYWRIGHT_LIVE_URL && /^https:\/\//i.test(process.env.PLAYWRIGHT_LIVE_URL),
+);
+const VERSION_HASH_RE = IS_REMOTE_LIVE
+  ? /v\d+\.\d+\.\d+ \((?:#\d+ · )?[0-9a-z]{7}\)/i
+  : /v\d+\.\d+\.\d+ \((?:#\d+ · )?([0-9a-z]{7}|dev)\)/i;
 const FOLD_CREASE_X = 376;
 
 async function waitForActivatedPrecache(page: Page): Promise<void> {
@@ -53,10 +58,16 @@ test.describe('PWA update reliability, build version display, and offline isolat
     const settingsAbout = page.getByTestId('settings-about');
     await expect(settingsAbout).toBeVisible();
     await expect(settingsAbout).toContainText(VERSION_HASH_RE);
+    if (IS_REMOTE_LIVE) {
+      await expect(settingsAbout).not.toContainText('(dev)');
+    }
     await settingsAbout.click();
     const aboutVersion = page.getByTestId('about-version');
     await expect(aboutVersion).toBeVisible();
     await expect(aboutVersion).toContainText(VERSION_HASH_RE);
+    if (IS_REMOTE_LIVE) {
+      await expect(aboutVersion).not.toContainText('(dev)');
+    }
     await page.getByTestId('about-close').click();
     await expect(page.getByTestId('about-dialog')).toHaveCount(0);
 

@@ -20,23 +20,43 @@ function readAppPkgVersion(): string {
 }
 
 function readShortBuildHash(): string {
-  const envSha = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? '').trim();
-  if (/^[0-9a-f]{7,40}$/i.test(envSha)) {
-    return envSha.slice(0, 7).toLowerCase();
+  const candidates = [
+    process.env.VITE_APP_BUILD_HASH,
+    process.env.VERCEL_GIT_COMMIT_SHA,
+    process.env.GITHUB_SHA,
+  ];
+  for (const raw of candidates) {
+    const trimmed = (raw ?? '').trim();
+    if (/^[0-9a-f]{7,40}$/i.test(trimmed)) {
+      return trimmed.slice(0, 7).toLowerCase();
+    }
   }
   try {
     const sha = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
       cwd: fileURLToPath(new URL('.', import.meta.url)),
       encoding: 'utf8',
     }).trim();
-    return /^[0-9a-f]{7,}$/i.test(sha) ? sha.slice(0, 7).toLowerCase() : 'dev';
+    if (/^[0-9a-f]{7,}$/i.test(sha)) {
+      return sha.slice(0, 7).toLowerCase();
+    }
   } catch {
-    return 'dev';
+    // Vercel CLI deploys exclude .git outside app/; fall back to deployment ID below.
   }
+  const deployId = (process.env.VERCEL_DEPLOYMENT_ID ?? '').trim().replace(/^dpl_/i, '');
+  if (/^[0-9a-z]{7,}$/i.test(deployId)) {
+    return deployId.slice(0, 7).toLowerCase();
+  }
+  return 'dev';
+}
+
+function readBuildNumber(): string {
+  const num = (process.env.VITE_APP_BUILD_NUM ?? '').trim();
+  return /^\d+$/.test(num) ? num : '';
 }
 
 const APP_VERSION = readAppPkgVersion();
 const APP_BUILD_HASH = readShortBuildHash();
+const APP_BUILD_NUM = readBuildNumber();
 
 /** Largest single file the service worker precaches; the OCCT WASM (~23 MB) must fit. */
 const PRECACHE_MAX_FILE_BYTES = 40 * 1024 * 1024;
@@ -80,6 +100,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __APP_BUILD_HASH__: JSON.stringify(APP_BUILD_HASH),
+    __APP_BUILD_NUM__: JSON.stringify(APP_BUILD_NUM),
   },
   resolve: { alias: aliases },
   worker: { format: 'es', rolldownOptions: { treeshake: BARREL_TREESHAKE } },
