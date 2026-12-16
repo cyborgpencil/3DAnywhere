@@ -42,10 +42,10 @@ function resolveProportionalHead(
 ): BoltHeadDimsMm {
   switch (headStyle) {
     case 'hex': {
-      const hexAF = r1(Math.max(4, 1.6 * dMm));
+      const hexAF = r1(Math.max(4, 1.5 * dMm));
       return {
         headD: round3((hexAF * 2) / Math.sqrt(3)),
-        headH: r1(Math.max(1.4, 0.65 * dMm)),
+        headH: r1(Math.max(1.4, 0.625 * dMm)),
         hexAF,
         socketAF: 0,
         standardRef: stdRef,
@@ -92,9 +92,19 @@ export type ExtendedResolveDeps = {
   readonly nutClearanceMm: number;
   readonly threadFit: ThreadFitSpec;
   readonly partialThread: boolean;
+  readonly rodUnthreadedStartMm: number;
+  readonly rodUnthreadedEndMm: number;
+  readonly leadscrewNutLengthRatio: number;
   readonly isoThreadLen: (dMm: number, lengthMm: number) => number;
   readonly saeThreadLen: (dMm: number, lengthMm: number) => number;
   readonly nutStd: (system: 'tr' | 'acme' | 'custom', nutStyle: NutStyle) => string;
+  readonly nutDims: (
+    dMm: number,
+    baseAFMm: number,
+    baseHMm: number,
+    nutStyle: NutStyle,
+    ratio: number,
+  ) => { readonly nutAFMm: number; readonly nutHMm: number };
   readonly threadChamfer: (
     values: ParametricValues,
     dMm: number,
@@ -122,11 +132,18 @@ export function resolveTrBolt(
     resolveTrapezoidalThreadGeometry(row, starts, hand, 0),
     deps.threadFit,
   );
-  const head = resolveProportionalHead(tp.majorDiaMm, headStyle, 'ISO 2904 Tr');
-  const tc = deps.threadChamfer(values, tp.majorDiaMm, tp.pitchMm);
+  const head = resolveProportionalHead(row.dMm, headStyle, 'ISO 2904 Tr');
+  const tc = deps.threadChamfer(values, row.dMm, tp.pitchMm);
   const handTag = hand === 'left' ? ' LH' : '';
   const startTag =
     tp.starts > 1 ? ` · ${String(tp.starts)}-start Lead ${String(tp.leadMm)} mm` : '';
+  const nDims = deps.nutDims(
+    row.dMm,
+    row.nutAFMm,
+    row.nutHMm,
+    deps.nutStyle,
+    deps.leadscrewNutLengthRatio,
+  );
   return {
     system: 'tr',
     sizeLabel: row.code,
@@ -135,20 +152,26 @@ export function resolveTrBolt(
     lengthMode,
     partMode: deps.partMode,
     nutStyle: deps.nutStyle,
-    nutClearanceMm: deps.nutClearanceMm,
+    nutClearanceMm: deps.threadFit.radialClearanceMm,
     designation: `${row.code}${handTag} × ${String(lengthMm)} mm${startTag}`,
     threadLabel: `${String(tp.pitchMm)} mm Tr 30°${startTag}${handTag}`,
     headStandard: head.standardRef,
     nutStandard: deps.nutStd('tr', deps.nutStyle),
-    dMm: tp.majorDiaMm,
+    dMm: row.dMm,
     pitchMm: tp.pitchMm,
     lengthMm,
     threadLengthMm: deps.partialThread ? deps.isoThreadLen(tp.majorDiaMm, lengthMm) : lengthMm,
     partialThread: deps.partialThread,
-    includeNut: deps.partMode !== 'bolt-only',
+    rodUnthreadedStartMm: deps.rodUnthreadedStartMm,
+    rodUnthreadedEndMm: deps.rodUnthreadedEndMm,
+    leadscrewNutLengthRatio: deps.leadscrewNutLengthRatio,
+    includeNut:
+      deps.partMode !== 'bolt-only' &&
+      deps.partMode !== 'threaded-rod' &&
+      deps.partMode !== 'bolt-no-head',
     head,
-    nutAFMm: row.nutAFMm,
-    nutHMm: row.nutHMm,
+    nutAFMm: nDims.nutAFMm,
+    nutHMm: nDims.nutHMm,
     threadFit: deps.threadFit,
     threadProfile: tp,
     usesHelicalEngine: true,
@@ -170,10 +193,18 @@ export function resolveAcmeBolt(
     resolveAcmeThreadGeometry(row, starts, hand, 0),
     deps.threadFit,
   );
-  const head = resolveProportionalHead(tp.majorDiaMm, headStyle, 'ASME B1.5 ACME');
-  const tc = deps.threadChamfer(values, tp.majorDiaMm, tp.pitchMm);
+  const nominalD = round3(row.dIn * 25.4);
+  const head = resolveProportionalHead(nominalD, headStyle, 'ASME B1.5 ACME');
+  const tc = deps.threadChamfer(values, nominalD, tp.pitchMm);
   const handTag = hand === 'left' ? ' LH' : '';
   const startTag = tp.starts > 1 ? ` · ${String(tp.starts)}-start` : '';
+  const nDims = deps.nutDims(
+    nominalD,
+    row.nutAFMm,
+    row.nutHMm,
+    deps.nutStyle,
+    deps.leadscrewNutLengthRatio,
+  );
   return {
     system: 'acme',
     sizeLabel: `${row.code} ACME`,
@@ -182,20 +213,26 @@ export function resolveAcmeBolt(
     lengthMode,
     partMode: deps.partMode,
     nutStyle: deps.nutStyle,
-    nutClearanceMm: deps.nutClearanceMm,
+    nutClearanceMm: deps.threadFit.radialClearanceMm,
     designation: `${row.code} ACME${handTag} × ${String(lengthMm)} mm${startTag}`,
     threadLabel: `${String(row.tpi)} TPI ACME 29° (${String(tp.pitchMm)} mm)${handTag}`,
     headStandard: head.standardRef,
     nutStandard: deps.nutStd('acme', deps.nutStyle),
-    dMm: tp.majorDiaMm,
+    dMm: nominalD,
     pitchMm: tp.pitchMm,
     lengthMm,
-    threadLengthMm: deps.partialThread ? deps.saeThreadLen(tp.majorDiaMm, lengthMm) : lengthMm,
+    threadLengthMm: deps.partialThread ? deps.saeThreadLen(nominalD, lengthMm) : lengthMm,
     partialThread: deps.partialThread,
-    includeNut: deps.partMode !== 'bolt-only',
+    rodUnthreadedStartMm: deps.rodUnthreadedStartMm,
+    rodUnthreadedEndMm: deps.rodUnthreadedEndMm,
+    leadscrewNutLengthRatio: deps.leadscrewNutLengthRatio,
+    includeNut:
+      deps.partMode !== 'bolt-only' &&
+      deps.partMode !== 'threaded-rod' &&
+      deps.partMode !== 'bolt-no-head',
     head,
-    nutAFMm: row.nutAFMm,
-    nutHMm: row.nutHMm,
+    nutAFMm: nDims.nutAFMm,
+    nutHMm: nDims.nutHMm,
     threadFit: deps.threadFit,
     threadProfile: tp,
     usesHelicalEngine: true,
@@ -216,9 +253,10 @@ export function resolveCustomBolt(
   const rawAng = Number(values.customFlankAngleDeg ?? 60);
   const crestFlatMm = Number(values.customCrestFlatMm ?? 0);
   const rootFlatMm = Number(values.customRootFlatMm ?? 0);
+  const nominalD = round3(Number.isFinite(rawD) ? rawD : 20);
   const tp = applyThreadFitToGeometry(
     resolveCustomThreadGeometry({
-      majorDiaMm: round3(Number.isFinite(rawD) ? rawD : 20),
+      majorDiaMm: nominalD,
       pitchMm: round3(Number.isFinite(rawP) ? rawP : 2.5),
       starts: resolveStartsValue(values, 1),
       hand,
@@ -229,31 +267,44 @@ export function resolveCustomBolt(
     }),
     deps.threadFit,
   );
-  const head = resolveProportionalHead(tp.majorDiaMm, headStyle, 'Custom Helical');
-  const tc = deps.threadChamfer(values, tp.majorDiaMm, tp.pitchMm);
+  const head = resolveProportionalHead(nominalD, headStyle, 'Custom Helical');
+  const tc = deps.threadChamfer(values, nominalD, tp.pitchMm);
   const handTag = hand === 'left' ? ' LH' : '';
+  const nDims = deps.nutDims(
+    nominalD,
+    r1(Math.max(6, 1.5 * nominalD)),
+    r1(Math.max(2, 0.8 * nominalD)),
+    deps.nutStyle,
+    deps.leadscrewNutLengthRatio,
+  );
   return {
     system: 'custom',
-    sizeLabel: `Ø${String(tp.majorDiaMm)}×${String(tp.pitchMm)}`,
+    sizeLabel: `Ø${String(nominalD)}×${String(tp.pitchMm)}`,
     threadSeries: 'coarse',
     headStyle,
     lengthMode,
     partMode: deps.partMode,
     nutStyle: deps.nutStyle,
-    nutClearanceMm: deps.nutClearanceMm,
-    designation: `Custom Ø${String(tp.majorDiaMm)} × P${String(tp.pitchMm)} (${String(tp.starts)}-start${handTag}) × ${String(lengthMm)} mm`,
+    nutClearanceMm: deps.threadFit.radialClearanceMm,
+    designation: `Custom Ø${String(nominalD)} × P${String(tp.pitchMm)} (${String(tp.starts)}-start${handTag}) × ${String(lengthMm)} mm`,
     threadLabel: `P${String(tp.pitchMm)} / Lead ${String(tp.leadMm)} mm · ${String(tp.flankAngleDeg)}°${handTag}`,
     headStandard: head.standardRef,
     nutStandard: deps.nutStd('custom', deps.nutStyle),
-    dMm: tp.majorDiaMm,
+    dMm: nominalD,
     pitchMm: tp.pitchMm,
     lengthMm,
-    threadLengthMm: deps.partialThread ? deps.isoThreadLen(tp.majorDiaMm, lengthMm) : lengthMm,
+    threadLengthMm: deps.partialThread ? deps.isoThreadLen(nominalD, lengthMm) : lengthMm,
     partialThread: deps.partialThread,
-    includeNut: deps.partMode !== 'bolt-only',
+    rodUnthreadedStartMm: deps.rodUnthreadedStartMm,
+    rodUnthreadedEndMm: deps.rodUnthreadedEndMm,
+    leadscrewNutLengthRatio: deps.leadscrewNutLengthRatio,
+    includeNut:
+      deps.partMode !== 'bolt-only' &&
+      deps.partMode !== 'threaded-rod' &&
+      deps.partMode !== 'bolt-no-head',
     head,
-    nutAFMm: r1(Math.max(6, 1.6 * tp.majorDiaMm)),
-    nutHMm: r1(Math.max(2, 0.8 * tp.majorDiaMm)),
+    nutAFMm: nDims.nutAFMm,
+    nutHMm: nDims.nutHMm,
     threadFit: deps.threadFit,
     threadProfile: tp,
     usesHelicalEngine: true,
@@ -301,7 +352,11 @@ export function buildFallbackFastenerSpec(
     lengthMm: round3(lengthMm),
     threadLengthMm: round3(lengthMm),
     partialThread: false,
-    includeNut: partMode !== 'bolt-only',
+    rodUnthreadedStartMm: 0,
+    rodUnthreadedEndMm: 0,
+    leadscrewNutLengthRatio: 1.75,
+    includeNut:
+      partMode !== 'bolt-only' && partMode !== 'threaded-rod' && partMode !== 'bolt-no-head',
     head,
     nutAFMm: r1(1.8 * dMm),
     nutHMm: r1(0.8 * dMm),

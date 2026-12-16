@@ -100,6 +100,42 @@ async function exerciseFitAndClearanceControls(page: Page): Promise<void> {
   await page.getByTestId('param-addon-configure').click();
 }
 
+async function exerciseRodAndLeadNutControls(page: Page): Promise<void> {
+  await expect(page.getByTestId('param-addon-field-partMode')).toBeVisible();
+  let fp = await readGhostFp(page);
+
+  fp = await expectGhostChange(page, fp, async () => {
+    await page.getByTestId('param-addon-preset-m140x6-rod-245').click();
+  });
+  await expect(page.getByTestId('param-addon-summary')).toContainText('Length 245 mm');
+
+  await expectGhostChange(page, fp, async () => {
+    await page.getByTestId('param-addon-preset-tr8x8-rod-flange-nut').click();
+  });
+  await expect(page.getByTestId('param-addon-summary')).toContainText(
+    '2 bodies (Threaded Rod + Flanged Lead Nut)',
+  );
+
+  await page.getByTestId('param-addon-back-library').click();
+  await page.getByTestId('param-addon-def-nut').click();
+  await page.getByTestId('param-addon-configure').click();
+  fp = await readGhostFp(page);
+
+  fp = await expectGhostChange(page, fp, async () => {
+    await page.getByTestId('param-addon-preset-m140x6-hex-nut').click();
+  });
+  await expect(page.getByTestId('param-addon-summary')).toContainText('AF 210 mm · Height 112 mm');
+
+  await expectGhostChange(page, fp, async () => {
+    await page.getByTestId('param-addon-preset-tr8x8-nut').click();
+  });
+  await expect(page.getByTestId('param-addon-summary')).toContainText('Height 14 mm');
+
+  await page.getByTestId('param-addon-back-library').click();
+  await page.getByTestId('param-addon-def-bolt').click();
+  await page.getByTestId('param-addon-configure').click();
+}
+
 async function exerciseExtendedPresetsAndGhost(page: Page): Promise<void> {
   await expect(page.getByTestId('param-addon-preset-tr8x8-leadscrew')).toBeVisible();
   await expect(page.getByTestId('param-addon-preset-acme-12-10')).toBeVisible();
@@ -156,11 +192,17 @@ test.describe('Helical threads & profiles (ISO, Unified, Tr, ACME, Custom)', () 
     expect(stdOptsDefault).toEqual(['metric', 'sae']);
     await expect(page.getByTestId('param-addon-field-trSize')).toHaveCount(0);
     await expect(page.getByTestId('param-addon-field-fitPreset')).toHaveCount(0);
+    await expect(page.getByTestId('param-addon-field-partMode')).toHaveCount(0);
     await expect(page.getByTestId('param-addon-preset-tr8x8-leadscrew')).toHaveCount(0);
     await page.getByTestId('param-addon-back-library').click();
     await page.getByTestId('param-addon-def-nut').click();
     await page.getByTestId('param-addon-configure').click();
     await expect(page.getByTestId('param-addon-field-nutClearanceMm')).toBeVisible();
+    const nutOptsDefault = await page
+      .getByTestId('param-addon-field-nutStyle')
+      .locator('option')
+      .evaluateAll((els) => els.map((o) => (o as HTMLOptionElement).value));
+    expect(nutOptsDefault).not.toContain('leadscrew-flange');
 
     await gotoApp(page, threadsPlusEntryPath());
     const harness = createHarnessClient(page);
@@ -171,6 +213,7 @@ test.describe('Helical threads & profiles (ISO, Unified, Tr, ACME, Custom)', () 
     await openFastenerPanel(page, 'part-more-bolt');
     await exerciseExtendedPresetsAndGhost(page);
     await exerciseFitAndClearanceControls(page);
+    await exerciseRodAndLeadNutControls(page);
 
     await page.getByTestId('param-addon-preset-m6-hex').click();
     await page.getByTestId('param-addon-field-metricSize').selectOption('M10');
@@ -216,6 +259,8 @@ test.describe('Helical threads & profiles (ISO, Unified, Tr, ACME, Custom)', () 
     await expect(page.getByTestId('param-addon-field-fitPreset')).toBeVisible();
     await page.getByTestId('param-addon-field-fitPreset').selectOption('loose');
     await expect(page.getByTestId('param-addon-summary')).toContainText('Loose (0.30 mm/side)');
+    await page.getByTestId('param-addon-preset-m140x6-rod-245').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Length 245 mm');
 
     const panelBox = await panel.boundingBox();
     expect(panelBox).not.toBeNull();

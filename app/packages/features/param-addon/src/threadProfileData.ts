@@ -66,13 +66,13 @@ export const EXTENDED_METRIC_BOLT_SIZES: readonly MetricBoltRow[] = [
   extMetricRow('M48', 48, 5, 3, 75, 30, 38),
   extMetricRow('M56', 56, 5.5, 4, 85, 35, 45),
   extMetricRow('M64', 64, 6, 4, 95, 40, 51),
-  extMetricRow('M80', 80, 6, 4, 115, 50, 64),
-  extMetricRow('M100', 100, 6, 4, 145, 62, 80),
-  extMetricRow('M125', 125, 8, 6, 180, 78, 100),
-  extMetricRow('M140', 140, 8, 6, 200, 88, 112),
-  extMetricRow('M160', 160, 8, 6, 230, 100, 128),
-  extMetricRow('M180', 180, 8, 6, 260, 112, 144),
-  extMetricRow('M200', 200, 8, 6, 290, 125, 160),
+  extMetricRow('M80', 80, 6, 4, r1(80 * 1.5), r1(80 * 0.625), r1(80 * 0.8)),
+  extMetricRow('M100', 100, 6, 4, r1(100 * 1.5), r1(100 * 0.625), r1(100 * 0.8)),
+  extMetricRow('M125', 125, 8, 6, r1(125 * 1.5), r1(125 * 0.625), r1(125 * 0.8)),
+  extMetricRow('M140', 140, 8, 6, r1(140 * 1.5), r1(140 * 0.625), r1(140 * 0.8)),
+  extMetricRow('M160', 160, 8, 6, r1(160 * 1.5), r1(160 * 0.625), r1(160 * 0.8)),
+  extMetricRow('M180', 180, 8, 6, r1(180 * 1.5), r1(180 * 0.625), r1(180 * 0.8)),
+  extMetricRow('M200', 200, 8, 6, r1(200 * 1.5), r1(200 * 0.625), r1(200 * 0.8)),
 ];
 
 function extSaeRow(size: string, dIn: number, uncTpi: number, unfTpi: number): SaeBoltRow {

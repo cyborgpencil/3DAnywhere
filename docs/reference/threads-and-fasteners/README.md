@@ -35,7 +35,13 @@ Technical specification for 3DAnywhere's analytical helical thread engine and st
 - **Crest truncation & root clearance:** Separate controls add **`0.10 mm`** default radial truncation on crests (with corresponding flank flat compensation) and **`0.10 mm`** default extra clearance at thread roots so mating crests never bottom out.
 - **First-turn chamfer & > 60 mm hint:** **`First-turn chamfer`** (default ON) toggles bolt-tip and nut-entry lead-in chamfers cleanly. Threads above `60 mm` nominal major diameter with `< 0.30 mm` radial clearance show a non-blocking hint suggesting `Loose (0.30 mm/side)`.
 
-## 4. Open Design Choices
+## 4. Headless Rods, Matching Lead-Screw Nuts & Large-Size Proportions
+
+- **Generate modes (`boltFields.ts`, `boltRodAndLeadNut.ts`):** Behind `paramThreadsPlus`, the Bolt configure panel adds `Threaded rod (no head)`, `Bolt without head`, `Bolt + Matching nut`, and `Threaded rod + Matching nut`. Headless rods emit along `Z = 0..lengthMm` with bottom & top lead-in chamfers (when enabled) and optional plain unthreaded end journals (`rodUnthreadedStartMm`, `rodUnthreadedEndMm`).
+- **Automatic matching lead-screw nuts:** `Nut style` adds `Round lead-screw nut` (`leadscrew-round`) and `Flanged lead-screw nut (4-hole)` (`leadscrew-flange` with cylindrical barrel, circular flange, and 4 symmetrical mounting holes on a clearance bolt circle). Lead-screw nut height automatically scales `1.5×..2.0×` nominal major diameter (`1.75×` default).
+- **ISO 4014 / 4032 large-size extrapolation (`M80..M200`, `Custom`):** Above `M64`, hex head width across flats (`AF = 1.5·d`), hex head height (`0.625·d`), and hex nut height (`0.8·d`) follow ISO proportions cleanly (e.g., `M140×6` gives `AF 210 mm`, corners `242.5 mm`, head height `87.5 mm`, nut height `112 mm`).
+
+## 5. Open Design Choices
 
 - **Clearance split default:** Splits `50/50` between printed external and internal threads unless **`Mates with metal`** is enabled.
 - **Crest truncation & root clearance defaults:** Default to `0.10 mm` each behind `paramThreadsPlus`, preserving legacy `nutClearanceMm` when the flag is OFF.

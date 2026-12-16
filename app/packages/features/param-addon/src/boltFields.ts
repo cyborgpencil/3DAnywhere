@@ -5,13 +5,15 @@ import {
   SAE_BOLT_SIZES,
   SAE_STD_LENGTHS_IN,
 } from './boltTables';
-import { makeThreadFitFields } from './threadFit';
+import { makePartialThreadField } from './boltNutFields';
 import {
   makeCustomDetailFields,
   makePowerThreadFields,
   makeThreadLeadFields,
 } from './threadProfileFields';
 import { EXTENDED_METRIC_BOLT_SIZES, EXTENDED_SAE_BOLT_SIZES } from './threadProfiles';
+
+export { makeBoltGenerateField, makeNutStyleFitFields } from './boltNutFields';
 
 function makeSystemSizeFields(section: string): readonly ParamFieldSpec[] {
   return [
@@ -87,16 +89,23 @@ export function makeStandardFields(section: string): readonly ParamFieldSpec[] {
   ];
 }
 
+const HEADLESS_PART_MODE_DISABLED: readonly NonNullable<ParamFieldSpec['disabledWhen']>[] = [
+  { key: 'partMode', equals: 'threaded-rod', reason: 'Threaded rods do not have a bolt head.' },
+  { key: 'partMode', equals: 'bolt-no-head', reason: 'Headless bolts do not have a head.' },
+  {
+    key: 'partMode',
+    equals: 'rod-and-nut',
+    reason: 'Threaded rods do not have a bolt head.',
+  },
+];
+
 function makeBoltHeadFields(
   section: string,
   guardLegacyPartMode: boolean,
 ): readonly ParamFieldSpec[] {
-  const headDisabled = guardLegacyPartMode
-    ? { key: 'partMode', equals: 'nut-only', reason: 'Head style applies when generating a bolt.' }
-    : undefined;
-  const lenModeDisabled = guardLegacyPartMode
-    ? { key: 'partMode', equals: 'nut-only', reason: 'Bolt length applies when generating a bolt.' }
-    : undefined;
+  const nutGuard = guardLegacyPartMode
+    ? [{ key: 'partMode', equals: 'nut-only', reason: 'Applies when generating a bolt or rod.' }]
+    : [];
   return [
     {
       key: 'headStyle',
@@ -110,7 +119,7 @@ function makeBoltHeadFields(
         { value: 'button', label: 'Button head socket' },
         { value: 'flat', label: 'Flat countersunk socket' },
       ],
-      ...(headDisabled ? { disabledWhen: headDisabled } : {}),
+      disabledWhenAny: [...nutGuard, ...HEADLESS_PART_MODE_DISABLED],
     },
     {
       key: 'lengthMode',
@@ -122,31 +131,7 @@ function makeBoltHeadFields(
         { value: 'standard', label: 'Standard length' },
         { value: 'custom', label: 'Custom length' },
       ],
-      ...(lenModeDisabled ? { disabledWhen: lenModeDisabled } : {}),
-    },
-  ];
-}
-
-function makePartialThreadField(
-  section: string,
-  guardLegacyPartMode: boolean,
-): readonly ParamFieldSpec[] {
-  const threadDisabled = guardLegacyPartMode
-    ? {
-        key: 'partMode',
-        equals: 'nut-only',
-        reason: 'Thread shank applies when generating a bolt.',
-      }
-    : undefined;
-  return [
-    {
-      key: 'partialThread',
-      label: 'Partial thread shank',
-      kind: 'boolean',
-      section,
-      defaultValue: false,
-      helpText: 'Models unthreaded grip section + ISO/ASME thread runout cue.',
-      ...(threadDisabled ? { disabledWhen: threadDisabled } : {}),
+      ...(nutGuard.length > 0 ? { disabledWhenAny: nutGuard } : {}),
     },
   ];
 }
@@ -227,47 +212,6 @@ export function makeBoltHeadLengthFields(
   return [
     ...makeBoltHeadFields(section, guardLegacyPartMode),
     ...makeBoltLengthFields(section, guardLegacyPartMode),
-  ];
-}
-
-export function makeNutStyleFitFields(
-  section: string,
-  guardLegacyPartMode: boolean,
-): readonly ParamFieldSpec[] {
-  const nutDisabled = guardLegacyPartMode
-    ? { key: 'partMode', equals: 'bolt-only', reason: 'Switch Generate to Bolt + Nut or Nut only.' }
-    : undefined;
-  return [
-    {
-      key: 'nutStyle',
-      label: 'Nut style',
-      kind: 'choice',
-      section,
-      defaultValue: 'hex',
-      options: [
-        { value: 'hex', label: 'Hex (ISO 4032 / ASME)' },
-        { value: 'square', label: 'Square (DIN 557)' },
-        { value: 'nyloc', label: 'Nylon-lock (DIN 985)' },
-        { value: 'flange', label: 'Flange (DIN 6923)' },
-        { value: 'wing', label: 'Wing nut (DIN 315)' },
-        { value: 'cap', label: 'Cap / Acorn (DIN 1587)' },
-      ],
-      ...(nutDisabled ? { disabledWhen: nutDisabled } : {}),
-    },
-    {
-      key: 'nutClearanceMm',
-      label: 'Nut fit clearance (mm)',
-      kind: 'length',
-      section,
-      defaultValue: 0.2,
-      min: 0,
-      max: 1.0,
-      step: 0.05,
-      hideWhenFeatureFlag: 'paramThreadsPlus',
-      helpText: 'Radial/diametral print clearance added to nut bore.',
-      ...(nutDisabled ? { disabledWhen: nutDisabled } : {}),
-    },
-    ...makeThreadFitFields(section),
   ];
 }
 

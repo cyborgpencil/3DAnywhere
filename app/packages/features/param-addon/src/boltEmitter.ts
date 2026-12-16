@@ -1,4 +1,5 @@
 import type { NodeId, ParametricBasePlane } from '@3da/core';
+import { emitLeadScrewNutBody } from './boltRodAndLeadNut';
 import type { BoltHeadStyle, NutStyle, ResolvedBoltSpec } from './boltTables';
 import {
   emitBoltThreadShank,
@@ -449,8 +450,13 @@ export function emitNutSolid(
   const at = { x: place.u, y: place.v };
   const label = place.hexNutLabel ?? `${place.namePrefix} Nut`;
   let boreDepth = spec.nutHMm;
+  let maxChamferOuterD: number | undefined;
 
-  if (style === 'square') {
+  if (style === 'leadscrew-round' || style === 'leadscrew-flange') {
+    const res = emitLeadScrewNutBody(b, spec, place, style, label);
+    boreDepth = res.boreDepth;
+    maxChamferOuterD = res.maxChamferOuterD;
+  } else if (style === 'square') {
     const af = spec.nutAFMm;
     b.step({
       body: place.bodyKey,
@@ -489,5 +495,6 @@ export function emitNutSolid(
     boreDepth,
     place.skipModeledThreads === true,
     place.skipNutChamfer === true,
+    maxChamferOuterD,
   );
 }
