@@ -504,4 +504,93 @@ describe('OCCT helical rod & flanged lead-screw nut integration', () => {
       disposeSolidSession(boltSession);
     }
   }, 180_000);
+
+  it('produces a valid watertight M10x1.5x16 Hex Bolt with embedded shoulder and tip chamfer', () => {
+    const m10Session = createSolidSession();
+    try {
+      const p = 1.5;
+      const rCore = (10 - 1.082532 * p) * 0.5;
+      const rEmbed = rCore - 0.15;
+      const rMaj = (10 - 0.2) * 0.5;
+      const tan30 = Math.tan(Math.PI / 6);
+      const halfC = (p / 8) * 0.5;
+      const headH = 6.4;
+      const shankL = 16;
+      const shoulderEmbed = 0.2;
+      const effStartZ = headH - shoulderEmbed;
+      const effSpan = headH + shankL - effStartZ;
+      const res = runRebuild(m10Session, {
+        features: [
+          {
+            id: 'm10-head',
+            name: 'M10 Head',
+            kind: 'extrude',
+            suppressed: false,
+            sketchId: 'sk-m10-head',
+            profileId: null,
+            distanceMm: headH,
+            direction: 'positive',
+            operation: 'new-body',
+          },
+          {
+            id: 'm10-core',
+            name: 'M10 Core',
+            kind: 'extrude',
+            suppressed: false,
+            sketchId: 'sk-m10-core',
+            profileId: null,
+            distanceMm: headH + shankL,
+            direction: 'positive',
+            operation: 'join',
+            targetBodyIds: ['m10-head'],
+          },
+          {
+            id: 'm10-helix',
+            name: 'M10 Helix',
+            kind: 'sweep',
+            suppressed: false,
+            profileSketchId: 'sk-m10-tooth',
+            pathSketchId: 'sk-m10-tooth',
+            operation: 'join',
+            targetBodyIds: ['m10-head'],
+            helix: {
+              pitchMm: p,
+              heightMm: effSpan,
+              radiusMm: (rEmbed + rMaj) * 0.5,
+              centerMm: { x: 0, y: 0, z: effStartZ },
+              axis: { x: 0, y: 0, z: 1 },
+              leftHand: false,
+              starts: 1,
+              trimRangeMm: { minAxialMm: 0, maxAxialMm: effSpan, outerRadiusMm: rMaj + 1.5 },
+              endChamferMm: 1.2,
+              chamferAngleDeg: 45,
+              chamferOuterRadiusMm: rMaj,
+            },
+          },
+        ],
+        profiles: {
+          'sk-m10-head': hexProf('sk-m10-head', 16, 0),
+          'sk-m10-core': circleProf('sk-m10-core', rCore, 0),
+          'sk-m10-tooth': toothProf('sk-m10-tooth', [
+            { r: rEmbed, z: -(halfC + (rMaj - rEmbed) * tan30) },
+            { r: rMaj, z: -halfC },
+            { r: rMaj, z: halfC },
+            { r: rEmbed, z: halfC + (rMaj - rEmbed) * tan30 },
+          ]),
+        },
+        rollback: { mode: 'end' },
+      });
+      expect(res.status).toBe('ok');
+      const handle = res.shapes[0]?.handleId;
+      expect(handle).toBeDefined();
+      if (!handle) throw new Error('Missing M10 bolt handle');
+      expect(checkValid(m10Session, handle)).toBe(true);
+      expect(countOpenEdges(tessellateStoredShape(m10Session, handle, 'standard'))).toBe(0);
+      expect(measureVolume(requireShape(m10Session, handle, 'm10 vol check'))).toBeGreaterThan(
+        2000,
+      );
+    } finally {
+      disposeSolidSession(m10Session);
+    }
+  }, 180_000);
 });

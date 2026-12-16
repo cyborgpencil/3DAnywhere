@@ -144,6 +144,7 @@ function emitHelicalBoltShank(
   shankBaseZ: number,
   threadStartZ: number,
   tipStartZ: number,
+  alreadyHasRunout: boolean,
   chamfers?: HelixChamferOpts,
 ): void {
   const { dMm, pitchMm } = spec;
@@ -174,7 +175,14 @@ function emitHelicalBoltShank(
   }
   if (span >= Math.max(0.8, pitchMm * 0.7)) {
     const tooth = computeThreadToothProfile(spec.threadProfile, 'external');
-    const hp = resolveHelixPlane(p, threadStartZ);
+    // Bury helix trim base slightly inside the head so OCCT does not fuse coplanar end faces.
+    const shoulderEmbed =
+      !alreadyHasRunout && !chamfers?.startChamferMm && threadStartZ > shankBaseZ + 0.1
+        ? r3(Math.min(0.2, (threadStartZ - shankBaseZ) * 0.4))
+        : 0;
+    const effStartZ = r3(threadStartZ - shoulderEmbed);
+    const effSpan = r3(tipStartZ - effStartZ);
+    const hp = resolveHelixPlane(p, effStartZ);
     b.helixSweepStep({
       body: p.bodyKey,
       name: `${p.namePrefix} Helical Thread`,
@@ -185,13 +193,13 @@ function emitHelicalBoltShank(
       normal: hp.normal,
       helix: {
         pitchMm: spec.threadProfile.leadMm,
-        heightMm: span,
+        heightMm: effSpan,
         radiusMm: tooth.helixRadiusMm,
         centerMm: hp.originMm,
         axis: hp.axis,
         leftHand: spec.threadProfile.hand === 'left',
         starts: spec.threadProfile.starts,
-        trimRangeMm: { minAxialMm: 0, maxAxialMm: span, outerRadiusMm: tooth.trimOuterRadiusMm },
+        trimRangeMm: { minAxialMm: 0, maxAxialMm: effSpan, outerRadiusMm: tooth.trimOuterRadiusMm },
         ...(chamfers?.startChamferMm ? { startChamferMm: r3(chamfers.startChamferMm) } : {}),
         ...(chamfers?.endChamferMm ? { endChamferMm: r3(chamfers.endChamferMm) } : {}),
         ...(chamfers?.startChamferMm || chamfers?.endChamferMm
@@ -220,7 +228,16 @@ export function emitBoltThreadShank(
   chamfers?: HelixChamferOpts,
 ): void {
   if (shouldUseHelicalEngine(spec)) {
-    emitHelicalBoltShank(b, spec, p, shankBaseZ, threadStartZ, tipStartZ, chamfers);
+    emitHelicalBoltShank(
+      b,
+      spec,
+      p,
+      shankBaseZ,
+      threadStartZ,
+      tipStartZ,
+      alreadyHasRunout,
+      chamfers,
+    );
     return;
   }
   const { dMm, pitchMm } = spec;

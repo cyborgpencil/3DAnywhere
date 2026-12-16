@@ -335,30 +335,48 @@ function cutSingleEndChamfer(
   }
 }
 
-function applyHelixEndChamfers(acc: Shape3D, helix?: SweepHelixSpec): Shape3D {
+function applyHelixEndChamfers(
+  acc: Shape3D,
+  helix: SweepHelixSpec | undefined,
+  featureId: NodeId,
+): Shape3D {
   if (!helix?.trimRangeMm) return acc;
   const startCh = helix.startChamferMm ?? 0;
   const endCh = helix.endChamferMm ?? 0;
   if (!(startCh > 0.05) && !(endCh > 0.05)) return acc;
+  const beforeVol = measureVolume(acc);
   const axis = normalizeAxis(helix.axis, 'helix-chamfer');
   const xAxis = perpAxis(axis);
   const angleDeg = helix.chamferAngleDeg ?? 45;
   const outerR = helix.chamferOuterRadiusMm ?? Math.max(0.5, helix.trimRangeMm.outerRadiusMm - 0.5);
   let cur = acc;
-  if (startCh > 0.05) {
-    const startPt = addScaled(helix.centerMm, axis, helix.trimRangeMm.minAxialMm);
-    const next = cutSingleEndChamfer(cur, startPt, axis, xAxis, startCh, angleDeg, outerR, 67);
-    cur.delete();
-    cur = next;
+  try {
+    if (startCh > 0.05) {
+      const startPt = addScaled(helix.centerMm, axis, helix.trimRangeMm.minAxialMm);
+      const next = cutSingleEndChamfer(cur, startPt, axis, xAxis, startCh, angleDeg, outerR, 67);
+      if (cur !== acc) cur.delete();
+      cur = next;
+    }
+    if (endCh > 0.05) {
+      const endPt = addScaled(helix.centerMm, axis, helix.trimRangeMm.maxAxialMm);
+      const inwardEnd: Vec3Mm = { x: -axis.x, y: -axis.y, z: -axis.z };
+      const next = cutSingleEndChamfer(cur, endPt, inwardEnd, xAxis, endCh, angleDeg, outerR, 113);
+      if (cur !== acc) cur.delete();
+      cur = next;
+    }
+    const afterVol = cur !== acc ? measureVolume(cur) : beforeVol;
+    if (cur !== acc && (afterVol <= DEFAULT_VOLUME_TOLERANCE_MM3 || afterVol < beforeVol * 0.5)) {
+      throw new KernelError(
+        'volume-check-failed',
+        'Chamfer cut produced empty or collapsed volume.',
+        featureId,
+      );
+    }
+    return cur;
+  } catch (err) {
+    if (cur !== acc) cur.delete();
+    throw err;
   }
-  if (endCh > 0.05) {
-    const endPt = addScaled(helix.centerMm, axis, helix.trimRangeMm.maxAxialMm);
-    const inwardEnd: Vec3Mm = { x: -axis.x, y: -axis.y, z: -axis.z };
-    const next = cutSingleEndChamfer(cur, endPt, inwardEnd, xAxis, endCh, angleDeg, outerR, 113);
-    cur.delete();
-    cur = next;
-  }
-  return cur;
 }
 
 /** Applies multiple helical start solids sequentially against `built` via fuse/cut or new body. */
@@ -403,15 +421,10 @@ export function applyHelixSweepOp(
       acc = next;
     }
     if (feature.operation === 'join') {
-      const owned = acc;
-      acc = applyHelixEndChamfers(acc, feature.helix);
-      if (acc !== owned && measureVolume(acc) <= DEFAULT_VOLUME_TOLERANCE_MM3) {
+      const next = applyHelixEndChamfers(acc, feature.helix, feature.id);
+      if (next !== acc) {
         acc.delete();
-        throw new KernelError(
-          'volume-check-failed',
-          'Chamfer cut produced empty volume.',
-          feature.id,
-        );
+        acc = next;
       }
     }
     if (measureVolume(acc) <= DEFAULT_VOLUME_TOLERANCE_MM3) {
