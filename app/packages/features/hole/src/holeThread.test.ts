@@ -17,13 +17,19 @@ import {
 describe('Threaded hole & external boss thread unit suite', () => {
   it('gates threaded and external-thread hole options behind default-OFF paramThreadsPlus', () => {
     setFeatureFlagOverride('paramThreadsPlus', false);
-    expect(getTypeOptions().map((o) => o.value)).toEqual(['simple', 'counterbore', 'countersink']);
+    expect(getTypeOptions().map((o) => o.value)).toEqual([
+      'simple',
+      'counterbore',
+      'countersink',
+      'counterdrill',
+    ]);
 
     setFeatureFlagOverride('paramThreadsPlus', true);
     expect(getTypeOptions().map((o) => o.value)).toEqual([
       'simple',
       'counterbore',
       'countersink',
+      'counterdrill',
       'threaded',
       'external-thread',
     ]);

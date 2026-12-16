@@ -38,7 +38,7 @@ export function holeValidationError(draft: HoleDraft | null): string | undefined
   ) {
     return 'Depth must be greater than 0.';
   }
-  if (draft.holeType === 'counterbore') {
+  if (draft.holeType === 'counterbore' || draft.holeType === 'counterdrill') {
     if (
       !Number.isFinite(draft.counterboreDiameterMm) ||
       draft.counterboreDiameterMm <= draft.diameterMm
@@ -56,13 +56,14 @@ export function holeValidationError(draft: HoleDraft | null): string | undefined
     ) {
       return 'Countersink diameter must exceed hole diameter.';
     }
-    if (
-      !Number.isFinite(draft.countersinkAngleDeg) ||
+  }
+  if (
+    (draft.holeType === 'countersink' || draft.holeType === 'counterdrill') &&
+    (!Number.isFinite(draft.countersinkAngleDeg) ||
       draft.countersinkAngleDeg <= 0 ||
-      draft.countersinkAngleDeg >= 180
-    ) {
-      return 'Countersink angle must be between 0° and 180°.';
-    }
+      draft.countersinkAngleDeg >= 180)
+  ) {
+    return 'Countersink angle must be between 0° and 180°.';
   }
   if (draft.holeType === 'external-thread' && !draft.thread?.cylinderAxis) {
     return 'Click a cylindrical face on a boss for External thread.';
@@ -103,7 +104,7 @@ export function buildPreviewHoleFeature(draft: HoleDraft): HoleFeature {
     diameterMm,
     depth: draft.depthMode === 'through' ? 'through' : draft.distanceDepthMm,
     ...(threadSpec ? { threadSpec } : {}),
-    ...(draft.holeType === 'counterbore'
+    ...(draft.holeType === 'counterbore' || draft.holeType === 'counterdrill'
       ? {
           counterboreDiameterMm: draft.counterboreDiameterMm,
           counterboreDepthMm: draft.counterboreDepthMm,
@@ -114,7 +115,9 @@ export function buildPreviewHoleFeature(draft: HoleDraft): HoleFeature {
           countersinkDiameterMm: draft.countersinkDiameterMm,
           countersinkAngleDeg: draft.countersinkAngleDeg,
         }
-      : {}),
+      : draft.holeType === 'counterdrill'
+        ? { countersinkAngleDeg: draft.countersinkAngleDeg }
+        : {}),
   };
 }
 

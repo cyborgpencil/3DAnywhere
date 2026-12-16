@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { createHarnessClient, gotoApp, type HarnessClient } from '../drivers';
+import { createHarnessClient, gotoApp, resolveAppEntryPath, type HarnessClient } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
 const SHOT_DIR = process.env.LBRACKET_SHOT_DIR ?? '';
@@ -144,16 +144,86 @@ test.describe('Parametric L-Bracket Separate Leg A and Leg B settings', () => {
       'Leg B · 120 mm · 3× Ø8 mm',
     );
 
-    // Asymmetric preset + Generate real OCCT solid
-    await page.getByTestId('param-addon-preset-asymmetric-ab').click();
-    await expect(page.getByTestId('param-addon-field-legA')).toHaveValue('120');
-    await expect(page.getByTestId('param-addon-field-legB')).toHaveValue('75');
+    // Verify >2 holes without 2-hole cap + overflow clear-span error + Auto-fit
+    await setNumberField(page, 'legAHoles', '6');
+    await setNumberField(page, 'legAHoleEdgeOffset', '20');
+    await setNumberField(page, 'legAHoleSpacing', '32');
+    await expect(page.getByTestId('param-addon-validation-error')).toContainText('max 3 fit');
+    await page.getByTestId('param-addon-autofit-leg-a').click();
+    await expect(page.getByTestId('param-addon-validation-error')).toBeHidden();
+    await expect(page.getByTestId('lbracket-ghost-badge-a')).toContainText('6× Ø8 mm');
+
+    // Verify default-OFF paramThreadsPlus greys out Tapped / Threaded with an inline note
+    const typeSelect = page.getByTestId('param-addon-field-legAHoleType');
+    await expect(typeSelect.locator('option[value="threaded"]')).toBeDisabled();
+    await expect(page.getByTestId('param-addon-flag-note-legAHoleType')).toContainText(
+      'paramThreadsPlus',
+    );
+
+    // Multi-row + Counterbore / Counterdrill + Generate real OCCT solid
+    await page.getByTestId('param-addon-preset-multi-hole-cbore').click();
+    await expect(page.getByTestId('param-addon-field-legAHoles')).toHaveValue('4');
+    await expect(page.getByTestId('param-addon-field-legAHoleRows')).toHaveValue('2');
+    await page.getByTestId('param-addon-field-legBHoleType').selectOption('counterdrill');
+    await page.getByTestId('param-addon-field-legBHoleCsAnglePreset').selectOption('custom');
+    await setNumberField(page, 'legBHoleCsCustomAngle', '82');
     await page.getByTestId('param-addon-generate').click();
     await expectOkShapes(harness, 1);
     await expect(page.getByTestId('lbracket-ghost-overlay')).toBeHidden();
     await expect(canvas).toHaveAttribute('data-tool-preview', 'none');
     await saveShot(page, 'app-03-desktop-generated.png');
 
+    // Expand bottom timeline group and reopen Leg A Holes in HolePanel for Timeline editability
+    const groupBtn = page.locator('[data-testid^="bottom-timeline-group-"]').first();
+    await groupBtn.click();
+    const legAHoleChip = page.locator(
+      '[data-testid^="bottom-timeline-chip-"][data-tooltip^="Leg A Holes"]',
+    );
+    await expect(legAHoleChip).toBeVisible();
+    await legAHoleChip.dblclick();
+    await expect(page.getByTestId('hole-panel')).toBeVisible();
+    await expect(page.getByTestId('hole-apply')).toBeEnabled();
+    await page.getByTestId('hole-type-counterdrill').click();
+    await page.getByTestId('hole-apply').click();
+    await expect(page.getByTestId('hole-panel')).toBeHidden();
+    await expectOkShapes(harness, 1);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('desktop (?flag-paramThreadsPlus=1): cuts helical Tapped M6 holes on L-Bracket in OCCT', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
+    test.setTimeout(240_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    const base = resolveAppEntryPath();
+    const url = base.includes('?')
+      ? `${base}&flag-paramThreadsPlus=1`
+      : `${base}?flag-paramThreadsPlus=1`;
+    await gotoApp(page, url);
+    const harness = createHarnessClient(page);
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await harness.startKernel();
+    await waitForKernel(page);
+
+    await openLBracketConfigure(page);
+    await setNumberField(page, 'legAHoles', '3');
+    const typeSelect = page.getByTestId('param-addon-field-legAHoleType');
+    await expect(typeSelect.locator('option[value="threaded"]')).toBeEnabled();
+    await expect(page.getByTestId('param-addon-flag-note-legAHoleType')).toHaveCount(0);
+    await typeSelect.selectOption('threaded');
+    await page.getByTestId('param-addon-field-legAHoleThreadMetricSize').selectOption('M6');
+    await page.getByTestId('param-addon-field-legBHoleType').selectOption('countersink');
+    await page.getByTestId('param-addon-field-legBHoleCsAnglePreset').selectOption('100');
+
+    await page.getByTestId('param-addon-generate').click();
+    await expectOkShapes(harness, 1);
     expect(errors).toEqual([]);
   });
 
@@ -184,19 +254,24 @@ test.describe('Parametric L-Bracket Separate Leg A and Leg B settings', () => {
     const matchBox = await matchBtn.boundingBox();
     expect(matchBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
+    const autoFitBtn = page.getByTestId('param-addon-autofit-leg-a');
+    await autoFitBtn.scrollIntoViewIfNeeded();
+    const autoFitBox = await autoFitBtn.boundingBox();
+    expect(autoFitBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
     const helpBtn = page.getByTestId('param-help-legA');
     await helpBtn.scrollIntoViewIfNeeded();
     const helpBox = await helpBtn.boundingBox();
     expect(helpBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect(helpBox?.width ?? 0).toBeGreaterThanOrEqual(44);
 
-    await page.getByTestId('param-addon-preset-asymmetric-ab').scrollIntoViewIfNeeded();
-    await page.getByTestId('param-addon-preset-asymmetric-ab').click();
+    await page.getByTestId('param-addon-preset-multi-hole-cbore').scrollIntoViewIfNeeded();
+    await page.getByTestId('param-addon-preset-multi-hole-cbore').click();
     await expect(page.getByTestId('lbracket-ghost-badge-a')).toContainText(
-      'Leg A · 120 mm · 3× Ø8 mm',
+      "Leg A · 150 mm · 4×2 Ø6.4 mm C'bore",
     );
     await expect(page.getByTestId('lbracket-ghost-badge-b')).toContainText(
-      'Leg B · 75 mm · 1× Ø10 mm',
+      "Leg B · 120 mm · 3×2 Ø6.4 mm C'sink",
     );
     await saveShot(page, 'app-04-inner-screen.png');
 

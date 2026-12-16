@@ -9,6 +9,8 @@ export type ParamChoiceOption = {
   readonly value: string;
   readonly label: string;
   readonly featureFlag?: FeatureFlagKey | undefined;
+  readonly disabledWhenFlagOff?: FeatureFlagKey | undefined;
+  readonly disabledNote?: string | undefined;
 };
 
 export type ParamDisabledWhen = {
@@ -16,6 +18,11 @@ export type ParamDisabledWhen = {
   readonly equals?: string | number | boolean | undefined;
   readonly notEquals?: string | number | boolean | undefined;
   readonly reason: string;
+};
+
+export type ParamShowWhen = {
+  readonly key: string;
+  readonly in: readonly (string | number | boolean)[];
 };
 
 export type ParamFieldSpec = {
@@ -32,6 +39,7 @@ export type ParamFieldSpec = {
   readonly section?: string | undefined;
   readonly disabledWhen?: ParamDisabledWhen | undefined;
   readonly disabledWhenAny?: readonly ParamDisabledWhen[] | undefined;
+  readonly showWhen?: ParamShowWhen | readonly ParamShowWhen[] | undefined;
   readonly featureFlag?: FeatureFlagKey | undefined;
   readonly hideWhenFeatureFlag?: FeatureFlagKey | undefined;
 };

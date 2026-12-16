@@ -199,6 +199,20 @@ describe('project archive', () => {
         countersinkDiameterMm: 12,
         countersinkAngleDeg: 90,
       },
+      {
+        id: 'hole-4',
+        name: 'Hole 4',
+        suppressed: false,
+        kind: 'hole',
+        face: { kind: 'face', featureId: 'ex-1', role: 'cap:end' },
+        pointsMm: [{ x: 15, y: 5 }],
+        holeType: 'counterdrill',
+        diameterMm: 6.4,
+        depth: 'through',
+        counterboreDiameterMm: 11,
+        counterboreDepthMm: 3,
+        countersinkAngleDeg: 82,
+      },
     ];
     const withHoles = {
       ...doc,

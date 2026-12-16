@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { isFeatureEnabled, type DisplayUnit, type ParamFieldSpec } from '@3da/core';
+import {
+  isFeatureEnabled,
+  type DisplayUnit,
+  type ParamFieldSpec,
+  type ParamShowWhen,
+} from '@3da/core';
 import { OptionHelpBadge, type useLongPressHelp } from '@3da/ui';
 import { resolveParamFieldHelp } from './paramFieldHelp';
 import {
@@ -158,6 +163,69 @@ function ParamAddonSliderNumberInput({
   return numEl;
 }
 
+function matchesShowWhen(
+  field: ParamFieldSpec,
+  values: Readonly<Record<string, number | string | boolean>>,
+): boolean {
+  const sw = field.showWhen;
+  if (!sw) return true;
+  const rules: readonly ParamShowWhen[] = 'key' in sw ? [sw] : sw;
+  return rules.every((rule) => {
+    const val = values[rule.key] ?? '';
+    return rule.in.includes(val);
+  });
+}
+
+function ParamAddonChoiceInput({
+  inputId,
+  field,
+  val,
+  disabled,
+  onChangeField,
+}: {
+  readonly inputId: string;
+  readonly field: ParamFieldSpec;
+  readonly val: number | string | boolean;
+  readonly disabled: boolean;
+  readonly onChangeField: (key: string, value: number | string | boolean) => void;
+}): ReactElement {
+  const visibleOpts = (field.options ?? []).filter(
+    (opt) => !opt.featureFlag || isFeatureEnabled(opt.featureFlag),
+  );
+  const disabledNotes = visibleOpts
+    .filter((opt) => opt.disabledWhenFlagOff && !isFeatureEnabled(opt.disabledWhenFlagOff))
+    .map((opt) => opt.disabledNote)
+    .filter((note): note is string => Boolean(note));
+  return (
+    <>
+      <select
+        id={inputId}
+        data-testid={`param-addon-field-${field.key}`}
+        disabled={disabled}
+        value={String(val)}
+        onChange={(e) => {
+          onChangeField(field.key, e.target.value);
+        }}
+      >
+        {visibleOpts.map((opt) => {
+          const flagOff =
+            opt.disabledWhenFlagOff !== undefined && !isFeatureEnabled(opt.disabledWhenFlagOff);
+          return (
+            <option key={opt.value} value={opt.value} disabled={flagOff}>
+              {flagOff ? `${opt.label} (flag off)` : opt.label}
+            </option>
+          );
+        })}
+      </select>
+      {disabledNotes.length > 0 ? (
+        <div className="paddon-field-note" data-testid={`param-addon-flag-note-${field.key}`}>
+          {disabledNotes[0]}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function ParamAddonInputControl({
   inputId,
   field,
@@ -175,23 +243,13 @@ function ParamAddonInputControl({
 }): ReactElement {
   if (field.kind === 'choice') {
     return (
-      <select
-        id={inputId}
-        data-testid={`param-addon-field-${field.key}`}
+      <ParamAddonChoiceInput
+        inputId={inputId}
+        field={field}
+        val={val}
         disabled={disabled}
-        value={String(val)}
-        onChange={(e) => {
-          onChangeField(field.key, e.target.value);
-        }}
-      >
-        {(field.options ?? [])
-          .filter((opt) => !opt.featureFlag || isFeatureEnabled(opt.featureFlag))
-          .map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-      </select>
+        onChangeField={onChangeField}
+      />
     );
   }
   if (field.kind === 'boolean') {
@@ -291,7 +349,8 @@ export function ParamAddonFieldsGrid(props: {
   readonly values: Readonly<Record<string, number | string | boolean>>;
   readonly displayUnit: DisplayUnit;
   readonly helpActiveKey: string | null;
-  readonly sectionActions?: Readonly<Record<string, ParamSectionAction>> | undefined;
+  readonly sectionActions?:
+    Readonly<Record<string, readonly ParamSectionAction[] | ParamSectionAction>> | undefined;
   readonly onToggleHelpKey: (key: string) => void;
   readonly bindLongPress: ReturnType<typeof useLongPressHelp>['bindLongPress'];
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
@@ -299,7 +358,8 @@ export function ParamAddonFieldsGrid(props: {
   const visibleFields = props.fields.filter(
     (f) =>
       (!f.featureFlag || isFeatureEnabled(f.featureFlag)) &&
-      (!f.hideWhenFeatureFlag || !isFeatureEnabled(f.hideWhenFeatureFlag)),
+      (!f.hideWhenFeatureFlag || !isFeatureEnabled(f.hideWhenFeatureFlag)) &&
+      matchesShowWhen(f, props.values),
   );
   let prevSection: string | undefined;
   return (
@@ -307,8 +367,13 @@ export function ParamAddonFieldsGrid(props: {
       {visibleFields.map((field) => {
         const showSection = field.section !== undefined && field.section !== prevSection;
         if (field.section !== undefined) prevSection = field.section;
-        const sectionAction =
+        const rawAction =
           showSection && field.section ? props.sectionActions?.[field.section] : undefined;
+        const actions: readonly ParamSectionAction[] = rawAction
+          ? Array.isArray(rawAction)
+            ? rawAction
+            : [rawAction]
+          : [];
         const disabledReason = resolveDisabledReason(field, props.values);
         const disabled = disabledReason !== undefined;
         return (
@@ -316,17 +381,22 @@ export function ParamAddonFieldsGrid(props: {
             {showSection ? (
               <div className="paddon-section-header">
                 <div className="paddon-section-title">{field.section}</div>
-                {sectionAction ? (
-                  <button
-                    type="button"
-                    className="paddon-section-action"
-                    data-testid={sectionAction.testId}
-                    data-tooltip={sectionAction.tooltip}
-                    title={sectionAction.tooltip}
-                    onClick={sectionAction.onClick}
-                  >
-                    {sectionAction.label}
-                  </button>
+                {actions.length > 0 ? (
+                  <div className="paddon-section-actions">
+                    {actions.map((act) => (
+                      <button
+                        key={act.testId}
+                        type="button"
+                        className="paddon-section-action"
+                        data-testid={act.testId}
+                        data-tooltip={act.tooltip}
+                        title={act.tooltip}
+                        onClick={act.onClick}
+                      >
+                        {act.label}
+                      </button>
+                    ))}
+                  </div>
                 ) : null}
               </div>
             ) : null}

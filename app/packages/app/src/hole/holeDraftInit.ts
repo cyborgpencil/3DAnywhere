@@ -146,7 +146,7 @@ export function draftFromExistingHole(
   lastRebuild: RebuildResult | null,
   feature: HoleFeature,
 ): HoleDraft {
-  const plane = resolveFacePlane(doc, lastRebuild, feature.face);
+  const plane = resolveFacePlane(doc, lastRebuild, feature.face) ?? feature.facePlane ?? null;
   const featureName = findFeatureNameInDoc(doc, feature.face.featureId) ?? 'Feature';
   const label = formatFaceRoleLabel(feature.face.role, featureName, plane ?? undefined);
   const p0 = feature.pointsMm[0];
@@ -159,6 +159,7 @@ export function draftFromExistingHole(
     targetBodyId: feature.targetBodyId ?? feature.face.featureId,
     faceLabel: label,
     facePlane: plane,
+    directFacePlane: feature.facePlane ?? null,
     pointsMm: feature.pointsMm.map((pt) => ({ ...pt })),
     holeType: feature.holeType,
     diameterMm: feature.diameterMm,

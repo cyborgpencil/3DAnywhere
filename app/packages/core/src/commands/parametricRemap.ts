@@ -29,6 +29,16 @@ function traceBodyChains(features: readonly Feature[]): BodyChain[] {
   const chains: BodyChain[] = [];
   const tipByFeatureId = new Map<NodeId, BodyChain>();
   for (const f of features) {
+    if (f.kind === 'hole') {
+      const targetId = f.targetBodyId ?? f.face.featureId;
+      const chain = tipByFeatureId.get(targetId) ?? chains[chains.length - 1];
+      if (chain) {
+        chain.featureIds.push(f.id);
+        chain.featureNames.push(f.name);
+        tipByFeatureId.set(f.id, chain);
+        continue;
+      }
+    }
     if (f.kind === 'cut') {
       const targetId = f.targetBodyIds[0];
       const chain =

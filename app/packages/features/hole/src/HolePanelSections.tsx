@@ -13,6 +13,7 @@ export const BASE_TYPE_OPTIONS = [
   { value: 'simple', label: 'Simple', testId: 'hole-type-simple' },
   { value: 'counterbore', label: 'Counterbore', testId: 'hole-type-counterbore' },
   { value: 'countersink', label: 'Countersink', testId: 'hole-type-countersink' },
+  { value: 'counterdrill', label: "C'drill", testId: 'hole-type-counterdrill' },
 ] as const;
 
 export const THREAD_TYPE_OPTIONS = [
@@ -58,7 +59,7 @@ export function resolveHoleHelpEntry(
   const map: Record<string, { readonly title: string; readonly text: string }> = {
     'hole-type': {
       title: 'Hole type',
-      text: 'Simple straight bore, Counterbore (flat socket seat), or Countersink (chamfered cone).',
+      text: 'Simple straight bore, Counterbore (flat seat), Countersink (chamfered cone), or Counterdrill (bore + cone).',
     },
     'hole-diameter': {
       title: `Diameter (${unit})`,
@@ -155,6 +156,43 @@ export function holeNumericRow(
   );
 }
 
+function CounterdrillSubtypeRows({
+  draft,
+  shared,
+}: {
+  readonly draft: HoleDraft;
+  readonly shared: SharedFieldHandlers;
+}): ReactElement {
+  return (
+    <>
+      {holeNumericRow(shared, {
+        fieldKey: 'hole-cb-diameter',
+        label: "C'drill Ø",
+        testId: 'hole-cb-diameter',
+        inputTestId: 'hole-cb-diameter-input',
+        value: mmToDisplay(draft.counterboreDiameterMm, shared.displayUnit),
+        unit: shared.displayUnit,
+      })}
+      {holeNumericRow(shared, {
+        fieldKey: 'hole-cb-depth',
+        label: "C'drill depth",
+        testId: 'hole-cb-depth',
+        inputTestId: 'hole-cb-depth-input',
+        value: mmToDisplay(draft.counterboreDepthMm, shared.displayUnit),
+        unit: shared.displayUnit,
+      })}
+      {holeNumericRow(shared, {
+        fieldKey: 'hole-cs-angle',
+        label: "C'drill angle",
+        testId: 'hole-cs-angle',
+        inputTestId: 'hole-cs-angle-input',
+        value: draft.countersinkAngleDeg,
+        unit: '°',
+      })}
+    </>
+  );
+}
+
 export function HoleSubtypeRows({
   draft,
   shared,
@@ -205,6 +243,9 @@ export function HoleSubtypeRows({
         })}
       </>
     );
+  }
+  if (draft.holeType === 'counterdrill') {
+    return <CounterdrillSubtypeRows draft={draft} shared={shared} />;
   }
   return null;
 }
@@ -305,8 +346,8 @@ export function HolePrimaryRows({
 }): ReactElement {
   const isThreadMode = draft.holeType === 'threaded' || draft.holeType === 'external-thread';
   const typeHelp = isFeatureEnabled('paramThreadsPlus')
-    ? 'Simple, Counterbore, Countersink, Threaded hole, or External thread on a cylindrical boss.'
-    : 'Simple straight bore, Counterbore (flat socket seat), or Countersink (chamfered cone).';
+    ? 'Simple, Counterbore, Countersink, Counterdrill, Threaded hole, or External thread on a cylindrical boss.'
+    : 'Simple straight bore, Counterbore (flat seat), Countersink (chamfered cone), or Counterdrill (bore + cone).';
   return (
     <>
       <DialogSegmentedRow

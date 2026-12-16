@@ -39,6 +39,7 @@ function buildCountersinkCone(args: {
   readonly rCs: number;
   readonly csAngleDeg: number;
   readonly effectiveDepthMm: number;
+  readonly straightOverlap?: boolean | undefined;
 }): Shape3D {
   const halfRad = (args.csAngleDeg * Math.PI) / 360;
   const tanHalf = Math.tan(halfRad);
@@ -46,12 +47,12 @@ function buildCountersinkCone(args: {
   const csDepth = Math.min(csDepthFull, args.effectiveDepthMm);
   const rBottom = csDepth < csDepthFull ? args.rCs - csDepth * tanHalf : args.rBore;
   const dTop = -OVER_CUT_MM;
-  const rTop = args.rCs + OVER_CUT_MM * tanHalf;
+  const rTop = args.straightOverlap ? args.rCs : args.rCs + OVER_CUT_MM * tanHalf;
 
   // (xAxis, yAxis, normal) is right-handed so yAxis x xAxis = -normal = inward.
   const meridianPlane = new Plane(asTuple(args.entryMm), asTuple(args.xAxis), asTuple(args.yAxis));
-  const sketched = draw([0, dTop])
-    .lineTo([rTop, dTop])
+  const path = draw([0, dTop]).lineTo([rTop, dTop]);
+  const sketched = (args.straightOverlap ? path.lineTo([args.rCs, 0]) : path)
     .lineTo([rBottom, csDepth])
     .lineTo([0, csDepth])
     .close()
@@ -86,6 +87,24 @@ function buildPointCutters(
     const cbDepth = Math.min(feature.counterboreDepthMm ?? 0, effectiveDepthMm);
     const cb = makeCylinder(rCb, cbDepth + OVER_CUT_MM, asTuple(start), asTuple(inward));
     return [bore, cb];
+  }
+  if (feature.holeType === 'counterdrill') {
+    const rCb = (feature.counterboreDiameterMm ?? feature.diameterMm) / 2;
+    const cbDepth = Math.min(feature.counterboreDepthMm ?? 0, effectiveDepthMm);
+    const cb = makeCylinder(rCb, cbDepth + OVER_CUT_MM, asTuple(start), asTuple(inward));
+    const remDepth = Math.max(0.1, effectiveDepthMm - cbDepth);
+    const cone = buildCountersinkCone({
+      entryMm: offsetPoint(entryMm, inward, cbDepth),
+      inward,
+      xAxis,
+      yAxis,
+      rBore,
+      rCs: rCb,
+      csAngleDeg: feature.countersinkAngleDeg ?? 90,
+      effectiveDepthMm: remDepth,
+      straightOverlap: true,
+    });
+    return [bore, cb, cone];
   }
   const cone = buildCountersinkCone({
     entryMm,

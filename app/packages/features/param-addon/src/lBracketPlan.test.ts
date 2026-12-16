@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   L_BRACKET_DEFINITION,
   buildParametricPlan,
+  computeAutoFitLegValues,
   copyLegAToLegBValues,
   migrateLBracketValues,
   resolveDefinitionValues,
@@ -37,14 +38,118 @@ describe('lBracketPlan', () => {
     expect(res.valid).toBe(true);
     expect(res.summaryLines[0]).toContain('120 × 75 × 50.8 mm');
     expect(res.summaryLines[1]).toContain('Leg A: 3× Ø8 mm · Leg B: 1× Ø10 mm');
-    const skA = res.input?.sketches.find((s) => s.name === 'Leg A Holes Sketch');
-    const skB = res.input?.sketches.find((s) => s.name === 'Leg B Holes Sketch');
-    expect(skA?.circles).toEqual([
-      { x: 100, y: -25.4, d: 8 },
-      { x: 68, y: -25.4, d: 8 },
-      { x: 36, y: -25.4, d: 8 },
+    const hA = res.input?.features.find((f) => f.name === 'Leg A Holes')?.hole;
+    const hB = res.input?.features.find((f) => f.name === 'Leg B Holes')?.hole;
+    expect(hA?.pointsMm).toEqual([
+      { x: 100, y: -25.4 },
+      { x: 68, y: -25.4 },
+      { x: 36, y: -25.4 },
     ]);
-    expect(skB?.circles).toEqual([{ x: 45, y: 25.4, d: 10 }]);
+    expect(hB?.pointsMm).toEqual([{ x: 45, y: 25.4 }]);
+    expect(hA?.facePlane?.normal).toEqual({ x: 0, y: 1, z: 0 });
+    expect(hB?.facePlane?.normal).toEqual({ x: 1, y: 0, z: 0 });
+  });
+
+  it('allows >2 holes and multi-row grids with no arbitrary cap and computes Auto-fit values', () => {
+    const res = buildParametricPlan(
+      L_BRACKET_DEFINITION,
+      {
+        width: 60,
+        thickness: 6,
+        legA: 260,
+        legAHoles: 8,
+        legAHoleRows: 2,
+        legAHoleDia: 6.4,
+        legAHoleEdgeOffset: 15,
+        legAHoleSpacing: 28,
+        legAHoleRowSpacing: 24,
+        legAHoleType: 'counterbore',
+        legAHoleCbDia: 11,
+        legAHoleCbDepth: 3,
+      },
+      { componentId: 'comp-1' },
+    );
+    expect(res.valid).toBe(true);
+    expect(res.summaryLines[1]).toContain("Leg A: 8×2 Ø6.4 mm C'bore");
+    const hA = res.input?.features.find((f) => f.name === 'Leg A Holes')?.hole;
+    expect(hA?.pointsMm).toHaveLength(16);
+    expect(hA?.holeType).toBe('counterbore');
+    expect(hA?.counterboreDiameterMm).toBe(11);
+    expect(hA?.counterboreDepthMm).toBe(3);
+
+    // Requesting tight spacing overflow -> clear inline message with max count, Auto-fit resolves
+    const overflow = buildParametricPlan(
+      L_BRACKET_DEFINITION,
+      { legA: 101.6, legAHoles: 6, legAHoleEdgeOffset: 15, legAHoleSpacing: 22 },
+      { componentId: 'comp-1' },
+    );
+    expect(overflow.valid).toBe(false);
+    expect(overflow.errors[0]).toContain('max 4 fit at current spacing');
+
+    const fitPatch = computeAutoFitLegValues(
+      {
+        legA: 101.6,
+        legAHoles: 6,
+        legAHoleDia: 9.525,
+        legAHoleEdgeOffset: 15,
+        legAHoleSpacing: 22,
+      },
+      'A',
+    );
+    const fitted = buildParametricPlan(
+      L_BRACKET_DEFINITION,
+      { legA: 101.6, legAHoles: 6, legAHoleDia: 9.525, ...fitPatch },
+      { componentId: 'comp-1' },
+    );
+    expect(fitted.valid).toBe(true);
+  });
+
+  it('builds countersink (82/90/100/custom), counterdrill, and tapped hole features per leg', () => {
+    const res = buildParametricPlan(
+      L_BRACKET_DEFINITION,
+      {
+        legA: 140,
+        legAHoles: 3,
+        legAHoleType: 'countersink',
+        legAHoleDia: 6.4,
+        legAHoleCsDia: 12,
+        legAHoleCsAnglePreset: 'custom',
+        legAHoleCsCustomAngle: 82,
+        legB: 120,
+        legBHoles: 3,
+        legBHoleType: 'counterdrill',
+        legBHoleDia: 6.4,
+        legBHoleCbDia: 11,
+        legBHoleCbDepth: 2.5,
+        legBHoleCsAnglePreset: '100',
+      },
+      { componentId: 'comp-1' },
+    );
+    expect(res.valid).toBe(true);
+    const hA = res.input?.features.find((f) => f.name === 'Leg A Holes')?.hole;
+    const hB = res.input?.features.find((f) => f.name === 'Leg B Holes')?.hole;
+    expect(hA?.holeType).toBe('countersink');
+    expect(hA?.countersinkAngleDeg).toBe(82);
+    expect(hB?.holeType).toBe('counterdrill');
+    expect(hB?.countersinkAngleDeg).toBe(100);
+    expect(hB?.counterboreDepthMm).toBe(2.5);
+
+    const tapped = buildParametricPlan(
+      L_BRACKET_DEFINITION,
+      {
+        legA: 120,
+        legAHoles: 3,
+        legAHoleType: 'threaded',
+        legAHoleThreadStandard: 'metric',
+        legAHoleThreadMetricSize: 'M6',
+        legAHoleThreadFit: 'standard',
+      },
+      { componentId: 'comp-1' },
+    );
+    expect(tapped.valid).toBe(true);
+    const hTapped = tapped.input?.features.find((f) => f.name === 'Leg A Holes')?.hole;
+    expect(hTapped?.holeType).toBe('threaded');
+    expect(hTapped?.threadSpec?.sizeLabel).toBe('M6');
   });
 
   it('builds optional mounting disc in bridge and boolean modes with bridge before disc', () => {
@@ -146,18 +251,26 @@ describe('lBracketPlan', () => {
     const patch = copyLegAToLegBValues({
       legA: 135,
       legAHoles: 4,
+      legAHoleRows: 2,
+      legAHoleType: 'counterbore',
       legAHoleDia: 6.5,
       legAHoleEdgeOffset: 16,
       legAHoleSpacing: 24,
+      legAHoleCbDia: 12,
+      legAHoleCbDepth: 3,
       legB: 60,
       legBHoles: 1,
     });
     expect(patch).toEqual({
       legB: 135,
       legBHoles: 4,
+      legBHoleRows: 2,
+      legBHoleType: 'counterbore',
       legBHoleDia: 6.5,
       legBHoleEdgeOffset: 16,
       legBHoleSpacing: 24,
+      legBHoleCbDia: 12,
+      legBHoleCbDepth: 3,
     });
   });
 });

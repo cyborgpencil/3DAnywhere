@@ -119,7 +119,7 @@ export function validateHoleDraft(draft: HoleDraft): HoleValidationResult {
   ) {
     return { ok: false, reason: 'Depth must be greater than 0.' };
   }
-  if (draft.holeType === 'counterbore') {
+  if (draft.holeType === 'counterbore' || draft.holeType === 'counterdrill') {
     if (
       !Number.isFinite(draft.counterboreDiameterMm) ||
       draft.counterboreDiameterMm <= draft.diameterMm
@@ -137,13 +137,14 @@ export function validateHoleDraft(draft: HoleDraft): HoleValidationResult {
     ) {
       return { ok: false, reason: 'Countersink diameter must exceed hole diameter.' };
     }
-    if (
-      !Number.isFinite(draft.countersinkAngleDeg) ||
+  }
+  if (
+    (draft.holeType === 'countersink' || draft.holeType === 'counterdrill') &&
+    (!Number.isFinite(draft.countersinkAngleDeg) ||
       draft.countersinkAngleDeg <= 0 ||
-      draft.countersinkAngleDeg >= 180
-    ) {
-      return { ok: false, reason: 'Countersink angle must be between 0° and 180°.' };
-    }
+      draft.countersinkAngleDeg >= 180)
+  ) {
+    return { ok: false, reason: 'Countersink angle must be between 0° and 180°.' };
   }
   if (draft.holeType === 'external-thread' && !draft.thread?.cylinderAxis) {
     return { ok: false, reason: 'Click a cylindrical face on a boss for External thread.' };
@@ -200,6 +201,14 @@ export function buildHoleFeature(draft: HoleDraft, id: NodeId, name: string): Ho
       counterboreDepthMm: draft.counterboreDepthMm,
     };
   }
+  if (draft.holeType === 'counterdrill') {
+    return {
+      ...base,
+      counterboreDiameterMm: draft.counterboreDiameterMm,
+      counterboreDepthMm: draft.counterboreDepthMm,
+      countersinkAngleDeg: draft.countersinkAngleDeg,
+    };
+  }
   if (
     draft.holeType === 'countersink' ||
     (draft.holeType === 'threaded' && resolved?.spec.entryMode === 'countersink')
@@ -230,6 +239,8 @@ export function buildHoleUpdatePatch(draft: HoleDraft): Partial<Omit<HoleFeature
   const hasCountersink =
     draft.holeType === 'countersink' ||
     (draft.holeType === 'threaded' && resolved?.spec.entryMode === 'countersink');
+  const hasCb = draft.holeType === 'counterbore' || draft.holeType === 'counterdrill';
+  const hasCsAngle = hasCountersink || draft.holeType === 'counterdrill';
   return {
     ...(draft.face ? { face: { ...draft.face } } : {}),
     ...(draft.targetBodyId ? { targetBodyId: draft.targetBodyId } : {}),
@@ -238,11 +249,10 @@ export function buildHoleUpdatePatch(draft: HoleDraft): Partial<Omit<HoleFeature
     holeType: draft.holeType,
     diameterMm,
     depth,
-    counterboreDiameterMm:
-      draft.holeType === 'counterbore' ? draft.counterboreDiameterMm : undefined,
-    counterboreDepthMm: draft.holeType === 'counterbore' ? draft.counterboreDepthMm : undefined,
+    counterboreDiameterMm: hasCb ? draft.counterboreDiameterMm : undefined,
+    counterboreDepthMm: hasCb ? draft.counterboreDepthMm : undefined,
     countersinkDiameterMm: hasCountersink ? draft.countersinkDiameterMm : undefined,
-    countersinkAngleDeg: hasCountersink ? draft.countersinkAngleDeg : undefined,
+    countersinkAngleDeg: hasCsAngle ? draft.countersinkAngleDeg : undefined,
     threadSpec: resolved?.spec,
   };
 }

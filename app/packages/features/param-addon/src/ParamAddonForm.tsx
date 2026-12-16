@@ -10,6 +10,7 @@ import type { ParametricPlanResult } from './buildParametricPlan';
 import { EnclosureOutputsPanel } from './enclosure/EnclosureOutputsPanel';
 import { ParamAddonFieldsGrid, type ParamSectionAction } from './ParamAddonFields';
 import { copyLegAToLegBValues } from './lBracketDefinition';
+import { computeAutoFitLegValues } from './lBracketHoles';
 import { resolveParamFieldHelp } from './paramFieldHelp';
 import { formatParamFieldLabel } from './paramUnits';
 
@@ -17,7 +18,9 @@ function ParamAddonSummaryBox(props: { readonly plan: ParametricPlanResult }): R
   if (props.plan.errors.length > 0) {
     return (
       <div className="paddon-error" role="status" data-testid="param-addon-validation-error">
-        {props.plan.errors[0]}
+        {props.plan.errors.map((err, i) => (
+          <div key={i}>{err}</div>
+        ))}
       </div>
     );
   }
@@ -274,17 +277,37 @@ function resolveFormSectionActions(
   definition: ParametricObjectDefinition,
   values: ParametricValues,
   onBatchChangeFields?: (patch: ParametricValues) => void,
-): Readonly<Record<string, ParamSectionAction>> | undefined {
+): Readonly<Record<string, readonly ParamSectionAction[] | ParamSectionAction>> | undefined {
   if (definition.generator !== 'l-bracket' || !onBatchChangeFields) return undefined;
   return {
-    'Leg B (Y Axis)': {
-      label: 'Match Leg A',
-      testId: 'param-addon-match-leg-a',
-      tooltip: 'Copy Leg A length and hole settings to Leg B',
-      onClick: () => {
-        onBatchChangeFields(copyLegAToLegBValues(values));
+    'Leg A (X Axis)': [
+      {
+        label: 'Auto-fit',
+        testId: 'param-addon-autofit-leg-a',
+        tooltip: 'Space requested Leg A holes evenly across clear span',
+        onClick: () => {
+          onBatchChangeFields(computeAutoFitLegValues(values, 'A'));
+        },
       },
-    },
+    ],
+    'Leg B (Y Axis)': [
+      {
+        label: 'Auto-fit',
+        testId: 'param-addon-autofit-leg-b',
+        tooltip: 'Space requested Leg B holes evenly across clear span',
+        onClick: () => {
+          onBatchChangeFields(computeAutoFitLegValues(values, 'B'));
+        },
+      },
+      {
+        label: 'Match Leg A',
+        testId: 'param-addon-match-leg-a',
+        tooltip: 'Copy Leg A length and hole settings to Leg B',
+        onClick: () => {
+          onBatchChangeFields(copyLegAToLegBValues(values));
+        },
+      },
+    ],
   };
 }
 

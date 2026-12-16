@@ -1,4 +1,5 @@
 import type {
+  HoleFeature,
   IdGenerator,
   NodeId,
   ParametricBasePlane,
@@ -78,6 +79,13 @@ export type HelixSweepStepSpec = {
   readonly xAxis: { readonly x: number; readonly y: number; readonly z: number };
   readonly normal: { readonly x: number; readonly y: number; readonly z: number };
   readonly helix: SweepHelixSpec;
+};
+
+export type HoleStepSpec = {
+  readonly body: string;
+  readonly name: string;
+  readonly throughDepthMm: number;
+  readonly hole: Omit<HoleFeature, 'id' | 'name' | 'suppressed' | 'kind'>;
 };
 
 const rect3 = (r: Rect): Rect => ({ x: r3(r.x), y: r3(r.y), w: r3(r.w), h: r3(r.h) });
@@ -214,5 +222,24 @@ export class RuggedPlanBuilder {
     if (s.op === 'new') {
       this.tips.set(s.body, featureId);
     }
+  }
+
+  holeStep(s: HoleStepSpec): void {
+    const featureId = this.idGen();
+    const target = this.tips.get(s.body);
+    this.features.push({
+      id: featureId,
+      name: s.name,
+      kind: 'hole',
+      op: 'cut',
+      sketchId: '',
+      distanceMm: r3(s.throughDepthMm),
+      ...(target ? { targetFeatureId: target } : {}),
+      hole: {
+        ...s.hole,
+        face: target ? { ...s.hole.face, featureId: target } : s.hole.face,
+        ...(target ? { targetBodyId: target } : {}),
+      },
+    });
   }
 }

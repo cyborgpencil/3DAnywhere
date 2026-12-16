@@ -1,3 +1,4 @@
+export { applyParametricObjectCommand } from '@3da/core';
 export { BOLT_MANIFEST, BOLT_TOOL_MANIFEST, NUT_MANIFEST, PARAM_ADDON_MANIFEST } from './manifest';
 export { evaluateParamExpr } from './paramExpr';
 export {
@@ -58,6 +59,7 @@ export { buildClampsPlan } from './clampsPlan';
 export { buildClipPlan } from './clipPlan';
 export { buildHoseConnectorPlan } from './hoseConnectorPlan';
 export { buildLBracketPlan, readLBracketDims, type LBracketDims } from './lBracketPlan';
+export { computeAutoFitLegValues } from './lBracketHoles';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
 export { buildTrackSlidesPlan } from './trackSlidesPlan';
 export {

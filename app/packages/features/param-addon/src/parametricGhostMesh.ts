@@ -9,6 +9,7 @@ import type {
   Vec2Mm,
   Vec3,
 } from '@3da/core';
+import { appendParametricHoleFeature } from './parametricGhostHole';
 import {
   appendHelixSweepFeature,
   appendSweepFeature,
@@ -452,6 +453,10 @@ export function buildParametricGhostPreview(
   const cutAcc: GhostMeshAcc = { positions: [], normals: [], indices: [] };
   for (const feat of plan.features) {
     const acc = feat.op === 'cut' ? cutAcc : addAcc;
+    if (feat.kind === 'hole') {
+      appendParametricHoleFeature(cutAcc, feat);
+      continue;
+    }
     if (feat.kind === 'sweep' && feat.helix) {
       appendHelixSweepFeature(acc, feat, sketches, frames, BASE_FRAMES);
       continue;

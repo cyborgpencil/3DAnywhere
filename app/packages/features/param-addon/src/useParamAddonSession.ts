@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  applyParametricObjectCommand,
   removeParametricObjectCommand,
   setDisplayUnitCommand,
   type ApplyParametricObjectInput,
+  type Command,
   type DisplayUnit,
   type FeatureHostContext,
   type MotionProjectData,
@@ -24,6 +24,7 @@ export type ParametricGhostMeta = {
 };
 
 export type ParamAddonModuleShape = {
+  readonly applyParametricObjectCommand: (input: ApplyParametricObjectInput) => Command;
   readonly buildRuggedBoxMotionRig: (
     doc: ProjectDocument,
     inst: ParametricObjectInstance,
@@ -126,10 +127,12 @@ function useParamAddonAnimation<TMod extends ParamAddonModuleShape>(deps: {
         return;
       }
       pendingAnimateIdRef.current = plan.instanceId;
-      host.document.store.dispatch(applyParametricObjectCommand(plan));
-      host.toast.show(`Generated ${plan.name} · starting animation preview…`);
+      void loadModule().then((addon) => {
+        host.document.store.dispatch(addon.applyParametricObjectCommand(plan));
+        host.toast.show(`Generated ${plan.name} · starting animation preview…`);
+      });
     },
-    [doc.parametricObjects, host.document.store, host.toast, onAnimateInstance],
+    [doc.parametricObjects, host.document.store, host.toast, loadModule, onAnimateInstance],
   );
 
   useEffect(() => {
@@ -283,11 +286,13 @@ export function useParamAddonSession<TMod extends ParamAddonModuleShape>(deps: {
   const onApplyPlan = useCallback(
     (plan: ApplyParametricObjectInput, isEdit: boolean) => {
       clearGhost();
-      host.document.store.dispatch(applyParametricObjectCommand(plan));
-      openers.closePanel();
-      host.toast.show(isEdit ? `Updated ${plan.name}` : `Generated ${plan.name}`);
+      void loadModule().then((addon) => {
+        host.document.store.dispatch(addon.applyParametricObjectCommand(plan));
+        openers.closePanel();
+        host.toast.show(isEdit ? `Updated ${plan.name}` : `Generated ${plan.name}`);
+      });
     },
-    [clearGhost, host.document.store, host.toast, openers],
+    [clearGhost, host.document.store, host.toast, loadModule, openers],
   );
 
   const onRemoveInstance = useCallback(

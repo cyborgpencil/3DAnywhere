@@ -68,6 +68,17 @@ describe('Hole feature module', () => {
     const goodCs = { ...badCs, countersinkAngleDeg: 90 };
     expect(validateHoleDraft(goodCs)).toEqual({ ok: true });
     expect(formatHoleSummary(goodCs, 'mm', 0.01)).toContain("C'sink Ø 12.00 mm × 90°");
+
+    const goodCdrill = {
+      ...validSimple,
+      holeType: 'counterdrill' as const,
+      counterboreDiameterMm: 11,
+      counterboreDepthMm: 3,
+      countersinkAngleDeg: 82,
+    };
+    expect(validateHoleDraft(goodCdrill)).toEqual({ ok: true });
+    expect(formatHoleSummary(goodCdrill, 'mm', 0.01)).toContain("C'drill Ø 11.00 mm × 82°");
+    expect(validateHoleDraft({ ...goodCdrill, counterboreDepthMm: 0 }).ok).toBe(false);
   });
 
   it('round-trips world points to 2D face-plane coordinates across oriented planes', () => {

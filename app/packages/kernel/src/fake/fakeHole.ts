@@ -71,7 +71,7 @@ export function applyFakeHole(
       ? Math.max(spanNormal, 1e-3)
       : Math.min(feature.depth, computeEffectiveHoleDepthMm(feature, target.boundingBoxMm));
   const outerRadius =
-    feature.holeType === 'counterbore'
+    feature.holeType === 'counterbore' || feature.holeType === 'counterdrill'
       ? (feature.counterboreDiameterMm ?? feature.diameterMm) / 2
       : feature.holeType === 'countersink'
         ? (feature.countersinkDiameterMm ?? feature.diameterMm) / 2
@@ -98,7 +98,8 @@ export function applyFakeHole(
     },
     feature.id,
   );
-  const extraFacesPerHole = feature.holeType === 'simple' ? 1 : 2;
+  const extraFacesPerHole =
+    feature.holeType === 'simple' ? 1 : feature.holeType === 'counterdrill' ? 3 : 2;
   const shape: KernelShapeSummary = {
     handleId: `fake-hole-${feature.id}-${cacheKey.slice(-8)}`,
     featureId: target.featureId,

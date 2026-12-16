@@ -1,6 +1,15 @@
 import type { DisplayUnit, ParametricValues } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import { migrateLBracketValues } from './lBracketDefinition';
+import {
+  buildLegHoleFeaturePayload,
+  effectiveLegHoleDiaMm,
+  formatLegHoleTypeShort,
+  outerFeatureDiaMm,
+  resolveLegHoleConfig,
+  validateLegHoleConfig,
+  type LBracketLegHoleConfig,
+} from './lBracketHoles';
 import { formatParamLength } from './paramUnits';
 import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
@@ -16,11 +25,13 @@ export type LBracketDims = {
   readonly legAHoleDia: number;
   readonly legAHoleEdgeOffset: number;
   readonly legAHoleSpacing: number;
+  readonly legACfg: LBracketLegHoleConfig;
   readonly legB: number;
   readonly legBHoles: number;
   readonly legBHoleDia: number;
   readonly legBHoleEdgeOffset: number;
   readonly legBHoleSpacing: number;
+  readonly legBCfg: LBracketLegHoleConfig;
   readonly cornerGusset: boolean;
   readonly gussetSize: number;
   readonly gussetThickness: number;
@@ -40,19 +51,23 @@ function num(v: ParametricValues, key: string, dflt: number): number {
 /** Reads L-bracket dimensions, automatically migrating legacy shared hole keys. */
 export function readLBracketDims(v: ParametricValues): LBracketDims {
   const m = migrateLBracketValues(v) ?? v;
+  const legACfg = resolveLegHoleConfig(m, 'A');
+  const legBCfg = resolveLegHoleConfig(m, 'B');
   return {
     width: num(m, 'width', 50.8),
     thickness: num(m, 'thickness', 6.35),
     legA: num(m, 'legA', 101.6),
-    legAHoles: Math.max(0, Math.round(num(m, 'legAHoles', 2))),
-    legAHoleDia: num(m, 'legAHoleDia', 9.525),
-    legAHoleEdgeOffset: num(m, 'legAHoleEdgeOffset', 25.4),
-    legAHoleSpacing: num(m, 'legAHoleSpacing', 38.1),
+    legAHoles: legACfg.holes,
+    legAHoleDia: effectiveLegHoleDiaMm(legACfg),
+    legAHoleEdgeOffset: legACfg.edgeOffsetMm,
+    legAHoleSpacing: legACfg.spacingMm,
+    legACfg,
     legB: num(m, 'legB', 101.6),
-    legBHoles: Math.max(0, Math.round(num(m, 'legBHoles', 2))),
-    legBHoleDia: num(m, 'legBHoleDia', 9.525),
-    legBHoleEdgeOffset: num(m, 'legBHoleEdgeOffset', 25.4),
-    legBHoleSpacing: num(m, 'legBHoleSpacing', 38.1),
+    legBHoles: legBCfg.holes,
+    legBHoleDia: effectiveLegHoleDiaMm(legBCfg),
+    legBHoleEdgeOffset: legBCfg.edgeOffsetMm,
+    legBHoleSpacing: legBCfg.spacingMm,
+    legBCfg,
     cornerGusset: m.cornerGusset !== false,
     gussetSize: num(m, 'gussetSize', 25),
     gussetThickness: num(m, 'gussetThickness', 5),
@@ -65,58 +80,14 @@ export function readLBracketDims(v: ParametricValues): LBracketDims {
   };
 }
 
-function validateLegHoles(
-  legName: 'Leg A' | 'Leg B',
-  legLen: number,
-  width: number,
-  thickness: number,
-  count: number,
-  dia: number,
-  edgeOffset: number,
-  spacing: number,
-  errs: string[],
-): void {
-  if (count <= 0) return;
-  if (dia >= width - 2) {
-    errs.push(
-      `${legName} hole diameter must leave at least 1 mm margin on each side of bracket width.`,
-    );
-  }
-  const minHolePos = thickness + dia * 0.6;
-  const lastHolePos = legLen - edgeOffset - (count - 1) * spacing;
-  if (edgeOffset <= dia * 0.5 || lastHolePos < minHolePos) {
-    errs.push(
-      `${legName} holes extend outside ${legName} clear span; reduce hole count, spacing, or offset.`,
-    );
-  }
-}
-
-function validateLBracket(d: LBracketDims): string[] {
+function validateLBracket(d: LBracketDims, unit: DisplayUnit): string[] {
   const errs: string[] = [];
   if (d.thickness * 2 >= d.legA || d.thickness * 2 >= d.legB) {
     errs.push('Leg A and Leg B lengths must be more than twice the wall thickness.');
   }
-  validateLegHoles(
-    'Leg A',
-    d.legA,
-    d.width,
-    d.thickness,
-    d.legAHoles,
-    d.legAHoleDia,
-    d.legAHoleEdgeOffset,
-    d.legAHoleSpacing,
-    errs,
-  );
-  validateLegHoles(
-    'Leg B',
-    d.legB,
-    d.width,
-    d.thickness,
-    d.legBHoles,
-    d.legBHoleDia,
-    d.legBHoleEdgeOffset,
-    d.legBHoleSpacing,
-    errs,
+  errs.push(
+    ...validateLegHoleConfig('Leg A', d.legA, d.width, d.thickness, d.legACfg, unit),
+    ...validateLegHoleConfig('Leg B', d.legB, d.width, d.thickness, d.legBCfg, unit),
   );
   if (d.cornerGusset) {
     if (d.gussetThickness > d.width) errs.push('Gusset thickness cannot exceed bracket width.');
@@ -131,38 +102,21 @@ function validateLBracket(d: LBracketDims): string[] {
 }
 
 function emitLegHoles(b: RuggedPlanBuilder, d: LBracketDims): void {
-  if (d.legAHoles > 0) {
-    const legACircles = Array.from({ length: d.legAHoles }, (_, i) => ({
-      x: r3(d.legA - d.legAHoleEdgeOffset - i * d.legAHoleSpacing),
-      y: r3(-d.width / 2),
-      d: d.legAHoleDia,
-    }));
-    b.step({
+  const throughDepth = r3(d.thickness + 2);
+  if (d.legACfg.holes > 0) {
+    b.holeStep({
       body: 'bracket',
       name: 'Leg A Holes',
-      op: 'cut',
-      base: 'XZ',
-      planeId: b.plane('XZ', -1, 'Leg A hole plane'),
-      circles: legACircles,
-      distance: r3(d.thickness + 2),
-      direction: POS,
+      throughDepthMm: throughDepth,
+      hole: buildLegHoleFeaturePayload('A', '', d.thickness, d.width, d.legA, d.legACfg),
     });
   }
-  if (d.legBHoles > 0) {
-    const legBCircles = Array.from({ length: d.legBHoles }, (_, i) => ({
-      x: r3(d.legB - d.legBHoleEdgeOffset - i * d.legBHoleSpacing),
-      y: r3(d.width / 2),
-      d: d.legBHoleDia,
-    }));
-    b.step({
+  if (d.legBCfg.holes > 0) {
+    b.holeStep({
       body: 'bracket',
       name: 'Leg B Holes',
-      op: 'cut',
-      base: 'YZ',
-      planeId: b.plane('YZ', -1, 'Leg B hole plane'),
-      circles: legBCircles,
-      distance: r3(d.thickness + 2),
-      direction: POS,
+      throughDepthMm: throughDepth,
+      hole: buildLegHoleFeaturePayload('B', '', d.thickness, d.width, d.legB, d.legBCfg),
     });
   }
 }
@@ -225,14 +179,16 @@ function emitMountingDisc(b: RuggedPlanBuilder, d: LBracketDims): void {
 function collectLBracketWarnings(d: LBracketDims, unit: DisplayUnit): string[] {
   const warnings: string[] = [];
   const fmt = (mm: number) => formatParamLength(mm, unit, 3, 3);
-  if (d.legAHoles >= 2 && d.legAHoleSpacing < d.legAHoleDia) {
+  const outerA = outerFeatureDiaMm(d.legACfg);
+  const outerB = outerFeatureDiaMm(d.legBCfg);
+  if (d.legACfg.holes >= 2 && d.legACfg.spacingMm < outerA) {
     warnings.push(
-      `Leg A hole spacing (${fmt(d.legAHoleSpacing)}) is smaller than hole diameter (${fmt(d.legAHoleDia)}); adjacent holes will overlap.`,
+      `Leg A hole spacing (${fmt(d.legACfg.spacingMm)}) is smaller than hole diameter (${fmt(outerA)}); adjacent holes will overlap.`,
     );
   }
-  if (d.legBHoles >= 2 && d.legBHoleSpacing < d.legBHoleDia) {
+  if (d.legBCfg.holes >= 2 && d.legBCfg.spacingMm < outerB) {
     warnings.push(
-      `Leg B hole spacing (${fmt(d.legBHoleSpacing)}) is smaller than hole diameter (${fmt(d.legBHoleDia)}); adjacent holes will overlap.`,
+      `Leg B hole spacing (${fmt(d.legBCfg.spacingMm)}) is smaller than hole diameter (${fmt(outerB)}); adjacent holes will overlap.`,
     );
   }
   if (d.legA > 256 || d.legB > 256) {
@@ -241,31 +197,39 @@ function collectLBracketWarnings(d: LBracketDims, unit: DisplayUnit): string[] {
   return warnings;
 }
 
-function formatLBracketSummary(d: LBracketDims, unit: DisplayUnit): readonly string[] {
-  const totalHoles = d.legAHoles + d.legBHoles + (d.mountingDisc ? d.discHoles : 0);
-  const fmtNum = (mm: number) => {
-    const text = formatParamLength(mm, unit, 3, 3);
-    return text.replace(/ (?:mm|in)$/, '');
-  };
+function formatLegDesc(cfg: LBracketLegHoleConfig, unit: DisplayUnit): string {
+  if (cfg.holes <= 0) return '0 holes';
   const fmtLen = (mm: number) => formatParamLength(mm, unit, 3, 3);
-  const legADesc =
-    d.legAHoles > 0 ? `${String(d.legAHoles)}× Ø${fmtLen(d.legAHoleDia)}` : '0 holes';
-  const legBDesc =
-    d.legBHoles > 0 ? `${String(d.legBHoles)}× Ø${fmtLen(d.legBHoleDia)}` : '0 holes';
+  const countPart =
+    cfg.rows > 1 ? `${String(cfg.holes)}×${String(cfg.rows)}` : `${String(cfg.holes)}×`;
+  const tag = formatLegHoleTypeShort(cfg);
+  const diaText = `Ø${fmtLen(effectiveLegHoleDiaMm(cfg))}`;
+  return tag ? `${countPart} ${diaText} ${tag}` : `${countPart} ${diaText}`;
+}
+
+function formatLBracketSummary(d: LBracketDims, unit: DisplayUnit): readonly string[] {
+  const totalHoles =
+    d.legACfg.holes * d.legACfg.rows +
+    d.legBCfg.holes * d.legBCfg.rows +
+    (d.mountingDisc ? d.discHoles : 0);
+  const fmtNum = (mm: number) => formatParamLength(mm, unit, 3, 3).replace(/ (?:mm|in)$/, '');
+  const fmtLen = (mm: number) => formatParamLength(mm, unit, 3, 3);
+  const legADesc = formatLegDesc(d.legACfg, unit);
+  const legBDesc = formatLegDesc(d.legBCfg, unit);
   return [
     `L-Bracket: ${fmtNum(d.legA)} × ${fmtNum(d.legB)} × ${fmtLen(d.width)} (wall ${fmtLen(d.thickness)})`,
     `${String(totalHoles)} mounting hole(s) · Leg A: ${legADesc} · Leg B: ${legBDesc} · Gusset ${d.cornerGusset ? 'ON' : 'OFF'} · Disc ${d.mountingDisc ? `ON (${d.discJoinMode})` : 'OFF'} · 1 body`,
   ];
 }
 
-/** Builds a parametric L-bracket with independent Leg A/B holes, gusset, and optional disc. */
+/** Builds a parametric L-bracket with independent Leg A/B hole matrices, gusset, and optional disc. */
 export function buildLBracketPlan(
   values: ParametricValues,
   meta: PlanMeta,
   displayUnit: DisplayUnit = 'mm',
 ): ParametricPlanResult {
   const d = readLBracketDims(values);
-  const errors = validateLBracket(d);
+  const errors = validateLBracket(d, displayUnit);
   if (errors.length > 0) {
     return { valid: false, errors, warnings: [], summaryLines: [], input: null };
   }

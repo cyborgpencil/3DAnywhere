@@ -226,6 +226,22 @@ function appendHoleEntryGhost(
     meshes.push(buildCylinderMesh(topPos, normal, xAxis, yAxis, rCb, rCb, dCb + 0.05));
     return;
   }
+  if (draft.holeType === 'counterdrill' && draft.counterboreDiameterMm > draft.diameterMm) {
+    const rCb = draft.counterboreDiameterMm * 0.5;
+    const dCb = Math.min(Math.max(0.5, draft.counterboreDepthMm), depthMm);
+    meshes.push(buildCylinderMesh(topPos, normal, xAxis, yAxis, rCb, rCb, dCb + 0.05));
+    const tanHalf = Math.tan((draft.countersinkAngleDeg * Math.PI) / 360);
+    if (tanHalf > 1e-4 && depthMm > dCb) {
+      const coneTop: Vec3Mm = {
+        x: topPos.x - normal.x * dCb,
+        y: topPos.y - normal.y * dCb,
+        z: topPos.z - normal.z * dCb,
+      };
+      const dCone = Math.min((rCb - rBore) / tanHalf, depthMm - dCb);
+      meshes.push(buildCylinderMesh(coneTop, normal, xAxis, yAxis, rCb, rBore, dCone + 0.05));
+    }
+    return;
+  }
   if (draft.holeType === 'countersink' && draft.countersinkDiameterMm > draft.diameterMm) {
     const rCs = draft.countersinkDiameterMm * 0.5;
     const tanHalf = Math.tan((draft.countersinkAngleDeg * Math.PI) / 360);

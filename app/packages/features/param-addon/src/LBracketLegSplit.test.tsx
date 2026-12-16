@@ -2,7 +2,12 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DisplayUnit, ParametricObjectInstance } from '@3da/core';
+import {
+  resetFeatureFlags,
+  setFeatureFlagOverride,
+  type DisplayUnit,
+  type ParametricObjectInstance,
+} from '@3da/core';
 import { ParamAddonPanel } from './index';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -38,6 +43,7 @@ describe('Parametric L-Bracket Separate Leg A & Leg B UI', () => {
   let root: Root | null = null;
 
   afterEach(() => {
+    resetFeatureFlags();
     localStorage.clear();
     if (root) {
       act(() => {
@@ -200,5 +206,49 @@ describe('Parametric L-Bracket Separate Leg A & Leg B UI', () => {
     expect(queryInput(rootEl, 'param-addon-field-legBHoleDia').value).toBe('7');
     expect(queryInput(rootEl, 'param-addon-field-legAHoleEdgeOffset').value).toBe('18');
     expect(queryInput(rootEl, 'param-addon-field-legBHoleSpacing').value).toBe('26');
+  });
+
+  it('greys out Tapped / Threaded with an inline note when paramThreadsPlus is OFF, enables it when ON, and supports >2 holes + Auto-fit', () => {
+    renderLBracketPanel({ displayUnit: 'mm' });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    const typeSel = queryByTestId(rootEl, 'param-addon-field-legAHoleType') as HTMLSelectElement;
+    const tappedOpt = Array.from(typeSel.options).find((o) => o.value === 'threaded');
+    expect(tappedOpt?.disabled).toBe(true);
+    expect(queryByTestId(rootEl, 'param-addon-flag-note-legAHoleType').textContent).toContain(
+      'paramThreadsPlus',
+    );
+
+    // Remove cap: enter 6 holes on Leg A -> overflow error -> click Auto-fit -> becomes valid
+    act(() => {
+      setInputValue(queryInput(rootEl, 'param-addon-field-legAHoles'), '6');
+    });
+    expect(queryByTestId(rootEl, 'param-addon-validation-error').textContent).toContain(
+      'max 4 fit',
+    );
+    act(() => {
+      queryByTestId(rootEl, 'param-addon-autofit-leg-a').click();
+    });
+    expect(walkByTestId(rootEl, 'param-addon-validation-error')).toBeNull();
+    expect(queryByTestId(rootEl, 'lbracket-ghost-badge-a').textContent).toContain('6× Ø9.53 mm');
+
+    // Enable paramThreadsPlus -> Tapped becomes selectable & exposes thread controls
+    setFeatureFlagOverride('paramThreadsPlus', true);
+    renderLBracketPanel({ displayUnit: 'mm' });
+    const nextRoot = container;
+    if (!nextRoot) throw new Error('missing container');
+    const enabledSel = queryByTestId(
+      nextRoot,
+      'param-addon-field-legAHoleType',
+    ) as HTMLSelectElement;
+    const enabledOpt = Array.from(enabledSel.options).find((o) => o.value === 'threaded');
+    expect(enabledOpt?.disabled).toBe(false);
+    expect(walkByTestId(nextRoot, 'param-addon-flag-note-legAHoleType')).toBeNull();
+    act(() => {
+      enabledSel.value = 'threaded';
+      enabledSel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(walkByTestId(nextRoot, 'param-addon-field-legAHoleThreadStandard')).not.toBeNull();
   });
 });

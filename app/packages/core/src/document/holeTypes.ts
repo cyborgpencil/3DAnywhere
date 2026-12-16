@@ -1,6 +1,7 @@
 import type { Vec3, Vec3Mm } from './types';
 
-export type HoleType = 'simple' | 'counterbore' | 'countersink' | 'threaded' | 'external-thread';
+export type HoleType =
+  'simple' | 'counterbore' | 'countersink' | 'counterdrill' | 'threaded' | 'external-thread';
 
 export type HoleThreadEntryMode = 'none' | 'chamfer' | 'countersink';
 

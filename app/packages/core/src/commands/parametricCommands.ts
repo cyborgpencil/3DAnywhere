@@ -6,6 +6,7 @@ import type {
   CutFeature,
   ExtrudeFeature,
   Feature,
+  HoleFeature,
   LoftFeature,
   PlaneNode,
   ProjectDocument,
@@ -19,9 +20,16 @@ import type {
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
 import {
+  removeOwnedArtifacts,
+  removeParametricObjectCommand,
+  renameParametricObjectCommand,
+} from './parametricManageCommands';
+import {
   buildParametricFeatureRemap,
   remapDownstreamAfterParametricUpdate,
 } from './parametricRemap';
+
+export { removeParametricObjectCommand, renameParametricObjectCommand };
 import {
   addChamferedRectToSketch,
   addCircleToSketch,
@@ -90,11 +98,12 @@ export type ParametricSketchBuildSpec = {
 export type ParametricFeatureBuildSpec = {
   readonly id: NodeId;
   readonly name: string;
-  readonly kind?: 'extrude' | 'cut' | 'loft' | 'sweep' | undefined;
+  readonly kind?: 'extrude' | 'cut' | 'loft' | 'sweep' | 'hole' | undefined;
   readonly op: 'new' | 'add' | 'cut';
   readonly sketchId: NodeId;
   readonly pathSketchId?: NodeId | undefined;
   readonly helix?: SweepHelixSpec | undefined;
+  readonly hole?: Omit<HoleFeature, 'id' | 'name' | 'suppressed' | 'kind'> | undefined;
   readonly profileSketchIds?: readonly NodeId[] | undefined;
   readonly ruled?: boolean | undefined;
   readonly distanceMm: number;
@@ -294,6 +303,17 @@ function createSketchNode(
 
 function createParamFeature(spec: ParametricFeatureBuildSpec): Feature {
   const targets = spec.targetFeatureId ? [spec.targetFeatureId] : [];
+  if (spec.kind === 'hole' && spec.hole) {
+    const targetBodyId = spec.hole.targetBodyId ?? spec.targetFeatureId;
+    return {
+      id: spec.id,
+      name: spec.name,
+      suppressed: false,
+      kind: 'hole',
+      ...spec.hole,
+      ...(targetBodyId ? { targetBodyId } : {}),
+    };
+  }
   if (spec.kind === 'sweep' && (spec.pathSketchId || spec.helix)) {
     const feat: SweepFeature = {
       id: spec.id,
@@ -348,31 +368,6 @@ function createParamFeature(spec: ParametricFeatureBuildSpec): Feature {
     ...(spec.op === 'add' && targets.length > 0 ? { targetBodyIds: targets } : {}),
   };
   return feat;
-}
-
-function removeOwnedArtifacts(
-  draft: Draft<ProjectDocument>,
-  component: Draft<ComponentNode>,
-  prev: ParametricObjectInstance,
-): number {
-  const featSet = new Set(prev.ownedFeatureIds);
-  const firstIdx = component.features.findIndex((f) => featSet.has(f.id));
-  component.features = component.features.filter((f) => !featSet.has(f.id));
-  const nodeDrop = new Set<NodeId>([...prev.ownedPlaneIds, ...prev.ownedSketchIds]);
-  for (const childId of component.childIds) {
-    const n = draft.nodes[childId];
-    if (n?.kind === 'body' && n.sourceFeatureId && featSet.has(n.sourceFeatureId)) {
-      nodeDrop.add(childId);
-    }
-  }
-  component.childIds = component.childIds.filter((id) => !nodeDrop.has(id));
-  for (const id of nodeDrop) {
-    Reflect.deleteProperty(draft.nodes, id);
-  }
-  if (draft.activeSketchId && nodeDrop.has(draft.activeSketchId)) {
-    draft.activeSketchId = null;
-  }
-  return firstIdx;
 }
 
 /** Creates or regenerates a parametric addon instance in one atomic undoable command. */
@@ -445,42 +440,5 @@ export function applyParametricObjectCommand(input: ApplyParametricObjectInput):
     else nextList.push(castDraft(nextInstance));
     draft.parametricObjects = castDraft(nextList);
     draft.activeSketchId = null;
-  });
-}
-
-/** Renames a parametric addon instance record. */
-export function renameParametricObjectCommand(instanceId: NodeId, name: string): Command {
-  const trimmed = name.trim();
-  return createCommand('parametric.rename', `Rename to ${trimmed}`, (draft) => {
-    if (trimmed.length === 0) {
-      throw new Error('Parametric object name cannot be empty.');
-    }
-    const list = draft.parametricObjects ?? [];
-    const idx = list.findIndex((item) => item.id === instanceId);
-    if (idx < 0) return;
-    const current = list[idx];
-    if (!current || current.name === trimmed) return;
-    const nextList = [...list];
-    nextList[idx] = castDraft({ ...current, name: trimmed });
-    draft.parametricObjects = castDraft(nextList);
-  });
-}
-
-/** Removes a parametric addon instance record (and optionally its generated geometry). */
-export function removeParametricObjectCommand(
-  instanceId: NodeId,
-  deleteGeometry: boolean,
-): Command {
-  return createCommand('parametric.remove', 'Remove parametric object', (draft) => {
-    const list = draft.parametricObjects ?? [];
-    const target = list.find((item) => item.id === instanceId);
-    if (!target) return;
-    if (deleteGeometry) {
-      const comp = draft.nodes[target.componentId];
-      if (comp?.kind === 'component') {
-        removeOwnedArtifacts(draft, comp, target);
-      }
-    }
-    draft.parametricObjects = castDraft(list.filter((item) => item.id !== instanceId));
   });
 }

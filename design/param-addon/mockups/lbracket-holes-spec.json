@@ -1,0 +1,172 @@
+{
+  "chunk": "lbracket-holes",
+  "feature": "Parametric L-Bracket Unlimited Hole Matrix, Hole Types & Timeline Editability",
+  "guesses": [
+    "No arbitrary cap on leg hole count or rows: counts >= 0 and rows >= 1 are validated only against leg length, bracket width, wall thickness, and 1 mm edge margin, with an inline fit error stating the exact max count that fits and an Auto-fit button.",
+    "Per-leg Hole type supports Simple, Counterbore (bore dia + depth), Countersink (dia + 82/90/100/Custom angle), Counterdrill (bore dia + depth + transition cone angle), and Tapped / Threaded (reusing the helical threaded-hole engine).",
+    "When paramThreadsPlus is OFF, Tapped / Threaded stays visible as a disabled greyed option in the Hole type selector with an inline note explaining how to enable it.",
+    "Each leg's holes emit as a native HoleFeature targeting the L-bracket body so expanding the Parametric L-Bracket group in the Feature Timeline lets the user reopen and edit holes in HolePanel."
+  ],
+  "frames": [
+    {
+      "name": "lbracket-holes-01-desktop",
+      "layout": "desktop",
+      "title": "Parametric L-Bracket Hole Matrix & Types (Desktop)",
+      "caption": "1280x720 desktop Parametric L-Bracket panel showing >2 holes x 2 rows per leg, Auto-fit, 5 hole types (Simple, Counterbore, Countersink 82/90/100/Custom, Counterdrill, greyed Tapped behind paramThreadsPlus), inline overflow fit message, and Feature Timeline editability.",
+      "chrome": {
+        "subtitle": "Part — Parametric L-Bracket Holes (Desktop)",
+        "right_label": "B&W sketch: L-bracket >2 holes, 5 types & timeline edit",
+        "mode": "Part",
+        "active_left": "Parametric",
+        "outliner_items": [
+          "Assembly 1",
+          "Parametric L-Bracket",
+          "Leg A Holes",
+          "Leg B Holes"
+        ],
+        "highlight_outliner_idx": 1,
+        "timeline_items": [
+          "L-Bracket Body",
+          "Gusset",
+          "Leg A Holes",
+          "Leg B Holes"
+        ]
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 86,
+          "y": 54,
+          "w": 430,
+          "title": "Parametric L-Bracket — Leg A [Auto-fit]",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Leg A holes / Rows",
+              "value": "4 cols × 2 rows (no cap)"
+            },
+            {
+              "kind": "field",
+              "label": "Offset / Spacing",
+              "value": "15 mm · 22 mm · row 20 mm"
+            },
+            {
+              "kind": "pills",
+              "label": "Type:",
+              "options": ["Simple", "C'bore", "C'sink", "C'drill", "Tapped*"],
+              "active": "C'bore"
+            },
+            {
+              "kind": "field",
+              "label": "*Flag note",
+              "value": "Tapped greyed if paramThreadsPlus OFF"
+            },
+            {
+              "kind": "field",
+              "label": "C'bore Ø / Depth",
+              "value": "14.0 mm · 2.5 mm (CS 82/90/100/Cust)"
+            },
+            {
+              "kind": "field",
+              "label": "Leg B (Y Axis)",
+              "value": "3 × 1 · C'sink 82° · [Match Leg A]"
+            },
+            {
+              "kind": "field",
+              "label": "Fit check",
+              "value": "Max 4 fit in 80 mm clear span"
+            }
+          ],
+          "buttons": ["Save def", "Generate / Update"],
+          "active_button": "Generate / Update"
+        },
+        {
+          "type": "oblique_box",
+          "x": 620,
+          "y": 140,
+          "w": 240,
+          "h": 180,
+          "label": "L-Bracket: 4x2 C'bore + 3x C'sink"
+        },
+        {
+          "type": "callout",
+          "x": 545,
+          "y": 410,
+          "w": 430,
+          "h": 115,
+          "title": "Native HoleFeature & Timeline Editability",
+          "lines": [
+            "Expand L-Brk group in bottom timeline -> click Leg A/B Holes",
+            "Reopens in HolePanel (Simple/CB/CS/Counterdrill/Threaded)",
+            "Inline clear-span message + Auto-fit when holes exceed leg span"
+          ]
+        },
+        { "type": "arrow", "x1": 640, "y1": 525, "x2": 360, "y2": 642 }
+      ]
+    },
+    {
+      "name": "lbracket-holes-02-inner",
+      "layout": "inner",
+      "title": "Parametric L-Bracket Hole Types (Inner Screen)",
+      "caption": "752x835 Fold inner-screen B&W sketch keeping Leg A hole count, rows, Auto-fit, Counterdrill/Countersink controls, and greyed Tapped note <= 350 px left of the 376 px fold with >= 44 px touch targets.",
+      "chrome": {
+        "mode": "Part",
+        "active_left": "Parametric",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 408,
+          "y": 185,
+          "w": 175,
+          "h": 165,
+          "label": "L-Bracket 4x2 Holes"
+        },
+        {
+          "type": "panel",
+          "x": 92,
+          "y": 72,
+          "w": 274,
+          "title": "Leg A (>=44px touch)",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Holes / Rows",
+              "value": "4 × 2 · [Auto-fit]"
+            },
+            {
+              "kind": "pills",
+              "label": "Type:",
+              "options": ["Simple", "CB", "CS", "C'drl", "Tap*"],
+              "active": "C'drl"
+            },
+            {
+              "kind": "field",
+              "label": "*Flag note",
+              "value": "Tapped greyed (flag off)"
+            },
+            {
+              "kind": "field",
+              "label": "CB Ø / Depth",
+              "value": "14.0 mm · 2.5 mm"
+            },
+            {
+              "kind": "pills",
+              "label": "Angle:",
+              "options": ["82°", "90°", "100°", "Cust"],
+              "active": "90°"
+            },
+            {
+              "kind": "field",
+              "label": "Fit check",
+              "value": "Max 4 cols fit on Leg A"
+            }
+          ],
+          "buttons": ["Update & Regenerate"],
+          "active_button": "Update & Regenerate"
+        }
+      ]
+    }
+  ]
+}

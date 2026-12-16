@@ -62,18 +62,19 @@ export function orthonormalizePlane(plane: KernelFacePlane): KernelFacePlane {
   };
 }
 
-/** Validates all numeric/geometric parameters of a HoleFeature before kernel replay. */
-export function validateHoleFeature(feature: HoleFeature): void {
-  if (feature.pointsMm.length === 0) {
-    throw new KernelError('invalid-input', 'Hole needs at least one point.', feature.id);
+function assertValidAngleDeg(angle: number | undefined, featureId: NodeId): void {
+  if (angle === undefined || !Number.isFinite(angle) || angle <= 0 || angle >= 180) {
+    throw new KernelError(
+      'invalid-input',
+      'Countersink angle must be between 0° and 180°.',
+      featureId,
+    );
   }
-  if (!Number.isFinite(feature.diameterMm) || feature.diameterMm <= 0) {
-    throw new KernelError('invalid-input', 'Hole diameter must be positive.', feature.id);
-  }
-  if (feature.depth !== 'through' && (!Number.isFinite(feature.depth) || feature.depth <= 0)) {
-    throw new KernelError('invalid-input', 'Hole depth must be positive.', feature.id);
-  }
-  if (feature.holeType === 'counterbore') {
+}
+
+function validateHoleSubtype(feature: HoleFeature): void {
+  const t = feature.holeType;
+  if (t === 'counterbore' || t === 'counterdrill') {
     const cbDia = feature.counterboreDiameterMm;
     const cbDepth = feature.counterboreDepthMm;
     if (cbDia === undefined || !Number.isFinite(cbDia) || cbDia <= feature.diameterMm) {
@@ -86,10 +87,11 @@ export function validateHoleFeature(feature: HoleFeature): void {
     if (cbDepth === undefined || !Number.isFinite(cbDepth) || cbDepth <= 0) {
       throw new KernelError('invalid-input', 'Counterbore depth must be positive.', feature.id);
     }
+    if (t === 'counterdrill') assertValidAngleDeg(feature.countersinkAngleDeg, feature.id);
+    return;
   }
-  if (feature.holeType === 'countersink') {
+  if (t === 'countersink') {
     const csDia = feature.countersinkDiameterMm;
-    const csAngle = feature.countersinkAngleDeg;
     if (csDia === undefined || !Number.isFinite(csDia) || csDia <= feature.diameterMm) {
       throw new KernelError(
         'invalid-input',
@@ -97,15 +99,10 @@ export function validateHoleFeature(feature: HoleFeature): void {
         feature.id,
       );
     }
-    if (csAngle === undefined || !Number.isFinite(csAngle) || csAngle <= 0 || csAngle >= 180) {
-      throw new KernelError(
-        'invalid-input',
-        'Countersink angle must be between 0° and 180°.',
-        feature.id,
-      );
-    }
+    assertValidAngleDeg(feature.countersinkAngleDeg, feature.id);
+    return;
   }
-  if (feature.holeType === 'threaded' || feature.holeType === 'external-thread') {
+  if (t === 'threaded' || t === 'external-thread') {
     const ts = feature.threadSpec;
     if (!ts || !Number.isFinite(ts.majorDiaMm) || !Number.isFinite(ts.minorDiaMm)) {
       throw new KernelError(
@@ -122,6 +119,20 @@ export function validateHoleFeature(feature: HoleFeature): void {
       );
     }
   }
+}
+
+/** Validates all numeric/geometric parameters of a HoleFeature before kernel replay. */
+export function validateHoleFeature(feature: HoleFeature): void {
+  if (feature.pointsMm.length === 0) {
+    throw new KernelError('invalid-input', 'Hole needs at least one point.', feature.id);
+  }
+  if (!Number.isFinite(feature.diameterMm) || feature.diameterMm <= 0) {
+    throw new KernelError('invalid-input', 'Hole diameter must be positive.', feature.id);
+  }
+  if (feature.depth !== 'through' && (!Number.isFinite(feature.depth) || feature.depth <= 0)) {
+    throw new KernelError('invalid-input', 'Hole depth must be positive.', feature.id);
+  }
+  validateHoleSubtype(feature);
 }
 
 /** Resolves a face plane from the live target solid (with topological fallback) first, then cached `featureFaces`. */
@@ -282,6 +293,20 @@ export function shiftFeatureFacesForMove(
   }
 }
 
+function coneTransitionExtraMm3(
+  rOuter: number,
+  rInner: number,
+  angleDeg: number,
+  availDepth: number,
+): number {
+  const tanHalf = Math.tan((angleDeg * Math.PI) / 360);
+  if (tanHalf <= 1e-9 || rOuter <= rInner || availDepth <= 0) return 0;
+  const coneDepth = Math.min((rOuter - rInner) / tanHalf, availDepth);
+  const rBot = coneDepth < (rOuter - rInner) / tanHalf ? rOuter - coneDepth * tanHalf : rInner;
+  const frustum = ((Math.PI * coneDepth) / 3) * (rOuter * rOuter + rOuter * rBot + rBot * rBot);
+  return Math.max(0, frustum - Math.PI * rInner * rInner * coneDepth);
+}
+
 /** Estimates volume removed by one hole (mm^3) for FakeKernel parity. */
 export function estimateSingleHoleVolumeMm3(
   feature: HoleFeature,
@@ -295,29 +320,26 @@ export function estimateSingleHoleVolumeMm3(
     return Math.PI * (rMaj * rMaj - rMin * rMin) * 0.45 * Math.max(0.5, len);
   }
   if (feature.holeType === 'threaded' && feature.threadSpec) {
-    const rMin = feature.threadSpec.minorDiaMm / 2;
-    const rMaj = feature.threadSpec.majorDiaMm / 2;
-    const rEff = (rMin + rMaj) * 0.5;
+    const rEff = (feature.threadSpec.minorDiaMm + feature.threadSpec.majorDiaMm) * 0.25;
     return Math.PI * rEff * rEff * effectiveDepthMm;
   }
   const r = feature.diameterMm / 2;
   const bore = Math.PI * r * r * effectiveDepthMm;
-  if (feature.holeType === 'counterbore') {
+  if (feature.holeType === 'counterbore' || feature.holeType === 'counterdrill') {
     const rCb = (feature.counterboreDiameterMm ?? feature.diameterMm) / 2;
     const dCb = Math.min(feature.counterboreDepthMm ?? 0, effectiveDepthMm);
-    return Math.PI * (rCb * rCb - r * r) * dCb + bore;
+    const cbExtra = Math.PI * (rCb * rCb - r * r) * dCb;
+    return feature.holeType === 'counterdrill'
+      ? bore +
+          cbExtra +
+          coneTransitionExtraMm3(rCb, r, feature.countersinkAngleDeg ?? 90, effectiveDepthMm - dCb)
+      : bore + cbExtra;
   }
   if (feature.holeType === 'countersink') {
     const rCs = (feature.countersinkDiameterMm ?? feature.diameterMm) / 2;
-    const halfRad = ((feature.countersinkAngleDeg ?? 90) * Math.PI) / 360;
-    const tanHalf = Math.tan(halfRad);
-    if (tanHalf <= 1e-9 || rCs <= r) return bore;
-    const fullDepth = (rCs - r) / tanHalf;
-    const csDepth = Math.min(fullDepth, effectiveDepthMm);
-    const rBot = csDepth < fullDepth ? rCs - csDepth * tanHalf : r;
-    const frustum = ((Math.PI * csDepth) / 3) * (rCs * rCs + rCs * rBot + rBot * rBot);
-    const remDepth = Math.max(0, effectiveDepthMm - csDepth);
-    return frustum + Math.PI * r * r * remDepth;
+    return (
+      bore + coneTransitionExtraMm3(rCs, r, feature.countersinkAngleDeg ?? 90, effectiveDepthMm)
+    );
   }
   return bore;
 }

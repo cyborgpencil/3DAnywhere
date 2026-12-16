@@ -1,5 +1,12 @@
 import type { ReactElement } from 'react';
 import type { DisplayUnit, ParametricValues, Vec3 } from '@3da/core';
+import {
+  computeLegHoleGrid,
+  effectiveLegHoleDiaMm,
+  formatLegHoleTypeShort,
+  outerFeatureDiaMm,
+  type LBracketLegHoleConfig,
+} from './lBracketHoles';
 import { readLBracketDims } from './lBracketPlan';
 import { formatParamLength } from './paramUnits';
 
@@ -16,30 +23,69 @@ type RingSpec = {
   readonly testId: string;
   readonly points: string;
   readonly stroke: string;
+  readonly dashed?: boolean | undefined;
 };
 
 function sampleHoleRingPoints(
   axis: 'A' | 'B',
-  centerPos: number,
-  widthMm: number,
+  alongMm: number,
+  acrossMm: number,
   diaMm: number,
   project: WorldToScreenProjector,
 ): string {
   const r = Math.max(0.5, diaMm / 2);
-  const zc = widthMm / 2;
   const pts: string[] = [];
   const steps = 20;
   for (let i = 0; i < steps; i += 1) {
     const a = (2 * Math.PI * i) / steps;
     const world: Vec3 =
       axis === 'A'
-        ? { x: centerPos + r * Math.cos(a), y: 0, z: zc + r * Math.sin(a) }
-        : { x: 0, y: centerPos + r * Math.cos(a), z: zc + r * Math.sin(a) };
+        ? { x: alongMm + r * Math.cos(a), y: 0, z: acrossMm + r * Math.sin(a) }
+        : { x: 0, y: alongMm + r * Math.cos(a), z: acrossMm + r * Math.sin(a) };
     const scr = project(world);
     if (!scr || !scr.visible) return '';
     pts.push(`${scr.x.toFixed(1)},${scr.y.toFixed(1)}`);
   }
   return pts.join(' ');
+}
+
+function appendLegRings(
+  rings: RingSpec[],
+  axis: 'A' | 'B',
+  legLenMm: number,
+  widthMm: number,
+  cfg: LBracketLegHoleConfig,
+  stroke: string,
+  project: WorldToScreenProjector,
+): void {
+  const prefix = axis === 'A' ? 'a' : 'b';
+  const boreDia = effectiveLegHoleDiaMm(cfg);
+  const outerDia = outerFeatureDiaMm(cfg);
+  const grid = computeLegHoleGrid(legLenMm, widthMm, cfg);
+  grid.forEach((pt, idx) => {
+    const borePts = sampleHoleRingPoints(axis, pt.alongMm, pt.acrossMm, boreDia, project);
+    if (borePts) {
+      rings.push({
+        key: `${prefix}-${String(idx)}`,
+        testId: `lbracket-ghost-hole-${prefix}-${String(idx)}`,
+        points: borePts,
+        stroke,
+        dashed: cfg.holeType === 'threaded',
+      });
+    }
+    if (outerDia > boreDia + 0.1) {
+      const outerPts = sampleHoleRingPoints(axis, pt.alongMm, pt.acrossMm, outerDia, project);
+      if (outerPts) {
+        rings.push({
+          key: `${prefix}-outer-${String(idx)}`,
+          testId: `lbracket-ghost-hole-${prefix}-outer-${String(idx)}`,
+          points: outerPts,
+          stroke,
+          dashed: cfg.holeType === 'threaded',
+        });
+      }
+    }
+  });
 }
 
 function buildHoleRings(
@@ -48,30 +94,8 @@ function buildHoleRings(
 ): readonly RingSpec[] {
   const d = readLBracketDims(values);
   const rings: RingSpec[] = [];
-  for (let i = 0; i < d.legAHoles; i += 1) {
-    const cx = d.legA - d.legAHoleEdgeOffset - i * d.legAHoleSpacing;
-    const points = sampleHoleRingPoints('A', cx, d.width, d.legAHoleDia, project);
-    if (points) {
-      rings.push({
-        key: `a-${String(i)}`,
-        testId: `lbracket-ghost-hole-a-${String(i)}`,
-        points,
-        stroke: '#2ec4c6',
-      });
-    }
-  }
-  for (let i = 0; i < d.legBHoles; i += 1) {
-    const cy = d.legB - d.legBHoleEdgeOffset - i * d.legBHoleSpacing;
-    const points = sampleHoleRingPoints('B', cy, d.width, d.legBHoleDia, project);
-    if (points) {
-      rings.push({
-        key: `b-${String(i)}`,
-        testId: `lbracket-ghost-hole-b-${String(i)}`,
-        points,
-        stroke: '#ff8a3d',
-      });
-    }
-  }
+  appendLegRings(rings, 'A', d.legA, d.width, d.legACfg, '#2ec4c6', project);
+  appendLegRings(rings, 'B', d.legB, d.width, d.legBCfg, '#ff8a3d', project);
   return rings;
 }
 
@@ -95,17 +119,21 @@ function clampBadgePos(
 function formatLegLabel(
   legName: 'Leg A' | 'Leg B',
   lengthMm: number,
-  holes: number,
-  holeDiaMm: number,
+  cfg: LBracketLegHoleConfig,
   unit: DisplayUnit,
 ): string {
   const lenText = formatParamLength(lengthMm, unit, 1, 2);
-  if (holes <= 0) return `${legName} · ${lenText} · 0 holes`;
-  const diaText = formatParamLength(holeDiaMm, unit, 2, 3);
-  return `${legName} · ${lenText} · ${String(holes)}× Ø${diaText}`;
+  if (cfg.holes <= 0) return `${legName} · ${lenText} · 0 holes`;
+  const diaText = formatParamLength(effectiveLegHoleDiaMm(cfg), unit, 2, 3);
+  const countPart =
+    cfg.rows > 1 ? `${String(cfg.holes)}×${String(cfg.rows)}` : `${String(cfg.holes)}×`;
+  const tag = formatLegHoleTypeShort(cfg);
+  return tag
+    ? `${legName} · ${lenText} · ${countPart} Ø${diaText} ${tag}`
+    : `${legName} · ${lenText} · ${countPart} Ø${diaText}`;
 }
 
-/** Projects Leg A & Leg B labels and per-leg hole rings onto the live L-bracket ghost preview. */
+/** Projects Leg A & Leg B labels and per-leg hole matrix rings onto the live L-bracket ghost preview. */
 export function LBracketGhostOverlay(props: {
   readonly values: ParametricValues;
   readonly displayUnit: DisplayUnit;
@@ -142,6 +170,7 @@ export function LBracketGhostOverlay(props: {
             fill="rgba(21, 24, 27, 0.45)"
             stroke={ring.stroke}
             strokeWidth={2}
+            strokeDasharray={ring.dashed ? '4 2' : undefined}
             strokeLinejoin="round"
           />
         ))}
@@ -151,14 +180,14 @@ export function LBracketGhostOverlay(props: {
         data-testid="lbracket-ghost-badge-a"
         style={{ left: posA.left, top: posA.top }}
       >
-        {formatLegLabel('Leg A', d.legA, d.legAHoles, d.legAHoleDia, displayUnit)}
+        {formatLegLabel('Leg A', d.legA, d.legACfg, displayUnit)}
       </div>
       <div
         className="lbracket-ghost-badge lbracket-ghost-badge--b"
         data-testid="lbracket-ghost-badge-b"
         style={{ left: posB.left, top: posB.top }}
       >
-        {formatLegLabel('Leg B', d.legB, d.legBHoles, d.legBHoleDia, displayUnit)}
+        {formatLegLabel('Leg B', d.legB, d.legBCfg, displayUnit)}
       </div>
     </div>
   );

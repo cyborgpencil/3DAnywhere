@@ -57,8 +57,9 @@ function visibleHoleFieldKeys(
     if (draft.holeType === 'threaded' && draft.thread.entryMode === 'countersink') {
       keys.push('hole-cs-diameter', 'hole-cs-angle');
     }
-  } else if (draft.holeType === 'counterbore') {
+  } else if (draft.holeType === 'counterbore' || draft.holeType === 'counterdrill') {
     keys.push('hole-cb-diameter', 'hole-cb-depth');
+    if (draft.holeType === 'counterdrill') keys.push('hole-cs-angle');
   } else if (draft.holeType === 'countersink') {
     keys.push('hole-cs-diameter', 'hole-cs-angle');
   }

@@ -97,6 +97,10 @@ export function formatHoleSummary(draft: HoleDraft, unit: DisplayUnit, precision
     const cbDia = formatLength(draft.counterboreDiameterMm, unit, { precision });
     return `Ø ${dia} · C'bore Ø ${cbDia} · ${depthText}`;
   }
+  if (draft.holeType === 'counterdrill') {
+    const cbDia = formatLength(draft.counterboreDiameterMm, unit, { precision });
+    return `Ø ${dia} · C'drill Ø ${cbDia} × ${String(Math.round(draft.countersinkAngleDeg))}° · ${depthText}`;
+  }
   if (draft.holeType === 'countersink') {
     const csDia = formatLength(draft.countersinkDiameterMm, unit, { precision });
     return `Ø ${dia} · C'sink Ø ${csDia} × ${String(Math.round(draft.countersinkAngleDeg))}° · ${depthText}`;

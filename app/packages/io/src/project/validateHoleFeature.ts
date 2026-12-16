@@ -56,24 +56,25 @@ function isValidHoleThreadSpec(ts: unknown): boolean {
   return isNonEmptyString(ts.system) && isNonEmptyString(ts.sizeLabel);
 }
 
+function isValidAngle(angle: unknown): boolean {
+  return typeof angle === 'number' && Number.isFinite(angle) && angle > 0 && angle < 180;
+}
+
 function isValidHoleSubtype(feature: Record<string, unknown>, diameterMm: number): boolean {
   const holeType = feature.holeType;
   if (holeType === 'simple') return true;
-  if (holeType === 'counterbore') {
-    return (
+  if (holeType === 'counterbore' || holeType === 'counterdrill') {
+    const cbOk =
       isFinitePositive(feature.counterboreDiameterMm) &&
       feature.counterboreDiameterMm > diameterMm &&
-      isFinitePositive(feature.counterboreDepthMm)
-    );
+      isFinitePositive(feature.counterboreDepthMm);
+    return holeType === 'counterbore' ? cbOk : cbOk && isValidAngle(feature.countersinkAngleDeg);
   }
   if (holeType === 'countersink') {
     return (
       isFinitePositive(feature.countersinkDiameterMm) &&
       feature.countersinkDiameterMm > diameterMm &&
-      typeof feature.countersinkAngleDeg === 'number' &&
-      Number.isFinite(feature.countersinkAngleDeg) &&
-      feature.countersinkAngleDeg > 0 &&
-      feature.countersinkAngleDeg < 180
+      isValidAngle(feature.countersinkAngleDeg)
     );
   }
   if (holeType === 'threaded' || holeType === 'external-thread') {

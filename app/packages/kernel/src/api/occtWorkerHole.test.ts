@@ -245,6 +245,45 @@ describe('Hole rotation alignment across angled, vertical, underside, and rotate
       });
       expect(directRes.status).toBe('ok');
       expect(directRes.shapes[0]?.volumeMm3).toBeLessThan(40 * 20 * 30 - 150);
+
+      // 5. Counterdrill removes strictly more volume than matching-depth Counterbore alone
+      const cbHole: HoleFeature = {
+        id: 'hole-cb',
+        name: 'Hole CB',
+        suppressed: false,
+        kind: 'hole',
+        face: { kind: 'face', featureId: 'ex-box', role: 'cap:end' },
+        targetBodyId: 'ex-box',
+        pointsMm: [{ x: 0, y: 0 }],
+        holeType: 'counterbore',
+        diameterMm: 6,
+        depth: 'through',
+        counterboreDiameterMm: 12,
+        counterboreDepthMm: 3,
+      };
+      const cdHole: HoleFeature = {
+        ...cbHole,
+        id: 'hole-cd',
+        name: 'Hole CD',
+        holeType: 'counterdrill',
+        countersinkAngleDeg: 90,
+      };
+      const cbRes = runRebuild(session, {
+        profiles: { 'sk-box': makeBoxProfile() },
+        features: [boxExtrude, cbHole],
+      });
+      const cdRes = runRebuild(session, {
+        profiles: { 'sk-box': makeBoxProfile() },
+        features: [boxExtrude, cdHole],
+      });
+      expect(cbRes.status).toBe('ok');
+      expect(cdRes.status).toBe('ok');
+      expect(cdRes.shapes[0]?.faceCount ?? 0).toBeGreaterThanOrEqual(
+        cbRes.shapes[0]?.faceCount ?? 0,
+      );
+      expect(cdRes.shapes[0]?.volumeMm3 ?? Infinity).toBeLessThan(
+        (cbRes.shapes[0]?.volumeMm3 ?? 0) - 50,
+      );
     } finally {
       disposeSolidSession(session);
     }
