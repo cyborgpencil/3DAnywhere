@@ -2,7 +2,78 @@ import type { GearGeometry } from './gearInvolute';
 import { buildSpurGearContour } from './gearInvolute';
 import type { LoftProfileSpec, RuggedPlanBuilder } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
-import type { WormGearGeometry } from './wormGearMath';
+import type { WormGearDims, WormGearGeometry } from './wormGearMath';
+
+export function computeThroatMetrics(
+  dims: WormGearDims,
+  moduleMm: number,
+  q: number,
+  d1Eff: number,
+  d2: number,
+  ra2: number,
+) {
+  const isThroated = dims.wormType !== 'cylindrical';
+  const throatDiaNomMm = d2 + 2 * moduleMm;
+  const throatRadiusNomMm = Math.max(0.5 * moduleMm, d1Eff / 2 - moduleMm);
+  const throatDiaMm = isThroated && dims.wheelThroatOverride ? dims.wheelThroatDia : throatDiaNomMm;
+  const throatRadiusMm =
+    isThroated && dims.wheelThroatOverride ? dims.wheelThroatRadius : throatRadiusNomMm;
+  const wrapAngleDeg = dims.wheelWrapAngleDeg;
+  const wrapAngleRad = (wrapAngleDeg * Math.PI) / 180;
+  const recommendedFaceWidthMm =
+    Math.round(2 * moduleMm * Math.sqrt(Math.max(1, q + 1)) * 1000) / 1000;
+  const effectiveWheelFaceWidthMm = isThroated
+    ? dims.wheelFaceWidthAuto
+      ? recommendedFaceWidthMm
+      : dims.wheelThroatFaceWidth
+    : dims.wheelFaceWidth;
+  const throatHalfChordMm = Math.min(
+    effectiveWheelFaceWidthMm * 0.5,
+    throatRadiusMm * Math.sin(wrapAngleRad * 0.5),
+  );
+  const sinPhi = Math.min(0.98, throatHalfChordMm / Math.max(1e-4, throatRadiusMm));
+  const flareAtWrapMm = throatRadiusMm * (1 - Math.cos(Math.asin(sinPhi)));
+  const wheelOuterDiaNomMm = throatDiaMm + Math.min(moduleMm, 2 * flareAtWrapMm);
+  const wheelOuterDiaMm = isThroated
+    ? dims.wheelThroatOverride
+      ? dims.wheelOutsideDia
+      : wheelOuterDiaNomMm
+    : 2 * ra2;
+  return {
+    throatDiaNomMm,
+    throatRadiusNomMm,
+    throatDiaMm,
+    throatRadiusMm,
+    wrapAngleDeg,
+    wrapAngleRad,
+    recommendedFaceWidthMm,
+    effectiveWheelFaceWidthMm,
+    throatHalfChordMm,
+    wheelOuterDiaNomMm,
+    wheelOuterDiaMm,
+    wheelOuterRadiusMm: wheelOuterDiaMm * 0.5,
+  };
+}
+
+export function validateThroatParams(geo: WormGearGeometry, errors: string[]): void {
+  const d = geo.dims;
+  if (d.wormType === 'cylindrical') return;
+  if (d.wheelWrapAngleDeg < 60 || d.wheelWrapAngleDeg > 90) {
+    errors.push('Wrap (face) angle must be between 60 and 90 degrees.');
+  }
+  if (geo.throatRadiusMm < 0.8) {
+    errors.push('Throat radius rt must be at least 0.8 mm.');
+  }
+  if (geo.throatDiaMm <= 2 * geo.rf2 + 1.2 * geo.moduleMm) {
+    errors.push('Throat diameter dt must exceed wheel root diameter plus tooth depth.');
+  }
+  if (geo.throatDiaMm > 2 * (geo.centerDistEffMm - geo.rf1) + 0.5) {
+    errors.push('Throat diameter dt clips into the cylindrical worm core.');
+  }
+  if (geo.wheelOuterDiaMm < geo.throatDiaMm) {
+    errors.push('Wheel outside diameter must be at least throat diameter dt.');
+  }
+}
 
 function buildThroatSliceGeometry(
   geo: WormGearGeometry,

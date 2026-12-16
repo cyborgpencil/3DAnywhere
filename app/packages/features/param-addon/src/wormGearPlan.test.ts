@@ -162,4 +162,56 @@ describe('Parametric Cylindrical Worm & Wheel math and plan', () => {
     expect(badThroat.valid).toBe(false);
     expect(badThroat.errors.some((e) => /clips into/i.test(e))).toBe(true);
   });
+
+  it('computes double-enveloping globoid worm formulas, contact teeth, alignment note, validation, and ghost delta', () => {
+    const sePlan = buildParametricPlan(
+      GEAR_DEFINITION,
+      { gearType: 'worm', ...WORM_GEAR_DEFAULTS, wormType: 'single-enveloping' },
+      { componentId: 'c_main' },
+    );
+    const deVals = {
+      gearType: 'worm',
+      ...WORM_GEAR_DEFAULTS,
+      wormType: 'double-enveloping',
+    };
+    const deGeo = computeWormGearGeometry(readWormGearDims(deVals));
+    expect(deGeo.wormThroatDiaMm).toBeCloseTo(15.0, 6);
+    expect(deGeo.effectiveWormLengthMm).toBeCloseTo(45 * Math.sin((24 * Math.PI) / 180), 2);
+    expect(deGeo.wormMaxTipRadiusMm).toBeGreaterThan(deGeo.ra1 + 1.5);
+    expect(deGeo.wheelTeethInContact).toBeCloseTo(4.0, 4);
+
+    const dePlan = buildParametricPlan(GEAR_DEFINITION, deVals, { componentId: 'c_main' });
+    expect(dePlan.valid, dePlan.errors.join('; ')).toBe(true);
+    expect(dePlan.summaryLines[1]).toContain('Double-enveloping');
+    expect(dePlan.summaryLines[1]).toContain('4.0 teeth in contact');
+    expect(dePlan.summaryLines[1]).toContain('alignment required');
+    expect(dePlan.warnings.some((w) => /accurate axial & center-distance alignment/i.test(w))).toBe(
+      true,
+    );
+    expect(dePlan.input?.features.some((f) => f.name === 'Globoid Hourglass Core')).toBe(true);
+    expect(dePlan.input?.features.some((f) => f.name === 'Globoid Helical Thread')).toBe(true);
+    expect(dePlan.input?.features.some((f) => f.name === 'Globoid Tip Envelope Cut')).toBe(true);
+
+    const seGhost = buildParametricGhostPreview(sePlan.input);
+    const deGhost = buildParametricGhostPreview(dePlan.input);
+    expect(deGhost.addTriangles).toBeGreaterThan(200);
+    expect(deGhost.cutTriangles).toBeGreaterThan(seGhost.cutTriangles);
+    expect(deGhost.fingerprint).not.toBe(seGhost.fingerprint);
+
+    const pipPlan = buildParametricPlan(
+      GEAR_DEFINITION,
+      { ...deVals, wormBuildLayout: 'print-in-place' },
+      { componentId: 'c_main' },
+    );
+    expect(pipPlan.valid, pipPlan.errors.join('; ')).toBe(true);
+    expect(pipPlan.input?.features.some((f) => f.name === 'Worm Pair Base Plate')).toBe(true);
+
+    const badWrap = buildParametricPlan(
+      GEAR_DEFINITION,
+      { ...deVals, wormWrapAngleDeg: 80 },
+      { componentId: 'c_main' },
+    );
+    expect(badWrap.valid).toBe(false);
+    expect(badWrap.errors.some((e) => /25 and 65 degrees/i.test(e))).toBe(true);
+  });
 });

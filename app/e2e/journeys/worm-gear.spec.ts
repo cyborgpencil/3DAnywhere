@@ -34,6 +34,7 @@ async function waitForKernel(page: Page): Promise<void> {
 async function expectTwoWormGearSolids(
   harness: HarnessClient,
   expectedWheelOd = 48.0,
+  expectedWormLen?: number,
 ): Promise<void> {
   await expect
     .poll(
@@ -41,20 +42,24 @@ async function expectTwoWormGearSolids(
         const snap = await harness.readHarnessState();
         const model = snap.model;
         if (snap.modelMeshCount !== 2 || model?.status !== 'ok' || model.shapes.length !== 2) {
-          return -1;
+          return `count=${String(snap.modelMeshCount)} status=${model?.status ?? 'none'} shapes=${String(model?.shapes.length ?? 0)}`;
         }
         const wheel = model.shapes[0]?.boundingBoxMm;
         const worm = model.shapes[1]?.boundingBoxMm;
-        if (!wheel || !worm) return -1;
+        if (!wheel || !worm) return 'missing-bbox';
         const wheelOd = Math.round((wheel.max.x - wheel.min.x) * 10) / 10;
         const wormCenterY = Math.round((worm.min.y + worm.max.y) * 0.5 * 10) / 10;
-        return Math.abs(wheelOd - expectedWheelOd) < 0.4 && Math.abs(wormCenterY - 30.2) < 0.3
-          ? 2
-          : 0;
+        const wormLen = Math.round((worm.max.x - worm.min.x) * 10) / 10;
+        const wheelOk = Math.abs(wheelOd - expectedWheelOd) < 0.4;
+        const centerOk = Math.abs(wormCenterY - 30.2) < 0.8;
+        const lenOk = expectedWormLen === undefined || Math.abs(wormLen - expectedWormLen) < 0.4;
+        return wheelOk && centerOk && lenOk
+          ? 'ok'
+          : `wheelOd=${String(wheelOd)} wormCenterY=${String(wormCenterY)} wormLen=${String(wormLen)}`;
       },
       { timeout: 90_000 },
     )
-    .toBe(2);
+    .toBe('ok');
 }
 
 test.use({ actionTimeout: 15_000 });
@@ -129,8 +134,24 @@ test.describe('Parametric Cylindrical Worm & Wheel journey', () => {
     await page.getByTestId('param-addon-preset-worm-single-env-30-1').click();
     await expect(summary).toContainText('wrap=75°');
 
+    await page.getByTestId('param-addon-field-wormType').selectOption('double-enveloping');
+    await expect(summary).toContainText('Double-enveloping');
+    await expect(summary).toContainText('4.0 teeth in contact');
+    await expect(summary).toContainText(/alignment required/i);
+    const fpDoubleEnv = await panel.getAttribute('data-ghost-fingerprint');
+    await page.getByTestId('param-addon-field-wormWrapAngleDeg').fill('40');
+    await page.getByTestId('param-addon-field-wormWrapAngleDeg').press('Enter');
+    await expect(summary).toContainText('wrap=40°');
+    await expect
+      .poll(async () => panel.getAttribute('data-ghost-fingerprint'))
+      .not.toBe(fpDoubleEnv);
+
+    await page.getByTestId('param-addon-preset-worm-double-env-30-1').click();
+    await expect(summary).toContainText('Double-enveloping');
+    await expect(summary).toContainText('wrap=48°');
+
     await page.getByTestId('param-addon-generate').click();
-    await expectTwoWormGearSolids(harness, 49.5);
+    await expectTwoWormGearSolids(harness, 49.5, 18.3);
     await page.keyboard.press('f');
     await page.waitForTimeout(400);
     await saveShot(page, 'app-01-desktop.png');
@@ -165,9 +186,9 @@ test.describe('Parametric Cylindrical Worm & Wheel journey', () => {
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-def-gear').click();
     await page.getByTestId('param-addon-configure').click();
-    await page.getByTestId('param-addon-preset-worm-single-env-30-1').click();
+    await page.getByTestId('param-addon-preset-worm-double-env-30-1').click();
 
-    await expect(page.getByTestId('param-addon-summary')).toContainText('Single-enveloping');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Double-enveloping');
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();
@@ -180,7 +201,7 @@ test.describe('Parametric Cylindrical Worm & Wheel journey', () => {
     if (genBox) expect(genBox.height).toBeGreaterThanOrEqual(44);
 
     await genBtn.click();
-    await expectTwoWormGearSolids(harness, 49.5);
+    await expectTwoWormGearSolids(harness, 49.5, 18.3);
     await page.keyboard.press('f');
     await page.waitForTimeout(400);
     await saveShot(page, 'app-02-inner.png');

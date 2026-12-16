@@ -14,11 +14,12 @@ import { r3 } from './ruggedBoxDims';
 import {
   computeWormGearGeometry,
   readWormGearDims,
-  resolveBoreInscribedDia,
   validateWormGearDims,
   type WormBoreType,
   type WormGearGeometry,
 } from './wormGearMath';
+import { emitPrintInPlaceFrame } from './wormGearFrame';
+import { emitGloboidWormSolid } from './wormGearGloboid';
 import { buildThroatedWheelLoftSections } from './wormGearThroat';
 
 function translateContour(
@@ -105,7 +106,7 @@ function buildWheelLoftSections(b: RuggedPlanBuilder, geo: WormGearGeometry): Lo
   const rotAt = (z: number): number =>
     rotMid + handSign * (((z - zMid) * Math.tan(geo.leadAngleRad)) / Math.max(1e-4, geo.r2));
 
-  if (dims.wormType === 'single-enveloping') {
+  if (dims.wormType !== 'cylindrical') {
     return buildThroatedWheelLoftSections(b, geo, wheelGeo, rotAt);
   }
 
@@ -269,27 +270,32 @@ function emitWormBody(b: RuggedPlanBuilder, geo: WormGearGeometry): void {
   const { dims } = geo;
   const zMid = geo.effectiveWheelFaceWidthMm / 2;
   const cy = geo.centerDistEffMm;
-  const xMin = -dims.wormLength / 2;
-  const xMax = dims.wormLength / 2;
+  const wormLen = geo.effectiveWormLengthMm;
+  const xMin = -wormLen / 2;
+  const xMax = wormLen / 2;
 
-  const seamAng = (23 * Math.PI) / 180;
-  const wormCorePlane = b.customPlane('Worm Core Start', {
-    originMm: { x: r3(xMin), y: r3(cy), z: r3(zMid) },
-    xAxis: { x: 0, y: r3(Math.cos(seamAng)), z: r3(Math.sin(seamAng)) },
-    normal: { x: 1, y: 0, z: 0 },
-  });
-  b.step({
-    body: 'worm',
-    name: 'Cylindrical Worm',
-    op: 'new',
-    base: 'YZ',
-    planeId: wormCorePlane,
-    distance: r3(dims.wormLength),
-    direction: 'positive',
-    circles: [{ x: 0, y: 0, d: r3(2 * geo.rf1) }],
-  });
+  if (dims.wormType === 'double-enveloping') {
+    emitGloboidWormSolid(b, geo);
+  } else {
+    const seamAng = (23 * Math.PI) / 180;
+    const wormCorePlane = b.customPlane('Worm Core Start', {
+      originMm: { x: r3(xMin), y: r3(cy), z: r3(zMid) },
+      xAxis: { x: 0, y: r3(Math.cos(seamAng)), z: r3(Math.sin(seamAng)) },
+      normal: { x: 1, y: 0, z: 0 },
+    });
+    b.step({
+      body: 'worm',
+      name: 'Cylindrical Worm',
+      op: 'new',
+      base: 'YZ',
+      planeId: wormCorePlane,
+      distance: r3(wormLen),
+      direction: 'positive',
+      circles: [{ x: 0, y: 0, d: r3(2 * geo.rf1) }],
+    });
 
-  emitWormHelixThread(b, geo);
+    emitWormHelixThread(b, geo);
+  }
 
   if (dims.wormHubEnabled) {
     const overlap = 0.2;
@@ -305,7 +311,7 @@ function emitWormBody(b: RuggedPlanBuilder, geo: WormGearGeometry): void {
     });
   }
 
-  const totalLen = dims.wormLength + (dims.wormHubEnabled ? dims.wormHubLength : 0);
+  const totalLen = wormLen + (dims.wormHubEnabled ? dims.wormHubLength : 0);
   const cutX = xMax + (dims.wormHubEnabled ? dims.wormHubLength : 0) + 1;
   b.step({
     body: 'worm',
@@ -316,141 +322,6 @@ function emitWormBody(b: RuggedPlanBuilder, geo: WormGearGeometry): void {
     distance: r3(totalLen + 2),
     direction: 'negative',
     ...buildBoreSpec(dims.wormBoreType, dims.wormBoreDia, cy, zMid),
-  });
-}
-
-interface FrameGeometryBounds {
-  readonly zMid: number;
-  readonly cy: number;
-  readonly wheelPinDia: number;
-  readonly wormPinDia: number;
-  readonly zPlateTop: number;
-  readonly stanchionT: number;
-  readonly frameXMin: number;
-  readonly frameXMax: number;
-  readonly wormXMax: number;
-  readonly yStanchionStart: number;
-  readonly yStanchionEnd: number;
-}
-
-function emitFrameStanchionsAndJournals(
-  b: RuggedPlanBuilder,
-  geo: WormGearGeometry,
-  bounds: FrameGeometryBounds,
-): void {
-  const { dims } = geo;
-  const stanchionTop = r3(bounds.zMid + bounds.wormPinDia * 0.5 + 3.0);
-  b.step({
-    body: 'frame',
-    name: 'Worm Stanchions',
-    op: 'add',
-    base: 'XY',
-    planeId: b.plane('XY', r3(bounds.zPlateTop - 0.5), 'Stanchions Base'),
-    distance: r3(stanchionTop - bounds.zPlateTop + 0.5),
-    direction: 'positive',
-    rects: [
-      {
-        x: r3(bounds.frameXMin),
-        y: bounds.yStanchionStart,
-        w: bounds.stanchionT,
-        h: r3(bounds.yStanchionEnd - bounds.yStanchionStart),
-      },
-      {
-        x: r3(bounds.wormXMax + dims.wormEase),
-        y: bounds.yStanchionStart,
-        w: bounds.stanchionT,
-        h: r3(bounds.yStanchionEnd - bounds.yStanchionStart),
-      },
-    ],
-  });
-
-  b.step({
-    body: 'frame',
-    name: 'Worm Shaft Journal',
-    op: 'add',
-    base: 'YZ',
-    planeId: b.plane('YZ', r3(bounds.frameXMin + 0.5), 'Worm Pin Start'),
-    distance: r3(bounds.frameXMax - bounds.frameXMin - 1.0),
-    direction: 'positive',
-    circles: [{ x: r3(bounds.cy), y: r3(bounds.zMid), d: bounds.wormPinDia }],
-  });
-}
-
-function emitPrintInPlaceFrame(b: RuggedPlanBuilder, geo: WormGearGeometry): void {
-  const { dims } = geo;
-  if (dims.wormBuildLayout !== 'print-in-place') return;
-
-  const zMid = geo.effectiveWheelFaceWidthMm / 2;
-  const cy = geo.centerDistEffMm;
-  const wheelTotalZ =
-    geo.effectiveWheelFaceWidthMm + (dims.wheelHubEnabled ? dims.wheelHubLength : 0);
-  const wheelPinDia = r3(
-    Math.max(
-      2.0,
-      resolveBoreInscribedDia(dims.wheelBoreType, dims.wheelBoreDia) - 2 * dims.wormEase,
-    ),
-  );
-  const wormPinDia = r3(
-    Math.max(2.0, resolveBoreInscribedDia(dims.wormBoreType, dims.wormBoreDia) - 2 * dims.wormEase),
-  );
-
-  const stanchionT = 5.0;
-  const wormXMin = -dims.wormLength / 2;
-  const wormXMax = dims.wormLength / 2 + (dims.wormHubEnabled ? dims.wormHubLength : 0);
-  const frameXMin = wormXMin - dims.wormEase - stanchionT;
-  const frameXMax = wormXMax + dims.wormEase + stanchionT;
-
-  const zPlateTop = r3(Math.min(-dims.wormEase - 0.5, zMid - geo.ra1 - dims.wormEase - 1.2));
-  const plateT = 4.0;
-  const plateXMin = r3(Math.min(-wheelPinDia - 4, frameXMin));
-  const plateXMax = r3(Math.max(wheelPinDia + 4, frameXMax));
-  const yStanchionStart = r3(
-    Math.max(geo.wheelOuterRadiusMm + 1.2, cy - Math.max(5.5, wormPinDia * 0.5 + 3)),
-  );
-  const yStanchionEnd = r3(cy + Math.max(6.0, wormPinDia * 0.5 + 3.5));
-  const plateYMin = r3(-(wheelPinDia * 0.5 + 4));
-
-  b.step({
-    body: 'frame',
-    name: 'Worm Pair Base Plate',
-    op: 'new',
-    base: 'XY',
-    planeId: b.plane('XY', r3(zPlateTop - plateT), 'Frame Base Bottom'),
-    distance: plateT,
-    direction: 'positive',
-    rects: [
-      {
-        x: plateXMin,
-        y: plateYMin,
-        w: r3(plateXMax - plateXMin),
-        h: r3(yStanchionEnd - plateYMin),
-      },
-    ],
-  });
-
-  b.step({
-    body: 'frame',
-    name: 'Wheel Shaft Journal',
-    op: 'add',
-    base: 'XY',
-    planeId: b.plane('XY', r3(zPlateTop - 0.5), 'Wheel Pin Base'),
-    distance: r3(wheelTotalZ - zPlateTop + 2.5),
-    direction: 'positive',
-    circles: [{ x: 0, y: 0, d: wheelPinDia }],
-  });
-
-  emitFrameStanchionsAndJournals(b, geo, {
-    zMid,
-    cy,
-    wheelPinDia,
-    wormPinDia,
-    zPlateTop,
-    stanchionT,
-    frameXMin,
-    frameXMax,
-    wormXMax,
-    yStanchionStart,
-    yStanchionEnd,
   });
 }
 
@@ -478,9 +349,11 @@ export function buildWormGearPlan(
   const bodiesCount = dims.wormBuildLayout === 'print-in-place' ? 3 : 2;
 
   const typeSummary =
-    dims.wormType === 'single-enveloping'
-      ? `Single-enveloping · dt=${formatParamLength(geo.throatDiaMm, u, 2)} · rt=${formatParamLength(geo.throatRadiusMm, u, 2)} · wrap=${String(r3(geo.wrapAngleDeg))}° · OD=${formatParamLength(geo.wheelOuterDiaMm, u, 2)} · face=${formatParamLength(geo.effectiveWheelFaceWidthMm, u, 2)}`
-      : `q=${String(r3(geo.q))} (Worm Ø ${formatParamLength(geo.d1, u, 2)} / OD ${formatParamLength(2 * geo.ra1, u, 2)}) · Wheel Ø ${formatParamLength(geo.d2, u, 2)} (OD ${formatParamLength(2 * geo.ra2, u, 2)})`;
+    dims.wormType === 'double-enveloping'
+      ? `Double-enveloping · worm throat=${formatParamLength(geo.wormThroatDiaMm, u, 2)} (end Ø=${formatParamLength(2 * geo.wormMaxTipRadiusMm, u, 2)}) · wrap=${String(r3(geo.wormWrapAngleDeg))}° · L=${formatParamLength(geo.effectiveWormLengthMm, u, 2)} · ~${geo.wheelTeethInContact.toFixed(1)} teeth in contact · wheel dt=${formatParamLength(geo.throatDiaMm, u, 2)} (accurate axial & CD alignment required)`
+      : dims.wormType === 'single-enveloping'
+        ? `Single-enveloping · dt=${formatParamLength(geo.throatDiaMm, u, 2)} · rt=${formatParamLength(geo.throatRadiusMm, u, 2)} · wrap=${String(r3(geo.wrapAngleDeg))}° · OD=${formatParamLength(geo.wheelOuterDiaMm, u, 2)} · face=${formatParamLength(geo.effectiveWheelFaceWidthMm, u, 2)}`
+        : `q=${String(r3(geo.q))} (Worm Ø ${formatParamLength(geo.d1, u, 2)} / OD ${formatParamLength(2 * geo.ra1, u, 2)}) · Wheel Ø ${formatParamLength(geo.d2, u, 2)} (OD ${formatParamLength(2 * geo.ra2, u, 2)})`;
 
   return {
     valid: true,

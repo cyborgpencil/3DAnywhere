@@ -9,7 +9,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
   name: 'Parametric Gear',
   category: 'Bearings & Gears',
   description:
-    'ISO 53 involute gear (Spur, Helical, Herringbone, Linear Rack, Mating-Pair Helper & Cylindrical / Single-Enveloping Worm & Wheel) with Module/Pitch Dia/DP sizing, pressure angle (14.5° / 20° / 25°), profile shift undercut check, Ease backlash, self-locking check, bores, hubs, lightening holes & print-in-place layout.',
+    'ISO 53 involute gear (Spur, Helical, Herringbone, Linear Rack, Mating-Pair Helper & Cylindrical / Single-Enveloping / Double-Enveloping Globoid Worm & Wheel) with Module/Pitch Dia/DP sizing, pressure angle (14.5° / 20° / 25°), profile shift undercut check, Ease backlash, self-locking check, bores, hubs, lightening holes & print-in-place layout.',
   bodyCountEstimate: 1,
   builtin: true,
   generator: 'gear',
@@ -25,10 +25,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
         { value: 'helical', label: 'Helical' },
         { value: 'herringbone', label: 'Herringbone (chevron)' },
         { value: 'rack', label: 'Rack (linear)' },
-        { value: 'worm', label: 'Worm & Wheel (Cylindrical)' },
+        { value: 'worm', label: 'Worm & Wheel (Cylindrical / Enveloping)' },
       ],
       helpText:
-        'Straight spur teeth, single-hand helical twist, opposite-hand herringbone chevron, linear toothed rack, or cylindrical worm & wheel pair.',
+        'Straight spur teeth, helical twist, herringbone chevron, linear rack, or cylindrical / single-enveloping / double-enveloping worm & wheel pair.',
     },
     {
       key: 'helixAngle',
@@ -425,6 +425,15 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
         gearType: 'worm',
         ...WORM_GEAR_DEFAULTS,
         wormType: 'single-enveloping',
+      },
+    },
+    {
+      id: 'worm-double-env-30-1',
+      label: 'Worm Globoid 30:1',
+      values: {
+        gearType: 'worm',
+        ...WORM_GEAR_DEFAULTS,
+        wormType: 'double-enveloping',
       },
     },
   ],

@@ -4,10 +4,56 @@ import { WORM_GEAR_DEFAULTS } from './wormGearMath';
 function throatShow(...extra: readonly ParamShowWhen[]): readonly ParamShowWhen[] {
   return [
     { key: 'gearType', in: ['worm'] },
-    { key: 'wormType', in: ['single-enveloping'] },
+    { key: 'wormType', in: ['single-enveloping', 'double-enveloping'] },
     ...extra,
   ];
 }
+
+function globoidShow(...extra: readonly ParamShowWhen[]): readonly ParamShowWhen[] {
+  return [
+    { key: 'gearType', in: ['worm'] },
+    { key: 'wormType', in: ['double-enveloping'] },
+    ...extra,
+  ];
+}
+
+export const WORM_GLOBOID_FIELDS: readonly ParamFieldSpec[] = [
+  {
+    key: 'wormWrapAngleDeg',
+    label: 'Worm wrap angle (deg)',
+    kind: 'length',
+    section: 'Worm Geometry',
+    defaultValue: WORM_GEAR_DEFAULTS.wormWrapAngleDeg,
+    min: 25,
+    max: 65,
+    step: 1,
+    slider: true,
+    showWhen: globoidShow(),
+    helpText:
+      'Wheel arc wrapped by the hourglass globoid worm (25 to 65 deg; sets worm length automatically).',
+  },
+  {
+    key: 'wormThroatOverride',
+    label: 'Override worm throat dia',
+    kind: 'boolean',
+    section: 'Worm Geometry',
+    defaultValue: false,
+    showWhen: globoidShow(),
+    helpText: 'Override computed globoid worm throat pitch diameter d1 = q x m.',
+  },
+  {
+    key: 'wormThroatDia',
+    label: 'Worm throat dia (mm)',
+    kind: 'length',
+    section: 'Worm Geometry',
+    defaultValue: WORM_GEAR_DEFAULTS.wormThroatDia,
+    min: 6,
+    max: 160,
+    step: 0.5,
+    showWhen: globoidShow({ key: 'wormThroatOverride', in: [true] }),
+    helpText: 'Minimum waist pitch diameter at the center of the globoid worm (default q x m).',
+  },
+];
 
 export const WORM_THROAT_FIELDS: readonly ParamFieldSpec[] = [
   {

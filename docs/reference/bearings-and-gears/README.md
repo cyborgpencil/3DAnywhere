@@ -115,6 +115,15 @@ Ships behind the same default-OFF `paramBearingsGears: false` flag (`?flag-param
   - Left-hand `90°` wrap with custom `dt = 48.2, rt = 6.2, OD = 50.0`: `8414.5 ms` (`2` solids, `12,752` tris, `0` open edges, `< 1e-3 mm^3` overlap).
   - Print-in-place frame (`30:1` single-enveloping): `9326.5 ms` (`3` solids, `13,446` tris, `0` open edges, `< 1e-3 mm^3` pairwise overlap).
 
+### Double-Enveloping (Globoid) Worm (`wormType: 'double-enveloping'`)
+
+- **Globoid worm formulas (`wormGearGloboid.ts`, `wormGearMath.ts`):** Pairs a concave single-enveloping wheel with an hourglass worm wrapping `25..65°` (`48°` default) of the wheel pitch circle: auto worm length `L = 2 * r2 * sin(wrap / 2)` (`18.30 mm` for `30T m1.5`), wheel teeth in contact `z2 * wrap / 360` (`4.0` teeth), optional `Override worm throat dia` (nominal `q * m = 15.0 mm`), flared outer tip radius `cy - sqrt((cy - ra1)^2 - x^2)` (`9.24 mm` at waist flaring to `10.72 mm` at chamfered ends), and mandatory accurate axial & center-distance alignment warning.
+- **Architectural choice (3-step analytical revolve + effective-arc helix + revolve cut vs 74-section twisted loft):** Uses 3 analytical OCCT features: (1) revolved hourglass root core (`revolveStep` `op='new'` on `23°` seam-offset plane), (2) enveloping helical thread (`helixSweepStep` `op='add'` with straight-flank 4-vertex trapezoid and effective arc pitch `pEff = p * sin(phiMax) / phiMax`), and (3) revolved outer tip envelope + end-chamfer cut (`revolveStep` `op='cut'`), avoiding the `2,445` open edges and `~120 s` WASM cost of a 74-section twisted `loftStep` as well as the `2` open edges of a 6-vertex tangent-knee trapezoid. Print-in-place frame (`wormGearFrame.ts`) clears `wormMaxTipRadiusMm + 1.2 mm` across the flared worm ends.
+- **Real-OCCT benchmarks (`wormGearGloboidOcct.test.ts`):**
+  - Default `30:1` globoid (`48°` wrap, `18.30 mm` auto length): `13184.8 ms` (`2` solids, `15,806` tris, `midR = 9.24 mm`, `endR = 10.72 mm`, `790,384 B` STL, `0` open edges, `< 1e-3 mm^3` overlap, clean `Lay flat` STL/3MF).
+  - Left-hand `56°` wrap with custom worm throat dia (`16.0 mm`): `12394.3 ms` (`2` solids, `16,442` tris, `0` open edges, `< 1e-3 mm^3` overlap).
+  - Print-in-place frame (`30:1` globoid): `11624.1 ms` (`3` solids, `16,518` tris, `0` open edges, `< 1e-3 mm^3` pairwise overlap).
+
 ### Worm Gear Sources
 
 - RoyMech Worm Gears design tables: https://www.roymech.co.uk/Useful_Tables/Drive/Worm_Gears.html
@@ -123,6 +132,6 @@ Ships behind the same default-OFF `paramBearingsGears: false` flag (`?flag-param
 
 ### Worm Gear Open Questions (Tracked in `design/DESIGN.md` §15)
 
-9. **Worm gear default set:** Guess `m = 1.5 mm`, `1` start, `30` teeth, `q = 10`, `20°` PA, right hand, `0.20 mm` ease, `24 mm` worm length, `10 mm` wheel face width (`75°` wrap & `2m*sqrt(q+1)` auto face width on single-enveloping), `5 mm` NEMA 17 D-flat bores.
+9. **Worm gear default set:** Guess `m = 1.5 mm`, `1` start, `30` teeth, `q = 10`, `20°` PA, right hand, `0.20 mm` ease, `24 mm` worm length, `10 mm` wheel face width (`75°` wrap & `2m*sqrt(q+1)` auto face width on single-enveloping; `48°` worm wrap & `2*r2*sin(wrap/2)` auto length on double-enveloping), `5 mm` NEMA 17 D-flat bores.
 10. **Friction assumptions for self-locking check:** Guess `PLA 0.25`, `PETG 0.20`, `Greased 0.05`.
-11. **Wheel tooth form:** Phase 1 uses a plain helical wheel and Phase 2 adds a multi-section flared single-enveloping throated wheel (`8.55 s` OCCT rebuild); double-enveloping (globoid) worm gear remains the next queued phase.
+11. **Wheel & worm tooth form:** Phase 1 uses a plain helical wheel (`7.12 s` OCCT rebuild), Phase 2 adds a multi-section flared single-enveloping throated wheel (`8.55 s` OCCT rebuild), and Phase 3 adds the analytical 3-step double-enveloping globoid worm (`13.18 s` OCCT rebuild) — all three built behind `paramBearingsGears: false`.

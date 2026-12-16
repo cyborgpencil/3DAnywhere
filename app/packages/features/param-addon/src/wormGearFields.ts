@@ -1,6 +1,6 @@
 import type { ParamFieldSpec, ParamShowWhen } from '@3da/core';
 import { WORM_GEAR_DEFAULTS } from './wormGearMath';
-import { WORM_THROAT_FIELDS } from './wormGearThroatFields';
+import { WORM_GLOBOID_FIELDS, WORM_THROAT_FIELDS } from './wormGearThroatFields';
 
 const WORM_BASE_RULE: ParamShowWhen = { key: 'gearType', in: ['worm'] };
 
@@ -25,10 +25,11 @@ export const WORM_GEAR_FIELDS: readonly ParamFieldSpec[] = [
     options: [
       { value: 'cylindrical', label: 'Cylindrical (plain wheel)' },
       { value: 'single-enveloping', label: 'Single-enveloping (throated wheel)' },
+      { value: 'double-enveloping', label: 'Double-enveloping (globoid worm)' },
     ],
     showWhen: WORM_BASE_RULE,
     helpText:
-      'Cylindrical worm paired with a plain helical wheel or a concave single-enveloping throated wheel.',
+      'Cylindrical worm + plain wheel, single-enveloping throated wheel, or double-enveloping hourglass worm.',
   },
   {
     key: 'wormDriveMode',
@@ -263,9 +264,10 @@ export const WORM_GEAR_FIELDS: readonly ParamFieldSpec[] = [
     min: 10,
     max: 150,
     step: 1,
-    showWhen: WORM_BASE_RULE,
+    showWhen: wormShow({ key: 'wormType', in: ['cylindrical', 'single-enveloping'] }),
     helpText: 'Axial length of the cylindrical worm (24 mm default).',
   },
+  ...WORM_GLOBOID_FIELDS,
   {
     key: 'wormChamfer',
     label: 'Worm thread chamfer (mm)',
