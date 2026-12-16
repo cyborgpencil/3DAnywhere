@@ -235,15 +235,10 @@ function collectNestedSketchIds(
   }
 }
 
-/** Returns every SketchNode ID in the 2D folder containers or active component in chronological order. */
+/** Returns every SketchNode ID in the active component (including its 2D folder/subcontainers) in chronological tree order. */
 export function collectComponentAnd2DSketchIds(doc: ProjectDocument): readonly NodeId[] {
   const seen = new Set<NodeId>();
   const out: NodeId[] = [];
-  for (const node of Object.values(doc.nodes)) {
-    if (node.kind === 'folder' && node.role === '2d') {
-      collectNestedSketchIds(doc, node.id, seen, out);
-    }
-  }
   const comp = doc.nodes[doc.activeComponentId];
   if (comp?.kind === 'component') {
     for (const id of comp.childIds) {
@@ -254,6 +249,11 @@ export function collectComponentAnd2DSketchIds(doc: ProjectDocument): readonly N
       } else if (node?.kind === 'folder' && node.role !== 'images') {
         collectNestedSketchIds(doc, node.id, seen, out);
       }
+    }
+  }
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'folder' && node.role === '2d') {
+      collectNestedSketchIds(doc, node.id, seen, out);
     }
   }
   return out;

@@ -19,6 +19,7 @@ import {
   applyAllVisibleExtrudeDrafts,
   applyExtrudeDraft,
   defaultExtrudeDraft,
+  pickOpenTargetSketch,
   type ExtrudeDraft,
 } from './applyExtrude';
 import {
@@ -299,13 +300,7 @@ function resolveExtrudeOpenDraft(
   options?: OpenExtrudeOptions,
 ): ExtrudeDraft | null {
   const selectedPartSketchId = deps.adapters.resolveSelectedSketchId();
-  const targetSketch =
-    feature?.sketchId ??
-    options?.sketchId ??
-    selectedPartSketchId ??
-    deps.sketchId ??
-    deps.visibleExtrudableSketchIds[0] ??
-    null;
+  const targetSketch = pickOpenTargetSketch(deps, feature, options, selectedPartSketchId);
   if (targetSketch === null || !deps.sketchHasProfile(targetSketch)) {
     deps.host.toast.show('Draw something before Extrude', 'warn');
     return null;
@@ -330,7 +325,7 @@ function resolveExtrudeOpenDraft(
     return edited;
   }
   const effectiveOptions =
-    options?.sketchId || !selectedPartSketchId
+    options?.sketchId || !selectedPartSketchId || selectedPartSketchId !== targetSketch
       ? options
       : {
           ...options,

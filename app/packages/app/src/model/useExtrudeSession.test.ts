@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   addSketchEntityCommand,
+  autoSendSketchTo2DCommand,
   createDocument,
   createDocumentStore,
   createSketchCommand,
+  ensure2DFolderCommand,
+  setActiveSketchCommand,
   type Feature,
 } from '@3da/core';
-import type { ExtrudeDraft } from '../../../features/extrude/src/index';
+import { findSketchForExtrude, type ExtrudeDraft } from '../../../features/extrude/src/index';
 import { buildPickableProfileRegions, detectSketchProfiles } from '@3da/sketch';
 import { prepareKernelInput } from './buildKernelProfiles';
-import { draftMatchesFeature, toolPreviewFeature } from './useExtrudeSession';
+import { draftMatchesFeature, pickOpenTargetSketch, toolPreviewFeature } from './useExtrudeSession';
 
 const extrude: Feature = {
   id: 'f1',
@@ -373,5 +376,51 @@ describe('tool preview matches the picked profiles (regression: the ghost showed
     const curveProf = curveFeat.profileId ? curveIn.profiles[curveFeat.profileId] : undefined;
     expect(curveProf?.loopsMm).toHaveLength(1);
     expect(curveProf?.areaMm2).toBeCloseTo(60, 0);
+  });
+});
+
+describe('2D-folder extrude sketch target resolution', () => {
+  it('prefers non-empty 2D-folder Sketch 2 over blank initial Sketch 1 when no sketch is active', () => {
+    const store = createDocumentStore(createDocument());
+    store.dispatchBatch('Blank Sketch 1 + non-empty Sketch 2 in 2D folder', [
+      createSketchCommand({ id: 'sk-blank', name: 'Sketch 1', activate: true }),
+      createSketchCommand({ id: 'sk-lbracket', name: 'Sketch 2', activate: true }),
+      addSketchEntityCommand('sk-lbracket', {
+        id: 'p1',
+        kind: 'point',
+        xMm: 10,
+        yMm: 10,
+        construction: false,
+      }),
+      addSketchEntityCommand('sk-lbracket', {
+        id: 'c1',
+        kind: 'circle',
+        centerPointId: 'p1',
+        diameterMm: 20,
+        construction: false,
+      }),
+      ensure2DFolderCommand('folder-2d'),
+      autoSendSketchTo2DCommand('sk-lbracket', { folderId: 'folder-2d' }),
+      setActiveSketchCommand(null),
+    ]);
+
+    const doc = store.getDocument();
+    expect(findSketchForExtrude(doc, doc.activeSketchId)).toBe('sk-lbracket');
+  });
+
+  it('pickOpenTargetSketch skips blank sketchId and picks visibleExtrudableSketchIds fallback', () => {
+    const picked = pickOpenTargetSketch({
+      sketchId: 'sk-blank',
+      visibleExtrudableSketchIds: ['sk-lbracket'],
+      sketchHasProfile: (id) => id === 'sk-lbracket',
+    });
+    expect(picked).toBe('sk-lbracket');
+
+    const noneReady = pickOpenTargetSketch({
+      sketchId: 'sk-blank',
+      visibleExtrudableSketchIds: [],
+      sketchHasProfile: () => false,
+    });
+    expect(noneReady).toBe('sk-blank');
   });
 });

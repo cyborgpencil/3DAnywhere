@@ -209,4 +209,80 @@ test.describe('Draw Mode Phase 4 — Unified Rail & Sketch-to-Mesh', () => {
     }
     assertNoErrors();
   });
+
+  test('extrudes finished XZ sketch in 2D folder via Draw Convert and Part Extrude even when Sketch 1 is blank', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(KERNEL_WAIT_MS);
+    const isInner = testInfo.project.name === 'inner-screen-touch';
+    const assertNoErrors = trackPageErrors(page);
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await harness.waitForSolverReady();
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.deactivateTool('discard');
+
+      // Leave Sketch 1 blank and create Sketch 2 on Front (XZ) plane, draw closed rect, Finish -> 2D folder.
+      await page.getByTestId('bottom-tab-add').click();
+      await expect(page.getByTestId('new-sketch-panel')).toBeVisible();
+      await page.getByTestId('new-sketch-plane-xz').click();
+      await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
+      const xzSketchId = (await harness.readDocument()).activeSketchId;
+      expect(xzSketchId).toBeTruthy();
+
+      await page.getByTestId('rail-tool-sketch.rect').click();
+      await driver.tap({ dx: 0, dy: 0 });
+      await driver.tap({ dx: 60, dy: -45 });
+      await page.getByTestId('tool-popup-apply').click();
+
+      await page.getByTestId('sketch-finish-btn').click();
+      await expect
+        .poll(async () => {
+          const doc = await harness.readDocument();
+          const f2d = Object.values(doc.nodes).find((n) => n.kind === 'folder' && n.role === '2d');
+          return Boolean(
+            doc.activeSketchId === null &&
+            f2d &&
+            xzSketchId &&
+            doc.nodes[xzSketchId]?.parentId === f2d.id,
+          );
+        })
+        .toBe(true);
+
+      // (a) Draw Mode Convert > Extrude Solid opens ExtrudePanel cleanly with zero warning toast.
+      await page.getByTestId('rail-draw-convert').click();
+      await expect(page.getByTestId('draw-convert-extrude')).toBeEnabled();
+      await page.getByTestId('draw-convert-extrude').click();
+      await expect(page.getByTestId('extrude-panel')).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId('extrude-cancel').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+
+      // (b) Return to Draw -> switch to Part mode without selecting in Outliner -> Part Extrude builds 1 solid.
+      if (isInner) {
+        await page.getByTestId('mode-dropdown').click();
+        await page.getByTestId('mode-part').click();
+      } else {
+        await page.keyboard.press('Alt+2');
+      }
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'part');
+      await page.getByTestId('rail-part-extrude').click();
+      await expect(page.getByTestId('extrude-panel')).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expect
+        .poll(
+          async () => {
+            const st = await harness.readHarnessState();
+            return st.model?.status === 'ok' ? st.model.shapes.length : -1;
+          },
+          { timeout: 60_000 },
+        )
+        .toBe(1);
+    } finally {
+      await driver.dispose();
+    }
+    assertNoErrors();
+  });
 });

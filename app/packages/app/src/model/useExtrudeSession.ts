@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { Feature, ModelSelectionRef, NodeId } from '@3da/core';
+import { pickOpenTargetSketch } from '../../../features/extrude/src/index';
 import {
   useExtrudeFeatureSession,
   type ExtrudeSession,
@@ -18,7 +19,7 @@ import { sketchRegions } from './ghostProfilePick';
 import { resolveSelectedPartSketchId } from './partSketchInput';
 import type { BodyMeshView, RebuildController } from './rebuildController';
 
-export { draftMatchesFeature, toolPreviewFeature };
+export { draftMatchesFeature, pickOpenTargetSketch, toolPreviewFeature };
 export type { ExtrudeSession, ExtrudeToolPreviewTone, OpenExtrudeOptions };
 
 export type ExtrudeSessionDeps = {

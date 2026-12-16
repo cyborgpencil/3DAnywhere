@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultSvgDocumentDefaults, type SvgDocumentNode } from '../document/drawTypes';
-import { createDocument } from '../document/factory';
+import { collectComponentAnd2DSketchIds, createDocument } from '../document/factory';
 import { createDocumentStore } from '../store/documentStore';
 import {
   addDrawLayerCommand,
@@ -290,5 +290,20 @@ describe('drawCommands (2D folder, layers, SvgDocumentNode & auto-send)', () => 
         ),
       ),
     ).toThrow(/dimensions must be finite/i);
+  });
+
+  it('lists Component 1 sketches before 2D-folder sketches in chronological tree order', () => {
+    const { store, compId, xyPlaneId } = makeBaseDocWithSketchAndExtrude();
+    store.dispatch(
+      createSketchCommand({
+        id: 'sk-2',
+        name: 'Sketch 2',
+        parentId: compId,
+        planeId: xyPlaneId,
+      }),
+    );
+    store.dispatch(ensure2DFolderCommand('folder-2d'));
+    store.dispatch(autoSendSketchTo2DCommand('sk-2', { folderId: 'folder-2d' }));
+    expect(collectComponentAnd2DSketchIds(store.getDocument())).toEqual(['sk-1', 'sk-2']);
   });
 });

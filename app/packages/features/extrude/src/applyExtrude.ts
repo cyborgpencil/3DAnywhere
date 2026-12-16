@@ -11,6 +11,7 @@ import {
   type IdGenerator,
   type NodeId,
   type ProjectDocument,
+  type SketchNode,
 } from '@3da/core';
 
 export type ExtrudePickFilter = 'profiles' | 'curves' | 'faces' | 'bodies';
@@ -51,6 +52,21 @@ function nextFeatureName(doc: ProjectDocument, kind: 'extrude' | 'cut', offset =
   return `${prefix} ${String(count)}`;
 }
 
+function findFirstSketchMatching(
+  doc: ProjectDocument,
+  sketchIds: readonly NodeId[],
+  predicate: (node: SketchNode) => boolean,
+): NodeId | null {
+  for (let i = sketchIds.length - 1; i >= 0; i -= 1) {
+    const childId = sketchIds[i];
+    const node = childId !== undefined ? doc.nodes[childId] : undefined;
+    if (node?.kind === 'sketch' && predicate(node)) {
+      return childId ?? null;
+    }
+  }
+  return null;
+}
+
 export function findSketchForExtrude(
   doc: ProjectDocument,
   preferredSketchId?: NodeId | null,
@@ -62,20 +78,15 @@ export function findSketchForExtrude(
     return doc.activeSketchId;
   }
   const sketchIds = collectComponentAnd2DSketchIds(doc);
-  for (let i = sketchIds.length - 1; i >= 0; i -= 1) {
-    const childId = sketchIds[i];
-    const node = childId !== undefined ? doc.nodes[childId] : undefined;
-    if (node?.kind === 'sketch' && node.visible) {
-      return childId ?? null;
-    }
-  }
-  for (let i = sketchIds.length - 1; i >= 0; i -= 1) {
-    const childId = sketchIds[i];
-    if (childId !== undefined && doc.nodes[childId]?.kind === 'sketch') {
-      return childId;
-    }
-  }
-  return null;
+  return (
+    findFirstSketchMatching(
+      doc,
+      sketchIds,
+      (node) => node.visible && Object.values(node.entities).some((entity) => !entity.reference),
+    ) ??
+    findFirstSketchMatching(doc, sketchIds, (node) => node.visible) ??
+    findFirstSketchMatching(doc, sketchIds, () => true)
+  );
 }
 
 function resolveExtrudeFeature(args: {
@@ -226,4 +237,30 @@ export function defaultExtrudeDraft(
     sketchId,
     targetBodyIds,
   };
+}
+
+export type PickOpenTargetSketchDeps = {
+  readonly sketchId: NodeId | null;
+  readonly visibleExtrudableSketchIds: readonly NodeId[];
+  readonly sketchHasProfile: (id: NodeId | null) => boolean;
+};
+
+/** Picks the target sketch when opening Extrude, preferring sketches that actually contain an extrudable profile. */
+export function pickOpenTargetSketch(
+  deps: PickOpenTargetSketchDeps,
+  feature?: { readonly sketchId?: NodeId | undefined },
+  options?: { readonly sketchId?: NodeId | undefined },
+  selectedPartSketchId?: NodeId | null,
+): NodeId | null {
+  if (feature?.sketchId) return feature.sketchId;
+  if (options?.sketchId) return options.sketchId;
+  const newestVisible =
+    deps.visibleExtrudableSketchIds[deps.visibleExtrudableSketchIds.length - 1] ?? null;
+  const candidates = [selectedPartSketchId ?? null, deps.sketchId, newestVisible];
+  for (const id of candidates) {
+    if (id !== null && deps.sketchHasProfile(id)) {
+      return id;
+    }
+  }
+  return selectedPartSketchId ?? deps.sketchId ?? deps.visibleExtrudableSketchIds[0] ?? null;
 }

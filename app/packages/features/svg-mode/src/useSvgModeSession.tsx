@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  collectComponentAnd2DSketchIds,
   getSketchNode,
   type FeatureHostContext,
   type NodeId,
@@ -99,6 +100,60 @@ function useSvgRailActionsMemo(
   }, [bridge, feature, hasExtrudeRegions, hasSketch, onOpenSvgExtrude]);
 }
 
+/**
+ * Resolves which sketch Draw/SVG Extrude should target: the active sketch if one is open,
+ * otherwise the newest visible sketch (including inside the 2D folder) containing closed regions.
+ */
+export function resolveTargetSketchForSvgExtrude(
+  doc: ProjectDocument,
+  summarize: (sk: SketchNode) => { readonly regionCount: number },
+): { readonly sketch: SketchNode | null; readonly hasAnySketch: boolean } {
+  if (doc.activeSketchId) {
+    const active = getSketchNode(doc, doc.activeSketchId);
+    if (active) return { sketch: active, hasAnySketch: true };
+  }
+  const sketchIds = collectComponentAnd2DSketchIds(doc);
+  for (let i = sketchIds.length - 1; i >= 0; i -= 1) {
+    const id = sketchIds[i];
+    const sk = id !== undefined ? getSketchNode(doc, id) : undefined;
+    if (sk && sk.visible && summarize(sk).regionCount > 0) {
+      return { sketch: sk, hasAnySketch: true };
+    }
+  }
+  return { sketch: null, hasAnySketch: sketchIds.length > 0 };
+}
+
+function runExtrudeForDocument(
+  doc: ProjectDocument,
+  mod: SvgModeFeatureApi,
+  exit: () => void,
+  onExtrudeSketch: SvgModeSessionBridge['onExtrudeSketch'],
+  showToast: FeatureHostContext['toast']['show'],
+): void {
+  if (doc.activeSketchId) {
+    const active = getSketchNode(doc, doc.activeSketchId);
+    if (active) {
+      runExtrudeForSketch(active, mod, exit, onExtrudeSketch, showToast);
+      return;
+    }
+  }
+  const resolved = resolveTargetSketchForSvgExtrude(doc, mod.summarizeSketchRegions);
+  if (resolved.sketch) {
+    exit();
+    onExtrudeSketch({
+      sketchId: resolved.sketch.id,
+      fileName: `${resolved.sketch.name}.svg`,
+    });
+    return;
+  }
+  showToast(
+    resolved.hasAnySketch
+      ? 'Draw or import a closed region before extruding.'
+      : 'Open a sketch before extruding.',
+    'warn',
+  );
+}
+
 /** Feature-owned SVG Mode (`Alt+4`) session hook using `FeatureHostContext`. */
 export function useSvgModeSession(deps: SvgModeFeatureSessionDeps) {
   const { host, doc, bridge } = deps;
@@ -145,20 +200,21 @@ export function useSvgModeSession(deps: SvgModeFeatureSessionDeps) {
   }, [active, activeSketch, feature]);
 
   const openSvgExtrude = useCallback(() => {
-    const curDoc = host.document.getDocument();
-    const sk = curDoc.activeSketchId ? getSketchNode(curDoc, curDoc.activeSketchId) : undefined;
-    if (!sk) {
-      host.toast.show('Open a sketch before extruding.', 'warn');
-      return;
-    }
+    const dispatchForDoc = (mod: SvgModeFeatureApi): void => {
+      runExtrudeForDocument(
+        host.document.getDocument(),
+        mod,
+        exit,
+        bridge.onExtrudeSketch,
+        host.toast.show,
+      );
+    };
     if (feature) {
-      runExtrudeForSketch(sk, feature, exit, bridge.onExtrudeSketch, host.toast.show);
+      dispatchForDoc(feature);
     } else {
-      void ensureLoaded().then((mod) => {
-        runExtrudeForSketch(sk, mod, exit, bridge.onExtrudeSketch, host.toast.show);
-      });
+      void ensureLoaded().then(dispatchForDoc);
     }
-  }, [bridge.onExtrudeSketch, ensureLoaded, exit, feature, host.document, host.toast]);
+  }, [bridge.onExtrudeSketch, ensureLoaded, exit, feature, host.document, host.toast.show]);
 
   const railActions = useSvgRailActionsMemo(
     feature,
