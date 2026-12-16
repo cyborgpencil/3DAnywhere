@@ -9,7 +9,7 @@ import type {
 } from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import {
-  applyBearingModeDefaults,
+  applyBearingFieldChange,
   BOLT_DEFINITION,
   BUILTIN_PARAMETRIC_DEFINITIONS,
   findParametricDefinitionById,
@@ -177,8 +177,8 @@ function applyConfiguredFieldChange(
       const preset = SHEET_PRESETS[val as SheetPresetId];
       return { ...prev, [key]: val, t: preset.actualMm };
     }
-    if (s.selectedDef.generator === 'bearing' && key === 'mode' && typeof val === 'string') {
-      return applyBearingModeDefaults(prev, val);
+    if (s.selectedDef.generator === 'bearing') {
+      return applyBearingFieldChange(prev, key, val);
     }
     return { ...prev, [key]: val };
   });

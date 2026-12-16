@@ -35,7 +35,20 @@ export { T_TRACK_INSERT_DEFINITION } from './tTrackInsertDefinition';
 export { HOOK_DEFINITION } from './hookDefinition';
 export { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
 export { RUGGED_JAR_DEFINITION } from './ruggedJarDefinition';
-export { BEARING_DEFINITION, applyBearingModeDefaults } from './bearingDefinition';
+export {
+  BEARING_DEFINITION,
+  applyBearingFieldChange,
+  applyBearingModeDefaults,
+} from './bearingDefinition';
+export {
+  BEARING_SIZE_IDS,
+  BEARING_SIZE_PRESETS,
+  bearingPresetValues,
+  isStandardBearingSize,
+  type BearingSizePresetId,
+  type BearingSizeSpec,
+  type StandardBearingSizeId,
+} from './bearingPresets';
 
 export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
   id: 'case-with-inserts',

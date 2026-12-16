@@ -226,7 +226,7 @@ function emitBearingParts(b: RuggedPlanBuilder, geo: BearingGeometry): void {
   if (dims.cage) emitBearingCage(b, geo);
 }
 
-/** Builds parametric features for the 608 Print-in-Place or Replica deep-groove ball bearing. */
+/** Builds parametric features for metric deep-groove ball bearings (623..6201 + custom size). */
 export function buildBearingPlan(
   values: Readonly<Record<string, number | string | boolean>>,
   meta: PlanMeta,
@@ -242,10 +242,11 @@ export function buildBearingPlan(
   emitBearingParts(b, geo);
 
   const bodyCount = 2 + dims.ballCount + (dims.shields ? 2 : 0) + (dims.cage ? 1 : 0);
+  const sizeLabel = dims.sizePreset === 'custom' ? 'Custom bearing' : dims.sizePreset;
   const modeLabel = dims.mode === 'print-in-place' ? 'Print in place' : 'Replica';
   const unitNote = displayUnit === 'in' ? ' (in)' : '';
   const summaryLines = [
-    `608 ${modeLabel}${unitNote}: ${String(dims.bore)} x ${String(dims.outerDia)} x ${String(dims.width)} mm`,
+    `${sizeLabel} ${modeLabel}${unitNote}: ${String(dims.bore)} x ${String(dims.outerDia)} x ${String(dims.width)} mm`,
     `Balls: ${String(dims.ballCount)} x ${String(r3(geo.rBallEff * 2))} mm eff. (nominal ${String(dims.ballDia)} mm, pitch ${String(dims.pitchDia)} mm)`,
     `Ease gap: ${dims.easeGap.toFixed(2)} mm/side · ${String(dims.edgeChamfer)} mm bottom chamfers`,
     `Separate bodies: ${String(bodyCount)}${dims.shields ? ' + ZZ shields' : ''}${dims.cage ? ' + cage' : ''}${dims.engraveGap ? ' · engraved' : ''} · Lay flat`,

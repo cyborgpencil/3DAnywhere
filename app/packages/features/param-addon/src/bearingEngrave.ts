@@ -49,7 +49,7 @@ export function emitBearingRimEngrave(
   bodyKey: string,
 ): void {
   const label = geo.dims.easeGap.toFixed(2);
-  const charH = r3(Math.min(3.4, geo.dims.width * 0.48));
+  const charH = r3(Math.min(3.4, geo.dims.width * 0.48, geo.rOuter * 0.36));
   const charW = r3(charH * 0.56);
   const dotW = r3(charH * 0.28);
   const gapW = r3(charH * 0.24);

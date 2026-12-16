@@ -276,8 +276,15 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
   },
   't-track-insert.endHoleOffset': { insertType: 'insert-plate', length: 80 },
   'bearing.easeGap': { mode: 'print-in-place' },
-  'bearing.ballCount': { ballCount: 7 },
-  'bearing.ballDia': { ballDia: 3.969, pitchDia: 14.7 },
+  'bearing.bore': { sizePreset: 'custom' },
+  'bearing.outerDia': { sizePreset: 'custom' },
+  'bearing.width': { sizePreset: 'custom' },
+  'bearing.ballCount': { sizePreset: 'custom', ballCount: 7 },
+  'bearing.ballDia': { sizePreset: 'custom', ballDia: 3.969, pitchDia: 14.7 },
+  'bearing.pitchDia': { sizePreset: 'custom' },
+  'bearing.innerShoulderDia': { sizePreset: 'custom' },
+  'bearing.outerShoulderDia': { sizePreset: 'custom' },
+  'bearing.edgeChamfer': { sizePreset: 'custom' },
 };
 
 /** Fields verified to be BOM / Cut-List / UI metadata only (or equivalent variant when independent). */

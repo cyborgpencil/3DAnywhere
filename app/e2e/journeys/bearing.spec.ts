@@ -45,8 +45,8 @@ async function expectBearingBodies(harness: HarnessClient, count: number): Promi
 
 test.use({ actionTimeout: 15_000 });
 
-test.describe('Parametric 608 Bearing (Print-in-Place) journey', () => {
-  test('desktop: hidden behind paramBearingsGears by default, updates live ghost across ease/mode/shields/cage/engrave, builds 9-body 608', async ({
+test.describe('Parametric Ball Bearing (623..6201 + Custom) journey', () => {
+  test('desktop: hidden behind paramBearingsGears by default, switches 623/688/custom/6201 presets with live ghost, builds 9-body 6201', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
@@ -99,6 +99,32 @@ test.describe('Parametric 608 Bearing (Print-in-Place) journey', () => {
     await page.getByTestId('param-addon-preset-bearing-608-pip').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('Separate bodies: 9');
 
+    const sizeSelect = page.getByTestId('param-addon-field-sizePreset');
+    await expect(sizeSelect.locator('option')).toHaveCount(11);
+    await sizeSelect.selectOption('623');
+    await expect(page.getByTestId('param-addon-summary')).toContainText(
+      '623 Print in place: 3 x 10 x 4 mm',
+    );
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Separate bodies: 9');
+
+    await sizeSelect.selectOption('688');
+    await expect(page.getByTestId('param-addon-summary')).toContainText(
+      '688 Print in place: 8 x 16 x 5 mm',
+    );
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Separate bodies: 12');
+
+    await page.getByTestId('param-addon-field-width').fill('6');
+    await expect(sizeSelect).toHaveValue('custom');
+    await expect(page.getByTestId('param-addon-summary')).toContainText(
+      'Custom bearing Print in place: 8 x 16 x 6 mm',
+    );
+
+    await sizeSelect.selectOption('6201');
+    await expect(page.getByTestId('param-addon-summary')).toContainText(
+      '6201 Print in place: 12 x 32 x 10 mm',
+    );
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Separate bodies: 9');
+
     await page.getByTestId('param-addon-generate').click();
     await expectBearingBodies(harness, 9);
     await saveShot(page, 'app-01-desktop.png');
@@ -110,7 +136,7 @@ test.describe('Parametric 608 Bearing (Print-in-Place) journey', () => {
     expect(errors).toEqual([]);
   });
 
-  test('inner-screen: generates 9-body 608 bearing crease-safe within left pane', async ({
+  test('inner-screen: generates 12-body 688 bearing crease-safe within left pane', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch journey.');
@@ -135,6 +161,12 @@ test.describe('Parametric 608 Bearing (Print-in-Place) journey', () => {
     await page.getByTestId('param-addon-configure').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('Separate bodies: 9');
 
+    await page.getByTestId('param-addon-preset-bearing-688-pip').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText(
+      '688 Print in place: 8 x 16 x 5 mm',
+    );
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Separate bodies: 12');
+
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();
@@ -142,7 +174,7 @@ test.describe('Parametric 608 Bearing (Print-in-Place) journey', () => {
     if (box) expect(box.x + box.width).toBeLessThanOrEqual(376);
 
     await page.getByTestId('param-addon-generate').click();
-    await expectBearingBodies(harness, 9);
+    await expectBearingBodies(harness, 12);
     await saveShot(page, 'app-02-inner.png');
 
     expect(errors).toEqual([]);

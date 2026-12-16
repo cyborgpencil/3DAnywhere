@@ -1,4 +1,9 @@
 import type { ParametricValues } from '@3da/core';
+import {
+  BEARING_SIZE_PRESETS,
+  isStandardBearingSize,
+  type BearingSizePresetId,
+} from './bearingPresets';
 import { r3 } from './ruggedBoxDims';
 
 export type BearingMode = 'print-in-place' | 'replica';
@@ -18,6 +23,7 @@ export const BEARING_608_DEFAULTS = {
 } as const;
 
 export type BearingDims = {
+  readonly sizePreset: BearingSizePresetId;
   readonly mode: BearingMode;
   readonly easeGap: number;
   readonly engraveGap: boolean;
@@ -70,28 +76,98 @@ const num = (v: unknown, fallback: number): number =>
 
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
-/** Reads and normalizes Bearing generator parameters with 608 skateboard bearing defaults. */
+const PRESET_DIM_KEYS = [
+  'bore',
+  'outerDia',
+  'width',
+  'ballCount',
+  'ballDia',
+  'pitchDia',
+  'innerShoulderDia',
+  'outerShoulderDia',
+  'edgeChamfer',
+] as const;
+
+function hasCustomOverridesForPreset(
+  values: ParametricValues,
+  presetId: keyof typeof BEARING_SIZE_PRESETS,
+): boolean {
+  const def = BEARING_SIZE_PRESETS['608'];
+  const target = BEARING_SIZE_PRESETS[presetId];
+  return PRESET_DIM_KEYS.some((k) => {
+    const raw = values[k];
+    return (
+      typeof raw === 'number' && Math.abs(raw - def[k]) > 1e-6 && Math.abs(raw - target[k]) > 1e-6
+    );
+  });
+}
+
+/** Reads and normalizes Bearing generator parameters with active metric preset defaults (608 default). */
 export function readBearingDims(values: ParametricValues): BearingDims {
+  const rawSize = values.sizePreset;
+  const explicitStandard = isStandardBearingSize(rawSize);
+  const sizePreset: BearingSizePresetId = explicitStandard
+    ? rawSize
+    : rawSize === 'custom'
+      ? 'custom'
+      : '608';
   const mode: BearingMode = values.mode === 'replica' ? 'replica' : 'print-in-place';
-  const d = BEARING_608_DEFAULTS;
-  const rawEase = num(values.easeGap, d.easeGap);
+  const usePresetTable = explicitStandard && !hasCustomOverridesForPreset(values, rawSize);
+  const d =
+    sizePreset === 'custom' ? BEARING_SIZE_PRESETS['608'] : BEARING_SIZE_PRESETS[sizePreset];
+  const rawEase = num(values.easeGap, BEARING_608_DEFAULTS.easeGap);
   const easeGap = r3(Math.max(0.15, Math.min(0.4, rawEase)));
   return {
+    sizePreset,
     mode,
     easeGap,
     engraveGap: bool(values.engraveGap, false),
     shields: bool(values.shields, mode === 'replica'),
     cage: bool(values.cage, false),
-    bore: r3(num(values.bore, d.bore)),
-    outerDia: r3(num(values.outerDia, d.outerDia)),
-    width: r3(num(values.width, d.width)),
-    ballCount: Math.round(num(values.ballCount, d.ballCount)),
-    ballDia: r3(num(values.ballDia, d.ballDia)),
-    pitchDia: r3(num(values.pitchDia, d.pitchDia)),
-    innerShoulderDia: r3(num(values.innerShoulderDia, d.innerShoulderDia)),
-    outerShoulderDia: r3(num(values.outerShoulderDia, d.outerShoulderDia)),
-    edgeChamfer: r3(num(values.edgeChamfer, d.edgeChamfer)),
+    bore: usePresetTable ? d.bore : r3(num(values.bore, d.bore)),
+    outerDia: usePresetTable ? d.outerDia : r3(num(values.outerDia, d.outerDia)),
+    width: usePresetTable ? d.width : r3(num(values.width, d.width)),
+    ballCount: usePresetTable ? d.ballCount : Math.round(num(values.ballCount, d.ballCount)),
+    ballDia: usePresetTable ? d.ballDia : r3(num(values.ballDia, d.ballDia)),
+    pitchDia: usePresetTable ? d.pitchDia : r3(num(values.pitchDia, d.pitchDia)),
+    innerShoulderDia: usePresetTable
+      ? d.innerShoulderDia
+      : r3(num(values.innerShoulderDia, d.innerShoulderDia)),
+    outerShoulderDia: usePresetTable
+      ? d.outerShoulderDia
+      : r3(num(values.outerShoulderDia, d.outerShoulderDia)),
+    edgeChamfer: usePresetTable ? d.edgeChamfer : r3(num(values.edgeChamfer, d.edgeChamfer)),
   };
+}
+
+function validateOptionalAccessories(
+  dims: BearingDims,
+  radialShoulderGap: number,
+  chordSpacing: number,
+  rBallEff: number,
+  errors: string[],
+): void {
+  const shieldGap = dims.mode === 'print-in-place' ? dims.easeGap : 0.15;
+  const shieldThick = dims.mode === 'print-in-place' ? 0.5 : 0.4;
+  if (dims.shields && radialShoulderGap - 2 * shieldGap < 0.4) {
+    errors.push(
+      'ZZ shields do not fit between the shoulders at this ease gap; disable shields or reduce ease gap.',
+    );
+  }
+  if (!dims.cage) return;
+  const cageGap = Math.max(0.15, shieldGap);
+  const cageBaseBotZ = dims.shields ? shieldThick + cageGap : 0;
+  const maxCageAxial = dims.width / 2 - rBallEff - cageGap;
+  const postClearance = chordSpacing - 2 * rBallEff - 2 * cageGap;
+  if (
+    radialShoulderGap - 2 * cageGap < 0.4 ||
+    maxCageAxial < cageBaseBotZ + 0.35 ||
+    postClearance < 0.4
+  ) {
+    errors.push(
+      'Ball retainer cage does not fit this bearing size at this ease gap; disable cage or reduce ease gap.',
+    );
+  }
 }
 
 /** Validates bearing rings, raceways, ball trapping, chamfer bounds, and circumferential ball spacing. */
@@ -130,10 +206,8 @@ export function validateBearingDims(dims: BearingDims): readonly string[] {
     errors.push('Balls overlap circumferentially; reduce ball count or ball diameter.');
   }
   const rGroove = BEARING_608_DEFAULTS.grooveConformity * dims.ballDia;
-  const rCenIn = rPitch - rBallNom + rGroove;
-  const rCenOut = rPitch + rBallNom - rGroove;
-  const drIn = rCenIn - dims.innerShoulderDia / 2;
-  const drOut = dims.outerShoulderDia / 2 - rCenOut;
+  const drIn = rPitch - rBallNom + rGroove - dims.innerShoulderDia / 2;
+  const drOut = dims.outerShoulderDia / 2 - (rPitch + rBallNom - rGroove);
   if (drIn <= 0 || drIn >= rGroove - 0.05 || drOut <= 0 || drOut >= rGroove - 0.05) {
     errors.push('Shoulder diameters do not form valid retaining raceway grooves.');
   } else {
@@ -142,6 +216,7 @@ export function validateBearingDims(dims: BearingDims): readonly string[] {
       errors.push('Edge chamfer intersects the raceway groove.');
     }
   }
+  validateOptionalAccessories(dims, radialShoulderGap, chordSpacing, rBallEff, errors);
   return errors;
 }
 
@@ -167,7 +242,10 @@ export function computeBearingGeometry(dims: BearingDims): BearingGeometry {
 
   const shieldGap = dims.mode === 'print-in-place' ? dims.easeGap : 0.15;
   const shieldThick = dims.mode === 'print-in-place' ? 0.5 : 0.4;
-  const shieldChamfer = r3(Math.min(dims.edgeChamfer, shieldThick * 0.45));
+  const shieldRadialWidth = rOuterSh - rInnerSh - 2 * shieldGap;
+  const shieldChamfer = r3(
+    Math.min(dims.edgeChamfer, shieldThick * 0.45, Math.max(0.05, shieldRadialWidth * 0.35)),
+  );
 
   const cageGap = Math.max(0.15, dims.mode === 'print-in-place' ? dims.easeGap : 0.15);
   const rCageIn = r3(rInnerSh + cageGap);
