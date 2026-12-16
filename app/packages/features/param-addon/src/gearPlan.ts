@@ -2,6 +2,7 @@ import type { DisplayUnit, ParametricContourBuildSpec } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
 import {
   buildDFlatBoreContour,
+  buildGearSectionContour,
   buildKeywayBoreContour,
   buildSpurGearContour,
   computeGearGeometry,
@@ -10,12 +11,89 @@ import {
   type GearGeometry,
 } from './gearInvolute';
 import { formatParamLength } from './paramUnits';
-import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
+import { RuggedPlanBuilder, type LoftProfileSpec, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
 
+/** Computes planar rotation angle (rad) at axial height `zMm` for spur, helical, or herringbone teeth. */
+export function computeGearTwistRad(geo: GearGeometry, zMm: number): number {
+  const { gearType, helixHand, faceWidth } = geo.dims;
+  if (gearType === 'spur') return 0;
+  const handSign = helixHand === 'left' ? -1 : 1;
+  const tanB = Math.tan(geo.helixAngleRad);
+  const effZ = gearType === 'herringbone' ? (zMm <= faceWidth * 0.5 ? zMm : faceWidth - zMm) : zMm;
+  return (handSign * effZ * tanB) / geo.rp;
+}
+
+function buildTwistedStations(
+  geo: GearGeometry,
+): readonly { readonly z: number; readonly inset: number; readonly label: string }[] {
+  const { gearType, faceWidth, toothChamfer } = geo.dims;
+  const hasChamfer = toothChamfer > 0.01;
+  const c = hasChamfer ? r3(toothChamfer) : 0;
+  const zLow = c;
+  const zHigh = hasChamfer ? r3(faceWidth - c) : faceWidth;
+  const peakDeg = Math.abs((geo.totalTwistRad * 180) / Math.PI);
+  const stations: { readonly z: number; readonly inset: number; readonly label: string }[] = [];
+  if (hasChamfer) stations.push({ z: 0, inset: c, label: 'Gear Bottom Bevel' });
+
+  if (gearType === 'herringbone') {
+    const halfW = r3(faceWidth * 0.5);
+    const nHalf = Math.max(2, Math.min(4, Math.ceil(peakDeg / 5)));
+    for (let i = 0; i <= nHalf; i += 1) {
+      const z = r3(zLow + ((halfW - zLow) * i) / nHalf);
+      stations.push({
+        z,
+        inset: 0,
+        label: i === nHalf ? 'Gear Mid Chevron' : `Gear Lower ${String(i)}`,
+      });
+    }
+    for (let i = 1; i <= nHalf; i += 1) {
+      const z = r3(halfW + ((zHigh - halfW) * i) / nHalf);
+      stations.push({ z, inset: 0, label: `Gear Upper ${String(i)}` });
+    }
+  } else {
+    const nSteps = Math.max(2, Math.min(6, Math.ceil(peakDeg / 5)));
+    for (let i = 0; i <= nSteps; i += 1) {
+      const z = r3(zLow + ((zHigh - zLow) * i) / nSteps);
+      stations.push({ z, inset: 0, label: `Gear Helical ${String(i)}` });
+    }
+  }
+  if (hasChamfer) stations.push({ z: r3(faceWidth), inset: c, label: 'Gear Top Bevel' });
+  return stations;
+}
+
+function emitTwistedGearBody(b: RuggedPlanBuilder, geo: GearGeometry): void {
+  const stations = buildTwistedStations(geo);
+  const profiles: LoftProfileSpec[] = stations.map((st, idx) => ({
+    name: st.label,
+    base: 'XY',
+    planeId: idx === 0 && st.z === 0 ? undefined : b.plane('XY', st.z, `${st.label} Plane`),
+    contours: [
+      buildGearSectionContour(geo, {
+        insetMm: st.inset,
+        rotationRad: computeGearTwistRad(geo, st.z),
+      }),
+    ],
+  }));
+  const first = profiles[0];
+  const last = profiles[profiles.length - 1];
+  if (!first || !last || profiles.length < 2) return;
+  b.loftStep({
+    body: 'gear',
+    name: geo.dims.gearType === 'herringbone' ? 'Herringbone Gear Teeth' : 'Helical Gear Teeth',
+    op: 'new',
+    ruled: true,
+    profileA: first,
+    midProfiles: profiles.slice(1, -1),
+    profileB: last,
+  });
+}
+
 function emitGearTeethAndHub(b: RuggedPlanBuilder, geo: GearGeometry): void {
-  const { faceWidth, toothChamfer } = geo.dims;
-  if (toothChamfer > 0.01) {
+  const { gearType, faceWidth, toothChamfer } = geo.dims;
+  if (gearType !== 'spur') {
+    emitTwistedGearBody(b, geo);
+  } else if (toothChamfer > 0.01) {
     const c = r3(toothChamfer);
     const botBevel = buildSpurGearContour(geo, { insetMm: c });
     const fullContour = buildSpurGearContour(geo);
@@ -152,12 +230,17 @@ export function buildGearPlan(
     .filter((item): item is string => item !== null)
     .join(' · ');
 
+  const typeLine =
+    dims.gearType === 'spur'
+      ? `Spur · m ${String(r3(geo.moduleMm))} · ${String(dims.teeth)}T · PA ${String(dims.pressureAngleDeg)}° · Face ${formatParamLength(dims.faceWidth, u, 1)}`
+      : `${dims.gearType === 'herringbone' ? 'Herringbone' : 'Helical'} ${String(dims.helixAngleDeg)}° ${dims.helixHand === 'left' ? 'LH' : 'RH'} · mn ${String(r3(geo.normalModuleMm))} (mt ${String(r3(geo.transverseModuleMm))}) · ${String(dims.teeth)}T · Face ${formatParamLength(dims.faceWidth, u, 1)}`;
+
   return {
     valid: true,
     errors: [],
     warnings,
     summaryLines: [
-      `m ${String(r3(geo.moduleMm))} · ${String(dims.teeth)}T · PA ${String(dims.pressureAngleDeg)}° · Face ${formatParamLength(dims.faceWidth, u, 1)}`,
+      typeLine,
       `Pitch Ø ${formatParamLength(geo.pitchDia, u, 2)} · Outside Ø ${formatParamLength(geo.outsideDia, u, 2)} · Root Ø ${formatParamLength(geo.rootDia, u, 2)} · Base Ø ${formatParamLength(geo.baseDia, u, 2)}`,
       `Ease backlash ${formatParamLength(dims.easeBacklash, u, 2)} · Bore: ${boreDesc}${extras ? ` · ${extras}` : ''} · 1 watertight solid · Lay flat`,
     ],

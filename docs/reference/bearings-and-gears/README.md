@@ -60,10 +60,17 @@ Ships behind the same default-OFF `paramBearingsGears: false` flag (`?flag-param
 - **Ease / backlash & elephant-foot chamfer:** Tight `0.05` to Loose `0.30 mm` (default `0.15 mm`) subtracted from pitch circular tooth thickness (`easeBacklash / 2` per flank), plus `0.3 mm` `45°` top/bottom perimeter bevel via 4-section ruled `loftStep` (`12` star-shaped contour vertices per tooth).
 - **Bores, hub & web relief:** Supports `Round`, `NEMA 17 D-flat` (`5 mm` shaft, `0.5 mm` flat), `Keyway`, and `Hex` across-flats bores, optional cylindrical hub boss, and radial lightening holes.
 - **Real-OCCT benchmarks (`gearOcct.test.ts`):**
-  - Default `20T m1.5` NEMA 17 D-flat (`33.0 mm` OD, `8 mm` face, `0.3 mm` tooth chamfer): `1588.8 ms` cold-first rebuild (`2,196` tris, `5,317.4 mm^3`, `109,884 B` STL, `0` open boundary edges, clean STL/3MF export).
-  - `24T` pitch-driven (`36 mm` PD, `14.5°` PA): `1370.7 ms` (`2,580` tris, `0` open edges).
-  - `12T m2` shifted pinion (`x = +0.35`, `6 mm` hex bore, unchamfered): `446.0 ms` (`600` tris, `0` open edges).
-  - `28T m1.5` keyway bore + hub + 4 lightening holes: `3382.3 ms` (`4,708` tris, `0` open edges).
+  - Default `20T m1.5` NEMA 17 D-flat (`33.0 mm` OD, `8 mm` face, `0.3 mm` tooth chamfer): `1547.0..1588.8 ms` cold-first rebuild (`2,196` tris, `5,317.4 mm^3`, `109,884 B` STL, `0` open boundary edges, clean STL/3MF export).
+  - `24T` pitch-driven (`36 mm` PD, `14.5°` PA): `1142.6..1370.7 ms` (`2,580` tris, `0` open edges).
+  - `12T m2` shifted pinion (`x = +0.35`, `6 mm` hex bore, unchamfered): `409.4..446.0 ms` (`600` tris, `0` open edges).
+  - `28T m1.5` keyway bore + hub + 4 lightening holes: `2997.7..3382.3 ms` (`4,708` tris, `0` open edges).
+  - `20T` Helical (`mn = 1.5`, `beta = 20°`, `mt = 1.596 mm`, `OD = 34.925 mm`, `10 mm` face, RH & LH): `1668.1..1670.5 ms` (`38,484..38,616` tris, `0` open boundary edges).
+  - `20T` Herringbone (`mn = 1.5`, `beta = 25°`, `mt = 1.655 mm`, `OD = 36.102 mm`, `12 mm` face): `1937.4 ms` (`47,396` tris, `9,831.2 mm^3`, `2,369,884 B` STL, `0` open boundary edges, clean STL/3MF export).
+
+### Helical & Herringbone Gears (`gearType: 'helical' | 'herringbone'`)
+
+- **ISO 53 transverse transformation:** Normal module `mn` drives transverse module `mt = mn / cos(beta)` (or `mt = pitchDia / z`, `mn = mt * cos(beta)` in Pitch Diameter mode), transverse pressure angle `alpha_t = atan(tan(alpha_n) / cos(beta))`, and undercut minimum teeth `ceil(2 * cos^3(beta) / sin^2(alpha_n))`.
+- **Architecture decision (stacked rotated `loftStep` vs single-tooth `MakePipeShell` helix sweep):** Uses ONE continuous ruled `loftStep` across stacked `Z`-rotated `2D` involute contours (`computeGearTwistRad`, `2..6` twist steps on helical; `2..4` symmetric chevron steps per half meeting at `z = faceWidth / 2` on herringbone) rather than sweeping each tooth separately with `MakePipeShell` + boolean union (`20` fuses). This eliminates herringbone midplane seam booleans, keeps exact `12`-vertex-per-tooth index alignment, runs in `< 2 s` in OCCT, and renders directly in the existing `parametricGhostMesh` loft pipeline.
 
 ### Gear Sources
 
@@ -74,7 +81,7 @@ Ships behind the same default-OFF `paramBearingsGears: false` flag (`?flag-param
 
 ### Gear Open Questions (Guesses Tracked in `design/DESIGN.md` §15)
 
-4. **Default module, teeth & face width:** Guess `m = 1.5 mm`, `20` teeth (`33.0 mm` OD), `20°` pressure angle, `8 mm` face width.
+4. **Default module, teeth & face width:** Guess `m = 1.5 mm`, `20` teeth (`33.0 mm` OD), `20°` pressure angle, `8 mm` face width (`10 mm` helical preset, `12 mm` herringbone preset).
 5. **Default bore:** Guess `5 mm NEMA 17 D-flat` (`0.5 mm` flat) instead of keyway or round.
-6. **Ease backlash split:** Subtracting full `easeBacklash` (`0.15 mm` default) per gear rather than halving assumes user-chosen single-gear clearance.
-7. **Out of scope in Phase 1:** Internal (ring) gears and planetary gearsets stay unqueued for later.
+6. **Ease backlash split:** Subtracting full `easeBacklash` (`0.15 mm` default) per gear (`easeBacklash / cos(beta)` transversely) assumes user-chosen single-gear clearance.
+7. **Helix angle & section step density:** Default `20°` (`5..45°` range, right-hand default) and rotated ruled-loft sampling (`~5°` twist per section) are guesses tuned for watertight FDM printability; internal/planetary gears stay deferred.

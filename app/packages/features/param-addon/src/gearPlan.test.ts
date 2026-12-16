@@ -6,6 +6,7 @@ import {
   buildParametricPlan,
   buildSpurGearContour,
   computeGearGeometry,
+  computeGearTwistRad,
   readGearDims,
   resolveDefinitionValues,
 } from './index';
@@ -105,5 +106,101 @@ describe('Parametric Involute Spur Gear geometry & plan', () => {
     // Gated behind default-OFF paramBearingsGears
     expect(isFeatureEnabled('paramBearingsGears')).toBe(false);
     expect(filterVisibleLibraryDefinitions([GEAR_DEFINITION])).toHaveLength(0);
+  });
+
+  it('computes ISO 53 helical & herringbone geometry, opposing hand twist, and symmetric chevron midplane', () => {
+    const helicalGeoRh = computeGearGeometry(
+      readGearDims({
+        gearType: 'helical',
+        helixAngle: 20,
+        helixHand: 'right',
+        module: 1.5,
+        teeth: 20,
+        faceWidth: 10,
+      }),
+    );
+    const helicalGeoLh = computeGearGeometry(
+      readGearDims({
+        gearType: 'helical',
+        helixAngle: 20,
+        helixHand: 'left',
+        module: 1.5,
+        teeth: 20,
+        faceWidth: 10,
+      }),
+    );
+    const expectedMt = 1.5 / Math.cos((20 * Math.PI) / 180);
+    expect(helicalGeoRh.normalModuleMm).toBeCloseTo(1.5, 6);
+    expect(helicalGeoRh.transverseModuleMm).toBeCloseTo(expectedMt, 6);
+    expect(helicalGeoRh.outsideDia).toBeCloseTo(20 * expectedMt + 3.0, 5);
+    expect(helicalGeoRh.transverseAlphaRad).toBeGreaterThan((20 * Math.PI) / 180);
+    expect(helicalGeoRh.undercutMinTeeth).toBeLessThan(17);
+    expect(computeGearTwistRad(helicalGeoRh, 0)).toBe(0);
+    expect(computeGearTwistRad(helicalGeoRh, 10)).toBeGreaterThan(0);
+    expect(computeGearTwistRad(helicalGeoLh, 10)).toBeCloseTo(
+      -computeGearTwistRad(helicalGeoRh, 10),
+      6,
+    );
+
+    const herringboneGeo = computeGearGeometry(
+      readGearDims({
+        gearType: 'herringbone',
+        helixAngle: 25,
+        helixHand: 'right',
+        module: 1.5,
+        teeth: 20,
+        faceWidth: 12,
+      }),
+    );
+    expect(computeGearTwistRad(herringboneGeo, 0)).toBe(0);
+    expect(computeGearTwistRad(herringboneGeo, 6)).toBeGreaterThan(0);
+    expect(computeGearTwistRad(herringboneGeo, 12)).toBeCloseTo(0, 6);
+
+    const spurGhost = buildParametricGhostPreview(
+      buildParametricPlan(GEAR_DEFINITION, {}, { componentId: 'c_main' }).input,
+    );
+    const rhPlan = buildParametricPlan(
+      GEAR_DEFINITION,
+      { gearType: 'helical', helixAngle: 20, helixHand: 'right', faceWidth: 10 },
+      { componentId: 'c_main' },
+    );
+    const lhPlan = buildParametricPlan(
+      GEAR_DEFINITION,
+      { gearType: 'helical', helixAngle: 20, helixHand: 'left', faceWidth: 10 },
+      { componentId: 'c_main' },
+    );
+    const hbPlan = buildParametricPlan(
+      GEAR_DEFINITION,
+      { gearType: 'herringbone', helixAngle: 25, helixHand: 'right', faceWidth: 12 },
+      { componentId: 'c_main' },
+    );
+    expect(rhPlan.valid).toBe(true);
+    expect(hbPlan.valid).toBe(true);
+    const hbSketches = hbPlan.input?.sketches ?? [];
+    expect(hbSketches.some((s) => s.name.includes('Gear Mid Chevron'))).toBe(true);
+    const rhGhost = buildParametricGhostPreview(rhPlan.input);
+    const lhGhost = buildParametricGhostPreview(lhPlan.input);
+    const hbGhost = buildParametricGhostPreview(hbPlan.input);
+    expect(
+      new Set([
+        spurGhost.fingerprint,
+        rhGhost.fingerprint,
+        lhGhost.fingerprint,
+        hbGhost.fingerprint,
+      ]).size,
+    ).toBe(4);
+
+    const badHelix = buildParametricPlan(
+      GEAR_DEFINITION,
+      { gearType: 'helical', helixAngle: 60 },
+      { componentId: 'c_main' },
+    );
+    expect(badHelix.valid).toBe(false);
+    const thinHerringbone = buildParametricPlan(
+      GEAR_DEFINITION,
+      { gearType: 'herringbone', faceWidth: 1.6, toothChamfer: 0.3 },
+      { componentId: 'c_main' },
+    );
+    expect(thinHerringbone.valid).toBe(false);
   });
 });

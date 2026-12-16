@@ -294,6 +294,8 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
   'gear.hubDia': { hubEnabled: true, hubDia: 14, hubLength: 6 },
   'gear.hubLength': { hubEnabled: true, hubDia: 14, hubLength: 6 },
   'gear.lighteningHoles': { teeth: 32, boreDia: 6, lighteningHoles: 4 },
+  'gear.helixAngle': { gearType: 'helical', helixAngle: 20 },
+  'gear.helixHand': { gearType: 'helical', helixAngle: 20 },
 };
 
 /** Fields verified to be BOM / Cut-List / UI metadata only (or equivalent variant when independent). */

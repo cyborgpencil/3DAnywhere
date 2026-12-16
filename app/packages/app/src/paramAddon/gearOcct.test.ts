@@ -108,6 +108,41 @@ describe('Parametric Spur Gear real-OCCT watertight solids & exports', () => {
           expectedOd: 45.0,
           expectedZ: 14.0,
         },
+        {
+          label: 'helical-20t-20deg-rh',
+          ov: {
+            gearType: 'helical',
+            helixAngle: 20,
+            helixHand: 'right',
+            faceWidth: 10,
+          },
+          expectedOd: (20 * 1.5) / Math.cos((20 * Math.PI) / 180) + 3.0,
+          expectedZ: 10.0,
+        },
+        {
+          label: 'helical-20t-20deg-lh-round',
+          ov: {
+            gearType: 'helical',
+            helixAngle: 20,
+            helixHand: 'left',
+            faceWidth: 10,
+            boreType: 'round',
+            boreDia: 8,
+          },
+          expectedOd: (20 * 1.5) / Math.cos((20 * Math.PI) / 180) + 3.0,
+          expectedZ: 10.0,
+        },
+        {
+          label: 'herringbone-20t-25deg',
+          ov: {
+            gearType: 'herringbone',
+            helixAngle: 25,
+            helixHand: 'right',
+            faceWidth: 12,
+          },
+          expectedOd: (20 * 1.5) / Math.cos((25 * Math.PI) / 180) + 3.0,
+          expectedZ: 12.0,
+        },
       ] as const;
 
       for (const tc of cases) {
@@ -152,11 +187,11 @@ describe('Parametric Spur Gear real-OCCT watertight solids & exports', () => {
         expect(countOpenBoundaryEdges(mesh.positionsMm, mesh.indices), tc.label).toBe(0);
         const laidInput = meshFromTessellation(mesh.positionsMm, mesh.indices);
 
-        if (tc.label === 'default-20t-m15-dflat') {
+        if (tc.label === 'default-20t-m15-dflat' || tc.label === 'herringbone-20t-25deg') {
           const laid = layFlatForPrint([{ mesh: laidInput }]);
-          const stlBytes = writeBinaryStl(laid.meshes, 'spur-gear-20t-m15');
+          const stlBytes = writeBinaryStl(laid.meshes, tc.label);
           const parsedStl = parseStl(stlBytes);
-          const parsed3mf = parseThreeMf(writeThreeMf(laid.meshes, 'spur-gear-20t-m15'));
+          const parsed3mf = parseThreeMf(writeThreeMf(laid.meshes, tc.label));
           expect(parsedStl.triangleCount).toBe(laidInput.triangleCount);
           expect(parsed3mf.triangleCount).toBe(laidInput.triangleCount);
           console.info(

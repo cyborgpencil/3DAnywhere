@@ -1,11 +1,16 @@
 import type { ParametricContourBuildSpec, ParametricContourSegment } from '@3da/core';
 import { r3 } from './ruggedBoxDims';
 
+export type GearType = 'spur' | 'helical' | 'herringbone';
+export type GearHelixHand = 'right' | 'left';
 export type GearSizeMode = 'module' | 'pitch-diameter';
 export type GearPressureAngle = '20' | '14.5';
 export type GearBoreType = 'round' | 'd-flat' | 'keyway' | 'hex';
 
 export type GearDims = {
+  readonly gearType: GearType;
+  readonly helixAngleDeg: number;
+  readonly helixHand: GearHelixHand;
   readonly sizeMode: GearSizeMode;
   readonly module: number;
   readonly pitchDia: number;
@@ -29,6 +34,11 @@ export type GearDims = {
 export type GearGeometry = {
   readonly dims: GearDims;
   readonly moduleMm: number;
+  readonly normalModuleMm: number;
+  readonly transverseModuleMm: number;
+  readonly transverseAlphaRad: number;
+  readonly helixAngleRad: number;
+  readonly totalTwistRad: number;
   readonly pitchDia: number;
   readonly outsideDia: number;
   readonly rootDia: number;
@@ -47,6 +57,9 @@ export type GearGeometry = {
 };
 
 export const GEAR_DEFAULTS: GearDims = {
+  gearType: 'spur',
+  helixAngleDeg: 20,
+  helixHand: 'right',
   sizeMode: 'module',
   module: 1.5,
   pitchDia: 30,
@@ -77,12 +90,18 @@ function numVal(
 }
 
 export function readGearDims(v: Readonly<Record<string, number | string | boolean>>): GearDims {
+  const rawType = v.gearType;
+  const gearType: GearType = rawType === 'helical' || rawType === 'herringbone' ? rawType : 'spur';
+  const helixHand: GearHelixHand = v.helixHand === 'left' ? 'left' : 'right';
   const sizeMode: GearSizeMode = v.sizeMode === 'pitch-diameter' ? 'pitch-diameter' : 'module';
   const pressureAngleDeg: 20 | 14.5 = v.pressureAngle === '14.5' ? 14.5 : 20;
   const rawBore = v.boreType;
   const boreType: GearBoreType =
     rawBore === 'round' || rawBore === 'keyway' || rawBore === 'hex' ? rawBore : 'd-flat';
   return {
+    gearType,
+    helixAngleDeg: numVal(v, 'helixAngle', GEAR_DEFAULTS.helixAngleDeg),
+    helixHand,
     sizeMode,
     module: numVal(v, 'module', GEAR_DEFAULTS.module),
     pitchDia: numVal(v, 'pitchDia', GEAR_DEFAULTS.pitchDia),
@@ -110,27 +129,39 @@ export function involuteAlpha(phiRad: number): number {
 
 export function computeGearGeometry(dims: GearDims): GearGeometry {
   const z = Math.max(3, dims.teeth);
-  const m = dims.sizeMode === 'pitch-diameter' ? dims.pitchDia / z : dims.module;
-  const d = m * z;
+  const isHelical = dims.gearType !== 'spur';
+  const helixAngleRad = isHelical ? (dims.helixAngleDeg * Math.PI) / 180 : 0;
+  const cosB = Math.cos(helixAngleRad);
+  const tanB = Math.tan(helixAngleRad);
+  const mt = dims.sizeMode === 'pitch-diameter' ? dims.pitchDia / z : dims.module / cosB;
+  const mn = dims.sizeMode === 'pitch-diameter' ? mt * cosB : dims.module;
+  const d = mt * z;
   const rp = d / 2;
-  const alphaRad = (dims.pressureAngleDeg * Math.PI) / 180;
+  const alphaNormalRad = (dims.pressureAngleDeg * Math.PI) / 180;
+  const alphaRad = isHelical ? Math.atan(Math.tan(alphaNormalRad) / cosB) : alphaNormalRad;
   const rb = rp * Math.cos(alphaRad);
-  const ha = m * (1 + dims.profileShift);
-  const hf = m * (1.25 - dims.profileShift);
+  const ha = mn * (1 + dims.profileShift);
+  const hf = mn * (1.25 - dims.profileShift);
   const ra = rp + ha;
   const rf = rp - hf;
-  const sPitch = m * (Math.PI / 2 + 2 * dims.profileShift * Math.tan(alphaRad)) - dims.easeBacklash;
-  const sinA = Math.sin(alphaRad);
-  const undercutMinTeeth = Math.ceil(2 / (sinA * sinA));
-  const minShiftForNoUndercut = Math.max(0, 1 - (z * sinA * sinA) / 2);
+  const sPitch =
+    mt * (Math.PI / 2 + 2 * dims.profileShift * Math.tan(alphaNormalRad)) -
+    dims.easeBacklash / cosB;
+  const sinN = Math.sin(alphaNormalRad);
+  const cosB3 = cosB * cosB * cosB;
+  const undercutMinTeeth = Math.ceil((2 * cosB3) / (sinN * sinN));
+  const minShiftForNoUndercut = Math.max(0, 1 - (z * sinN * sinN) / (2 * cosB3));
   const hasUndercutRisk = z < undercutMinTeeth && dims.profileShift < minShiftForNoUndercut - 1e-3;
+  const handSign = dims.helixHand === 'left' ? -1 : 1;
+  const axialHalf = dims.gearType === 'herringbone' ? dims.faceWidth * 0.5 : dims.faceWidth;
+  const totalTwistRad = isHelical ? (handSign * axialHalf * tanB) / rp : 0;
   const rInnerWeb = Math.max(
     dims.hubEnabled
       ? dims.hubDia / 2
       : dims.boreDia / 2 + (dims.boreType === 'keyway' ? dims.keywayDepth : 0),
     dims.boreDia / 2,
   );
-  const rOuterWeb = rf - Math.max(1.2, 0.8 * m);
+  const rOuterWeb = rf - Math.max(1.2, 0.8 * mt);
   const holeRingRadius = (rInnerWeb + rOuterWeb) / 2;
   const radialBand = rOuterWeb - rInnerWeb;
   const nHoles = Math.max(1, dims.lighteningHoles);
@@ -138,7 +169,12 @@ export function computeGearGeometry(dims: GearDims): GearGeometry {
   const holeDia = Math.min(radialBand * 0.62, chordSpace * 0.6);
   return {
     dims,
-    moduleMm: m,
+    moduleMm: mn,
+    normalModuleMm: mn,
+    transverseModuleMm: mt,
+    transverseAlphaRad: alphaRad,
+    helixAngleRad,
+    totalTwistRad,
     pitchDia: d,
     outsideDia: 2 * ra,
     rootDia: 2 * rf,
@@ -157,26 +193,8 @@ export function computeGearGeometry(dims: GearDims): GearGeometry {
   };
 }
 
-export function validateGearDims(geo: GearGeometry): {
-  readonly errors: readonly string[];
-  readonly warnings: readonly string[];
-} {
-  const errors: string[] = [];
-  const warnings: string[] = [];
+function validateBoreAndHub(geo: GearGeometry, errors: string[]): void {
   const d = geo.dims;
-  if (d.teeth < 6 || d.teeth > 100) errors.push('Tooth count must be between 6 and 100.');
-  if (geo.moduleMm < 0.4 || geo.moduleMm > 12) errors.push('Effective module must be 0.4..12 mm.');
-  if (d.faceWidth < 1.5 || d.faceWidth > 100) errors.push('Face width must be 1.5..100 mm.');
-  if (d.easeBacklash < 0 || d.easeBacklash > 0.6 * geo.moduleMm) {
-    errors.push('Ease backlash must leave positive tooth thickness.');
-  }
-  if (geo.pitchToothThickness <= Math.max(0.25, geo.moduleMm * 0.35)) {
-    errors.push('Tooth thickness at pitch circle is too thin for reliable extrusion.');
-  }
-  if (geo.rf <= 1) errors.push('Root circle is too small for this tooth count and profile shift.');
-  if (d.toothChamfer < 0 || d.toothChamfer >= Math.min(d.faceWidth * 0.4, geo.moduleMm * 0.7)) {
-    errors.push('Tooth edge chamfer must stay under 40% of face width and 0.7 x module.');
-  }
   const effectiveBoreMaxR =
     d.boreType === 'keyway'
       ? d.boreDia / 2 + d.keywayDepth
@@ -207,6 +225,35 @@ export function validateGearDims(geo: GearGeometry): {
     }
     if (d.hubLength < 0.5) errors.push('Hub length must be at least 0.5 mm.');
   }
+}
+
+export function validateGearDims(geo: GearGeometry): {
+  readonly errors: readonly string[];
+  readonly warnings: readonly string[];
+} {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const d = geo.dims;
+  if (d.teeth < 6 || d.teeth > 100) errors.push('Tooth count must be between 6 and 100.');
+  if (geo.moduleMm < 0.4 || geo.moduleMm > 12) errors.push('Effective module must be 0.4..12 mm.');
+  if (d.faceWidth < 1.5 || d.faceWidth > 100) errors.push('Face width must be 1.5..100 mm.');
+  if (d.gearType !== 'spur' && (d.helixAngleDeg < 5 || d.helixAngleDeg > 45)) {
+    errors.push('Helix angle must be between 5 and 45 degrees.');
+  }
+  if (d.gearType === 'herringbone' && d.faceWidth * 0.5 <= d.toothChamfer + 0.5) {
+    errors.push('Herringbone face width must leave positive helical halves beyond tooth chamfers.');
+  }
+  if (d.easeBacklash < 0 || d.easeBacklash > 0.6 * geo.moduleMm) {
+    errors.push('Ease backlash must leave positive tooth thickness.');
+  }
+  if (geo.pitchToothThickness <= Math.max(0.25, geo.transverseModuleMm * 0.35)) {
+    errors.push('Tooth thickness at pitch circle is too thin for reliable extrusion.');
+  }
+  if (geo.rf <= 1) errors.push('Root circle is too small for this tooth count and profile shift.');
+  if (d.toothChamfer < 0 || d.toothChamfer >= Math.min(d.faceWidth * 0.4, geo.moduleMm * 0.7)) {
+    errors.push('Tooth edge chamfer must stay under 40% of face width and 0.7 x module.');
+  }
+  validateBoreAndHub(geo, errors);
   if (d.lighteningHoles > 0 && geo.holeDia < 2) {
     errors.push('Not enough radial web space for lightening holes; disable or enlarge gear.');
   }
@@ -230,7 +277,7 @@ export function buildSpurGearContour(
   const c = opts?.insetMm ?? 0;
   const rot = opts?.rotationRad ?? 0;
   const z = geo.dims.teeth;
-  const m = geo.moduleMm;
+  const m = geo.transverseModuleMm;
   const raEff = geo.ra - c;
   const rfEff = geo.rf - c;
   const pitchHalfPitch = Math.PI / z;
@@ -295,6 +342,9 @@ export function buildSpurGearContour(
   ];
   return { start, segments };
 }
+
+/** Alias for planar section contour generation on spur, helical, and herringbone gear lofts. */
+export const buildGearSectionContour = buildSpurGearContour;
 
 /** Builds a NEMA-style D-flat circular bore contour (+X flat chord) in CCW order. */
 export function buildDFlatBoreContour(

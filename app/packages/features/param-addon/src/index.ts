@@ -140,6 +140,7 @@ export { buildBearingPlan } from './bearingPlan';
 export {
   GEAR_DEFAULTS,
   buildDFlatBoreContour,
+  buildGearSectionContour,
   buildKeywayBoreContour,
   buildSpurGearContour,
   computeGearGeometry,
@@ -149,10 +150,12 @@ export {
   type GearBoreType,
   type GearDims,
   type GearGeometry,
+  type GearHelixHand,
   type GearPressureAngle,
   type GearSizeMode,
+  type GearType,
 } from './gearInvolute';
-export { buildGearPlan } from './gearPlan';
+export { buildGearPlan, computeGearTwistRad } from './gearPlan';
 export {
   registerGripTile,
   getGripTileSpec,

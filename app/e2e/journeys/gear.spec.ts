@@ -94,6 +94,13 @@ test.describe('Parametric Spur Gear (ISO 53 involute) journey', () => {
     await page.getByTestId('param-addon-field-teeth').fill('12');
     await expect(page.getByTestId('param-addon-summary')).toContainText('Undercut warning');
 
+    await page.getByTestId('param-addon-field-gearType').selectOption('helical');
+    await expect(page.getByTestId('param-addon-field-helixAngle')).toBeVisible();
+    await expect(page.getByTestId('param-addon-field-helixHand')).toBeVisible();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Helical');
+    const fpHelical = await panel.getAttribute('data-ghost-fingerprint');
+    expect(fpHelical).not.toBe(fpDefault);
+
     await page.getByTestId('param-addon-preset-spur-20t-nema17').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('Outside Ø 33 mm');
     await expect(page.getByTestId('param-addon-summary')).toContainText('5 mm D-flat');
@@ -109,7 +116,7 @@ test.describe('Parametric Spur Gear (ISO 53 involute) journey', () => {
     expect(errors).toEqual([]);
   });
 
-  test('inner-screen: generates 33 mm 20T spur gear crease-safe within left pane', async ({
+  test('inner-screen: generates 36.1 mm 20T Herringbone chevron gear crease-safe within left pane', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen touch journey.');
@@ -132,7 +139,8 @@ test.describe('Parametric Spur Gear (ISO 53 involute) journey', () => {
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-def-gear').click();
     await page.getByTestId('param-addon-configure').click();
-    await expect(page.getByTestId('param-addon-summary')).toContainText('Outside Ø 33 mm');
+    await page.getByTestId('param-addon-preset-herringbone-20t-25deg').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Herringbone 25°');
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();
@@ -141,7 +149,7 @@ test.describe('Parametric Spur Gear (ISO 53 involute) journey', () => {
     if (box) expect(box.x + box.width).toBeLessThanOrEqual(376);
 
     await page.getByTestId('param-addon-generate').click();
-    await expectOneGearSolidWithOd(harness, 33.0);
+    await expectOneGearSolidWithOd(harness, 36.1);
     await saveShot(page, 'app-02-inner.png');
 
     expect(errors).toEqual([]);
