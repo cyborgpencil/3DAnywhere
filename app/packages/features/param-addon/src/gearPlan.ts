@@ -8,6 +8,7 @@ import { emitGearSolidAt } from './gearSolidEmitter';
 import { formatParamLength } from './paramUnits';
 import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
+import { buildWormGearPlan } from './wormGearPlan';
 
 export { computeGearTwistRad } from './gearSolidEmitter';
 
@@ -16,6 +17,9 @@ export function buildGearPlan(
   meta: PlanMeta,
   displayUnit: DisplayUnit = 'mm',
 ): ParametricPlanResult {
+  if (rawValues.gearType === 'worm') {
+    return buildWormGearPlan(rawValues, meta, displayUnit);
+  }
   const dims = readGearDims(rawValues);
   if (dims.gearType === 'rack') {
     return buildGearRackPlan(dims, meta, displayUnit);

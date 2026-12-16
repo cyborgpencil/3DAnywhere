@@ -157,6 +157,24 @@ export {
 } from './gearInvolute';
 export { buildGearPlan, computeGearTwistRad } from './gearPlan';
 export {
+  WORM_GEAR_DEFAULTS,
+  computeWormGearGeometry,
+  readWormGearDims,
+  validateWormGearDims,
+  type WormBoreType,
+  type WormBuildLayout,
+  type WormDriveMode,
+  type WormFrictionMat,
+  type WormGearDims,
+  type WormGearGeometry,
+  type WormHand,
+  type WormPressureAngle,
+  type WormQMode,
+  type WormType,
+  type WormUnitMode,
+} from './wormGearMath';
+export { buildWormGearPlan } from './wormGearPlan';
+export {
   registerGripTile,
   getGripTileSpec,
   listGripTileSpecs,

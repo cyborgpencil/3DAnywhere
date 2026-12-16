@@ -36,11 +36,30 @@ export function computeMeshBounds(pos: Float32Array): MeshBounds {
   return { minX, maxX, minY, maxY, minZ, maxZ };
 }
 
+function centerInside(inner: MeshBounds, outer: MeshBounds): boolean {
+  const cx = (inner.minX + inner.maxX) * 0.5;
+  const cy = (inner.minY + inner.maxY) * 0.5;
+  const cz = (inner.minZ + inner.maxZ) * 0.5;
+  return (
+    cx >= outer.minX - INTERLOCK_OVERLAP_MM &&
+    cx <= outer.maxX + INTERLOCK_OVERLAP_MM &&
+    cy >= outer.minY - INTERLOCK_OVERLAP_MM &&
+    cy <= outer.maxY + INTERLOCK_OVERLAP_MM &&
+    cz >= outer.minZ - INTERLOCK_OVERLAP_MM &&
+    cz <= outer.maxZ + INTERLOCK_OVERLAP_MM
+  );
+}
+
 function boxesInterlock(a: MeshBounds, b: MeshBounds): boolean {
   const ox = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
   const oy = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
   const oz = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
-  return ox > INTERLOCK_OVERLAP_MM && oy > INTERLOCK_OVERLAP_MM && oz > INTERLOCK_OVERLAP_MM;
+  return (
+    ox > INTERLOCK_OVERLAP_MM &&
+    oy > INTERLOCK_OVERLAP_MM &&
+    oz > INTERLOCK_OVERLAP_MM &&
+    (centerInside(a, b) || centerInside(b, a))
+  );
 }
 
 /** Groups indices of multi-body print-in-place assemblies whose 3D bounds interlock. */

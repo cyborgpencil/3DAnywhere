@@ -40,6 +40,7 @@ import {
   buildHarnessOverlayAnchors,
   summarizeLaunch,
   summarizeModelRebuild,
+  type TestUniversalSnapTargetSnapshot,
 } from './testHarnessOverlays';
 import { useLegacyOrImperativeCamera } from './camera/useCameraSelectors';
 import {
@@ -47,31 +48,7 @@ import {
   useImperativeHarnessSync,
 } from './camera/useImperativeHarnessSync';
 
-export type TestUniversalSnapTargetSnapshot = {
-  readonly id: string;
-  readonly kind: string;
-  readonly label: string;
-  readonly featureId: string | null;
-  readonly faceId?: number | undefined;
-  readonly quadrant?: string | undefined;
-  readonly normal?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
-  readonly worldMm: { readonly x: number; readonly y: number; readonly z: number };
-  readonly circleAxisU?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
-  readonly circleAxisV?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
-  readonly circleCenterMm?:
-    { readonly x: number; readonly y: number; readonly z: number } | undefined;
-  readonly crossSection?:
-    | {
-        readonly shape: 'circle' | 'rect';
-        readonly centerMm: { readonly x: number; readonly y: number; readonly z: number };
-        readonly axisU: { readonly x: number; readonly y: number; readonly z: number };
-        readonly axisV: { readonly x: number; readonly y: number; readonly z: number };
-        readonly halfU: number;
-        readonly halfV: number;
-      }
-    | undefined;
-  readonly screen: { readonly x: number; readonly y: number; readonly visible: boolean };
-};
+export type { TestUniversalSnapTargetSnapshot };
 
 export type LiveTestHookHandle = {
   readonly enabled: true;
@@ -434,6 +411,10 @@ function useTestHarnessBridgeState(runtime: AppRuntime) {
     runtime.model.rebuild.subscribe,
     runtime.model.rebuild.getLastResult,
   );
+  const modelMeshes = useSyncExternalStore(
+    runtime.model.rebuild.subscribe,
+    runtime.model.rebuild.getMeshes,
+  );
   const kernelSupervisor = useSyncExternalStore(
     runtime.model.kernelHandle.subscribe,
     runtime.model.kernelHandle.getSupervisorSnapshot,
@@ -453,6 +434,7 @@ function useTestHarnessBridgeState(runtime: AppRuntime) {
     idleDrag: summarizeIdleDrag(idleNode),
     sketchSelection: { entityIds: sketchSelection.entityIds },
     model: summarizeModelRebuild(lastRebuild),
+    modelMeshCount: modelMeshes.length,
     history: runtime.store.getHistorySnapshot(),
     flagsFrozen: Object.isFrozen(getFeatureFlagSnapshot()),
     storageActionCount: asyncState.storageActionCount,

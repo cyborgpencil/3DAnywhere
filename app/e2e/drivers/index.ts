@@ -121,6 +121,7 @@ export type HarnessSnapshot = {
       readonly faceCount: number;
     }[];
   } | null;
+  readonly modelMeshCount?: number | undefined;
   readonly storageActionCount: number;
   readonly sketchSelection?: { readonly entityIds: readonly string[] };
   readonly history?: HistorySnapshot;

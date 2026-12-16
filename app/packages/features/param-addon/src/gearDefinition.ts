@@ -1,13 +1,15 @@
 import type { ParametricObjectDefinition } from '@3da/core';
 import { GEAR_DEFAULTS } from './gearInvolute';
 import { GEAR_PAIR_FIELDS, GEAR_RACK_FIELDS, GEAR_RACK_PAIR_PRESETS } from './gearPairFields';
+import { WORM_GEAR_FIELDS } from './wormGearFields';
+import { WORM_GEAR_DEFAULTS } from './wormGearMath';
 
 export const GEAR_DEFINITION: ParametricObjectDefinition = {
   id: 'gear',
   name: 'Parametric Gear',
   category: 'Bearings & Gears',
   description:
-    'ISO 53 involute gear (Spur, Helical, Herringbone, Linear Rack & Mating-Pair Helper) with Module or Pitch Diameter drive, pressure angle (20° / 14.5°), profile shift undercut check, Ease backlash slider, 0.3 mm edge chamfers, D-flat/keyway/hex/round bore, hub & lightening holes.',
+    'ISO 53 involute gear (Spur, Helical, Herringbone, Linear Rack, Mating-Pair Helper & Cylindrical Worm & Wheel) with Module/Pitch Dia/DP sizing, pressure angle (14.5° / 20° / 25°), profile shift undercut check, Ease backlash, self-locking check, bores, hubs, lightening holes & print-in-place layout.',
   bodyCountEstimate: 1,
   builtin: true,
   generator: 'gear',
@@ -23,9 +25,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
         { value: 'helical', label: 'Helical' },
         { value: 'herringbone', label: 'Herringbone (chevron)' },
         { value: 'rack', label: 'Rack (linear)' },
+        { value: 'worm', label: 'Worm & Wheel (Cylindrical)' },
       ],
       helpText:
-        'Straight spur teeth, single-hand helical twist, opposite-hand herringbone chevron, or linear toothed rack.',
+        'Straight spur teeth, single-hand helical twist, opposite-hand herringbone chevron, linear toothed rack, or cylindrical worm & wheel pair.',
     },
     {
       key: 'helixAngle',
@@ -75,7 +78,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 0.5,
       max: 10,
       step: 0.25,
-      showWhen: { key: 'sizeMode', in: ['module'] },
+      showWhen: [
+        { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
+        { key: 'sizeMode', in: ['module'] },
+      ],
       helpText: 'ISO metric tooth module m (pitch diameter = m x teeth). Default 1.5 mm.',
     },
     {
@@ -102,6 +108,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 6,
       max: 100,
       step: 1,
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText:
         'Number of teeth (warns of undercut below 17 teeth at 20 deg unless profile-shifted).',
     },
@@ -115,6 +122,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
         { value: '20', label: '20° (ISO standard)' },
         { value: '14.5', label: '14.5° (legacy)' },
       ],
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText:
         'Base circle = pitch diameter x cos(pressure angle). 20 deg is standard metric ISO 53.',
     },
@@ -127,6 +135,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 2,
       max: 80,
       step: 0.5,
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText: 'Axial thickness of the gear teeth (8 mm default).',
     },
     {
@@ -154,6 +163,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       max: 0.3,
       step: 0.01,
       slider: true,
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText:
         'Tight (0.05 mm) to Loose (0.30 mm) tooth backlash (default 0.15 mm) subtracted evenly across both flanks.',
     },
@@ -166,6 +176,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 0,
       max: 1.5,
       step: 0.05,
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText:
         '45 deg top/bottom tooth bevel (0.3 mm default) to prevent elephant-foot mesh binding.',
     },
@@ -181,6 +192,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
         { value: 'keyway', label: 'Keyway' },
         { value: 'hex', label: 'Hex' },
       ],
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText: 'Shaft bore profile: Round, NEMA 17 D-flat, DIN-style Keyway, or Hex across flats.',
     },
     {
@@ -192,6 +204,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 2,
       max: 80,
       step: 0.5,
+      showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText: 'Nominal shaft diameter or hex width across flats (5 mm default for NEMA 17).',
     },
     {
@@ -203,7 +216,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 0.1,
       max: 4,
       step: 0.1,
-      showWhen: { key: 'boreType', in: ['d-flat'] },
+      showWhen: [
+        { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
+        { key: 'boreType', in: ['d-flat'] },
+      ],
       helpText: 'Flat depth cut from bore radius (0.5 mm on standard 5 mm NEMA 17 D-shaft).',
     },
     {
@@ -215,7 +231,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 1,
       max: 20,
       step: 0.5,
-      showWhen: { key: 'boreType', in: ['keyway'] },
+      showWhen: [
+        { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
+        { key: 'boreType', in: ['keyway'] },
+      ],
       helpText: 'Rectangular keyway slot width.',
     },
     {
@@ -227,7 +246,10 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       min: 0.4,
       max: 10,
       step: 0.2,
-      showWhen: { key: 'boreType', in: ['keyway'] },
+      showWhen: [
+        { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
+        { key: 'boreType', in: ['keyway'] },
+      ],
       helpText: 'Keyway slot depth measured radially from the bore wall.',
     },
     {
@@ -281,6 +303,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       showWhen: { key: 'gearType', in: ['spur', 'helical', 'herringbone'] },
       helpText: 'Number of evenly spaced weight-relief holes punched in the gear web.',
     },
+    ...WORM_GEAR_FIELDS,
   ],
   presets: [
     {
@@ -387,5 +410,13 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       },
     },
     ...GEAR_RACK_PAIR_PRESETS,
+    {
+      id: 'worm-30-1-m15',
+      label: 'Worm 30:1 m1.5',
+      values: {
+        gearType: 'worm',
+        ...WORM_GEAR_DEFAULTS,
+      },
+    },
   ],
 };

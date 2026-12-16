@@ -8,7 +8,7 @@ export function isHelicalGearType(gearType: GearType): boolean {
 }
 export type GearHelixHand = 'right' | 'left';
 export type GearSizeMode = 'module' | 'pitch-diameter';
-export type GearPressureAngle = '20' | '14.5';
+export type GearPressureAngle = '20' | '14.5' | '25';
 export type GearBoreType = 'round' | 'd-flat' | 'keyway' | 'hex';
 
 export type GearDims = {
@@ -19,7 +19,7 @@ export type GearDims = {
   readonly module: number;
   readonly pitchDia: number;
   readonly teeth: number;
-  readonly pressureAngleDeg: 20 | 14.5;
+  readonly pressureAngleDeg: 20 | 14.5 | 25;
   readonly faceWidth: number;
   readonly profileShift: number;
   readonly easeBacklash: number;
@@ -99,7 +99,8 @@ export function readGearDims(v: Readonly<Record<string, number | string | boolea
     rawType === 'helical' || rawType === 'herringbone' || rawType === 'rack' ? rawType : 'spur';
   const helixHand: GearHelixHand = v.helixHand === 'left' ? 'left' : 'right';
   const sizeMode: GearSizeMode = v.sizeMode === 'pitch-diameter' ? 'pitch-diameter' : 'module';
-  const pressureAngleDeg: 20 | 14.5 = v.pressureAngle === '14.5' ? 14.5 : 20;
+  const pressureAngleDeg: 20 | 14.5 | 25 =
+    v.pressureAngle === '14.5' ? 14.5 : v.pressureAngle === '25' ? 25 : 20;
   const rawBore = v.boreType;
   const boreType: GearBoreType =
     rawBore === 'round' || rawBore === 'keyway' || rawBore === 'hex' ? rawBore : 'd-flat';

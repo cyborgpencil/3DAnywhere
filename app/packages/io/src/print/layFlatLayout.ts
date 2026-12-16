@@ -31,6 +31,8 @@ export type OrientationId = '-z' | '+z' | '-x' | '+x' | '-y' | '+y';
 const ALL_ORIENTATIONS: readonly OrientationId[] = ['-z', '+z', '-x', '+x', '-y', '+y'];
 const LATCH_ORIENTATIONS: readonly OrientationId[] = ['-x', '+x'];
 const LATCH_NAME_RE = /latch\s*arm/i;
+const WORM_ORIENTATIONS: readonly OrientationId[] = ['-x', '+x'];
+const WORM_NAME_RE = /\bworm\b(?!.*\bwheel\b)/i;
 
 const BED_EPS_MM = 0.45;
 const NEAR_BED_EPS_MM = 1.25;
@@ -186,7 +188,12 @@ function pickBestOrientation(
   readonly positions: Float32Array;
   readonly bounds: MeshBounds;
 } {
-  const candidates = name && LATCH_NAME_RE.test(name) ? LATCH_ORIENTATIONS : ALL_ORIENTATIONS;
+  const candidates =
+    name && LATCH_NAME_RE.test(name)
+      ? LATCH_ORIENTATIONS
+      : name && WORM_NAME_RE.test(name)
+        ? WORM_ORIENTATIONS
+        : ALL_ORIENTATIONS;
   let bestOrient: OrientationId = candidates[0] ?? '-z';
   let bestPos = rotatePositions(mesh.positionsMm, bestOrient);
   let bestScore = -Infinity;

@@ -91,3 +91,29 @@ Ships behind the same default-OFF `paramBearingsGears: false` flag (`?flag-param
 6. **Ease backlash split:** Subtracting full `easeBacklash` (`0.15 mm` default) per gear (`easeBacklash / cos(beta)` transversely) assumes user-chosen single-gear clearance.
 7. **Helix angle & section step density:** Default `20°` (`5..45°` range, right-hand default) and rotated ruled-loft sampling (`~5°` twist per section) are guesses tuned for watertight FDM printability; internal/planetary gears stay deferred.
 8. **Linear rack & mating-pair mounting plate guesses:** Rack defaults (`60 mm` length, `10 mm` height with `>= 1.5 mm` backing below `2.25*m`, `2` M3 end mounting holes) and optional mating-pair shaft plate (`4 mm` thick seated `max(0.3, easeBacklash)` below the gear bottom faces so bores align cleanly with zero boolean union) are guesses to tune with print tests.
+
+## Parametric Cylindrical Worm & Wheel (`gearType: 'worm'`)
+
+Ships behind the same default-OFF `paramBearingsGears: false` flag (`?flag-paramBearingsGears=1`) inside the Parametric Gear tool (`wormGearMath.ts`, `wormGearFields.ts`, `wormGearPlan.ts`).
+
+### Worm & Wheel Formulas & Practice
+
+- **Ratio & pitch diameters:** Ratio `i = z2 / z1` (`z1` worm starts `1..6`, `z2` wheel teeth `12..120`, or target ratio drive solving `z2 = round(ratio * z1)`). Worm pitch diameter `d1 = q * m` (`q` standard presets `8`, `10`, `12.5`, `16`, or solved from pitch diameter `d1`, lead angle `gamma`, or center-distance override `q = 2a / m - z2`); wheel pitch diameter `d2 = m * z2`; nominal center distance `a = m * (q + z2) / 2` (`30.00 mm` for default `m = 1.5, q = 10, z1 = 1, z2 = 30`). Supports Metric module (`mm`) and inch Diametral Pitch (`m = 25.4 / DP`), pressure angles `14.5°`, `20°`, and `25°`, and `Right` or `Left` helix hand (worm and wheel share the same hand).
+- **Lead angle & self-locking advisory:** Lead `L = pi * m * z1`, lead angle `gamma = atan(z1 / q)` (`5.71°` default). Self-locking comparison `gamma <= atan(mu / cos(alpha_n))` for `PLA dry` (`mu = 0.25`), `PETG dry` (`mu = 0.20`), and `Greased` (`mu = 0.05`) always surfaces an explicit warning that worm gears are **not a dependable brake** under vibration or wear.
+- **Zero-overlap meshing & Lay flat:** `Ease / backlash` (`0.05..0.40 mm`, default `0.20 mm`) trims wheel and worm tooth flanks (`0.5 * ease` each) and adds `+ease` to shaft center distance (`30.20 mm` default). Cylindrical worm (`+X`) uses an axial involute-rack section swept by `solidHelix` on a `23°`-offset core seam (`0` seam collisions across `1..6` starts) meshing orthogonally with a plain helical wheel (`+Z` ruled `loftStep`). Optional `Print-in-place frame` holds both shaft journals at `a + ease` with `>= ease` radial/axial clearance (`< 1e-3 mm^3` overlap). `Lay flat` (`layFlatGrouping.ts` center-containment + `layFlatLayout.ts` worm axis candidates) keeps separate wheels face down (`10.0 mm` Z) and worms axis-vertical (`24.0 mm` Z).
+- **Real-OCCT benchmarks (`wormGearOcct.test.ts`):**
+  - Default `30:1 m1.5` (`z1 = 1, z2 = 30, q = 10`, `0.20 mm` ease, `5 mm` D-flat bores): `7115.2 ms` (`2` solids, `9,894` tris, `494,784 B` STL, `0` open edges, `< 1e-3 mm^3` overlap, `Lay flat` wheel `10.0 mm` / worm `24.0 mm`).
+  - Left-hand `2`-start (`24T`, keyway `6 mm` / hex `8 mm`, hubs): `11083.8 ms` (`2` solids, `9,438` tris, `0` open edges, `< 1e-3 mm^3` overlap).
+  - Print-in-place frame (`30:1 m1.5`): `6329.4 ms` (`3` solids: wheel, worm, frame; `10,606` tris, `0` open edges, `< 1e-3 mm^3` pairwise overlap across all 3 bodies).
+
+### Worm Gear Sources
+
+- RoyMech Worm Gears design tables: https://www.roymech.co.uk/Useful_Tables/Drive/Worm_Gears.html
+- KHK Worm Gear formulas & self-locking guidance: https://khkgears.net/new/worm_gear.html
+- Orinovate Worm Gear Design: https://design.orinovate.com/en/library/learn/worm-gear-design
+
+### Worm Gear Open Questions (Tracked in `design/DESIGN.md` §15)
+
+9. **Worm gear default set:** Guess `m = 1.5 mm`, `1` start, `30` teeth, `q = 10`, `20°` PA, right hand, `0.20 mm` ease, `24 mm` worm length, `10 mm` wheel face width, `5 mm` NEMA 17 D-flat bores.
+10. **Friction assumptions for self-locking check:** Guess `PLA 0.25`, `PETG 0.20`, `Greased 0.05`.
+11. **Wheel tooth form:** Phase 1 uses a plain helical involute wheel matching the worm lead angle; true throated single-enveloping and double-enveloping (globoid) worm wheels are queued follow-ups.
