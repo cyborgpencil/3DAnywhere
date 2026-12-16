@@ -251,4 +251,77 @@ describe('Parametric L-Bracket Separate Leg A & Leg B UI', () => {
     });
     expect(walkByTestId(nextRoot, 'param-addon-field-legAHoleThreadStandard')).not.toBeNull();
   });
+
+  it('allows backspacing/clearing any parametric number field while typing and validates/clamps on blur or Enter', () => {
+    renderLBracketPanel({ displayUnit: 'mm' });
+    const rootEl = container;
+    if (!rootEl) throw new Error('missing container');
+
+    const legAHoles = queryInput(rootEl, 'param-addon-field-legAHoles');
+    const legBHoles = queryInput(rootEl, 'param-addon-field-legBHoles');
+    const legALength = queryInput(rootEl, 'param-addon-field-legA');
+    expect(legAHoles.value).toBe('2');
+
+    // Focus and clear "2" to "" — must stay empty instead of snapping back, keeping last valid ghost (2x)
+    act(() => {
+      legAHoles.focus();
+      setInputValue(legAHoles, '');
+    });
+    expect(legAHoles.value).toBe('');
+    expect(queryByTestId(rootEl, 'lbracket-ghost-badge-a').textContent).toContain('2×');
+
+    // Blurring while still empty restores the last valid value ("2")
+    act(() => {
+      legAHoles.blur();
+    });
+    expect(legAHoles.value).toBe('2');
+
+    // Clear and type "1", then commit with Enter -> updates model/ghost and enables/disables spacing cleanly
+    act(() => {
+      legAHoles.focus();
+      setInputValue(legAHoles, '');
+      setInputValue(legAHoles, '1');
+      legAHoles.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(legAHoles.value).toBe('1');
+    expect(queryByTestId(rootEl, 'lbracket-ghost-badge-a').textContent).toContain('1×');
+
+    // Clear Leg B "2" -> type "0" -> blur -> 0 holes allowed cleanly
+    act(() => {
+      legBHoles.focus();
+      setInputValue(legBHoles, '');
+    });
+    expect(legBHoles.value).toBe('');
+    act(() => {
+      setInputValue(legBHoles, '0');
+      legBHoles.blur();
+    });
+    expect(legBHoles.value).toBe('0');
+    expect(queryByTestId(rootEl, 'lbracket-ghost-badge-b').textContent).toContain('0 holes');
+
+    // Negative hole count clamps to min (0) on Enter
+    act(() => {
+      legAHoles.focus();
+      setInputValue(legAHoles, '-4');
+      legAHoles.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+    });
+    expect(legAHoles.value).toBe('0');
+
+    // Length fields allow clearing while typing and clamp below-min (5 -> 20) on blur
+    act(() => {
+      legALength.focus();
+      setInputValue(legALength, '');
+    });
+    expect(legALength.value).toBe('');
+    expect(queryByTestId(rootEl, 'lbracket-ghost-badge-a').textContent).toContain('101.6 mm');
+    act(() => {
+      setInputValue(legALength, '5');
+      legALength.blur();
+    });
+    expect(legALength.value).toBe('20');
+  });
 });

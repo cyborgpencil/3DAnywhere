@@ -38,6 +38,73 @@ function resolveDisabledReason(
   return undefined;
 }
 
+function clampParamNumber(num: number, field: ParamFieldSpec): number {
+  const normalized = field.kind === 'integer' ? Math.round(num) : num;
+  const lo = field.min !== undefined ? Math.max(field.min, normalized) : normalized;
+  return field.max !== undefined ? Math.min(field.max, lo) : lo;
+}
+
+function useParamNumberDraft(args: {
+  readonly field: ParamFieldSpec;
+  readonly storedVal: number;
+  readonly toStored: (parsed: number) => number;
+  readonly toDisplay: (stored: number) => string;
+  readonly onChangeField: (key: string, value: number | string | boolean) => void;
+}) {
+  const { field, storedVal, toStored, toDisplay, onChangeField } = args;
+  const [editingText, setEditingText] = useState<string | null>(null);
+  const lastEmittedRef = useRef<number>(storedVal);
+
+  useEffect(() => {
+    if (Math.abs(storedVal - lastEmittedRef.current) > 1e-6) {
+      lastEmittedRef.current = storedVal;
+      setEditingText(null);
+    }
+  }, [storedVal]);
+
+  const commitEdit = (): void => {
+    if (editingText === null) return;
+    const raw = editingText.trim();
+    const num = Number(raw);
+    if (raw === '' || !Number.isFinite(num)) {
+      setEditingText(null);
+      return;
+    }
+    const clamped = clampParamNumber(toStored(num), field);
+    lastEmittedRef.current = clamped;
+    if (Math.abs(clamped - storedVal) > 1e-6) onChangeField(field.key, clamped);
+    setEditingText(null);
+  };
+
+  return {
+    editingText,
+    setEditingText,
+    lastEmittedRef,
+    shown: editingText !== null ? editingText : toDisplay(storedVal),
+    onFocus: () => {
+      lastEmittedRef.current = storedVal;
+      setEditingText(toDisplay(storedVal));
+    },
+    onBlur: commitEdit,
+    onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      commitEdit();
+    },
+    onChangeText: (raw: string) => {
+      setEditingText(raw);
+      if (raw.trim() === '') return;
+      const num = Number(raw);
+      if (!Number.isFinite(num)) return;
+      const stored = toStored(num);
+      const rounded = field.kind === 'integer' ? Math.round(stored) : stored;
+      if (field.kind === 'integer' && Math.abs(stored - rounded) > 1e-6) return;
+      lastEmittedRef.current = rounded;
+      onChangeField(field.key, rounded);
+    },
+  };
+}
+
 function ParamAddonLengthInput(props: {
   readonly inputId: string;
   readonly field: ParamFieldSpec;
@@ -47,17 +114,16 @@ function ParamAddonLengthInput(props: {
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
   const { inputId, field, valMm, displayUnit, disabled, onChangeField } = props;
-  const [editingText, setEditingText] = useState<string | null>(null);
   const prevUnitRef = useRef<DisplayUnit>(displayUnit);
-  const lastEmittedMmRef = useRef<number>(valMm);
+  const draft = useParamNumberDraft({
+    field,
+    storedVal: valMm,
+    toStored: (n) => paramDisplayToMm(n, displayUnit),
+    toDisplay: (mm) => String(mmToParamDisplay(mm, displayUnit)),
+    onChangeField,
+  });
 
-  useEffect(() => {
-    if (Math.abs(valMm - lastEmittedMmRef.current) > 1e-6) {
-      lastEmittedMmRef.current = valMm;
-      setEditingText(null);
-    }
-  }, [valMm]);
-
+  const { editingText, setEditingText } = draft;
   useEffect(() => {
     const prevUnit = prevUnitRef.current;
     if (prevUnit === displayUnit) return;
@@ -69,14 +135,13 @@ function ParamAddonLengthInput(props: {
         setEditingText(String(mmToParamDisplay(mm, displayUnit)));
       }
     }
-  }, [displayUnit, editingText]);
+  }, [displayUnit, editingText, setEditingText]);
 
   const minVal = field.min !== undefined ? mmToParamDisplay(field.min, displayUnit) : undefined;
   const maxVal = field.max !== undefined ? mmToParamDisplay(field.max, displayUnit) : undefined;
   const baseStep = field.step ?? 0.2;
   const stepVal =
     displayUnit === 'in' ? Math.max(0.005, Math.round((baseStep / 25.4) * 1000) / 1000) : baseStep;
-  const shown = editingText !== null ? editingText : String(mmToParamDisplay(valMm, displayUnit));
 
   return (
     <input
@@ -87,23 +152,12 @@ function ParamAddonLengthInput(props: {
       max={maxVal}
       data-testid={`param-addon-field-${field.key}`}
       disabled={disabled}
-      value={shown}
-      onFocus={() => {
-        lastEmittedMmRef.current = valMm;
-        setEditingText(String(mmToParamDisplay(valMm, displayUnit)));
-      }}
-      onBlur={() => {
-        setEditingText(null);
-      }}
+      value={draft.shown}
+      onFocus={draft.onFocus}
+      onBlur={draft.onBlur}
+      onKeyDown={draft.onKeyDown}
       onChange={(e) => {
-        const raw = e.target.value;
-        setEditingText(raw);
-        const num = Number(raw);
-        if (raw.trim() !== '' && Number.isFinite(num)) {
-          const nextMm = paramDisplayToMm(num, displayUnit);
-          lastEmittedMmRef.current = nextMm;
-          onChangeField(field.key, nextMm);
-        }
+        draft.onChangeText(e.target.value);
       }}
     />
   );
@@ -122,28 +176,31 @@ function ParamAddonSliderNumberInput({
   readonly disabled: boolean;
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
+  const numericVal = typeof val === 'number' && Number.isFinite(val) ? val : (field.min ?? 0);
+  const draft = useParamNumberDraft({
+    field,
+    storedVal: numericVal,
+    toStored: (n) => n,
+    toDisplay: () => String(val),
+    onChangeField,
+  });
   const step = field.step ?? (field.kind === 'integer' ? 1 : 0.2);
-  const shared = {
-    step,
-    min: field.min,
-    max: field.max,
-    disabled,
-    onChange: (e: { target: { value: string } }) => {
-      const raw = e.target.value;
-      if (raw.trim() === '') return;
-      const num = Number(raw);
-      if (Number.isFinite(num)) {
-        onChangeField(field.key, field.kind === 'integer' ? Math.round(num) : num);
-      }
-    },
-  };
   const numEl = (
     <input
       id={inputId}
       type="number"
+      step={step}
+      min={field.min}
+      max={field.max}
+      disabled={disabled}
       data-testid={`param-addon-field-${field.key}`}
-      value={String(val)}
-      {...shared}
+      value={draft.shown}
+      onFocus={draft.onFocus}
+      onBlur={draft.onBlur}
+      onKeyDown={draft.onKeyDown}
+      onChange={(e) => {
+        draft.onChangeText(e.target.value);
+      }}
     />
   );
   if (field.slider && field.min !== undefined && field.max !== undefined) {
@@ -153,8 +210,19 @@ function ParamAddonSliderNumberInput({
           type="range"
           aria-label={field.label}
           data-testid={`param-addon-slider-${field.key}`}
-          value={typeof val === 'number' && Number.isFinite(val) ? val : field.min}
-          {...shared}
+          step={step}
+          min={field.min}
+          max={field.max}
+          disabled={disabled}
+          value={numericVal}
+          onChange={(e) => {
+            const num = Number(e.target.value);
+            if (!Number.isFinite(num)) return;
+            const next = clampParamNumber(num, field);
+            draft.lastEmittedRef.current = next;
+            draft.setEditingText(null);
+            onChangeField(field.key, next);
+          }}
         />
         {numEl}
       </div>

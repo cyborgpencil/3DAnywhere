@@ -89,6 +89,26 @@ test.describe('Parametric L-Bracket Separate Leg A and Leg B settings', () => {
       'Leg B · 101.6 mm · 2× Ø9.53 mm',
     );
 
+    // Backspace/clear numeric inputs must allow empty in-progress editing and allow 0 & 1 holes
+    const legAHolesField = page.getByTestId('param-addon-field-legAHoles');
+    await legAHolesField.click();
+    await legAHolesField.press('Backspace');
+    await expect(legAHolesField).toHaveValue('');
+    await expect(page.getByTestId('lbracket-ghost-badge-a')).toContainText('2×');
+    await legAHolesField.fill('1');
+    await legAHolesField.press('Enter');
+    await expect(legAHolesField).toHaveValue('1');
+    await expect(page.getByTestId('lbracket-ghost-badge-a')).toContainText('1× Ø9.53 mm');
+
+    const legBHolesField = page.getByTestId('param-addon-field-legBHoles');
+    await legBHolesField.click();
+    await legBHolesField.press('Backspace');
+    await expect(legBHolesField).toHaveValue('');
+    await legBHolesField.fill('0');
+    await legBHolesField.blur();
+    await expect(legBHolesField).toHaveValue('0');
+    await expect(page.getByTestId('lbracket-ghost-badge-b')).toContainText('0 holes');
+
     // Edit Leg A and Leg B independently
     await setNumberField(page, 'legA', '120');
     await setNumberField(page, 'legAHoles', '3');
@@ -273,6 +293,15 @@ test.describe('Parametric L-Bracket Separate Leg A and Leg B settings', () => {
     await expect(page.getByTestId('lbracket-ghost-badge-b')).toContainText(
       "Leg B · 120 mm · 3×2 Ø6.4 mm C'sink",
     );
+
+    const innerLegAHoles = page.getByTestId('param-addon-field-legAHoles');
+    await innerLegAHoles.scrollIntoViewIfNeeded();
+    await innerLegAHoles.click();
+    await innerLegAHoles.press('Backspace');
+    await expect(innerLegAHoles).toHaveValue('');
+    await innerLegAHoles.fill('2');
+    await innerLegAHoles.press('Enter');
+    await expect(page.getByTestId('lbracket-ghost-badge-a')).toContainText('2×2');
     await saveShot(page, 'app-04-inner-screen.png');
 
     await page.getByTestId('param-addon-generate').click();
