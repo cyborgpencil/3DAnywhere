@@ -412,6 +412,17 @@ describe('OCCT helical rod & flanged lead-screw nut integration', () => {
       expect(handle).toBeDefined();
       if (!handle) throw new Error('Missing M140 handle');
       expect(checkValid(m140Session, handle)).toBe(true);
+      const bb = res.shapes[0]?.boundingBoxMm;
+      expect(bb).toBeDefined();
+      if (bb) {
+        expect(Math.abs(bb.min.x + 69.75)).toBeLessThan(0.2);
+        expect(Math.abs(bb.max.x - 69.75)).toBeLessThan(0.2);
+        expect(Math.abs(bb.min.y + 69.75)).toBeLessThan(0.2);
+        expect(Math.abs(bb.max.y - 69.75)).toBeLessThan(0.2);
+      }
+      expect(measureVolume(requireShape(m140Session, handle, 'm140 rod vol'))).toBeGreaterThan(
+        3_500_000,
+      );
       expect(countOpenEdges(tessellateStoredShape(m140Session, handle, 'standard'))).toBe(0);
       const stl = runExportMesh(m140Session, { handleIds: [handle], format: 'stl' });
       expect(stl.bytes.byteLength).toBeGreaterThan(20_000);

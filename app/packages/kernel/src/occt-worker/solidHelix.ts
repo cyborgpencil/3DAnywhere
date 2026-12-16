@@ -3,10 +3,10 @@ import {
   getOC,
   isShape3D,
   makeCylinder,
-  makeHelix,
   measureVolume,
   type Shape3D,
   type Sketch,
+  type Wire,
 } from 'replicad';
 import type { NodeId, SolidOpCombineMode, SweepFeature, SweepHelixSpec, Vec3Mm } from '@3da/core';
 import { DEFAULT_VOLUME_TOLERANCE_MM3, KernelError } from '../api/types';
@@ -15,6 +15,7 @@ import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { fuseShapesWithSwapFallback } from './solidBoolean';
 import { attachCarriedFacesAndEdges } from './solidFaceAttach';
 import { drawingFromClosedContour, profileLoops, resolvePlane } from './solidGeometry';
+import { buildMultiEdgeHelixWire } from './solidHelixWire';
 import { buildRevolvedRingCut, perpAxis } from './solidHoleThreadUtils';
 import { resolvePartTarget } from './solidPartPatternMirror';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
@@ -41,7 +42,7 @@ function asTuple(v: Vec3Mm): [number, number, number] {
 
 function buildPipeShellSolid(
   profSketch: Sketch,
-  spineWire: ReturnType<typeof makeHelix>,
+  spineWire: Wire,
   axis: Vec3Mm,
   featureId: NodeId,
 ): Shape3D {
@@ -127,11 +128,11 @@ function rotateHelixStarts(
 }
 
 function alignHelixWireToXAxis(
-  spineWire: ReturnType<typeof makeHelix>,
+  spineWire: Wire,
   centerMm: Vec3Mm,
   axis: Vec3Mm,
   targetXRaw: Vec3Mm | undefined,
-): ReturnType<typeof makeHelix> {
+): Wire {
   if (!targetXRaw) return spineWire;
   const dotA = targetXRaw.x * axis.x + targetXRaw.y * axis.y + targetXRaw.z * axis.z;
   const tx = targetXRaw.x - dotA * axis.x;
@@ -213,12 +214,12 @@ export function buildHelixSweepStarts(
   const profSketch = drawingFromClosedContour(profLoop).sketchOnPlane(
     resolvePlane(prof, shiftedProfOrigin),
   ) as Sketch;
-  let spineWire = makeHelix(
+  let spineWire = buildMultiEdgeHelixWire(
     leadMm,
     sweepHeightMm,
     helix.radiusMm,
-    asTuple(helixStartCenter),
-    asTuple(axis),
+    helixStartCenter,
+    axis,
     Boolean(helix.leftHand),
   );
   let baseSolid: Shape3D;
