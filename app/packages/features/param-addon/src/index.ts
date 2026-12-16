@@ -24,6 +24,7 @@ export {
   BEARING_DEFINITION,
   BEARING_SIZE_IDS,
   BEARING_SIZE_PRESETS,
+  GEAR_DEFINITION,
   applyBearingFieldChange,
   applyBearingModeDefaults,
   bearingPresetValues,
@@ -136,6 +137,22 @@ export {
   type BearingMode,
 } from './bearingDims';
 export { buildBearingPlan } from './bearingPlan';
+export {
+  GEAR_DEFAULTS,
+  buildDFlatBoreContour,
+  buildKeywayBoreContour,
+  buildSpurGearContour,
+  computeGearGeometry,
+  involuteAlpha,
+  readGearDims,
+  validateGearDims,
+  type GearBoreType,
+  type GearDims,
+  type GearGeometry,
+  type GearPressureAngle,
+  type GearSizeMode,
+} from './gearInvolute';
+export { buildGearPlan } from './gearPlan';
 export {
   registerGripTile,
   getGripTileSpec,

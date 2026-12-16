@@ -441,3 +441,39 @@ export function appendHelixSweepFeature(
     );
   }
 }
+
+/** Returns the arithmetic centroid if `pts2D` is strictly star-shaped CCW around it, else null. */
+export function findStarCenter2D(pts2D: readonly Vec2Mm[]): Vec2Mm | null {
+  const n = pts2D.length;
+  if (n < 3) return null;
+  let cx = 0;
+  let cy = 0;
+  for (const p of pts2D) {
+    cx += p.x;
+    cy += p.y;
+  }
+  cx /= n;
+  cy /= n;
+  for (let i = 0; i < n; i += 1) {
+    const a = pts2D[i];
+    const b = pts2D[(i + 1) % n];
+    if (!a || !b) return null;
+    if ((a.x - cx) * (b.y - cy) - (a.y - cy) * (b.x - cx) <= 1e-6) return null;
+  }
+  return { x: cx, y: cy };
+}
+
+/** Emits a triangle fan in O(N) around `center3` for a star-shaped ring perimeter. */
+export function emitStarFan3D(
+  acc: GhostMeshAcc,
+  center3: Vec3,
+  ring3: readonly Vec3[],
+  flip: boolean,
+): void {
+  const n = ring3.length;
+  for (let i = 0; i < n; i += 1) {
+    const a = ring3[i];
+    const b = ring3[(i + 1) % n];
+    if (a && b) pushTri(acc, center3, a, b, flip);
+  }
+}

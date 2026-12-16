@@ -285,6 +285,15 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
   'bearing.innerShoulderDia': { sizePreset: 'custom' },
   'bearing.outerShoulderDia': { sizePreset: 'custom' },
   'bearing.edgeChamfer': { sizePreset: 'custom' },
+  'gear.sizeMode': { pitchDia: 36, teeth: 20 },
+  'gear.pitchDia': { sizeMode: 'pitch-diameter', pitchDia: 36, teeth: 24 },
+  'gear.pressureAngle': { teeth: 24 },
+  'gear.profileShift': { profileShift: 0.2 },
+  'gear.keywayWidth': { boreType: 'keyway', boreDia: 8, keywayWidth: 2, keywayDepth: 1 },
+  'gear.keywayDepth': { boreType: 'keyway', boreDia: 8, keywayWidth: 2, keywayDepth: 1 },
+  'gear.hubDia': { hubEnabled: true, hubDia: 14, hubLength: 6 },
+  'gear.hubLength': { hubEnabled: true, hubDia: 14, hubLength: 6 },
+  'gear.lighteningHoles': { teeth: 32, boreDia: 6, lighteningHoles: 4 },
 };
 
 /** Fields verified to be BOM / Cut-List / UI metadata only (or equivalent variant when independent). */

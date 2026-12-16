@@ -152,6 +152,6 @@ export function filterVisibleLibraryDefinitions(
       (hooks || d.generator !== 'hook') &&
       (track || (d.generator !== 't-track' && d.generator !== 't-track-insert')) &&
       (jar || (d.generator !== 'grip-cylinder' && d.generator !== 'rugged-jar')) &&
-      (bearings || d.generator !== 'bearing'),
+      (bearings || (d.generator !== 'bearing' && d.generator !== 'gear')),
   );
 }

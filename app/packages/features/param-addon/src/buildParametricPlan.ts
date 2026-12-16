@@ -29,6 +29,7 @@ import { buildHookPlan } from './hookPlan';
 import { buildGripCylinderPlan } from './gripCylinderPlan';
 import { buildRuggedJarPlan } from './ruggedJarPlan';
 import { buildBearingPlan } from './bearingPlan';
+import { buildGearPlan } from './gearPlan';
 import { evaluateParamExpr } from './paramExpr';
 
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
@@ -247,6 +248,9 @@ export function buildParametricPlan(
   }
   if (definition.generator === 'bearing') {
     return buildBearingPlan(resolved, meta, options.displayUnit);
+  }
+  if (definition.generator === 'gear') {
+    return buildGearPlan(resolved, meta, options.displayUnit);
   }
   if (definition.generator === 'parametric-enclosure') {
     return buildParametricEnclosurePlan(resolved, meta);

@@ -16,6 +16,7 @@ import { HOOK_DEFINITION } from './hookDefinition';
 import { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
 import { RUGGED_JAR_DEFINITION } from './ruggedJarDefinition';
 import { BEARING_DEFINITION } from './bearingDefinition';
+import { GEAR_DEFINITION } from './gearDefinition';
 
 export { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDefinition';
 export { CLAMPS_DEFINITION } from './clampsDefinition';
@@ -49,6 +50,7 @@ export {
   type BearingSizeSpec,
   type StandardBearingSizeId,
 } from './bearingPresets';
+export { GEAR_DEFINITION } from './gearDefinition';
 
 export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
   id: 'case-with-inserts',
@@ -298,6 +300,7 @@ export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition
   GRIP_CYLINDER_DEFINITION,
   RUGGED_JAR_DEFINITION,
   BEARING_DEFINITION,
+  GEAR_DEFINITION,
 ];
 
 /** Legacy definitions omitted from new Library cards but resolved for existing project files. */

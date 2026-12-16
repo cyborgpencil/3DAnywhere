@@ -85,6 +85,7 @@ export type ParametricGeneratorKind =
   | 'grip-cylinder'
   | 'rugged-jar'
   | 'bearing'
+  | 'gear'
   | 'parametric-enclosure'
   | 'declarative';
 

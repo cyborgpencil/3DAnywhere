@@ -18,7 +18,9 @@ import {
 import {
   appendHelixSweepFeature,
   appendSweepFeature,
+  emitStarFan3D,
   finalizeGhostAcc,
+  findStarCenter2D,
   fingerprintGhostAccumulators,
   pushTri,
   resolveCustomPlaneFrame,
@@ -260,23 +262,29 @@ function appendExtrudedLoop(
   if (Math.abs(signedDist) < 1e-4) return;
   const loop = ensureCCW(rawLoop);
   if (loop.length < 3) return;
-  const tris = triangulateCCW(loop);
   const bot = loop.map((p) => to3D(frame, p, 0));
   const top = loop.map((p) => to3D(frame, p, signedDist));
   const neg = signedDist < 0;
-  for (let i = 0; i + 2 < tris.length; i += 3) {
-    const a = tris[i];
-    const b = tris[i + 1];
-    const c = tris[i + 2];
-    if (a === undefined || b === undefined || c === undefined) continue;
-    const ba = bot[a];
-    const bb = bot[b];
-    const bc = bot[c];
-    const ta = top[a];
-    const tb = top[b];
-    const tc = top[c];
-    if (ba && bb && bc) pushTri(acc, ba, bb, bc, !neg);
-    if (ta && tb && tc) pushTri(acc, ta, tb, tc, neg);
+  const starCenter = loop.length > 24 ? findStarCenter2D(loop) : null;
+  if (starCenter) {
+    emitStarFan3D(acc, to3D(frame, starCenter, 0), bot, !neg);
+    emitStarFan3D(acc, to3D(frame, starCenter, signedDist), top, neg);
+  } else {
+    const tris = triangulateCCW(loop);
+    for (let i = 0; i + 2 < tris.length; i += 3) {
+      const a = tris[i];
+      const b = tris[i + 1];
+      const c = tris[i + 2];
+      if (a === undefined || b === undefined || c === undefined) continue;
+      const ba = bot[a];
+      const bb = bot[b];
+      const bc = bot[c];
+      const ta = top[a];
+      const tb = top[b];
+      const tc = top[c];
+      if (ba && bb && bc) pushTri(acc, ba, bb, bc, !neg);
+      if (ta && tb && tc) pushTri(acc, ta, tb, tc, neg);
+    }
   }
   const n = loop.length;
   for (let i = 0; i < n; i += 1) {
@@ -309,38 +317,6 @@ function resampleLoop(raw: readonly Vec2Mm[], count: number): Vec2Mm[] {
   return out;
 }
 
-function tryStarFanCap(
-  acc: GhostMeshAcc,
-  pts2D: readonly Vec2Mm[],
-  frame: Frame3D,
-  flip: boolean,
-): boolean {
-  const n = pts2D.length;
-  if (n < 3) return false;
-  let cx = 0;
-  let cy = 0;
-  for (const p of pts2D) {
-    cx += p.x;
-    cy += p.y;
-  }
-  cx /= n;
-  cy /= n;
-  for (let i = 0; i < n; i += 1) {
-    const a = pts2D[i];
-    const b = pts2D[(i + 1) % n];
-    if (!a || !b) return false;
-    if ((a.x - cx) * (b.y - cy) - (a.y - cy) * (b.x - cx) <= 1e-6) return false;
-  }
-  const center3 = to3D(frame, { x: cx, y: cy }, 0);
-  const ring3 = pts2D.map((pt) => to3D(frame, pt, 0));
-  for (let i = 0; i < n; i += 1) {
-    const a = ring3[i];
-    const b = ring3[(i + 1) % n];
-    if (a && b) pushTri(acc, center3, a, b, flip);
-  }
-  return true;
-}
-
 function appendLoftCap(
   acc: GhostMeshAcc,
   pts2D: Vec2Mm[] | null,
@@ -348,9 +324,13 @@ function appendLoftCap(
   flip: boolean,
 ): void {
   if (!pts2D || !frame) return;
-  if (pts2D.length > 24 && tryStarFanCap(acc, pts2D, frame, flip)) return;
-  const tris = triangulateCCW(pts2D);
   const pts3 = pts2D.map((pt) => to3D(frame, pt, 0));
+  const starCenter = pts2D.length > 24 ? findStarCenter2D(pts2D) : null;
+  if (starCenter) {
+    emitStarFan3D(acc, to3D(frame, starCenter, 0), pts3, flip);
+    return;
+  }
+  const tris = triangulateCCW(pts2D);
   for (let i = 0; i + 2 < tris.length; i += 3) {
     const i0 = tris[i];
     const i1 = tris[i + 1];
@@ -371,7 +351,7 @@ function appendLoftSectionChain(
   const normalizedLoops = sections.map((sec) => ensureCCW(sec.loop));
   const firstLen = normalizedLoops[0]?.length ?? 0;
   const uniformVertexCount =
-    firstLen >= 3 && firstLen <= 256 && normalizedLoops.every((l) => l.length === firstLen);
+    firstLen >= 3 && firstLen <= 2048 && normalizedLoops.every((l) => l.length === firstLen);
   const rings: Vec3[][] = [];
   let first2D: Vec2Mm[] | null = null;
   let firstFrame: Frame3D | null = null;

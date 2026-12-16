@@ -47,3 +47,34 @@ Boundary dimensions (`d x D x B`) follow ISO/DIN single-row deep-groove standard
 1. **Roller option later?** All Phase 1–2 sizes model deep-groove steel-size balls; cylindrical or V-roller style remains an open UI/geometry choice for a follow-up rather than shipping a no-op stub.
 2. **Estimated shoulder/pitch/chamfer presets:** Non-`608` shoulder (`d1`/`D1`), pitch (`dm`), and edge chamfer values (`623`..`6201`) are print-in-place estimates pending per-brand datasheet comparison and physical test prints.
 3. **Default Ease gap & miniature accessory clearance:** `0.25 mm/side` (range `0.15..0.40 mm`), `0.52 x ballDia` conformity, and `0.4 mm` minimum radial shield/cage wall clearance are guesses to confirm with physical test prints.
+
+## Parametric Involute Spur Gears (ISO 53 Metric, `generator: 'gear'`)
+
+Ships behind the same default-OFF `paramBearingsGears: false` flag (`?flag-paramBearingsGears=1`) using the shared involute contour helper (`gearInvolute.ts`).
+
+### ISO 53 Involute Formulas & FDM Practice
+
+- **Sizing modes:** Module + teeth (`m * z`) or pitch diameter + teeth (`m = d / z`).
+- **Basic circles & tooth heights:** Pitch diameter `d = m * z`, addendum `ha = m * (1 + x)`, dedendum `hf = m * (1.25 - x)`, outside diameter `da = m * (z + 2 + 2x)` (`33.000 mm` for default `m = 1.5, z = 20, x = 0`), root diameter `df = m * (z - 2.5 + 2x)`, base diameter `db = d * cos(alpha)` (`20°` ISO standard or `14.5°` legacy).
+- **Undercut warning threshold:** `z_min = ceil(2 / sin^2(alpha))` (`17` teeth at `20°`, `32` at `14.5°`) unless positive profile shift `x >= 1 - z * sin^2(alpha) / 2`.
+- **Ease / backlash & elephant-foot chamfer:** Tight `0.05` to Loose `0.30 mm` (default `0.15 mm`) subtracted from pitch circular tooth thickness (`easeBacklash / 2` per flank), plus `0.3 mm` `45°` top/bottom perimeter bevel via 4-section ruled `loftStep` (`12` star-shaped contour vertices per tooth).
+- **Bores, hub & web relief:** Supports `Round`, `NEMA 17 D-flat` (`5 mm` shaft, `0.5 mm` flat), `Keyway`, and `Hex` across-flats bores, optional cylindrical hub boss, and radial lightening holes.
+- **Real-OCCT benchmarks (`gearOcct.test.ts`):**
+  - Default `20T m1.5` NEMA 17 D-flat (`33.0 mm` OD, `8 mm` face, `0.3 mm` tooth chamfer): `1588.8 ms` cold-first rebuild (`2,196` tris, `5,317.4 mm^3`, `109,884 B` STL, `0` open boundary edges, clean STL/3MF export).
+  - `24T` pitch-driven (`36 mm` PD, `14.5°` PA): `1370.7 ms` (`2,580` tris, `0` open edges).
+  - `12T m2` shifted pinion (`x = +0.35`, `6 mm` hex bore, unchamfered): `446.0 ms` (`600` tris, `0` open edges).
+  - `28T m1.5` keyway bore + hub + 4 lightening holes: `3382.3 ms` (`4,708` tris, `0` open edges).
+
+### Gear Sources
+
+- ISO 53 involute spur & herringbone reference: https://almighty.you/3d-gear-stl-generator
+- Involute spur gear generator: https://depthue.com/studio/gear-generator/
+- Gear generator (STL, SVG, DXF): https://www.3d-editor.com/tools/gear-generator
+- Parametric spur gear STL reference: https://www.parametricstudio.ai/parts/spur-gear
+
+### Gear Open Questions (Guesses Tracked in `design/DESIGN.md` §15)
+
+4. **Default module, teeth & face width:** Guess `m = 1.5 mm`, `20` teeth (`33.0 mm` OD), `20°` pressure angle, `8 mm` face width.
+5. **Default bore:** Guess `5 mm NEMA 17 D-flat` (`0.5 mm` flat) instead of keyway or round.
+6. **Ease backlash split:** Subtracting full `easeBacklash` (`0.15 mm` default) per gear rather than halving assumes user-chosen single-gear clearance.
+7. **Out of scope in Phase 1:** Internal (ring) gears and planetary gearsets stay unqueued for later.
