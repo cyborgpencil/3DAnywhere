@@ -1,5 +1,4 @@
 import { clearImageRegistry } from './images/imageRegistry';
-import { reloadProjectImages } from './images/imageTransfer';
 import { clearScanRegistry, reloadProjectScans } from './scanMode/scanRegistry';
 import { setImportedBodies } from './files/importRegistry';
 import { clearMeshRegistry, reloadProjectMeshes } from './meshMode/meshRegistry';
@@ -238,8 +237,11 @@ function syncOpenedImages(
   storage: ProjectStorage,
   doc: ReturnType<typeof createInitialSketchDocument>,
 ): void {
-  if (getImageNodes(doc).length > 0) void reloadProjectImages(storage, doc);
-  else clearImageRegistry();
+  if (getImageNodes(doc).length > 0) {
+    void import('./images/imageTransfer').then((mod) => mod.reloadProjectImages(storage, doc));
+  } else {
+    clearImageRegistry();
+  }
   if (getScanNodes(doc).length > 0) void reloadProjectScans(storage, doc);
   else clearScanRegistry();
   if (getMeshBodies(doc).length > 0) void reloadProjectMeshes(storage, doc);

@@ -70,6 +70,7 @@ describe('fileTransferLoader', () => {
     expect(typeof mod.exportMeshFile).toBe('function');
     expect(typeof mod.exportStepFile).toBe('function');
     expect(typeof mod.reloadMeshAttachments).toBe('function');
+    expect(typeof mod.inspectImport3dHeader).toBe('function');
   });
 
   it('persists lay-flat 3D print preference defaulting to true and preserve-assembly defaulting to false', async () => {

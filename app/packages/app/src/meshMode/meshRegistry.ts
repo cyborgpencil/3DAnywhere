@@ -1,16 +1,45 @@
-import { getMeshBodies, meshAttachmentPath, type ProjectDocument } from '@3da/core';
+import { getMeshBodies, meshAttachmentPath, type MeshRef, type ProjectDocument } from '@3da/core';
 import type { ProjectStorage } from '@3da/io';
-import {
-  createMeshBinaryStore,
-  decodeMesh,
-  encodeMesh,
-  exportMeshAttachments,
-  type MeshBinaryStore,
-  type PolygonMesh,
-} from '@3da/mesh';
+import type { MeshBinaryStore, PolygonMesh } from '@3da/mesh';
+
+function meshStoreKey(ref: MeshRef): string {
+  return `${ref.id}@${String(ref.version)}`;
+}
+
+function createLocalMeshBinaryStore(): MeshBinaryStore {
+  const snapshots = new Map<string, PolygonMesh>();
+  const highest = new Map<string, number>();
+  return {
+    put(ref, mesh) {
+      snapshots.set(meshStoreKey(ref), mesh);
+      highest.set(ref.id, Math.max(highest.get(ref.id) ?? 0, ref.version));
+    },
+    get: (ref) => snapshots.get(meshStoreKey(ref)),
+    has: (ref) => snapshots.has(meshStoreKey(ref)),
+    nextVersion: (id) => (highest.get(id) ?? 0) + 1,
+    ids: () => [...highest.keys()],
+    collectGarbage(live) {
+      const keep = new Set<string>();
+      for (const ref of live) keep.add(meshStoreKey(ref));
+      let removed = 0;
+      for (const k of [...snapshots.keys()]) {
+        if (!keep.has(k)) {
+          snapshots.delete(k);
+          removed += 1;
+        }
+      }
+      return removed;
+    },
+    clear() {
+      snapshots.clear();
+      highest.clear();
+    },
+    size: () => snapshots.size,
+  };
+}
 
 /** Live mesh payloads of the open project; heavy arrays stay here, outside the document and undo patches. */
-const store: MeshBinaryStore = createMeshBinaryStore();
+const store: MeshBinaryStore = createLocalMeshBinaryStore();
 const listeners = new Set<() => void>();
 let revision = 0;
 
@@ -42,7 +71,13 @@ export function clearMeshRegistry(): void {
 }
 
 /** Encodes the current version of each mesh body as `meshes/<id>.bin` attachments for saving. */
-export function getLiveMeshAttachments(doc: ProjectDocument): Readonly<Record<string, Uint8Array>> {
+export async function exportLiveMeshAttachments(
+  doc: ProjectDocument,
+): Promise<Readonly<Record<string, Uint8Array>>> {
+  if (getMeshBodies(doc).length === 0 || store.size() === 0) {
+    return {};
+  }
+  const { exportMeshAttachments } = await import('@3da/mesh');
   return exportMeshAttachments(doc, store);
 }
 
@@ -55,6 +90,7 @@ export async function persistMeshVersion(
 ): Promise<void> {
   store.put(ref, mesh);
   notify();
+  const { encodeMesh } = await import('@3da/mesh');
   await storage.writeAttachment(projectId, meshAttachmentPath(ref.id), encodeMesh(mesh));
 }
 
@@ -68,6 +104,11 @@ export async function reloadProjectMeshes(
 ): Promise<readonly string[]> {
   const bodies = getMeshBodies(doc);
   store.clear();
+  if (bodies.length === 0) {
+    notify();
+    return [];
+  }
+  const { decodeMesh } = await import('@3da/mesh');
   const failed: string[] = [];
   for (const body of bodies) {
     const ref = body.meshRef;

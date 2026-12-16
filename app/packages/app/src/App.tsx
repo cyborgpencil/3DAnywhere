@@ -11,7 +11,7 @@ import {
 import { isGizmoCameraLocked } from '@3da/core';
 import { attachCanvasInput, type LongPressEvent, type LongPressFeedback } from '@3da/input';
 import { attachSvgCanvasDrop } from './files/svgSession';
-import { attachImageCanvasDrop } from './images/imageTransfer';
+import { attachImageCanvasDrop } from './images/imageDrop';
 import { triggerImageFileDrop } from './images/imageUiBridge';
 import { scheduleProjectImagesPreload } from './images/projectImagesLoader';
 import { SketchScreen, type RecoveryPromptProps } from '@3da/ui';

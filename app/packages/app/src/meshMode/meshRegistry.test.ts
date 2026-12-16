@@ -10,7 +10,7 @@ import type { ProjectStorage } from '@3da/io';
 import { createCubeMesh, encodeMesh } from '@3da/mesh';
 import {
   clearMeshRegistry,
-  getLiveMeshAttachments,
+  exportLiveMeshAttachments,
   getMeshStore,
   persistMeshVersion,
   reloadProjectMeshes,
@@ -62,7 +62,7 @@ describe('mesh registry persistence', () => {
       createCubeMesh(1, 1, 1),
     );
     expect(files.has(meshAttachmentPath('m1'))).toBe(true);
-    expect(Object.keys(getLiveMeshAttachments(doc))).toEqual([meshAttachmentPath('m1')]);
+    expect(Object.keys(await exportLiveMeshAttachments(doc))).toEqual([meshAttachmentPath('m1')]);
   });
 
   it('reloads payloads from storage and reports bodies whose payload is missing', async () => {

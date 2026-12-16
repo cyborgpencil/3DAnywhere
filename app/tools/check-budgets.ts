@@ -4,13 +4,14 @@ import { join } from 'node:path';
 
 /**
  * Initial-load gzipped JS cap from ARCHITECTURE.md §16: the entry chunk and every chunk it imports
- * statically (500 KiB; never raised without the owner). The kernel worker script counts toward the
- * total only: it starts on the first Part-mode entry or kernel use (owner-approved 2026-12-04).
+ * statically (750 KiB = 768,000 B; raised from 512,000 B on 2026-12-16 with owner approval as the
+ * app grows while non-startup modules stay behind dynamic imports). The kernel worker script counts
+ * toward the total only: it starts on the first Part-mode entry or kernel use (owner-approved 2026-12-04).
  */
-export const INITIAL_LOAD_GZIP_BUDGET_BYTES = 500 * 1024;
+export const INITIAL_LOAD_GZIP_BUDGET_BYTES = 750 * 1024;
 
-/** Total precached gzipped JS cap from ARCHITECTURE.md §16 (measured 1,451,329 B × 1.25 rounded up to 50,000 B = 1,850,000 B across lazy Draw Mode, Helical Threads, T-Track, Bearings, and Gear/Worm generators; no WASM, no source maps). */
-export const TOTAL_JS_GZIP_BUDGET_BYTES = 1_850_000;
+/** Total precached gzipped JS cap from ARCHITECTURE.md §16 (3,000,000 B; raised from 1,850,000 B on 2026-12-16 with owner approval while keeping all lazy chunks precached for offline use; no WASM, no source maps). */
+export const TOTAL_JS_GZIP_BUDGET_BYTES = 3_000_000;
 
 /** One WASM file stays under 24 MiB raw (ARCHITECTURE.md §16, hosting rule). */
 export const WASM_RAW_BUDGET_BYTES = 24 * 1024 * 1024;

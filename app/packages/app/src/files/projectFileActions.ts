@@ -1,5 +1,6 @@
 import {
   createDefaultWorkspace,
+  getImageNodes,
   renameProjectCommand,
   type NodeId,
   type ProjectDocument,
@@ -7,7 +8,6 @@ import {
 import type { FileMenuProject } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import { clearImageRegistry, getLiveImageAttachments } from '../images/imageRegistry';
-import { reloadProjectImages } from '../images/imageTransfer';
 import {
   clearScanRegistry,
   getLiveScanAttachments,
@@ -15,7 +15,7 @@ import {
 } from '../scanMode/scanRegistry';
 import {
   clearMeshRegistry,
-  getLiveMeshAttachments,
+  exportLiveMeshAttachments,
   reloadProjectMeshes,
 } from '../meshMode/meshRegistry';
 import { saveOpenProjectThumbnail } from '../projectScreen/projectThumbnails';
@@ -36,6 +36,15 @@ function nextCopyName(name: string, existing: readonly string[]): string {
   return candidate;
 }
 
+async function syncProjectImages(runtime: AppRuntime, doc: ProjectDocument): Promise<void> {
+  if (getImageNodes(doc).length === 0) {
+    clearImageRegistry();
+    return;
+  }
+  const { reloadProjectImages } = await import('../images/imageTransfer');
+  await reloadProjectImages(runtime.storage, doc);
+}
+
 /** Saves the open project's pending snapshot, workspace and thumbnail before another one opens. */
 async function flushBoth(runtime: AppRuntime): Promise<void> {
   await runtime.launch.flushAutosave('manual');
@@ -51,7 +60,7 @@ async function persistLiveAttachments(
   const attachments = getImportedBodies();
   const imageAttachments = getLiveImageAttachments(sourceDoc);
   const scanAttachments = getLiveScanAttachments(sourceDoc);
-  const meshAttachments = getLiveMeshAttachments(sourceDoc);
+  const meshAttachments = await exportLiveMeshAttachments(sourceDoc);
   setImportedBodies(attachments);
   for (const record of attachments) {
     await runtime.storage.writeAttachment(
@@ -69,7 +78,7 @@ async function persistLiveAttachments(
   for (const [path, bytes] of Object.entries(meshAttachments)) {
     await runtime.storage.writeAttachment(targetDoc.id, path, bytes);
   }
-  await reloadProjectImages(runtime.storage, targetDoc);
+  await syncProjectImages(runtime, targetDoc);
   await reloadProjectScans(runtime.storage, targetDoc);
   await reloadProjectMeshes(runtime.storage, targetDoc);
 }
@@ -266,7 +275,7 @@ async function loadStoredProjectIntoRuntime(runtime: AppRuntime, projectId: Node
   );
   runtime.store.replaceDocument(doc, 'Open project');
   await reloadAttachments(runtime, doc);
-  await reloadProjectImages(runtime.storage, doc);
+  await syncProjectImages(runtime, doc);
   await reloadProjectScans(runtime.storage, doc);
   await reloadProjectMeshes(runtime.storage, doc);
   await runtime.storage.markOpened(projectId);
@@ -333,7 +342,7 @@ export async function restoreSnapshot(runtime: AppRuntime, snapshotId: string): 
   runtime.store.replaceDocument(snapshot.document, 'Restore snapshot');
   await runtime.storage.saveProject(snapshot.document);
   await reloadAttachments(runtime, snapshot.document);
-  await reloadProjectImages(runtime.storage, snapshot.document);
+  await syncProjectImages(runtime, snapshot.document);
   await reloadProjectScans(runtime.storage, snapshot.document);
   await reloadProjectMeshes(runtime.storage, snapshot.document);
 }

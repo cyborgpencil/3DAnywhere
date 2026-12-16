@@ -111,13 +111,9 @@ export function polygonMeshToWorldData(
   return cached;
 }
 
-export function meshHandleId(bodyId: NodeId): string {
-  return `mesh:${bodyId}`;
-}
+import { meshHandleId, parseMeshBodyId } from './meshHandleIds';
 
-export function parseMeshBodyId(handleId: string): NodeId | null {
-  return handleId.startsWith('mesh:') ? handleId.slice(5) : null;
-}
+export { meshHandleId, parseMeshBodyId };
 
 export function meshBodyToWorldSolid(
   bodyId: NodeId,

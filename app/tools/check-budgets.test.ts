@@ -33,12 +33,17 @@ describe('bundle budgets', () => {
     expect(isTestHarnessChunk('testHarness-t1.js')).toBe(true);
     expect(isTestHarnessChunk('main.js')).toBe(false);
     expect(jsGzipTotal(sizes)).toBe(70);
+    expect(INITIAL_LOAD_GZIP_BUDGET_BYTES).toBe(768_000);
+    expect(TOTAL_JS_GZIP_BUDGET_BYTES).toBe(3_000_000);
     expect(() => {
       assertWithinBudget('x', INITIAL_LOAD_GZIP_BUDGET_BYTES, INITIAL_LOAD_GZIP_BUDGET_BYTES);
     }).not.toThrow();
     expect(() => {
+      assertWithinBudget('x', INITIAL_LOAD_GZIP_BUDGET_BYTES + 1, INITIAL_LOAD_GZIP_BUDGET_BYTES);
+    }).toThrow(/over the 768000 byte budget/);
+    expect(() => {
       assertWithinBudget('x', TOTAL_JS_GZIP_BUDGET_BYTES + 1, TOTAL_JS_GZIP_BUDGET_BYTES);
-    }).toThrow(/over the 1850000 byte budget/);
+    }).toThrow(/over the 3000000 byte budget/);
 
     const swSizes: AssetSize[] = [
       { name: 'main-a1.js', rawBytes: 1, gzipBytes: 1, kind: 'js' },

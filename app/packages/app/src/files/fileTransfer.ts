@@ -5,7 +5,7 @@ import {
   type NodeId,
   type ProjectDocument,
 } from '@3da/core';
-import { triangulate } from '@3da/mesh';
+import { exportMeshAttachments, triangulate } from '@3da/mesh';
 import {
   DEFAULT_APP_VERSION,
   detectImportKind,
@@ -31,12 +31,7 @@ import {
   getLiveScanAttachments,
   reloadProjectScans,
 } from '../scanMode/scanRegistry';
-import {
-  clearMeshRegistry,
-  getLiveMeshAttachments,
-  getMeshStore,
-  reloadProjectMeshes,
-} from '../meshMode/meshRegistry';
+import { clearMeshRegistry, getMeshStore, reloadProjectMeshes } from '../meshMode/meshRegistry';
 import type { AppRuntime } from '../runtime';
 import { import3dModelBytes } from './import3d/import3dService';
 import { getImportedBodies, setImportedBodies, type ImportedBodyRecord } from './importRegistry';
@@ -169,7 +164,7 @@ export function buildProjectArchive(runtime: AppRuntime): File {
   const attachments: Record<string, Uint8Array> = {
     ...getLiveImageAttachments(doc),
     ...getLiveScanAttachments(doc),
-    ...getLiveMeshAttachments(doc),
+    ...exportMeshAttachments(doc, getMeshStore()),
   };
   for (const record of getImportedBodies()) {
     attachments[`imports/${record.bodyId}.${record.format}`] = record.sourceBytes;

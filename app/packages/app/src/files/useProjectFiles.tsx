@@ -23,7 +23,6 @@ import {
 import { copyCrashErrorReport } from '../errors/crashLogService';
 import { openDiagnosticsModal, reportCorruptFileError } from '../errors/errorsBus';
 import { openStorageDiagnosticsModal } from '../settings/settingsBus';
-import { importImageBytes } from '../images/imageTransfer';
 import {
   consumeOpenPlaceAfterImport,
   registerImageUiHandlers,
@@ -105,6 +104,27 @@ function useFileLists(runtime: AppRuntime, projectId: string, refreshTick: numbe
   return { recent, snapshots };
 }
 
+function importPickedImage(
+  runtime: AppRuntime,
+  file: File,
+  showToast: ShowToast,
+  run: (work: () => Promise<void>, fallback: string) => void,
+): void {
+  run(async () => {
+    const [{ importImageBytes }, buffer] = await Promise.all([
+      import('../images/imageTransfer'),
+      file.arrayBuffer(),
+    ]);
+    const imageId = await importImageBytes(runtime, file.name, new Uint8Array(buffer), showToast);
+    if (
+      imageId &&
+      (consumeOpenPlaceAfterImport() || runtime.store.getDocument().activeSketchId === null)
+    ) {
+      triggerOpenPlaceImage(imageId);
+    }
+  }, 'Image import failed.');
+}
+
 function useImagePickerBridge(
   runtime: AppRuntime,
   imageInputRef: { readonly current: HTMLInputElement | null },
@@ -119,21 +139,7 @@ function useImagePickerBridge(
           imageInputRef.current?.click();
         },
         importFile: (file) => {
-          run(async () => {
-            const buffer = await file.arrayBuffer();
-            const imageId = await importImageBytes(
-              runtime,
-              file.name,
-              new Uint8Array(buffer),
-              showToast,
-            );
-            if (
-              imageId &&
-              (consumeOpenPlaceAfterImport() || runtime.store.getDocument().activeSketchId === null)
-            ) {
-              triggerOpenPlaceImage(imageId);
-            }
-          }, 'Image import failed.');
+          importPickedImage(runtime, file, showToast, run);
         },
       }),
     [runtime, imageInputRef, showToast, run],
@@ -141,23 +147,7 @@ function useImagePickerBridge(
   return (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (file) {
-      run(async () => {
-        const buffer = await file.arrayBuffer();
-        const imageId = await importImageBytes(
-          runtime,
-          file.name,
-          new Uint8Array(buffer),
-          showToast,
-        );
-        if (
-          imageId &&
-          (consumeOpenPlaceAfterImport() || runtime.store.getDocument().activeSketchId === null)
-        ) {
-          triggerOpenPlaceImage(imageId);
-        }
-      }, 'Image import failed.');
-    }
+    if (file) importPickedImage(runtime, file, showToast, run);
   };
 }
 

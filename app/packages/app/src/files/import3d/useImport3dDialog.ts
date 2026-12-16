@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   assertInputSize,
   getAppDiagnosticsLogger,
-  inspectImport3dHeader,
   type Import3dInspection,
   type ImportUnit,
 } from '@3da/io';
@@ -27,6 +26,7 @@ function toErrorMessage(error: unknown): string {
 async function readStagedFile(file: File): Promise<StagedPayload> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   assertInputSize(bytes, 'file');
+  const { inspectImport3dHeader } = await requireFileTransfer();
   const info = inspectImport3dHeader(file.name, bytes);
   return { fileName: file.name, bytes, info };
 }

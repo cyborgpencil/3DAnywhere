@@ -22,7 +22,7 @@ import {
   type MeshModeFeatureModule,
 } from './meshModeLoader';
 import { getMeshRegistryRevision, getMeshStore, subscribeMeshes } from './meshRegistry';
-import { parseMeshBodyId } from './meshToWorldSolid';
+import { parseMeshBodyId } from './meshHandleIds';
 
 export type { MeshModeSessionDeps } from './meshChromeHandlers';
 

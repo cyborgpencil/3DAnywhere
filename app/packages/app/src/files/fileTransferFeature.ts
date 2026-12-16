@@ -1,4 +1,4 @@
-export { analyzeMeshesPrintability } from '@3da/io';
+export { analyzeMeshesPrintability, inspectImport3dHeader } from '@3da/io';
 export {
   buildMeshExport,
   buildProjectArchive,
