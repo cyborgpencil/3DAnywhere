@@ -14,7 +14,8 @@ export type FeatureFlagKey =
   | 'renderBackend'
   | 'imperativeCameraOverlays'
   | 'drawMode'
-  | 'paramThreadsPlus';
+  | 'paramThreadsPlus'
+  | 'paramTTrack';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -100,6 +101,11 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     expiresOn: '2027-03-31',
     reason: 'Staged rollout for ISO M200, UNC/UNF, Tr, ACME, Custom & multi-start helical threads.',
   },
+  paramTTrack: {
+    defaultEnabled: false,
+    expiresOn: '2027-03-31',
+    reason: 'Staged rollout for woodworking T-Track and T-Track Insert generators.',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -118,6 +124,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   imperativeCameraOverlays: FEATURE_FLAG_METADATA.imperativeCameraOverlays.defaultEnabled,
   drawMode: FEATURE_FLAG_METADATA.drawMode.defaultEnabled,
   paramThreadsPlus: FEATURE_FLAG_METADATA.paramThreadsPlus.defaultEnabled,
+  paramTTrack: FEATURE_FLAG_METADATA.paramTTrack.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

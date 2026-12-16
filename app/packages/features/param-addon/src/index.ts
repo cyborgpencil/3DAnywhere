@@ -16,6 +16,7 @@ export {
   PARAMETRIC_ENCLOSURE_DEFINITION,
   RUGGED_BOX_DEFINITION,
   TRACK_SLIDES_DEFINITION,
+  T_TRACK_DEFINITION,
   HOOK_DEFINITION,
   GRIP_CYLINDER_DEFINITION,
   RUGGED_JAR_DEFINITION,
@@ -62,6 +63,25 @@ export { buildLBracketPlan, readLBracketDims, type LBracketDims } from './lBrack
 export { computeAutoFitLegValues } from './lBracketHoles';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
 export { buildTrackSlidesPlan } from './trackSlidesPlan';
+export {
+  buildTTrackCrossSection,
+  buildTTrackPlan,
+  computeTTrackHolePositions,
+  readTTrackDims,
+  validateTTrackDims,
+  type TTrackDims,
+  type TTrackMode,
+} from './tTrackPlan';
+export {
+  TTRACK_PROFILES,
+  TTRACK_PROFILE_OPTIONS,
+  buildTTrackProfileFields,
+  resolveTTrackProfileDims,
+  resolveTTrackProfileId,
+  type TTrackProfileDims,
+  type TTrackProfileId,
+  type TTrackProfileSpec,
+} from './tTrackProfiles';
 export {
   buildHookContour,
   buildHookPlan,

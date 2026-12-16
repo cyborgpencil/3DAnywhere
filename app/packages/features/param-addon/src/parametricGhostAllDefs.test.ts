@@ -252,6 +252,14 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
     legBHoleCustomThreadPitch: 1.5,
   },
   legBHoleThreadFit: { legBHoleType: 'threaded', legBHoleThreadStandard: 'metric' },
+  't-track.trackWidth': { profilePreset: 'custom' },
+  't-track.depth': { profilePreset: 'custom' },
+  't-track.slotInnerWidth': { profilePreset: 'custom', trackWidth: 26 },
+  't-track.slotOpening': { profilePreset: 'custom' },
+  't-track.wallUnderLip': { profilePreset: 'custom' },
+  't-track.lipThickness': { profilePreset: 'custom' },
+  't-track.cutterClearance': { mode: 'cutter' },
+  't-track.cutterOvercut': { mode: 'cutter' },
 };
 
 /** Fields verified to be BOM / Cut-List / UI metadata only (or equivalent variant when independent). */

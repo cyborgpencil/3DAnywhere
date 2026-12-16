@@ -78,6 +78,7 @@ export type ParametricGeneratorKind =
   | 'hose-connector'
   | 'clamp'
   | 'track-slide'
+  | 't-track'
   | 'clip'
   | 'hook'
   | 'grip-cylinder'

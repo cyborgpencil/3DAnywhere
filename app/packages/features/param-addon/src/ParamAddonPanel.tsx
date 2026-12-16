@@ -71,8 +71,10 @@ function filterVisibleLibraryDefinitions(
 ): readonly ParametricObjectDefinition[] {
   const hooksEnabled = isFeatureEnabled('paramHooks');
   const ruggedJarEnabled = isFeatureEnabled('paramRuggedJar');
+  const tTrackEnabled = isFeatureEnabled('paramTTrack');
   return defs.filter((def) => {
     if (!hooksEnabled && def.generator === 'hook') return false;
+    if (!tTrackEnabled && def.generator === 't-track') return false;
     if (
       !ruggedJarEnabled &&
       (def.generator === 'grip-cylinder' || def.generator === 'rugged-jar')

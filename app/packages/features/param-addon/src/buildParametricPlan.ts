@@ -23,6 +23,7 @@ import { buildParametricEnclosurePlan } from './enclosure/enclosurePlan';
 import type { EnclosureEvaluation } from './enclosure/enclosureTypes';
 import { buildRuggedBox } from './ruggedBoxPlan';
 import { buildTrackSlidesPlan } from './trackSlidesPlan';
+import { buildTTrackPlan } from './tTrackPlan';
 import { buildHookPlan } from './hookPlan';
 import { buildGripCylinderPlan } from './gripCylinderPlan';
 import { buildRuggedJarPlan } from './ruggedJarPlan';
@@ -228,6 +229,9 @@ export function buildParametricPlan(
   if (definition.generator === 'hose-connector') return buildHoseConnectorPlan(resolved, meta);
   if (definition.generator === 'clamp') return buildClampsPlan(resolved, meta);
   if (definition.generator === 'track-slide') return buildTrackSlidesPlan(resolved, meta);
+  if (definition.generator === 't-track') {
+    return buildTTrackPlan(resolved, meta, options.displayUnit);
+  }
   if (definition.generator === 'clip') return buildClipPlan(resolved, meta);
   if (definition.generator === 'hook') return buildHookPlan(resolved, meta, options.displayUnit);
   if (definition.generator === 'grip-cylinder') {
