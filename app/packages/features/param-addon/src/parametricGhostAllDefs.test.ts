@@ -305,6 +305,7 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
   'gear.pairTeeth2': { pairEnabled: true, pairTeeth2: 36 },
   'gear.pairIncludePlate': { pairEnabled: true, pairIncludePlate: true },
   'gear.pairPlateThickness': { pairEnabled: true, pairIncludePlate: true, pairPlateThickness: 6 },
+  'gear.wormType': { gearType: 'worm' },
   'gear.wormDriveMode': { gearType: 'worm', wormTargetRatio: 24 },
   'gear.wormStarts': { gearType: 'worm' },
   'gear.wormWheelTeeth': { gearType: 'worm', wormDriveMode: 'teeth' },
@@ -333,7 +334,43 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
     wormHubDia: 9.5,
     wormHubLength: 6,
   },
-  'gear.wheelFaceWidth': { gearType: 'worm' },
+  'gear.wheelFaceWidth': { gearType: 'worm', wormType: 'cylindrical' },
+  'gear.wheelWrapAngleDeg': { gearType: 'worm', wormType: 'single-enveloping' },
+  'gear.wheelFaceWidthAuto': {
+    gearType: 'worm',
+    wormType: 'single-enveloping',
+    wheelThroatFaceWidth: 14,
+  },
+  'gear.wheelThroatFaceWidth': {
+    gearType: 'worm',
+    wormType: 'single-enveloping',
+    wheelFaceWidthAuto: false,
+  },
+  'gear.wheelThroatOverride': {
+    gearType: 'worm',
+    wormType: 'single-enveloping',
+    wheelThroatDia: 48.5,
+    wheelThroatRadius: 5.5,
+    wheelOutsideDia: 50.5,
+  },
+  'gear.wheelThroatDia': {
+    gearType: 'worm',
+    wormType: 'single-enveloping',
+    wheelThroatOverride: true,
+    wheelOutsideDia: 50.5,
+  },
+  'gear.wheelThroatRadius': {
+    gearType: 'worm',
+    wormType: 'single-enveloping',
+    wheelThroatOverride: true,
+    wheelOutsideDia: 51,
+  },
+  'gear.wheelOutsideDia': {
+    gearType: 'worm',
+    wormType: 'single-enveloping',
+    wheelThroatOverride: true,
+    wheelOutsideDia: 49.5,
+  },
   'gear.wheelChamfer': { gearType: 'worm' },
   'gear.wheelBoreType': { gearType: 'worm' },
   'gear.wheelBoreDia': { gearType: 'worm', wheelBoreDia: 5 },
@@ -376,7 +413,7 @@ const NON_GEOMETRIC_METADATA_FIELDS: Readonly<Record<string, ReadonlySet<string>
   'case-with-inserts': new Set(['hardwareBolts']),
   'rugged-box': new Set(['screwSize', 'hingeSide']),
   't-track-insert': new Set(['lipThickness']),
-  gear: new Set(['wormType', 'wormFrictionMat']),
+  gear: new Set(['wormFrictionMat']),
 };
 
 const EXPLICIT_CHOICE_ALT: Readonly<Record<string, string>> = {

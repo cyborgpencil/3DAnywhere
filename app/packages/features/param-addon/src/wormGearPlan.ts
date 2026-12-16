@@ -19,6 +19,7 @@ import {
   type WormBoreType,
   type WormGearGeometry,
 } from './wormGearMath';
+import { buildThroatedWheelLoftSections } from './wormGearThroat';
 
 function translateContour(
   spec: ParametricContourBuildSpec,
@@ -81,7 +82,7 @@ function buildWheelGearGeometry(geo: WormGearGeometry): GearGeometry {
     pitchDia: geo.d2,
     teeth: geo.z2,
     pressureAngleDeg: geo.alphaDeg,
-    faceWidth: dims.wheelFaceWidth,
+    faceWidth: geo.effectiveWheelFaceWidthMm,
     profileShift: 0,
     easeBacklash: r3(dims.wormEase * 0.5),
     toothChamfer: dims.wheelChamfer,
@@ -97,12 +98,16 @@ function buildWheelGearGeometry(geo: WormGearGeometry): GearGeometry {
 function buildWheelLoftSections(b: RuggedPlanBuilder, geo: WormGearGeometry): LoftProfileSpec[] {
   const { dims } = geo;
   const wheelGeo = buildWheelGearGeometry(geo);
-  const w = dims.wheelFaceWidth;
+  const w = geo.effectiveWheelFaceWidthMm;
   const zMid = w / 2;
   const handSign = dims.wormHand === 'left' ? -1 : 1;
   const rotMid = Math.PI / 2 + Math.PI / geo.z2;
   const rotAt = (z: number): number =>
     rotMid + handSign * (((z - zMid) * Math.tan(geo.leadAngleRad)) / Math.max(1e-4, geo.r2));
+
+  if (dims.wormType === 'single-enveloping') {
+    return buildThroatedWheelLoftSections(b, geo, wheelGeo, rotAt);
+  }
 
   const totalArc = Math.abs(w * Math.tan(geo.leadAngleRad));
   const midSteps = Math.max(
@@ -150,7 +155,7 @@ function buildWheelLoftSections(b: RuggedPlanBuilder, geo: WormGearGeometry): Lo
 
 function emitWormWheelBody(b: RuggedPlanBuilder, geo: WormGearGeometry): void {
   const { dims } = geo;
-  const w = dims.wheelFaceWidth;
+  const w = geo.effectiveWheelFaceWidthMm;
   const sections = buildWheelLoftSections(b, geo);
   const first = sections[0];
   const last = sections[sections.length - 1];
@@ -217,7 +222,7 @@ function buildWormToothContour(geo: WormGearGeometry): ParametricContourBuildSpe
 
 function emitWormHelixThread(b: RuggedPlanBuilder, geo: WormGearGeometry): void {
   const { dims } = geo;
-  const zMid = dims.wheelFaceWidth / 2;
+  const zMid = geo.effectiveWheelFaceWidthMm / 2;
   const cy = geo.centerDistEffMm;
   const nLeads = Math.ceil(dims.wormLength / 2 / geo.leadMm) + 1;
   const xStart = -nLeads * geo.leadMm;
@@ -262,7 +267,7 @@ function emitWormHelixThread(b: RuggedPlanBuilder, geo: WormGearGeometry): void 
 
 function emitWormBody(b: RuggedPlanBuilder, geo: WormGearGeometry): void {
   const { dims } = geo;
-  const zMid = dims.wheelFaceWidth / 2;
+  const zMid = geo.effectiveWheelFaceWidthMm / 2;
   const cy = geo.centerDistEffMm;
   const xMin = -dims.wormLength / 2;
   const xMax = dims.wormLength / 2;
@@ -375,9 +380,10 @@ function emitPrintInPlaceFrame(b: RuggedPlanBuilder, geo: WormGearGeometry): voi
   const { dims } = geo;
   if (dims.wormBuildLayout !== 'print-in-place') return;
 
-  const zMid = dims.wheelFaceWidth / 2;
+  const zMid = geo.effectiveWheelFaceWidthMm / 2;
   const cy = geo.centerDistEffMm;
-  const wheelTotalZ = dims.wheelFaceWidth + (dims.wheelHubEnabled ? dims.wheelHubLength : 0);
+  const wheelTotalZ =
+    geo.effectiveWheelFaceWidthMm + (dims.wheelHubEnabled ? dims.wheelHubLength : 0);
   const wheelPinDia = r3(
     Math.max(
       2.0,
@@ -398,7 +404,9 @@ function emitPrintInPlaceFrame(b: RuggedPlanBuilder, geo: WormGearGeometry): voi
   const plateT = 4.0;
   const plateXMin = r3(Math.min(-wheelPinDia - 4, frameXMin));
   const plateXMax = r3(Math.max(wheelPinDia + 4, frameXMax));
-  const yStanchionStart = r3(Math.max(geo.ra2 + 1.2, cy - Math.max(5.5, wormPinDia * 0.5 + 3)));
+  const yStanchionStart = r3(
+    Math.max(geo.wheelOuterRadiusMm + 1.2, cy - Math.max(5.5, wormPinDia * 0.5 + 3)),
+  );
   const yStanchionEnd = r3(cy + Math.max(6.0, wormPinDia * 0.5 + 3.5));
   const plateYMin = r3(-(wheelPinDia * 0.5 + 4));
 
@@ -469,13 +477,18 @@ export function buildWormGearPlan(
   const lockTag = geo.staticallySelfLocking ? 'Static self-locking' : 'Back-drivable';
   const bodiesCount = dims.wormBuildLayout === 'print-in-place' ? 3 : 2;
 
+  const typeSummary =
+    dims.wormType === 'single-enveloping'
+      ? `Single-enveloping · dt=${formatParamLength(geo.throatDiaMm, u, 2)} · rt=${formatParamLength(geo.throatRadiusMm, u, 2)} · wrap=${String(r3(geo.wrapAngleDeg))}° · OD=${formatParamLength(geo.wheelOuterDiaMm, u, 2)} · face=${formatParamLength(geo.effectiveWheelFaceWidthMm, u, 2)}`
+      : `q=${String(r3(geo.q))} (Worm Ø ${formatParamLength(geo.d1, u, 2)} / OD ${formatParamLength(2 * geo.ra1, u, 2)}) · Wheel Ø ${formatParamLength(geo.d2, u, 2)} (OD ${formatParamLength(2 * geo.ra2, u, 2)})`;
+
   return {
     valid: true,
     errors: [],
     warnings,
     summaryLines: [
       `Ratio ${ratioStr} (z1=${String(geo.z1)} -> z2=${String(geo.z2)}) · m ${String(r3(geo.moduleMm))} · PA ${String(geo.alphaDeg)}° · ${dims.wormHand === 'left' ? 'Left' : 'Right'} hand`,
-      `q=${String(r3(geo.q))} (Worm Ø ${formatParamLength(geo.d1, u, 2)} / OD ${formatParamLength(2 * geo.ra1, u, 2)}) · Wheel Ø ${formatParamLength(geo.d2, u, 2)} (OD ${formatParamLength(2 * geo.ra2, u, 2)})`,
+      typeSummary,
       `Lead γ=${geo.leadAngleDeg.toFixed(2)}° · Center dist a=${formatParamLength(geo.centerDistNomMm, u, 2)} (+${formatParamLength(dims.wormEase, u, 2)} ease = ${formatParamLength(geo.centerDistEffMm, u, 2)})`,
       `${lockTag} (μ=${String(geo.frictionMu)}, φ=${geo.frictionAngleDeg.toFixed(2)}° — not a brake) · ${String(bodiesCount)} watertight solids · Lay flat`,
     ],

@@ -1,5 +1,6 @@
 import type { ParamFieldSpec, ParamShowWhen } from '@3da/core';
 import { WORM_GEAR_DEFAULTS } from './wormGearMath';
+import { WORM_THROAT_FIELDS } from './wormGearThroatFields';
 
 const WORM_BASE_RULE: ParamShowWhen = { key: 'gearType', in: ['worm'] };
 
@@ -21,9 +22,13 @@ export const WORM_GEAR_FIELDS: readonly ParamFieldSpec[] = [
     kind: 'choice',
     section: 'Worm Pair',
     defaultValue: WORM_GEAR_DEFAULTS.wormType,
-    options: [{ value: 'cylindrical', label: 'Cylindrical (plain wheel)' }],
+    options: [
+      { value: 'cylindrical', label: 'Cylindrical (plain wheel)' },
+      { value: 'single-enveloping', label: 'Single-enveloping (throated wheel)' },
+    ],
     showWhen: WORM_BASE_RULE,
-    helpText: 'Cylindrical helical worm paired with a plain helical wheel.',
+    helpText:
+      'Cylindrical worm paired with a plain helical wheel or a concave single-enveloping throated wheel.',
   },
   {
     key: 'wormDriveMode',
@@ -337,9 +342,10 @@ export const WORM_GEAR_FIELDS: readonly ParamFieldSpec[] = [
     min: 3,
     max: 60,
     step: 0.5,
-    showWhen: WORM_BASE_RULE,
+    showWhen: wormShow({ key: 'wormType', in: ['cylindrical'] }),
     helpText: 'Axial thickness of the helical worm wheel (10 mm default).',
   },
+  ...WORM_THROAT_FIELDS,
   {
     key: 'wheelChamfer',
     label: 'Wheel tooth chamfer (mm)',

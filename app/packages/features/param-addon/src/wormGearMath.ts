@@ -1,4 +1,4 @@
-export type WormType = 'cylindrical';
+export type WormType = 'cylindrical' | 'single-enveloping';
 export type WormDriveMode = 'teeth' | 'ratio';
 export type WormUnitMode = 'module' | 'dp';
 export type WormPressureAngle = '14.5' | '20' | '25';
@@ -35,6 +35,13 @@ export type WormGearDims = {
   readonly wormHubDia: number;
   readonly wormHubLength: number;
   readonly wheelFaceWidth: number;
+  readonly wheelFaceWidthAuto: boolean;
+  readonly wheelThroatFaceWidth: number;
+  readonly wheelWrapAngleDeg: number;
+  readonly wheelThroatOverride: boolean;
+  readonly wheelThroatDia: number;
+  readonly wheelThroatRadius: number;
+  readonly wheelOutsideDia: number;
   readonly wheelChamfer: number;
   readonly wheelBoreType: WormBoreType;
   readonly wheelBoreDia: number;
@@ -58,6 +65,18 @@ export type WormGearGeometry = {
   readonly r2: number;
   readonly ra2: number;
   readonly rf2: number;
+  readonly throatDiaNomMm: number;
+  readonly throatRadiusNomMm: number;
+  readonly throatDiaMm: number;
+  readonly throatRadiusMm: number;
+  readonly wrapAngleDeg: number;
+  readonly wrapAngleRad: number;
+  readonly recommendedFaceWidthMm: number;
+  readonly effectiveWheelFaceWidthMm: number;
+  readonly throatHalfChordMm: number;
+  readonly wheelOuterDiaNomMm: number;
+  readonly wheelOuterDiaMm: number;
+  readonly wheelOuterRadiusMm: number;
   readonly axialPitchMm: number;
   readonly leadMm: number;
   readonly leadAngleRad: number;
@@ -99,6 +118,13 @@ export const WORM_GEAR_DEFAULTS: WormGearDims = {
   wormHubDia: 10,
   wormHubLength: 6,
   wheelFaceWidth: 10,
+  wheelFaceWidthAuto: true,
+  wheelThroatFaceWidth: 10,
+  wheelWrapAngleDeg: 75,
+  wheelThroatOverride: false,
+  wheelThroatDia: 48,
+  wheelThroatRadius: 6,
+  wheelOutsideDia: 49.5,
   wheelChamfer: 0.3,
   wheelBoreType: 'd-flat',
   wheelBoreDia: 5,
@@ -147,8 +173,11 @@ export function readWormGearDims(
   const wormBuildLayout: WormBuildLayout =
     v.wormBuildLayout === 'print-in-place' ? 'print-in-place' : 'separate';
 
+  const wormType: WormType =
+    v.wormType === 'single-enveloping' ? 'single-enveloping' : 'cylindrical';
+
   return {
-    wormType: 'cylindrical',
+    wormType,
     wormDriveMode,
     wormStarts: Math.max(1, Math.min(6, Math.round(numVal(v, 'wormStarts', 1)))),
     wormWheelTeeth: Math.max(6, Math.round(numVal(v, 'wormWheelTeeth', 30))),
@@ -174,6 +203,20 @@ export function readWormGearDims(
     wormHubDia: numVal(v, 'wormHubDia', WORM_GEAR_DEFAULTS.wormHubDia),
     wormHubLength: numVal(v, 'wormHubLength', WORM_GEAR_DEFAULTS.wormHubLength),
     wheelFaceWidth: numVal(v, 'wheelFaceWidth', WORM_GEAR_DEFAULTS.wheelFaceWidth),
+    wheelFaceWidthAuto:
+      v.wheelFaceWidthAuto === undefined
+        ? WORM_GEAR_DEFAULTS.wheelFaceWidthAuto
+        : Boolean(v.wheelFaceWidthAuto),
+    wheelThroatFaceWidth: numVal(
+      v,
+      'wheelThroatFaceWidth',
+      WORM_GEAR_DEFAULTS.wheelThroatFaceWidth,
+    ),
+    wheelWrapAngleDeg: numVal(v, 'wheelWrapAngleDeg', WORM_GEAR_DEFAULTS.wheelWrapAngleDeg),
+    wheelThroatOverride: Boolean(v.wheelThroatOverride),
+    wheelThroatDia: numVal(v, 'wheelThroatDia', WORM_GEAR_DEFAULTS.wheelThroatDia),
+    wheelThroatRadius: numVal(v, 'wheelThroatRadius', WORM_GEAR_DEFAULTS.wheelThroatRadius),
+    wheelOutsideDia: numVal(v, 'wheelOutsideDia', WORM_GEAR_DEFAULTS.wheelOutsideDia),
     wheelChamfer: numVal(v, 'wheelChamfer', WORM_GEAR_DEFAULTS.wheelChamfer),
     wheelBoreType: boreVal(v.wheelBoreType),
     wheelBoreDia: numVal(v, 'wheelBoreDia', WORM_GEAR_DEFAULTS.wheelBoreDia),
@@ -198,6 +241,58 @@ export function resolveBoreOuterMaxRadius(boreType: WormBoreType, boreDia: numbe
     return boreDia / 2 + kwDepth;
   }
   return boreDia / 2;
+}
+
+function computeThroatMetrics(
+  dims: WormGearDims,
+  moduleMm: number,
+  q: number,
+  d1: number,
+  d2: number,
+  ra2: number,
+) {
+  const isSingleEnv = dims.wormType === 'single-enveloping';
+  const throatDiaNomMm = d2 + 2 * moduleMm;
+  const throatRadiusNomMm = Math.max(0.5 * moduleMm, d1 / 2 - moduleMm);
+  const throatDiaMm =
+    isSingleEnv && dims.wheelThroatOverride ? dims.wheelThroatDia : throatDiaNomMm;
+  const throatRadiusMm =
+    isSingleEnv && dims.wheelThroatOverride ? dims.wheelThroatRadius : throatRadiusNomMm;
+  const wrapAngleDeg = dims.wheelWrapAngleDeg;
+  const wrapAngleRad = (wrapAngleDeg * Math.PI) / 180;
+  const recommendedFaceWidthMm =
+    Math.round(2 * moduleMm * Math.sqrt(Math.max(1, q + 1)) * 1000) / 1000;
+  const effectiveWheelFaceWidthMm = isSingleEnv
+    ? dims.wheelFaceWidthAuto
+      ? recommendedFaceWidthMm
+      : dims.wheelThroatFaceWidth
+    : dims.wheelFaceWidth;
+  const throatHalfChordMm = Math.min(
+    effectiveWheelFaceWidthMm * 0.5,
+    throatRadiusMm * Math.sin(wrapAngleRad * 0.5),
+  );
+  const sinPhi = Math.min(0.98, throatHalfChordMm / Math.max(1e-4, throatRadiusMm));
+  const flareAtWrapMm = throatRadiusMm * (1 - Math.cos(Math.asin(sinPhi)));
+  const wheelOuterDiaNomMm = throatDiaMm + Math.min(moduleMm, 2 * flareAtWrapMm);
+  const wheelOuterDiaMm = isSingleEnv
+    ? dims.wheelThroatOverride
+      ? dims.wheelOutsideDia
+      : wheelOuterDiaNomMm
+    : 2 * ra2;
+  return {
+    throatDiaNomMm,
+    throatRadiusNomMm,
+    throatDiaMm,
+    throatRadiusMm,
+    wrapAngleDeg,
+    wrapAngleRad,
+    recommendedFaceWidthMm,
+    effectiveWheelFaceWidthMm,
+    throatHalfChordMm,
+    wheelOuterDiaNomMm,
+    wheelOuterDiaMm,
+    wheelOuterRadiusMm: wheelOuterDiaMm * 0.5,
+  };
 }
 
 export function computeWormGearGeometry(dims: WormGearDims): WormGearGeometry {
@@ -228,6 +323,8 @@ export function computeWormGearGeometry(dims: WormGearDims): WormGearGeometry {
   const r2 = d2 / 2;
   const ra2 = r2 + moduleMm;
   const rf2 = r2 - 1.25 * moduleMm;
+
+  const throat = computeThroatMetrics(dims, moduleMm, q, d1, d2, ra2);
 
   const axialPitchMm = Math.PI * moduleMm;
   const leadMm = axialPitchMm * z1;
@@ -262,6 +359,7 @@ export function computeWormGearGeometry(dims: WormGearDims): WormGearGeometry {
     r2,
     ra2,
     rf2,
+    ...throat,
     axialPitchMm,
     leadMm,
     leadAngleRad,
@@ -275,6 +373,26 @@ export function computeWormGearGeometry(dims: WormGearDims): WormGearGeometry {
     frictionAngleDeg,
     staticallySelfLocking,
   };
+}
+
+function validateThroatParams(geo: WormGearGeometry, errors: string[]): void {
+  const d = geo.dims;
+  if (d.wormType !== 'single-enveloping') return;
+  if (d.wheelWrapAngleDeg < 60 || d.wheelWrapAngleDeg > 90) {
+    errors.push('Wrap (face) angle must be between 60 and 90 degrees.');
+  }
+  if (geo.throatRadiusMm < 0.8) {
+    errors.push('Throat radius rt must be at least 0.8 mm.');
+  }
+  if (geo.throatDiaMm <= 2 * geo.rf2 + 1.2 * geo.moduleMm) {
+    errors.push('Throat diameter dt must exceed wheel root diameter plus tooth depth.');
+  }
+  if (geo.throatDiaMm > 2 * (geo.centerDistEffMm - geo.rf1) + 0.5) {
+    errors.push('Throat diameter dt clips into the cylindrical worm core.');
+  }
+  if (geo.wheelOuterDiaMm < geo.throatDiaMm) {
+    errors.push('Wheel outside diameter must be at least throat diameter dt.');
+  }
 }
 
 function validateWormCoreParams(geo: WormGearGeometry, errors: string[]): void {
@@ -307,15 +425,16 @@ function validateWormCoreParams(geo: WormGearGeometry, errors: string[]): void {
       `Worm length must be at least 2 axial pitches (${(2 * geo.axialPitchMm).toFixed(1)} mm).`,
     );
   }
-  if (d.wheelFaceWidth < 3 || d.wheelFaceWidth > 80) {
+  if (geo.effectiveWheelFaceWidthMm < 3 || geo.effectiveWheelFaceWidthMm > 80) {
     errors.push('Wheel face width must be between 3 mm and 80 mm.');
   }
+  validateThroatParams(geo, errors);
   if (d.wormChamfer < 0 || d.wormChamfer >= Math.min(geo.moduleMm * 0.65, d.wormLength * 0.25)) {
     errors.push('Worm chamfer must stay under 0.65 x module.');
   }
   if (
     d.wheelChamfer < 0 ||
-    d.wheelChamfer >= Math.min(geo.moduleMm * 0.65, d.wheelFaceWidth * 0.35)
+    d.wheelChamfer >= Math.min(geo.moduleMm * 0.65, geo.effectiveWheelFaceWidthMm * 0.35)
   ) {
     errors.push('Wheel chamfer must stay under 35% of face width and 0.65 x module.');
   }

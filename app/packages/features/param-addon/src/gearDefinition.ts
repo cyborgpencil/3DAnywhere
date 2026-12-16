@@ -9,7 +9,7 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
   name: 'Parametric Gear',
   category: 'Bearings & Gears',
   description:
-    'ISO 53 involute gear (Spur, Helical, Herringbone, Linear Rack, Mating-Pair Helper & Cylindrical Worm & Wheel) with Module/Pitch Dia/DP sizing, pressure angle (14.5° / 20° / 25°), profile shift undercut check, Ease backlash, self-locking check, bores, hubs, lightening holes & print-in-place layout.',
+    'ISO 53 involute gear (Spur, Helical, Herringbone, Linear Rack, Mating-Pair Helper & Cylindrical / Single-Enveloping Worm & Wheel) with Module/Pitch Dia/DP sizing, pressure angle (14.5° / 20° / 25°), profile shift undercut check, Ease backlash, self-locking check, bores, hubs, lightening holes & print-in-place layout.',
   bodyCountEstimate: 1,
   builtin: true,
   generator: 'gear',
@@ -416,6 +416,15 @@ export const GEAR_DEFINITION: ParametricObjectDefinition = {
       values: {
         gearType: 'worm',
         ...WORM_GEAR_DEFAULTS,
+      },
+    },
+    {
+      id: 'worm-single-env-30-1',
+      label: 'Worm Single-Env 30:1',
+      values: {
+        gearType: 'worm',
+        ...WORM_GEAR_DEFAULTS,
+        wormType: 'single-enveloping',
       },
     },
   ],

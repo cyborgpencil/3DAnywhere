@@ -106,6 +106,15 @@ Ships behind the same default-OFF `paramBearingsGears: false` flag (`?flag-param
   - Left-hand `2`-start (`24T`, keyway `6 mm` / hex `8 mm`, hubs): `11083.8 ms` (`2` solids, `9,438` tris, `0` open edges, `< 1e-3 mm^3` overlap).
   - Print-in-place frame (`30:1 m1.5`): `6329.4 ms` (`3` solids: wheel, worm, frame; `10,606` tris, `0` open edges, `< 1e-3 mm^3` pairwise overlap across all 3 bodies).
 
+### Single-Enveloping (Throated) Wheel (`wormType: 'single-enveloping'`)
+
+- **Concave throat formulas (`wormGearMath.ts`, `wormGearThroat.ts`):** Throat diameter `dt = d2 + 2m` (`48.00 mm` default), throat radius `rt = d1/2 - m` (`6.00 mm` default), wrap (face) angle `60..90°` (`75°` default), auto face width `w = 2m * sqrt(q + 1)` (`9.95 mm` for `m = 1.5, q = 10`, with manual override toggle), and flared rim outside diameter `OD = dt + min(m, 2 * flare)` (`49.50 mm` default, overridable alongside `dt` and `rt`).
+- **Architectural choice (multi-section flared involute loft vs 60–120 step OCCT boolean subtraction):** Uses an even-section (`midSteps = 8`, hitting exact `dt` at `zMid`) flared involute helical `loftStep` across `rTipZ = min(OD/2, dt/2 + deltaTip)` and `rRootZ = rf2 + deltaRoot` instead of 60–120 repeated boolean cuts in WASM. Print-in-place stanchions (`emitPrintInPlaceFrame`) clear `wheelOuterRadiusMm + 1.2 mm`, and `Lay flat` keeps the throated wheel face down and worm axis vertical.
+- **Real-OCCT benchmarks (`wormGearOcct.test.ts`):**
+  - Default `30:1` single-enveloping (`75°` wrap, auto `9.95 mm` face): `8554.9 ms` (`2` solids, `12,734` tris, `midR = 24.00 mm`, `rimR = 24.75 mm`, `636,784 B` STL, `0` open edges, `< 1e-3 mm^3` overlap, clean `Lay flat` STL/3MF).
+  - Left-hand `90°` wrap with custom `dt = 48.2, rt = 6.2, OD = 50.0`: `8414.5 ms` (`2` solids, `12,752` tris, `0` open edges, `< 1e-3 mm^3` overlap).
+  - Print-in-place frame (`30:1` single-enveloping): `9326.5 ms` (`3` solids, `13,446` tris, `0` open edges, `< 1e-3 mm^3` pairwise overlap).
+
 ### Worm Gear Sources
 
 - RoyMech Worm Gears design tables: https://www.roymech.co.uk/Useful_Tables/Drive/Worm_Gears.html
@@ -114,6 +123,6 @@ Ships behind the same default-OFF `paramBearingsGears: false` flag (`?flag-param
 
 ### Worm Gear Open Questions (Tracked in `design/DESIGN.md` §15)
 
-9. **Worm gear default set:** Guess `m = 1.5 mm`, `1` start, `30` teeth, `q = 10`, `20°` PA, right hand, `0.20 mm` ease, `24 mm` worm length, `10 mm` wheel face width, `5 mm` NEMA 17 D-flat bores.
+9. **Worm gear default set:** Guess `m = 1.5 mm`, `1` start, `30` teeth, `q = 10`, `20°` PA, right hand, `0.20 mm` ease, `24 mm` worm length, `10 mm` wheel face width (`75°` wrap & `2m*sqrt(q+1)` auto face width on single-enveloping), `5 mm` NEMA 17 D-flat bores.
 10. **Friction assumptions for self-locking check:** Guess `PLA 0.25`, `PETG 0.20`, `Greased 0.05`.
-11. **Wheel tooth form:** Phase 1 uses a plain helical involute wheel matching the worm lead angle; true throated single-enveloping and double-enveloping (globoid) worm wheels are queued follow-ups.
+11. **Wheel tooth form:** Phase 1 uses a plain helical wheel and Phase 2 adds a multi-section flared single-enveloping throated wheel (`8.55 s` OCCT rebuild); double-enveloping (globoid) worm gear remains the next queued phase.

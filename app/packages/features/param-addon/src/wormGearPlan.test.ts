@@ -120,4 +120,46 @@ describe('Parametric Cylindrical Worm & Wheel math and plan', () => {
 
     expect(isFeatureEnabled('paramBearingsGears')).toBe(false);
   });
+
+  it('computes single-enveloping throated wheel formulas, overrides, validation, and ghost delta', () => {
+    const cylPlan = buildParametricPlan(
+      GEAR_DEFINITION,
+      { gearType: 'worm', ...WORM_GEAR_DEFAULTS },
+      { componentId: 'c_main' },
+    );
+    const seVals = {
+      gearType: 'worm',
+      ...WORM_GEAR_DEFAULTS,
+      wormType: 'single-enveloping',
+    };
+    const seGeo = computeWormGearGeometry(readWormGearDims(seVals));
+    expect(seGeo.throatDiaMm).toBeCloseTo(48.0, 6);
+    expect(seGeo.throatRadiusMm).toBeCloseTo(6.0, 6);
+    expect(seGeo.effectiveWheelFaceWidthMm).toBeCloseTo(3 * Math.sqrt(11), 2);
+    expect(seGeo.wheelOuterDiaMm).toBeCloseTo(49.5, 4);
+
+    const sePlan = buildParametricPlan(GEAR_DEFINITION, seVals, { componentId: 'c_main' });
+    expect(sePlan.valid, sePlan.errors.join('; ')).toBe(true);
+    expect(sePlan.summaryLines[1]).toContain('Single-enveloping');
+    expect(sePlan.summaryLines[1]).toContain('dt=48 mm');
+    expect(sePlan.summaryLines[1]).toContain('rt=6 mm');
+    expect(sePlan.summaryLines[1]).toContain('wrap=75°');
+
+    const cylGhost = buildParametricGhostPreview(cylPlan.input);
+    const seGhost = buildParametricGhostPreview(sePlan.input);
+    expect(seGhost.fingerprint).not.toBe(cylGhost.fingerprint);
+
+    const badThroat = buildParametricPlan(
+      GEAR_DEFINITION,
+      {
+        ...seVals,
+        wheelThroatOverride: true,
+        wheelThroatDia: 55,
+        wheelOutsideDia: 56,
+      },
+      { componentId: 'c_main' },
+    );
+    expect(badThroat.valid).toBe(false);
+    expect(badThroat.errors.some((e) => /clips into/i.test(e))).toBe(true);
+  });
 });

@@ -31,7 +31,10 @@ async function waitForKernel(page: Page): Promise<void> {
   });
 }
 
-async function expectTwoWormGearSolids(harness: HarnessClient): Promise<void> {
+async function expectTwoWormGearSolids(
+  harness: HarnessClient,
+  expectedWheelOd = 48.0,
+): Promise<void> {
   await expect
     .poll(
       async () => {
@@ -45,7 +48,9 @@ async function expectTwoWormGearSolids(harness: HarnessClient): Promise<void> {
         if (!wheel || !worm) return -1;
         const wheelOd = Math.round((wheel.max.x - wheel.min.x) * 10) / 10;
         const wormCenterY = Math.round((worm.min.y + worm.max.y) * 0.5 * 10) / 10;
-        return Math.abs(wheelOd - 48.0) < 0.4 && Math.abs(wormCenterY - 30.2) < 0.3 ? 2 : 0;
+        return Math.abs(wheelOd - expectedWheelOd) < 0.4 && Math.abs(wormCenterY - 30.2) < 0.3
+          ? 2
+          : 0;
       },
       { timeout: 90_000 },
     )
@@ -108,8 +113,24 @@ test.describe('Parametric Cylindrical Worm & Wheel journey', () => {
     await page.getByTestId('param-addon-preset-worm-30-1-m15').click();
     await expect(summary).toContainText('Ratio 30:1');
 
+    await page.getByTestId('param-addon-field-wormType').selectOption('single-enveloping');
+    await expect(summary).toContainText('Single-enveloping');
+    await expect(summary).toContainText('dt=48 mm');
+    await expect(summary).toContainText('rt=6 mm');
+    await expect(summary).toContainText('wrap=75°');
+    const fpSingleEnv = await panel.getAttribute('data-ghost-fingerprint');
+    await page.getByTestId('param-addon-field-wheelWrapAngleDeg').fill('60');
+    await page.getByTestId('param-addon-field-wheelWrapAngleDeg').press('Enter');
+    await expect(summary).toContainText('wrap=60°');
+    await expect
+      .poll(async () => panel.getAttribute('data-ghost-fingerprint'))
+      .not.toBe(fpSingleEnv);
+
+    await page.getByTestId('param-addon-preset-worm-single-env-30-1').click();
+    await expect(summary).toContainText('wrap=75°');
+
     await page.getByTestId('param-addon-generate').click();
-    await expectTwoWormGearSolids(harness);
+    await expectTwoWormGearSolids(harness, 49.5);
     await page.keyboard.press('f');
     await page.waitForTimeout(400);
     await saveShot(page, 'app-01-desktop.png');
@@ -144,9 +165,9 @@ test.describe('Parametric Cylindrical Worm & Wheel journey', () => {
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-def-gear').click();
     await page.getByTestId('param-addon-configure').click();
-    await page.getByTestId('param-addon-preset-worm-30-1-m15').click();
+    await page.getByTestId('param-addon-preset-worm-single-env-30-1').click();
 
-    await expect(page.getByTestId('param-addon-summary')).toContainText('Ratio 30:1');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Single-enveloping');
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();
@@ -159,7 +180,7 @@ test.describe('Parametric Cylindrical Worm & Wheel journey', () => {
     if (genBox) expect(genBox.height).toBeGreaterThanOrEqual(44);
 
     await genBtn.click();
-    await expectTwoWormGearSolids(harness);
+    await expectTwoWormGearSolids(harness, 49.5);
     await page.keyboard.press('f');
     await page.waitForTimeout(400);
     await saveShot(page, 'app-02-inner.png');
