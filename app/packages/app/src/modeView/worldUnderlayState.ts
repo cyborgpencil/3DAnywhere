@@ -1,5 +1,6 @@
 import type {
   ModelSelectionRef,
+  MoveGizmoRenderState,
   WorldImageQuad,
   WorldLineSeg,
   WorldPlanePreview,
@@ -7,6 +8,11 @@ import type {
   WorldPolyline,
   WorldSolidMesh,
 } from '@3da/render';
+import type { NodeId, ProjectDocument } from '@3da/core';
+import {
+  collectSuppressedEditingHandles,
+  filterRenderedSelectionRefs,
+} from '../model/selectionReconcile';
 import type { SnapTempGridState } from '../../../features/view-cube/src/index';
 import type { ghostSketchLinework } from './modeViewScene';
 import type {
@@ -18,6 +24,8 @@ import type {
 type UnderlayDeps = {
   readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | undefined;
   readonly viewMode: 'sketch' | '3d-view';
+  readonly doc?: ProjectDocument | undefined;
+  readonly editingParamInstanceId?: NodeId | null | undefined;
   readonly changePlaneOpen?: boolean | undefined;
   readonly newSketchOpen: boolean;
   readonly constructOpen?: boolean | undefined;
@@ -35,7 +43,7 @@ type UnderlayDeps = {
       }
     | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
-  readonly moveGizmo?: unknown;
+  readonly moveGizmo?: MoveGizmoRenderState | null | undefined;
   readonly hoveredSolids?: readonly ModelSelectionRef[] | undefined;
   readonly showGrid?: boolean | undefined;
   readonly snapTempGrid?: SnapTempGridState | null | undefined;
@@ -112,11 +120,19 @@ export function resolveWorldUnderlayState(deps: UnderlayDeps, scene: UnderlaySce
     extraPolylines.length > 0 ||
     extraPoints.length > 0 ||
     mergedPreviewPlanes.length > 0;
+  const suppressed = collectSuppressedEditingHandles({
+    doc: deps.doc,
+    solids: activeSolids,
+    editingParamInstanceId: deps.editingParamInstanceId,
+    moveGizmo: deps.moveGizmo,
+  });
+  const baseSelected = filterRenderedSelectionRefs(deps.selectedSolids, suppressed);
+  const baseHovered = filterRenderedSelectionRefs(deps.hoveredSolids, suppressed);
   const hideSelectionInSketch =
     deps.uiMode === 'sketch' && !deps.changePlaneOpen && !deps.newSketchOpen;
   const preservedBodyRefs =
     hideSelectionInSketch && (activeSolids?.length ?? 0) > 0
-      ? deps.selectedSolids?.filter((ref) => ref.kind === 'body')
+      ? baseSelected?.filter((ref) => ref.kind === 'body')
       : undefined;
   return {
     activeSolids,
@@ -138,9 +154,9 @@ export function resolveWorldUnderlayState(deps: UnderlayDeps, scene: UnderlaySce
         : scene.model.points,
     images: sketchFaceOnBackdrop ? [] : scene.worldImages,
     previewPlanes: mergedPreviewPlanes.length > 0 ? mergedPreviewPlanes : undefined,
-    selectedSolids: hideSelectionInSketch ? (preservedBodyRefs ?? []) : deps.selectedSolids,
+    selectedSolids: hideSelectionInSketch ? (preservedBodyRefs ?? []) : baseSelected,
     moveGizmo: sketchFaceOnBackdrop ? null : deps.moveGizmo,
-    hoveredSolids: hideSelectionInSketch ? [] : deps.hoveredSolids,
+    hoveredSolids: hideSelectionInSketch ? [] : baseHovered,
     showGrid: sketchFaceOnBackdrop ? false : deps.showGrid,
     tempSnapGrid: sketchFaceOnBackdrop ? null : (deps.snapTempGrid ?? null),
   };

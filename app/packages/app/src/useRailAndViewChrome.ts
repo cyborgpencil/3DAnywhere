@@ -67,7 +67,11 @@ function useChromeLiveState(runtime: AppRuntime, imperative: boolean) {
     runtime.sketchSelection.subscribe,
     runtime.sketchSelection.getSnapshot,
   );
-  return { counts, device, selection };
+  const externalToolPreview = useSyncExternalStore(
+    runtime.model.externalToolPreview.subscribe,
+    runtime.model.externalToolPreview.get,
+  );
+  return { counts, device, selection, externalToolPreview };
 }
 
 export type RailAndViewChromeDeps = {
@@ -255,6 +259,7 @@ function useSketchChromeForRail(
     printabilityOverlay: deps.printabilityOverlay,
     scanClouds: deps.scanClouds,
     motionDisplay: deps.motionDisplay,
+    editingParamInstanceId: live.externalToolPreview?.editingInstanceId ?? null,
     onButtonHint: deps.onButtonHint,
   });
 }

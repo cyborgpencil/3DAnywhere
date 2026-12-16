@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { getComponentNode } from '@3da/core';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { getComponentNode, type ProjectDocument } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
 import type { SelectionBarMode } from '@3da/ui';
 import { useLegacyOrImperativeCamera } from '../camera/useCameraSelectors';
 import type { AppRuntime } from '../runtime';
-import { isSelectionRefShown } from './partSketchInput';
+import type { BodyMeshView } from './rebuildController';
+import { reconcileSelectionRefsOnRebuild, sameSelectionRefs } from './selectionReconcile';
 import { filtersForMode } from './selectionFilters';
 
 function useModelRebuildState(model: AppRuntime['model']) {
@@ -50,29 +51,48 @@ function useModelRebuildState(model: AppRuntime['model']) {
   };
 }
 
-function sameSelectionRefs(
-  a: readonly ModelSelectionRef[],
-  b: readonly ModelSelectionRef[],
-): boolean {
-  if (a === b) return true;
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) {
-    const x = a[i];
-    const y = b[i];
-    if (
-      !x ||
-      !y ||
-      x.kind !== y.kind ||
-      x.handleId !== y.handleId ||
-      x.sketchId !== y.sketchId ||
-      x.faceId !== y.faceId ||
-      x.edgeId !== y.edgeId ||
-      x.vertexId !== y.vertexId
-    ) {
-      return false;
+function useSelectionRebuildSync(
+  doc: ProjectDocument,
+  meshes: readonly BodyMeshView[],
+  selectedSolids: ModelSelectionRef[],
+  setSelectedSolids: (next: ModelSelectionRef[]) => void,
+  hoveredSolids: ModelSelectionRef[],
+  setHoveredSolids: (next: ModelSelectionRef[]) => void,
+): void {
+  const prevDocRef = useRef<ProjectDocument>(doc);
+  const prevMeshesRef = useRef<readonly BodyMeshView[]>(meshes);
+  useEffect(() => {
+    const prevDoc = prevDocRef.current;
+    const prevMeshes = prevMeshesRef.current;
+    if (selectedSolids.length > 0) {
+      const nextSelected = reconcileSelectionRefsOnRebuild({
+        prevDoc,
+        nextDoc: doc,
+        prevMeshes,
+        nextMeshes: meshes,
+        refs: selectedSolids,
+      });
+      if (!sameSelectionRefs(selectedSolids, nextSelected)) {
+        setSelectedSolids(nextSelected);
+      }
     }
-  }
-  return true;
+    if (hoveredSolids.length > 0) {
+      const nextHovered = reconcileSelectionRefsOnRebuild({
+        prevDoc,
+        nextDoc: doc,
+        prevMeshes,
+        nextMeshes: meshes,
+        refs: hoveredSolids,
+      });
+      if (!sameSelectionRefs(hoveredSolids, nextHovered)) {
+        setHoveredSolids(nextHovered);
+      }
+    }
+    if (meshes !== prevMeshes || doc.id !== prevDoc.id || meshes.length === 0) {
+      prevDocRef.current = doc;
+      prevMeshesRef.current = meshes;
+    }
+  }, [doc, meshes, selectedSolids, setSelectedSolids, hoveredSolids, setHoveredSolids]);
 }
 
 /** Subscribes to kernel, document, camera, and selection-filter state for the model workspace. */
@@ -99,18 +119,14 @@ export function useModelSubscriptions(runtime: AppRuntime) {
   const [lastSubMode, setLastSubMode] = useState<SelectionBarMode>('face');
   const filters = useMemo(() => filtersForMode(selectMode, xray), [selectMode, xray]);
   const [multi, setMulti] = useState(false);
-  useEffect(() => {
-    if (selectedSolids.some((ref) => !isSelectionRefShown(doc, ref, rebuildState.meshes))) {
-      setSelectedSolids((cur) =>
-        cur.filter((ref) => isSelectionRefShown(doc, ref, rebuildState.meshes)),
-      );
-    }
-    if (hoveredSolids.some((ref) => !isSelectionRefShown(doc, ref, rebuildState.meshes))) {
-      setHoveredSolids(
-        hoveredSolids.filter((ref) => isSelectionRefShown(doc, ref, rebuildState.meshes)),
-      );
-    }
-  }, [doc, rebuildState.meshes, selectedSolids, hoveredSolids, setHoveredSolids]);
+  useSelectionRebuildSync(
+    doc,
+    rebuildState.meshes,
+    selectedSolids,
+    setSelectedSolids,
+    hoveredSolids,
+    setHoveredSolids,
+  );
   const component = getComponentNode(doc, doc.activeComponentId);
   const onSelectMode = (mode: SelectionBarMode): void => {
     if (mode === selectMode) return;

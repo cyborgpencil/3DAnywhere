@@ -145,8 +145,28 @@ function useParamAddonAnimation<TMod extends ParamAddonModuleShape>(deps: {
   return { animatingInstanceId, onAnimateInstance, onAnimatePlan };
 }
 
+function resolveGhostPreviewData(
+  addon: ParamAddonModuleShape,
+  plan: ApplyParametricObjectInput,
+  seq: number,
+) {
+  if (addon.buildParametricGhostPreview) {
+    return addon.buildParametricGhostPreview(plan);
+  }
+  const meshes = addon.buildParametricGhostMeshes(plan);
+  const addTriangles = meshes.reduce((sum, m) => sum + m.triangleCount, 0);
+  return {
+    meshes,
+    cutMeshes: [] as readonly WorldSolidMeshData[],
+    addTriangles,
+    cutTriangles: 0,
+    fingerprint: `legacy:${String(seq)}:${String(addTriangles)}`,
+  };
+}
+
 function useParamAddonGhostPreview<TMod extends ParamAddonModuleShape>(
   host: FeatureHostContext,
+  doc: ProjectDocument,
   loadModule: () => Promise<TMod>,
   open: boolean,
 ) {
@@ -155,6 +175,8 @@ function useParamAddonGhostPreview<TMod extends ParamAddonModuleShape>(
   const revRef = useRef(0);
   const openRef = useRef(open);
   openRef.current = open;
+  const docRef = useRef(doc);
+  docRef.current = doc;
   const [ghostMeta, setGhostMeta] = useState<ParametricGhostMeta | null>(null);
 
   const clearGhost = useCallback(() => {
@@ -175,25 +197,19 @@ function useParamAddonGhostPreview<TMod extends ParamAddonModuleShape>(
       const seq = (seqRef.current += 1);
       void loadModule().then((addon) => {
         if (seq !== seqRef.current || !openRef.current) return;
-        const preview = addon.buildParametricGhostPreview
-          ? addon.buildParametricGhostPreview(plan)
-          : (() => {
-              const meshes = addon.buildParametricGhostMeshes(plan);
-              const addTriangles = meshes.reduce((sum, m) => sum + m.triangleCount, 0);
-              return {
-                meshes,
-                cutMeshes: [] as readonly WorldSolidMeshData[],
-                addTriangles,
-                cutTriangles: 0,
-                fingerprint: `legacy:${String(seq)}:${String(addTriangles)}`,
-              };
-            })();
+        const preview = resolveGhostPreviewData(addon, plan, seq);
         if (preview.meshes.length === 0 && preview.cutMeshes.length === 0) {
           clearGhost();
           return;
         }
         ownedRef.current = true;
+        const editingInstanceId = (docRef.current.parametricObjects ?? []).some(
+          (inst) => inst.id === plan.instanceId,
+        )
+          ? plan.instanceId
+          : null;
         host.viewport.setExternalToolPreview({
+          editingInstanceId,
           tone: 'add',
           meshes: preview.meshes,
           ...(preview.cutMeshes.length > 0 ? { cutMeshes: preview.cutMeshes } : {}),
@@ -272,6 +288,7 @@ export function useParamAddonSession<TMod extends ParamAddonModuleShape>(deps: {
   const openers = useAddonPanelOpeners();
   const { clearGhost, ghostMeta, onPreviewPlanChange } = useParamAddonGhostPreview(
     host,
+    doc,
     loadModule,
     openers.open,
   );

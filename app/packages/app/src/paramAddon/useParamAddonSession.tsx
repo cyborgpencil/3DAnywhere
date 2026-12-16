@@ -1,6 +1,7 @@
 import { Suspense, useCallback } from 'react';
 import type { CameraState, MotionProjectData, ProjectDocument, Vec3 } from '@3da/core';
 import { useParamAddonSession as useFeatureParamAddonSession } from '../../../features/param-addon/src/useParamAddonSession';
+import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { AppRuntime } from '../runtime';
 import { getLoadedWorldView } from '../world/worldViewLoader';
@@ -31,13 +32,14 @@ export function useParamAddonSession(deps: {
 }) {
   const { runtime, doc, camera, viewport, showToast, onStartBoxPreview } = deps;
   const host = useAppFeatureHost({ runtime, showToast });
-  const projectWorldToScreen = useWorldToScreenProjector(camera, viewport);
   const core = useFeatureParamAddonSession({
     host,
     doc,
     loadModule: paramAddonLoader.load,
     onStartBoxPreview,
   });
+  const liveCamera = useLiveOverlayCamera(camera, core.open);
+  const projectWorldToScreen = useWorldToScreenProjector(liveCamera, viewport);
 
   useRegisterFeatureSession(runtime.featureHostRegistry, {
     id: 'param-addon-session',

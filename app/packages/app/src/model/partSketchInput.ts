@@ -28,7 +28,7 @@ function findOwningComponentIdForFeature(doc: ProjectDocument, featureId: NodeId
   return null;
 }
 
-function resolveBodyNodeForFeature(doc: ProjectDocument, featureId: NodeId): NodeId | null {
+export function resolveBodyNodeForFeature(doc: ProjectDocument, featureId: NodeId): NodeId | null {
   const direct = Object.values(doc.nodes).find(
     (node) => node.kind === 'body' && node.sourceFeatureId === featureId,
   );

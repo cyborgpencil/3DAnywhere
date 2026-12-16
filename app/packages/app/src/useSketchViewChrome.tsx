@@ -297,6 +297,7 @@ export type SketchViewChromeDeps = {
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly motionDisplay?: MotionDisplayProps | undefined;
+  readonly editingParamInstanceId?: NodeId | null | undefined;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
 };
 
@@ -306,31 +307,7 @@ function buildViewChromeForDeps(
   cubeDragCameraRef: { current: CameraState | null },
   gpuNotice: ReactNode,
 ): ReactNode {
-  const chrome = renderViewChrome({
-    runtime: deps.runtime,
-    camera: deps.camera,
-    lockedFace: deps.lockedFace,
-    viewport: deps.viewport,
-    viewTools,
-    newSketchOpen: deps.newSketchOpen,
-    changePlaneOpen: deps.changePlaneOpen,
-    selectedFace: deps.selectedFace,
-    existingPlanes: deps.existingPlanes,
-    onCreateSketchOnPlane: deps.onCreateSketchOnPlane,
-    onCreateSketchOnViewPlane: deps.onCreateSketchOnViewPlane,
-    onHoverViewPlane: deps.onHoverViewPlane,
-    onCreateSketchOnFace: deps.onCreateSketchOnFace,
-    onChangeSketchBasePlane: deps.onChangeSketchBasePlane,
-    onChangeSketchOnFace: deps.onChangeSketchOnFace,
-    onChangeSketchPlane: deps.onChangeSketchPlane,
-    onChangeSketchViewPlane: deps.onChangeSketchViewPlane,
-    onCreateSketchOnPlaneNode: deps.onCreateSketchOnPlaneNode,
-    onOpenAddPlane: deps.onOpenAddPlane,
-    onChoose3DSketch: deps.onChoose3DSketch,
-    onCloseNewSketch: deps.onCloseNewSketch,
-    onButtonHint: deps.onButtonHint,
-    cubeDragCameraRef,
-  });
+  const chrome = renderViewChrome({ ...deps, viewTools, cubeDragCameraRef });
   return (
     <>
       {deps.sketch3dHudChrome || gpuNotice ? (
@@ -480,7 +457,7 @@ function renderWorldUnderlay(
         previewPlanes={u.previewPlanes}
         selectedSolids={u.selectedSolids}
         ghostOutlines={deps.ghostOutlines}
-        moveGizmo={u.moveGizmo as MoveGizmoRenderState | null | undefined}
+        moveGizmo={u.moveGizmo}
         hoveredSolids={u.hoveredSolids}
         selectMode={deps.changePlaneOpen ? 'face' : deps.selectMode}
         xray={deps.xray}

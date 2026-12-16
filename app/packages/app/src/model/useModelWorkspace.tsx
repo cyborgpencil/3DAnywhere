@@ -349,6 +349,7 @@ function useDisplayWorldSolids(
   const activeEditId = rawActive?.editingFeatureId ?? null;
   const activeTone = rawActive?.tone ?? null;
   const activeMeshes = rawActive?.meshes;
+  const activeCutMeshes = rawActive?.cutMeshes;
   const activeOffset = rawActive?.offsetMm;
   const activeRotDeg = rawActive?.rotationDeg;
   const activeScale = rawActive?.scale;
@@ -361,6 +362,7 @@ function useDisplayWorldSolids(
             editingFeatureId: activeEditId,
             tone: activeTone,
             meshes: activeMeshes,
+            cutMeshes: activeCutMeshes,
             offsetMm: activeOffset,
             rotationDeg: activeRotDeg,
             scale: activeScale,
@@ -372,6 +374,7 @@ function useDisplayWorldSolids(
       activeEditId,
       activeTone,
       activeMeshes,
+      activeCutMeshes,
       activeOffset,
       activeRotDeg,
       activeScale,

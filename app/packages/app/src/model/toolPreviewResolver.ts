@@ -10,6 +10,7 @@ export type ToolPreviewSessionState = {
   readonly editingFeatureId: NodeId | null;
   readonly tone: ToolPreviewTone | null;
   readonly meshes?: readonly ToolPreviewMeshSource[] | undefined;
+  readonly cutMeshes?: readonly ToolPreviewMeshSource[] | undefined;
   readonly offsetMm?: Vec3Mm | undefined;
   readonly rotationDeg?: Vec3 | undefined;
   readonly scale?: Vec3 | undefined;
@@ -43,6 +44,7 @@ export type PartToolSessionsPreviewInput = {
     readonly editingFeatureId: NodeId | null;
     readonly toolPreviewTone: ToolPreviewTone | null;
     readonly meshes?: readonly ToolPreviewMeshSource[] | undefined;
+    readonly cutMeshes?: readonly ToolPreviewMeshSource[] | undefined;
     readonly offsetMm?: Vec3Mm | undefined;
     readonly rotationDeg?: Vec3 | undefined;
     readonly scale?: Vec3 | undefined;
@@ -90,6 +92,7 @@ export function partSessionsPreviewInput(
       editingFeatureId: externalToolPreview?.editingFeatureId ?? null,
       toolPreviewTone: externalToolPreview?.tone ?? null,
       meshes: externalToolPreview?.meshes,
+      cutMeshes: externalToolPreview?.cutMeshes,
       offsetMm: externalToolPreview?.offsetMm,
       rotationDeg: externalToolPreview?.rotationDeg,
       scale: externalToolPreview?.scale,
@@ -142,6 +145,7 @@ export function activeToolPreviewFromPartSessions(
       editingFeatureId: sessions.split.editingFeatureId,
       tone: sessions.split.toolPreviewTone,
       meshes: sessions.split.meshes,
+      cutMeshes: sessions.split.cutMeshes,
       offsetMm: sessions.split.offsetMm,
       rotationDeg: sessions.split.rotationDeg,
       scale: sessions.split.scale,
@@ -173,6 +177,9 @@ export function buildToolPreviewSpec(
   const views = active.meshes ?? toolPreviewMeshes ?? [];
   return {
     meshes: views.map((view) => view.mesh),
+    ...(active.cutMeshes && active.cutMeshes.length > 0
+      ? { cutMeshes: active.cutMeshes.map((view) => view.mesh) }
+      : {}),
     tone: active.tone,
     ...(active.offsetMm ? { offsetMm: active.offsetMm } : {}),
     ...(active.rotationDeg ? { rotationDeg: active.rotationDeg } : {}),

@@ -44,8 +44,12 @@ function createViewportPort(
         spec
           ? {
               editingFeatureId: null,
+              editingInstanceId: spec.editingInstanceId ?? null,
               tone: spec.tone,
               meshes: spec.meshes.map((mesh) => ({ mesh })),
+              ...(spec.cutMeshes && spec.cutMeshes.length > 0
+                ? { cutMeshes: spec.cutMeshes.map((mesh) => ({ mesh })) }
+                : {}),
               offsetMm: spec.offsetMm,
               rotationDeg: spec.rotationDeg,
               scale: spec.scale,

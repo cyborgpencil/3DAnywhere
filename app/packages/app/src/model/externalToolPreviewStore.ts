@@ -4,9 +4,12 @@ import type { ToolPreviewTone, WorldSolidMesh } from '@3da/render';
 /** A Part tool session outside the model workspace (Split, Move) that drives the tool-body overlay. */
 export type ExternalToolPreviewSession = {
   readonly editingFeatureId: NodeId | null;
+  readonly editingInstanceId?: NodeId | null | undefined;
   readonly tone: ToolPreviewTone | null;
   /** Optional pre-tessellated solid meshes (Move ghost reuses body geometry without copying buffers). */
   readonly meshes?: readonly { readonly mesh: WorldSolidMesh['mesh'] }[] | undefined;
+  /** Optional subtractive cut ghost meshes shown in coral over additive previews. */
+  readonly cutMeshes?: readonly { readonly mesh: WorldSolidMesh['mesh'] }[] | undefined;
   /** Optional world-space offset applied on the preview mesh transform. */
   readonly offsetMm?: Vec3Mm | undefined;
   /** Optional Euler XYZ rotation angles (deg) applied around `pivotMm` before `offsetMm`. */
@@ -48,8 +51,10 @@ export function createExternalToolPreviewStore(): ExternalToolPreviewStore {
         (next !== null &&
           current !== null &&
           next.editingFeatureId === current.editingFeatureId &&
+          (next.editingInstanceId ?? null) === (current.editingInstanceId ?? null) &&
           next.tone === current.tone &&
           meshesEqual(next.meshes, current.meshes) &&
+          meshesEqual(next.cutMeshes, current.cutMeshes) &&
           vec3sEqual(next.offsetMm, current.offsetMm) &&
           vec3sEqual(next.rotationDeg, current.rotationDeg) &&
           vec3sEqual(next.scale, current.scale) &&

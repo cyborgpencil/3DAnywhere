@@ -57,6 +57,7 @@ export type ModelSelectionRef = {
 export type ToolPreviewTone = 'add' | 'remove';
 
 export type ToolPreviewSpec = {
+  readonly editingInstanceId?: string | null | undefined;
   readonly meshes: readonly WorldSolidMeshData[];
   /** Optional subtractive cut overlays (holes, bores, cavities, windows) drawn in coral over add ghosts. */
   readonly cutMeshes?: readonly WorldSolidMeshData[] | undefined;
