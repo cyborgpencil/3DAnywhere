@@ -1,4 +1,5 @@
-import { type CameraState, type Vec3 } from '@3da/core';
+import type { CameraState, Vec3 } from '@3da/core';
+import type { WorldArtboardSpec } from './artboardLayer';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
 import type { DisplayScene } from './displayScene';
@@ -46,6 +47,7 @@ export type WorldSceneInput = {
   }[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly images?: readonly WorldImageQuad[] | undefined;
+  readonly artboards?: readonly WorldArtboardSpec[] | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
@@ -99,7 +101,27 @@ export type WorldScenePlan = {
 const EMPTY_SOLIDS: readonly WorldSolidMesh[] = [];
 const EMPTY_REFS: readonly ModelSelectionRef[] = [];
 const EMPTY_IMAGES: readonly WorldImageQuad[] = [];
+const EMPTY_ARTBOARDS: readonly WorldArtboardSpec[] = [];
 const EMPTY_SCANS: readonly WorldScanCloud[] = [];
+
+function artboardEq(a: WorldArtboardSpec, b: WorldArtboardSpec): boolean {
+  return (
+    a === b ||
+    (a.id === b.id &&
+      a.name === b.name &&
+      a.widthMm === b.widthMm &&
+      a.heightMm === b.heightMm &&
+      a.active === b.active &&
+      a.locked === b.locked &&
+      a.background.kind === b.background.kind &&
+      a.background.colorHex === b.background.colorHex &&
+      a.viewBox.x === b.viewBox.x &&
+      a.viewBox.y === b.viewBox.y &&
+      a.viewBox.width === b.viewBox.width &&
+      a.viewBox.height === b.viewBox.height &&
+      frameEq(a.frame, b.frame))
+  );
+}
 
 function scanEq(a: WorldScanCloud, b: WorldScanCloud): boolean {
   return a === b || (a.id === b.id && a.revision === b.revision && a.visible === b.visible);
@@ -171,7 +193,8 @@ function gridEq(a: WorldSceneInput, b: WorldSceneInput): boolean {
     (a.showGrid !== false) === (b.showGrid !== false) &&
     a.gridSizeMm === b.gridSizeMm &&
     frameEq(a.frame, b.frame) &&
-    tempSnapGridEq(a.tempSnapGrid, b.tempSnapGrid)
+    tempSnapGridEq(a.tempSnapGrid, b.tempSnapGrid) &&
+    listEq(a.artboards ?? EMPTY_ARTBOARDS, b.artboards ?? EMPTY_ARTBOARDS, artboardEq)
   );
 }
 

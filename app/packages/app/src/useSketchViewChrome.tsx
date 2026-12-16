@@ -63,6 +63,7 @@ import {
   collectSelectedSketchIds,
   computeUnifiedA11ySelectionCount,
   useMovePreviewLayers,
+  useWorldArtboards,
   useWorldImages,
 } from './useWorldPreviewLayers';
 
@@ -101,7 +102,7 @@ function buildViewTools(deps: {
   };
 }
 
-function NewSketchOrPlanePicker(props: {
+function renderNewSketchOrPlanePicker(props: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly newSketchOpen: boolean;
   readonly changePlaneOpen?: boolean | undefined;
@@ -205,7 +206,7 @@ function renderViewChrome(deps: {
           cubeDragCameraRef.current = null;
         }}
       />
-      <NewSketchOrPlanePicker {...deps} />
+      {renderNewSketchOrPlanePicker(deps)}
     </>
   );
 }
@@ -329,18 +330,21 @@ function buildViewChromeForDeps(
     onButtonHint: deps.onButtonHint,
     cubeDragCameraRef,
   });
-  return withShortcutHelp(
-    deps.sketch3dHudChrome || gpuNotice ? (
-      <>
-        {chrome}
-        {deps.sketch3dHudChrome}
-        {gpuNotice}
-      </>
-    ) : (
-      chrome
-    ),
-    deps.openMenu,
-    deps.onCloseMenu,
+  return (
+    <>
+      {deps.sketch3dHudChrome || gpuNotice ? (
+        <>
+          {chrome}
+          {deps.sketch3dHudChrome}
+          {gpuNotice}
+        </>
+      ) : (
+        chrome
+      )}
+      {deps.openMenu === 'shortcut-help' ? (
+        <LazyShortcutHelp onClose={() => deps.onCloseMenu?.()} />
+      ) : null}
+    </>
   );
 }
 
@@ -364,6 +368,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     deps.activeImageId,
     deps.ghostOutlineImageIds,
   );
+  const worldArtboards = useWorldArtboards(doc);
   const selectedSketchIds = useMemo(
     () => collectSelectedSketchIds(deps.selectedSolids),
     [deps.selectedSolids],
@@ -415,6 +420,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
       gpuRetryToken,
       onGpuContextChange,
       a11ySelectionCount,
+      worldArtboards,
     ),
     viewChrome: buildViewChromeForDeps(deps, viewTools, cubeDragCameraRef, gpuNotice),
     viewTools,
@@ -430,6 +436,7 @@ function renderWorldUnderlay(
   gpuRetryToken: number,
   onGpuContextChange: (snapshot: GpuContextSnapshot) => void,
   a11ySelectionCount: number,
+  artboards: ReturnType<typeof useWorldArtboards>,
 ): ReactElement {
   return (
     <>
@@ -457,6 +464,7 @@ function renderWorldUnderlay(
         points={u.points}
         solids={u.activeSolids}
         images={u.images}
+        artboards={artboards}
         scanClouds={deps.scanClouds}
         displayScene={deps.motionDisplay?.displayScene}
         timeCursor={deps.motionDisplay?.timeCursor}
@@ -486,19 +494,6 @@ function renderWorldUnderlay(
         lassoTestId="sketch-select-lasso"
         paintBrush={deps.paintBrush ?? null}
       />
-    </>
-  );
-}
-
-function withShortcutHelp(
-  viewChrome: ReactNode,
-  openMenu: OpenMenuKind | undefined,
-  onClose: (() => void) | undefined,
-): ReactElement {
-  return (
-    <>
-      {viewChrome}
-      {openMenu === 'shortcut-help' ? <LazyShortcutHelp onClose={() => onClose?.()} /> : null}
     </>
   );
 }

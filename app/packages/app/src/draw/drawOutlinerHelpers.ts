@@ -4,13 +4,59 @@ import {
   moveSketchToDrawContainerCommand,
   removeDrawLayerCommand,
   removeSketchFromLayerCommand,
+  removeSvgDocumentCommand,
   reorderDrawLayerCommand,
   type NodeId,
   type ProjectDocument,
+  type SvgDocumentNode,
 } from '@3da/core';
 import type { OutlinerMenuAction, OutlinerRow } from '@3da/ui';
+import { openExportSvgForDocument } from '../files/svgSession';
 import type { AppRuntime } from '../runtime';
-import { openDrawLayersPanel, setActiveDrawLayerId } from './drawLayersState';
+import {
+  createSketchInsideDocument,
+  getDrawLayersUiSnapshot,
+  openDocumentSettingsPanel,
+  openDrawLayersPanel,
+  setActiveDrawLayerId,
+  setActiveSvgDocumentId,
+} from './drawLayersState';
+
+function documentMenuActions(
+  row: OutlinerRow,
+  activeDocumentId: NodeId | null,
+): OutlinerMenuAction[] {
+  const isActive = row.id === activeDocumentId;
+  return [
+    {
+      key: 'draw-doc-settings',
+      label: 'Document Settings…',
+      testId: `outliner-doc-settings-action-${row.id}`,
+      run: () => {
+        openDocumentSettingsPanel(row.id);
+      },
+    },
+    {
+      key: 'draw-doc-set-active',
+      label: isActive ? 'Active Document' : 'Set as Active Document',
+      testId: `outliner-set-active-doc-${row.id}`,
+      disabled: isActive || row.locked,
+      tooltip: row.locked ? 'Locked document cannot be active' : undefined,
+      run: () => {
+        setActiveSvgDocumentId(row.id);
+      },
+    },
+    {
+      key: 'draw-doc-export-svg',
+      label: 'Export Document SVG…',
+      testId: `outliner-export-doc-svg-${row.id}`,
+      run: () => {
+        setActiveSvgDocumentId(row.id);
+        openExportSvgForDocument(row.id);
+      },
+    },
+  ];
+}
 
 function layerMenuActions(row: OutlinerRow, activeLayerId: NodeId | null): OutlinerMenuAction[] {
   const isActive = row.id === activeLayerId;
@@ -42,6 +88,19 @@ function decorateSketchInLayer(
   runtime: AppRuntime,
 ): OutlinerRow {
   const parent = row.parentId ? doc.nodes[row.parentId] : undefined;
+  if (parent?.kind === 'svg-document') {
+    const action: OutlinerMenuAction = {
+      key: 'draw-remove-from-doc',
+      label: 'Remove from Document',
+      testId: `outliner-remove-from-doc-${row.id}`,
+      disabled: row.locked || parent.locked,
+      run: () => {
+        const folderId = find2DFolder(runtime.store.getDocument())?.id ?? runtime.nextId();
+        runtime.store.dispatch(moveSketchToDrawContainerCommand(row.id, folderId));
+      },
+    };
+    return { ...row, extraMenuActions: [...(row.extraMenuActions ?? []), action] };
+  }
   if (parent?.kind !== 'draw-layer') return row;
   const action: OutlinerMenuAction = {
     key: 'draw-remove-from-layer',
@@ -56,12 +115,46 @@ function decorateSketchInLayer(
   return { ...row, extraMenuActions: [...(row.extraMenuActions ?? []), action] };
 }
 
-/** Decorates Outliner rows with 2D folder, DrawLayerNode swatches, active state, and layer menus. */
+function decorateSvgDocRow(
+  _node: SvgDocumentNode,
+  row: OutlinerRow,
+  activeDocumentId: NodeId | null,
+  runtime: AppRuntime,
+): OutlinerRow {
+  const newSketchAction: OutlinerMenuAction = {
+    key: 'draw-doc-new-sketch',
+    label: 'New Sketch in Document',
+    testId: `outliner-new-sketch-in-doc-${row.id}`,
+    disabled: row.locked,
+    run: () => {
+      createSketchInsideDocument(runtime, row.id);
+    },
+  };
+  return {
+    ...row,
+    ...(row.id === activeDocumentId ? { isActiveComponent: true } : {}),
+    extraButton: {
+      label: 'Edit',
+      testId: `outliner-doc-settings-${row.id}`,
+      onClick: () => {
+        openDocumentSettingsPanel(row.id);
+      },
+    },
+    extraMenuActions: [
+      ...(row.extraMenuActions ?? []),
+      ...documentMenuActions(row, activeDocumentId),
+      newSketchAction,
+    ],
+  };
+}
+
+/** Decorates Outliner rows with 2D folder, DrawLayerNode, and SvgDocumentNode controls. */
 export function decorateDrawOutlinerRows(
   doc: ProjectDocument,
   rows: readonly OutlinerRow[],
   activeLayerId: NodeId | null,
   runtime: AppRuntime,
+  activeDocumentId: NodeId | null = getDrawLayersUiSnapshot().activeDocumentId,
 ): readonly OutlinerRow[] {
   if (!isFeatureEnabled('drawMode')) return rows;
   return rows.map((row) => {
@@ -77,16 +170,21 @@ export function decorateDrawOutlinerRows(
     }
     if (row.kind === 'draw-layer') {
       const node = doc.nodes[row.id];
-      const isActive = row.id === activeLayerId;
       return {
         ...row,
         ...(node?.kind === 'draw-layer' ? { colorDotHex: node.color } : {}),
-        ...(isActive ? { isActiveComponent: true } : {}),
+        ...(row.id === activeLayerId ? { isActiveComponent: true } : {}),
         extraMenuActions: [
           ...(row.extraMenuActions ?? []),
           ...layerMenuActions(row, activeLayerId),
         ],
       };
+    }
+    if (row.kind === 'svg-document') {
+      const node = doc.nodes[row.id];
+      if (node?.kind === 'svg-document') {
+        return decorateSvgDocRow(node, row, activeDocumentId, runtime);
+      }
     }
     if (row.kind === 'sketch') {
       return decorateSketchInLayer(doc, row, runtime);
@@ -95,12 +193,21 @@ export function decorateDrawOutlinerRows(
   });
 }
 
-/** Deletes a DrawLayerNode non-destructively (promotes child sketches up to the 2D folder). */
+/** Deletes a DrawLayerNode or SvgDocumentNode non-destructively (keeps child sketches). */
 export function dispatchDrawOutlinerDelete(runtime: AppRuntime, id: NodeId): boolean {
   const node = runtime.store.getDocument().nodes[id];
-  if (node?.kind !== 'draw-layer') return false;
-  runtime.store.dispatch(removeDrawLayerCommand(id, 'keep-sketches'));
-  return true;
+  if (node?.kind === 'draw-layer') {
+    runtime.store.dispatch(removeDrawLayerCommand(id, 'keep-sketches'));
+    return true;
+  }
+  if (node?.kind === 'svg-document') {
+    runtime.store.dispatch(removeSvgDocumentCommand(id, 'keep-sketches'));
+    if (getDrawLayersUiSnapshot().activeDocumentId === id) {
+      setActiveSvgDocumentId(null);
+    }
+    return true;
+  }
+  return false;
 }
 
 /** Reorders a DrawLayerNode inside the 2D folder or SvgDocument. */

@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { isFeatureEnabled, type CameraState, type NodeId } from '@3da/core';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
+import {
+  findBasePlaneId,
+  getSketchNode,
+  isFeatureEnabled,
+  type CameraState,
+  type NodeId,
+} from '@3da/core';
 import {
   OffAxisSketchOverlay,
   SketchCanvas,
@@ -7,6 +13,8 @@ import {
   type RenderGhostFlatBody,
   type SketchSceneData,
 } from '@3da/ui';
+import { buildSketchArtboards } from '../draw/drawArtboardBuilder';
+import { getDrawLayersUiSnapshot, subscribeDrawLayersUi } from '../draw/drawLayersState';
 import { buildSketchImageRenderables } from '../images/imageProjection';
 import { computeGhostFlatSvgTransform } from '../modeView/ghostFlatOutline';
 import type { AppRuntime } from '../runtime';
@@ -30,7 +38,11 @@ export type LiveSketchSceneSlotProps = {
   readonly params: LiveSketchSceneParams;
 };
 
-function computeLiveScene(params: LiveSketchSceneParams, camera: CameraState): SketchSceneData {
+function computeLiveScene(
+  params: LiveSketchSceneParams,
+  camera: CameraState,
+  activeDocumentId: NodeId | null,
+): SketchSceneData {
   const frame = getActivePlaneFrame(params.doc);
   const selectedImgSet =
     params.selectedImageIds && params.selectedImageIds.length > 0
@@ -49,9 +61,19 @@ function computeLiveScene(params: LiveSketchSceneParams, camera: CameraState): S
       selectedImgSet,
     ),
   });
-  if (!params.ghostFlatBodies) return vm.scene;
+  const activePlaneId =
+    (params.doc.activeSketchId
+      ? getSketchNode(params.doc, params.doc.activeSketchId)?.planeId
+      : undefined) ??
+    findBasePlaneId(params.doc, 'XY') ??
+    null;
+  const artboards = buildSketchArtboards(params.doc, activeDocumentId, activePlaneId, (pt) =>
+    projectSketchToCanvas(pt, params.viewport, camera, frame),
+  );
+  const baseWithArtboards = artboards ? { ...vm.scene, artboards } : vm.scene;
+  if (!params.ghostFlatBodies) return baseWithArtboards;
   return {
-    ...vm.scene,
+    ...baseWithArtboards,
     ghostFlatBodies: params.ghostFlatBodies,
     ghostFlatTransform: computeGhostFlatSvgTransform((pt) =>
       projectSketchToCanvas(pt, params.viewport, camera, frame),
@@ -65,6 +87,7 @@ function computeLiveScene(params: LiveSketchSceneParams, camera: CameraState): S
  */
 export function LiveSketchSceneSlot(props: LiveSketchSceneSlotProps): ReactElement {
   const { runtime, viewMode, uiMode, nodeSizeScale, baseScene, openEndBadges, params } = props;
+  const drawUi = useSyncExternalStore(subscribeDrawLayersUi, getDrawLayersUiSnapshot);
   const hasOffAxisContent =
     viewMode === '3d-view' &&
     ((baseScene.dimensionLeaders?.length ?? 0) > 0 ||
@@ -90,10 +113,29 @@ export function LiveSketchSceneSlot(props: LiveSketchSceneSlotProps): ReactEleme
     }, 'overlay');
   }, [needsCameraSync, runtime]);
 
-  const activeScene = useMemo(
-    () => (needsCameraSync && liveCamera ? computeLiveScene(params, liveCamera) : baseScene),
-    [needsCameraSync, liveCamera, params, baseScene],
-  );
+  const activeScene = useMemo(() => {
+    if (needsCameraSync && liveCamera) {
+      return computeLiveScene(params, liveCamera, drawUi.activeDocumentId);
+    }
+    if (viewMode === 'sketch' && isFeatureEnabled('drawMode')) {
+      const cam = runtime.imperativeCamera.getCamera();
+      const frame = getActivePlaneFrame(params.doc);
+      const activePlaneId =
+        (params.doc.activeSketchId
+          ? getSketchNode(params.doc, params.doc.activeSketchId)?.planeId
+          : undefined) ??
+        findBasePlaneId(params.doc, 'XY') ??
+        null;
+      const artboards = buildSketchArtboards(
+        params.doc,
+        drawUi.activeDocumentId,
+        activePlaneId,
+        (pt) => projectSketchToCanvas(pt, params.viewport, cam, frame),
+      );
+      if (artboards) return { ...baseScene, artboards };
+    }
+    return baseScene;
+  }, [needsCameraSync, liveCamera, params, drawUi.activeDocumentId, viewMode, runtime, baseScene]);
 
   return (
     <>

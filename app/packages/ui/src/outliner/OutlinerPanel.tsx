@@ -79,6 +79,7 @@ export type OutlinerPanelProps = {
   readonly canAddHere?: ((row: OutlinerRow) => boolean) | undefined;
   readonly onAddHere?: ((id: NodeId) => void) | undefined;
   readonly onOpenDrawLayers?: (() => void) | undefined;
+  readonly onOpenDrawDocument?: (() => void) | undefined;
   readonly onClose: () => void;
   readonly onToggleDock: () => void;
   readonly onHeaderPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
@@ -193,6 +194,16 @@ function OutlinerToolbar(
           onClick={props.onOpenDrawLayers}
         >
           2D Layers
+        </button>
+      ) : null}
+      {props.onOpenDrawDocument ? (
+        <button
+          type="button"
+          data-testid="outliner-draw-doc-btn"
+          data-tooltip="SVG Document settings"
+          onClick={props.onOpenDrawDocument}
+        >
+          Document
         </button>
       ) : null}
     </div>
@@ -336,6 +347,8 @@ const OUTSIDE_CLOSE_EXCEPTIONS = [
   'draw-layers-panel',
   'outliner-draw-layers-btn',
   'outliner-open-draw-layers',
+  'draw-document-panel',
+  'outliner-draw-doc-btn',
 ] as const;
 
 function OutlinerListSection(props: {

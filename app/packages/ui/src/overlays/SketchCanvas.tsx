@@ -20,6 +20,7 @@ import {
   appliedStrokeStyle,
   renderAppliedSplines,
   renderSketchUnderlays,
+  type RenderSketchArtboard,
   type RenderSpline,
 } from './sketchStrokeStyle';
 import { renderPreviewGeometry, renderPreviewPoints } from './sketchPreviewLayer';
@@ -120,6 +121,7 @@ export type SketchSceneData = {
   readonly snap: SketchSnapRenderData | null;
   readonly loupeTargetPx: Point2D | null;
   readonly blockedDrag?: RenderBlockedDrag | null | undefined;
+  readonly artboards?: readonly RenderSketchArtboard[] | undefined;
   readonly images?: readonly RenderSketchImage[] | undefined;
 };
 

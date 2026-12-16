@@ -27,6 +27,24 @@ export type SvgExportLayers = 'per-sketch' | 'flat';
 
 export const DEFAULT_SVG_STROKE_WIDTH_MM = 0.25;
 
+export type SvgArtboardBackgroundOptions = {
+  readonly kind: 'white' | 'grid' | 'transparent' | 'color';
+  readonly colorHex?: string | undefined;
+};
+
+export type SvgArtboardExportOptions = {
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly viewBox: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+  readonly dpi?: number | undefined;
+  readonly background?: SvgArtboardBackgroundOptions | undefined;
+};
+
 export type SvgExportOptions = {
   readonly unit?: SvgExportUnit | undefined;
   readonly curves?: SvgExportCurves | undefined;
@@ -35,6 +53,7 @@ export type SvgExportOptions = {
   readonly strokeWidthMm?: number | undefined;
   readonly paddingMm?: number | undefined;
   readonly entityIds?: ReadonlySet<NodeId> | undefined;
+  readonly artboard?: SvgArtboardExportOptions | undefined;
 };
 
 export type SvgExportTargets = {
@@ -68,6 +87,18 @@ function computeBounds(pieces: readonly ExportPiece[]): {
   return { minX, minY, maxX, maxY };
 }
 
+function artboardBackgroundMarkup(
+  vx: number,
+  vy: number,
+  vw: number,
+  vh: number,
+  bg: SvgArtboardBackgroundOptions | undefined,
+): string {
+  if (!bg || bg.kind === 'transparent' || bg.kind === 'grid') return '';
+  const fill = bg.kind === 'color' ? (bg.colorHex ?? '#ffffff') : '#ffffff';
+  return `<rect data-artboard-bg="true" x="${fmtSvgNum(vx)}" y="${fmtSvgNum(vy)}" width="${fmtSvgNum(vw)}" height="${fmtSvgNum(vh)}" fill="${escapeXmlAttr(fill)}" stroke="none" />`;
+}
+
 function formatSvgRoot(
   body: string,
   allPieces: readonly ExportPiece[],
@@ -75,7 +106,18 @@ function formatSvgRoot(
   unit: number,
   padMm: number,
   strokeWidthMm: number,
+  artboard?: SvgArtboardExportOptions,
 ): string {
+  if (artboard) {
+    const w = Math.max(artboard.widthMm / unit, 1e-6);
+    const h = Math.max(artboard.heightMm / unit, 1e-6);
+    const vx = artboard.viewBox.x / unit;
+    const vy = artboard.viewBox.y / unit;
+    const vw = Math.max(artboard.viewBox.width / unit, 1e-6);
+    const vh = Math.max(artboard.viewBox.height / unit, 1e-6);
+    const bgRect = artboardBackgroundMarkup(vx, vy, vw, vh, artboard.background);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${fmtSvgNum(w)}${unitName}" height="${fmtSvgNum(h)}${unitName}" viewBox="${fmtSvgNum(vx)} ${fmtSvgNum(vy)} ${fmtSvgNum(vw)} ${fmtSvgNum(vh)}" fill="none" stroke="#14181f" stroke-width="${fmtSvgNum(strokeWidthMm / unit)}">${bgRect}${body}</svg>`;
+  }
   const { minX, minY, maxX, maxY } = computeBounds(allPieces);
   const x = (minX - padMm) / unit;
   const y = (minY - padMm) / unit;
@@ -172,6 +214,29 @@ export function getVisibleSketches(doc: ProjectDocument): readonly SketchNode[] 
   return result;
 }
 
+/** Visible sketches nested directly inside an SvgDocumentNode or its child DrawLayerNodes. */
+export function getDocumentSketches(doc: ProjectDocument, svgDocId: NodeId): readonly SketchNode[] {
+  const root = doc.nodes[svgDocId];
+  if (root?.kind !== 'svg-document' || !root.visible) return [];
+  const result: SketchNode[] = [];
+  const visited = new Set<NodeId>();
+  const walk = (nodeId: NodeId): void => {
+    if (visited.has(nodeId)) return;
+    visited.add(nodeId);
+    const node = doc.nodes[nodeId];
+    if (!node || !node.visible) return;
+    if (node.kind === 'sketch') {
+      result.push(node);
+      return;
+    }
+    if (isContainerNode(node)) {
+      for (const childId of node.childIds) walk(childId);
+    }
+  };
+  walk(svgDocId);
+  return result;
+}
+
 /** Selected sketch entity IDs eligible for export (excludes points and reference outlines). */
 export function exportableSelectedEntityIds(
   sketch: SketchNode | null,
@@ -240,7 +305,11 @@ export function sketchesToSvg(
   options: SvgExportOptions = {},
 ): string {
   const unitName = options.unit ?? 'mm';
-  const unit = MM_PER_SVG_UNIT[unitName];
+  const dpi = options.artboard?.dpi;
+  const unit =
+    unitName === 'px' && dpi !== undefined && Number.isFinite(dpi) && dpi > 0
+      ? 25.4 / dpi
+      : MM_PER_SVG_UNIT[unitName];
   const curves = options.curves ?? 'native';
   const construction = options.construction ?? 'omit';
   const layers = options.layers ?? 'per-sketch';
@@ -261,7 +330,7 @@ export function sketchesToSvg(
   }));
   const allPieces = groups.flatMap((group) => group.pieces);
   const body = buildBody(groups, construction, layers, unit);
-  return formatSvgRoot(body, allPieces, unitName, unit, padMm, strokeWidthMm);
+  return formatSvgRoot(body, allPieces, unitName, unit, padMm, strokeWidthMm, options.artboard);
 }
 
 /** Exports a single sketch to flat SVG by default (legacy signature). */

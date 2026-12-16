@@ -7,6 +7,7 @@ export type SvgSession = {
 export type SvgActions = {
   readonly importSvg: () => void;
   readonly exportSvg: () => void;
+  readonly exportSvgForDocument?: ((docId: string) => void) | undefined;
   readonly dropSvg: (file: File) => void;
 };
 
@@ -25,6 +26,13 @@ export function readSvgContext(): SvgSession {
 
 export function setSvgActions(next: SvgActions | null): void {
   actions = next;
+}
+
+/** Opens the Export SVG dialog pre-bound to a specific SvgDocumentNode (Draw Mode). */
+export function openExportSvgForDocument(docId: string): boolean {
+  if (!actions?.exportSvgForDocument) return false;
+  actions.exportSvgForDocument(docId);
+  return true;
 }
 
 /** Desktop-only. Returns false on the phone inner screen so the key is not swallowed. */

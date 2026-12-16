@@ -51,6 +51,7 @@ export {
   type RenderLine,
   type RenderPoint,
   type RenderProfileRegion,
+  type RenderSketchArtboard,
   type RenderSketchImage,
   type RenderSpline,
   type SketchSceneData,
@@ -385,3 +386,9 @@ export {
   type DrawLayerSketchItem,
   type DrawLayersPanelProps,
 } from './draw/DrawLayersPanel';
+export {
+  DocumentSettingsPanel,
+  type DocumentSettingsPanelProps,
+  type DocumentSettingsPatch,
+} from './draw/DocumentSettingsPanel';
+export { displayUnitToMm, mmToDisplayUnit } from './draw/drawDocumentUnits';

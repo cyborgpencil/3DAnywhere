@@ -157,7 +157,8 @@ function buildDocumentNodeRow(
     node.parentId !== null &&
     !isSpecialFolder &&
     !isImage &&
-    node.kind !== 'draw-layer';
+    node.kind !== 'draw-layer' &&
+    node.kind !== 'svg-document';
   const canReorder =
     allowReorder && !node.locked && node.parentId !== null && !isSpecialFolder && !isImage;
   const hasChildren = isContainerNode(node) && node.childIds.length > 0;

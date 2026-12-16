@@ -32,3 +32,4 @@ export {
 } from '@3da/ui';
 export { OutlinerWorkspacePanel } from '../outliner/OutlinerWorkspacePanel';
 export { DrawLayersWorkspacePanel } from '../draw/DrawLayersWorkspacePanel';
+export { DocumentSettingsWorkspacePanel } from '../draw/DocumentSettingsWorkspacePanel';

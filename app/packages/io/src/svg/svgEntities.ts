@@ -3,6 +3,7 @@ import {
   createId,
   createSketchCommand,
   getSketchNode,
+  moveSketchToDrawContainerCommand,
   type Command,
   type IdGenerator,
   type NodeId,
@@ -16,7 +17,7 @@ import type { SvgImportCounts } from './svgReport';
 
 export const SVG_JOIN_MM = 0.01;
 
-export type SvgImportPlace = 'active' | 'new-xy';
+export type SvgImportPlace = 'active' | 'new-xy' | 'document';
 
 export type SvgImportBuild = {
   readonly commands: readonly Command[];
@@ -233,6 +234,7 @@ export function commandsForSvgImport(
   parsed: ParsedSvg,
   options?: {
     readonly place?: SvgImportPlace | undefined;
+    readonly targetDocumentId?: NodeId | undefined;
     readonly joinMm?: number | undefined;
     readonly ids?: IdGenerator | undefined;
   },
@@ -248,19 +250,34 @@ export function commandsForSvgImport(
   for (const shape of parsed.shapes) {
     if (addShape(bag, shape)) imported += 1;
   }
+  const place = options?.place ?? 'active';
   if (imported === 0) {
     return {
       commands: [],
-      sketchId: targetSketchId(doc, options?.place ?? 'active'),
+      sketchId: targetSketchId(doc, place),
       imported: 0,
       entityIds: [],
       counts: { total: 0, lines: 0, arcs: 0, circles: 0, splines: 0, ellipses: 0 },
     };
   }
-  const existing = targetSketchId(doc, options?.place ?? 'active');
+  const targetDocNode =
+    place === 'document' && options?.targetDocumentId
+      ? doc.nodes[options.targetDocumentId]
+      : undefined;
+  const validTargetDoc =
+    targetDocNode?.kind === 'svg-document' && !targetDocNode.locked ? targetDocNode : undefined;
+  const existing = targetSketchId(doc, place);
   const sketchId = existing ?? bag.ids();
   const commands: Command[] = [];
-  if (!existing) commands.push(createSketchCommand({ id: sketchId, activate: true }));
+  if (!existing) {
+    commands.push(
+      createSketchCommand({
+        id: sketchId,
+        ...(validTargetDoc ? { planeId: validTargetDoc.planeId } : {}),
+        activate: true,
+      }),
+    );
+  }
   for (const point of bag.points) {
     if (!bag.used.has(point.id)) continue;
     commands.push(
@@ -274,6 +291,9 @@ export function commandsForSvgImport(
     );
   }
   for (const entity of bag.entities) commands.push(addSketchEntityCommand(sketchId, entity));
+  if (!existing && validTargetDoc) {
+    commands.push(moveSketchToDrawContainerCommand(sketchId, validTargetDoc.id));
+  }
   return {
     commands,
     sketchId,

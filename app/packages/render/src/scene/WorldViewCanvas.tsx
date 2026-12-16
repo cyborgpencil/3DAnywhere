@@ -15,6 +15,7 @@ import {
 } from '@3da/core';
 import { PerspectiveCamera } from 'three';
 import { createMatchedThreeCamera, syncThreeCamera } from '../camera/syncThreeCamera';
+import type { WorldArtboardSpec } from './artboardLayer';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
 import type { PrintabilityOverlayVisual } from './printabilityOverlay';
@@ -66,6 +67,7 @@ export type WorldViewCanvasProps = {
   readonly points: readonly WorldPointMark[];
   readonly solids?: readonly WorldSolidMesh[] | undefined;
   readonly images?: readonly WorldImageQuad[] | undefined;
+  readonly artboards?: readonly WorldArtboardSpec[] | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
@@ -153,6 +155,7 @@ function worldCanvasDataAttrs(props: WorldViewCanvasProps, previewExtent: string
     (activeImage ? `image:${activeImage.id}` : '');
   const ghostOutlines = props.ghostOutlines ?? [];
   return {
+    'data-artboard-count': props.artboards?.length ?? 0,
     'data-image-count': props.images?.length ?? 0,
     'data-image-preview': props.images?.some((img) => img.preview) ? 'true' : 'false',
     'data-outline-width-px': String(

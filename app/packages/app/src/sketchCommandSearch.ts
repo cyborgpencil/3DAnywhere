@@ -69,7 +69,9 @@ export function commandSearchFor(
   const drawEnabled = isFeatureEnabled('drawMode');
   const catalog = drawEnabled
     ? COMMAND_CATALOG
-    : COMMAND_CATALOG.filter((command) => command.id !== 'draw.layers');
+    : COMMAND_CATALOG.filter(
+        (command) => command.id !== 'draw.layers' && command.id !== 'draw.document',
+      );
   const visible = ctx.desktop
     ? catalog
     : catalog.filter((command) => !command.id.startsWith('svg.'));

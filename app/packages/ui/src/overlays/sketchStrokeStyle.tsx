@@ -4,6 +4,19 @@ import type { GridLineDescriptor, ViewportRect } from './canvasGeometry';
 import { GhostFlatLayer, type RenderGhostFlatBody } from './GhostFlatLayer';
 import { SketchImagesLayer, type RenderSketchImage } from './SketchImagesLayer';
 
+export type RenderSketchArtboard = {
+  readonly id: string;
+  readonly name: string;
+  readonly xPx: number;
+  readonly yPx: number;
+  readonly widthPx: number;
+  readonly heightPx: number;
+  readonly backgroundKind: 'white' | 'grid' | 'transparent' | 'color';
+  readonly backgroundHex?: string | undefined;
+  readonly active: boolean;
+  readonly locked: boolean;
+};
+
 export type RenderSpline = {
   readonly id: string;
   readonly pointsPx: readonly Point2D[];
@@ -152,11 +165,64 @@ export function renderSketchGridAndAxes(
   );
 }
 
+function renderSketchArtboards(
+  artboards: readonly RenderSketchArtboard[] | undefined,
+): ReactElement | null {
+  if (!artboards || artboards.length === 0) return null;
+  return (
+    <g data-testid="sketch-artboards">
+      {artboards.map((board) => {
+        const fill =
+          board.backgroundKind === 'white'
+            ? '#f4f6f8'
+            : board.backgroundKind === 'grid'
+              ? '#242b33'
+              : board.backgroundKind === 'color'
+                ? (board.backgroundHex ?? '#262c34')
+                : 'none';
+        const fillOpacity =
+          board.backgroundKind === 'transparent'
+            ? 0
+            : board.backgroundKind === 'white'
+              ? 0.08
+              : 0.22;
+        const stroke = board.locked ? '#ff8a3d' : board.active ? '#2ec4c6' : '#8b939b';
+        return (
+          <g
+            key={board.id}
+            data-testid={`sketch-artboard-${board.id}`}
+            data-active={board.active ? 'true' : 'false'}
+            data-bg={board.backgroundKind}
+            data-locked={board.locked ? 'true' : 'false'}
+            pointerEvents="none"
+          >
+            <rect
+              x={board.xPx}
+              y={board.yPx}
+              width={board.widthPx}
+              height={board.heightPx}
+              fill={fill}
+              fillOpacity={fillOpacity}
+              stroke={stroke}
+              strokeWidth={board.active ? 1.8 : 1.1}
+              strokeDasharray={board.locked ? '6 4' : undefined}
+            />
+            <text x={board.xPx + 6} y={board.yPx - 6} fill={stroke} fontSize={11} fontWeight={600}>
+              {board.name}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 export function renderSketchUnderlays(input: {
   readonly viewport: ViewportRect;
   readonly originPx: Point2D;
   readonly gridLines: readonly GridLineDescriptor[];
   readonly tempGridLines?: readonly GridLineDescriptor[] | undefined;
+  readonly artboards?: readonly RenderSketchArtboard[] | undefined;
   readonly images?: readonly RenderSketchImage[] | undefined;
   readonly ghostFlatBodies?: readonly RenderGhostFlatBody[] | undefined;
   readonly ghostFlatTransform?: string | undefined;
@@ -169,6 +235,7 @@ export function renderSketchUnderlays(input: {
         input.gridLines,
         input.tempGridLines,
       )}
+      {renderSketchArtboards(input.artboards)}
       <SketchImagesLayer images={input.images} />
       <GhostFlatLayer bodies={input.ghostFlatBodies} transform={input.ghostFlatTransform} />
     </>

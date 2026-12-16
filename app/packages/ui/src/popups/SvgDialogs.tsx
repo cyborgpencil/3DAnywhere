@@ -317,6 +317,7 @@ export type SvgExportDialogProps = {
   readonly construction: string;
   readonly layers: string;
   readonly strokeWidth: string;
+  readonly viewBoxLabel?: string | undefined;
   readonly error?: string | undefined;
   readonly onScope: (value: string) => void;
   readonly onFileName: (value: string) => void;
@@ -448,7 +449,7 @@ export function SvgExportDialog(props: SvgExportDialogProps): ReactElement {
       <div className="dlg-row">
         <span className="dlg-row__label">View box</span>
         <span className="svg-dialog__val" data-testid="svg-export-viewbox">
-          fit to geometry + 2 mm
+          {props.viewBoxLabel ?? 'fit to geometry + 2 mm'}
         </span>
       </div>
     </SvgDialogFrame>

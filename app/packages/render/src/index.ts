@@ -106,6 +106,11 @@ export {
   type PrintabilityOverlayVisual,
 } from './scene/printabilityOverlay';
 export { type WorldPlanePreview } from './scene/planePreview';
+export {
+  addArtboards,
+  type WorldArtboardBackground,
+  type WorldArtboardSpec,
+} from './scene/artboardLayer';
 export { createRetainedImages, type WorldImageQuad } from './scene/retainedImages';
 export {
   createRetainedPoints,

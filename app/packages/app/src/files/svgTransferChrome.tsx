@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactElement } from 'react';
-import { getSketchNode, type NodeId, type ProjectDocument } from '@3da/core';
+import { getSketchNode, isFeatureEnabled, type NodeId, type ProjectDocument } from '@3da/core';
 import {
   formatShareExportToast,
   formatSvgNotReadSummary,
@@ -17,6 +17,7 @@ import {
 import { SvgDropOverlay, SvgExportDialog, SvgImportDialog, SvgImportReport } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import type { ShowToast } from './projectFileActions';
+import { resolveUnlockedImportDocument } from './svgDocumentTransfer';
 import {
   commitSvgExport,
   commitSvgImport,
@@ -66,6 +67,7 @@ function closeAfterImport(
 }
 
 function ImportDialog(props: {
+  readonly doc: ProjectDocument;
   readonly draft: ImportDraft;
   readonly hasActive: boolean;
   readonly activeSketchName: string;
@@ -73,6 +75,26 @@ function ImportDialog(props: {
   readonly onApplyImport: () => void;
 }): ReactElement {
   const view = describeImport(props.draft, props.hasActive);
+  const targetDoc = resolveUnlockedImportDocument(props.doc, props.draft.targetDocumentId);
+  const places = [
+    {
+      value: 'active',
+      label: props.activeSketchName,
+      testId: 'svg-place-active',
+      disabled: !props.hasActive,
+    },
+    { value: 'new-xy', label: 'New sketch on XY', testId: 'svg-place-new' },
+    ...(isFeatureEnabled('drawMode')
+      ? [
+          {
+            value: 'document',
+            label: targetDoc ? targetDoc.name : 'Document (none)',
+            testId: 'svg-place-document',
+            disabled: targetDoc === null,
+          },
+        ]
+      : []),
+  ];
   return (
     <SvgImportDialog
       fileName={props.draft.fileName}
@@ -83,15 +105,7 @@ function ImportDialog(props: {
       unit={props.draft.unit}
       scale={props.draft.scale}
       sizeLabel={view.sizeLabel}
-      places={[
-        {
-          value: 'active',
-          label: props.activeSketchName,
-          testId: 'svg-place-active',
-          disabled: !props.hasActive,
-        },
-        { value: 'new-xy', label: 'New sketch on XY', testId: 'svg-place-new' },
-      ]}
+      places={places}
       place={view.place}
       curves={props.draft.curves}
       ellipses={props.draft.ellipses}
@@ -105,7 +119,11 @@ function ImportDialog(props: {
         props.setImportDraft({ ...props.draft, scale });
       }}
       onPlace={(place) => {
-        props.setImportDraft({ ...props.draft, place: place as SvgPlace });
+        props.setImportDraft({
+          ...props.draft,
+          place: place as SvgPlace,
+          targetDocumentId: place === 'document' ? (targetDoc?.id ?? null) : null,
+        });
       }}
       onCurves={(curves) => {
         props.setImportDraft({ ...props.draft, curves: curves as SvgCurveMode });
@@ -158,8 +176,8 @@ function ExportDialog(props: {
           value: 'visible',
           label: 'All visible sketches',
           testId: 'svg-export-what-visible',
-          disabled: !view.hasVisible,
-          tooltip: view.hasVisible ? undefined : 'No visible sketches',
+          disabled: !view.hasVisible && !draft.svgDocumentId,
+          tooltip: view.hasVisible || draft.svgDocumentId ? undefined : 'No visible sketches',
         },
         {
           value: 'selection',
@@ -177,6 +195,7 @@ function ExportDialog(props: {
       construction={draft.construction}
       layers={draft.layers}
       strokeWidth={draft.strokeWidth}
+      viewBoxLabel={view.viewBoxLabel}
       error={view.error}
       onScope={(scope) => {
         update({ scope: scope as SvgExportScope });
@@ -313,6 +332,7 @@ export function SvgTransferChrome(props: SvgChromeProps): ReactElement {
       ) : null}
       {props.importDraft ? (
         <ImportDialog
+          doc={doc}
           draft={props.importDraft}
           hasActive={hasActive}
           activeSketchName={activeSketchName}

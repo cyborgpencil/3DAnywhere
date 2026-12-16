@@ -1,6 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { NodeId, ProjectDocument } from '@3da/core';
 import type { ModelSelectionRef } from '@3da/render';
+import { getDrawLayersUiSnapshot, subscribeDrawLayersUi } from './draw/drawLayersState';
+import { buildWorldArtboards } from './draw/drawArtboardBuilder';
 import type { MovePreview } from '../../features/move/src/index';
 import type { IdleNodeSnapshot } from '../../features/close-gap/src/index';
 import { buildWorldImageQuads } from './images/imageProjection';
@@ -78,6 +80,15 @@ export function useWorldImages(
         ghostIds,
       }),
     [activeImageId, doc, ghostIds, imageEntries, previewOverride, selectedIds],
+  );
+}
+
+/** Subscribes to active SVG Document state and builds 3D retained artboard visuals. */
+export function useWorldArtboards(doc: ProjectDocument) {
+  const drawUi = useSyncExternalStore(subscribeDrawLayersUi, getDrawLayersUiSnapshot);
+  return useMemo(
+    () => buildWorldArtboards(doc, drawUi.activeDocumentId),
+    [doc, drawUi.activeDocumentId],
   );
 }
 

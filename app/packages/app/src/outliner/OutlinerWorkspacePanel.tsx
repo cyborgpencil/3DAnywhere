@@ -28,6 +28,7 @@ import { useModeView } from '../modeView/useModeView';
 import { loadSendSketchFeature } from '../sendSketch/sendSketchLoader';
 import {
   getDrawLayersUiSnapshot,
+  openDocumentSettingsPanel,
   openDrawLayersPanel,
   subscribeDrawLayersUi,
 } from '../draw/drawLayersState';
@@ -250,6 +251,7 @@ function useOutlinerRows(
   imageEntries: ReturnType<typeof getImageEntriesSnapshot>,
   setRemoveImageId: (id: NodeId | null) => void,
   activeLayerId: NodeId | null,
+  activeDocumentId: NodeId | null,
 ): readonly OutlinerRow[] {
   const modeView = useModeView(props.runtime);
   const { setRenamingId, setRenameValue } = props;
@@ -270,11 +272,17 @@ function useOutlinerRows(
     [props.doc.nodes],
   );
   const styledRows = useMemo((): readonly OutlinerRow[] => {
-    const decorated = decorateDrawOutlinerRows(props.doc, baseRows, activeLayerId, props.runtime);
+    const decorated = decorateDrawOutlinerRows(
+      props.doc,
+      baseRows,
+      activeLayerId,
+      props.runtime,
+      activeDocumentId,
+    );
     return decorated.map((row) =>
       styleOutlinerRow(row, props.doc, editableFeatureIds, props.doc.bodyStyles),
     );
-  }, [activeLayerId, baseRows, editableFeatureIds, props.doc, props.runtime]);
+  }, [activeDocumentId, activeLayerId, baseRows, editableFeatureIds, props.doc, props.runtime]);
   return useMemo((): readonly OutlinerRow[] => {
     if (!imagesMod) return styledRows;
     return imagesMod.buildProjectImageOutlinerRows(
@@ -390,11 +398,18 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
     imageEntries,
     setRemoveImageId,
     drawLayersUi.activeLayerId,
+    drawLayersUi.activeDocumentId,
   );
   const actions = buildWorkspaceOutlinerActions(props, setNewCompParentId);
   const docHasHidden = useMemo(() => hasHiddenNodes(props.doc), [props.doc]);
   const addHere = useAddHereHandlers(props, sketchSelection.entityIds);
-  const drawLayersTrigger = isFeatureEnabled('drawMode') ? openDrawLayersPanel : undefined;
+  const drawEnabled = isFeatureEnabled('drawMode');
+  const drawLayersTrigger = drawEnabled ? openDrawLayersPanel : undefined;
+  const drawDocTrigger = drawEnabled
+    ? () => {
+        openDocumentSettingsPanel();
+      }
+    : undefined;
   return (
     <>
       <OutlinerPanel
@@ -424,6 +439,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
         canAddHere={addHere.canAddHere}
         onAddHere={addHere.onAddHere}
         onOpenDrawLayers={drawLayersTrigger}
+        onOpenDrawDocument={drawDocTrigger}
         {...actions}
       />
       <OutlinerExtraDialogs

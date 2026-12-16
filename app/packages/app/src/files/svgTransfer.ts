@@ -1,4 +1,4 @@
-import { getSketchNode, type NodeId, type ProjectDocument } from '@3da/core';
+import { getSketchNode, isFeatureEnabled, type NodeId, type ProjectDocument } from '@3da/core';
 import { summarizeSketchRegions } from '../../../features/svg-outputs/src/index';
 import {
   DEFAULT_SVG_STROKE_WIDTH_MM,
@@ -7,6 +7,7 @@ import {
   downloadFile,
   exportableSelectedEntityIds,
   formatShareExportToast,
+  getDocumentSketches,
   getVisibleSketches,
   formatSvgFoundLines,
   formatSvgImportReportText,
@@ -14,7 +15,6 @@ import {
   parseSvgMarkup,
   parsedSvgSize,
   resolveExportSketch,
-  resolveExportTargets,
   shapesToPreviewSvg,
   shareExportFile,
   sketchesToSvg,
@@ -36,8 +36,15 @@ import {
 import type { SvgChoice } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
 import type { ShowToast } from './projectFileActions';
+import {
+  buildArtboardExportOptions,
+  formatDocViewBoxLabel,
+  resolveDocScopedExportTargets,
+  resolveDocumentForExport,
+  resolveUnlockedImportDocument,
+} from './svgDocumentTransfer';
 
-export type SvgPlace = 'active' | 'new-xy';
+export type SvgPlace = 'active' | 'new-xy' | 'document';
 
 export type ImportDraft = {
   readonly text: string;
@@ -45,6 +52,7 @@ export type ImportDraft = {
   readonly unit: SvgUnitName;
   readonly scale: string;
   readonly place: SvgPlace;
+  readonly targetDocumentId?: string | null | undefined;
   readonly curves: SvgCurveMode;
   readonly ellipses: SvgEllipseMode;
   readonly useCopies: SvgUseMode;
@@ -53,6 +61,7 @@ export type ImportDraft = {
 export type ExportDraft = {
   readonly scope: SvgExportScope;
   readonly selectedNodeId: string | null;
+  readonly svgDocumentId?: NodeId | null | undefined;
   readonly fileName: string;
   readonly unit: SvgExportUnit;
   readonly curves: SvgExportCurves;
@@ -127,7 +136,12 @@ function scalePercent(raw: string): number | null {
 /** Dialog copy for the current import options. Parse errors disable Import. */
 export function describeImport(draft: ImportDraft, hasActiveSketch: boolean): ImportView {
   const scale = scalePercent(draft.scale);
-  const place = hasActiveSketch && draft.place === 'active' ? 'active' : 'new-xy';
+  const place: SvgPlace =
+    draft.place === 'document' && isFeatureEnabled('drawMode')
+      ? 'document'
+      : hasActiveSketch && draft.place === 'active'
+        ? 'active'
+        : 'new-xy';
   if (scale === null) {
     return {
       subtitle: draft.fileName,
@@ -186,6 +200,7 @@ export type ExportView = {
   readonly hasSelection: boolean;
   readonly targets: SvgExportTargets;
   readonly summary: string;
+  readonly viewBoxLabel?: string | undefined;
   readonly error: string | undefined;
 };
 
@@ -205,8 +220,9 @@ export function describeExport(
   draft: ExportDraft,
   selectedEntityIds: readonly NodeId[],
 ): ExportView {
+  const svgDoc = resolveDocumentForExport(doc, draft.selectedNodeId, draft.svgDocumentId);
   const active = resolveExportSketch(doc, draft.selectedNodeId);
-  const visible = getVisibleSketches(doc);
+  const visible = svgDoc ? getDocumentSketches(doc, svgDoc.id) : getVisibleSketches(doc);
   const hasActive = active !== null;
   const hasVisible = visible.length > 0;
   const hasSelection = exportableSelectedEntityIds(active, selectedEntityIds).length > 0;
@@ -214,13 +230,13 @@ export function describeExport(
   let scope = draft.scope;
   if (scope === 'selection' && !hasSelection) {
     scope = hasActive ? 'active' : 'visible';
-  } else if (scope === 'active' && !hasActive && hasVisible) {
+  } else if (scope === 'active' && !hasActive && (hasVisible || svgDoc !== null)) {
     scope = 'visible';
-  } else if (scope === 'visible' && !hasVisible && hasActive) {
+  } else if (scope === 'visible' && !hasVisible && !svgDoc && hasActive) {
     scope = 'active';
   }
 
-  const targets = resolveExportTargets(doc, {
+  const targets = resolveDocScopedExportTargets(doc, svgDoc, {
     scope,
     selectedNodeId: draft.selectedNodeId,
     selectedEntityIds,
@@ -233,11 +249,20 @@ export function describeExport(
   const error =
     strokeWidthMm === null
       ? 'Stroke width must be a positive number.'
-      : targets.sketchCount === 0
+      : targets.sketchCount === 0 && !svgDoc
         ? 'No sketch available to export.'
         : undefined;
 
-  return { scope, hasActive, hasVisible, hasSelection, targets, summary, error };
+  return {
+    scope,
+    hasActive,
+    hasVisible,
+    hasSelection,
+    targets,
+    summary,
+    viewBoxLabel: svgDoc ? formatDocViewBoxLabel(svgDoc) : undefined,
+    error,
+  };
 }
 
 type SaveHandle = {
@@ -270,7 +295,14 @@ export function commitSvgImport(
     ellipses: draft.ellipses,
     useCopies: draft.useCopies,
   });
-  const built = commandsForSvgImport(runtime.store.getDocument(), parsed, { place: view.place });
+  const targetDoc =
+    view.place === 'document'
+      ? resolveUnlockedImportDocument(runtime.store.getDocument(), draft.targetDocumentId)
+      : null;
+  const built = commandsForSvgImport(runtime.store.getDocument(), parsed, {
+    place: view.place,
+    ...(targetDoc ? { targetDocumentId: targetDoc.id } : {}),
+  });
   runtime.toolManager.deactivate({ force: 'discard' });
   if (built.commands.length > 0) {
     const ok = runtime.store.dispatchBatch('Import SVG', built.commands);
@@ -329,8 +361,12 @@ export function commitSvgExport(
   const view = describeExport(doc, draft, selectedEntityIds);
   const strokeWidthMm = parseStrokeWidthMm(draft.strokeWidth);
   if (view.error || strokeWidthMm === null) return null;
-  const fallback =
-    view.targets.sketches.length > 1 ? doc.name : (view.targets.sketches[0]?.name ?? 'sketch');
+  const svgDoc = resolveDocumentForExport(doc, draft.selectedNodeId, draft.svgDocumentId);
+  const fallback = svgDoc
+    ? svgDoc.name
+    : view.targets.sketches.length > 1
+      ? doc.name
+      : (view.targets.sketches[0]?.name ?? 'sketch');
   const typed = draft.fileName.trim();
   const name = typed
     ? typed.toLowerCase().endsWith('.svg')
@@ -344,6 +380,7 @@ export function commitSvgExport(
     layers: draft.layers,
     strokeWidthMm,
     entityIds: view.targets.entityIds,
+    ...(svgDoc ? { artboard: buildArtboardExportOptions(svgDoc) } : {}),
   });
   return { name, svg };
 }
@@ -351,8 +388,24 @@ export function commitSvgExport(
 export function exportSketchNow(
   runtime: AppRuntime,
   selectedNodeId: string | null,
+  forcedDocId?: string | null,
 ): ExportDraft | null {
   const doc = runtime.store.getDocument();
+  const svgDoc = resolveDocumentForExport(doc, selectedNodeId, forcedDocId);
+  if (svgDoc) {
+    const def = svgDoc.exportSettings;
+    return {
+      scope: 'visible',
+      selectedNodeId,
+      svgDocumentId: svgDoc.id,
+      fileName: svgFileName(svgDoc.name),
+      unit: svgDoc.units,
+      curves: def.curves === 'polyline' ? 'polylines' : 'native',
+      construction: def.construction ?? 'omit',
+      layers: def.layers ?? 'per-sketch',
+      strokeWidth: String(def.strokeWidthMm ?? DEFAULT_SVG_STROKE_WIDTH_MM),
+    };
+  }
   const active = resolveExportSketch(doc, selectedNodeId);
   const visible = getVisibleSketches(doc);
   if (!active && visible.length === 0) return null;

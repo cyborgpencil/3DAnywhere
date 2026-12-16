@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { type CameraState, type Vec3 } from '@3da/core';
 import type { GhostEmphasis } from './WorldViewCanvas';
+import { addArtboards } from './artboardLayer';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import type { DisplayScene, DisplaySceneApplyStats } from './displayScene';
 import { disposeObject } from './disposeObject';
@@ -238,6 +239,7 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
       showGridLines: input.showGrid !== false,
       tempSnapGrid: input.tempSnapGrid?.frame ?? null,
     });
+    addArtboards(group, input.artboards);
   },
   images: (group) => {
     const images = createRetainedImages(group);

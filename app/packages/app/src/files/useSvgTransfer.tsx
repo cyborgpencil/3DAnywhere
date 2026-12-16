@@ -166,21 +166,24 @@ function useSvgActionTriggers(
       if (file) acceptFile(file);
     });
   }, [acceptFile, inputRef]);
-  const beginExport = useCallback(() => {
-    void loadSvgFeature().then(
-      (mod) => {
-        const draft = mod.exportSketchNow(runtime, selectedRef.current);
-        if (!draft) {
-          showToast('Open a sketch before exporting SVG.', 'warn');
-          return;
-        }
-        setExportDraft(draft);
-      },
-      () => {
-        showToast('SVG tools could not be loaded.', 'warn');
-      },
-    );
-  }, [runtime, selectedRef, setExportDraft, showToast]);
+  const beginExport = useCallback(
+    (forcedDocId?: string) => {
+      void loadSvgFeature().then(
+        (mod) => {
+          const draft = mod.exportSketchNow(runtime, selectedRef.current, forcedDocId);
+          if (!draft) {
+            showToast('Open a sketch before exporting SVG.', 'warn');
+            return;
+          }
+          setExportDraft(draft);
+        },
+        () => {
+          showToast('SVG tools could not be loaded.', 'warn');
+        },
+      );
+    },
+    [runtime, selectedRef, setExportDraft, showToast],
+  );
   const beginShareSvg = useCallback(() => {
     const loaded = getLoadedSvgFeature();
     if (loaded) {
@@ -230,20 +233,27 @@ export function useSvgTransfer(
     setExportDraft,
   );
 
+  const exportDefault = useCallback(() => {
+    beginExport();
+  }, [beginExport]);
+
   useEffect(() => {
-    if (!desktop) {
-      setSvgActions(null);
-      return undefined;
-    }
-    setSvgActions({ importSvg: beginPicker, exportSvg: beginExport, dropSvg: acceptFile });
+    setSvgActions({
+      importSvg: beginPicker,
+      exportSvg: exportDefault,
+      exportSvgForDocument: (docId) => {
+        beginExport(docId);
+      },
+      dropSvg: acceptFile,
+    });
     return () => {
       setSvgActions(null);
     };
-  }, [acceptFile, beginExport, beginPicker, desktop]);
+  }, [acceptFile, beginExport, beginPicker, exportDefault]);
 
   return {
     beginPicker,
-    beginExport,
+    beginExport: exportDefault,
     beginShareSvg,
     chrome: renderSvgChrome({
       inputRef,
