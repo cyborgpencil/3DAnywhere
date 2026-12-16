@@ -1,12 +1,12 @@
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { isFeatureEnabled } from '@3da/core';
 import {
-  DEFAULT_APP_VERSION,
   DIAGNOSTICS_MAX_BYTES,
   DIAGNOSTICS_MAX_ENTRIES,
   downloadFile,
   getAppDiagnosticsLogger,
 } from '@3da/io';
+import { APP_VERSION_LABEL } from '../appVersion';
 import { openDiagnosticsModal } from '../errors/errorsBus';
 import type { AppRuntime } from '../runtime';
 import {
@@ -161,7 +161,7 @@ export function AppSettingsOverlay({
       }}
       onExportLogJson={() => {
         const json = mod.buildDiagnosticsJsonPayload({
-          appVersion: DEFAULT_APP_VERSION,
+          appVersion: APP_VERSION_LABEL,
           entries,
           byteLength,
           maxBytes: DIAGNOSTICS_MAX_BYTES,

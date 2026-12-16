@@ -30,8 +30,8 @@ export function UpdatePrompt({
     >
       <div className="update-prompt__copy">
         <p className="update-prompt__body">
-          <strong className="update-prompt__title">Update available</strong> · A new version of
-          3DAnywhere is ready. Updating saves your project first, then reloads.
+          <strong className="update-prompt__title">Update available</strong> · New version ready.
+          Tap Save &amp; update to save your project and reload.
         </p>
         {errorMessage !== null ? (
           <p className="update-prompt__error" role="alert" data-testid="update-prompt-error">

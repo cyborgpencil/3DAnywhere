@@ -31,8 +31,10 @@ export type PwaUpdateController = {
   readonly getSnapshot: () => PwaUpdateState;
   readonly subscribe: (listener: () => void) => () => void;
   readonly start: () => void;
+  readonly checkForUpdate: () => Promise<void>;
   readonly acceptUpdate: () => Promise<void>;
   readonly dismissUpdate: () => void;
+  readonly dispose: () => void;
 };
 
 /** No-op fallback save hook for tests or callers without @3da/io storage; main.tsx wires launch.saveBeforeReload. */
@@ -45,6 +47,8 @@ type UpdateRuntime = {
   swControlling: boolean;
   reloaded: boolean;
   updateSw: UpdateServiceWorkerFn | null;
+  registration: ServiceWorkerRegistration | null;
+  cleanupTriggers: (() => void) | null;
   readonly listeners: Set<() => void>;
 };
 
@@ -96,10 +100,15 @@ async function applyUpdate(rt: UpdateRuntime, deps: PwaUpdateDeps): Promise<void
 }
 
 const SW_UPDATE_CHECK_MIN_INTERVAL_MS = 30_000;
+const SW_UPDATE_POLL_INTERVAL_MS = 3 * 60_000;
 
-function attachSwUpdateTriggers(registration: ServiceWorkerRegistration): void {
+function attachSwUpdateTriggers(
+  registration: ServiceWorkerRegistration,
+  rt: UpdateRuntime,
+  reload: () => void,
+): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return;
+    return () => undefined;
   }
   let lastCheckAt = Date.now();
   const checkNow = (): void => {
@@ -110,12 +119,41 @@ function attachSwUpdateTriggers(registration: ServiceWorkerRegistration): void {
     lastCheckAt = now;
     void registration.update().catch(() => undefined);
   };
-  document.addEventListener('visibilitychange', () => {
+  const onVisibility = (): void => {
     if (document.visibilityState === 'visible') {
       checkNow();
     }
-  });
-  window.addEventListener('online', checkNow);
+  };
+  const onFocus = (): void => {
+    checkNow();
+  };
+  const onOnline = (): void => {
+    checkNow();
+  };
+  const onControllerChange = (): void => {
+    rt.swControlling = true;
+    if (rt.readyToReload) {
+      reloadOnce(rt, reload);
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('online', onOnline);
+  const swContainer = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+  swContainer?.addEventListener('controllerchange', onControllerChange);
+  const pollId = window.setInterval(() => {
+    if (document.visibilityState === 'visible' && navigator.onLine) {
+      checkNow();
+    }
+  }, SW_UPDATE_POLL_INTERVAL_MS);
+
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('focus', onFocus);
+    window.removeEventListener('online', onOnline);
+    swContainer?.removeEventListener('controllerchange', onControllerChange);
+    window.clearInterval(pollId);
+  };
 }
 
 /** Manages PWA update prompts so the app never auto-reloads mid-edit. */
@@ -127,6 +165,8 @@ export function createPwaUpdateController(deps: PwaUpdateDeps): PwaUpdateControl
     swControlling: false,
     reloaded: false,
     updateSw: null,
+    registration: null,
+    cleanupTriggers: null,
     listeners: new Set<() => void>(),
   };
 
@@ -152,9 +192,16 @@ export function createPwaUpdateController(deps: PwaUpdateDeps): PwaUpdateControl
         publishState(rt, { ...rt.state, offlineReady: true });
       },
       onRegisteredSW: (_swUrl, registration) => {
-        if (registration) {
-          attachSwUpdateTriggers(registration);
+        if (!registration) {
+          return;
         }
+        rt.registration = registration;
+        if (registration.waiting) {
+          publishState(rt, { ...rt.state, status: 'available', errorMessage: null });
+        }
+        void registration.update().catch(() => undefined);
+        rt.cleanupTriggers?.();
+        rt.cleanupTriggers = attachSwUpdateTriggers(registration, rt, deps.reload);
       },
       onRegisterError: () => {
         // Offline precache registration errors should not block the editor shell.
@@ -171,11 +218,18 @@ export function createPwaUpdateController(deps: PwaUpdateDeps): PwaUpdateControl
       };
     },
     start,
+    checkForUpdate: async () => {
+      await rt.registration?.update().catch(() => undefined);
+    },
     acceptUpdate: () => applyUpdate(rt, deps),
     dismissUpdate: () => {
       if (rt.state.status === 'available') {
         publishState(rt, { ...rt.state, status: 'dismissed', errorMessage: null });
       }
+    },
+    dispose: () => {
+      rt.cleanupTriggers?.();
+      rt.cleanupTriggers = null;
     },
   };
 }

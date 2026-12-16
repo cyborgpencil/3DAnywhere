@@ -5,6 +5,7 @@ import {
   type CrashErrorSource,
   type CrashLogEntry,
 } from '@3da/io';
+import { APP_VERSION_LABEL } from '../appVersion';
 import type { AppRuntime } from '../runtime';
 
 type FlushHandler = () => Promise<void>;
@@ -97,7 +98,7 @@ export async function copyCrashErrorReport(options?: {
   readonly showToast?: ((text: string, tone?: 'success' | 'warn') => void) | undefined;
 }): Promise<{ readonly report: string; readonly copied: boolean }> {
   const report = await getAppCrashLog().formatReport({
-    appVersion: options?.appVersion ?? '0.0.0',
+    appVersion: options?.appVersion ?? APP_VERSION_LABEL,
     mode: options?.mode ?? 'workspace',
   });
   lastCopiedReport = report;

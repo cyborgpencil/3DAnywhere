@@ -1,5 +1,6 @@
 import { setDisplayUnitCommand } from '@3da/core';
 import type { FileActionsMenuProps } from '@3da/ui';
+import { APP_VERSION_LABEL } from '../appVersion';
 import { openProjectScreen } from '../projectScreen/projectScreenBus';
 import type { AppRuntime } from '../runtime';
 import { getLoadedFileTransfer, loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
@@ -102,7 +103,7 @@ function buildTransferCallbacks(draft: FileMenuDraft) {
 export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
   const { runtime, showToast, run } = draft;
   return {
-    appVersion: '0.0.0',
+    appVersion: APP_VERSION_LABEL,
     recentProjects: draft.recent,
     snapshots: draft.snapshots,
     onNewProject: () => {

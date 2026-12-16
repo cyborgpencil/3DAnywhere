@@ -271,6 +271,10 @@ export default defineConfig([
     },
   },
   {
+    files: ['packages/app/src/sw.ts'],
+    languageOptions: { globals: { ...globals.serviceworker } },
+  },
+  {
     files: ['tools/**/*.ts'],
     languageOptions: { globals: { ...globals.node } },
   },

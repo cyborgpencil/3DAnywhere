@@ -1,6 +1,7 @@
 import type { ChangeEvent, RefObject } from 'react';
 import type { FileMenuProject, Import3dDialogProps } from '@3da/ui';
 import type { FileCommandsChromeProps } from './FileCommandsChrome';
+import { APP_VERSION_LABEL } from '../appVersion';
 import type { AppRuntime } from '../runtime';
 import {
   deleteOpenProject,
@@ -155,6 +156,6 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
       state.setAboutOpen(false);
     },
     import3d: state.import3d,
-    appVersion: '0.0.0',
+    appVersion: APP_VERSION_LABEL,
   };
 }

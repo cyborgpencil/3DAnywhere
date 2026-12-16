@@ -33,6 +33,7 @@
   },
   "include": ["packages/**/*", "e2e/**/*"],
   "exclude": [
+    "packages/app/src/sw.ts",
     "packages/kernel/src/occt-worker/**",
     "packages/sketch/src/solver/planegcs-worker/**",
     "packages/features/svg-outputs/src/cncSimulation.worker.ts",

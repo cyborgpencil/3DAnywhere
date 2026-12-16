@@ -1,9 +1,42 @@
 // Aliases here must match "paths" in tsconfig.json. One alias per package, public entry only.
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { SHARED_MODULE_WORKERS, sharedModuleWorkersPlugin } from './tools/sharedWorkersPlugin.ts';
+
+function readAppPkgVersion(): string {
+  try {
+    const raw = readFileSync(new URL('./package.json', import.meta.url), 'utf8');
+    const parsed = JSON.parse(raw) as { version?: unknown };
+    return typeof parsed.version === 'string' && parsed.version.trim() !== ''
+      ? parsed.version.trim()
+      : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+function readShortBuildHash(): string {
+  const envSha = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? '').trim();
+  if (/^[0-9a-f]{7,40}$/i.test(envSha)) {
+    return envSha.slice(0, 7).toLowerCase();
+  }
+  try {
+    const sha = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
+      cwd: fileURLToPath(new URL('.', import.meta.url)),
+      encoding: 'utf8',
+    }).trim();
+    return /^[0-9a-f]{7,}$/i.test(sha) ? sha.slice(0, 7).toLowerCase() : 'dev';
+  } catch {
+    return 'dev';
+  }
+}
+
+const APP_VERSION = readAppPkgVersion();
+const APP_BUILD_HASH = readShortBuildHash();
 
 /** Largest single file the service worker precaches; the OCCT WASM (~23 MB) must fit. */
 const PRECACHE_MAX_FILE_BYTES = 40 * 1024 * 1024;
@@ -44,6 +77,10 @@ const BARREL_TREESHAKE = {
 };
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+    __APP_BUILD_HASH__: JSON.stringify(APP_BUILD_HASH),
+  },
   resolve: { alias: aliases },
   worker: { format: 'es', rolldownOptions: { treeshake: BARREL_TREESHAKE } },
   server: { headers: ISOLATION_HEADERS },
@@ -64,6 +101,9 @@ export default defineConfig({
     sharedModuleWorkersPlugin(SHARED_MODULE_WORKERS),
     react(),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'packages/app/src',
+      filename: 'sw.ts',
       registerType: 'prompt', // never reload under the user mid-edit; ask first
       injectRegister: false, // registered explicitly in packages/app via virtual:pwa-register
       manifest: {
@@ -85,7 +125,7 @@ export default defineConfig({
           },
         ],
       },
-      workbox: {
+      injectManifest: {
         // Offline-first: precache the FULL engine (OCCT replicad WASM ~23 MB, planegcs WASM,
         // kernel worker) so one online visit is enough to model offline. Precache is atomic
         // (the worker only installs, and "offline ready" only fires, once every file is cached)
@@ -93,15 +133,7 @@ export default defineConfig({
         // `npm run budget` fails the build if a WASM or worker file is missing from sw.js.
         globPatterns: ['**/*.{js,css,html,svg,png,wasm}'],
         globIgnores: ['spike.html', 'assets/testHarness-*.js'],
-        runtimeCaching: [
-          {
-            urlPattern: /\/assets\/testHarness-[^/]+\.js$/,
-            handler: 'CacheFirst',
-            options: { cacheName: 'test-harness-runtime' },
-          },
-        ],
         maximumFileSizeToCacheInBytes: PRECACHE_MAX_FILE_BYTES,
-        navigateFallbackDenylist: [/^\/spike(?:\.html)?(?:\/|$)/, /^\/api\//],
       },
     }),
   ],

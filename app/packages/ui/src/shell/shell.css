@@ -372,7 +372,11 @@ body,
 
 @media (pointer: coarse), (max-width: 999px) {
   .update-prompt--card {
-    width: min(360px, calc(100% - 160px));
+    left: auto;
+    right: 72px;
+    transform: none;
+    width: min(286px, calc(50% - 82px));
+    min-width: 240px;
     flex-direction: column;
     align-items: stretch;
   }

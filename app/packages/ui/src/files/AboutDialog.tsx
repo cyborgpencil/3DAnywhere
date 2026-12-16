@@ -52,7 +52,9 @@ export function AboutDialog({
       >
         <div className="about-modal__hd">
           <h2 className="about-modal__title">About 3DAnywhere</h2>
-          <span className="about-modal__ver">v{appVersion} (SemVer)</span>
+          <span className="about-modal__ver" data-testid="about-version">
+            {appVersion.includes('(') ? `v${appVersion}` : `v${appVersion} (SemVer)`}
+          </span>
         </div>
         <p className="about-modal__body">
           This app is <strong>MIT</strong>. OpenCascade (<code>replicad-opencascadejs@1.2.1</code>)

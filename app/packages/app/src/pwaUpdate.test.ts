@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import { formatAppVersion } from './appVersion';
 import {
   createPwaUpdateController,
   defaultSaveBeforeReload,
@@ -170,31 +171,85 @@ describe('createPwaUpdateController', () => {
     await expect(defaultSaveBeforeReload()).resolves.toBeUndefined();
   });
 
-  it('triggers throttled registration.update() on visibilitychange and online without auto-reloading', () => {
-    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(100_000);
-    const update = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-    const h = createHarness();
-    h.controller.start();
-    h.callbacks().onRegisteredSW?.('/sw.js', { update } as unknown as ServiceWorkerRegistration);
+  it('triggers on-load and throttled registration.update() on focus, visibilitychange, online, and 3m interval', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(100_000);
+      const update = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+      const h = createHarness();
+      h.controller.start();
+      h.callbacks().onRegisteredSW?.('/sw.js', { update } as unknown as ServiceWorkerRegistration);
 
-    // Within 30 s window: throttled
-    nowSpy.mockReturnValue(110_000);
-    window.dispatchEvent(new Event('online'));
-    expect(update).not.toHaveBeenCalled();
+      // On-load immediate update check
+      expect(update).toHaveBeenCalledTimes(1);
 
-    // After 30 s: visibilitychange visible triggers update()
-    nowSpy.mockReturnValue(135_000);
-    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(update).toHaveBeenCalledTimes(1);
-    expect(h.reload).not.toHaveBeenCalled();
+      // Within 30 s window: throttled
+      vi.setSystemTime(110_000);
+      window.dispatchEvent(new Event('online'));
+      expect(update).toHaveBeenCalledTimes(1);
 
-    // After another 30 s: online triggers update()
-    nowSpy.mockReturnValue(170_000);
-    window.dispatchEvent(new Event('online'));
-    expect(update).toHaveBeenCalledTimes(2);
-    expect(h.reload).not.toHaveBeenCalled();
+      // After 30 s: visibilitychange visible triggers update()
+      vi.setSystemTime(135_000);
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(h.reload).not.toHaveBeenCalled();
 
-    nowSpy.mockRestore();
+      // After another 30 s: window focus triggers update()
+      vi.setSystemTime(170_000);
+      window.dispatchEvent(new Event('focus'));
+      expect(update).toHaveBeenCalledTimes(3);
+
+      // After another 30 s: online triggers update()
+      vi.setSystemTime(205_000);
+      window.dispatchEvent(new Event('online'));
+      expect(update).toHaveBeenCalledTimes(4);
+
+      // Periodic 3-minute interval triggers update() when visible
+      vi.advanceTimersByTime(180_000);
+      expect(update).toHaveBeenCalledTimes(5);
+      expect(h.reload).not.toHaveBeenCalled();
+
+      h.controller.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('surfaces waiting SW on registration, checks on demand, and reloads once on controllerchange after accept', async () => {
+    const swEvents = new EventTarget();
+    const prevDescriptor = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: swEvents,
+    });
+    try {
+      const update = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+      const h = createHarness();
+      h.controller.start();
+      h.callbacks().onRegisteredSW?.('/sw.js', {
+        update,
+        waiting: {} as ServiceWorker,
+      } as unknown as ServiceWorkerRegistration);
+
+      expect(h.controller.getSnapshot().status).toBe('available');
+      await h.controller.checkForUpdate();
+      expect(update).toHaveBeenCalledTimes(2);
+
+      // Unsolicited controllerchange before accept does not reload mid-edit
+      swEvents.dispatchEvent(new Event('controllerchange'));
+      expect(h.reload).not.toHaveBeenCalled();
+
+      await h.controller.acceptUpdate();
+      expect(h.reload).toHaveBeenCalledTimes(1);
+      h.controller.dispose();
+    } finally {
+      if (prevDescriptor) {
+        Object.defineProperty(navigator, 'serviceWorker', prevDescriptor);
+      } else {
+        delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+      }
+    }
+    expect(formatAppVersion('0.0.0', 'abc1234')).toBe('0.0.0 (abc1234)');
   });
 });
