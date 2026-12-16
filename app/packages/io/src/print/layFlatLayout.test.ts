@@ -430,4 +430,29 @@ describe('layFlatForPrint', () => {
     expect(bboxOf(mPosY).maxZ).toBeCloseTo(10, 3);
     expect(signedVolume(mPosY)).toBeCloseTo(signedVolume(bossOnNegY), 1);
   });
+
+  it('keeps an upright tall chamfered threaded rod and chamfered hex nut upright (no rolling onto side)', () => {
+    const rodWithCones = mergeBoxes([
+      makeCylinderZ(0, 0, 4.8, 240.2, 69.75, 32),
+      makeCylinderZ(0, 0, 0, 4.8, 65, 32),
+      makeCylinderZ(0, 0, 240.2, 245, 65, 32),
+    ]);
+    const resRod = layFlatForPrint([{ mesh: rodWithCones, name: 'Threaded Rod M140x6x245' }]);
+    expect(resRod.orientations).toEqual(['-z']);
+    const rodOut = resRod.meshes[0];
+    if (rodOut) {
+      expect(bboxOf(rodOut).maxZ - bboxOf(rodOut).minZ).toBeCloseTo(245, 1);
+    }
+
+    const nutAnnulus = mergeBoxes([
+      makeCylinderZ(0, 0, 0, 112, 105, 6),
+      makeBox(-120, -104, 0, 120, 104, 112),
+    ]);
+    const resNut = layFlatForPrint([{ mesh: nutAnnulus, name: 'Hex Nut M140x6' }]);
+    expect(resNut.orientations).toEqual(['-z']);
+    const nutOut = resNut.meshes[0];
+    if (nutOut) {
+      expect(bboxOf(nutOut).maxZ - bboxOf(nutOut).minZ).toBeCloseTo(112, 1);
+    }
+  });
 });

@@ -119,6 +119,11 @@ function isValidHelixSpec(v: unknown): boolean {
       return false;
     }
   }
+  for (const k of ['startChamferMm', 'endChamferMm', 'chamferAngleDeg', 'chamferOuterRadiusMm']) {
+    if (v[k] !== undefined && (typeof v[k] !== 'number' || !Number.isFinite(v[k]) || v[k] < 0)) {
+      return false;
+    }
+  }
   return true;
 }
 

@@ -411,19 +411,30 @@ export function appendHelixSweepFeature(
   const radY = norm3(cross3(axis, radX));
   const starts = Math.max(1, Math.min(8, Math.round(helix.starts ?? 1)));
   const handSign = helix.leftHand ? -1 : 1;
-  const turns = helix.heightMm / helix.pitchMm;
+  const startTrim = Math.max(0, helix.startChamferMm ?? 0) * 0.5;
+  const endTrim = Math.max(0, helix.endChamferMm ?? 0) * 0.5;
+  const effHeight = Math.max(0.2, helix.heightMm - startTrim - endTrim);
+  const effCenter =
+    startTrim > 0
+      ? {
+          x: helix.centerMm.x + axis.x * startTrim,
+          y: helix.centerMm.y + axis.y * startTrim,
+          z: helix.centerMm.z + axis.z * startTrim,
+        }
+      : helix.centerMm;
+  const turns = effHeight / helix.pitchMm;
   const steps = Math.max(8, Math.min(48, Math.ceil(turns * 10)));
   for (let s = 0; s < starts; s += 1) {
     const startPhi = (2 * Math.PI * s) / starts;
     appendHelixToothStart(
       acc,
       poly,
-      helix.centerMm,
+      effCenter,
       axis,
       radX,
       radY,
       helix.pitchMm,
-      helix.heightMm,
+      effHeight,
       startPhi,
       handSign,
       steps,

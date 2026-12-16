@@ -51,6 +51,10 @@ export type SweepHelixSpec = {
         readonly outerRadiusMm: number;
       }
     | undefined;
+  readonly startChamferMm?: number | undefined;
+  readonly endChamferMm?: number | undefined;
+  readonly chamferAngleDeg?: number | undefined;
+  readonly chamferOuterRadiusMm?: number | undefined;
 };
 
 /** Sweeps a closed sketch profile along a guide/path sketch (`solid-14-sweep-panel`). */

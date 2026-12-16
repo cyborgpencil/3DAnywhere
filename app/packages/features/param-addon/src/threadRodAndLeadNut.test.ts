@@ -104,8 +104,9 @@ describe('Threaded rod, bolt without head, matching lead-screw nuts & ISO extrap
     expect(rodPlan.valid).toBe(true);
     expect(rodPlan.summaryLines.join('\n')).toContain('Length 245 mm');
     const ops = rodPlan.input?.features.map((f) => f.name) ?? [];
-    expect(ops.some((n) => n.includes('Bottom Chamfer'))).toBe(true);
-    expect(ops.some((n) => n.includes('Top Chamfer'))).toBe(true);
+    const helixFeat = rodPlan.input?.features.find((f) => f.helix);
+    expect(helixFeat?.helix?.startChamferMm).toBeGreaterThan(0.5);
+    expect(helixFeat?.helix?.endChamferMm).toBeGreaterThan(0.5);
     expect(ops.some((n) => n.includes('Helical Thread'))).toBe(true);
     expect(ops.some((n) => n.includes('Hex Head'))).toBe(false);
 

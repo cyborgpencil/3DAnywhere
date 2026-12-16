@@ -15,6 +15,7 @@ import { recordFeatureLineage } from '../rebuild/holeHelpers';
 import { fuseShapesWithSwapFallback } from './solidBoolean';
 import { attachCarriedFacesAndEdges } from './solidFaceAttach';
 import { drawingFromClosedContour, profileLoops, resolvePlane } from './solidGeometry';
+import { buildRevolvedRingCut, perpAxis } from './solidHoleThreadUtils';
 import { resolvePartTarget } from './solidPartPatternMirror';
 import { requireShape, summarizeShape, type SolidSession } from './solidSession';
 
@@ -285,6 +286,81 @@ function combineNewHelixStarts(
   return { summary, taggedFaces };
 }
 
+function unwrapSingleSolid(shape: Shape3D): { readonly s: Shape3D; readonly owned: boolean } {
+  if (shape.constructor.name !== 'Compound') return { s: shape, owned: false };
+  const solids = shape.solids;
+  if (solids.length === 1 && solids[0]) {
+    return { s: solids[0], owned: true };
+  }
+  for (const x of solids) x.delete();
+  return { s: shape, owned: false };
+}
+
+function cutSingleEndChamfer(
+  acc: Shape3D,
+  entryMm: Vec3Mm,
+  inward: Vec3Mm,
+  xAxis: Vec3Mm,
+  chamferH: number,
+  angleDeg: number,
+  outerR: number,
+  seamAngleDeg: number,
+): Shape3D {
+  const rad = (Math.max(10, Math.min(80, angleDeg)) * Math.PI) / 180;
+  const tanA = Math.tan(rad);
+  const margin = 0.25;
+  const rInner = Math.max(0.2, outerR - (chamferH + margin) * tanA);
+  const rSlopeTop = outerR + margin * tanA;
+  const rOuter = rSlopeTop + 1.5;
+  const cutter = buildRevolvedRingCut({
+    entryMm,
+    inward,
+    xAxis,
+    seamAngleDeg,
+    ringPointsRZ: [
+      { x: rInner, y: -margin },
+      { x: rOuter, y: -margin },
+      { x: rOuter, y: chamferH + margin },
+      { x: rSlopeTop, y: chamferH + margin },
+    ],
+  });
+  const uAcc = unwrapSingleSolid(acc);
+  const uCut = unwrapSingleSolid(cutter);
+  try {
+    return uAcc.s.cut(uCut.s);
+  } finally {
+    if (uAcc.owned) uAcc.s.delete();
+    if (uCut.owned) uCut.s.delete();
+    cutter.delete();
+  }
+}
+
+function applyHelixEndChamfers(acc: Shape3D, helix?: SweepHelixSpec): Shape3D {
+  if (!helix?.trimRangeMm) return acc;
+  const startCh = helix.startChamferMm ?? 0;
+  const endCh = helix.endChamferMm ?? 0;
+  if (!(startCh > 0.05) && !(endCh > 0.05)) return acc;
+  const axis = normalizeAxis(helix.axis, 'helix-chamfer');
+  const xAxis = perpAxis(axis);
+  const angleDeg = helix.chamferAngleDeg ?? 45;
+  const outerR = helix.chamferOuterRadiusMm ?? Math.max(0.5, helix.trimRangeMm.outerRadiusMm - 0.5);
+  let cur = acc;
+  if (startCh > 0.05) {
+    const startPt = addScaled(helix.centerMm, axis, helix.trimRangeMm.minAxialMm);
+    const next = cutSingleEndChamfer(cur, startPt, axis, xAxis, startCh, angleDeg, outerR, 67);
+    cur.delete();
+    cur = next;
+  }
+  if (endCh > 0.05) {
+    const endPt = addScaled(helix.centerMm, axis, helix.trimRangeMm.maxAxialMm);
+    const inwardEnd: Vec3Mm = { x: -axis.x, y: -axis.y, z: -axis.z };
+    const next = cutSingleEndChamfer(cur, endPt, inwardEnd, xAxis, endCh, angleDeg, outerR, 113);
+    cur.delete();
+    cur = next;
+  }
+  return cur;
+}
+
 /** Applies multiple helical start solids sequentially against `built` via fuse/cut or new body. */
 export function applyHelixSweepOp(
   session: SolidSession,
@@ -294,6 +370,7 @@ export function applyHelixSweepOp(
     readonly id: NodeId;
     readonly operation: SolidOpCombineMode;
     readonly targetBodyIds?: readonly NodeId[] | undefined;
+    readonly helix?: SweepHelixSpec | undefined;
   },
   starts: readonly Shape3D[],
 ): { readonly summary: KernelShapeSummary; readonly taggedFaces: readonly KernelTaggedFace[] } {
@@ -324,6 +401,18 @@ export function applyHelixSweepOp(
       }
       if (i > 0) acc.delete();
       acc = next;
+    }
+    if (feature.operation === 'join') {
+      const owned = acc;
+      acc = applyHelixEndChamfers(acc, feature.helix);
+      if (acc !== owned && measureVolume(acc) <= DEFAULT_VOLUME_TOLERANCE_MM3) {
+        acc.delete();
+        throw new KernelError(
+          'volume-check-failed',
+          'Chamfer cut produced empty volume.',
+          feature.id,
+        );
+      }
     }
     if (measureVolume(acc) <= DEFAULT_VOLUME_TOLERANCE_MM3) {
       acc.delete();

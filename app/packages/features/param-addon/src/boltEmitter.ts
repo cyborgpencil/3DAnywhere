@@ -7,6 +7,7 @@ import {
   emitPartialBoltShank,
   fastenerPlaneAt as planeAt,
   resolveBoltTipChamfer,
+  shouldUseHelicalEngine,
 } from './boltThreadsChamfer';
 import type { RuggedPlanBuilder } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
@@ -137,6 +138,8 @@ function emitShank(
   headStyle: BoltHeadStyle,
   lengthMm: number,
   tipStartZ: number,
+  totalZ: number,
+  tipChamferH: number,
   minorD: number,
 ): void {
   const { head, dMm, pitchMm, partialThread, threadLengthMm } = spec;
@@ -153,10 +156,14 @@ function emitShank(
   const shankBaseZ =
     headStyle === 'flat' || hasPartialCue ? r3(Math.max(0.05, head.headH - overlap)) : 0;
   const useModeledThreads = spec.modelThreads && !p.skipModeledThreads;
+  const useHelicalChamfer = useModeledThreads && shouldUseHelicalEngine(spec);
+  const endZ = useHelicalChamfer ? totalZ : tipStartZ;
+  const helixChamfers =
+    useHelicalChamfer && tipChamferH > 0.05 ? { endChamferMm: tipChamferH } : undefined;
 
   if (!hasPartialCue) {
     if (useModeledThreads) {
-      emitBoltThreadShank(b, spec, p, shankBaseZ, head.headH, tipStartZ, minorD, false);
+      emitBoltThreadShank(b, spec, p, shankBaseZ, head.headH, endZ, minorD, false, helixChamfers);
       return;
     }
     b.step({
@@ -179,9 +186,10 @@ function emitShank(
     shankBaseZ,
     r3(head.headH + gripLen),
     grooveH,
-    tipStartZ,
+    endZ,
     minorD,
     useModeledThreads,
+    helixChamfers,
   );
 }
 
@@ -206,9 +214,11 @@ export function emitBoltSolid(
   );
   const tipStartZ = r3(totalZ - tipChamferH);
   const minorD = r3(spec.threadProfile.screwMinorDiaMm);
+  const cutTipInHelix =
+    spec.modelThreads && !place.skipModeledThreads && shouldUseHelicalEngine(spec);
 
-  emitShank(b, spec, place, headStyle, lengthMm, tipStartZ, minorD);
-  if (tipChamferH > 0.05) {
+  emitShank(b, spec, place, headStyle, lengthMm, tipStartZ, totalZ, tipChamferH, minorD);
+  if (tipChamferH > 0.05 && !cutTipInHelix) {
     const tipBaseD =
       spec.modelThreads && !spec.threadFit.legacyMode ? spec.threadProfile.majorDiaMm : dMm;
     b.loftStep({

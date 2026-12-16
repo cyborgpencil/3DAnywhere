@@ -35,9 +35,12 @@ const LATCH_NAME_RE = /latch\s*arm/i;
 const BED_EPS_MM = 0.45;
 const NEAR_BED_EPS_MM = 1.25;
 const CANTILEVER_HEIGHT_MM = 2.0;
-const CANTILEVER_COS_THRESHOLD = -0.707;
-const CANTILEVER_WEIGHT = 2.2;
+// Ignore ~60 deg ISO screw thread flanks (uz = -0.866) so threaded fasteners stay upright.
+const OVERHANG_COS_THRESHOLD = -0.88;
+const CANTILEVER_COS_THRESHOLD = -0.88;
+const CANTILEVER_WEIGHT = 4.5;
 const CANTILEVER_HEIGHT_CAP = 2.5;
+const MIN_FLAT_BED_RATIO = 0.05;
 
 /** Maps a vertex by a det=+1 90-degree rotation so the chosen cardinal direction points to -Z. */
 function rotatePoint(
@@ -142,7 +145,7 @@ function scoreOrientation(pos: Float32Array, idx: Uint32Array, orient: Orientati
       contactArea += area;
     } else if (uz < -0.985 && heightAboveBed <= NEAR_BED_EPS_MM) {
       contactArea += area * 0.5;
-    } else if (uz < -0.5 && heightAboveBed > BED_EPS_MM) {
+    } else if (uz < OVERHANG_COS_THRESHOLD && heightAboveBed > BED_EPS_MM) {
       overhangArea += area * -uz;
       if (uz < CANTILEVER_COS_THRESHOLD && heightAboveBed > CANTILEVER_HEIGHT_MM) {
         const centX = (ax + bx + cx) / 3;
@@ -164,10 +167,14 @@ function scoreOrientation(pos: Float32Array, idx: Uint32Array, orient: Orientati
   const spanX = bounds.maxX - bounds.minX;
   const spanY = bounds.maxY - bounds.minY;
   const spanZ = bounds.maxZ - bounds.minZ;
-  const baseRef = Math.max(0.1, Math.sqrt(spanX * spanY));
+  const footprintArea = Math.max(1, spanX * spanY);
+  const baseRef = Math.max(0.1, Math.sqrt(footprintArea));
   const rawStability = spanZ > baseRef * 1.15 ? (spanZ / baseRef - 1.15) * contactArea * 0.45 : 0;
   const stabilityPenalty = Math.min(contactArea * 0.55, rawStability);
-  const baseScore = contactArea - 0.8 * overhangArea - cantileverPenalty - stabilityPenalty;
+  const lineContactPenalty =
+    contactArea < footprintArea * MIN_FLAT_BED_RATIO ? footprintArea * 0.5 : 0;
+  const baseScore =
+    contactArea - 0.8 * overhangArea - cantileverPenalty - stabilityPenalty - lineContactPenalty;
   return orient === '-z' ? baseScore + 1e-3 + Math.abs(baseScore) * 0.01 : baseScore;
 }
 

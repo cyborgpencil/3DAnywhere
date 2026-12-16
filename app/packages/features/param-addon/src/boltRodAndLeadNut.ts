@@ -4,6 +4,8 @@ import {
   emitBoltThreadShank,
   fastenerPlaneAt as planeAt,
   resolveBoltTipChamfer,
+  shouldUseHelicalEngine,
+  type HelixChamferOpts,
 } from './boltThreadsChamfer';
 import type { RuggedPlanBuilder } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
@@ -109,6 +111,7 @@ function emitRodThreadedBody(
   threadEndZ: number,
   startedBody: boolean,
   nextOp: () => 'new' | 'add',
+  chamfers?: HelixChamferOpts,
 ): void {
   const minorD = r3(spec.threadProfile.screwMinorDiaMm);
   const useModeledThreads = spec.modelThreads && !place.skipModeledThreads;
@@ -135,6 +138,7 @@ function emitRodThreadedBody(
       threadEndZ,
       minorD,
       true,
+      chamfers,
     );
     return;
   }
@@ -243,24 +247,51 @@ export function emitThreadedRodSolid(
     lengthMm,
     tipChamferH,
   );
+  const useHelicalModeled =
+    spec.modelThreads && !place.skipModeledThreads && shouldUseHelicalEngine(spec);
+  const bottomHelixChamfer =
+    useHelicalModeled && startPlain <= 0.05 && clampedChamfer > 0.05 ? clampedChamfer : 0;
+  const topHelixChamfer =
+    useHelicalModeled && endPlain <= 0.05 && clampedChamfer > 0.05 ? clampedChamfer : 0;
+  const capBottomChamfer = bottomHelixChamfer > 0 ? 0 : clampedChamfer;
+  const capTopChamfer = topHelixChamfer > 0 ? 0 : clampedChamfer;
+
   let startedBody = false;
   const nextOp = (): 'new' | 'add' => (startedBody ? 'add' : ((startedBody = true), 'new'));
 
-  emitRodBottomCap(b, place, clampedChamfer, startPlain, tipEndD, outerD, nextOp);
-  const { coreStart, coreEnd } = resolveRodCoreSpan(lengthMm, clampedChamfer, startPlain, endPlain);
+  emitRodBottomCap(b, place, capBottomChamfer, startPlain, tipEndD, outerD, nextOp);
+  const { coreStart, coreEnd } = resolveRodCoreSpan(
+    lengthMm,
+    capBottomChamfer,
+    startPlain,
+    endPlain,
+  );
+  const adjCoreStart = bottomHelixChamfer > 0 ? 0 : coreStart;
+  const adjCoreEnd = topHelixChamfer > 0 ? lengthMm : coreEnd;
+  const adjThreadStart = bottomHelixChamfer > 0 ? 0 : threadStartZ;
+  const adjThreadEnd = topHelixChamfer > 0 ? lengthMm : threadEndZ;
+  const helixChamfers: HelixChamferOpts | undefined =
+    bottomHelixChamfer > 0 || topHelixChamfer > 0
+      ? {
+          ...(bottomHelixChamfer > 0 ? { startChamferMm: bottomHelixChamfer } : {}),
+          ...(topHelixChamfer > 0 ? { endChamferMm: topHelixChamfer } : {}),
+        }
+      : undefined;
+
   emitRodThreadedBody(
     b,
     spec,
     place,
     outerD,
-    coreStart,
-    coreEnd,
-    threadStartZ,
-    threadEndZ,
+    adjCoreStart,
+    adjCoreEnd,
+    adjThreadStart,
+    adjThreadEnd,
     startedBody,
     nextOp,
+    helixChamfers,
   );
-  emitRodTopCap(b, place, lengthMm, clampedChamfer, endPlain, tipEndD, outerD);
+  emitRodTopCap(b, place, lengthMm, capTopChamfer, endPlain, tipEndD, outerD);
   return r3(lengthMm);
 }
 

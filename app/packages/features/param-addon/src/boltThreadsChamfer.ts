@@ -88,7 +88,7 @@ function emitLoftSections(
   });
 }
 
-function shouldUseHelicalEngine(spec: ResolvedBoltSpec): boolean {
+export function shouldUseHelicalEngine(spec: ResolvedBoltSpec): boolean {
   return spec.usesHelicalEngine || isFeatureEnabled('paramThreadsPlus');
 }
 
@@ -132,6 +132,11 @@ function toothToContour(pts: readonly ToothProfile2DPoint[]): ParametricContourB
   };
 }
 
+export type HelixChamferOpts = {
+  readonly startChamferMm?: number | undefined;
+  readonly endChamferMm?: number | undefined;
+};
+
 function emitHelicalBoltShank(
   b: RuggedPlanBuilder,
   spec: ResolvedBoltSpec,
@@ -139,6 +144,7 @@ function emitHelicalBoltShank(
   shankBaseZ: number,
   threadStartZ: number,
   tipStartZ: number,
+  chamfers?: HelixChamferOpts,
 ): void {
   const { dMm, pitchMm } = spec;
   const at = { x: p.u, y: p.v };
@@ -186,6 +192,16 @@ function emitHelicalBoltShank(
         leftHand: spec.threadProfile.hand === 'left',
         starts: spec.threadProfile.starts,
         trimRangeMm: { minAxialMm: 0, maxAxialMm: span, outerRadiusMm: tooth.trimOuterRadiusMm },
+        ...(chamfers?.startChamferMm ? { startChamferMm: r3(chamfers.startChamferMm) } : {}),
+        ...(chamfers?.endChamferMm ? { endChamferMm: r3(chamfers.endChamferMm) } : {}),
+        ...(chamfers?.startChamferMm || chamfers?.endChamferMm
+          ? {
+              chamferAngleDeg: spec.chamferAngleDeg,
+              chamferOuterRadiusMm: r3(
+                (spec.threadFit.legacyMode ? spec.dMm : spec.threadProfile.majorDiaMm) * 0.5,
+              ),
+            }
+          : {}),
       },
     });
   }
@@ -201,9 +217,10 @@ export function emitBoltThreadShank(
   tipStartZ: number,
   minorD: number,
   alreadyHasRunout: boolean,
+  chamfers?: HelixChamferOpts,
 ): void {
   if (shouldUseHelicalEngine(spec)) {
-    emitHelicalBoltShank(b, spec, p, shankBaseZ, threadStartZ, tipStartZ);
+    emitHelicalBoltShank(b, spec, p, shankBaseZ, threadStartZ, tipStartZ, chamfers);
     return;
   }
   const { dMm, pitchMm } = spec;
@@ -410,6 +427,7 @@ export function emitPartialBoltShank(
   tipStartZ: number,
   minorD: number,
   useModeledThreads: boolean,
+  chamfers?: HelixChamferOpts,
 ): void {
   const { dMm } = spec;
   const at = { x: p.u, y: p.v };
@@ -444,6 +462,7 @@ export function emitPartialBoltShank(
       tipStartZ,
       minorD,
       true,
+      chamfers,
     );
     return;
   }

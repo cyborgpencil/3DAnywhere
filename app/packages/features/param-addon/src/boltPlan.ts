@@ -233,6 +233,13 @@ export function buildBoltPlan(
   const summaryLines = formatBoltSummaryLines(spec, totalZ, displayUnit);
   const largeThreadHint = getLargeThreadFitHint(spec.dMm, spec.threadFit);
 
+  const instanceLabel =
+    spec.partMode === 'nut-only'
+      ? `${spec.sizeLabel} ${NUT_STYLE_LABELS[spec.nutStyle]}`
+      : isHeadlessPartMode(spec.partMode)
+        ? `Threaded Rod ${spec.designation}`
+        : spec.designation;
+
   return {
     valid: true,
     errors: [],
@@ -241,7 +248,7 @@ export function buildBoltPlan(
     input: {
       instanceId: meta.instanceId,
       definitionId: meta.definitionId,
-      name: `${meta.name} (${spec.partMode === 'nut-only' ? `${spec.sizeLabel} ${NUT_STYLE_LABELS[spec.nutStyle]}` : spec.designation})`,
+      name: `${meta.name} (${instanceLabel})`,
       componentId: meta.componentId,
       values: meta.values,
       updatedAt: Date.now(),

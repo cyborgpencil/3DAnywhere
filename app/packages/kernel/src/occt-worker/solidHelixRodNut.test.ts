@@ -29,6 +29,33 @@ function circleProf(id: string, outerR: number, offsetZ = 0): KernelProfile2D {
   };
 }
 
+function hexProf(id: string, acrossFlatsMm: number, offsetZ = 0): KernelProfile2D {
+  const circumR = acrossFlatsMm / Math.sqrt(3);
+  const pts = Array.from({ length: 6 }, (_, i) => {
+    const a = (i * Math.PI) / 3;
+    return { x: circumR * Math.cos(a), y: circumR * Math.sin(a) };
+  });
+  const first = pts[0] ?? { x: circumR, y: 0 };
+  return {
+    id,
+    closed: true,
+    boundsMm: { minX: -circumR, maxX: circumR, minY: -circumR, maxY: circumR },
+    planeOriginMm: { x: 0, y: 0, z: offsetZ },
+    planeXAxis: { x: 1, y: 0, z: 0 },
+    planeNormal: { x: 0, y: 0, z: 1 },
+    loopsMm: [
+      {
+        pointsMm: pts,
+        startMm: first,
+        segmentsMm: pts.map((_p, idx) => {
+          const next = pts[(idx + 1) % pts.length] ?? first;
+          return { kind: 'line' as const, endMm: next };
+        }),
+      },
+    ],
+  };
+}
+
 function toothProf(
   id: string,
   pts: readonly { readonly r: number; readonly z: number }[],
@@ -362,6 +389,10 @@ describe('OCCT helical rod & flanged lead-screw nut integration', () => {
               leftHand: false,
               starts: 1,
               trimRangeMm: { minAxialMm: 0, maxAxialMm: 245, outerRadiusMm: rMaj + 2 },
+              startChamferMm: 4.8,
+              endChamferMm: 4.8,
+              chamferAngleDeg: 45,
+              chamferOuterRadiusMm: rMaj,
             },
           },
         ],
@@ -386,6 +417,91 @@ describe('OCCT helical rod & flanged lead-screw nut integration', () => {
       expect(stl.bytes.byteLength).toBeGreaterThan(20_000);
     } finally {
       disposeSolidSession(m140Session);
+    }
+  }, 180_000);
+
+  it('produces a valid watertight M140x6x155 Hex Bolt with helical tip chamfer', () => {
+    const boltSession = createSolidSession();
+    try {
+      const p = 6.0;
+      const rCore = (140 - 1.082532 * p) * 0.5;
+      const rEmbed = rCore - 0.2;
+      const rMaj = (140 - 0.5) * 0.5;
+      const tan30 = Math.tan(Math.PI / 6);
+      const halfC = (p / 8) * 0.5;
+      const headH = 87.5;
+      const shankL = 155;
+      const res = runRebuild(boltSession, {
+        features: [
+          {
+            id: 'bolt-head',
+            name: 'Bolt Head',
+            kind: 'extrude',
+            suppressed: false,
+            sketchId: 'sk-bolt-head',
+            profileId: null,
+            distanceMm: headH,
+            direction: 'positive',
+            operation: 'new-body',
+          },
+          {
+            id: 'bolt-core',
+            name: 'Bolt Core',
+            kind: 'extrude',
+            suppressed: false,
+            sketchId: 'sk-bolt-core',
+            profileId: null,
+            distanceMm: shankL,
+            direction: 'positive',
+            operation: 'join',
+            targetBodyIds: ['bolt-head'],
+          },
+          {
+            id: 'bolt-helix',
+            name: 'Bolt Helix',
+            kind: 'sweep',
+            suppressed: false,
+            profileSketchId: 'sk-bolt-tooth',
+            pathSketchId: 'sk-bolt-tooth',
+            operation: 'join',
+            targetBodyIds: ['bolt-head'],
+            helix: {
+              pitchMm: p,
+              heightMm: shankL,
+              radiusMm: (rEmbed + rMaj) * 0.5,
+              centerMm: { x: 0, y: 0, z: headH },
+              axis: { x: 0, y: 0, z: 1 },
+              leftHand: false,
+              starts: 1,
+              trimRangeMm: { minAxialMm: 0, maxAxialMm: shankL, outerRadiusMm: rMaj + 2 },
+              endChamferMm: 4.8,
+              chamferAngleDeg: 45,
+              chamferOuterRadiusMm: rMaj,
+            },
+          },
+        ],
+        profiles: {
+          'sk-bolt-head': hexProf('sk-bolt-head', 210, 0),
+          'sk-bolt-core': circleProf('sk-bolt-core', rCore, headH),
+          'sk-bolt-tooth': toothProf('sk-bolt-tooth', [
+            { r: rEmbed, z: -(halfC + (rMaj - rEmbed) * tan30) },
+            { r: rMaj, z: -halfC },
+            { r: rMaj, z: halfC },
+            { r: rEmbed, z: halfC + (rMaj - rEmbed) * tan30 },
+          ]),
+        },
+        rollback: { mode: 'end' },
+      });
+      expect(res.status).toBe('ok');
+      const handle = res.shapes[0]?.handleId;
+      expect(handle).toBeDefined();
+      if (!handle) throw new Error('Missing M140 bolt handle');
+      expect(checkValid(boltSession, handle)).toBe(true);
+      expect(countOpenEdges(tessellateStoredShape(boltSession, handle, 'standard'))).toBe(0);
+      const stl = runExportMesh(boltSession, { handleIds: [handle], format: 'stl' });
+      expect(stl.bytes.byteLength).toBeGreaterThan(20_000);
+    } finally {
+      disposeSolidSession(boltSession);
     }
   }, 180_000);
 });
