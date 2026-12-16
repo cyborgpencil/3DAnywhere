@@ -7,9 +7,12 @@ import type {
   ParametricContourBuildSpec,
   ParametricFeatureBuildSpec,
   ParametricPlaneBuildSpec,
+  ParametricPlaneFrameSpec,
   ParametricSketchBuildSpec,
   ParametricValues,
+  RevolveAxis,
   SweepHelixSpec,
+  Vec2Mm,
 } from '@3da/core';
 import { r3 } from './ruggedBoxDims';
 
@@ -41,6 +44,7 @@ export type ProfileShapes = {
     readonly r: number;
     readonly sides: number;
   }[];
+  readonly axisLine?: { readonly start: Vec2Mm; readonly end: Vec2Mm } | undefined;
 };
 
 export type StepSpec = ProfileShapes & {
@@ -88,6 +92,24 @@ export type HoleStepSpec = {
   readonly hole: Omit<HoleFeature, 'id' | 'name' | 'suppressed' | 'kind'>;
 };
 
+export type RevolveStepSpec = ProfileShapes & {
+  readonly body: string;
+  readonly name: string;
+  readonly op: 'new' | 'add' | 'cut';
+  readonly base: ParametricBasePlane;
+  readonly planeId?: NodeId | undefined;
+  readonly axis?: 'x' | 'y' | 'z' | 'contour-first-line' | undefined;
+  readonly axisLine?: { readonly start: Vec2Mm; readonly end: Vec2Mm } | undefined;
+};
+
+export type CircularPatternStepSpec = {
+  readonly body: string;
+  readonly name: string;
+  readonly count: number;
+  readonly axis?: 'x' | 'y' | 'z' | undefined;
+  readonly result?: 'new-bodies' | 'join' | undefined;
+};
+
 const rect3 = (r: Rect): Rect => ({ x: r3(r.x), y: r3(r.y), w: r3(r.w), h: r3(r.h) });
 
 function buildSketchSpec(
@@ -106,6 +128,7 @@ function buildSketchSpec(
     roundedRects: (s.roundedRects ?? []).map((r) => ({ ...rect3(r), r: r3(r.r) })),
     chamferedRects: (s.chamferedRects ?? []).map((c) => ({ ...rect3(c), c: r3(c.c) })),
     contours: s.contours,
+    ...(s.axisLine ? { axisLine: s.axisLine } : {}),
     circles: (s.circles ?? []).map((c) => ({ x: r3(c.x), y: r3(c.y), d: r3(c.d) })),
     polygons: (s.polygons ?? []).map((p) => ({
       x: r3(p.x),
@@ -137,6 +160,12 @@ export class RuggedPlanBuilder {
     const id = this.idGen();
     this.planes.push({ id, name, offsetMm: r3(offsetMm), base });
     this.planeCache.set(key, id);
+    return id;
+  }
+
+  customPlane(name: string, frame: ParametricPlaneFrameSpec): NodeId {
+    const id = this.idGen();
+    this.planes.push({ id, name, offsetMm: 0, frame });
     return id;
   }
 
@@ -241,5 +270,47 @@ export class RuggedPlanBuilder {
         ...(target ? { targetBodyId: target } : {}),
       },
     });
+  }
+
+  revolveStep(s: RevolveStepSpec): NodeId {
+    const sketchId = this.idGen();
+    this.sketches.push(buildSketchSpec(sketchId, `${s.name} Sketch`, s.base, s.planeId, s));
+    const featureId = this.idGen();
+    const target = s.op === 'new' ? undefined : this.tips.get(s.body);
+    const revolveAxis: RevolveAxis = s.axisLine
+      ? { kind: 'line', entityId: `${sketchId}-axis` }
+      : s.axis === 'contour-first-line'
+        ? { kind: 'line', entityId: `${sketchId}-ct0-s0` }
+        : { kind: 'base', axis: s.axis ?? 'z' };
+    this.features.push({
+      id: featureId,
+      name: s.name,
+      kind: 'revolve',
+      op: s.op,
+      sketchId,
+      revolveAxis,
+      distanceMm: 0,
+      ...(target ? { targetFeatureId: target } : {}),
+    });
+    if (s.op === 'new' || s.op === 'cut') this.tips.set(s.body, featureId);
+    return featureId;
+  }
+
+  circularPatternStep(s: CircularPatternStepSpec): NodeId {
+    const featureId = this.idGen();
+    const target = this.tips.get(s.body);
+    this.features.push({
+      id: featureId,
+      name: s.name,
+      kind: 'circular-pattern',
+      op: 'new',
+      sketchId: '',
+      distanceMm: 0,
+      patternBodyId: target,
+      patternCount: s.count,
+      patternAxis: s.axis ?? 'z',
+      patternResult: s.result ?? 'new-bodies',
+    });
+    return featureId;
   }
 }

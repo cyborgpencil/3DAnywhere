@@ -29,3 +29,4 @@ Technical reference documents for 3DAnywhere. Before researching, planning, or d
 | Parametric Hooks (Phase 1A)    | Flat-stock S-Hook & J-Hook geometry, End A/B controls, presets, and watertight invariants                       | [parametric-hooks/README.md](parametric-hooks/README.md)                 |
 | Threads and fasteners          | Analytical OCCT helical sweep engine (`solidHelix.ts`) & ISO/UN/Tr/ACME/Custom profiles (`paramThreadsPlus`)    | [threads-and-fasteners/README.md](threads-and-fasteners/README.md)       |
 | T-Track & T-Track Inserts      | Shared woodworking 3/4 in & metric T-track profiles (`tTrackProfiles.ts`) & groove cutter (`paramTTrack`)       | [t-track/README.md](t-track/README.md)                                   |
+| Bearings and Gears             | Real 608 skateboard ball bearing geometry (`paramBearingsGears`), PIP clearances, and OCCT revolve timings      | [bearings-and-gears/README.md](bearings-and-gears/README.md)             |

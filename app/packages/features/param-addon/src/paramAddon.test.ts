@@ -22,7 +22,7 @@ describe('parametric expressions, built-ins, and JSON definitions', () => {
   });
 
   it('builds valid multi-body flat-plated plan for Parametric Case with Inserts', () => {
-    expect(BUILTIN_PARAMETRIC_DEFINITIONS).toHaveLength(16);
+    expect(BUILTIN_PARAMETRIC_DEFINITIONS).toHaveLength(17);
     expect(BUILTIN_PARAMETRIC_DEFINITIONS[0]?.id).toBe('bolt');
     expect(BUILTIN_PARAMETRIC_DEFINITIONS[1]?.id).toBe('nut');
     expect(findParametricDefinitionById(BUILTIN_PARAMETRIC_DEFINITIONS, 'bolt-tool')?.id).toBe(

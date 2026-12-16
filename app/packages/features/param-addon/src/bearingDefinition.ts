@@ -1,0 +1,215 @@
+import type { ParametricObjectDefinition, ParametricValues } from '@3da/core';
+import { BEARING_608_DEFAULTS } from './bearingDims';
+
+/** Updates shield default when toggling `mode` between Print-in-Place (OFF) and Replica (ON). */
+export function applyBearingModeDefaults(
+  prev: ParametricValues,
+  nextMode: string,
+): ParametricValues {
+  const isReplica = nextMode === 'replica';
+  return {
+    ...prev,
+    mode: isReplica ? 'replica' : 'print-in-place',
+    shields: isReplica,
+  };
+}
+
+export const BEARING_DEFINITION: ParametricObjectDefinition = {
+  id: 'bearing',
+  name: '608 Bearing (Print-in-Place)',
+  category: 'Bearings & Gears',
+  description:
+    'Deep-groove 608 skateboard ball bearing replica (8 x 22 x 7 mm, 7 trapped balls) built as separate print-in-place bodies with tunable Ease running gap and 0.3 mm bottom chamfers.',
+  bodyCountEstimate: 9,
+  builtin: true,
+  generator: 'bearing',
+  fields: [
+    {
+      key: 'mode',
+      label: 'Build mode',
+      kind: 'choice',
+      section: 'Print-in-Place & Clearances',
+      defaultValue: 'print-in-place',
+      options: [
+        { value: 'print-in-place', label: 'Print in place (clearances)' },
+        { value: 'replica', label: 'Replica (true ball size)' },
+      ],
+      helpText:
+        'Print in place shrinks the balls by the Ease gap and defaults shields off; Replica builds true 3.969 mm balls and defaults ZZ shields on.',
+    },
+    {
+      key: 'easeGap',
+      label: 'Ease gap (mm/side)',
+      kind: 'length',
+      section: 'Print-in-Place & Clearances',
+      defaultValue: BEARING_608_DEFAULTS.easeGap,
+      min: 0.15,
+      max: 0.4,
+      step: 0.01,
+      slider: true,
+      helpText:
+        'Stiff (0.15 mm) to Easy (0.40 mm) running clearance per side between balls, raceway grooves, shields, and cage.',
+    },
+    {
+      key: 'engraveGap',
+      label: 'Engrave ease gap on outer rim',
+      kind: 'boolean',
+      section: 'Print-in-Place & Clearances',
+      defaultValue: false,
+      helpText:
+        'Debosses the ease gap number (for example 0.25) 0.35 mm deep on the outer ring rim.',
+    },
+    {
+      key: 'shields',
+      label: 'ZZ shields (top & bottom)',
+      kind: 'boolean',
+      section: 'Components',
+      defaultValue: false,
+      helpText:
+        'Adds separate top and bottom annular shield rings clearing the inner/outer shoulders.',
+    },
+    {
+      key: 'cage',
+      label: 'Ball retainer cage',
+      kind: 'boolean',
+      section: 'Components',
+      defaultValue: false,
+      helpText:
+        'Adds an optional crowned one-piece ball retainer ring (OFF by default for print in place).',
+    },
+    {
+      key: 'bore',
+      label: 'Bore diameter (mm)',
+      kind: 'length',
+      section: '608 Dimensions',
+      defaultValue: BEARING_608_DEFAULTS.bore,
+      min: 3,
+      max: 40,
+      step: 0.5,
+      helpText: 'Inner shaft bore diameter (8 mm on standard 608).',
+    },
+    {
+      key: 'outerDia',
+      label: 'Outer diameter (mm)',
+      kind: 'length',
+      section: '608 Dimensions',
+      defaultValue: BEARING_608_DEFAULTS.outerDia,
+      min: 10,
+      max: 80,
+      step: 0.5,
+      helpText: 'Outer bearing diameter (22 mm on standard 608).',
+    },
+    {
+      key: 'width',
+      label: 'Bearing width (mm)',
+      kind: 'length',
+      section: '608 Dimensions',
+      defaultValue: BEARING_608_DEFAULTS.width,
+      min: 4,
+      max: 25,
+      step: 0.5,
+      helpText: 'Axial bearing width (7 mm on standard 608).',
+    },
+    {
+      key: 'ballCount',
+      label: 'Ball count',
+      kind: 'integer',
+      section: 'Raceway & Balls',
+      defaultValue: BEARING_608_DEFAULTS.ballCount,
+      min: 5,
+      max: 16,
+      step: 1,
+      helpText: 'Number of steel-size balls around the pitch circle (7 on 608).',
+    },
+    {
+      key: 'ballDia',
+      label: 'Ball diameter (mm)',
+      kind: 'length',
+      section: 'Raceway & Balls',
+      defaultValue: BEARING_608_DEFAULTS.ballDia,
+      min: 1.5,
+      max: 10,
+      step: 0.05,
+      helpText: 'Nominal ball diameter (3.969 mm / 5/32 in on 608).',
+    },
+    {
+      key: 'pitchDia',
+      label: 'Pitch circle dia (mm)',
+      kind: 'length',
+      section: 'Raceway & Balls',
+      defaultValue: BEARING_608_DEFAULTS.pitchDia,
+      min: 6,
+      max: 60,
+      step: 0.1,
+      helpText: 'Centerline diameter through all ball centers (14.7 mm on 608).',
+    },
+    {
+      key: 'innerShoulderDia',
+      label: 'Inner shoulder dia (mm)',
+      kind: 'length',
+      section: 'Raceway & Balls',
+      defaultValue: BEARING_608_DEFAULTS.innerShoulderDia,
+      min: 5,
+      max: 55,
+      step: 0.1,
+      helpText: 'Inner ring shoulder diameter flanking the raceway groove (11.8 mm on 608).',
+    },
+    {
+      key: 'outerShoulderDia',
+      label: 'Outer shoulder dia (mm)',
+      kind: 'length',
+      section: 'Raceway & Balls',
+      defaultValue: BEARING_608_DEFAULTS.outerShoulderDia,
+      min: 7,
+      max: 70,
+      step: 0.1,
+      helpText: 'Outer ring shoulder diameter flanking the raceway groove (17.6 mm on 608).',
+    },
+    {
+      key: 'edgeChamfer',
+      label: 'Edge chamfer (mm)',
+      kind: 'length',
+      section: 'Raceway & Balls',
+      defaultValue: BEARING_608_DEFAULTS.edgeChamfer,
+      min: 0.1,
+      max: 0.8,
+      step: 0.05,
+      helpText: '45 deg chamfer on ring and gap-adjacent bottom edges (0.3 mm default).',
+    },
+  ],
+  presets: [
+    {
+      id: 'bearing-608-pip',
+      label: '608 Print-in-Place (0.25)',
+      values: {
+        mode: 'print-in-place',
+        easeGap: 0.25,
+        engraveGap: false,
+        shields: false,
+        cage: false,
+      },
+    },
+    {
+      id: 'bearing-608-easy',
+      label: '608 Easy / Loose (0.35)',
+      values: {
+        mode: 'print-in-place',
+        easeGap: 0.35,
+        engraveGap: true,
+        shields: false,
+        cage: false,
+      },
+    },
+    {
+      id: 'bearing-608-replica',
+      label: '608 Replica (ZZ)',
+      values: {
+        mode: 'replica',
+        easeGap: 0.25,
+        engraveGap: false,
+        shields: true,
+        cage: true,
+      },
+    },
+  ],
+};

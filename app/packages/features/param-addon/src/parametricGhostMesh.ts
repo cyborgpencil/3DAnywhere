@@ -11,6 +11,11 @@ import type {
 } from '@3da/core';
 import { appendParametricHoleFeature } from './parametricGhostHole';
 import {
+  appendCircularPatternFeature,
+  appendRevolveFeature,
+  type GhostTri,
+} from './parametricGhostRevolve';
+import {
   appendHelixSweepFeature,
   appendSweepFeature,
   finalizeGhostAcc,
@@ -451,10 +456,15 @@ export function buildParametricGhostPreview(
 
   const addAcc: GhostMeshAcc = { positions: [], normals: [], indices: [] };
   const cutAcc: GhostMeshAcc = { positions: [], normals: [], indices: [] };
+  const bodyTris = new Map<string, GhostTri[]>();
   for (const feat of plan.features) {
     const acc = feat.op === 'cut' ? cutAcc : addAcc;
     if (feat.kind === 'hole') {
       appendParametricHoleFeature(cutAcc, feat);
+      continue;
+    }
+    if (feat.kind === 'circular-pattern') {
+      appendCircularPatternFeature(acc, feat, bodyTris);
       continue;
     }
     if (feat.kind === 'sweep' && feat.helix) {
@@ -472,6 +482,10 @@ export function buildParametricGhostPreview(
     const sk = sketches.get(feat.sketchId);
     if (!sk) continue;
     const fr = (sk.planeId ? frames.get(sk.planeId) : undefined) ?? BASE_FRAMES[sk.base ?? 'XY'];
+    if (feat.kind === 'revolve') {
+      appendRevolveFeature(acc, feat, sk, fr, sketchToLoops(sk), bodyTris);
+      continue;
+    }
     const neg = feat.direction === 'negative' || (feat.direction === undefined && feat.negative);
     const signedDist = neg ? -feat.distanceMm : feat.distanceMm;
     for (const loop of sketchToLoops(sk)) {

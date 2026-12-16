@@ -1,15 +1,15 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import {
-  isFeatureEnabled,
-  type ApplyParametricObjectInput,
-  type DisplayUnit,
-  type NodeId,
-  type ParametricObjectDefinition,
-  type ParametricObjectInstance,
-  type ParametricValues,
+import type {
+  ApplyParametricObjectInput,
+  DisplayUnit,
+  NodeId,
+  ParametricObjectDefinition,
+  ParametricObjectInstance,
+  ParametricValues,
 } from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import {
+  applyBearingModeDefaults,
   BOLT_DEFINITION,
   BUILTIN_PARAMETRIC_DEFINITIONS,
   findParametricDefinitionById,
@@ -33,6 +33,7 @@ import {
 import {
   createCustomDefinitionFromValues,
   downloadTextFile,
+  filterVisibleLibraryDefinitions,
   ghostPanelDataAttrs,
   useDebouncedParamPreview,
 } from './paramPanelUtils';
@@ -65,20 +66,6 @@ export type ParamAddonPanelProps = {
   readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
   readonly onClose: () => void;
 };
-
-function filterVisibleLibraryDefinitions(
-  defs: readonly ParametricObjectDefinition[],
-): readonly ParametricObjectDefinition[] {
-  const hooks = isFeatureEnabled('paramHooks');
-  const jar = isFeatureEnabled('paramRuggedJar');
-  const track = isFeatureEnabled('paramTTrack');
-  return defs.filter(
-    (d) =>
-      (hooks || d.generator !== 'hook') &&
-      (track || (d.generator !== 't-track' && d.generator !== 't-track-insert')) &&
-      (jar || (d.generator !== 'grip-cylinder' && d.generator !== 'rugged-jar')),
-  );
-}
 
 function useParamAddonState(
   componentId: NodeId,
@@ -189,6 +176,9 @@ function applyConfiguredFieldChange(
     ) {
       const preset = SHEET_PRESETS[val as SheetPresetId];
       return { ...prev, [key]: val, t: preset.actualMm };
+    }
+    if (s.selectedDef.generator === 'bearing' && key === 'mode' && typeof val === 'string') {
+      return applyBearingModeDefaults(prev, val);
     }
     return { ...prev, [key]: val };
   });

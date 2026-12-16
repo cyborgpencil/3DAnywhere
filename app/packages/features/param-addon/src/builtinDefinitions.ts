@@ -15,6 +15,7 @@ import { T_TRACK_INSERT_DEFINITION } from './tTrackInsertDefinition';
 import { HOOK_DEFINITION } from './hookDefinition';
 import { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
 import { RUGGED_JAR_DEFINITION } from './ruggedJarDefinition';
+import { BEARING_DEFINITION } from './bearingDefinition';
 
 export { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDefinition';
 export { CLAMPS_DEFINITION } from './clampsDefinition';
@@ -34,6 +35,7 @@ export { T_TRACK_INSERT_DEFINITION } from './tTrackInsertDefinition';
 export { HOOK_DEFINITION } from './hookDefinition';
 export { GRIP_CYLINDER_DEFINITION } from './gripCylinderDefinition';
 export { RUGGED_JAR_DEFINITION } from './ruggedJarDefinition';
+export { BEARING_DEFINITION, applyBearingModeDefaults } from './bearingDefinition';
 
 export const CASE_WITH_INSERTS_DEFINITION: ParametricObjectDefinition = {
   id: 'case-with-inserts',
@@ -282,6 +284,7 @@ export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition
   HOOK_DEFINITION,
   GRIP_CYLINDER_DEFINITION,
   RUGGED_JAR_DEFINITION,
+  BEARING_DEFINITION,
 ];
 
 /** Legacy definitions omitted from new Library cards but resolved for existing project files. */

@@ -275,6 +275,9 @@ const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
     endHoleOffset: 20,
   },
   't-track-insert.endHoleOffset': { insertType: 'insert-plate', length: 80 },
+  'bearing.easeGap': { mode: 'print-in-place' },
+  'bearing.ballCount': { ballCount: 7 },
+  'bearing.ballDia': { ballDia: 3.969, pitchDia: 14.7 },
 };
 
 /** Fields verified to be BOM / Cut-List / UI metadata only (or equivalent variant when independent). */

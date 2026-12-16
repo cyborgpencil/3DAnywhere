@@ -2,6 +2,7 @@ import type { NodeId } from '../document/ids';
 import { createDefaultSketchLayer } from '../document/layers';
 import type { ParametricObjectInstance, ParametricValues } from '../document/parametricTypes';
 import type {
+  CircularPatternFeature,
   ComponentNode,
   CutFeature,
   ExtrudeFeature,
@@ -10,11 +11,14 @@ import type {
   LoftFeature,
   PlaneNode,
   ProjectDocument,
+  RevolveAxis,
+  RevolveFeature,
   SketchConstraint,
   SketchEntity,
   SketchNode,
   SweepFeature,
   SweepHelixSpec,
+  Vec2Mm,
   Vec3Mm,
 } from '../document/types';
 import { createCommand } from './createCommand';
@@ -93,17 +97,24 @@ export type ParametricSketchBuildSpec = {
   readonly roundedRects?: readonly ParametricRoundedRectBuildSpec[] | undefined;
   readonly chamferedRects?: readonly ParametricChamferedRectBuildSpec[] | undefined;
   readonly contours?: readonly ParametricContourBuildSpec[] | undefined;
+  readonly axisLine?: { readonly start: Vec2Mm; readonly end: Vec2Mm } | undefined;
 };
 
 export type ParametricFeatureBuildSpec = {
   readonly id: NodeId;
   readonly name: string;
-  readonly kind?: 'extrude' | 'cut' | 'loft' | 'sweep' | 'hole' | undefined;
+  readonly kind?:
+    'extrude' | 'cut' | 'loft' | 'sweep' | 'hole' | 'revolve' | 'circular-pattern' | undefined;
   readonly op: 'new' | 'add' | 'cut';
   readonly sketchId: NodeId;
   readonly pathSketchId?: NodeId | undefined;
   readonly helix?: SweepHelixSpec | undefined;
   readonly hole?: Omit<HoleFeature, 'id' | 'name' | 'suppressed' | 'kind'> | undefined;
+  readonly revolveAxis?: RevolveAxis | undefined;
+  readonly patternBodyId?: NodeId | undefined;
+  readonly patternCount?: number | undefined;
+  readonly patternAxis?: 'x' | 'y' | 'z' | undefined;
+  readonly patternResult?: 'new-bodies' | 'join' | undefined;
   readonly profileSketchIds?: readonly NodeId[] | undefined;
   readonly ruled?: boolean | undefined;
   readonly distanceMm: number;
@@ -284,6 +295,34 @@ function createSketchNode(
   (spec.contours ?? []).forEach((ct, idx) => {
     addContourToSketch(entities, `${spec.id}-ct${String(idx)}`, ct, layer.id);
   });
+  if (spec.axisLine) {
+    const ax0 = `${spec.id}-ax0`;
+    const ax1 = `${spec.id}-ax1`;
+    entities[ax0] = {
+      id: ax0,
+      kind: 'point',
+      xMm: spec.axisLine.start.x,
+      yMm: spec.axisLine.start.y,
+      construction: true,
+      layerId: layer.id,
+    };
+    entities[ax1] = {
+      id: ax1,
+      kind: 'point',
+      xMm: spec.axisLine.end.x,
+      yMm: spec.axisLine.end.y,
+      construction: true,
+      layerId: layer.id,
+    };
+    entities[`${spec.id}-axis`] = {
+      id: `${spec.id}-axis`,
+      kind: 'line',
+      startPointId: ax0,
+      endPointId: ax1,
+      construction: true,
+      layerId: layer.id,
+    };
+  }
   return {
     id: spec.id,
     kind: 'sketch',
@@ -301,8 +340,48 @@ function createSketchNode(
   };
 }
 
+function createRevolveOrPatternFeature(
+  spec: ParametricFeatureBuildSpec,
+  targets: readonly NodeId[],
+): Feature | null {
+  if (spec.kind === 'revolve') {
+    const feat: RevolveFeature = {
+      id: spec.id,
+      name: spec.name,
+      suppressed: false,
+      kind: 'revolve',
+      sketchId: spec.sketchId,
+      profileId: spec.sketchId,
+      axis: spec.revolveAxis ?? { kind: 'base', axis: 'z' },
+      angleMode: 'full',
+      angleDeg: 360,
+      flip: false,
+      operation: spec.op === 'add' ? 'join' : spec.op === 'cut' ? 'cut' : 'new-body',
+      ...(spec.op !== 'new' && targets.length > 0 ? { targetBodyIds: targets } : {}),
+    };
+    return feat;
+  }
+  if (spec.kind === 'circular-pattern') {
+    const feat: CircularPatternFeature = {
+      id: spec.id,
+      name: spec.name,
+      suppressed: false,
+      kind: 'circular-pattern',
+      bodyId: spec.patternBodyId ?? spec.targetFeatureId ?? '',
+      axis: { kind: 'base', axis: spec.patternAxis ?? 'z' },
+      count: spec.patternCount ?? 2,
+      totalAngleDeg: 360,
+      result: spec.patternResult ?? 'new-bodies',
+    };
+    return feat;
+  }
+  return null;
+}
+
 function createParamFeature(spec: ParametricFeatureBuildSpec): Feature {
   const targets = spec.targetFeatureId ? [spec.targetFeatureId] : [];
+  const revolvedOrPattern = createRevolveOrPatternFeature(spec, targets);
+  if (revolvedOrPattern) return revolvedOrPattern;
   if (spec.kind === 'hole' && spec.hole) {
     const targetBodyId = spec.hole.targetBodyId ?? spec.targetFeatureId;
     return {

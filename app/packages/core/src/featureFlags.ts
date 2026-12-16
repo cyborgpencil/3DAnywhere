@@ -15,7 +15,8 @@ export type FeatureFlagKey =
   | 'imperativeCameraOverlays'
   | 'drawMode'
   | 'paramThreadsPlus'
-  | 'paramTTrack';
+  | 'paramTTrack'
+  | 'paramBearingsGears';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -106,6 +107,11 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     expiresOn: '2027-03-31',
     reason: 'Staged rollout for woodworking T-Track and T-Track Insert generators.',
   },
+  paramBearingsGears: {
+    defaultEnabled: false,
+    expiresOn: '2027-03-31',
+    reason: 'Staged rollout for Parametric Bearings and Gears generators.',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -125,6 +131,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   drawMode: FEATURE_FLAG_METADATA.drawMode.defaultEnabled,
   paramThreadsPlus: FEATURE_FLAG_METADATA.paramThreadsPlus.defaultEnabled,
   paramTTrack: FEATURE_FLAG_METADATA.paramTTrack.defaultEnabled,
+  paramBearingsGears: FEATURE_FLAG_METADATA.paramBearingsGears.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

@@ -21,6 +21,8 @@ export {
   HOOK_DEFINITION,
   GRIP_CYLINDER_DEFINITION,
   RUGGED_JAR_DEFINITION,
+  BEARING_DEFINITION,
+  applyBearingModeDefaults,
   findParametricDefinitionById,
   migrateLBracketValues,
   copyLegAToLegBValues,
@@ -116,6 +118,16 @@ export {
   type RuggedJarLayoutMode,
 } from './ruggedJarDims';
 export { buildRuggedJarPlan } from './ruggedJarPlan';
+export {
+  BEARING_608_DEFAULTS,
+  computeBearingGeometry,
+  readBearingDims,
+  validateBearingDims,
+  type BearingDims,
+  type BearingGeometry,
+  type BearingMode,
+} from './bearingDims';
+export { buildBearingPlan } from './bearingPlan';
 export {
   registerGripTile,
   getGripTileSpec,

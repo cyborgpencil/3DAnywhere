@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
-import type {
-  ApplyParametricObjectInput,
-  DisplayUnit,
-  NodeId,
-  ParametricObjectDefinition,
-  ParametricObjectInstance,
+import {
+  isFeatureEnabled,
+  type ApplyParametricObjectInput,
+  type DisplayUnit,
+  type NodeId,
+  type ParametricObjectDefinition,
+  type ParametricObjectInstance,
 } from '@3da/core';
 import { findParametricDefinitionById, resolveDefinitionValues } from './builtinDefinitions';
 import { buildParametricPlan, type ParametricPlanResult } from './buildParametricPlan';
@@ -136,4 +137,21 @@ export function ghostPanelDataAttrs(
     'data-ghost-cut-tris': ghostMeta ? String(ghostMeta.cutTriangles) : '0',
     'data-ghost-stale': stale && Boolean(ghostMeta) ? 'true' : 'false',
   };
+}
+
+/** Filters built-in library cards according to runtime feature flags. */
+export function filterVisibleLibraryDefinitions(
+  defs: readonly ParametricObjectDefinition[],
+): readonly ParametricObjectDefinition[] {
+  const hooks = isFeatureEnabled('paramHooks');
+  const jar = isFeatureEnabled('paramRuggedJar');
+  const track = isFeatureEnabled('paramTTrack');
+  const bearings = isFeatureEnabled('paramBearingsGears');
+  return defs.filter(
+    (d) =>
+      (hooks || d.generator !== 'hook') &&
+      (track || (d.generator !== 't-track' && d.generator !== 't-track-insert')) &&
+      (jar || (d.generator !== 'grip-cylinder' && d.generator !== 'rugged-jar')) &&
+      (bearings || d.generator !== 'bearing'),
+  );
 }
