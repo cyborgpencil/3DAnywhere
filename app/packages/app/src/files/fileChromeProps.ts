@@ -1,8 +1,14 @@
 import type { ChangeEvent, RefObject } from 'react';
-import type { FileMenuProject, Import3dDialogProps } from '@3da/ui';
+import type {
+  FileActionsMenuProps,
+  FileMenuProject,
+  Import3dDialogProps,
+  ShareSheetTarget,
+} from '@3da/ui';
 import type { FileCommandsChromeProps } from './FileCommandsChrome';
 import { APP_VERSION_LABEL } from '../appVersion';
 import type { AppRuntime } from '../runtime';
+import { getLoadedFileTransfer, requireFileTransfer } from './fileTransferLoader';
 import {
   deleteOpenProject,
   renameOpenProject,
@@ -11,6 +17,45 @@ import {
   saveOpenProjectOverwrite,
   type ShowToast,
 } from './projectFileActions';
+
+/** Creates the synchronous `More` callback for the Settings Share sheet. */
+export function createShareSheetMoreHandler(args: {
+  readonly target: ShareSheetTarget | null;
+  readonly fileMenu: Pick<FileActionsMenuProps, 'onShareStl' | 'onShare3mf' | 'onShareStep'>;
+  readonly onShareSvgRef?: { readonly current: (() => void) | undefined } | undefined;
+  readonly runtime: AppRuntime;
+  readonly showToast: ShowToast;
+  readonly run: (work: () => Promise<void>, fallback: string) => void;
+}): () => void {
+  return () => {
+    const target = args.target ?? 'project';
+    if (target === 'svg') {
+      args.onShareSvgRef?.current?.();
+      return;
+    }
+    if (target === 'stl') {
+      args.fileMenu.onShareStl?.();
+      return;
+    }
+    if (target === '3mf') {
+      args.fileMenu.onShare3mf?.();
+      return;
+    }
+    if (target === 'step') {
+      args.fileMenu.onShareStep?.();
+      return;
+    }
+    const loaded = getLoadedFileTransfer();
+    if (loaded) {
+      args.run(() => loaded.shareProjectOrLink(args.runtime, args.showToast), 'Share failed.');
+      return;
+    }
+    args.run(async () => {
+      const mod = await requireFileTransfer();
+      await mod.shareProjectOrLink(args.runtime, args.showToast);
+    }, 'Share failed.');
+  };
+}
 
 export type FileChromeState = {
   readonly inputRef: RefObject<HTMLInputElement | null>;
@@ -39,6 +84,10 @@ export type FileChromeState = {
   readonly run: (work: () => Promise<void>, fallback: string) => void;
   readonly aboutOpen: boolean;
   readonly setAboutOpen: (value: boolean) => void;
+  readonly shareSheetTarget: ShareSheetTarget | null;
+  readonly setShareSheetTarget: (value: ShareSheetTarget | null) => void;
+  readonly layFlatExport: boolean;
+  readonly onShareSheetMore: () => void;
   readonly import3d: Omit<Import3dDialogProps, 'visible'> & { readonly open: boolean };
 };
 
@@ -155,7 +204,38 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
     onCloseAbout: () => {
       state.setAboutOpen(false);
     },
+    shareSheetTarget: state.shareSheetTarget,
+    shareSheetProjectName: state.runtime.store.getDocument().name,
+    shareSheetLayFlat: state.layFlatExport,
+    onShareLinkCopied: () => {
+      state.showToast('Share link copied');
+    },
+    onShareLinkCopyError: () => {
+      state.showToast('Could not copy share link', 'warn');
+    },
+    onShareSheetMore: state.onShareSheetMore,
+    onCloseShareSheet: () => {
+      state.setShareSheetTarget(null);
+    },
     import3d: state.import3d,
     appVersion: APP_VERSION_LABEL,
   };
+}
+
+/** Builds FileCommandsChrome props including the synchronous Share sheet More handler. */
+export function buildProjectFilesChromeProps(
+  state: Omit<FileChromeState, 'onShareSheetMore'> & {
+    readonly fileMenu: Pick<FileActionsMenuProps, 'onShareStl' | 'onShare3mf' | 'onShareStep'>;
+    readonly onShareSvgRef?: { readonly current: (() => void) | undefined } | undefined;
+  },
+): FileCommandsChromeProps {
+  const onShareSheetMore = createShareSheetMoreHandler({
+    target: state.shareSheetTarget,
+    fileMenu: state.fileMenu,
+    onShareSvgRef: state.onShareSvgRef,
+    runtime: state.runtime,
+    showToast: state.showToast,
+    run: state.run,
+  });
+  return buildFileChromeProps({ ...state, onShareSheetMore });
 }

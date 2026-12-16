@@ -279,13 +279,16 @@ test.describe('export Share… across all formats', () => {
 
       await closeFilesIfOpen(page);
 
-      // Silent cancel (AbortError) in Settings menu produces no new toast or error.
+      // Silent cancel (AbortError) in Settings menu opens Share sheet -> More -> produces no new toast or error.
       const prevToast = (await page.getByTestId('toast-bar').textContent()) ?? '';
       await setShareMode(page, 'abort');
       await page.getByTestId('rail-settings').click();
       await expect(page.getByTestId('settings-menu')).toBeVisible();
       await page.getByTestId('settings-share-3da').click();
       await expect(page.getByTestId('settings-menu')).toHaveCount(0);
+      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+      await page.getByTestId('share-sheet-more').click();
+      await expect(page.getByTestId('share-sheet-dialog')).toHaveCount(0);
       await expect
         .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
         .toBe(8);
@@ -297,8 +300,10 @@ test.describe('export Share… across all formats', () => {
       await setShareMode(page, 'unsupported');
       await page.getByTestId('rail-settings').click();
       await page.getByTestId('settings-share-stl').scrollIntoViewIfNeeded();
-      const downloadPromise = page.waitForEvent('download');
       await page.getByTestId('settings-share-stl').click();
+      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+      const downloadPromise = page.waitForEvent('download');
+      await page.getByTestId('share-sheet-more').click();
       const download = await downloadPromise;
       expect(download.suggestedFilename()).toMatch(/\.stl$/);
       await expect(page.getByTestId('toast-bar')).toContainText('Share unsupported — downloaded');
@@ -307,8 +312,10 @@ test.describe('export Share… across all formats', () => {
       await setShareMode(page, 'permission-denied');
       await page.getByTestId('rail-settings').click();
       await page.getByTestId('settings-share-stl').scrollIntoViewIfNeeded();
-      const deniedDownloadPromise = page.waitForEvent('download');
       await page.getByTestId('settings-share-stl').click();
+      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+      const deniedDownloadPromise = page.waitForEvent('download');
+      await page.getByTestId('share-sheet-more').click();
       const deniedDownload = await deniedDownloadPromise;
       expect(deniedDownload.suggestedFilename()).toMatch(/\.stl$/);
       await expect(page.getByTestId('toast-bar')).toContainText('Share unsupported — downloaded');

@@ -9,4 +9,5 @@ export {
   importBytes,
   import3dModelBytes,
   reloadMeshAttachments,
+  shareProjectOrLink,
 } from './fileTransfer';

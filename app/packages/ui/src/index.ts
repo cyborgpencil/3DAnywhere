@@ -343,10 +343,18 @@ export {
   ConfirmFileDialog,
   RenameProjectDialog,
   SaveAsProjectDialog,
+  ShareSheetDialog,
+  buildAppShareUrl,
+  buildShareSheetPayload,
+  copyShareLink,
+  hasWebShareApi,
   type AboutDialogProps,
   type ConfirmFileDialogProps,
   type RenameProjectDialogProps,
   type SaveAsProjectDialogProps,
+  type ShareSheetDialogProps,
+  type ShareSheetPayload,
+  type ShareSheetTarget,
 } from './files';
 export {
   MeasureOverlay,

@@ -7,7 +7,12 @@ import {
   type ReactElement,
 } from 'react';
 import { CURRENT_SCHEMA_VERSION, isFeatureEnabled } from '@3da/core';
-import type { FileActionsMenuProps, FileMenuProject, FileMenuSnapshot } from '@3da/ui';
+import type {
+  FileActionsMenuProps,
+  FileMenuProject,
+  FileMenuSnapshot,
+  ShareSheetTarget,
+} from '@3da/ui';
 import type { PrintabilityOverlayVisual } from '@3da/render';
 import {
   getAppCrashLog,
@@ -33,7 +38,7 @@ import {
   setLayFlatExportPref,
   setPreserveAssemblyExportPref,
 } from './exportPrefs';
-import { buildFileChromeProps } from './fileChromeProps';
+import { buildProjectFilesChromeProps } from './fileChromeProps';
 import { buildFileMenu } from './fileMenuBuilder';
 import { useImport3dDialog } from './import3d/useImport3dDialog';
 import { loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
@@ -252,6 +257,7 @@ function useProjectModalState() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [restoreId, setRestoreId] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [shareSheetTarget, setShareSheetTarget] = useState<ShareSheetTarget | null>(null);
   const openSaveAs = (
     title: string,
     defaultName: string,
@@ -283,6 +289,8 @@ function useProjectModalState() {
     setRestoreId,
     aboutOpen,
     setAboutOpen,
+    shareSheetTarget,
+    setShareSheetTarget,
   };
 }
 
@@ -409,6 +417,7 @@ export function useProjectFiles(
   showToast: ShowToast,
   clearToast?: () => void,
   onEnterPartMode?: () => void,
+  onShareSvgRef?: { readonly current: (() => void) | undefined },
 ): ProjectFilesWorkspace {
   const inputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -419,12 +428,7 @@ export function useProjectFiles(
   const bumpListVersion = (): void => {
     setListVersion((v) => v + 1);
   };
-  const {
-    layFlatExport,
-    onToggleLayFlatExport,
-    preserveAssemblyExport,
-    onTogglePreserveAssemblyExport,
-  } = useLayFlatExport();
+  const layFlat = useLayFlatExport();
   const showPreserveToggle = isFeatureEnabled('preservePrintAssembly');
   const docId = useSyncExternalStore(runtime.store.subscribe, () => runtime.store.getDocument().id);
   const schemaWarning = useSchemaMigrationWarning(runtime, docId);
@@ -455,31 +459,36 @@ export function useProjectFiles(
       run,
     }),
     onMenuOpen: bumpListVersion,
+    onOpenShareSheet: (target: ShareSheetTarget = 'project') => {
+      void loadFileTransfer().catch(() => undefined);
+      modal.setShareSheetTarget(target);
+    },
     onDiagnostics: openDiagnosticsModal,
     ...buildErrorReportMenuProps(runtime, crashContainmentEnabled, errorReportCount, showToast),
     onStorageDiagnostics: openStorageDiagnosticsModal,
     storageUsageTag,
     schemaWarning,
-    layFlatExport,
-    onToggleLayFlatExport,
-    preserveAssemblyExport: showPreserveToggle ? preserveAssemblyExport : false,
-    onTogglePreserveAssemblyExport: showPreserveToggle ? onTogglePreserveAssemblyExport : undefined,
+    layFlatExport: layFlat.layFlatExport,
+    onToggleLayFlatExport: layFlat.onToggleLayFlatExport,
+    preserveAssemblyExport: showPreserveToggle ? layFlat.preserveAssemblyExport : false,
+    onTogglePreserveAssemblyExport: showPreserveToggle
+      ? layFlat.onTogglePreserveAssemblyExport
+      : undefined,
   });
-  const chrome = (
-    <FileCommandsChrome
-      {...buildFileChromeProps({
-        inputRef,
-        onFileChange,
-        imageInputRef,
-        onImageFileChange,
-        ...modal,
-        onProjectsChanged: bumpListVersion,
-        runtime,
-        showToast,
-        run,
-        import3d: toImport3dChromeProps(import3dDialog),
-      })}
-    />
-  );
-  return { fileMenu, chrome };
+  const chromeProps = buildProjectFilesChromeProps({
+    inputRef,
+    onFileChange,
+    imageInputRef,
+    onImageFileChange,
+    ...modal,
+    fileMenu,
+    onShareSvgRef,
+    layFlatExport: layFlat.layFlatExport,
+    onProjectsChanged: bumpListVersion,
+    runtime,
+    showToast,
+    run,
+    import3d: toImport3dChromeProps(import3dDialog),
+  });
+  return { fileMenu, chrome: <FileCommandsChrome {...chromeProps} /> };
 }

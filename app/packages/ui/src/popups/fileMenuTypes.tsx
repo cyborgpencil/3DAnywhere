@@ -1,5 +1,6 @@
 import type { NodeId } from '@3da/core';
 import type { ReactElement } from 'react';
+import type { ShareSheetTarget } from '../files/shareSheetLinks';
 
 export type FileMenuProject = {
   readonly id: NodeId;
@@ -36,6 +37,7 @@ export type FileActionsMenuProps = {
   readonly onMenuOpen?: (() => void) | undefined;
   readonly onExportProject?: (() => void) | undefined;
   readonly onShareProject?: (() => void) | undefined;
+  readonly onOpenShareSheet?: ((target?: ShareSheetTarget) => void) | undefined;
   readonly layFlatExport?: boolean | undefined;
   readonly onToggleLayFlatExport?: (() => void) | undefined;
   readonly preserveAssemblyExport?: boolean | undefined;
@@ -251,6 +253,21 @@ function PrintabilitySection(props: {
   );
 }
 
+function resolveSettingsShare(
+  menu: 'files' | 'settings',
+  key: ShareSheetTarget,
+  onOpenShareSheet: ((target?: ShareSheetTarget) => void) | undefined,
+  fallbackShare: (() => void) | undefined,
+): (() => void) | undefined {
+  if (!fallbackShare) return undefined;
+  if (menu === 'settings' && onOpenShareSheet) {
+    return () => {
+      onOpenShareSheet(key);
+    };
+  }
+  return fallbackShare;
+}
+
 /** Shared export + Share rows rendered in both FilesMenu and SettingsMenu. */
 export function ExportActionsSection(props: {
   readonly menu: 'files' | 'settings';
@@ -259,6 +276,8 @@ export function ExportActionsSection(props: {
 }): ReactElement {
   const { menu: p, actions: a, onClose } = props;
   const showSvg = Boolean(a.onImportSvg || a.onExportSvg || a.onShareSvg);
+  const shareFor = (key: Exclude<ShareSheetTarget, 'project'>, fn: (() => void) | undefined) =>
+    wrapAction(onClose, resolveSettingsShare(p, key, a.onOpenShareSheet, fn));
   return (
     <>
       <MenuExportRow
@@ -267,7 +286,7 @@ export function ExportActionsSection(props: {
         shareTestId={`${p}-share-3da`}
         shareTooltip="Share .3da project archive"
         onExport={wrapAction(onClose, a.onExportProject)}
-        onShare={wrapAction(onClose, a.onShareProject)}
+        onShare={shareFor('3da', a.onShareProject)}
       />
       <PrintLayoutToggles menu={p} actions={a} />
       <PrintabilitySection menu={p} actions={a} />
@@ -277,7 +296,7 @@ export function ExportActionsSection(props: {
         shareTestId={`${p}-share-stl`}
         shareTooltip="Share STL mesh via native share sheet"
         onExport={wrapAction(onClose, a.onExportStl)}
-        onShare={wrapAction(onClose, a.onShareStl)}
+        onShare={shareFor('stl', a.onShareStl)}
       />
       <MenuExportRow
         testId={`${p}-export-3mf`}
@@ -285,7 +304,7 @@ export function ExportActionsSection(props: {
         shareTestId={`${p}-share-3mf`}
         shareTooltip="Share 3MF print package via native share sheet"
         onExport={wrapAction(onClose, a.onExport3mf)}
-        onShare={wrapAction(onClose, a.onShare3mf)}
+        onShare={shareFor('3mf', a.onShare3mf)}
       />
       <MenuExportRow
         testId={`${p}-export-step`}
@@ -293,7 +312,7 @@ export function ExportActionsSection(props: {
         shareTestId={`${p}-share-step`}
         shareTooltip="Share STEP solid via native share sheet"
         onExport={wrapAction(onClose, a.onExportStep)}
-        onShare={wrapAction(onClose, a.onShareStep)}
+        onShare={shareFor('step', a.onShareStep)}
       />
       {showSvg && a.onImportSvg ? (
         <MenuActionItem
@@ -312,7 +331,7 @@ export function ExportActionsSection(props: {
           shareTooltip="Share sketch SVG via native share sheet"
           tooltip="Export sketch as SVG (Ctrl+Shift+E)"
           onExport={wrapAction(onClose, a.onExportSvg)}
-          onShare={wrapAction(onClose, a.onShareSvg)}
+          onShare={shareFor('svg', a.onShareSvg)}
         />
       ) : null}
     </>

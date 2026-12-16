@@ -56,6 +56,7 @@ export const LazySaveAsProjectDialog = makeLazyPanel('SaveAsProjectDialog');
 export const LazySelectOtherMenu = makeLazyPanel('SelectOtherMenu');
 export const LazySelectionBar = makeLazyPanel('SelectionBar');
 export const LazySettingsMenu = makeLazyPanel('SettingsMenu');
+export const LazyShareSheetDialog = makeLazyPanel('ShareSheetDialog');
 export const LazyShortcutHelp = makeLazyPanel('ShortcutHelp');
 export const LazyShowMenu = makeLazyPanel('ShowMenu');
 export const LazySketchFaceChrome = makeLazyPanel('SketchFaceChrome');

@@ -12,6 +12,7 @@ import {
   downloadFile,
   fileNameWithExtension,
   formatShareExportToast,
+  isAbortError,
   layFlatForPrint,
   meshFromTessellation,
   packProjectArchive,
@@ -205,6 +206,72 @@ export async function exportProjectArchive(
     runtime.workspace.dismissSchemaMigrationNotice(docId);
   }
   const toast = formatShareExportToast(file.name, result);
+  if (toast) showToast(toast);
+}
+
+function getFallbackShareUrl(): string {
+  if (typeof window !== 'undefined') {
+    try {
+      const parsed = new URL(window.location.href);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        const cleanPath = parsed.pathname === '/' ? '' : parsed.pathname;
+        return `${parsed.origin}${cleanPath}`;
+      }
+    } catch {
+      // Ignore invalid URL and use production URL.
+    }
+  }
+  return 'https://3danywhere.vercel.app';
+}
+
+/** Shares the `.3da` archive via Web Share when file-share is supported, else shares URL or downloads. */
+export async function shareProjectOrLink(
+  runtime: AppRuntime,
+  showToast: ShowToast,
+  options?: {
+    readonly title?: string | undefined;
+    readonly text?: string | undefined;
+    readonly url?: string | undefined;
+  },
+): Promise<void> {
+  const doc = runtime.store.getDocument();
+  const file = buildProjectArchive(runtime);
+  const nav = navigator as Navigator & {
+    readonly canShare?: ((data: ShareData) => boolean) | undefined;
+    readonly share?: ((data: ShareData) => Promise<void>) | undefined;
+  };
+  let canShareFiles = false;
+  if (typeof nav.canShare === 'function') {
+    try {
+      canShareFiles = nav.canShare({ files: [file] });
+    } catch {
+      canShareFiles = false;
+    }
+  }
+  if (canShareFiles && typeof nav.share === 'function') {
+    await exportProjectArchive(runtime, showToast, true);
+    return;
+  }
+  if (typeof nav.share === 'function') {
+    const shareUrl = options?.url ?? getFallbackShareUrl();
+    try {
+      await nav.share({
+        title: options?.title ?? `3DAnywhere — ${doc.name}`,
+        text: options?.text ?? `Check out "${doc.name}" in 3DAnywhere`,
+        url: shareUrl,
+      });
+      showToast(`Shared ${doc.name}`);
+      return;
+    } catch (error) {
+      if (isAbortError(error)) {
+        return;
+      }
+    }
+  }
+  downloadFile(file);
+  await runtime.storage.markExported(doc.id);
+  runtime.workspace.dismissSchemaMigrationNotice(doc.id);
+  const toast = formatShareExportToast(file.name, 'fallback-download');
   if (toast) showToast(toast);
 }
 

@@ -1,12 +1,13 @@
 import type { ChangeEvent, ReactElement, RefObject } from 'react';
 import type { NodeId } from '@3da/core';
-import type { FileMenuProject, Import3dDialogProps } from '@3da/ui';
+import type { FileMenuProject, Import3dDialogProps, ShareSheetTarget } from '@3da/ui';
 import {
   LazyAboutDialog,
   LazyConfirmFileDialog,
   LazyImport3dDialog,
   LazyRenameProjectDialog,
   LazySaveAsProjectDialog,
+  LazyShareSheetDialog,
 } from '../panels/LazyPanels';
 
 export type FileCommandsChromeProps = {
@@ -39,6 +40,13 @@ export type FileCommandsChromeProps = {
   readonly onCancelRestore: () => void;
   readonly aboutOpen: boolean;
   readonly onCloseAbout: () => void;
+  readonly shareSheetTarget: ShareSheetTarget | null;
+  readonly shareSheetProjectName: string;
+  readonly shareSheetLayFlat: boolean;
+  readonly onShareLinkCopied: () => void;
+  readonly onShareLinkCopyError: () => void;
+  readonly onShareSheetMore: () => void;
+  readonly onCloseShareSheet: () => void;
   readonly import3d: Omit<Import3dDialogProps, 'visible'> & { readonly open: boolean };
   readonly appVersion: string;
 };
@@ -69,6 +77,28 @@ function SaveAsDialogsChrome(props: FileCommandsChromeProps): ReactElement {
           confirmTestId="file-save-overwrite-confirm"
           onConfirm={props.onConfirmOverwrite}
           onCancel={props.onCancelOverwrite}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function ShareAndAboutDialogsChrome(props: FileCommandsChromeProps): ReactElement {
+  return (
+    <>
+      {props.aboutOpen ? (
+        <LazyAboutDialog visible appVersion={props.appVersion} onClose={props.onCloseAbout} />
+      ) : null}
+      {props.shareSheetTarget !== null ? (
+        <LazyShareSheetDialog
+          visible
+          projectName={props.shareSheetProjectName}
+          target={props.shareSheetTarget}
+          layFlat={props.shareSheetLayFlat}
+          onCopied={props.onShareLinkCopied}
+          onCopyError={props.onShareLinkCopyError}
+          onMore={props.onShareSheetMore}
+          onClose={props.onCloseShareSheet}
         />
       ) : null}
     </>
@@ -129,9 +159,7 @@ export function FileCommandsChrome(props: FileCommandsChromeProps): ReactElement
           onCancel={props.onCancelRestore}
         />
       ) : null}
-      {props.aboutOpen ? (
-        <LazyAboutDialog visible appVersion={props.appVersion} onClose={props.onCloseAbout} />
-      ) : null}
+      <ShareAndAboutDialogsChrome {...props} />
       {props.import3d.open ? (
         <LazyImport3dDialog
           visible

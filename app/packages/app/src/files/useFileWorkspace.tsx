@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import type { NodeId } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import { flushRuntimeAutosave } from '../errors/crashLogService';
@@ -23,11 +23,13 @@ export function useFileWorkspace(
   solids?: readonly WorldSolidMesh[],
   onEnterPartMode?: () => void,
 ): ProjectFilesWorkspace {
-  const files = useProjectFiles(runtime, showToast, clearToast, onEnterPartMode);
+  const shareSvgRef = useRef<(() => void) | undefined>(undefined);
+  const files = useProjectFiles(runtime, showToast, clearToast, onEnterPartMode, shareSvgRef);
   const printability = usePrintabilityCheck(solids ?? EMPTY_SOLIDS);
   const canvas = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const desktop = canvas.width >= 1000;
   const svg = useSvgTransfer(runtime, showToast, desktop, mode, selectedNodeId, onExtrudeSvgSketch);
+  shareSvgRef.current = svg.beginShareSvg;
   useEffect(() => {
     syncSvgContext({ partMode: mode === 'part', selectedNodeId, desktop });
   }, [desktop, mode, selectedNodeId]);

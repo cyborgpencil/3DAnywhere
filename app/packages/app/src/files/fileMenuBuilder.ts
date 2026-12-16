@@ -1,5 +1,5 @@
 import { setDisplayUnitCommand } from '@3da/core';
-import type { FileActionsMenuProps } from '@3da/ui';
+import type { FileActionsMenuProps, ShareSheetTarget } from '@3da/ui';
 import { APP_VERSION_LABEL } from '../appVersion';
 import { openProjectScreen } from '../projectScreen/projectScreenBus';
 import type { AppRuntime } from '../runtime';
@@ -25,6 +25,7 @@ export type FileMenuDraft = {
   readonly onSaveProject?: (() => void) | undefined;
   readonly onSaveAsProject?: (() => void) | undefined;
   readonly onMenuOpen?: (() => void) | undefined;
+  readonly onOpenShareSheet?: ((target?: ShareSheetTarget) => void) | undefined;
   readonly onRenameProject: () => void;
   readonly onDeleteProject: () => void;
   readonly onRestoreSnapshot: (id: string) => void;
@@ -124,6 +125,7 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
       draft.onMenuOpen?.();
     },
     ...buildTransferCallbacks(draft),
+    ...(draft.onOpenShareSheet ? { onOpenShareSheet: draft.onOpenShareSheet } : {}),
     onRenameProject: draft.onRenameProject,
     onDuplicateProject: () => {
       run(async () => {

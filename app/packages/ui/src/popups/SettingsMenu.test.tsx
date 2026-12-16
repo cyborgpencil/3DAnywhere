@@ -544,4 +544,48 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onCopyErrorReport).toHaveBeenCalledTimes(1);
   });
+
+  it('opens in-app Share sheet from Settings > Share… and format Share buttons while keeping Export direct', () => {
+    const onClose = vi.fn();
+    const onOpenShareSheet = vi.fn();
+    const onExportProject = vi.fn();
+    const onExportStl = vi.fn();
+    const onShareProject = vi.fn();
+    const onShareStl = vi.fn();
+    const el = renderIntoRoot(
+      <SettingsMenu
+        onClose={onClose}
+        onCommandSearch={vi.fn()}
+        onAbout={vi.fn()}
+        onOpenShareSheet={onOpenShareSheet}
+        onExportProject={onExportProject}
+        onExportStl={onExportStl}
+        onShareProject={onShareProject}
+        onShareStl={onShareStl}
+      />,
+    );
+
+    const shareBtn = findByTestId(el, 'settings-share') as HTMLButtonElement;
+    expect(shareBtn).not.toBeNull();
+    expect(shareBtn.textContent).toContain('Share…');
+    act(() => {
+      shareBtn.click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenShareSheet).toHaveBeenCalledWith('project');
+
+    act(() => {
+      (findByTestId(el, 'settings-share-stl') as HTMLButtonElement).click();
+    });
+    expect(onOpenShareSheet).toHaveBeenCalledWith('stl');
+    expect(onShareStl).not.toHaveBeenCalled();
+
+    act(() => {
+      (findByTestId(el, 'settings-export-3da') as HTMLButtonElement).click();
+      (findByTestId(el, 'settings-export-stl') as HTMLButtonElement).click();
+    });
+    expect(onExportProject).toHaveBeenCalledTimes(1);
+    expect(onExportStl).toHaveBeenCalledTimes(1);
+    expect(onOpenShareSheet).toHaveBeenCalledTimes(2);
+  });
 });

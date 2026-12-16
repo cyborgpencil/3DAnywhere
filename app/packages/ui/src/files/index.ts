@@ -8,3 +8,14 @@ export {
 export { SaveAsProjectDialog, type SaveAsProjectDialogProps } from './SaveAsProjectDialog';
 
 export { AboutDialog, type AboutDialogProps } from './AboutDialog';
+
+export { ShareSheetDialog, type ShareSheetDialogProps } from './ShareSheetDialog';
+
+export {
+  buildAppShareUrl,
+  buildShareSheetPayload,
+  copyShareLink,
+  hasWebShareApi,
+  type ShareSheetPayload,
+  type ShareSheetTarget,
+} from './shareSheetLinks';

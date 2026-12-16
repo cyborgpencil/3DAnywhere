@@ -23,6 +23,7 @@ export {
   SelectOtherMenu,
   SelectionBar,
   SettingsMenu,
+  ShareSheetDialog,
   ShortcutHelp,
   ShowMenu,
   SketchFaceChrome,

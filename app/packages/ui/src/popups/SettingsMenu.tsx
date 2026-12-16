@@ -88,6 +88,16 @@ function ProjectMenuItems(
         label="Delete…"
         onClick={closeThen(c, props.onDeleteProject)}
       />
+      {props.onOpenShareSheet ? (
+        <MenuActionItem
+          testId="settings-share"
+          label="Share…"
+          tooltip="Open share sheet (Messages, Email, Copy, More)"
+          onClick={closeThen(c, () => {
+            props.onOpenShareSheet?.('project');
+          })}
+        />
+      ) : null}
       <ExportActionsSection menu="settings" actions={props} onClose={c} />
     </>
   );
