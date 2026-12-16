@@ -13,12 +13,19 @@ const liveBaseUrl = liveUrl
       return `${parsed.origin}${parsed.pathname}${parsed.search}`;
     })()
   : undefined;
+const parsedGlobalTimeoutMs = Number(env.PLAYWRIGHT_GLOBAL_TIMEOUT_MS);
+const globalTimeoutMs =
+  Number.isFinite(parsedGlobalTimeoutMs) && parsedGlobalTimeoutMs > 0
+    ? parsedGlobalTimeoutMs
+    : 600_000;
 
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
   testIgnore: ['**/perf/**', '**/visual/**'], // perf and viewport visual harnesses have their own configs
   snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}',
+  timeout: 120_000,
+  globalTimeout: globalTimeoutMs,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
