@@ -35,6 +35,13 @@ export function openExportSvgForDocument(docId: string): boolean {
   return true;
 }
 
+/** Opens the Export SVG dialog across desktop and inner-screen views. */
+export function openExportSvg(): boolean {
+  if (!actions) return false;
+  actions.exportSvg();
+  return true;
+}
+
 /** Desktop-only. Returns false on the phone inner screen so the key is not swallowed. */
 export function runSvgShortcut(action: 'svg.import' | 'svg.export'): boolean {
   if (!session.desktop || !actions) return false;

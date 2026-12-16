@@ -109,7 +109,7 @@ export function useModeDropdown(deps: ModeDropdownDeps) {
       onButtonHint?.(null);
       if (id === uiMode) return;
       if (onSelectMode) onSelectMode(id);
-      else if (id === 'sketch') onSelectModeSketch();
+      else if (id === 'sketch' || id === 'draw') onSelectModeSketch();
       else if (id === 'part') onSelectModePart();
     },
     [onButtonHint, onSelectMode, onSelectModePart, onSelectModeSketch, uiMode],

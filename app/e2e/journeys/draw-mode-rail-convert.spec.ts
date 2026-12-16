@@ -1,0 +1,210 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import {
+  createHarnessClient,
+  createInputDriver,
+  gotoApp,
+  resolveAppEntryPath,
+  type HarnessClient,
+} from '../drivers';
+
+const KERNEL_WAIT_MS = 120_000;
+const SHOT_DIR = process.env.DRAW_RAIL_SHOT_DIR ?? '';
+
+function drawModeEntryPath(): string {
+  const base = resolveAppEntryPath();
+  return base.includes('?') ? `${base}&flag-drawMode=1` : `${base}?flag-drawMode=1`;
+}
+
+async function saveShot(page: Page, name: string): Promise<void> {
+  if (!SHOT_DIR) return;
+  mkdirSync(SHOT_DIR, { recursive: true });
+  await page.screenshot({ path: join(SHOT_DIR, name) });
+}
+
+function trackPageErrors(page: Page): () => void {
+  const errors: string[] = [];
+  const onConsole = (msg: ConsoleMessage): void => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  };
+  const onPageError = (err: Error): void => {
+    errors.push(err.message);
+  };
+  page.on('console', onConsole);
+  page.on('pageerror', onPageError);
+  return () => {
+    page.off('console', onConsole);
+    page.off('pageerror', onPageError);
+    expect(errors).toEqual([]);
+  };
+}
+
+async function verifyModeDropdownAndDocumentStep(page: Page, isInner: boolean): Promise<void> {
+  await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'draw');
+  await page.getByTestId('mode-dropdown').click();
+  await expect(page.getByTestId('mode-draw')).toBeVisible();
+  await expect(page.getByTestId('mode-sketch')).toHaveCount(0);
+  await expect(page.getByTestId('mode-svg')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  if (isInner) {
+    await page.getByTestId('rail-draw-convert').click();
+    await page.getByTestId('draw-convert-document').click();
+  } else {
+    await page.keyboard.press('Alt+4');
+  }
+  await expect(page.getByTestId('draw-document-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('draw-document-panel')).toHaveCount(0);
+}
+
+async function verifyModifyParityAndHatchStep(
+  page: Page,
+  driver: Awaited<ReturnType<typeof createInputDriver>>,
+): Promise<void> {
+  await page.getByTestId('rail-tool-sketch.rect').click();
+  await driver.tap({ dx: 0, dy: 0 });
+  await driver.tap({ dx: 45, dy: -35 });
+  await page.getByTestId('tool-popup-apply').click();
+
+  await page.getByTestId('rail-modify').click();
+  for (const tid of [
+    'modify-offset',
+    'modify-trim',
+    'modify-mirror',
+    'modify-hatch',
+    'modify-stroke-outline',
+    'modify-combine-regions',
+  ]) {
+    await expect(page.getByTestId(tid)).toBeVisible();
+  }
+  await page.getByTestId('modify-hatch').click();
+  await expect(page.getByTestId('hatch-panel')).toBeVisible();
+  await page.getByTestId('hatch-cancel').click();
+  await expect(page.getByTestId('hatch-panel')).toHaveCount(0);
+}
+
+async function verifyConvertFlyoutAndToMeshStep(
+  page: Page,
+  harness: HarnessClient,
+  sketchId: string,
+  isInner: boolean,
+): Promise<void> {
+  await page.getByTestId('rail-draw-convert').click();
+  await expect(page.getByTestId('draw-convert-flyout')).toBeVisible();
+  const convertItems = [
+    'draw-convert-document',
+    'draw-convert-layers',
+    'draw-convert-trace',
+    'draw-convert-extrude',
+    'draw-convert-to-mesh',
+    'draw-convert-export-svg',
+    'draw-convert-machine',
+  ];
+  for (const tid of convertItems) {
+    await expect(page.getByTestId(tid)).toBeVisible();
+  }
+  if (isInner) {
+    const flyoutBox = await page.getByTestId('draw-convert-flyout').boundingBox();
+    if (!flyoutBox) throw new Error('Expected draw-convert-flyout bounding box');
+    expect(flyoutBox.x + flyoutBox.width).toBeLessThanOrEqual(376);
+    const btnBox = await page.getByTestId('draw-convert-to-mesh').boundingBox();
+    expect(btnBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await saveShot(page, isInner ? 'app-02-inner.png' : 'app-01-desktop.png');
+
+  await page.getByTestId('draw-convert-to-mesh').click();
+  let meshBodyId = '';
+  await expect
+    .poll(async () => {
+      const doc = await harness.readDocument();
+      const meshBody = Object.values(doc.nodes).find(
+        (n) => n.kind === 'body' && n.geometry === 'mesh' && n.sourceKind === 'converted',
+      );
+      meshBodyId = meshBody?.id ?? '';
+      return Boolean(meshBody);
+    })
+    .toBe(true);
+
+  const afterMesh = await harness.readDocument();
+  const origSketch = afterMesh.nodes[sketchId];
+  expect(origSketch?.kind).toBe('sketch');
+  if (origSketch?.kind === 'sketch') {
+    expect(Object.keys(origSketch.entities).length).toBeGreaterThanOrEqual(8);
+  }
+
+  await page.getByTestId('rail-undo').click();
+  await expect
+    .poll(async () => Boolean((await harness.readDocument()).nodes[meshBodyId]))
+    .toBe(false);
+  await page.getByTestId('rail-redo').click();
+  await expect
+    .poll(async () => Boolean((await harness.readDocument()).nodes[meshBodyId]))
+    .toBe(true);
+}
+
+async function verifyExtrudeAndTraceHandoffs(page: Page, isInner: boolean): Promise<void> {
+  await page.getByTestId('rail-draw-convert').click();
+  await page.getByTestId('draw-convert-extrude').click();
+  await expect(page.getByTestId('extrude-panel')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('extrude-cancel').click();
+  await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+
+  if (isInner) {
+    await page.getByTestId('mode-dropdown').click();
+    await page.getByTestId('mode-draw').click();
+  } else {
+    await page.keyboard.press('Alt+1');
+  }
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'draw');
+
+  await page.getByTestId('rail-draw-convert').click();
+  await page.getByTestId('draw-convert-trace').click();
+  await expect(page.getByTestId('trace-panel')).toBeVisible();
+  await page.getByTestId('trace-cancel').click();
+  await expect(page.getByTestId('trace-panel')).toHaveCount(0);
+}
+
+test.describe('Draw Mode Phase 4 — Unified Rail & Sketch-to-Mesh', () => {
+  test('keeps default-OFF legacy Sketch + SVG modes and hides Convert flyout without drawMode flag', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop gate check');
+    const assertNoErrors = trackPageErrors(page);
+    await gotoApp(page);
+    await expect(page.getByTestId('rail-draw-convert')).toHaveCount(0);
+    await page.getByTestId('mode-dropdown').click();
+    await expect(page.getByTestId('mode-sketch')).toBeVisible();
+    await expect(page.getByTestId('mode-svg')).toBeVisible();
+    await expect(page.getByTestId('mode-draw')).toHaveCount(0);
+    assertNoErrors();
+  });
+
+  test('provides unified Draw Mode rail, Alt+4 document shortcut, Modify parity, Convert -> To Mesh + Undo/Redo, Extrude & Trace', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(KERNEL_WAIT_MS);
+    const isInner = testInfo.project.name === 'inner-screen-touch';
+    const assertNoErrors = trackPageErrors(page);
+    await gotoApp(page, drawModeEntryPath());
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+    try {
+      await harness.waitForSolverReady();
+      await harness.reset({ deterministicIds: true, withActiveSketch: true });
+      await harness.deactivateTool('discard');
+      const sketchId = (await harness.readDocument()).activeSketchId;
+      if (!sketchId) throw new Error('Expected active sketchId');
+
+      await verifyModeDropdownAndDocumentStep(page, isInner);
+      await verifyModifyParityAndHatchStep(page, driver);
+      await verifyConvertFlyoutAndToMeshStep(page, harness, sketchId, isInner);
+      await verifyExtrudeAndTraceHandoffs(page, isInner);
+    } finally {
+      await driver.dispose();
+    }
+    assertNoErrors();
+  });
+});

@@ -75,7 +75,7 @@ export function buildHistoryEntryMeta(
     };
   }
   const activeSketchId =
-    activeMode === 'sketch' || activeMode === 'svg'
+    activeMode === 'sketch' || activeMode === 'draw' || activeMode === 'svg'
       ? (nextDocument.activeSketchId ?? previousDocument.activeSketchId)
       : null;
   return {
@@ -130,17 +130,19 @@ export function resolveHistoryTarget(event: DocumentChangeEvent): ResolvedHistor
     }
   }
 
-  if (meta.modeId === 'sketch') {
+  if (meta.modeId === 'sketch' || meta.modeId === 'draw') {
     const candidate = isValidSketch(doc, meta.activeSketchId)
       ? meta.activeSketchId
       : isValidSketch(doc, doc.activeSketchId)
         ? doc.activeSketchId
         : null;
     if (candidate !== null) {
-      return { modeId: 'sketch', activeSketchId: candidate, activeComponentId };
+      return { modeId: meta.modeId, activeSketchId: candidate, activeComponentId };
     }
     const fallbackMode =
-      meta.beforeModeId && meta.beforeModeId !== 'sketch' ? meta.beforeModeId : 'part';
+      meta.beforeModeId && meta.beforeModeId !== 'sketch' && meta.beforeModeId !== 'draw'
+        ? meta.beforeModeId
+        : 'part';
     return { modeId: fallbackMode, activeSketchId: null, activeComponentId };
   }
 
@@ -196,7 +198,7 @@ export type GlobalUndoCoordinatorDeps = {
 };
 
 function isSketchLikeMode(mode: ModeId): boolean {
-  return mode === 'sketch' || mode === 'svg';
+  return mode === 'sketch' || mode === 'draw' || mode === 'svg';
 }
 
 function cancelOpenOverlays(deps: GlobalUndoCoordinatorDeps): void {
@@ -256,12 +258,12 @@ function applyModeTransitionAfterHistory(
   if (!modeChanged && !sketchChanged) return;
 
   cancelOpenOverlays(deps);
-  if (target.modeId !== 'sketch' || sketchChanged) {
+  if ((target.modeId !== 'sketch' && target.modeId !== 'draw') || sketchChanged) {
     runtime.toolManager.deactivate({ force: 'discard' });
   }
   runtime.modeHost.cancelActive(target.modeId);
 
-  if (target.modeId === 'sketch') {
+  if (target.modeId === 'sketch' || target.modeId === 'draw') {
     if (runtime.store.getDocument().activeSketchId !== targetSketch) {
       runtime.store.applyTransient(setActiveSketchCommand(targetSketch));
     }

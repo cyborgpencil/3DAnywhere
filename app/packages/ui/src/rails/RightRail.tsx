@@ -59,11 +59,11 @@ const ARRAY_SKETCH_OR_PART = 'Array: Sketch or Part only';
 const ALIGN_NEEDS_BODY = 'Pick a body to align';
 
 function splineApplies(uiMode: ModeId): boolean {
-  return uiMode === 'sketch';
+  return uiMode === 'sketch' || uiMode === 'draw';
 }
 
 function arrayApplies(uiMode: ModeId): boolean {
-  return uiMode === 'sketch' || uiMode === 'part';
+  return uiMode === 'sketch' || uiMode === 'draw' || uiMode === 'part';
 }
 
 /** Reason shown when Align is mounted but the Align tool is not wired for this mode. */

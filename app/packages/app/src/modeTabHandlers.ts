@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import {
+  isFeatureEnabled,
   setActiveComponentCommand,
   setActiveSketchCommand,
   type ModeId,
@@ -64,7 +65,7 @@ function switchToRegisteredMode(
     readonly onEnterMode?: ((id: ModeId) => void) | undefined;
   },
 ): void {
-  if (id === 'sketch') {
+  if (id === 'sketch' || id === 'draw') {
     handlers.sketch();
     return;
   }
@@ -104,7 +105,7 @@ function prepareSketchEntry(
   cancelActivePartTools(modelUi);
   runtime.modeHost.cancelActive('sketch');
   ui.setOpenMenu('none');
-  void loadModeModule('sketch');
+  void loadModeModule(isFeatureEnabled('drawMode') ? 'draw' : 'sketch');
 }
 
 function applyBottomTabSelection(

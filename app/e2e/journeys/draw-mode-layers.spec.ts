@@ -212,7 +212,7 @@ async function runLockExportAndDeleteStep(
   await page.getByTestId(`outliner-more-${sketch1Id}`).click();
   await page.getByTestId(`outliner-edit-sketch-${sketch1Id}`).click();
   await expect.poll(async () => (await harness.readDocument()).activeSketchId).toBe(sketch1Id);
-  await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+  await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
   if (await page.getByTestId('outliner-close').isVisible()) {
     await page.getByTestId('outliner-close').click();
   }

@@ -38,6 +38,7 @@ export type LeftRailProps = {
   readonly meshActions?: readonly LeftRailPartAction[] | undefined;
   readonly modeActions?: readonly LeftRailPartAction[] | undefined;
   readonly shapesItems?: readonly RailFlyoutItem[] | undefined;
+  readonly drawConvertItems?: readonly RailFlyoutItem[] | undefined;
   readonly constraintIconsVisible: boolean;
   readonly constraintIconsForcedOn?: boolean | undefined;
   readonly featuresOpen: boolean;
@@ -135,6 +136,51 @@ function NewSketchRailButton(props: LeftRailProps): ReactElement | null {
   );
 }
 
+function SketchModifyAndConvert(props: LeftRailProps): ReactElement {
+  const showModify =
+    props.onOpenOffset ||
+    props.onOpenTrim ||
+    props.onOpenMirror ||
+    props.onOpenHatch ||
+    props.onOpenStrokeOutline ||
+    props.onOpenCombineRegions ||
+    props.onOpenSendSketch;
+  return (
+    <>
+      {showModify ? (
+        <ModifyFlyout
+          offsetOpen={Boolean(props.offsetOpen)}
+          trimOpen={Boolean(props.trimOpen)}
+          mirrorOpen={Boolean(props.mirrorOpen)}
+          hatchOpen={Boolean(props.hatchOpen)}
+          strokeOutlineOpen={Boolean(props.strokeOutlineOpen)}
+          combineRegionsOpen={Boolean(props.combineRegionsOpen)}
+          sendSketchOpen={Boolean(props.sendSketchOpen)}
+          onSelectOffset={props.onOpenOffset}
+          onSelectTrim={props.onOpenTrim}
+          onSelectMirror={props.onOpenMirror}
+          onSelectHatch={props.onOpenHatch}
+          onSelectStrokeOutline={props.onOpenStrokeOutline}
+          onSelectCombineRegions={props.onOpenCombineRegions}
+          onSelectSendSketch={props.onOpenSendSketch}
+          onButtonHint={props.onButtonHint}
+        />
+      ) : null}
+      {props.drawConvertItems && props.drawConvertItems.length > 0 ? (
+        <RailFlyout
+          testId="rail-draw-convert"
+          menuTestId="draw-convert-flyout"
+          label="Convert"
+          tooltip="Document, Layers, Trace & Convert to Solid/Mesh/SVG/Machine"
+          icon="cube"
+          items={props.drawConvertItems}
+          onButtonHint={props.onButtonHint}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function SketchModeTools(props: LeftRailProps): ReactElement {
   const showConsTooltip = props.constraintIconsForcedOn
     ? 'Constraints always show in Constrain'
@@ -188,31 +234,7 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
         items={props.shapesItems ?? []}
         onButtonHint={props.onButtonHint}
       />
-      {props.onOpenOffset ||
-      props.onOpenTrim ||
-      props.onOpenMirror ||
-      props.onOpenHatch ||
-      props.onOpenStrokeOutline ||
-      props.onOpenCombineRegions ||
-      props.onOpenSendSketch ? (
-        <ModifyFlyout
-          offsetOpen={Boolean(props.offsetOpen)}
-          trimOpen={Boolean(props.trimOpen)}
-          mirrorOpen={Boolean(props.mirrorOpen)}
-          hatchOpen={Boolean(props.hatchOpen)}
-          strokeOutlineOpen={Boolean(props.strokeOutlineOpen)}
-          combineRegionsOpen={Boolean(props.combineRegionsOpen)}
-          sendSketchOpen={Boolean(props.sendSketchOpen)}
-          onSelectOffset={props.onOpenOffset}
-          onSelectTrim={props.onOpenTrim}
-          onSelectMirror={props.onOpenMirror}
-          onSelectHatch={props.onOpenHatch}
-          onSelectStrokeOutline={props.onOpenStrokeOutline}
-          onSelectCombineRegions={props.onOpenCombineRegions}
-          onSelectSendSketch={props.onOpenSendSketch}
-          onButtonHint={props.onButtonHint}
-        />
-      ) : null}
+      <SketchModifyAndConvert {...props} />
     </>
   );
 }
@@ -260,7 +282,7 @@ export function LeftRail(props: LeftRailProps): ReactElement {
         onSelectModePart={props.onSelectModePart}
         onButtonHint={props.onButtonHint}
       />
-      {props.uiMode === 'sketch' ? (
+      {props.uiMode === 'sketch' || props.uiMode === 'draw' ? (
         <SketchModeTools {...props} />
       ) : props.uiMode === 'mesh' ? (
         <RailActionList

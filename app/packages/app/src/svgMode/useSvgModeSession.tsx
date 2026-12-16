@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { getSketchNode, type NodeId, type ProjectDocument } from '@3da/core';
+import { getSketchNode, isFeatureEnabled, type NodeId, type ProjectDocument } from '@3da/core';
 import type { LeftRailPartAction, OpenMenuKind, SketchLayersSectionProps } from '@3da/ui';
 import {
   useSvgModeSession as useFeatureSvgModeSession,
@@ -100,7 +100,16 @@ export function useSvgModeSession(deps: SvgModeSessionDeps) {
     isActive: () => session.active,
   });
 
-  return { ...session, trace };
+  return {
+    ...session,
+    trace,
+    runtime,
+    showToast,
+    openMachineExport: machineExport.openExportMachine,
+    ensureSketchReady: () => {
+      findOrCreateSketchForSvgMode(runtime);
+    },
+  };
 }
 
 export type SvgModeSession = ReturnType<typeof useSvgModeSession>;
@@ -113,7 +122,7 @@ export function wrapMachineExportWithSvgMode(
   return {
     ...machineExport,
     openExportMachine: () => {
-      if (svgMode.active) {
+      if (svgMode.active || isFeatureEnabled('drawMode')) {
         machineExport.openExportMachine();
       } else {
         void svgMode.enter(() => {
@@ -139,7 +148,7 @@ export function withSvgModeScreenProps<
   },
 >(screenProps: T, svgMode: SvgModeSession): T & { readonly traceOpen?: boolean | undefined } {
   if (!svgMode.active) {
-    if (screenProps.uiMode !== 'sketch') return screenProps;
+    if (screenProps.uiMode !== 'sketch' || isFeatureEnabled('drawMode')) return screenProps;
     return {
       ...screenProps,
       sketchLayers: undefined,

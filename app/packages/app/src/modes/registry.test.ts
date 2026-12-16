@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ModeId, ModeModule } from '@3da/core';
+import { resetFeatureFlags, setFeatureFlagOverride, type ModeId, type ModeModule } from '@3da/core';
+import { drawModeModule } from './drawModeRuntime';
 import {
   MODE_REGISTRY,
   collectModeCommands,
@@ -117,5 +118,32 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     expect(cmds.some((c) => c.id === 'tool.extrude')).toBe(true);
     const keys = collectModeKeyBindings();
     expect(keys.some((k) => k.action === 'tool.extrude' && k.key === 'e')).toBe(true);
+  });
+
+  it('switches Sketch and SVG to unified Draw mode (Alt+1) when drawMode is enabled', async () => {
+    try {
+      setFeatureFlagOverride('drawMode', true);
+      const options = enabledModeOptions();
+      expect(options.map((o) => o.id)).toEqual([
+        'draw',
+        'part',
+        'materials',
+        'mesh',
+        'scan',
+        'cam',
+        'motion',
+      ]);
+      expect(options[0]).toEqual({
+        id: 'draw',
+        label: 'Draw',
+        shortcut: 'Alt+1',
+        digit: 'Digit1',
+      });
+      const cache = new Map<ModeId, Promise<ModeModule>>();
+      expect(await loadModeModule('draw', MODE_REGISTRY, cache)).toBe(drawModeModule);
+      expect(await loadModeModule('svg', MODE_REGISTRY, cache)).toBeNull();
+    } finally {
+      resetFeatureFlags();
+    }
   });
 });

@@ -275,6 +275,7 @@ function renderAppExtraChildren(args: {
   readonly canvasRef: RefObject<HTMLDivElement | null>;
   readonly openSnapshotsMenu: () => void;
   readonly openFeaturesPanel: () => void;
+  readonly onFocusDraw?: (() => void) | undefined;
   readonly flushAutosave: () => Promise<void>;
   readonly enableTestHarness?: boolean | undefined;
 }): ReactElement {
@@ -324,7 +325,7 @@ function renderAppExtraChildren(args: {
         placement="overlay"
         onFlushAutosave={args.flushAutosave}
       >
-        <AppDrawLayersOverlay runtime={args.activeRuntime} />
+        <AppDrawLayersOverlay runtime={args.activeRuntime} onFocusDraw={args.onFocusDraw} />
       </PanelErrorBoundary>
       {args.enableTestHarness ? <LazyTestHarnessBridge runtime={args.activeRuntime} /> : null}
     </>
@@ -408,6 +409,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
           canvasRef,
           openSnapshotsMenu,
           openFeaturesPanel,
+          onFocusDraw: sketchUiProps.onSelectModeSketch,
           flushAutosave,
           enableTestHarness,
         })}

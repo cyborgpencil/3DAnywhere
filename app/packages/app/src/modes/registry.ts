@@ -1,4 +1,5 @@
 import {
+  isFeatureEnabled,
   toModeOption,
   type ModeCommandContribution,
   type ModeId,
@@ -8,6 +9,7 @@ import {
 } from '@3da/core';
 import type { KeyBinding } from '@3da/input';
 import { CAM_MODE_MANIFEST, loadCamModeModule } from './camMode';
+import { DRAW_MODE_MANIFEST, loadDrawModeModule } from './drawMode';
 import { MATERIALS_MODE_MANIFEST, loadMaterialsModeModule } from './materialsMode';
 import { MESH_MODE_MANIFEST, loadMeshModeModule } from './meshMode';
 import { MOTION_MODE_MANIFEST, loadMotionModeModule } from './motionMode';
@@ -26,6 +28,7 @@ export type RegisteredModeEntry = {
  * Each future mode adds its folder/manifest + one entry here.
  */
 export const MODE_REGISTRY: readonly RegisteredModeEntry[] = [
+  { manifest: DRAW_MODE_MANIFEST, loadModule: loadDrawModeModule },
   { manifest: SKETCH_MODE_MANIFEST, loadModule: loadSketchModeModule },
   { manifest: PART_MODE_MANIFEST, loadModule: loadPartModeModule },
   { manifest: MATERIALS_MODE_MANIFEST, loadModule: loadMaterialsModeModule },
@@ -38,13 +41,25 @@ export const MODE_REGISTRY: readonly RegisteredModeEntry[] = [
 
 const moduleCache = new Map<ModeId, Promise<ModeModule>>();
 
+function isManifestEnabledNow(manifest: ModeManifest, usingDefaultRegistry: boolean): boolean {
+  if (!usingDefaultRegistry) return manifest.enabled;
+  if (isFeatureEnabled('drawMode')) {
+    if (manifest.id === 'draw') return true;
+    if (manifest.id === 'sketch' || manifest.id === 'svg') return false;
+    return manifest.enabled;
+  }
+  if (manifest.id === 'draw') return false;
+  return manifest.enabled;
+}
+
 /** Returns all enabled manifests sorted by registry order. */
 export function enabledModeManifests(
   registry: readonly RegisteredModeEntry[] = MODE_REGISTRY,
 ): readonly ModeManifest[] {
+  const usingDefault = registry === MODE_REGISTRY;
   return registry
     .map((entry) => entry.manifest)
-    .filter((manifest) => manifest.enabled)
+    .filter((manifest) => isManifestEnabledNow(manifest, usingDefault))
     .sort((a, b) => a.order - b.order);
 }
 
@@ -69,7 +84,10 @@ export async function loadModeModule(
   registry: readonly RegisteredModeEntry[] = MODE_REGISTRY,
   cache: Map<ModeId, Promise<ModeModule>> = moduleCache,
 ): Promise<ModeModule | null> {
-  const entry = registry.find((item) => item.manifest.id === id && item.manifest.enabled);
+  const usingDefault = registry === MODE_REGISTRY;
+  const entry = registry.find(
+    (item) => item.manifest.id === id && isManifestEnabledNow(item.manifest, usingDefault),
+  );
   if (!entry) return null;
   const cached = cache.get(id);
   if (cached) return cached;

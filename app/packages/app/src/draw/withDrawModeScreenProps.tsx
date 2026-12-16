@@ -1,0 +1,133 @@
+import type { ReactNode } from 'react';
+import { isFeatureEnabled } from '@3da/core';
+import type { RailFlyoutItem } from '@3da/ui';
+import { resetRegisteredMode } from '../errors/crashLogService';
+import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
+import { openExportSvg } from '../files/svgSession';
+import type { SvgModeSession } from '../svgMode/useSvgModeSession';
+import { triggerConvertActiveSketchToMesh } from './drawConvertLoader';
+import { openDocumentSettingsPanel, openDrawLayersPanel } from './drawLayersState';
+
+function buildDrawConvertItems(svgMode: SvgModeSession): readonly RailFlyoutItem[] {
+  return [
+    {
+      id: 'draw-convert-document',
+      testId: 'draw-convert-document',
+      label: 'Document',
+      tooltip: 'SVG Document artboard settings (Alt+4)',
+      icon: 'rect',
+      active: false,
+      onChoose: () => {
+        openDocumentSettingsPanel();
+      },
+    },
+    {
+      id: 'draw-convert-layers',
+      testId: 'draw-convert-layers',
+      label: 'Layers',
+      tooltip: '2D Layers panel',
+      icon: 'layers',
+      active: false,
+      onChoose: () => {
+        openDrawLayersPanel();
+      },
+    },
+    {
+      id: 'draw-convert-trace',
+      testId: 'draw-convert-trace',
+      label: 'Trace image',
+      tooltip: 'Trace a PNG/JPG image into sketch paths',
+      icon: 'trace',
+      active: svgMode.trace.open,
+      onChoose: () => {
+        svgMode.ensureSketchReady();
+        svgMode.trace.openTrace();
+      },
+    },
+    {
+      id: 'draw-convert-extrude',
+      testId: 'draw-convert-extrude',
+      label: 'Extrude Solid',
+      tooltip: 'Extrude closed profiles into a 3D solid in Part mode',
+      icon: 'extrude',
+      active: false,
+      onChoose: svgMode.openSvgExtrude,
+    },
+    {
+      id: 'draw-convert-to-mesh',
+      testId: 'draw-convert-to-mesh',
+      label: 'To Mesh',
+      tooltip: 'Convert sketch into a watertight Mesh body',
+      icon: 'cube',
+      active: false,
+      onChoose: () => {
+        void triggerConvertActiveSketchToMesh(svgMode.runtime, svgMode.showToast);
+      },
+    },
+    {
+      id: 'draw-convert-export-svg',
+      testId: 'draw-convert-export-svg',
+      label: 'Export SVG…',
+      tooltip: 'Export sketch or document as SVG',
+      icon: 'project',
+      active: false,
+      onChoose: () => {
+        openExportSvg();
+      },
+    },
+    {
+      id: 'draw-convert-machine',
+      testId: 'draw-convert-machine',
+      label: 'Machine…',
+      tooltip: 'Export for laser or CNC machine',
+      icon: 'machine',
+      active: false,
+      onChoose: svgMode.openMachineExport,
+    },
+  ];
+}
+
+/**
+ * Adapts Sketch screen props for unified Draw Mode (`drawMode: true`), exposing the
+ * `Convert` flyout (`Document`, `Layers`, `Trace image`, `Extrude Solid`, `To Mesh`,
+ * `Export SVG…`, `Machine…`) and mounting Trace workspace overlays.
+ */
+export function withDrawModeScreenProps<
+  T extends {
+    readonly uiMode: unknown;
+    readonly drawConvertItems?: readonly RailFlyoutItem[] | undefined;
+    readonly traceOpen?: boolean | undefined;
+    readonly toolPanelOpen?: boolean | undefined;
+    readonly viewChrome: ReactNode;
+  },
+>(screenProps: T, svgMode: SvgModeSession): T & { readonly traceOpen?: boolean | undefined } {
+  if (!isFeatureEnabled('drawMode') || svgMode.active || screenProps.uiMode !== 'sketch') {
+    return screenProps;
+  }
+  const traceChrome = svgMode.trace.renderChrome();
+  return {
+    ...screenProps,
+    uiMode: 'draw',
+    drawConvertItems: buildDrawConvertItems(svgMode),
+    traceOpen: svgMode.trace.open,
+    toolPanelOpen: Boolean(screenProps.toolPanelOpen) || svgMode.trace.open,
+    viewChrome: traceChrome ? (
+      <>
+        {screenProps.viewChrome}
+        <PanelErrorBoundary
+          boundaryId="draw-trace-workspace"
+          panelLabel="Trace workspace"
+          placement="workspace"
+          modeLabel="draw"
+          onResetPanel={() => {
+            resetRegisteredMode('svg');
+          }}
+        >
+          {traceChrome}
+        </PanelErrorBoundary>
+      </>
+    ) : (
+      screenProps.viewChrome
+    ),
+  };
+}

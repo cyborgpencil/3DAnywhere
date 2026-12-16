@@ -168,7 +168,7 @@ function pillPrefix(
 ): string {
   const projectText = projectName.trim().replace(/\.3da$/i, '') || 'Untitled';
   const fallbackContext =
-    uiMode === 'sketch' || uiMode === 'svg'
+    uiMode === 'sketch' || uiMode === 'draw' || uiMode === 'svg'
       ? 'Sketch 1'
       : uiMode === 'part'
         ? 'Part 1'

@@ -158,6 +158,7 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         meshActions={props.meshActions}
         modeActions={props.modeActions}
         shapesItems={props.shapesItems}
+        drawConvertItems={props.drawConvertItems}
         constraintIconsVisible={props.constraintIconsVisible}
         constraintIconsForcedOn={props.constraintIconsForcedOn}
         featuresOpen={props.openMenu === 'features'}
@@ -292,7 +293,9 @@ export function SketchScreen(props: SketchScreenProps): ReactElement {
                 visible={props.viewMode === '3d-view'}
                 leaders={props.scene.dimensionLeaders}
                 closedRegionsPx={
-                  props.uiMode === 'sketch' ? props.scene.closedRegionsPx : undefined
+                  props.uiMode === 'sketch' || props.uiMode === 'draw'
+                    ? props.scene.closedRegionsPx
+                    : undefined
                 }
                 openEndBadges={props.overlays.openEndBadges}
                 snap={props.scene.snap}

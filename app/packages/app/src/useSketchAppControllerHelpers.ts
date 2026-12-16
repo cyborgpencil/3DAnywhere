@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { RailFlyoutItem, TimelineStripProps } from '@3da/ui';
-import type { Tool, ToolEvent } from '@3da/core';
+import { isFeatureEnabled, type Tool, type ToolEvent } from '@3da/core';
 import type { AppRuntime } from './runtime';
 import type { useStep2Controller } from './useStep2Controller';
 import type { ModelWorkspace } from './model/useModelWorkspace';
@@ -54,8 +54,14 @@ export function bindSketchControllerRefs(
   },
 ): void {
   refs.svgEnterWithRef.current = (fn) => {
-    if (modes.svgMode.active) fn();
-    else void modes.svgMode.enter(fn);
+    if (isFeatureEnabled('drawMode')) {
+      modes.modeHandlers.onSelectModeSketch();
+      fn();
+    } else if (modes.svgMode.active) {
+      fn();
+    } else {
+      void modes.svgMode.enter(fn);
+    }
   };
   refs.svgExtrudeRef.current = modes.svgMode.openSvgExtrude;
   refs.editSketchRef.current = modes.modeHandlers.openSketchById;

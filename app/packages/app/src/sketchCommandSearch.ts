@@ -22,6 +22,7 @@ const SKETCH_ONLY_COMMANDS = new Set([
   'tool.strokeOutline',
   'tool.combineRegions',
   'svg.export',
+  'draw.toMesh',
 ]);
 
 const SINGLE_BODY_COMMANDS = new Set([
@@ -70,7 +71,10 @@ export function commandSearchFor(
   const catalog = drawEnabled
     ? COMMAND_CATALOG
     : COMMAND_CATALOG.filter(
-        (command) => command.id !== 'draw.layers' && command.id !== 'draw.document',
+        (command) =>
+          command.id !== 'draw.layers' &&
+          command.id !== 'draw.document' &&
+          command.id !== 'draw.toMesh',
       );
   const visible = ctx.desktop
     ? catalog

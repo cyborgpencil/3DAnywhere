@@ -5,6 +5,7 @@ import { type LeftRailPartAction } from '@3da/ui';
 import { resetRegisteredMode } from '../errors/crashLogService';
 import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import { withCamScreenProps, type CamSession } from '../cam/useCamSession';
+import { withDrawModeScreenProps } from '../draw/withDrawModeScreenProps';
 import { withMaterialsScreenProps, type MaterialsSession } from '../materials/useMaterialsSession';
 import type { MotionModeSession } from '../motion/useMotionModeSession';
 import { withMotionModeScreenProps } from '../motion/withMotionModeScreenProps';
@@ -179,6 +180,7 @@ export function applyControllerModeOverlays<
   T extends Parameters<typeof withCamScreenProps>[0] &
     Parameters<typeof withMaterialsScreenProps>[0] &
     Parameters<typeof withSvgModeScreenProps>[0] &
+    Parameters<typeof withDrawModeScreenProps>[0] &
     Parameters<typeof withScanModeScreenProps>[0] &
     Parameters<typeof withMotionModeScreenProps>[0] &
     MeshAdaptableScreen,
@@ -197,8 +199,11 @@ export function applyControllerModeOverlays<
   return withMeshModeScreenProps(
     withMotionModeScreenProps(
       withScanModeScreenProps(
-        withSvgModeScreenProps(
-          withMaterialsScreenProps(withCamScreenProps(baseScreen, modes.cam), modes.materials),
+        withDrawModeScreenProps(
+          withSvgModeScreenProps(
+            withMaterialsScreenProps(withCamScreenProps(baseScreen, modes.cam), modes.materials),
+            modes.svgMode,
+          ),
           modes.svgMode,
         ),
         modes.scanMode,

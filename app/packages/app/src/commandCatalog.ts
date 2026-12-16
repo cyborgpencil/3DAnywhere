@@ -75,6 +75,7 @@ const CORE_COMMAND_CATALOG: readonly CommandEntry[] = [
   { id: 'sketch.send', label: 'Send sketch…' },
   { id: 'draw.layers', label: '2D Layers' },
   { id: 'draw.document', label: 'SVG Document settings' },
+  { id: 'draw.toMesh', label: 'Convert sketch to Mesh' },
   { id: PROJECT_IMAGES_MANIFEST.actionId, label: PROJECT_IMAGES_MANIFEST.label },
 ];
 
