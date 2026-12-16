@@ -8,7 +8,25 @@ import type { SvgModeSession } from '../svgMode/useSvgModeSession';
 import { triggerConvertActiveSketchToMesh } from './drawConvertLoader';
 import { openDocumentSettingsPanel, openDrawLayersPanel } from './drawLayersState';
 
-function buildDrawConvertItems(svgMode: SvgModeSession): readonly RailFlyoutItem[] {
+function buildExtrudeConvertItem(svgMode: SvgModeSession, canExtrude: boolean): RailFlyoutItem {
+  return {
+    id: 'draw-convert-extrude',
+    testId: 'draw-convert-extrude',
+    label: 'Extrude Solid',
+    tooltip: canExtrude
+      ? 'Extrude closed profiles into a 3D solid in Part mode'
+      : 'Draw or trace a closed profile before extruding',
+    icon: 'extrude',
+    active: false,
+    disabled: !canExtrude,
+    onChoose: svgMode.openSvgExtrude,
+  };
+}
+
+function buildDrawConvertItems(
+  svgMode: SvgModeSession,
+  canExtrude: boolean,
+): readonly RailFlyoutItem[] {
   return [
     {
       id: 'draw-convert-document',
@@ -44,15 +62,7 @@ function buildDrawConvertItems(svgMode: SvgModeSession): readonly RailFlyoutItem
         svgMode.trace.openTrace();
       },
     },
-    {
-      id: 'draw-convert-extrude',
-      testId: 'draw-convert-extrude',
-      label: 'Extrude Solid',
-      tooltip: 'Extrude closed profiles into a 3D solid in Part mode',
-      icon: 'extrude',
-      active: false,
-      onChoose: svgMode.openSvgExtrude,
-    },
+    buildExtrudeConvertItem(svgMode, canExtrude),
     {
       id: 'draw-convert-to-mesh',
       testId: 'draw-convert-to-mesh',
@@ -95,6 +105,7 @@ function buildDrawConvertItems(svgMode: SvgModeSession): readonly RailFlyoutItem
 export function withDrawModeScreenProps<
   T extends {
     readonly uiMode: unknown;
+    readonly canExtrude?: boolean | undefined;
     readonly drawConvertItems?: readonly RailFlyoutItem[] | undefined;
     readonly traceOpen?: boolean | undefined;
     readonly toolPanelOpen?: boolean | undefined;
@@ -105,10 +116,11 @@ export function withDrawModeScreenProps<
     return screenProps;
   }
   const traceChrome = svgMode.trace.renderChrome();
+  const canExtrude = Boolean(screenProps.canExtrude);
   return {
     ...screenProps,
     uiMode: 'draw',
-    drawConvertItems: buildDrawConvertItems(svgMode),
+    drawConvertItems: buildDrawConvertItems(svgMode, canExtrude),
     traceOpen: svgMode.trace.open,
     toolPanelOpen: Boolean(screenProps.toolPanelOpen) || svgMode.trace.open,
     viewChrome: traceChrome ? (

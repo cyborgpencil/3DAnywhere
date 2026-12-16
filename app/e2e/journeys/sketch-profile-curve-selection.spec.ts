@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import type { Feature, ProjectDocument } from '@3da/core';
+import { collectComponentAnd2DSketchIds, type Feature, type ProjectDocument } from '@3da/core';
 import {
   createHarnessClient,
   createInputDriver,
@@ -17,9 +17,8 @@ function featuresOf(doc: ProjectDocument): readonly Feature[] {
 }
 
 function sketchIdsOf(doc: ProjectDocument): readonly string[] {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return [];
-  return comp.childIds.filter((id) => doc.nodes[id]?.kind === 'sketch');
+  const allowed = new Set(collectComponentAnd2DSketchIds(doc));
+  return Object.keys(doc.nodes).filter((id) => allowed.has(id));
 }
 
 async function setupReady(

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  collectComponentAnd2DSketchIds,
   is3DSketch,
   isFeatureEnabled,
   setActiveSketchCommand,
@@ -212,25 +213,25 @@ export function buildBottomTabItems(
     kind: 'part',
     active: comp.id === doc.activeComponentId && (uiMode === 'part' || doc.activeSketchId === null),
   }));
-  const sketches = Object.values(doc.nodes).filter(
-    (node) => node.kind === 'sketch' && node.parentId === doc.activeComponentId,
-  );
-  for (const sketch of sketches) {
+  const componentAnd2DIds = collectComponentAnd2DSketchIds(doc);
+  for (const id of componentAnd2DIds) {
+    const sketch = doc.nodes[id];
+    if (sketch?.kind !== 'sketch') continue;
     partTabs.push({
       id: sketch.id,
       label: sketch.name,
       kind: 'sketch',
-      active: uiMode === 'sketch' && doc.activeSketchId === sketch.id,
+      active: (uiMode === 'sketch' || uiMode === 'draw') && doc.activeSketchId === sketch.id,
     });
   }
   if (doc.activeSketchId !== null) {
     const activeSketch = doc.nodes[doc.activeSketchId];
-    if (activeSketch?.kind === 'sketch' && activeSketch.parentId !== doc.activeComponentId) {
+    if (activeSketch?.kind === 'sketch' && !componentAnd2DIds.includes(activeSketch.id)) {
       partTabs.push({
         id: activeSketch.id,
         label: activeSketch.name,
         kind: 'sketch',
-        active: uiMode === 'sketch',
+        active: uiMode === 'sketch' || uiMode === 'draw',
       });
     }
   }
@@ -358,7 +359,7 @@ export function activatePartMode(runtime: AppRuntime): void {
   runtime.toolManager.deactivate({ force: 'discard' });
   runtime.sketchSelection.clear();
   runtime.idleNodeController.clearSelection();
-  autoSendFinishedSketchTo2D(runtime);
+  autoSendFinishedSketchTo2D(runtime, undefined, { transient: true });
   if (runtime.store.getDocument().activeSketchId !== null) {
     runtime.store.applyTransient(setActiveSketchCommand(null));
   }

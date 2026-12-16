@@ -35,15 +35,10 @@ test.describe('SVG outputs step 3: Stroke to outline', () => {
       if (sketchBefore?.kind !== 'sketch') throw new Error('Expected active sketch');
       const baselineEntityIds = new Set(Object.keys(sketchBefore.entities));
 
-      // Sketch Modify holds CAD tools only; SVG Mode (Alt+4) hosts Stroke to outline.
+      // Draw Mode Modify flyout hosts Stroke to outline directly.
       await page.getByTestId('rail-modify').click();
-      await expect(page.getByTestId('modify-stroke-outline')).toHaveCount(0);
-      await page.keyboard.press('Escape');
-
-      await page.keyboard.press('Alt+4');
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'svg');
-      await expect(page.getByTestId('rail-svg-stroke-outline')).toBeEnabled();
-      await page.getByTestId('rail-svg-stroke-outline').click();
+      await expect(page.getByTestId('modify-stroke-outline')).toBeVisible();
+      await page.getByTestId('modify-stroke-outline').click();
 
       await expect(page.getByTestId('stroke-outline-panel')).toBeVisible();
       await expect(page.getByTestId('status-pill')).toContainText(
@@ -117,8 +112,9 @@ test.describe('SVG outputs step 3: Stroke to outline', () => {
         })
         .toBe(baselineEntityIds.size);
 
-      // Reopen via SVG rail, pick the circle (ring = 2 loops), then press Escape and assert discard.
-      await page.getByTestId('rail-svg-stroke-outline').click();
+      // Reopen via Draw Mode Modify flyout, pick the circle (ring = 2 loops), then press Escape and assert discard.
+      await page.getByTestId('rail-modify').click();
+      await page.getByTestId('modify-stroke-outline').click();
       await expect(page.getByTestId('stroke-outline-panel')).toBeVisible();
       await driver.tap({ dx: 180, dy: 0 });
       await expect(page.getByTestId('stroke-outline-preview')).toHaveAttribute(

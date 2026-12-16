@@ -119,9 +119,9 @@ test.describe('sketch.spline journey and parity (S4)', () => {
       await page.getByTestId('mode-part').click();
       await expect(page.getByTestId('rail-part-extrude')).toBeEnabled();
 
-      // Switch back to Sketch mode: S key opens Shapes -> Spline, while double-click commits in one undo step.
+      // Switch back to Draw mode: S key opens Shapes -> Spline, while double-click commits in one undo step.
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await expect(page.getByTestId('rail-spline')).toBeVisible();
       await page.getByTestId('rail-shapes').click();
       await expect(page.getByTestId('shapes-spline')).toBeVisible();

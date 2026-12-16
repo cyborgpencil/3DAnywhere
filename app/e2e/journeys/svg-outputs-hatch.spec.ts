@@ -53,17 +53,11 @@ test.describe('SVG outputs step 3: Hatch fill', () => {
       ).length;
       expect(baselineLineCount).toBe(4);
 
-      // Sketch Modify holds CAD tools only; SVG Mode (Alt+4) hosts Hatch fill.
+      // Draw Mode Modify flyout hosts both CAD tools and SVG Hatch fill.
       await page.getByTestId('rail-modify').click();
       await expect(page.getByTestId('modify-flyout')).toBeVisible();
-      await expect(page.getByTestId('modify-flyout').getByRole('menuitem')).toHaveCount(3);
-      await expect(page.getByTestId('modify-hatch')).toHaveCount(0);
-      await page.keyboard.press('Escape');
-
-      await page.keyboard.press('Alt+4');
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'svg');
-      await expect(page.getByTestId('rail-svg-hatch')).toBeEnabled();
-      await page.getByTestId('rail-svg-hatch').click();
+      await expect(page.getByTestId('modify-hatch')).toBeVisible();
+      await page.getByTestId('modify-hatch').click();
 
       await expect(page.getByTestId('hatch-panel')).toBeVisible();
       await expect(page.getByTestId('status-pill')).toContainText(

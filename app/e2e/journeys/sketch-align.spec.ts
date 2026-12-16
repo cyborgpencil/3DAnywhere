@@ -68,7 +68,7 @@ test.describe('Sketch Align button and circle-to-edge', () => {
 
       await harness.reset({ deterministicIds: true, withActiveSketch: false });
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await page.getByTestId('sketch-anywhere-3d').click();
       await expect(page.getByTestId('sketch-3d-strip')).toBeVisible({ timeout: 20_000 });
       await expectAlignButton(page, testInfo);

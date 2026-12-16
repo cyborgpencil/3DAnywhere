@@ -170,6 +170,7 @@ export {
 export * from './document/featureDag';
 
 export {
+  collectComponentAnd2DSketchIds,
   createDefaultCamera,
   createDocument,
   findBasePlaneId,

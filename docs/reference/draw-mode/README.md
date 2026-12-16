@@ -33,11 +33,11 @@ Technical specification and consolidation plan for merging **Sketch** and **SVG*
 
 ## 4. Phased Delivery & Parity Checklist
 
-1. **Phase 1 — Core Schema 16, `2D` folder/layer/Document commands & `drawMode: false` flag** (built behind `drawMode: false`).
-2. **Phase 2 — Outliner `2D` folder, Layer controls (add/remove/rename/reorder/hide/lock/move) & auto-send on sketch finish** (built behind `drawMode: false`).
-3. **Phase 3 — `SvgDocumentNode` artboard rendering, Document Settings panel & SVG import/export binding** (built behind `drawMode: false`).
-4. **Phase 4 — Unified lazy `features/draw-mode/` rail (Sketch + SVG + `Trace` + `To Mesh` conversion) under `?flag-drawMode=1`** (built behind `drawMode: false`: `DRAW_MODE_MANIFEST` in `MODE_REGISTRY` (`Alt+1` Draw, `Alt+4` Document Settings shortcut via `AppDrawLayersOverlay`), `@3da/ui` `'draw'` support across `LeftRail`/`RightRail`/`StatusPill`/`SketchScreen`/`useModeDropdown`, `withDrawModeScreenProps.tsx` exposing the `Convert` flyout and Trace chrome alongside unified `Modify` tools, and lazy `drawConvertLoader.ts` -> `drawConvertFeature.ts` -> `buildPolygonMeshFromSketch` + `triangulatePolygonWithHoles` creating watertight `@3da/mesh` bodies).
-5. **Phase 5 — Flip `drawMode: true` default-ON (`?flag-drawMode=0` opt-out) with full Sketch + SVG Playwright parity.**
+1. **Phase 1 — Core Schema 16, `2D` folder/layer/Document commands & `drawMode` flag** (built).
+2. **Phase 2 — Outliner `2D` folder, Layer controls (add/remove/rename/reorder/hide/lock/move) & auto-send on sketch finish** (built).
+3. **Phase 3 — `SvgDocumentNode` artboard rendering, Document Settings panel & SVG import/export binding** (built).
+4. **Phase 4 — Unified lazy `features/draw-mode/` rail (Sketch + SVG + `Trace` + `To Mesh` conversion)** (built: `DRAW_MODE_MANIFEST` in `MODE_REGISTRY` (`Alt+1` Draw, `Alt+4` Document Settings shortcut via `AppDrawLayersOverlay`), `@3da/ui` `'draw'` support across `LeftRail`/`RightRail`/`StatusPill`/`SketchScreen`/`useModeDropdown`, `withDrawModeScreenProps.tsx` exposing the `Convert` flyout and Trace chrome alongside unified `Modify` tools, and lazy `drawConvertLoader.ts` -> `drawConvertFeature.ts` -> `buildPolygonMeshFromSketch` + `triangulatePolygonWithHoles` creating watertight `@3da/mesh` bodies).
+5. **Phase 5 — Enabled by default (`drawMode: true`, `?flag-drawMode=0` opt-out) with shared `2D`-folder sketch discovery (`collectComponentAnd2DSketchIds` in `@3da/core`) and Sketch + SVG + Trace parity** (built).
 
 ## 5. Sources
 

@@ -89,7 +89,7 @@ async function createTwoAsymmetricBodiesInFolder(
 
   // Small distant box offset far in bottom-left on a second sketch (>=40 px so grid snap cannot collapse)
   await page.getByTestId('mode-dropdown').click();
-  await page.getByTestId('mode-sketch').click();
+  await page.getByTestId('mode-draw').click();
   await page.getByTestId('rail-new-sketch').click();
   await page.getByTestId('new-sketch-plane-xy').click();
   await expect(page.getByTestId('rail-tool-sketch.rect')).toBeVisible();

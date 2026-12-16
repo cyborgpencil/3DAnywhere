@@ -1,15 +1,16 @@
-import type {
-  NodeId,
-  PlaneNode,
-  ProjectDocument,
-  RevolveAngleMode,
-  RevolveAxis,
-  RevolveBaseAxis,
-  RevolveOperation,
-  SketchNode,
-  Vec2Mm,
-  Vec3,
-  Vec3Mm,
+import {
+  collectComponentAnd2DSketchIds,
+  type NodeId,
+  type PlaneNode,
+  type ProjectDocument,
+  type RevolveAngleMode,
+  type RevolveAxis,
+  type RevolveBaseAxis,
+  type RevolveOperation,
+  type SketchNode,
+  type Vec2Mm,
+  type Vec3,
+  type Vec3Mm,
 } from '@3da/core';
 import {
   buildProfileRegions,
@@ -118,12 +119,10 @@ function analyzeSketch(
   };
 }
 
-/** Lists all sketches in the active component that have at least one closed profile. */
+/** Lists all sketches in the active component (including 2D folder) that have at least one closed profile. */
 export function listRevolveSketchCandidates(doc: ProjectDocument): RevolveSketchCandidate[] {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return [];
   const out: RevolveSketchCandidate[] = [];
-  for (const childId of comp.childIds) {
+  for (const childId of collectComponentAnd2DSketchIds(doc)) {
     const node = doc.nodes[childId];
     if (node?.kind !== 'sketch') continue;
     const cand = analyzeSketch(doc, node);

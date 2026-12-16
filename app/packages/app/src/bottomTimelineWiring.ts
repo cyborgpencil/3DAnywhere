@@ -1,4 +1,10 @@
-import type { ModeId, NodeId, ParametricObjectInstance, ProjectDocument } from '@3da/core';
+import {
+  collectComponentAnd2DSketchIds,
+  type ModeId,
+  type NodeId,
+  type ParametricObjectInstance,
+  type ProjectDocument,
+} from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { BottomContextAction, BottomTimelineData, TimelineStripProps } from '@3da/ui';
 
@@ -35,9 +41,10 @@ function findTargetSketch(
   doc: ProjectDocument,
   preferredId: NodeId | null | undefined,
 ): { readonly id: NodeId; readonly name: string } | null {
-  if (preferredId) {
+  const sketchIds = collectComponentAnd2DSketchIds(doc);
+  if (preferredId && sketchIds.includes(preferredId)) {
     const node = doc.nodes[preferredId];
-    if (node?.kind === 'sketch' && node.parentId === doc.activeComponentId) {
+    if (node?.kind === 'sketch') {
       return { id: node.id, name: node.name };
     }
   }
@@ -45,10 +52,8 @@ function findTargetSketch(
   for (const inst of doc.parametricObjects ?? []) {
     for (const sid of inst.ownedSketchIds) ownedSketches.add(sid);
   }
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return null;
-  for (let i = comp.childIds.length - 1; i >= 0; i -= 1) {
-    const id = comp.childIds[i];
+  for (let i = sketchIds.length - 1; i >= 0; i -= 1) {
+    const id = sketchIds[i];
     if (!id || ownedSketches.has(id)) continue;
     const node = doc.nodes[id];
     if (node?.kind === 'sketch') {

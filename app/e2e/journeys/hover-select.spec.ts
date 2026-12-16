@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { ProjectDocument } from '@3da/core';
+import { collectComponentAnd2DSketchIds, type ProjectDocument } from '@3da/core';
 import { gotoApp, createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
 import { resolveCanvasPoint } from '../drivers/types';
 
@@ -14,6 +14,10 @@ const EDGE_SCAN = [-4, 0, 4, 8].flatMap((d) => [
 ]);
 
 function childIds(doc: ProjectDocument, kind: 'sketch' | 'body'): string[] {
+  if (kind === 'sketch') {
+    const allowed = new Set(collectComponentAnd2DSketchIds(doc));
+    return Object.keys(doc.nodes).filter((id) => allowed.has(id));
+  }
   const comp = doc.nodes[doc.activeComponentId];
   if (comp?.kind !== 'component') return [];
   return comp.childIds.filter((id) => doc.nodes[id]?.kind === kind);

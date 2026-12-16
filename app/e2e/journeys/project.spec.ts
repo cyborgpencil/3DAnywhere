@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { ProjectDocument, SketchEntity, SketchLineEntity, SketchNode } from '@3da/core';
+import {
+  collectComponentAnd2DSketchIds,
+  type ProjectDocument,
+  type SketchEntity,
+  type SketchLineEntity,
+  type SketchNode,
+} from '@3da/core';
 import { gotoApp, createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
 import { resolveCanvasPoint } from '../drivers/types';
 
@@ -8,6 +14,10 @@ const KERNEL_WAIT_MS = 480_000;
 const BODY_CENTER = { dx: 60, dy: -40 } as const;
 
 function childIds(doc: ProjectDocument, kind: 'sketch' | 'body'): string[] {
+  if (kind === 'sketch') {
+    const allowed = new Set(collectComponentAnd2DSketchIds(doc));
+    return Object.keys(doc.nodes).filter((id) => allowed.has(id));
+  }
   const comp = doc.nodes[doc.activeComponentId];
   if (comp?.kind !== 'component') return [];
   return comp.childIds.filter((id) => doc.nodes[id]?.kind === kind);
@@ -172,7 +182,11 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
     await page.keyboard.press('ArrowDown');
     await expect(page.getByTestId('canvas-ctx-break-link')).toBeFocused();
     await page.keyboard.press('ArrowDown');
+    await expect(page.getByTestId('canvas-ctx-send-sketch')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(page.getByTestId('canvas-ctx-move')).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByTestId('canvas-ctx-send-sketch')).toBeFocused();
     await page.keyboard.press('ArrowUp');
     await expect(page.getByTestId('canvas-ctx-break-link')).toBeFocused();
     await page.keyboard.press('Escape');
@@ -244,7 +258,7 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
 
     // Return to Sketch 2 and confirm the unbroken linked lines follow depth 20 while broken stays at 10.
     await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('mode-draw').click();
     await page.getByTestId('bottom-ctx-action-0').click();
     await page.getByTestId('view-cube-face-front').click();
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
@@ -362,7 +376,7 @@ test.describe('Project / Copy (frames mt-04, mt-05)', () => {
     await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
 
     await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('mode-draw').click();
     await page.getByTestId('bottom-ctx-action-0').click();
     await page.getByTestId('view-cube-face-front').click();
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');

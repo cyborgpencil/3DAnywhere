@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { ProjectDocument } from '@3da/core';
+import { collectComponentAnd2DSketchIds, type ProjectDocument } from '@3da/core';
 import type { HarnessClient, InputDriver } from '../../drivers/index.ts';
 import type { FrameScenarioContext } from '../registry.ts';
 
@@ -31,9 +31,8 @@ async function expectShapeBounds(
 }
 
 function listSketchIds(doc: ProjectDocument): string[] {
-  const comp = doc.nodes[doc.activeComponentId];
-  if (comp?.kind !== 'component') return [];
-  return comp.childIds.filter((id) => doc.nodes[id]?.kind === 'sketch');
+  const allowed = new Set(collectComponentAnd2DSketchIds(doc));
+  return Object.keys(doc.nodes).filter((id) => allowed.has(id));
 }
 
 function firstExtrudeFeatureId(doc: ProjectDocument): string {

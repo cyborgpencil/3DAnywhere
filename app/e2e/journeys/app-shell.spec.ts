@@ -426,8 +426,8 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
 
     await page.getByTestId('mode-dropdown').click();
 
-    await page.getByTestId('mode-sketch').click();
-    await expect(page.getByTestId('mode-dropdown')).toHaveText('Sketch');
+    await page.getByTestId('mode-draw').click();
+    await expect(page.getByTestId('mode-dropdown')).toHaveText('Draw');
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
     await expect(page.getByTestId('status-pill')).toHaveText('Untitled · Sketch · Select');
     await expect(page.getByTestId('status-pill')).toHaveCSS('user-select', 'none');

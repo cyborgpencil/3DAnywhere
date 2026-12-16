@@ -105,9 +105,9 @@ test.describe('sketch.trim journey and 3-driver parity', () => {
       await page.keyboard.press('t');
       await expect(page.getByTestId('tool-popup')).toHaveCount(0);
 
-      // Return to Sketch mode
+      // Return to Draw mode
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await page.getByTestId('bottom-ctx-action-0').click();
       await page.getByTestId('view-cube-face-top').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');

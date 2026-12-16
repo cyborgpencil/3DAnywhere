@@ -154,9 +154,9 @@ test.describe('Bottom Rail Option A Hybrid Feature Timeline', () => {
       )
       .toBeGreaterThanOrEqual(8);
 
-    // 6. Contextual action updates in Sketch mode.
+    // 6. Contextual action updates in Draw mode.
     await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('mode-draw').click();
     await expect(page.getByTestId('bottom-ctx-action-0')).toContainText('Edit ');
 
     expect(errors).toEqual([]);

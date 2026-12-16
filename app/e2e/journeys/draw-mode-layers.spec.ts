@@ -12,9 +12,9 @@ import {
 const KERNEL_WAIT_MS = 480_000;
 const SHOT_DIR = process.env.DRAW_LAYERS_SHOT_DIR ?? '';
 
-function drawModeEntryPath(): string {
+function drawModeOptOutPath(): string {
   const base = resolveAppEntryPath();
-  return base.includes('?') ? `${base}&flag-drawMode=1` : `${base}?flag-drawMode=1`;
+  return base.includes('?') ? `${base}&flag-drawMode=0` : `${base}?flag-drawMode=0`;
 }
 
 async function saveShot(page: Page, name: string): Promise<void> {
@@ -270,9 +270,11 @@ async function runDrawLayersJourney(
 }
 
 test.describe('Draw Mode Phase 2: Outliner 2D Folder, Layers & Auto-Send', () => {
-  test('drawMode flag stays default-OFF cleanly when omitted', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-mouse', 'Default-OFF gate check.');
-    await gotoApp(page);
+  test('drawMode opt-out (?flag-drawMode=0) keeps 2D folder/layer controls hidden cleanly', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Opt-out gate check.');
+    await gotoApp(page, drawModeOptOutPath());
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await expect(page.getByTestId('sketch-finish-btn')).toHaveCount(0);
@@ -286,7 +288,7 @@ test.describe('Draw Mode Phase 2: Outliner 2D Folder, Layers & Auto-Send', () =>
     test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
     test.setTimeout(120_000);
     const assertNoErrors = trackPageErrors(page);
-    await gotoApp(page, drawModeEntryPath());
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     await runDrawLayersJourney(page, false, driver);
     assertNoErrors();
@@ -298,7 +300,7 @@ test.describe('Draw Mode Phase 2: Outliner 2D Folder, Layers & Auto-Send', () =>
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen journey.');
     test.setTimeout(120_000);
     const assertNoErrors = trackPageErrors(page);
-    await gotoApp(page, drawModeEntryPath());
+    await gotoApp(page);
     const driver = await createInputDriver(page, testInfo);
     await runDrawLayersJourney(page, true, driver);
     assertNoErrors();

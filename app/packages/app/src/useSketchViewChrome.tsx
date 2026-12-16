@@ -1,6 +1,7 @@
 import { useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import {
+  isFeatureEnabled,
   isOppositeBasePlane,
   type CameraProjection,
   type CameraState,
@@ -438,13 +439,17 @@ function renderWorldUnderlay(
   a11ySelectionCount: number,
   artboards: ReturnType<typeof useWorldArtboards>,
 ): ReactElement {
+  const effectiveUiMode =
+    isFeatureEnabled('drawMode') && (deps.uiMode ?? 'sketch') === 'sketch'
+      ? 'draw'
+      : (deps.uiMode ?? 'sketch');
   return (
     <>
       <LazyWorldViewCanvas
         visible={u.worldVisible}
         imperativeCamera={deps.runtime.imperativeCamera}
         coarsePointer={deps.coarsePointer}
-        a11yModeLabel={modeDisplayLabel(deps.uiMode ?? 'sketch')}
+        a11yModeLabel={modeDisplayLabel(effectiveUiMode)}
         a11ySelectionCount={a11ySelectionCount}
         preloadNow={
           deps.uiMode === 'part' ||

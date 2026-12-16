@@ -318,7 +318,7 @@ test.describe('Parametric tools interactive ghost preview, tooltips, and Hole sp
 
     // Seed solid block & open Hole on inner screen
     await page.getByTestId('mode-dropdown').tap();
-    await page.getByTestId('mode-sketch').tap();
+    await page.getByTestId('mode-draw').tap();
     await page.getByTestId('rail-tool-sketch.rect').tap();
     await driver.tap({ dx: -90, dy: 70 });
     await driver.tap({ dx: 90, dy: -70 });

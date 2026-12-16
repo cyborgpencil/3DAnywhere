@@ -160,9 +160,9 @@ test.describe('Transform gizmo anchoring & Parametric Hook render journey', () =
         .toBe(true);
       await expectOkHookShape(harness);
 
-      // Sketch mode CTA never offers an internal cap circle sketch
+      // Draw/Sketch mode CTA never offers an internal cap circle sketch
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await expect(page.getByRole('button', { name: /Cap .*Sketch/i })).toHaveCount(0);
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();

@@ -73,7 +73,7 @@ async function seedSolidScene(
 
   // Add a second reference sketch off to the right so other-sketch visibility is also exercised.
   await page.getByTestId('mode-dropdown').click();
-  await page.getByTestId('mode-sketch').click();
+  await page.getByTestId('mode-draw').click();
   await page.getByTestId('rail-new-sketch').click();
   await page.getByTestId('new-sketch-plane-xy').click();
   await page.getByTestId('rail-tool-sketch.line').click();
@@ -108,7 +108,7 @@ test.describe('Sketch Anywhere (Phase A)', () => {
 
       // 1. Start Rectangle directly from Part mode via shortcut R -> no plane-picking dialog!
       await page.keyboard.press('r');
-      await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+      await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
       await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
         'aria-pressed',
         'true',
@@ -162,7 +162,7 @@ test.describe('Sketch Anywhere (Phase A)', () => {
       await page.keyboard.press('l');
       await expect(page.getByTestId('sketch-anywhere-strip')).toBeVisible();
       await page.keyboard.press('Escape');
-      await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+      await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
     } finally {
       await driver.dispose();
     }
@@ -188,7 +188,7 @@ test.describe('Sketch Anywhere (Phase A)', () => {
       await expect(page.getByTestId('part-sketch-flyout')).toBeVisible();
       await page.getByTestId('part-sketch-rect').tap();
 
-      await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+      await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
       await expect(page.getByTestId('rail-tool-sketch.rect')).toHaveAttribute(
         'aria-pressed',
         'true',

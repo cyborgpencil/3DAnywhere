@@ -274,9 +274,9 @@ test.describe('step 4 extrude and timeline journey', () => {
         await expectSolidCount(page, 1);
       }
 
-      // Switching to Sketch mode & re-entering Sketch 1 preserves 3D view (Q-SP7); Look at resets view; Part mode keeps 3D view.
+      // Switching to Draw mode & re-entering Sketch 1 preserves 3D view (Q-SP7); Look at resets view; Part mode keeps 3D view.
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
       await page.getByTestId('bottom-ctx-action-0').click();
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();

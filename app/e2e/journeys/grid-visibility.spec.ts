@@ -39,9 +39,9 @@ test.describe('Default ground and sketch grid visibility (B1)', () => {
     await page.keyboard.press('Shift+G');
     await expect(worldCanvas).toHaveAttribute('data-grid-visible', 'true');
 
-    // Return to Sketch 2D and verify Settings -> Show grid toggles grid state.
+    // Return to Draw/Sketch 2D and verify Settings -> Show grid toggles grid state.
     await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('mode-draw').click();
     await page.getByTestId('bottom-ctx-action-0').click();
     await page.getByTestId('view-cube-face-top').click();
     await expect(sketchSvg).toHaveAttribute('data-grid-visible', 'true');

@@ -69,7 +69,7 @@ test.describe('Full 3D Sketch (sketch3d)', () => {
       await expect(page.getByTestId('part-sketch-3d')).toBeVisible();
       await page.getByTestId('part-sketch-3d').click();
 
-      await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+      await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
       await expect(page.getByTestId('sketch-3d-strip')).toBeVisible({ timeout: 20_000 });
       await expect(page.getByTestId('world-view-canvas')).toBeVisible();
 
@@ -173,9 +173,9 @@ test.describe('Full 3D Sketch (sketch3d)', () => {
       await harness.reset({ deterministicIds: true, withActiveSketch: false });
       await harness.startKernel();
 
-      // Switch to Sketch Anywhere bar and launch 3D Sketch via `3D Sketch` button.
+      // Switch to Draw/Sketch Anywhere bar and launch 3D Sketch via `3D Sketch` button.
       await page.getByTestId('mode-dropdown').tap();
-      await page.getByTestId('mode-sketch').tap();
+      await page.getByTestId('mode-draw').tap();
       await expect(page.getByTestId('sketch-anywhere-3d')).toBeVisible();
       await page.getByTestId('sketch-anywhere-3d').tap();
 

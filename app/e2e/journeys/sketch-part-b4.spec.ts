@@ -158,7 +158,7 @@ test.describe('Sketch & Part batch B4 (spb-04 all sketches & edges, spb-05 Split
       // Clear selection and create visible closed Sketch 2 crossing right half of the box.
       await page.mouse.click(box.x + 12, box.y + 12);
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await page.getByTestId('rail-new-sketch').click();
       await expect(page.getByTestId('new-sketch-panel')).toBeVisible();
       await page.getByTestId('new-sketch-plane-xy').click();

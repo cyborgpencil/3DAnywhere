@@ -18,7 +18,7 @@ const GLOBAL_RIGHT_RAIL_IDS = [
   'rail-redo',
 ] as const;
 
-const MODE_IDS = ['sketch', 'part', 'materials', 'mesh', 'svg', 'scan', 'cam', 'motion'] as const;
+const MODE_IDS = ['draw', 'part', 'materials', 'mesh', 'scan', 'cam', 'motion'] as const;
 
 async function press(page: Page, testInfo: TestInfo, testId: string): Promise<void> {
   const target = page.getByTestId(testId);
@@ -75,7 +75,7 @@ test.describe('global right rail', () => {
     expect(await disabledReason(page, 'rail-align')).toBe('Align sketch geometry to an edge');
 
     for (const mode of MODE_IDS) {
-      if (mode === 'sketch') continue;
+      if (mode === 'draw') continue;
       await selectMode(page, testInfo, mode);
       await expectGlobalRail(page, mode);
     }
@@ -96,7 +96,7 @@ test.describe('global right rail', () => {
     await press(page, testInfo, 'rail-part-sketch');
     await press(page, testInfo, 'part-sketch-3d');
     await expect(page.getByTestId('sketch-3d-strip')).toBeVisible();
-    await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+    await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
     // Face-on Sketch reports data-mode "sketch"; a 3D Sketch reports the camera view "3d-view".
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', '3d-view');
     await expectGlobalRail(page, '3d-sketch');

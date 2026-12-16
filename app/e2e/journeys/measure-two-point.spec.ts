@@ -196,7 +196,7 @@ test.describe('Part-mode 2-point Measure with saved list', () => {
 
     // The list survives a mode switch.
     await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('mode-draw').click();
     await expect(page.getByTestId('measure-card')).toHaveCount(0);
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();

@@ -91,9 +91,9 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason: 'P3-A imperative per-frame camera and HTML/SVG overlay projection outside React.',
   },
   drawMode: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-03-31',
-    reason: 'Unified Draw Mode (Sketch + SVG) with 2D folder layers and SVG Document artboards.',
+    reason: 'Unified Draw Mode (Sketch + SVG) enabled by default (?flag-drawMode=0 opt-out).',
   },
   paramThreadsPlus: {
     defaultEnabled: false,

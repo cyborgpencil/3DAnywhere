@@ -29,11 +29,11 @@ You will model a **4 in × 4 in L-bracket** (`0.25 in` thick) with a flexible wi
 
 ## Step 1: Start a New Project & Sketch the L Profile
 
-1. **Create & name your project:** Click **Files** (bottom right) → **New project**, which opens in **Sketch** mode with the 5 mm ground/sketch grid ON by default (`Shift+G` or **Settings → Show grid** toggles it), **Node** (`N`) at the top of the left rail, **Array** on the right rail, and a single contextual right slider (`SNAP` when drawing or idle; the left `SIZE` slider is removed). Use **New sketch** on the left rail or **+** on the bottom tabs anytime to open the 3D plane picker for the six base planes (`Top · XY`, `Bottom · XY−`, `Back · XZ`, `Front · XZ−`, `Right · YZ`, `Left · YZ−`), **View plane (origin)**, or a selected face. Reopen **Files → Rename…** and name it `L-Bracket`.
+1. **Create & name your project:** Click **Files** (bottom right) → **New project**, which opens in **Draw** mode with the 5 mm ground/sketch grid ON by default (`Shift+G` or **Settings → Show grid** toggles it), **Node** (`N`) at the top of the left rail, **Array** on the right rail, and a single contextual right slider (`SNAP` when drawing or idle; the left `SIZE` slider is removed). Use **New sketch** on the left rail or **+** on the bottom tabs anytime to open the 3D plane picker for the six base planes (`Top · XY`, `Bottom · XY−`, `Back · XZ`, `Front · XZ−`, `Right · YZ`, `Left · YZ−`), **View plane (origin)**, or a selected face. Reopen **Files → Rename…** and name it `L-Bracket`.
 2. **Set display units to inches:** Click **Settings** (bottom right rail), toggle **Units: mm** to **Units: in**, and click outside or press `Esc` to close the menu in one click. _(Click **+** on the bottom tab bar and choose a plane only when you want to add another sketch later.)_
 
 ![New project L-Bracket in Sketch 1 on the XY plane with display units set to inches](images/step1a-new-project.png)
-_Figure 1A: Project renamed to `L-Bracket`, display units switched to inches (`X 0.000 Y 0.000 in`), and `Sketch 1` ready on the `XY` plane in **Sketch** mode._
+_Figure 1A: Project renamed to `L-Bracket`, display units switched to inches (`X 0.000 Y 0.000 in`), and `Sketch 1` ready on the `XY` plane in **Draw** mode._
 
 3. **Draw the closed L profile:** Pick **Line** (`L`) on the left rail. Click 6 segments starting and ending back at the origin `(0, 0)` to form an L shape, then click **✓ OK** to commit and return to **Select**. Closing onto the first node shows `Profile 1 · closed` (and stays tinted even when orbiting in 3D).
 4. **Anchor & dimension the legs:** Pick **Constrain → Fix** on the bottom-left origin corner and click **✓ OK**. Pick **Dimension** (`D`) and place the bottom edge (`4`), then re-pick **Dimension** (`D`) as needed after **✓ OK** (since **✓ OK** returns Sketch tools to **Select**) for the right end (`0.25`) and top end (`0.25`), then click the auto-locked vertical dimension label and change it to `4`. Press `F` to fit the view.
@@ -45,9 +45,9 @@ _Figure 1B: Closed L profile (`Profile 1 · closed`) on the XY plane with the or
 
 ## Step 2: Extrude the L-Bracket into 3D
 
-With your closed L profile ready, switch from 2D Sketch mode into 3D Part mode and extrude the profile by `bracket_width` (`2 in`).
+With your closed L profile ready, switch from 2D Draw mode into 3D Part mode and extrude the profile by `bracket_width` (`2 in`).
 
-1. **Switch to Part mode:** Open the **Mode** drop-down at the top left and select **Part** (or press `Alt+2`). Unconsumed sketches stay visible and selectable in Part mode (single-click in the viewport or **Outliner** selects a sketch as an input for **Extrude**, **Revolve**, **Split**, **Hole**, **Sweep**, or **Loft** without entering Sketch mode; **Outliner** eye toggles control visibility independently).
+1. **Switch to Part mode:** Open the **Mode** drop-down at the top left and select **Part** (or press `Alt+2`). Unconsumed sketches stay visible and selectable in Part mode (single-click in the viewport or **Outliner** selects a sketch as an input for **Extrude**, **Revolve**, **Split**, **Hole**, **Sweep**, or **Loft** without entering Draw mode; **Outliner** eye toggles control visibility independently).
 2. **Start Extrude:** Click **Extrude** (`E`) on the left rail. On the first 3D operation in a session, wait a few seconds for the 3D engine status pill to finish loading.
 3. **Review Sketch, Filter, Operation & Regions, and set bracket width:** Confirm **Sketch** is set to `Sketch 1` (selecting a sketch beforehand pre-fills it, and hidden sketches stay listed in the **Sketch** dropdown) and keep **Filter** on **Profiles** _(switch to **Edges**, **Faces**, or **Bodies** for open-curve or face picking)_. Click the **Depth** field, type `2` for `bracket_width`, and press `Tab`. Keep **Direction** set to **One side** and **Regions** set to **All closed** _(once a body exists, **Operation** offers `New | Join | Cut | Intersect`, with one-sided `Cut` defaulting into the target body)_. **X-ray** turns on automatically (`auto` badge on the selection bar) with a translucent teal preview of the extruded L-bracket, and clicking **✓ OK** auto-hides only the consumed sketch in one undo step (Cancel preserves visibility) and restores X-ray.
 
@@ -97,7 +97,7 @@ _Figure 3B: After committing `Hole 2` on Leg B, all four `0.375 in` mounting hol
 
 1. **Open the Timeline:** Click **Features** on the bottom-left rail to reveal the chronological timeline (`Extrude 1`, `Hole 1`, `Hole 2`).
 2. **Re-edit `bracket_width`:** Double-click **Extrude 1** (or click its **Edit** button) to reopen the **Extrude** card. Click **Depth**, type `3` (widening `bracket_width` from `2 in` to `3 in`), and click **✓ OK**. All features rebuild cleanly with both sets of mounting holes intact.
-3. **Edit sketch dimensions anytime:** To change `leg_a_length`, `leg_b_length`, or `thickness`, switch back to **Sketch** mode via the **Mode** drop-down (or press `Alt+1`), select the `Sketch 1` tab if needed, click any orange locked dimension label (e.g. `4.000`), enter a new value, and switch back to **Part** mode (`Alt+2`).
+3. **Edit sketch dimensions anytime:** To change `leg_a_length`, `leg_b_length`, or `thickness`, switch back to **Draw** mode via the **Mode** drop-down (or press `Alt+1`), select the `Sketch 1` tab if needed, click any orange locked dimension label (e.g. `4.000`), enter a new value, and switch back to **Part** mode (`Alt+2`).
 
 ![Features panel showing Extrude 1, Hole 1, Hole 2 alongside the widened 3.000 in L-bracket](images/step4a-edit-dimension.png)
 _Figure 4A: **Features** timeline open after updating **Extrude 1** depth from `2 in` to `3 in`; all three features show OK status and all four holes remain intact._

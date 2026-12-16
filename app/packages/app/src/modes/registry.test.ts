@@ -16,7 +16,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
   it('lists only built/enabled modes with zero Coming soon options', () => {
     const options = enabledModeOptions();
     expect(options).toEqual([
-      { id: 'sketch', label: 'Sketch', shortcut: 'Alt+1', digit: 'Digit1' },
+      { id: 'draw', label: 'Draw', shortcut: 'Alt+1', digit: 'Digit1' },
       { id: 'part', label: 'Part', shortcut: 'Alt+2', digit: 'Digit2' },
       {
         id: 'materials',
@@ -26,14 +26,13 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
         digit: 'Digit8',
       },
       { id: 'mesh', label: 'Mesh', shortcut: 'Alt+3', digit: 'Digit3' },
-      { id: 'svg', label: 'SVG', shortcut: 'Alt+4', digit: 'Digit4' },
       { id: 'scan', label: 'Scan', shortcut: 'Alt+5', digit: 'Digit5' },
       { id: 'cam', label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
       { id: 'motion', label: 'Motion', shortcut: 'Alt+7', digit: 'Digit7' },
     ]);
     expect(options.every((o) => o.disabledReason === undefined)).toBe(true);
     expect(getModeManifest('part')?.ownObjectTypes).toEqual(['body']);
-    expect(getModeManifest('sketch')?.ghostableObjectTypes).toEqual(['body']);
+    expect(getModeManifest('draw')?.ghostableObjectTypes).toEqual(['body']);
   });
 
   it('filters disabled modes and caches lazy module loads by ModeId', async () => {
@@ -120,30 +119,27 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     expect(keys.some((k) => k.action === 'tool.extrude' && k.key === 'e')).toBe(true);
   });
 
-  it('switches Sketch and SVG to unified Draw mode (Alt+1) when drawMode is enabled', async () => {
+  it('restores legacy Sketch (Alt+1) and SVG (Alt+4) when drawMode is opted out (?flag-drawMode=0)', async () => {
     try {
-      setFeatureFlagOverride('drawMode', true);
+      setFeatureFlagOverride('drawMode', false);
       const options = enabledModeOptions();
       expect(options.map((o) => o.id)).toEqual([
-        'draw',
+        'sketch',
         'part',
         'materials',
         'mesh',
+        'svg',
         'scan',
         'cam',
         'motion',
       ]);
-      expect(options[0]).toEqual({
-        id: 'draw',
-        label: 'Draw',
-        shortcut: 'Alt+1',
-        digit: 'Digit1',
-      });
       const cache = new Map<ModeId, Promise<ModeModule>>();
-      expect(await loadModeModule('draw', MODE_REGISTRY, cache)).toBe(drawModeModule);
-      expect(await loadModeModule('svg', MODE_REGISTRY, cache)).toBeNull();
+      expect(await loadModeModule('draw', MODE_REGISTRY, cache)).toBeNull();
     } finally {
       resetFeatureFlags();
     }
+    const defaultCache = new Map<ModeId, Promise<ModeModule>>();
+    expect(await loadModeModule('draw', MODE_REGISTRY, defaultCache)).toBe(drawModeModule);
+    expect(await loadModeModule('svg', MODE_REGISTRY, defaultCache)).toBeNull();
   });
 });

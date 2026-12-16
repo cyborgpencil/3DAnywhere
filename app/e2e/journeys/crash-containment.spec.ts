@@ -115,9 +115,9 @@ test.describe('P1-D Crash Containment & Local Crash Log', () => {
       expect(btnBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
 
-    // Rest of the app stays usable while Outliner is in its error fallback (switch to Sketch mode & pick Line tool).
+    // Rest of the app stays usable while Outliner is in its error fallback (switch to Draw mode & pick Line tool).
     await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('mode-draw').click();
     await page.getByTestId('rail-tool-sketch.line').click();
     expect((await harness.readHarnessState()).tool.activeToolId).toBe('sketch.line');
     await page.getByTestId('mode-dropdown').click();

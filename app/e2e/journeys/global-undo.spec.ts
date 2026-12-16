@@ -110,7 +110,7 @@ test.describe('Global Undo & Redo across all modes and tools', () => {
     await expect(page.getByTestId('mode-dropdown')).toContainText('Part');
 
     await triggerUndo(page, isDesktop);
-    await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+    await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
     await expect
       .poll(async () => {
         const d = await harness.readDocument();
@@ -123,7 +123,7 @@ test.describe('Global Undo & Redo across all modes and tools', () => {
     }
 
     await triggerRedo(page, isDesktop);
-    await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+    await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
     await expect
       .poll(async () => {
         const d = await harness.readDocument();
@@ -139,8 +139,8 @@ test.describe('Global Undo & Redo across all modes and tools', () => {
     await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
     await pollShapeCount(harness, 1);
 
-    await switchMode(page, 'mode-sketch');
-    await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+    await switchMode(page, 'mode-draw');
+    await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
 
     await triggerUndo(page, isDesktop);
     await expect(page.getByTestId('mode-dropdown')).toContainText('Part');
@@ -150,7 +150,7 @@ test.describe('Global Undo & Redo across all modes and tools', () => {
     }
 
     await triggerUndo(page, isDesktop);
-    await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+    await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
     await expect
       .poll(async () => {
         const d = await harness.readDocument();
@@ -161,7 +161,7 @@ test.describe('Global Undo & Redo across all modes and tools', () => {
 
     // Redo x2 restores Sketch rect then Part Extrude
     await triggerRedo(page, isDesktop);
-    await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+    await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
     await triggerRedo(page, isDesktop);
     await expect(page.getByTestId('mode-dropdown')).toContainText('Part');
     await pollShapeCount(harness, 1);
@@ -175,8 +175,8 @@ test.describe('Global Undo & Redo across all modes and tools', () => {
         .poll(async () => Object.keys((await harness.readDocument()).bodyStyles ?? {}).length)
         .toBe(1);
 
-      await switchMode(page, 'mode-sketch');
-      await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+      await switchMode(page, 'mode-draw');
+      await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
 
       await triggerUndo(page, isDesktop);
       await expect(page.getByTestId('mode-dropdown')).toContainText('Mat.');
@@ -220,8 +220,8 @@ test.describe('Global Undo & Redo across all modes and tools', () => {
       })
       .toBe(120);
 
-    await switchMode(page, 'mode-sketch');
-    await expect(page.getByTestId('mode-dropdown')).toContainText('Sketch');
+    await switchMode(page, 'mode-draw');
+    await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
 
     await triggerUndo(page, isDesktop);
     await expect(page.getByTestId('mode-dropdown')).toContainText('Part');

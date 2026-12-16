@@ -47,7 +47,7 @@ async function blockAndBottomSketch(
   expect(volume).toBeGreaterThan(0);
 
   await page.getByTestId('mode-dropdown').click();
-  await page.getByTestId('mode-sketch').click();
+  await page.getByTestId('mode-draw').click();
   await page.getByTestId('bottom-tab-add').click();
   await page.getByTestId('new-sketch-plane-xy-bottom').click();
   await drawRect(page, driver, { dx: -40, dy: -20 }, { dx: 40, dy: 20 });

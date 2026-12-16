@@ -69,9 +69,9 @@ test.describe('Sketch mode keeps 3D bodies semi-transparent instead of disappear
       await expect(canvas).toBeVisible();
       await expect(canvas).toHaveAttribute('data-ghost-solids', '0');
 
-      // 1. Switch to Sketch mode via mode switcher -> all bodies stay visible & semi-transparent (30% ghost).
+      // 1. Switch to Draw mode via mode switcher -> all bodies stay visible & semi-transparent (30% ghost).
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await expect(canvas).toBeVisible();
       await expect(canvas).toHaveAttribute('data-solid-count', String(partCount));
       await expect(canvas).toHaveAttribute('data-ghost-solids', String(partCount));

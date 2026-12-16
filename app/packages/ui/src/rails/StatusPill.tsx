@@ -383,7 +383,8 @@ function useImperativeViewLabelAttr(
 export function StatusPill(props: StatusPillProps): ReactElement {
   const pillRef = useRef<HTMLDivElement | null>(null);
   useImperativeViewLabelAttr(pillRef, props.imperativeViewLabel);
-  const dataMode = props.uiMode === 'sketch' ? props.viewMode : props.uiMode;
+  const dataMode =
+    props.uiMode === 'sketch' || props.uiMode === 'draw' ? props.viewMode : props.uiMode;
   const filletLabel =
     props.filletMode === 'chamfer' ? 'Chamfer' : props.filletMode === 'fillet' ? 'Fillet' : null;
   const rawTool = resolveStatusPillToolLabel(props, filletLabel);
@@ -436,6 +437,7 @@ export function StatusPill(props: StatusPillProps): ReactElement {
       data-testid="status-pill"
       data-view={props.viewLabel}
       data-mode={dataMode}
+      data-ui-mode={props.uiMode}
     >
       {content}
       <EditContextToggle editContext={props.editContext} />

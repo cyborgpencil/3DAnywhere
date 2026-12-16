@@ -86,7 +86,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       await expect(page.getByTestId('move-panel')).toHaveCount(0);
       await expect(page.getByTestId('status-pill')).toContainText('Select something to move');
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await page.getByTestId('bottom-ctx-action-0').click();
       await page.getByTestId('view-cube-face-top').click();
       await settledCamera(() => harness.readHarnessState());
@@ -192,7 +192,7 @@ test.describe('move journey (one Move tool for solids, sketches and sketch entit
       // move it 5 mm in X in the plane.
       await driver.tap({ dx: -200, dy: 150 });
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await page.getByTestId('bottom-ctx-action-0').click();
       await page.getByTestId('view-cube-look-at').click();
       await settledCamera(() => harness.readHarnessState());

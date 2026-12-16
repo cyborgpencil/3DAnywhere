@@ -282,7 +282,11 @@ export function createSketchInsideDocument(runtime: AppRuntime, svgDocId: NodeId
  * Auto-sends the given (or currently active) non-empty sketch into the Outliner 2D folder
  * (or active unlocked DrawLayerNode / SvgDocumentNode) in 1 atomic undo step without breaking Part feature refs.
  */
-export function autoSendFinishedSketchTo2D(runtime: AppRuntime, sketchId?: NodeId | null): boolean {
+export function autoSendFinishedSketchTo2D(
+  runtime: AppRuntime,
+  sketchId?: NodeId | null,
+  options?: { readonly transient?: boolean | undefined },
+): boolean {
   if (!isFeatureEnabled('drawMode')) return false;
   const doc = runtime.store.getDocument();
   const targetId = sketchId ?? doc.activeSketchId;
@@ -294,11 +298,14 @@ export function autoSendFinishedSketchTo2D(runtime: AppRuntime, sketchId?: NodeI
   const targetLayerId = resolveActiveUnlockedLayerId(doc);
   const targetDocumentId = targetLayerId ? undefined : resolveActiveUnlockedDocumentId(doc);
   const folderId = find2DFolder(doc)?.id ?? runtime.nextId();
-  return runtime.store.dispatch(
-    autoSendSketchTo2DCommand(targetId, {
-      folderId,
-      ...(targetLayerId ? { targetLayerId } : {}),
-      ...(targetDocumentId ? { targetDocumentId } : {}),
-    }),
-  );
+  const cmd = autoSendSketchTo2DCommand(targetId, {
+    folderId,
+    ...(targetLayerId ? { targetLayerId } : {}),
+    ...(targetDocumentId ? { targetDocumentId } : {}),
+  });
+  if (options?.transient) {
+    runtime.store.applyTransient(cmd);
+    return true;
+  }
+  return runtime.store.dispatch(cmd);
 }

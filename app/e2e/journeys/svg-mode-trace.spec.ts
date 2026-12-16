@@ -94,31 +94,15 @@ test.describe('SVG mode (Alt+4) and worker-backed Image Trace', () => {
       await harness.reset({ deterministicIds: true, withActiveSketch: true });
       await harness.deactivateTool('discard');
 
-      // Mode dropdown lists SVG (Alt+4) and keyboard Alt+4 switches into SVG mode.
-      await page.getByTestId('mode-dropdown').click();
-      await expect(page.getByTestId('mode-svg')).toBeVisible();
+      // Draw Mode (Alt+1) hosts unified Convert flyout (Document, Layers, Trace image, Extrude Solid, To Mesh).
+      await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-ui-mode', 'draw');
+      await page.getByTestId('rail-draw-convert').click();
+      await expect(page.getByTestId('draw-convert-trace')).toBeVisible();
+      await expect(page.getByTestId('draw-convert-extrude')).toBeDisabled();
       await page.keyboard.press('Escape');
-      await page.keyboard.press('Alt+4');
-      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'svg');
-      await expect(page.getByTestId('rail-svg-layers')).toBeVisible();
 
-      const svgRailIds = await page
-        .locator('nav.rail--left [data-testid^="rail-"]')
-        .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
-      expect(svgRailIds).toEqual([
-        'rail-svg-layers',
-        'rail-svg-offset',
-        'rail-svg-hatch',
-        'rail-svg-stroke-outline',
-        'rail-svg-combine-regions',
-        'rail-svg-trace',
-        'rail-svg-extrude',
-        'rail-svg-machine',
-        'rail-features',
-      ]);
-      await expect(page.getByTestId('rail-svg-extrude')).toBeDisabled();
-
-      // Drop raster PNG into active sketch & open Image Trace panel.
+      // Drop raster PNG into active sketch & open Image Trace panel via Convert > Trace image.
       await dropPngOnCanvas(page, 'logo-box.png', createLogoBoxPng());
       await expect
         .poll(
@@ -128,7 +112,8 @@ test.describe('SVG mode (Alt+4) and worker-backed Image Trace', () => {
         )
         .toBe(1);
 
-      await page.getByTestId('rail-svg-trace').click();
+      await page.getByTestId('rail-draw-convert').click();
+      await page.getByTestId('draw-convert-trace').click();
       await expect(page.getByTestId('trace-panel')).toBeVisible();
       await expect(page.getByTestId('trace-apply')).toBeDisabled();
 
@@ -149,7 +134,9 @@ test.describe('SVG mode (Alt+4) and worker-backed Image Trace', () => {
 
       await page.getByTestId('trace-apply').click();
       await expect(page.getByTestId('trace-panel')).toBeHidden();
-      await expect(page.getByTestId('rail-svg-extrude')).toBeEnabled();
+      await page.getByTestId('rail-draw-convert').click();
+      await expect(page.getByTestId('draw-convert-extrude')).toBeEnabled();
+      await page.keyboard.press('Escape');
 
       const afterApply = await harness.readDocument();
       const skAfter = afterApply.nodes[afterApply.activeSketchId ?? ''];
@@ -180,13 +167,12 @@ test.describe('SVG mode (Alt+4) and worker-backed Image Trace', () => {
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await harness.deactivateTool('discard');
 
-    await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-svg').click();
-    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'svg');
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-ui-mode', 'draw');
 
-    const traceBtnBox = await page.getByTestId('rail-svg-trace').boundingBox();
+    await page.getByTestId('rail-draw-convert').click();
+    const traceBtnBox = await page.getByTestId('draw-convert-trace').boundingBox();
     expect(traceBtnBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await page.getByTestId('rail-svg-trace').click();
+    await page.getByTestId('draw-convert-trace').click();
     const panelBox = await page.getByTestId('trace-panel').boundingBox();
     expect(panelBox?.x ?? 0).toBeGreaterThanOrEqual(376);
   });

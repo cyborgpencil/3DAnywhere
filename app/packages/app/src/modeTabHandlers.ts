@@ -133,7 +133,7 @@ function enterSketchAnywhereTool(
 ): void {
   prepareSketchEntry(runtime, modelUi, ui, clearAll);
   void loadWorldView().catch(() => undefined);
-  autoSendFinishedSketchTo2D(runtime);
+  autoSendFinishedSketchTo2D(runtime, undefined, { transient: true });
   if (runtime.store.getDocument().activeSketchId !== null) {
     runtime.store.applyTransient(setActiveSketchCommand(null));
   }

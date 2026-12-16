@@ -204,7 +204,7 @@ test.describe('sketch to extruded solid', () => {
 
       await page.getByTestId('mode-dropdown').click();
 
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await page.getByTestId('bottom-ctx-action-0').click();
       await page.getByTestId('view-cube-face-top').click();
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Top/);

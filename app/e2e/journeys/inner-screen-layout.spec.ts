@@ -260,7 +260,7 @@ test.describe('inner-screen fold crease and 44px touch target audit', () => {
       await page.getByTestId('mode-dropdown').click();
       await expect(page.getByTestId('mode-menu')).toBeVisible();
       await auditInnerScreenState(page, testInfo, '03-mode-menu', 'mode-menu');
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
       await expect(page.getByTestId('mode-menu')).toHaveCount(0);
 
       // 4. Snap menu

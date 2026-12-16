@@ -56,7 +56,7 @@ function featureDistance(
     : 0;
 }
 
-function pickMode(rootEl: Element, mode: 'sketch' | 'part'): void {
+function pickMode(rootEl: Element, mode: 'sketch' | 'draw' | 'part'): void {
   act(() => {
     (findByTestId(rootEl, 'mode-dropdown') as HTMLButtonElement).click();
   });
@@ -477,11 +477,11 @@ describe('App shell, storage recovery, and update prompt', () => {
     expect(pill?.textContent).toBe('Untitled · Top locked · Ortho');
     expect(findByTestId(h8.rootEl, 'rail-select')?.getAttribute('aria-pressed')).toBe('true');
     expect(findByTestId(h8.rootEl, 'rail-part-extrude')?.hasAttribute('disabled')).toBe(true);
-    pickMode(h8.rootEl, 'sketch');
+    pickMode(h8.rootEl, 'draw');
     expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
     pickMode(h8.rootEl, 'part');
     expect(cubeCard?.getAttribute('data-view-locked')).toBe('top');
-    pickMode(h8.rootEl, 'sketch');
+    pickMode(h8.rootEl, 'draw');
     const rectBtn = findByTestId(h8.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement;
     expect(rectBtn.textContent).toContain('Rectangle');
     act(() => {
@@ -739,7 +739,7 @@ describe('App shell, storage recovery, and update prompt', () => {
     const partComp2 =
       h8.runtime.store.getDocument().nodes[h8.runtime.store.getDocument().activeComponentId];
     expect(featureDistance(partComp2, 1)).toBe(10);
-    pickMode(h8.rootEl, 'sketch');
+    pickMode(h8.rootEl, 'draw');
     await flushMicrotasks();
     act(() => {
       (findByTestId(h8.rootEl, 'rail-tool-sketch.rect') as HTMLButtonElement).click();

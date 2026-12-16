@@ -205,3 +205,56 @@ export function findBasePlaneId(
   }
   return undefined;
 }
+
+function collectNestedSketchIds(
+  doc: ProjectDocument,
+  rootContainerId: NodeId,
+  seen: Set<NodeId>,
+  out: NodeId[],
+): void {
+  const stack: NodeId[] = [rootContainerId];
+  const visitedContainers = new Set<NodeId>();
+  while (stack.length > 0) {
+    const cid = stack.pop();
+    if (!cid || visitedContainers.has(cid)) continue;
+    visitedContainers.add(cid);
+    const container = doc.nodes[cid];
+    if (!container || !isContainerNode(container)) continue;
+    for (const childId of container.childIds) {
+      const child = doc.nodes[childId];
+      if (!child) continue;
+      if (child.kind === 'sketch') {
+        if (!seen.has(child.id)) {
+          seen.add(child.id);
+          out.push(child.id);
+        }
+      } else if (isContainerNode(child)) {
+        stack.push(child.id);
+      }
+    }
+  }
+}
+
+/** Returns every SketchNode ID in the 2D folder containers or active component in chronological order. */
+export function collectComponentAnd2DSketchIds(doc: ProjectDocument): readonly NodeId[] {
+  const seen = new Set<NodeId>();
+  const out: NodeId[] = [];
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'folder' && node.role === '2d') {
+      collectNestedSketchIds(doc, node.id, seen, out);
+    }
+  }
+  const comp = doc.nodes[doc.activeComponentId];
+  if (comp?.kind === 'component') {
+    for (const id of comp.childIds) {
+      const node = doc.nodes[id];
+      if (node?.kind === 'sketch' && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      } else if (node?.kind === 'folder' && node.role !== 'images') {
+        collectNestedSketchIds(doc, node.id, seen, out);
+      }
+    }
+  }
+  return out;
+}

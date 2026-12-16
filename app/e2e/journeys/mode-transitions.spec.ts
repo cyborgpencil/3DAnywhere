@@ -1,10 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { ProjectDocument } from '@3da/core';
+import { collectComponentAnd2DSketchIds, find2DFolder, type ProjectDocument } from '@3da/core';
 import { gotoApp, createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
 
 const KERNEL_WAIT_MS = 480_000;
 
 function childIds(doc: ProjectDocument, kind: 'sketch' | 'body'): string[] {
+  if (kind === 'sketch') {
+    const allowed = new Set(collectComponentAnd2DSketchIds(doc));
+    return Object.keys(doc.nodes).filter((id) => allowed.has(id));
+  }
   const comp = doc.nodes[doc.activeComponentId];
   if (comp?.kind !== 'component') return [];
   return comp.childIds.filter((id) => doc.nodes[id]?.kind === kind);
@@ -74,7 +78,7 @@ test.describe('mode transitions: unified visibility (Fix C) and consumed sketch 
 
     // Mode switch round-trip preserves unconsumed Sketch 2 and visible Body 1 without auto-hiding.
     await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-sketch').click();
+    await page.getByTestId('mode-draw').click();
     if (!(await page.getByTestId('outliner-panel').isVisible())) {
       await page.getByTestId('rail-pull-right').click();
     }
@@ -83,16 +87,21 @@ test.describe('mode transitions: unified visibility (Fix C) and consumed sketch 
     await page.getByTestId('mode-part').click();
     await expect(canvas).toHaveAttribute('data-ghost-lines', '4');
 
-    // Fix C: Parent component eye overrides children (slashed eye + overridden badge) and Show all restores everything.
+    // Fix C: Parent folder/component eyes override children (slashed eye + overridden badge) and Show all restores everything.
     if (!(await page.getByTestId('outliner-panel').isVisible())) {
       await page.getByTestId('rail-pull-right').click();
     }
+    const folder2dId = find2DFolder(doc)?.id ?? compId;
     await vis(compId).click();
     await expect(vis(compId)).toHaveAttribute('aria-label', 'Show');
+    await expect(canvas).toHaveAttribute('data-solid-count', '0');
+    if (folder2dId !== compId) {
+      await vis(folder2dId).click();
+      await expect(vis(folder2dId)).toHaveAttribute('aria-label', 'Show');
+    }
     await expect(vis(sketch2)).toHaveAttribute('data-hidden-by-parent', 'true');
     await expect(page.getByTestId(`outliner-status-${sketch2}`)).toHaveText('overridden');
     await expect(canvas).toHaveAttribute('data-ghost-lines', '0');
-    await expect(canvas).toHaveAttribute('data-solid-count', '0');
 
     // Right-click menu offers Show / Hide and Show all.
     await page.getByTestId(`outliner-row-${compId}`).click({ button: 'right' });

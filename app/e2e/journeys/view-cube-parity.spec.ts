@@ -284,7 +284,7 @@ test.describe('view cube parity with the earlier app', () => {
       await expect(page.getByTestId('view-cube-face-top')).toHaveText('TOP');
       await expect(page.getByTestId('view-cube-face-back')).toHaveCount(0);
       await page.getByTestId('mode-dropdown').click();
-      await page.getByTestId('mode-sketch').click();
+      await page.getByTestId('mode-draw').click();
 
       const fanIds = [
         'view-cube-ortho',
@@ -379,7 +379,7 @@ test.describe('view cube parity with the earlier app', () => {
         expect(partKeyFit.target.y).toBeCloseTo(partFanFit.target.y, 3);
         expect(partKeyFit.target.z).toBeCloseTo(partFanFit.target.z, 3);
         await page.getByTestId('mode-dropdown').click();
-        await page.getByTestId('mode-sketch').click();
+        await page.getByTestId('mode-draw').click();
       }
     } finally {
       await driver.dispose();

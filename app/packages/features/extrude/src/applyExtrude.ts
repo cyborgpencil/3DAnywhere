@@ -1,6 +1,7 @@
 import {
   addFeatureCommand,
   addNodeCommand,
+  collectComponentAnd2DSketchIds,
   setNodeVisibilityCommand,
   type BodyNode,
   type CutFeature,
@@ -60,19 +61,16 @@ export function findSketchForExtrude(
   if (doc.activeSketchId !== null) {
     return doc.activeSketchId;
   }
-  const component = doc.nodes[doc.activeComponentId];
-  if (component?.kind !== 'component') {
-    return null;
-  }
-  for (let i = component.childIds.length - 1; i >= 0; i -= 1) {
-    const childId = component.childIds[i];
+  const sketchIds = collectComponentAnd2DSketchIds(doc);
+  for (let i = sketchIds.length - 1; i >= 0; i -= 1) {
+    const childId = sketchIds[i];
     const node = childId !== undefined ? doc.nodes[childId] : undefined;
     if (node?.kind === 'sketch' && node.visible) {
       return childId ?? null;
     }
   }
-  for (let i = component.childIds.length - 1; i >= 0; i -= 1) {
-    const childId = component.childIds[i];
+  for (let i = sketchIds.length - 1; i >= 0; i -= 1) {
+    const childId = sketchIds[i];
     if (childId !== undefined && doc.nodes[childId]?.kind === 'sketch') {
       return childId;
     }

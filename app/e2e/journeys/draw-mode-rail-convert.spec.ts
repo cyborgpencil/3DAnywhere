@@ -12,9 +12,9 @@ import {
 const KERNEL_WAIT_MS = 120_000;
 const SHOT_DIR = process.env.DRAW_RAIL_SHOT_DIR ?? '';
 
-function drawModeEntryPath(): string {
+function drawModeOptOutPath(): string {
   const base = resolveAppEntryPath();
-  return base.includes('?') ? `${base}&flag-drawMode=1` : `${base}?flag-drawMode=1`;
+  return base.includes('?') ? `${base}&flag-drawMode=0` : `${base}?flag-drawMode=0`;
 }
 
 async function saveShot(page: Page, name: string): Promise<void> {
@@ -42,7 +42,8 @@ function trackPageErrors(page: Page): () => void {
 
 async function verifyModeDropdownAndDocumentStep(page: Page, isInner: boolean): Promise<void> {
   await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
-  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'draw');
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-ui-mode', 'draw');
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
   await page.getByTestId('mode-dropdown').click();
   await expect(page.getByTestId('mode-draw')).toBeVisible();
   await expect(page.getByTestId('mode-sketch')).toHaveCount(0);
@@ -158,7 +159,8 @@ async function verifyExtrudeAndTraceHandoffs(page: Page, isInner: boolean): Prom
   } else {
     await page.keyboard.press('Alt+1');
   }
-  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'draw');
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-ui-mode', 'draw');
+  await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', /sketch|3d-view/);
 
   await page.getByTestId('rail-draw-convert').click();
   await page.getByTestId('draw-convert-trace').click();
@@ -168,12 +170,12 @@ async function verifyExtrudeAndTraceHandoffs(page: Page, isInner: boolean): Prom
 }
 
 test.describe('Draw Mode Phase 4 — Unified Rail & Sketch-to-Mesh', () => {
-  test('keeps default-OFF legacy Sketch + SVG modes and hides Convert flyout without drawMode flag', async ({
+  test('restores legacy Sketch + SVG modes and hides Convert flyout when ?flag-drawMode=0 opts out', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop gate check');
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Opt-out gate check');
     const assertNoErrors = trackPageErrors(page);
-    await gotoApp(page);
+    await gotoApp(page, drawModeOptOutPath());
     await expect(page.getByTestId('rail-draw-convert')).toHaveCount(0);
     await page.getByTestId('mode-dropdown').click();
     await expect(page.getByTestId('mode-sketch')).toBeVisible();
@@ -188,7 +190,7 @@ test.describe('Draw Mode Phase 4 — Unified Rail & Sketch-to-Mesh', () => {
     test.setTimeout(KERNEL_WAIT_MS);
     const isInner = testInfo.project.name === 'inner-screen-touch';
     const assertNoErrors = trackPageErrors(page);
-    await gotoApp(page, drawModeEntryPath());
+    await gotoApp(page);
     const harness = createHarnessClient(page);
     const driver = await createInputDriver(page, testInfo);
     try {

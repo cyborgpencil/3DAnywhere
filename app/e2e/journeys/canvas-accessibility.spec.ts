@@ -95,12 +95,12 @@ test.describe('P2-G canvas accessibility and Outliner keyboard path', () => {
     await page.getByTestId('view-cube-look-at').click();
     await expect(liveStatus).toContainText(/Looking at /);
 
-    // Switch back to Sketch mode and verify both canvas aria-label and live region update.
+    // Switch back to Draw mode and verify both canvas aria-label and live region update.
     await page.getByTestId('mode-dropdown').click();
-    await page.getByTestId('mode-sketch').click();
-    await expect(canvas).toHaveAttribute('data-a11y-mode', 'Sketch');
-    await expect(canvas).toHaveAttribute('aria-label', /3D viewport — Sketch mode/);
-    await expect(liveStatus).toContainText('Sketch mode');
+    await page.getByTestId('mode-draw').click();
+    await expect(canvas).toHaveAttribute('data-a11y-mode', 'Draw');
+    await expect(canvas).toHaveAttribute('aria-label', /3D viewport — Draw mode/);
+    await expect(liveStatus).toContainText('Draw mode');
 
     if (testInfo.project.name === 'desktop-mouse') {
       await page.getByTestId('app-canvas').click({ position: { x: 400, y: 200 } });
