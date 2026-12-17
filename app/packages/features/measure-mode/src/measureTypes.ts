@@ -1,7 +1,19 @@
-import type { PhotoCalibration, Point2 } from '../../photo-calibration/src/index';
+import type { LensProfile, PhotoCalibration, Point2 } from '../../photo-calibration/src/index';
 
-/** Measuring tools shown on the Measure rail (Phase 1). */
-export type MeasureToolId = 'p2p' | 'polyline' | 'circle' | 'hole2hole' | 'bolt' | 'angle';
+/** Measuring tools shown on the Measure rail. */
+export type MeasureToolId =
+  | 'p2p'
+  | 'polyline'
+  | 'circle'
+  | 'hole2hole'
+  | 'bolt'
+  | 'angle'
+  | 'area'
+  | 'box'
+  | 'arc'
+  | 'fillet'
+  | 'count'
+  | 'note';
 
 /** Display unit for lengths. `frac` is inches shown as the nearest reduced 1/64 fraction. */
 export type MeasureUnit = 'mm' | 'in' | 'frac';
@@ -28,6 +40,8 @@ export type MeasureEntry = {
   readonly id: number;
   readonly tool: MeasureToolId;
   readonly points: readonly Point2[];
+  /** Callout text of a `note` entry. */
+  readonly text?: string;
 };
 
 /** Everything the Measure Mode session remembers while the app stays open. */
@@ -48,6 +62,20 @@ export type MeasureState = {
   readonly unit: MeasureUnit;
   readonly snap: MeasureSnap;
   readonly edgeSnap: boolean;
+  /** Text typed for the next `note` callout. */
+  readonly noteText: string;
+  /** Raised-face parallax Z offset above the reference plane (mm, 0 disables). */
+  readonly parallaxZMm: number;
+  /** Approximate camera height above the reference plane for parallax compensation (mm). */
+  readonly cameraHeightMm: number;
+  /** Saved camera lens distortion profile, or `null` when none is loaded. */
+  readonly lensProfile: LensProfile | null;
+  /** Whether the loaded lens distortion profile is applied during measuring. */
+  readonly lensEnabled: boolean;
+  /** Currently loaded/saved project measurement set id, or `null` if unsaved. */
+  readonly activeSetId: string | null;
+  /** Name used when saving the current session as a project measurement set. */
+  readonly activeSetName: string;
   readonly status: string;
   readonly nextId: number;
 };

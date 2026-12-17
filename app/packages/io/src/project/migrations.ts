@@ -21,7 +21,8 @@ type Migration = (document: ProjectDocument) => ProjectDocument;
  * schema 13 adds optional `BodyNode.geometry` / `meshRef` / `sourceKind` for editable polygon meshes;
  * schema 14 adds `SketchNode.space`, `SketchPointEntity.zMm`, 3D constraints, and `'distance-z'` dimensions;
  * schema 15 adds additive `TopoSignature` metadata on `FacePlaneSource` and `EdgeRef` for parametric DAG topological naming;
- * schema 16 adds `FolderNode.role = '2d'`, `DrawLayerNode`, and `SvgDocumentNode` for unified Draw Mode.
+ * schema 16 adds `FolderNode.role = '2d'`, `DrawLayerNode`, and `SvgDocumentNode` for unified Draw Mode;
+ * schema 17 adds optional `ProjectDocument.parameters` and `ProjectDocument.measureSets` for Measure Mode Phase 2.
  */
 const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (document) => ({ ...document, schemaVersion: 2 }),
@@ -39,6 +40,7 @@ const MIGRATIONS: Readonly<Record<number, Migration>> = {
   13: (document) => ({ ...document, schemaVersion: 14 }),
   14: (document) => ({ ...document, schemaVersion: 15 }),
   15: (document) => ({ ...document, schemaVersion: 16 }),
+  16: (document) => ({ ...document, schemaVersion: 17 }),
 };
 
 /** True when a stored or opened document is older than this app's schema. */

@@ -4,6 +4,8 @@ import type { MeasureBuild } from './measureEngine';
 
 /** Overlay colour for measurement geometry. */
 const LINE = '#22d3c5';
+/** Overlay colour for secondary reference geometry (axis box / nearest fillet gauge). */
+const SECONDARY = '#94a3b8';
 /** Overlay colour for the picks being made right now. */
 const PENDING = '#ff9f1c';
 
@@ -41,12 +43,36 @@ function strokePath(
 }
 
 function drawLabel(ctx: CanvasRenderingContext2D, x: number, y: number, text: string): void {
+  if (!text) return;
   ctx.font = '600 13px system-ui, sans-serif';
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(0,0,0,0.75)';
   ctx.strokeText(text, x + 6, y - 6);
   ctx.fillStyle = '#ffffff';
   ctx.fillText(text, x + 6, y - 6);
+}
+
+function drawNumberedMarker(
+  ctx: CanvasRenderingContext2D,
+  view: StageView,
+  pt: Point2,
+  text: string,
+): void {
+  const s = photoToScreen(view, pt);
+  ctx.fillStyle = '#22d3c5';
+  ctx.strokeStyle = '#0c0d0f';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = '700 11px system-ui, sans-serif';
+  ctx.fillStyle = '#0c0d0f';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, s.x, s.y + 0.5);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
 }
 
 function drawPick(ctx: CanvasRenderingContext2D, view: StageView, p: Point2, color: string): void {
@@ -74,6 +100,16 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene):
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   for (const item of scene.items) {
+    if (item.build.secondaryPaths) {
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = SECONDARY;
+      ctx.lineWidth = 1.6;
+      for (const path of item.build.secondaryPaths) {
+        strokePath(ctx, scene.view, path.pts, path.closed);
+      }
+      ctx.restore();
+    }
     for (const path of item.build.paths) {
       ctx.strokeStyle = 'rgba(0,0,0,0.7)';
       ctx.lineWidth = 4;
@@ -81,6 +117,11 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, scene: OverlayScene):
       ctx.strokeStyle = LINE;
       ctx.lineWidth = 2;
       strokePath(ctx, scene.view, path.pts, path.closed);
+    }
+    if (item.build.markers) {
+      for (const m of item.build.markers) {
+        drawNumberedMarker(ctx, scene.view, m.pt, m.text);
+      }
     }
     const a = photoToScreen(scene.view, item.build.anchor);
     drawLabel(ctx, a.x, a.y, item.label);

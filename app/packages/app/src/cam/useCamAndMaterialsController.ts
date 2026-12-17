@@ -1,4 +1,4 @@
-import type { CameraState, ModeId, ProjectDocument } from '@3da/core';
+import { isFeatureEnabled, type CameraState, type ModeId, type ProjectDocument } from '@3da/core';
 import { useCamSession } from './useCamSession';
 import { useMaterialsSession } from '../materials/useMaterialsSession';
 import { useMeshModeSession } from '../meshMode/useMeshModeSession';
@@ -85,12 +85,7 @@ export function useCamAndMaterialsController(deps: {
       ws.modelUi.setAppMode('sketch');
     },
   });
-  const motionMode = useMotionModeSession({
-    runtime,
-    doc,
-    solids: ws.modelUi.solids,
-    showToast,
-  });
+  const motionMode = useMotionModeSession({ runtime, doc, solids: ws.modelUi.solids, showToast });
   const meshMode = useMeshModeSession({
     runtime,
     doc,
@@ -99,7 +94,15 @@ export function useCamAndMaterialsController(deps: {
     modelUi: ws.modelUi,
     showToast,
   });
-  const measureMode = useMeasureModeSession({ runtime, doc, showToast });
+  const measureMode = useMeasureModeSession({
+    runtime,
+    doc,
+    showToast,
+    onEnterDrawMode: () => {
+      if (isFeatureEnabled('drawMode')) ws.modelUi.setAppMode('sketch');
+      else void svgMode.enter();
+    },
+  });
   const modeHandlers = useControllerModeHandlers({
     runtime,
     ...ws,

@@ -10,15 +10,24 @@ export type MeasureModeSessionDeps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+  readonly onEnterDrawMode?: (() => void) | undefined;
 };
 
 /** App wrapper hosting the feature-owned Measure Mode (`Alt+9`) session; the chrome chunk loads lazily. */
 export function useMeasureModeSession(deps: MeasureModeSessionDeps) {
-  const { runtime, showToast } = deps;
+  const { runtime, showToast, onEnterDrawMode } = deps;
   const host = useAppFeatureHost({ runtime, showToast });
   const session = useFeatureMeasureModeSession({
     host,
-    renderChrome: (props) => createElement(LazyMeasureChrome, props),
+    renderChrome: (props) =>
+      createElement(LazyMeasureChrome, {
+        ...props,
+        runtime,
+        onEnterDrawMode: () => {
+          session.exit();
+          onEnterDrawMode?.();
+        },
+      }),
   });
 
   useRegisterFeatureSession(runtime.featureHostRegistry, {

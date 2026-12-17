@@ -8,6 +8,7 @@ export {
   undoMeasurePick,
   withCalibrateStep,
   withCalibration,
+  withLoadedMeasureSet,
   withPhoto,
   withTool,
   type MeasureCommand,
@@ -43,9 +44,13 @@ export {
 export {
   buildMeasurement,
   mmToImage,
+  type BuildMeasurementOptions,
   type MeasureBuild,
   type MeasureMetric,
 } from './measureEngine';
+export * from './measureShapes';
+export * from './hostPorts';
+export * from './tilt';
 export {
   angleDegrees,
   boltCircle,

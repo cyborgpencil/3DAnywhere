@@ -1,0 +1,829 @@
+{
+  "chunk": "measure-mode-p2",
+  "feature": "Measure Mode Phase 2 (area, box, arc, fillet, count, note, tilt, parallax, lens profile, Params/Draw/Scan bridges, exports, saved sets)",
+  "guesses": [
+    "Measure mode becomes enabled by default (measureMode: true, Alt+9) once Phase 2 ships.",
+    "Phase 2 adds Area, Box, Arc, Fillet, Count and Note tools to the Measure tool strip.",
+    "Parallax Z-offset and Camera height adjust plane measurements radially around the image center.",
+    "Per-camera lens distortion profiles are fitted from a 9x6 checkerboard photo and stored locally on the device.",
+    "Send to Params stores named parameters on the project document; Send to Draw places a 1:1 ImageNode underlay plus traceable lines on a SketchNode in the 2D folder.",
+    "Scan scale calibration picks two points on an orthographic 2D projection of the scan and scales the ScanNode uniformly in one undoable step.",
+    "Measurement sets save per photo via ImageNode + ProjectDocument.measureSets (Schema 17).",
+    "Sketch dimensions are illustrative and not to scale."
+  ],
+  "frames": [
+    {
+      "name": "measure-05-desktop-tools-and-bridges",
+      "layout": "desktop",
+      "title": "Measure Mode Phase 2 - Tools, Tilt, Parallax & CAD Bridges (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Left panel shows Phase 2 tools (Distance, Polyline, Circle, Hole to hole, Bolt circle, Angle, Area, Box, Arc, Fillet, Count, Note), live tilt indicator pill, Parallax Z-offset and Lens profile controls. Stage shows a bracket photo with Area polygon, Fillet R4.00 mm gauge arc, Count markers 1..3, and a Note callout. Right Results panel includes Send to Params, Send to Draw, Export menu (PNG/CSV/JSON/SVG/DXF), Save set, and saved Project Params.",
+      "chrome": {
+        "subtitle": "Measure | Phase 2",
+        "right_label": "B&W mockup: Measure Mode Phase 2",
+        "mode": "Measure",
+        "left_tools": [
+          "Draw",
+          "Part",
+          "Mesh",
+          "Doc/SVG",
+          "Scan",
+          "CAM",
+          "Motion",
+          "Materials",
+          "Measure"
+        ],
+        "active_left": "Measure"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 98,
+          "y": 54,
+          "w": 270,
+          "h": 658,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 78,
+          "txt": "Measure",
+          "size": 16,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 222,
+          "y": 60,
+          "w": 134,
+          "options": ["Level 1.2 deg"],
+          "active": "Level 1.2 deg",
+          "h": 24,
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 104,
+          "txt": "2  Calibrate & Corrections",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 126,
+          "txt": "Scale: 0.2500 mm/px +/-0.20 mm",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 148,
+          "txt": "Parallax Z (mm): [ 6.0 ]  Cam H: [ 300 ]",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 160,
+          "w": 124,
+          "h": 28,
+          "label": "Lens profile...",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 5
+        },
+        {
+          "type": "button",
+          "x": 242,
+          "y": 160,
+          "w": 114,
+          "h": 28,
+          "label": "Scan scale...",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 5
+        },
+        {
+          "type": "line",
+          "x1": 112,
+          "y1": 200,
+          "x2": 356,
+          "y2": 200,
+          "sw": 0.8
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 220,
+          "txt": "3  Measure Tools (12)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 112,
+          "y": 230,
+          "w": 244,
+          "options": ["Distance", "Polyline", "Circle"],
+          "active": "",
+          "h": 26,
+          "size": 10
+        },
+        {
+          "type": "pill_row",
+          "x": 112,
+          "y": 262,
+          "w": 244,
+          "options": ["Hole2Hole", "Bolt", "Angle"],
+          "active": "",
+          "h": 26,
+          "size": 10
+        },
+        {
+          "type": "pill_row",
+          "x": 112,
+          "y": 294,
+          "w": 244,
+          "options": ["Area", "Box", "Arc"],
+          "active": "Area",
+          "h": 26,
+          "size": 10
+        },
+        {
+          "type": "pill_row",
+          "x": 112,
+          "y": 326,
+          "w": 244,
+          "options": ["Fillet", "Count", "Note"],
+          "active": "",
+          "h": 26,
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 374,
+          "txt": "Note text: [ Mount tab ]",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 388,
+          "w": 116,
+          "h": 30,
+          "label": "Finish",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 236,
+          "y": 388,
+          "w": 120,
+          "h": 30,
+          "label": "Undo pick",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 384,
+          "y": 90,
+          "w": 556,
+          "h": 540,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 8
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [450, 220],
+            [820, 220],
+            [820, 460],
+            [660, 460],
+            [660, 340],
+            [450, 340]
+          ],
+          "sw": 2.2,
+          "closed": true,
+          "fill": "none"
+        },
+        {
+          "type": "text",
+          "x": 520,
+          "y": 270,
+          "txt": "Area: 2840.0 mm^2  Perim: 244.0 mm",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "circle",
+          "cx": 820,
+          "cy": 220,
+          "r": 24,
+          "sw": 1.5,
+          "dash": "4,3",
+          "fill": "none"
+        },
+        {
+          "type": "text",
+          "x": 790,
+          "y": 186,
+          "txt": "Fillet R4.00 (4mm)",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "node_marker",
+          "cx": 490,
+          "cy": 260,
+          "label": "1"
+        },
+        {
+          "type": "node_marker",
+          "cx": 550,
+          "cy": 260,
+          "label": "2"
+        },
+        {
+          "type": "line",
+          "x1": 660,
+          "y1": 400,
+          "x2": 720,
+          "y2": 500,
+          "sw": 1.6
+        },
+        {
+          "type": "rect",
+          "x": 720,
+          "y": 488,
+          "w": 96,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 730,
+          "y": 504,
+          "txt": "Mount tab",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 956,
+          "y": 54,
+          "w": 270,
+          "h": 658,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 970,
+          "y": 78,
+          "txt": "Results & Bridges",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 968,
+          "y": 94,
+          "w": 246,
+          "h": 88,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 978,
+          "y": 114,
+          "txt": "Distance   42.30 mm",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 978,
+          "y": 134,
+          "txt": "Param: [ bracket_width ]",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "button",
+          "x": 978,
+          "y": 144,
+          "w": 118,
+          "h": 28,
+          "label": "Send to Params",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 5
+        },
+        {
+          "type": "button",
+          "x": 968,
+          "y": 196,
+          "w": 118,
+          "h": 30,
+          "label": "Send to Draw",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 1094,
+          "y": 196,
+          "w": 118,
+          "h": 30,
+          "label": "Export v",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 1100,
+          "y": 246,
+          "txt": "PNG / CSV / JSON / SVG / DXF",
+          "size": 9.5,
+          "bold": false
+        },
+        {
+          "type": "line",
+          "x1": 968,
+          "y1": 262,
+          "x2": 1214,
+          "y2": 262,
+          "sw": 0.8
+        },
+        {
+          "type": "text",
+          "x": 970,
+          "y": 282,
+          "txt": "Saved sets (Schema 17)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 968,
+          "y": 292,
+          "w": 112,
+          "h": 28,
+          "label": "Save set",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 970,
+          "y": 342,
+          "txt": "bracket-photo (3 items) [Load]",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "line",
+          "x1": 968,
+          "y1": 358,
+          "x2": 1214,
+          "y2": 358,
+          "sw": 0.8
+        },
+        {
+          "type": "text",
+          "x": 970,
+          "y": 378,
+          "txt": "Project Params",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 970,
+          "y": 398,
+          "txt": "bracket_width = 42.30 mm",
+          "size": 11,
+          "bold": false
+        }
+      ]
+    },
+    {
+      "name": "measure-06-desktop-scan-scale",
+      "layout": "desktop",
+      "title": "Measure Mode Phase 2 - Scan Scale & Lens Calibration (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Left panel shows Scan scale calibration (scan selector, XY/XZ/YZ view toggle, 2 picked points on orthographic projection, raw distance, true mm input, Use last measurement, Scale scan to 1:1 mm) and Lens profile checkerboard calibration (9x6 inner corners, k1/k2, RMS error).",
+      "chrome": {
+        "subtitle": "Measure | Scan Scale & Lens",
+        "right_label": "B&W mockup: Scan Scale & Lens",
+        "mode": "Measure",
+        "left_tools": [
+          "Draw",
+          "Part",
+          "Mesh",
+          "Doc/SVG",
+          "Scan",
+          "CAM",
+          "Motion",
+          "Materials",
+          "Measure"
+        ],
+        "active_left": "Measure"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 98,
+          "y": 54,
+          "w": 300,
+          "h": 658,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 80,
+          "txt": "Scan Scale Calibration",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 104,
+          "txt": "Scan: [ part-scan.ply v ]",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "pill_row",
+          "x": 112,
+          "y": 116,
+          "w": 270,
+          "options": ["XY", "XZ", "YZ"],
+          "active": "XY",
+          "h": 28,
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 112,
+          "y": 154,
+          "w": 270,
+          "h": 180,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [155, 240],
+            [335, 240]
+          ],
+          "sw": 2.0,
+          "closed": false,
+          "fill": "none"
+        },
+        {
+          "type": "node_marker",
+          "cx": 155,
+          "cy": 240,
+          "label": "A"
+        },
+        {
+          "type": "node_marker",
+          "cx": 335,
+          "cy": 240,
+          "label": "B"
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 356,
+          "txt": "Raw span: 21.15 units",
+          "size": 11.5,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 378,
+          "txt": "True distance (mm): [ 42.30 ]",
+          "size": 11.5,
+          "bold": false
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 392,
+          "w": 146,
+          "h": 30,
+          "label": "Use last measure",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 264,
+          "y": 392,
+          "w": 118,
+          "h": 30,
+          "label": "Scale scan 1:1",
+          "active": true,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "line",
+          "x1": 112,
+          "y1": 438,
+          "x2": 382,
+          "y2": 438,
+          "sw": 0.8
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 462,
+          "txt": "Camera Lens Profile (9x6)",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 476,
+          "w": 170,
+          "h": 30,
+          "label": "Fit from checkerboard",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 526,
+          "txt": "k1=-0.142  k2=0.021  RMS=0.28 px",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "checkbox",
+          "x": 112,
+          "y": 544,
+          "label": "Apply lens undistortion",
+          "checked": true
+        },
+        {
+          "type": "rect",
+          "x": 420,
+          "y": 120,
+          "w": 620,
+          "h": 460,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 444,
+          "y": 154,
+          "txt": "Checkerboard calibration & Scan 1:1 scaling",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 480,
+          "y": 180,
+          "w": 500,
+          "h": 340,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 620,
+          "y": 350,
+          "txt": "9x6 inner corners detected (0.28 px RMS)",
+          "size": 13,
+          "bold": false
+        }
+      ]
+    },
+    {
+      "name": "measure-07-inner-tools-and-bridges",
+      "layout": "inner",
+      "title": "Measure Mode Phase 2 - Inner Screen (752x835, Crease x=376)",
+      "caption": "752x835 inner screen, fold crease x=376. Photo stage left of crease shows tilt badge and Phase 2 overlays (Area, Box, Arc, Fillet, Count, Note). Controls and Results (Send to Params, Send to Draw, Export, Save set) dock right of x=384 with >= 44 px touch targets.",
+      "chrome": {
+        "mode": "Measure",
+        "status_pill": "Measure | Phase 2",
+        "left_tools": [
+          "Draw",
+          "Part",
+          "Mesh",
+          "Doc/SVG",
+          "Scan",
+          "CAM",
+          "Motion",
+          "Materials",
+          "Measure"
+        ],
+        "active_left": "Measure"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 66,
+          "w": 276,
+          "h": 658,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 8
+        },
+        {
+          "type": "pill_row",
+          "x": 102,
+          "y": 78,
+          "w": 150,
+          "options": ["Tilt 9.5 deg!"],
+          "active": "Tilt 9.5 deg!",
+          "h": 30,
+          "size": 10.5
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [118, 220],
+            [340, 220],
+            [340, 420],
+            [118, 420]
+          ],
+          "sw": 2.0,
+          "closed": true,
+          "fill": "none"
+        },
+        {
+          "type": "text",
+          "x": 134,
+          "y": 270,
+          "txt": "Area: 4600 mm^2",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 384,
+          "y": 66,
+          "w": 276,
+          "h": 700,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 396,
+          "y": 92,
+          "txt": "Tools & Bridges (44px)",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 396,
+          "y": 106,
+          "w": 252,
+          "options": ["Area", "Box", "Arc"],
+          "active": "Area",
+          "h": 44,
+          "size": 11
+        },
+        {
+          "type": "pill_row",
+          "x": 396,
+          "y": 158,
+          "w": 252,
+          "options": ["Fillet", "Count", "Note"],
+          "active": "",
+          "h": 44,
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 396,
+          "y": 218,
+          "w": 122,
+          "h": 44,
+          "label": "Send Params",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 526,
+          "y": 218,
+          "w": 122,
+          "h": 44,
+          "label": "Send Draw",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 396,
+          "y": 272,
+          "w": 122,
+          "h": 44,
+          "label": "Export v",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 526,
+          "y": 272,
+          "w": 122,
+          "h": 44,
+          "label": "Save set",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 396,
+          "y": 344,
+          "txt": "Parallax Z: [ 6.0 ] mm",
+          "size": 11.5,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 396,
+          "y": 368,
+          "txt": "Lens: ON  Scan: 1:1 mm",
+          "size": 11.5,
+          "bold": false
+        }
+      ]
+    }
+  ]
+}

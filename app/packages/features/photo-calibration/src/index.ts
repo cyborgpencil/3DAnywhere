@@ -35,3 +35,14 @@ export { downscaleGray, rgbaToGray } from './grayscale';
 export { handleMarkerRequest } from './markerProtocol';
 export type { MarkerRequest, MarkerResponse } from './markerProtocol';
 export { detectMarkersAsync, disposeMarkerWorker } from './markerJob';
+export { detectCheckerboard } from './checkerboard';
+export {
+  applyParallaxScale,
+  deleteLensProfile,
+  distortPoint,
+  fitLensProfile,
+  loadLensProfiles,
+  saveLensProfile,
+  undistortPoint,
+} from './lens';
+export type { CheckerboardView, LensProfile } from './lens';

@@ -165,3 +165,101 @@ describe('buildMeasurement with a perspective calibration', () => {
     expect(b?.anchor.x).toBeCloseTo(center.x, 4);
   });
 });
+
+describe('Phase 2 shapes, parallax and lens corrections', () => {
+  it('computes area, box, arc, fillet, count and note measurements', () => {
+    const area = buildMeasurement(
+      'area',
+      [
+        { x: 0, y: 0 },
+        { x: 400, y: 0 },
+        { x: 400, y: 200 },
+        { x: 0, y: 200 },
+      ],
+      scaleCal,
+    );
+    expect(metric('Area', area)).toBeCloseTo(5000, 6);
+    expect(metric('Perimeter', area)).toBeCloseTo(300, 6);
+
+    const box = buildMeasurement(
+      'box',
+      [
+        { x: 0, y: 0 },
+        { x: 400, y: 0 },
+        { x: 400, y: 200 },
+      ],
+      scaleCal,
+    );
+    expect(metric('Min box L', box)).toBeCloseTo(100, 6);
+    expect(metric('Min box W', box)).toBeCloseTo(50, 6);
+
+    const arc = buildMeasurement(
+      'arc',
+      [
+        { x: 240, y: 200 },
+        { x: 200, y: 160 },
+        { x: 160, y: 200 },
+      ],
+      scaleCal,
+    );
+    expect(metric('Radius', arc)).toBeCloseTo(10, 6);
+    expect(metric('Sweep', arc)).toBeCloseTo(180, 4);
+
+    const fillet = buildMeasurement(
+      'fillet',
+      [
+        { x: 216.2, y: 200 },
+        { x: 200, y: 183.8 },
+        { x: 183.8, y: 200 },
+      ],
+      scaleCal,
+    );
+    expect(metric('Nearest gauge', fillet)).toBe(4);
+
+    const count = buildMeasurement(
+      'count',
+      [
+        { x: 10, y: 10 },
+        { x: 20, y: 20 },
+        { x: 30, y: 30 },
+      ],
+      scaleCal,
+    );
+    expect(metric('Count', count)).toBe(3);
+    expect(count?.markers).toHaveLength(3);
+
+    const note = buildMeasurement(
+      'note',
+      [
+        { x: 10, y: 10 },
+        { x: 50, y: 50 },
+      ],
+      scaleCal,
+      { noteText: 'Mount tab' },
+    );
+    expect(note?.title).toBe('Note');
+    expect(note?.paths).toHaveLength(1);
+  });
+
+  it('applies parallax Z-offset compensation relative to photo center', () => {
+    const raw = buildMeasurement(
+      'p2p',
+      [
+        { x: 100, y: 300 },
+        { x: 500, y: 300 },
+      ],
+      scaleCal,
+    );
+    const shifted = buildMeasurement(
+      'p2p',
+      [
+        { x: 100, y: 300 },
+        { x: 500, y: 300 },
+      ],
+      scaleCal,
+      { parallaxZMm: 30, cameraHeightMm: 300, photoWidth: 800, photoHeight: 600 },
+    );
+    expect(metric('Distance', raw)).toBeCloseTo(100, 6);
+    expect(metric('Distance', shifted)).toBeCloseTo(90, 6);
+  });
+});

@@ -1,6 +1,6 @@
 # Measure Mode (Camera Measuring Tools)
 
-Status: **Phase 1 built** behind default-OFF feature flag `measureMode: false` (`?flag-measureMode=1` preview): `packages/features/measure-mode/` (mode, tools, camera and photo capture, loupe and edge snap, unit toggle) and `packages/features/photo-calibration/` (homography, calibration, `DICT_3DA_4X4` markers, detector in a lazy worker, printable sheet, rectification). The shortcut is `Alt+9` because `Alt+8` is Materials. Phases 2 and 3 are listed below and are not built yet. Mirror of the Notion Reference topic; public-safe.
+Status: **Phase 1 & Phase 2 built (`measureMode: true` by default, `?flag-measureMode=0` opt-out):** `packages/features/measure-mode/` (12 tools incl. area/box/arc/fillet/count/note, live DeviceOrientation tilt warning, parallax Z-offset, 9×6 checkerboard lens profile, PNG/CSV/JSON/SVG/DXF exports, `Send to Params`, `Send to Draw` 1:1 underlay, `Scan scale` 1:1 calibration, Schema 17 saved measurement sets) and `packages/features/photo-calibration/` (homography, calibration, `DICT_3DA_4X4` markers, detector worker, printable sheet, rectification, checkerboard + radial lens fitting, parallax scaling). Shortcut is `Alt+9` because `Alt+8` is Materials. Phase 3 (WebXR live AR + Web Bluetooth laser meter) is listed below and not built yet. Mirror of the Notion Reference topic; public-safe.
 
 Filed 2026-12-16 MT. Research, master function list, CAD and 3D-scanning picks, and the phased build plan for a new **Measure Mode** in 3D Anywhere. Public-safe: no personal or local info.
 
@@ -136,7 +136,7 @@ Sources: Apple iPhone User Guide, Measure chapter; Google Play listings for AR R
 ## 5. How it fits the 3D Anywhere architecture
 
 - **New mode:** add Measure to `MODE_REGISTRY` as a lazy-loaded mode with its own `ModeManifest` (shortcut `Alt+9`: `Alt+8` is already Materials; see Status), in a new feature folder such as `packages/features/measure-mode/`.
-- **Flag:** ship behind a new `measureMode` flag (default OFF until phase 2 is live); the flag count stays under the 15-flag cap.
+- **Flag:** gated behind the `measureMode` flag (`defaultEnabled: true` as of Phase 2, `?flag-measureMode=0` opt-out; 18-flag total cap, 6 default-ON cap).
 - **Existing Measure tool stays:** the right-rail `Measure` (key M, sketch-plane distance) is unchanged; Measure Mode is for real-world photos and camera.
 - **Shared photo calibration core:** put rectification, lens profile, fiducial detection and scale math in one reusable package (for example `packages/features/photo-calibration/`) so the Shaper Trace plan can reuse it later.
 - **Fiducial detection:** run in a lazy worker; prefer a small MIT or BSD detector (for example js-aruco2 or an AprilTag WASM build) over full OpenCV.js to protect the bundle caps (initial-load JS at most 768,000 B gzipped, total precached JS at most 3,000,000 B gzipped). Homography by DLT in plain TypeScript.
@@ -152,7 +152,7 @@ Camera or photo, then Calibrate and rectify (fiducial, known object or 2 points)
 
 **Phase 1: Measure Mode core** (new UI, black-and-white mockups first)
 
-- Reference mirror to docs/reference/measure-mode/[README.md](http://README.md).
+- Reference mirror to [design/measure-mode/README.md](../../../design/measure-mode/README.md).
 - Measure Mode in the Mode switcher behind the measureMode flag.
 - Camera capture and photo import, freeze frame.
 - Calibration: two-point known length, known-object presets, printable fiducial sheet and 4-corner rectification, scale confidence readout.
@@ -166,7 +166,7 @@ Camera or photo, then Calibrate and rectify (fiducial, known object or 2 points)
 - Live level and tilt warning; parallax / Z-offset; lens distortion profile.
 - Send to Params, Send to Draw 1:1 underlay, Scan scale calibration.
 - Exports: annotated PNG, CSV and JSON table, SVG and DXF.
-- Saved measurement sets in the project (schema bump); measureMode flag turns ON when live.
+- Saved measurement sets in the project (Schema 17); `measureMode` flag is ON by default.
 
 **Phase 3: Live AR extras** (waits for every Phase 2 line)
 

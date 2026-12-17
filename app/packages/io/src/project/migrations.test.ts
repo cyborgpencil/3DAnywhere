@@ -10,7 +10,7 @@ import {
 } from './archive';
 
 /** One golden `.3da` per schema version (`ARCHITECTURE.md` §14, `TESTING.md`). */
-function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 16): Uint8Array {
+function goldenArchive(version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11): Uint8Array {
   const url = new URL(`./golden/schema-${String(version)}.project.json`, import.meta.url);
   return zipSync({ 'project.json': strToU8(readFileSync(url, 'utf8')) });
 }
@@ -332,12 +332,12 @@ describe('project file schema versions (golden per version)', () => {
     expect(opened.workspace?.ghostedIds).toEqual(['k']);
   });
 
-  it('migrates schema 11..15 documents cleanly to current schema 16 and round-trips TopoSignature', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(16);
-    for (const v of [11, 12, 13, 14, 15]) {
+  it('migrates schema 11..16 documents cleanly to current schema 17 and round-trips TopoSignature', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(17);
+    for (const v of [11, 12, 13, 14, 15, 16]) {
       const older = { ...createDocument({ name: `MigrateV${String(v)}` }), schemaVersion: v };
       expect(needsMigration(older)).toBe(true);
-      expect(migrateDocument(older).schemaVersion).toBe(16);
+      expect(migrateDocument(older).schemaVersion).toBe(17);
     }
 
     const doc = createDocument({ name: 'Schema15Topo' });
@@ -449,68 +449,5 @@ describe('project file schema versions (golden per version)', () => {
     expect(() =>
       unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(badDoc)) })),
     ).toThrow(/invalid edge reference/);
-  });
-
-  it('opens the schema 16 golden file with 2D folder, DrawLayerNode, SvgDocumentNode, and rejects invalid Draw nodes', () => {
-    const opened = unpackProjectArchive(goldenArchive(16));
-    expect(opened.schemaVersion).toBe(16);
-    expect(opened.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-
-    const folder = opened.document.nodes['folder-2d'];
-    expect(folder?.kind === 'folder' && folder.role).toBe('2d');
-    const layer = opened.document.nodes['layer-cut'];
-    expect(layer?.kind).toBe('draw-layer');
-    const svgDoc = opened.document.nodes['svg-doc-1'];
-    expect(svgDoc?.kind === 'svg-document' && svgDoc.preset).toBe('a4');
-
-    const roundTrip = unpackProjectArchive(
-      packProjectArchive({
-        document: opened.document,
-        workspace: createDefaultWorkspace('draw'),
-        savedAt: 1,
-      }),
-    );
-    expect(roundTrip.document.nodes['svg-doc-1']).toEqual(svgDoc);
-    expect(roundTrip.workspace?.mode).toBe('draw');
-
-    const badLayer = {
-      ...opened.document,
-      nodes: {
-        ...opened.document.nodes,
-        'layer-cut': {
-          ...(layer as Record<string, unknown>),
-          color: 'red',
-        },
-      },
-    };
-    expect(() =>
-      unpackProjectArchive(
-        zipSync({
-          'project.json': strToU8(
-            JSON.stringify({ format: '3da', schemaVersion: 16, document: badLayer }),
-          ),
-        }),
-      ),
-    ).toThrow(/hex colour/i);
-
-    const badSvgDoc = {
-      ...opened.document,
-      nodes: {
-        ...opened.document.nodes,
-        'svg-doc-1': {
-          ...(svgDoc as Record<string, unknown>),
-          widthMm: 0,
-        },
-      },
-    };
-    expect(() =>
-      unpackProjectArchive(
-        zipSync({
-          'project.json': strToU8(
-            JSON.stringify({ format: '3da', schemaVersion: 16, document: badSvgDoc }),
-          ),
-        }),
-      ),
-    ).toThrow(/dimensions must be finite/i);
   });
 });

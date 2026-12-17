@@ -1,0 +1,132 @@
+{
+  "format": "3da",
+  "schemaVersion": 17,
+  "appVersion": "0.17.0",
+  "savedAt": 1765922400000,
+  "document": {
+    "schemaVersion": 17,
+    "id": "golden-doc-17",
+    "name": "Golden Schema 17",
+    "units": { "displayUnit": "mm", "precision": 0.01 },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp", "folder-images"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["pl-xy"],
+        "features": [],
+        "rollback": { "mode": "end" }
+      },
+      "pl-xy": {
+        "id": "pl-xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": true,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      },
+      "folder-images": {
+        "id": "folder-images",
+        "name": "Images",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "folder",
+        "role": "images",
+        "childIds": ["img-meas-1"]
+      },
+      "img-meas-1": {
+        "id": "img-meas-1",
+        "name": "bracket.png",
+        "parentId": "folder-images",
+        "visible": true,
+        "locked": false,
+        "kind": "image",
+        "fileName": "bracket.png",
+        "mime": "image/png",
+        "byteLength": 1024,
+        "pixelWidth": 800,
+        "pixelHeight": 600,
+        "mmPerPixel": 0.25,
+        "placement": {
+          "planeSource": { "kind": "base", "plane": "XY" },
+          "originMm": { "x": 0, "y": 0, "z": 0 },
+          "rotationDeg": 0,
+          "offsetMm": 0,
+          "normal": { "x": 0, "y": 0, "z": 1 },
+          "xAxis": { "x": 1, "y": 0, "z": 0 }
+        },
+        "opacity": 0.65
+      }
+    },
+    "parameters": [{ "name": "bracket_width", "valueMm": 42.3 }],
+    "measureSets": [
+      {
+        "id": "mset-1",
+        "name": "Bracket Top",
+        "photoLabel": "bracket.png",
+        "imageId": "img-meas-1",
+        "photoWidth": 800,
+        "photoHeight": 600,
+        "calibration": {
+          "kind": "scale",
+          "mmPerPx": 0.25,
+          "imageToPlane": null,
+          "confidenceMm": 0.2,
+          "label": "Two points (100.0 mm)"
+        },
+        "entries": [
+          {
+            "id": 1,
+            "tool": "p2p",
+            "points": [
+              { "x": 100, "y": 120 },
+              { "x": 269.2, "y": 120 }
+            ]
+          },
+          {
+            "id": 2,
+            "tool": "area",
+            "points": [
+              { "x": 100, "y": 120 },
+              { "x": 300, "y": 120 },
+              { "x": 300, "y": 240 },
+              { "x": 100, "y": 240 }
+            ]
+          },
+          {
+            "id": 3,
+            "tool": "note",
+            "points": [
+              { "x": 200, "y": 180 },
+              { "x": 260, "y": 220 }
+            ],
+            "text": "Mount tab"
+          }
+        ],
+        "unit": "mm",
+        "snap": "0.1mm"
+      }
+    ]
+  },
+  "workspace": null
+}

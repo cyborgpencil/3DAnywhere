@@ -1,47 +1,177 @@
-import { useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
+import {
+  applyHomography,
+  imageToMm,
+  loadLensProfiles,
+  rectifyRgba,
+  type Point2,
+} from '../../../photo-calibration/src/index';
 import { photoFromFile } from '../camera';
+import type { MeasureHostPorts } from '../hostPorts';
 import { buildMeasurement } from '../measureEngine';
 import type { OverlayItem } from '../measureOverlay';
 import { finishMeasureTool, withPhoto, type MeasureStore } from '../measureStore';
 import { MeasureResultsPanel } from './MeasureResultsPanel';
 import { MeasureSetupPanel } from './MeasureSetupPanel';
 import { MeasureStage } from './MeasureStage';
-import { formatMetric, resultLines, type ResultRow } from './resultFormat';
+import { overlayLabelForRow, resultLines, type ResultRow } from './resultFormat';
 import { useCameraStream, useMeasureCommands, useMeasureKeys } from './useMeasureChrome';
 import './measurePanels.css';
 
 export type MeasureChromeProps = {
   readonly store: MeasureStore;
+  readonly ports?: MeasureHostPorts | undefined;
   readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
 function useRowsAndItems(state: ReturnType<MeasureStore['getState']>) {
+  const activeLens = state.lensEnabled ? state.lensProfile : null;
   const rows = useMemo<readonly ResultRow[]>(
     () =>
       state.entries.map((entry) => ({
         entry,
         build: state.calibration
-          ? buildMeasurement(entry.tool, entry.points, state.calibration)
+          ? buildMeasurement(entry.tool, entry.points, state.calibration, {
+              parallaxZMm: state.parallaxZMm,
+              cameraHeightMm: state.cameraHeightMm,
+              photoWidth: state.photo?.width,
+              photoHeight: state.photo?.height,
+              lensProfile: activeLens,
+              noteText: entry.text,
+            })
           : null,
       })),
-    [state.entries, state.calibration],
+    [
+      state.entries,
+      state.calibration,
+      state.parallaxZMm,
+      state.cameraHeightMm,
+      state.photo?.width,
+      state.photo?.height,
+      activeLens,
+    ],
   );
   const items = useMemo<readonly OverlayItem[]>(
     () =>
-      rows.flatMap((row) => {
-        const head = row.build?.metrics[0];
-        return row.build && head
-          ? [{ build: row.build, label: formatMetric(head, state.unit, state.snap) }]
-          : [];
-      }),
+      rows.flatMap((row) =>
+        row.build
+          ? [{ build: row.build, label: overlayLabelForRow(row, state.unit, state.snap) }]
+          : [],
+      ),
     [rows, state.unit, state.snap],
   );
   return { rows, items };
 }
 
+function buildDrawPayload(state: ReturnType<MeasureStore['getState']>, rows: readonly ResultRow[]) {
+  const photo = state.photo;
+  const cal = state.calibration;
+  if (!photo || !cal) return null;
+  const homography = cal.imageToPlane;
+  if (!homography) {
+    const paths = rows.flatMap((row) =>
+      (row.build?.paths ?? []).map((p) => ({ pts: p.pts, closed: p.closed })),
+    );
+    return { photo, pxPerMm: 1 / cal.mmPerPx, paths };
+  }
+  const cornersMm = [
+    { x: 0, y: 0 },
+    { x: photo.width, y: 0 },
+    { x: photo.width, y: photo.height },
+    { x: 0, y: photo.height },
+  ].map((p) => applyHomography(homography, p));
+  const xs = cornersMm.map((p) => p.x).filter(Number.isFinite);
+  const ys = cornersMm.map((p) => p.y).filter(Number.isFinite);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  const widthMm = Math.max(10, Math.min(1000, Math.max(...xs) - minX));
+  const heightMm = Math.max(10, Math.min(1000, Math.max(...ys) - minY));
+  const pxPerMm = Math.min(8, 1600 / Math.max(widthMm, heightMm));
+  const originMm = { x: minX, y: minY };
+  const rect = rectifyRgba(photo, homography, { pxPerMm, widthMm, heightMm, originMm });
+  const toOutPx = (px: Point2): Point2 => {
+    const mm = imageToMm(cal, px);
+    return { x: (mm.x - originMm.x) * pxPerMm, y: (mm.y - originMm.y) * pxPerMm };
+  };
+  const paths = rows.flatMap((row) =>
+    (row.build?.paths ?? []).map((p) => ({ pts: p.pts.map(toOutPx), closed: p.closed })),
+  );
+  return {
+    photo: {
+      width: rect.width,
+      height: rect.height,
+      data: rect.data,
+      label: `${photo.label} (rectified)`,
+    },
+    pxPerMm,
+    paths,
+  };
+}
+
+function findLastLengthMm(rows: readonly ResultRow[]): number | null {
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const m = rows[i]?.build?.metrics.find((metric) => metric.kind === 'length');
+    if (m && Number.isFinite(m.value) && m.value > 0) return m.value;
+  }
+  return null;
+}
+
+function sendMeasuredUnderlay(
+  state: ReturnType<MeasureStore['getState']>,
+  rows: readonly ResultRow[],
+  ports: MeasureHostPorts | undefined,
+  onToast: MeasureChromeProps['onToast'],
+): void {
+  if (!ports) return;
+  const payload = buildDrawPayload(state, rows);
+  if (!payload) {
+    onToast('Open a photo and set its scale first.', 'warn');
+    return;
+  }
+  void ports.draw.send(payload).then(
+    (res) => {
+      onToast(res.message, res.ok ? 'success' : 'warn');
+    },
+    () => {
+      onToast('Could not send underlay to Draw Mode.', 'warn');
+    },
+  );
+}
+
+function copyResultText(
+  rows: readonly ResultRow[],
+  state: ReturnType<MeasureStore['getState']>,
+  onToast: MeasureChromeProps['onToast'],
+): void {
+  navigator.clipboard.writeText(resultLines(rows, state.unit, state.snap).join('\n')).then(
+    () => {
+      onToast('Copied measurements');
+    },
+    () => {
+      onToast('Copy is not available here.', 'warn');
+    },
+  );
+}
+
+function openPhotoFile(
+  file: File | undefined,
+  store: MeasureStore,
+  onToast: MeasureChromeProps['onToast'],
+): void {
+  if (!file) return;
+  void photoFromFile(file).then(
+    (photo) => {
+      store.update((s) => withPhoto(s, photo));
+    },
+    () => {
+      onToast('That file could not be read as a photo.', 'warn');
+    },
+  );
+}
+
 /** Measure Mode workspace (lazy chunk): photo stage, setup panel and results panel. */
 export function MeasureChrome(props: MeasureChromeProps): ReactElement {
-  const { store, onToast } = props;
+  const { store, ports, onToast } = props;
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -50,28 +180,11 @@ export function MeasureChrome(props: MeasureChromeProps): ReactElement {
   useMeasureCommands(store, fileRef, videoRef, onToast);
   useMeasureKeys(store);
 
-  const copy = (): void => {
-    const text = resultLines(rows, state.unit, state.snap).join('\n');
-    navigator.clipboard.writeText(text).then(
-      () => {
-        onToast('Copied measurements');
-      },
-      () => {
-        onToast('Copy is not available here.', 'warn');
-      },
-    );
-  };
-  const openFile = (file: File | undefined): void => {
-    if (!file) return;
-    photoFromFile(file).then(
-      (photo) => {
-        store.update((s) => withPhoto(s, photo));
-      },
-      () => {
-        onToast('That file could not be read as a photo.', 'warn');
-      },
-    );
-  };
+  useEffect(() => {
+    if (store.getState().lensProfile) return;
+    const saved = loadLensProfiles()[0];
+    if (saved) store.update((s) => ({ ...s, lensProfile: saved }));
+  }, [store]);
 
   return (
     <div className="meas-root" data-testid="measure-chrome">
@@ -84,23 +197,37 @@ export function MeasureChrome(props: MeasureChromeProps): ReactElement {
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
-          openFile(file);
+          openPhotoFile(file, store, onToast);
         }}
       />
       <MeasureStage store={store} state={state} items={items} videoRef={videoRef} />
       <MeasureSetupPanel
         store={store}
         state={state}
+        ports={ports}
+        lastMeasureMm={findLastLengthMm(rows)}
         onFinish={() => {
           store.update(finishMeasureTool);
         }}
+        onToast={onToast}
       />
       <MeasureResultsPanel
         store={store}
         rows={rows}
+        photo={state.photo}
+        calibration={state.calibration}
         unit={state.unit}
         snap={state.snap}
-        onCopy={copy}
+        activeSetId={state.activeSetId}
+        activeSetName={state.activeSetName}
+        ports={ports}
+        onCopy={() => {
+          copyResultText(rows, state, onToast);
+        }}
+        onSendToDraw={() => {
+          sendMeasuredUnderlay(state, rows, ports, onToast);
+        }}
+        onToast={onToast}
       />
       <p className="meas-status" role="status" data-testid="measure-status">
         {state.status}

@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PhotoCalibration } from '../../../photo-calibration/src/index';
+import type { MeasureHostPorts } from '../hostPorts';
 import {
   createMeasureStore,
   pickMeasurePoint,
@@ -26,12 +27,12 @@ const cal: PhotoCalibration = {
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-function mount(store: MeasureStore): HTMLElement {
+function mount(store: MeasureStore, ports?: MeasureHostPorts): HTMLElement {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
   act(() => {
-    root?.render(<MeasureChrome store={store} onToast={vi.fn()} />);
+    root?.render(<MeasureChrome store={store} ports={ports} onToast={vi.fn()} />);
   });
   return host;
 }
@@ -149,5 +150,48 @@ describe('MeasureChrome', () => {
     click(q(el, 'measure-set-scale'));
     expect(store.getState().calibration?.mmPerPx).toBeCloseTo(0.25, 9);
     expect(store.getState().step).toBe('measure');
+  });
+
+  it('wires Phase 2 bridges: Send to Params, Send to Draw, and Save/Load set', async () => {
+    const store = loadedStore();
+    store.update((s) => withTool(s, 'p2p'));
+    store.update((s) => pickMeasurePoint(s, { x: 0, y: 0 }));
+    store.update((s) => pickMeasurePoint(s, { x: 160, y: 120 }));
+
+    const setParam = vi.fn();
+    const sendDraw = vi.fn(() => Promise.resolve({ ok: true, message: 'Sent to Draw' }));
+    const saveSet = vi.fn(() => Promise.resolve('set-1'));
+    const ports: MeasureHostPorts = {
+      sets: {
+        list: () => [],
+        subscribe: () => () => undefined,
+        save: saveSet,
+        load: vi.fn(() => Promise.resolve(null)),
+        rename: vi.fn(),
+        remove: vi.fn(),
+      },
+      params: {
+        list: () => [{ name: 'bracket_width', valueMm: 50 }],
+        subscribe: () => () => undefined,
+        set: setParam,
+        remove: vi.fn(),
+      },
+      draw: { send: sendDraw },
+      scans: { list: () => [], points: vi.fn(() => Promise.resolve(null)), scale: vi.fn() },
+    };
+
+    const el = mount(store, ports);
+    click(q(el, 'measure-send-param'));
+    expect(setParam).toHaveBeenCalledWith('p2p_1', 50);
+
+    click(q(el, 'measure-send-draw'));
+    expect(sendDraw).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      click(q(el, 'measure-save-set'));
+      await Promise.resolve();
+    });
+    expect(saveSet).toHaveBeenCalledTimes(1);
+    expect(q(el, 'measure-params-list')?.textContent).toContain('bracket_width = 50.00 mm');
   });
 });

@@ -5,11 +5,12 @@ import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
 import type { BodyGeometryKind, MeshRef, MeshSourceKind } from './meshTypes';
 import type { BodyStyle } from './materialTypes';
+import type { DocumentMeasureSet, DocumentParameter } from './measureTypes';
 import type { MotionProjectData } from './motionTypes';
 import type { ParametricObjectInstance } from './parametricTypes';
 import type { ScanNode } from './scanTypes';
 import type { ImageNode } from './solidExtraTypes';
-import type { EdgeRef, FacePlaneSource, ProjectedFrom } from './topoTypes';
+import type { EdgeRef, FacePlaneSource } from './topoTypes';
 
 /**
  * Schema 3 adds `ImageNode`; Schema 4 adds `LinearPatternFeature`; Schema 5 adds `camera`/`free`
@@ -25,14 +26,20 @@ import type { EdgeRef, FacePlaneSource, ProjectedFrom } from './topoTypes';
  * Schema 12: `ScanNode`; Schema 13: `BodyNode.geometry`/`meshRef`/`sourceKind`;
  * Schema 14: `SketchNode.space` (`'2d'|'3d'`), `SketchPointEntity.zMm`, 3D constraints & `'distance-z'`;
  * Schema 15: additive `TopoSignature` on `FacePlaneSource` & `EdgeRef` for stable topological naming and parametric DAG;
- * Schema 16: `FolderNode.role = '2d'`, `DrawLayerNode`, and `SvgDocumentNode` for unified Draw Mode.
+ * Schema 16: `FolderNode.role = '2d'`, `DrawLayerNode`, and `SvgDocumentNode` for unified Draw Mode;
+ * Schema 17: optional `ProjectDocument.parameters` and `ProjectDocument.measureSets` for Measure Mode Phase 2.
  */
-export const CURRENT_SCHEMA_VERSION = 16;
+export const CURRENT_SCHEMA_VERSION = 17;
 
+import type { ConstructionAxisFields, ConstructionPointFields } from './constructionNodeTypes';
 import type { DrawLayerNode, SvgDocumentNode } from './drawTypes';
-import type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace } from './sketch3dTypes';
+import type { SketchConstraint, SketchDimension, SketchEntity } from './sketchEntityTypes';
+import type { SketchSpace } from './sketch3dTypes';
+export * from './constructionNodeTypes';
 export * from './drawTypes';
-export type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace };
+export * from './measureTypes';
+export * from './sketchEntityTypes';
+export type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace } from './sketch3dTypes';
 export { is3DSketch } from './sketch3dTypes';
 export * from './camTypes';
 export * from './materialTypes';
@@ -364,135 +371,6 @@ export type RollbackTarget =
   | { readonly mode: 'start' }
   | { readonly mode: 'after'; readonly featureId: NodeId };
 
-export type SketchPointEntity = {
-  readonly id: NodeId;
-  readonly kind: 'point';
-  readonly xMm: number;
-  readonly yMm: number;
-  readonly zMm?: number | undefined;
-  readonly construction: boolean;
-  readonly reference?: boolean | undefined;
-  /** Set on linked projections (locked references that follow a body edge). */
-  readonly projectedFrom?: ProjectedFrom | undefined;
-  readonly layerId?: NodeId | undefined;
-};
-
-export type SketchLineEntity = {
-  readonly id: NodeId;
-  readonly kind: 'line';
-  readonly startPointId: NodeId;
-  readonly endPointId: NodeId;
-  readonly construction: boolean;
-  readonly reference?: boolean | undefined;
-  /** Set on linked projections (locked references that follow a body edge). */
-  readonly projectedFrom?: ProjectedFrom | undefined;
-  readonly layerId?: NodeId | undefined;
-};
-
-export type SketchCircleEntity = {
-  readonly id: NodeId;
-  readonly kind: 'circle';
-  readonly centerPointId: NodeId;
-  readonly diameterMm: number;
-  readonly construction: boolean;
-  readonly reference?: boolean | undefined;
-  readonly layerId?: NodeId | undefined;
-};
-
-export type SketchArcEntity = {
-  readonly id: NodeId;
-  readonly kind: 'arc';
-  readonly startPointId: NodeId;
-  readonly endPointId: NodeId;
-  readonly midPointId: NodeId;
-  readonly construction: boolean;
-  readonly reference?: boolean | undefined;
-  readonly layerId?: NodeId | undefined;
-};
-
-export type SplineCurveMode = 'through' | 'control';
-
-export type SketchSplineEntity = {
-  readonly id: NodeId;
-  readonly kind: 'spline';
-  readonly controlPointIds: readonly NodeId[];
-  readonly construction: boolean;
-  readonly curveMode?: SplineCurveMode | undefined;
-  readonly reference?: boolean | undefined;
-  readonly layerId?: NodeId | undefined;
-};
-
-export type SketchEllipseEntity = {
-  readonly id: NodeId;
-  readonly kind: 'ellipse';
-  readonly centerPointId: NodeId;
-  readonly majorRadiusMm: number;
-  readonly minorRadiusMm: number;
-  readonly angleDeg: number;
-  readonly construction: boolean;
-  readonly reference?: boolean | undefined;
-  readonly layerId?: NodeId | undefined;
-};
-
-export type SketchEntity =
-  | SketchPointEntity
-  | SketchLineEntity
-  | SketchCircleEntity
-  | SketchArcEntity
-  | SketchSplineEntity
-  | SketchEllipseEntity;
-
-/** True when a sketch entity is a locked reference (a face outline or a linked projection). */
-export function isReferenceEntity(entity: SketchEntity | undefined): boolean {
-  return entity?.reference === true;
-}
-
-/** True for the locked face-outline references of a sketch on a face (not linked projections). */
-export function isFaceOutlineReference(entity: SketchEntity | undefined): boolean {
-  if (entity?.reference !== true) return false;
-  return (entity.kind !== 'point' && entity.kind !== 'line') || entity.projectedFrom === undefined;
-}
-
-export type SketchDimensionKind =
-  | 'length'
-  | 'diameter'
-  | 'radius'
-  | 'angle'
-  | 'distance'
-  | 'distance-x'
-  | 'distance-y'
-  | Sketch3DDimensionKind;
-
-export type SketchDimension = {
-  readonly id: NodeId;
-  readonly kind: SketchDimensionKind;
-  readonly entityIds: readonly NodeId[];
-  readonly value: number;
-  readonly locked: boolean;
-  readonly reference: boolean;
-  readonly labelOffsetMm: Vec2Mm;
-};
-
-export type SketchConstraintKind =
-  | 'coincident'
-  | 'horizontal'
-  | 'vertical'
-  | 'parallel'
-  | 'perpendicular'
-  | 'tangent'
-  | 'concentric'
-  | 'equal'
-  | 'midpoint'
-  | 'symmetric'
-  | 'fix'
-  | Sketch3DConstraintKind;
-
-export type SketchConstraint = {
-  readonly id: NodeId;
-  readonly kind: SketchConstraintKind;
-  readonly entityIds: readonly NodeId[];
-};
-
 export type BaseNode = {
   readonly id: NodeId;
   readonly name: string;
@@ -528,31 +406,9 @@ export type PlaneNode = BaseNode & {
   readonly fixedPlacement?: boolean | undefined;
 };
 
-export type ConstructionAxisSource =
-  | { readonly kind: 'two-points'; readonly pointA: Vec3Mm; readonly pointB: Vec3Mm }
-  | { readonly kind: 'line'; readonly sketchId: NodeId; readonly entityId: NodeId }
-  | { readonly kind: 'edge'; readonly edge: EdgeRef }
-  | { readonly kind: 'cylinder'; readonly featureId: NodeId; readonly role: string }
-  | { readonly kind: 'plane-intersection'; readonly planeAId: NodeId; readonly planeBId: NodeId };
+export type AxisNode = BaseNode & ConstructionAxisFields;
 
-export type AxisNode = BaseNode & {
-  readonly kind: 'axis';
-  readonly originMm: Vec3Mm;
-  readonly direction: Vec3;
-  readonly source?: ConstructionAxisSource | undefined;
-};
-
-export type ConstructionPointSource =
-  | { readonly kind: 'coordinates'; readonly positionMm: Vec3Mm }
-  | { readonly kind: 'midpoint'; readonly pointA: Vec3Mm; readonly pointB: Vec3Mm }
-  | { readonly kind: 'center'; readonly positionMm: Vec3Mm }
-  | { readonly kind: 'intersection'; readonly planeId: NodeId; readonly axisId: NodeId };
-
-export type PointNode = BaseNode & {
-  readonly kind: 'point';
-  readonly positionMm: Vec3Mm;
-  readonly source?: ConstructionPointSource | undefined;
-};
+export type PointNode = BaseNode & ConstructionPointFields;
 
 export type BodyNode = BaseNode & {
   readonly kind: 'body';
@@ -608,6 +464,10 @@ export type ProjectDocument = {
   readonly bodyStyles?: Readonly<Record<NodeId, BodyStyle>> | undefined;
   /** Optional generated parametric addon instances (additive, schema 13 compatible). */
   readonly parametricObjects?: readonly ParametricObjectInstance[] | undefined;
+  /** Named project length parameters created by Measure Mode / Params bridges (Schema 17). */
+  readonly parameters?: readonly DocumentParameter[] | undefined;
+  /** Saved Measure Mode measurement sets linked to project ImageNodes (Schema 17). */
+  readonly measureSets?: readonly DocumentMeasureSet[] | undefined;
 };
 
 export type { CameraProjection, CameraState } from './cameraTypes';

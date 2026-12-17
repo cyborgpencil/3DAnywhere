@@ -115,10 +115,9 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason: 'Staged rollout for Parametric Bearings and Gears generators.',
   },
   measureMode: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-03-31',
-    reason:
-      'Staged rollout for Measure Mode (camera photo calibration and measuring), ON after Phase 2.',
+    reason: 'Measure Mode Phase 1 & 2 enabled by default (?flag-measureMode=0 opt-out).',
   },
   photoTrace: {
     defaultEnabled: false,

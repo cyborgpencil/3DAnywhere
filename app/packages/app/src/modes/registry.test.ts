@@ -29,6 +29,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       { id: 'scan', label: 'Scan', shortcut: 'Alt+5', digit: 'Digit5' },
       { id: 'cam', label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
       { id: 'motion', label: 'Motion', shortcut: 'Alt+7', digit: 'Digit7' },
+      { id: 'measure', label: 'Measure', shortcut: 'Alt+9', digit: 'Digit9' },
     ]);
     expect(options.every((o) => o.disabledReason === undefined)).toBe(true);
     expect(getModeManifest('part')?.ownObjectTypes).toEqual(['body']);
@@ -98,6 +99,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       'svg',
       'scan',
       'cam',
+      'measure',
     ]);
 
     const cache = new Map<ModeId, Promise<ModeModule>>();
@@ -132,6 +134,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
         'scan',
         'cam',
         'motion',
+        'measure',
       ]);
       const cache = new Map<ModeId, Promise<ModeModule>>();
       expect(await loadModeModule('draw', MODE_REGISTRY, cache)).toBeNull();
@@ -145,21 +148,21 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
 });
 
 describe('Measure mode (measureMode flag)', () => {
-  it('stays out of the mode list by default and is Alt+9 when the flag is on', async () => {
-    expect(enabledModeOptions().some((o) => o.id === 'measure')).toBe(false);
-    expect(await loadModeModule('measure')).toBeNull();
+  it('is enabled by default as Alt+9 and can be opted out via ?flag-measureMode=0', async () => {
+    const measure = enabledModeOptions().find((o) => o.id === 'measure');
+    expect(measure).toEqual({
+      id: 'measure',
+      label: 'Measure',
+      shortcut: 'Alt+9',
+      digit: 'Digit9',
+    });
+    const loaded = await loadModeModule('measure', MODE_REGISTRY, new Map());
+    expect(loaded?.id).toBe('measure');
+    expect(getModeManifest('measure')?.ownObjectTypes).toEqual([]);
     try {
-      setFeatureFlagOverride('measureMode', true);
-      const measure = enabledModeOptions().find((o) => o.id === 'measure');
-      expect(measure).toEqual({
-        id: 'measure',
-        label: 'Measure',
-        shortcut: 'Alt+9',
-        digit: 'Digit9',
-      });
-      const loaded = await loadModeModule('measure', MODE_REGISTRY, new Map());
-      expect(loaded?.id).toBe('measure');
-      expect(getModeManifest('measure')?.ownObjectTypes).toEqual([]);
+      setFeatureFlagOverride('measureMode', false);
+      expect(enabledModeOptions().some((o) => o.id === 'measure')).toBe(false);
+      expect(await loadModeModule('measure')).toBeNull();
     } finally {
       resetFeatureFlags();
     }

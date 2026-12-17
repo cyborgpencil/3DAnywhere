@@ -7,17 +7,20 @@ import {
   type ReactNode,
 } from 'react';
 import type { FeatureHostContext } from '@3da/core';
+import type { MeasureHostPorts } from './hostPorts';
 import { createMeasureStore, withCalibrateStep, withTool, type MeasureStore } from './measureStore';
 import { buildMeasureModeRailActions } from './measureTools';
 
 /** Props the app wrapper passes to the lazy Measure chrome. */
 export type MeasureChromeRenderProps = {
   readonly store: MeasureStore;
+  readonly ports?: MeasureHostPorts | undefined;
   readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
 export type MeasureFeatureSessionDeps = {
   readonly host: FeatureHostContext;
+  readonly ports?: MeasureHostPorts | undefined;
   readonly renderChrome: (props: MeasureChromeRenderProps) => ReactNode;
 };
 
@@ -26,7 +29,7 @@ export type MeasureFeatureSessionDeps = {
  * mode switches (the photo and measurements stay until the app closes); only the chrome is lazy.
  */
 export function useMeasureModeSession(deps: MeasureFeatureSessionDeps) {
-  const { host, renderChrome: renderChromeEl } = deps;
+  const { host, ports, renderChrome: renderChromeEl } = deps;
   const store = useMemo(() => createMeasureStore(), []);
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [active, setActive] = useState(false);
@@ -85,8 +88,8 @@ export function useMeasureModeSession(deps: MeasureFeatureSessionDeps) {
   );
 
   const renderChrome = useCallback(
-    (): ReactNode => (active ? renderChromeEl({ store, onToast }) : null),
-    [active, onToast, renderChromeEl, store],
+    (): ReactNode => (active ? renderChromeEl({ store, ports, onToast }) : null),
+    [active, onToast, ports, renderChromeEl, store],
   );
 
   return {

@@ -1,16 +1,23 @@
 import type { ReactElement } from 'react';
 import { cameraSupported } from '../camera';
+import type { MeasureHostPorts } from '../hostPorts';
 import { withCalibrateStep, withTool, type MeasureStore } from '../measureStore';
 import { MEASURE_TOOL_SPECS, canFinishTool } from '../measureTools';
 import type { MeasureState } from '../measureTypes';
 import { MEASURE_SNAP_OPTIONS, MEASURE_UNIT_OPTIONS } from '../units';
+import { useDeviceTilt } from '../useDeviceTilt';
 import { CalibrateBody } from './CalibrationFields';
+import { LensCalibrationSection } from './LensCalibrationSection';
+import { ScanScalePanel } from './ScanScalePanel';
 import './measurePanels.css';
 
 export type MeasureSetupPanelProps = {
   readonly store: MeasureStore;
   readonly state: MeasureState;
+  readonly ports?: MeasureHostPorts | undefined;
+  readonly lastMeasureMm?: number | null | undefined;
   readonly onFinish: () => void;
+  readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
 function PhotoSection(props: MeasureSetupPanelProps): ReactElement {
@@ -50,7 +57,7 @@ function PhotoSection(props: MeasureSetupPanelProps): ReactElement {
 }
 
 function CalibrateSection(props: MeasureSetupPanelProps): ReactElement {
-  const { store, state } = props;
+  const { store, state, onToast } = props;
   const cal = state.calibration;
   return (
     <>
@@ -75,6 +82,39 @@ function CalibrateSection(props: MeasureSetupPanelProps): ReactElement {
           ? `Scale: ${cal.mmPerPx.toFixed(4)} mm/px \u00b1${cal.confidenceMm.toFixed(2)} mm`
           : 'Scale: not set'}
       </p>
+      <label className="meas-row">
+        Parallax Z (mm)
+        <input
+          type="number"
+          step="0.5"
+          className="meas-input meas-input--small"
+          data-testid="measure-parallax-z"
+          value={state.parallaxZMm}
+          onChange={(event) => {
+            const v = Number(event.target.value);
+            store.update((s) => ({ ...s, parallaxZMm: Number.isFinite(v) ? v : 0 }));
+          }}
+        />
+      </label>
+      <label className="meas-row">
+        Cam height (mm)
+        <input
+          type="number"
+          min="10"
+          step="10"
+          className="meas-input meas-input--small"
+          data-testid="measure-camera-height"
+          value={state.cameraHeightMm}
+          onChange={(event) => {
+            const v = Number(event.target.value);
+            store.update((s) => ({
+              ...s,
+              cameraHeightMm: Number.isFinite(v) && v > 0 ? v : s.cameraHeightMm,
+            }));
+          }}
+        />
+      </label>
+      <LensCalibrationSection store={store} state={state} onToast={onToast} />
     </>
   );
 }
@@ -158,6 +198,21 @@ function ToolSection(props: MeasureSetupPanelProps): ReactElement {
           </button>
         ))}
       </div>
+      {state.tool === 'note' ? (
+        <label className="meas-row">
+          Note text
+          <input
+            type="text"
+            className="meas-input"
+            placeholder="Callout label"
+            data-testid="measure-note-input"
+            value={state.noteText}
+            onChange={(event) => {
+              store.update((s) => ({ ...s, noteText: event.target.value }));
+            }}
+          />
+        </label>
+      ) : null}
       <p className="meas-hint">
         {!state.calibration
           ? 'Set the scale to unlock the tools.'
@@ -189,9 +244,10 @@ function ToolSection(props: MeasureSetupPanelProps): ReactElement {
   );
 }
 
-/** Left panel: photo source, calibration steps, units, snaps and the measuring tools. */
+/** Left panel: photo source, calibration steps, corrections, scan scale, units, and measuring tools. */
 export function MeasureSetupPanel(props: MeasureSetupPanelProps): ReactElement {
-  const { state } = props;
+  const { state, ports, lastMeasureMm = null, onToast } = props;
+  const tilt = useDeviceTilt(state.cameraOn || state.photo !== null);
   return (
     <aside
       className="meas-panel meas-panel--setup"
@@ -202,10 +258,25 @@ export function MeasureSetupPanel(props: MeasureSetupPanelProps): ReactElement {
         <h2 className="meas-panel__title">Measure</h2>
         <span className="meas-panel__sub">{state.photo ? state.photo.label : 'No photo'}</span>
       </div>
+      {state.cameraOn || tilt.reading.status !== 'unavailable' ? (
+        <div
+          className={`meas-tilt meas-tilt--${tilt.reading.status}`}
+          data-testid="measure-tilt-badge"
+          role="status"
+        >
+          <span>{tilt.reading.message}</span>
+          {tilt.needsPermission ? (
+            <button type="button" className="meas-seg__btn" onClick={tilt.requestPermission}>
+              Enable tilt
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <h3 className="meas-step">1 Photo</h3>
       <PhotoSection {...props} />
       <h3 className="meas-step">2 Calibrate</h3>
       <CalibrateSection {...props} />
+      <ScanScalePanel ports={ports} lastMeasureMm={lastMeasureMm} onToast={onToast} />
       <h3 className="meas-step">3 Measure</h3>
       <UnitRows {...props} />
       <ToolSection {...props} />
