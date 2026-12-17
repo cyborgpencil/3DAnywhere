@@ -7,6 +7,7 @@ import {
   resetSketchScene,
   switchToPartAndWaitKernel,
 } from './scenarioHelpers.ts';
+import { expectSelectMode, pickSelectMode } from '../../drivers/selectOptions';
 
 /** Reproduces `project-files-01-files-menu`: opens the bottom Files menu over Sketch 1. */
 export async function runProjectFiles01Scenario(ctx: FrameScenarioContext): Promise<void> {
@@ -36,8 +37,8 @@ export async function runTimeline01Scenario(ctx: FrameScenarioContext): Promise<
 /** Reproduces `selection-01-face-filter-hover`: Part mode box with Face selection filter active. */
 export async function runSelection01Scenario(ctx: FrameScenarioContext): Promise<void> {
   await extrudeCenteredBox(ctx.page, ctx.harness, ctx.driver);
-  await ctx.page.getByTestId('select-mode-face').click();
-  await expect(ctx.page.getByTestId('select-mode-face')).toHaveAttribute('aria-checked', 'true');
+  await pickSelectMode(ctx.page, 'face');
+  await expectSelectMode(ctx.page, 'face');
   const box = await ctx.page.getByTestId('world-view-canvas').boundingBox();
   if (box) {
     await ctx.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

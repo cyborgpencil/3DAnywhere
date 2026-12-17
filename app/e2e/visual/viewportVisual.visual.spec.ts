@@ -7,6 +7,7 @@ import { decodePng, diffRgbaImages, encodePng, type RgbaImage } from '../../tool
 import { createHarnessClient, gotoApp, resolveAppEntryPath } from '../drivers';
 import { toBinaryStl } from '../perf/meshFixture';
 import { VISUAL_FIXTURE_SCENES, type VisualFixtureScene } from './fixtureScenes';
+import { closeSelectOptions, selectOption } from '../drivers/selectOptions';
 
 type VisualRenderStats = {
   readonly drawCount: number;
@@ -114,9 +115,10 @@ async function prepareVisualScene(page: Page, scene: VisualFixtureScene): Promis
   await expect(canvas).not.toHaveAttribute('data-solid-count', '0', { timeout: 60_000 });
   await expect(canvas).toHaveAttribute('data-webgl-context', 'ready');
   if (scene.xray) {
-    const xrayBtn = page.getByTestId('select-xray');
+    const xrayBtn = await selectOption(page, 'select-xray');
     await xrayBtn.click();
     await expect(xrayBtn).toHaveAttribute('aria-pressed', 'true');
+    await closeSelectOptions(page);
   }
   await harness.setCamera(scene.camera);
   await expect

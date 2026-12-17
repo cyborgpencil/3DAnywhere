@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHarnessClient, createInputDriver, gotoApp, type InputDriver } from '../drivers';
+import { closeSelectOptions, openSelectOptions } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -125,12 +126,17 @@ test.describe('Extrude Cut (live bug: Rebuild failed, cut left volume unchanged)
     const harness = createHarnessClient(page);
     try {
       await blockAndBottomSketch(page, driver, harness);
+      // The X-ray auto tag shows in the Select click+hold menu while the tool is open.
+      await openSelectOptions(page);
       await expect(page.getByTestId('select-xray-auto')).toBeVisible({ timeout: 60_000 });
       // The user's own X-ray toggle is untouched.
       await expect(page.getByTestId('select-xray')).toHaveAttribute('aria-pressed', 'false');
+      await closeSelectOptions(page);
       await page.getByTestId('extrude-cancel').click();
+      await openSelectOptions(page);
       await expect(page.getByTestId('select-xray-auto')).toHaveCount(0);
       await expect(page.getByTestId('select-xray')).toHaveAttribute('aria-pressed', 'false');
+      await closeSelectOptions(page);
     } finally {
       await driver.dispose();
     }

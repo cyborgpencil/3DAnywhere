@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { collectComponentAnd2DSketchIds, type ProjectDocument } from '@3da/core';
 import { gotoApp, createHarnessClient, createInputDriver, type InputDriver } from '../drivers';
 import { resolveCanvasPoint } from '../drivers/types';
+import { pickSelectMode } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 // The extruded rectangle spans dx 0..120, dy -80..0 from the canvas centre.
@@ -88,13 +89,13 @@ test.describe('hover to select and Select other', () => {
     await expect(chip).toHaveCount(0);
 
     // Auto level: the face under the pointer, or the edge when near one.
-    await page.getByTestId('select-mode-auto').click();
+    await pickSelectMode(page, 'auto');
     await driver.hover(BODY_CENTER);
     await expect(canvas).toHaveAttribute('data-hover-kind', 'face');
     await expect(chip).toContainText('face');
     await page.screenshot({ path: testInfo.outputPath('hover-auto-face.png') });
     await expect.poll(() => hoverKindNear(page, driver, EDGE_SCAN)).toMatch(/edge|vertex/);
-    await page.getByTestId('select-mode-body').click();
+    await pickSelectMode(page, 'body');
 
     // Shift+click adds, and removes an element that is already selected.
     const at = await resolveCanvasPoint(page, BODY_CENTER);

@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { UiIcon, type UiIconName } from '../components/Icons';
+import { useSelectOptionsPublisher } from '../model/selectOptionsHost';
 import { useOutsideClickClose } from '../popups/dialogHooks';
 import './rails.css';
 
@@ -38,24 +39,57 @@ export type SelectToolPopupProps = {
   readonly onClose: () => void;
 };
 
-/** Right-rail Select pop-up: Click, Box, Circle, Lasso, Paint plus touch Replace/Add/Subtract. */
-export function SelectToolPopup(props: SelectToolPopupProps): ReactElement {
-  const menuRef = useRef<HTMLDivElement>(null);
-  useOutsideClickClose(menuRef, true, props.onClose, ['rail-select']);
+/** Publishes the menu's options slot so the screen's `SelectionBar` can render into it. */
+function useSelectOptionsSlot(onClose: () => void): {
+  readonly hasHost: boolean;
+  readonly setSlot: (el: HTMLElement | null) => void;
+} {
+  const publish = useSelectOptionsPublisher();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!publish || !slot) return undefined;
+    publish({
+      slot,
+      close: () => {
+        onCloseRef.current();
+      },
+    });
+    return () => {
+      publish(null);
+    };
+  }, [publish, slot]);
+  return { hasHost: publish !== null, setSlot };
+}
 
+/** Escape closes the menu before anything else sees the key. */
+function useEscapeClose(onClose: () => void): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      props.onClose();
+      onClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [props]);
+  }, [onClose]);
+}
 
+/**
+ * Right-rail Select click+hold menu: Click, Box, Circle, Lasso, Paint, touch Replace/Add/Subtract,
+ * and (in Part mode) the Select options Auto, Body, Vertex, Edge, Face, X-ray and Multi, which the
+ * screen's `SelectionBar` renders into the slot at the bottom.
+ */
+export function SelectToolPopup(props: SelectToolPopupProps): ReactElement {
+  const menuRef = useRef<HTMLDivElement>(null);
+  useOutsideClickClose(menuRef, true, props.onClose, ['rail-select']);
+  const options = useSelectOptionsSlot(props.onClose);
+  useEscapeClose(props.onClose);
+  const top = props.anchorTopPx ?? 18;
   return (
     <div
       ref={menuRef}
@@ -63,7 +97,12 @@ export function SelectToolPopup(props: SelectToolPopupProps): ReactElement {
       aria-label="Select tools"
       data-testid="select-tool-popup"
       className="rail-flyout__menu select-popup"
-      style={{ top: props.anchorTopPx ?? 18, right: 'calc(var(--rail-w) + 22px)' }}
+      style={{
+        top,
+        right: 'calc(var(--rail-w) + 22px)',
+        maxHeight: `calc(100dvh - ${String(top)}px - 8px)`,
+        overflowY: 'auto',
+      }}
     >
       {SELECT_TOOL_ITEMS.map((item) => {
         const active = item.kind === props.toolKind;
@@ -106,6 +145,13 @@ export function SelectToolPopup(props: SelectToolPopupProps): ReactElement {
           );
         })}
       </div>
+      {options.hasHost ? (
+        <div
+          ref={options.setSlot}
+          className="select-popup__options"
+          data-testid="select-options-slot"
+        />
+      ) : null}
     </div>
   );
 }

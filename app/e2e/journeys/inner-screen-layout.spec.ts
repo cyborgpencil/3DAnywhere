@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { gotoApp, createHarnessClient, createInputDriver } from '../drivers';
+import { closeSelectOptions, openSelectOptions } from '../drivers/selectOptions';
 
 const INTERACTIVE_SELECTOR =
   'button, [role="button"], input, select, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="radio"], [role="checkbox"], [role="switch"]';
@@ -227,19 +228,24 @@ test.describe('inner-screen fold crease and 44px touch target audit', () => {
       // 1. Sketch mode baseline
       await auditInnerScreenState(page, testInfo, '01-sketch-mode');
 
-      // 2. Part mode + selection bar placement & coarse-pointer hints hidden
+      // 2. Part mode: the Select options stay hidden until Select is held (Q-259); then they show
+      // inside the Select hold menu, left of the right rail and off the fold crease, with the
+      // coarse-pointer hints hidden.
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
+      await expect(page.getByTestId('selection-bar')).toHaveCount(0);
+      await openSelectOptions(page);
       const selBar = page.getByTestId('selection-bar');
       await expect(selBar).toBeVisible();
-      const selBox = await selBar.boundingBox();
-      expect(selBox).not.toBeNull();
-      if (selBox) {
-        expect(selBox.x).toBeGreaterThanOrEqual(376 + 8);
-        expect(selBox.x + selBox.width).toBeLessThanOrEqual(752 - 10 - 68 - 8);
-        expect(Math.round(selBox.y)).toBe(52);
+      const menuBox = await page.getByTestId('select-tool-popup').boundingBox();
+      expect(menuBox).not.toBeNull();
+      if (menuBox) {
+        expect(menuBox.x).toBeGreaterThanOrEqual(376 + 8);
+        expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(752 - 10 - 68 - 8);
+        expect(menuBox.y).toBeGreaterThanOrEqual(0);
+        expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(835);
       }
-      await expect(selBar.locator('.selection-bar__label')).toBeHidden();
+      await expect(selBar.locator('.selection-bar__label')).toHaveCount(0);
       await expect(selBar.locator('.selection-bar__kb')).toHaveCount(3);
       for (const kb of await selBar.locator('.selection-bar__kb').all()) {
         await expect(kb).toBeHidden();
@@ -254,6 +260,8 @@ test.describe('inner-screen fold crease and 44px touch target audit', () => {
       ]) {
         await expect(page.getByTestId(id)).toBeVisible();
       }
+      await closeSelectOptions(page);
+      await expect(page.getByTestId('selection-bar')).toHaveCount(0);
       await auditInnerScreenState(page, testInfo, '02-part-mode');
 
       // 3. Mode menu

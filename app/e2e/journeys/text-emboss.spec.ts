@@ -6,6 +6,7 @@ import {
   type HarnessClient,
   type InputDriver,
 } from '../drivers';
+import { pickSelectMode } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -57,7 +58,7 @@ async function seedBox40(
 async function clickTopFaceOnBox(page: Page): Promise<void> {
   const box = await page.getByTestId('world-view-canvas').boundingBox();
   if (!box) throw new Error('world-view-canvas missing boundingBox');
-  await page.getByTestId('select-mode-face').click();
+  await pickSelectMode(page, 'face');
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 25);
 }
 

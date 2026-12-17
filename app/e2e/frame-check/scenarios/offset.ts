@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { collectComponentAnd2DSketchIds, type ProjectDocument } from '@3da/core';
 import type { HarnessClient, InputDriver } from '../../drivers/index.ts';
 import type { FrameScenarioContext } from '../registry.ts';
+import { pickSelectModeIfShown } from '../../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -100,8 +101,7 @@ export async function setupOffsetSketchWithDim(
   await expectShapeBounds(harness, (s) => s.boundingBoxMm.max.z >= 9.5);
 
   // Pick top planar face and press S for Sketch 2 on face.
-  const faceFilter = page.getByTestId('select-mode-face');
-  if (await faceFilter.isVisible()) await faceFilter.click();
+  await pickSelectModeIfShown(page, 'face');
   const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
   if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
   const cx = canvasBox.x + canvasBox.width / 2;

@@ -3,6 +3,7 @@ import type { ProjectDocument, SketchNode, Vec3Mm } from '@3da/core';
 import { projectWorldToScreen } from '@3da/render';
 import { createHarnessClient, createInputDriver, gotoApp, type InputDriver } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
+import { closeSelectOptions, pickSelectMode, selectOption } from '../drivers/selectOptions';
 
 type HarnessClient = ReturnType<typeof createHarnessClient>;
 
@@ -228,14 +229,15 @@ test.describe('Right Rail Alignment Tools (desktop + inner screen)', () => {
     await expect(page.getByTestId('align-panel')).toHaveCount(0);
 
     // 3. Pre-select 2 bodies in Body mode -> click Align -> Body to Body X Left + Apply + Undo.
-    await page.getByTestId('select-mode-body').click();
+    await pickSelectMode(page, 'body');
     await tapWorldPoint(page, harness, testInfo, body1TopFace);
     if (testInfo.project.name === 'desktop-mouse') {
       await page.keyboard.down('Shift');
       await tapWorldPoint(page, harness, testInfo, body2TopFace);
       await page.keyboard.up('Shift');
     } else {
-      await page.getByTestId('select-multi').click();
+      await (await selectOption(page, 'select-multi')).click();
+      await closeSelectOptions(page);
       await tapWorldPoint(page, harness, testInfo, body2TopFace);
     }
     await page.getByTestId('rail-align').click();

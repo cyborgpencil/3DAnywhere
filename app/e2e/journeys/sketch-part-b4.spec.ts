@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ExtrudeFeature, SplitFeature } from '@3da/core';
 import { createHarnessClient, createInputDriver, gotoApp, type InputDriver } from '../drivers';
+import { pickSelectMode } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -143,7 +144,7 @@ test.describe('Sketch & Part batch B4 (spb-04 all sketches & edges, spb-05 Split
         .toBe(1);
 
       // Select top face of box (switch selection mode to Face), then open Split -> defaults to Face pre-populated.
-      await page.getByTestId('select-mode-face').click();
+      await pickSelectMode(page, 'face');
       const canvas = page.getByTestId('world-view-canvas');
       const box = await canvas.boundingBox();
       if (!box) throw new Error('world-view-canvas missing boundingBox');

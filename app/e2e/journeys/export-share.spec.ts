@@ -12,6 +12,7 @@ import {
   resetSketchScene,
   switchToPartAndWaitKernel,
 } from '../frame-check/scenarios/scenarioHelpers';
+import { pickSelectModeIfShown } from '../drivers/selectOptions';
 
 type ShareMode = 'share' | 'abort' | 'unsupported' | 'permission-denied';
 
@@ -444,8 +445,7 @@ test.describe('export Share… across all formats', () => {
         .toBe(true);
 
       // Select top face of base pedestal, sketch a wider overhanging plate, and extrude New body at Z=10.
-      const faceFilter = page.getByTestId('select-mode-face');
-      if (await faceFilter.isVisible()) await faceFilter.click();
+      await pickSelectModeIfShown(page, 'face');
       await driver.tap({ dx: 0, dy: -16 });
       await page.keyboard.press('s');
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');

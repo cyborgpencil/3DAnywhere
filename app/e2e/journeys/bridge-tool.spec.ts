@@ -21,6 +21,7 @@ import {
   buildSupportCBracketArchive,
   buildThreeWallArchive,
 } from './bridgeSupportFixtures';
+import { pickSelectMode } from '../drivers/selectOptions';
 
 function findBridgeFeature(doc: ProjectDocument): BridgeFeature | undefined {
   const comp = doc.nodes[doc.activeComponentId];
@@ -97,7 +98,7 @@ test.describe('Part mode Bridge tool', () => {
       const pt2 = { x: (b2.min.x + b2.max.x) / 2, y: (b2.min.y + b2.max.y) / 2, z: b2.max.z };
 
       // Move body 2 along X -> Bridge 1 span recomputes.
-      await page.getByTestId('select-mode-body').click();
+      await pickSelectMode(page, 'body');
       await tapWorldPoint(page, harness, driver, pt2);
       await page.keyboard.press('g');
       await expect(page.getByTestId('move-panel')).toBeVisible();

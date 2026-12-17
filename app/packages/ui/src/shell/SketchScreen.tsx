@@ -7,6 +7,7 @@ import {
   SketchCanvas,
 } from '../overlays';
 import { FeatureRepickBanner } from '../model';
+import { SelectOptionsHostProvider } from '../model/selectOptionsHost';
 import { BottomTabs, LeftRail, RailPullTabs, RailSliders, RightRail, StatusPill } from '../rails';
 import '../rails/rails.css';
 import { AppShell } from './AppShell';
@@ -255,75 +256,77 @@ function SketchScreenChrome(props: SketchScreenProps): ReactElement {
 /** Composes the main UI v2 screen inside AppShell. */
 export function SketchScreen(props: SketchScreenProps): ReactElement {
   return (
-    <AppShell
-      kernelStatus={props.kernelStatus}
-      nodeSizeScale={props.sizeScale}
-      menuTransparency={props.menuTransparency}
-      viewport={props.viewport}
-      canvasCursor={props.canvasCursor}
-      onPointerDevice={props.onPointerDevice}
-      dragBlocked={props.dragBlocked}
-      dragBlockerIds={props.dragBlockerIds}
-      onCanvasContextMenu={(event) => {
-        event.preventDefault();
-        const native = event.nativeEvent as MouseEvent & { readonly pointerType?: string };
-        if (native.pointerType === 'touch' || native.pointerType === 'pen') return;
-        if (!props.onCanvasContextMenu) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        props.onCanvasContextMenu({
-          x: event.clientX - rect.left,
-          y: event.clientY - rect.top,
-        });
-      }}
-      updatePrompt={props.updatePrompt}
-      recoveryPrompt={props.recoveryPrompt}
-      storageFullBanner={props.storageFullBanner}
-      canvasRef={props.canvasRef}
-      canvasContent={
-        <>
-          {props.canvasUnderlay}
-          {props.liveSketchSceneSlot ?? (
-            <>
-              <SketchCanvas
-                scene={props.scene}
-                visible={props.viewMode === 'sketch'}
-                nodeSizeScale={props.sizeScale}
-              />
-              <OffAxisSketchOverlay
-                visible={props.viewMode === '3d-view'}
-                leaders={props.scene.dimensionLeaders}
-                closedRegionsPx={
-                  props.uiMode === 'sketch' || props.uiMode === 'draw'
-                    ? props.scene.closedRegionsPx
-                    : undefined
-                }
-                openEndBadges={props.overlays.openEndBadges}
-                snap={props.scene.snap}
-                blockedDrag={props.scene.blockedDrag}
-                nodeSizeScale={props.sizeScale}
-              />
-            </>
-          )}
-          {props.canvasInteractionLayer}
-        </>
-      }
-    >
-      <CanvasOverlays
-        {...props.overlays}
-        imperativeProjection={props.imperativeCanvasOverlays}
-        editingFieldKey={props.numberPad.state?.fieldKey ?? null}
-        editingBuffer={props.numberPad.state?.buffer ?? ''}
-        onTapField={props.onOpenCanvasField}
-        onTapDimensionValue={props.onTapDimensionValue}
-        onToggleDimensionLock={props.onToggleDimensionLock}
-        onTapConstraintIcon={props.onTapConstraintIcon}
-        onDeleteSelectedConstraint={props.onDeleteSelectedConstraint}
-        onSwapSelectedConstraint={props.onSwapSelectedConstraint}
-      />
-      <LongPressRing feedback={props.longPressFeedback ?? null} />
-      <SketchScreenChrome {...props} />
-      {props.panelOverlays}
-      {props.extraChildren}
-    </AppShell>
+    <SelectOptionsHostProvider>
+      <AppShell
+        kernelStatus={props.kernelStatus}
+        nodeSizeScale={props.sizeScale}
+        menuTransparency={props.menuTransparency}
+        viewport={props.viewport}
+        canvasCursor={props.canvasCursor}
+        onPointerDevice={props.onPointerDevice}
+        dragBlocked={props.dragBlocked}
+        dragBlockerIds={props.dragBlockerIds}
+        onCanvasContextMenu={(event) => {
+          event.preventDefault();
+          const native = event.nativeEvent as MouseEvent & { readonly pointerType?: string };
+          if (native.pointerType === 'touch' || native.pointerType === 'pen') return;
+          if (!props.onCanvasContextMenu) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          props.onCanvasContextMenu({
+            x: event.clientX - rect.left,
+            y: event.clientY - rect.top,
+          });
+        }}
+        updatePrompt={props.updatePrompt}
+        recoveryPrompt={props.recoveryPrompt}
+        storageFullBanner={props.storageFullBanner}
+        canvasRef={props.canvasRef}
+        canvasContent={
+          <>
+            {props.canvasUnderlay}
+            {props.liveSketchSceneSlot ?? (
+              <>
+                <SketchCanvas
+                  scene={props.scene}
+                  visible={props.viewMode === 'sketch'}
+                  nodeSizeScale={props.sizeScale}
+                />
+                <OffAxisSketchOverlay
+                  visible={props.viewMode === '3d-view'}
+                  leaders={props.scene.dimensionLeaders}
+                  closedRegionsPx={
+                    props.uiMode === 'sketch' || props.uiMode === 'draw'
+                      ? props.scene.closedRegionsPx
+                      : undefined
+                  }
+                  openEndBadges={props.overlays.openEndBadges}
+                  snap={props.scene.snap}
+                  blockedDrag={props.scene.blockedDrag}
+                  nodeSizeScale={props.sizeScale}
+                />
+              </>
+            )}
+            {props.canvasInteractionLayer}
+          </>
+        }
+      >
+        <CanvasOverlays
+          {...props.overlays}
+          imperativeProjection={props.imperativeCanvasOverlays}
+          editingFieldKey={props.numberPad.state?.fieldKey ?? null}
+          editingBuffer={props.numberPad.state?.buffer ?? ''}
+          onTapField={props.onOpenCanvasField}
+          onTapDimensionValue={props.onTapDimensionValue}
+          onToggleDimensionLock={props.onToggleDimensionLock}
+          onTapConstraintIcon={props.onTapConstraintIcon}
+          onDeleteSelectedConstraint={props.onDeleteSelectedConstraint}
+          onSwapSelectedConstraint={props.onSwapSelectedConstraint}
+        />
+        <LongPressRing feedback={props.longPressFeedback ?? null} />
+        <SketchScreenChrome {...props} />
+        {props.panelOverlays}
+        {props.extraChildren}
+      </AppShell>
+    </SelectOptionsHostProvider>
   );
 }

@@ -6,6 +6,7 @@ import {
   type InputDriver,
   gotoApp,
 } from '../drivers';
+import { pickSelectMode } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -115,7 +116,7 @@ test.describe('Batch 3B solid tools & direct edit journey', () => {
       // 5. Direct Edit Push / Pull on top face (+10 mm -> ~8000 mm3), Undo/Redo.
       const box = await page.getByTestId('world-view-canvas').boundingBox();
       if (!box) throw new Error('world-view-canvas missing boundingBox');
-      await page.getByTestId('select-mode-face').click();
+      await pickSelectMode(page, 'face');
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 - 25);
       await page.getByTestId('rail-part-more').click();
       await page.getByTestId('part-more-direct-edit').click();

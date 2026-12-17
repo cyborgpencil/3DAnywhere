@@ -118,3 +118,69 @@
   font-size: 11px;
   font-weight: 700;
 }
+
+/* In the Select hold menu (rail Select button): a plain list inside the menu card, no floating
+   bar. Two-class selectors beat the floating-bar and inner-screen rules above. */
+.selection-bar.selection-bar--menu {
+  position: static;
+  left: auto;
+  right: auto;
+  top: auto;
+  z-index: auto;
+  transform: none;
+  max-width: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 12.5px;
+}
+
+.selection-bar--menu .selection-bar__seg {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0;
+  background: transparent;
+}
+
+.selection-bar--menu .selection-bar__seg button {
+  width: 100%;
+  min-height: 32px;
+  justify-content: space-between;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.selection-bar--menu .selection-bar__seg button:hover,
+.selection-bar--menu .selection-bar__seg button:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.selection-bar--menu .selection-bar__seg button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.selection-bar--menu .selection-bar__seg button.is-sel {
+  background: var(--color-panel-2);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.selection-bar--menu .selection-bar__auto {
+  align-self: flex-start;
+  margin: 0 0 2px 9px;
+}
+
+@media (pointer: coarse) {
+  .selection-bar--menu .selection-bar__seg button {
+    min-height: 44px;
+  }
+}

@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import type { FrameScenarioContext } from '../registry.ts';
 import { extrudeCenteredBox, resetSketchScene } from './scenarioHelpers.ts';
+import { pickSelectMode } from '../../drivers/selectOptions';
 
 async function addPrimitiveInMeshMode(
   ctx: FrameScenarioContext,
@@ -42,7 +43,7 @@ export async function runMeshMode06Scenario(ctx: FrameScenarioContext): Promise<
   await resetSketchScene(ctx.harness);
   await ctx.page.keyboard.press('Alt+3');
   await addPrimitiveInMeshMode(ctx, 'cube', '24');
-  await ctx.page.getByTestId('select-mode-face').click();
+  await pickSelectMode(ctx.page, 'face');
   const box = await ctx.page.getByTestId('world-view-canvas').boundingBox();
   if (box) {
     await ctx.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

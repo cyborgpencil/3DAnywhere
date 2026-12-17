@@ -11,6 +11,7 @@ import {
   type InputDriver,
 } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
+import { pickSelectModeIfShown } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -210,8 +211,7 @@ test.describe('Second audit: Sketch & Part Mode regression checks', () => {
       expect(plateVol).toBeGreaterThan(1000);
 
       // Verify Sketch-on-face keeps 3D solid visible behind the sketch, then exit back cleanly.
-      const faceFilter = page.getByTestId('select-mode-face');
-      if (await faceFilter.isVisible()) await faceFilter.click();
+      await pickSelectModeIfShown(page, 'face');
       const targets = await harness.queryUniversalSnapTargets();
       const topCenter = targets
         .filter((t) => t.kind === 'face-center' && t.screen.visible)

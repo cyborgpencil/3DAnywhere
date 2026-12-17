@@ -5,6 +5,7 @@ import {
   resetSketchScene,
   switchToPartAndWaitKernel,
 } from '../frame-check/scenarios/scenarioHelpers.ts';
+import { expectSelectMode, pickSelectMode } from '../drivers/selectOptions';
 
 async function addMeshPrimitive(
   page: Page,
@@ -20,8 +21,8 @@ async function addMeshPrimitive(
 }
 
 async function selectMeshTopFaces(page: Page): Promise<void> {
-  await page.getByTestId('select-mode-face').click();
-  await expect(page.getByTestId('select-mode-face')).toHaveAttribute('aria-checked', 'true');
+  await pickSelectMode(page, 'face');
+  await expectSelectMode(page, 'face');
   const box = await page.getByTestId('world-view-canvas').boundingBox();
   if (box) {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -34,20 +35,20 @@ async function selectMeshTopFaces(page: Page): Promise<void> {
 }
 
 async function exerciseEditToolsAndBoolean(page: Page): Promise<void> {
-  await page.getByTestId('select-mode-face').click();
-  await expect(page.getByTestId('select-mode-face')).toHaveAttribute('aria-checked', 'true');
+  await pickSelectMode(page, 'face');
+  await expectSelectMode(page, 'face');
   await page.keyboard.press('Tab');
-  await expect(page.getByTestId('select-mode-body')).toHaveAttribute('aria-checked', 'true');
+  await expectSelectMode(page, 'body');
   await page.keyboard.press('Tab');
-  await expect(page.getByTestId('select-mode-face')).toHaveAttribute('aria-checked', 'true');
+  await expectSelectMode(page, 'face');
 
   await selectMeshTopFaces(page);
-  await page.getByTestId('select-mode-vertex').click();
-  await expect(page.getByTestId('select-mode-vertex')).toHaveAttribute('aria-checked', 'true');
-  await page.getByTestId('select-mode-edge').click();
-  await expect(page.getByTestId('select-mode-edge')).toHaveAttribute('aria-checked', 'true');
-  await page.getByTestId('select-mode-face').click();
-  await expect(page.getByTestId('select-mode-face')).toHaveAttribute('aria-checked', 'true');
+  await pickSelectMode(page, 'vertex');
+  await expectSelectMode(page, 'vertex');
+  await pickSelectMode(page, 'edge');
+  await expectSelectMode(page, 'edge');
+  await pickSelectMode(page, 'face');
+  await expectSelectMode(page, 'face');
   await expect(page.getByTestId('rail-mesh-extrude')).toBeEnabled();
 
   await page.getByTestId('rail-mesh-extrude').click();
@@ -160,7 +161,7 @@ test.describe('Mesh Mode end-to-end journeys', () => {
 
     // Switch to Body mode via Tab and delete converted mesh -> returns to empty card; then reset into a clean mesh-only scene.
     await page.keyboard.press('Tab');
-    await expect(page.getByTestId('select-mode-body')).toHaveAttribute('aria-checked', 'true');
+    await expectSelectMode(page, 'body');
     await page.getByTestId('rail-mesh-delete').click();
     await expect(page.getByTestId('mesh-empty-card')).toBeVisible();
     await resetSketchScene(harness);

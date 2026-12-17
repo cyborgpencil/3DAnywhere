@@ -1,4 +1,6 @@
 import type { ReactElement } from 'react';
+import { createPortal } from 'react-dom';
+import { useSelectOptionsHost } from './selectOptionsHost';
 import './selection-bar.css';
 
 /**
@@ -41,13 +43,27 @@ const MODES: readonly {
 ];
 
 /**
- * Part-mode selection bar from the approved mesh-mode frames: Select [Auto | Body | Vertex 1 |
- * Edge 2 | Face 3] [X-ray]. One mode at a time; keys 1, 2 and 3 pick the sub-element modes.
+ * Part-mode Select options: Select [Auto | Body | Vertex 1 | Edge 2 | Face 3] [X-ray] [Multi].
+ * One mode at a time; keys 1, 2 and 3 pick the sub-element modes. Inside a screen with a
+ * `SelectOptionsHostProvider` the options live only in the click+hold menu on the rail Select
+ * button (nothing on screen otherwise, and picking a mode closes the menu); without a provider
+ * they render inline as a bar.
  */
-export function SelectionBar(props: SelectionBarProps): ReactElement {
-  return (
-    <div className="selection-bar" data-testid="selection-bar" role="toolbar" aria-label="Select">
-      <span className="selection-bar__label">Select</span>
+export function SelectionBar(props: SelectionBarProps): ReactElement | null {
+  const host = useSelectOptionsHost();
+  if (host === null) return null;
+  const bar = (
+    <div
+      className={host ? 'selection-bar selection-bar--menu' : 'selection-bar'}
+      data-testid="selection-bar"
+      role={host ? 'group' : 'toolbar'}
+      aria-label="Select"
+    >
+      {host ? (
+        <div className="select-popup__hd">PICK</div>
+      ) : (
+        <span className="selection-bar__label">Select</span>
+      )}
       <div className="selection-bar__seg" role="radiogroup" aria-label="Select mode">
         {MODES.map((m) => (
           <button
@@ -60,6 +76,7 @@ export function SelectionBar(props: SelectionBarProps): ReactElement {
             title={m.key ? `${m.label} (${m.key})` : m.label}
             onClick={() => {
               props.onMode(m.mode);
+              host?.close();
             }}
           >
             {m.label}
@@ -97,4 +114,5 @@ export function SelectionBar(props: SelectionBarProps): ReactElement {
       </div>
     </div>
   );
+  return host ? createPortal(bar, host.slot) : bar;
 }

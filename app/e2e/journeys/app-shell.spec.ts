@@ -413,14 +413,12 @@ test('loads the built PWA app shell with v2 chrome, About/licence, and desktop l
     await expect(page.getByTestId('part-empty-state')).toHaveCount(0);
 
     if (testInfo.project.name === 'desktop-mouse') {
-      // Fix #7: Features panel must not overlap SelectionBar at 1280x720.
+      // The Select options are not on screen until Select is held (Q-259), so the Features panel
+      // has nothing to overlap.
+      await expect(page.getByTestId('selection-bar')).toHaveCount(0);
       await page.getByTestId('rail-pull-left').click();
       await expect(page.getByTestId('features-panel')).toBeVisible();
-      const featBox = await page.getByTestId('features-panel').boundingBox();
-      const selBox = await page.getByTestId('selection-bar').boundingBox();
-      if (featBox && selBox) {
-        expect(featBox.x + featBox.width).toBeLessThanOrEqual(selBox.x);
-      }
+      await expect(page.getByTestId('selection-bar')).toHaveCount(0);
       await page.keyboard.press('Escape');
     }
 

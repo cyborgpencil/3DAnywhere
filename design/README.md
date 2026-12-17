@@ -505,6 +505,7 @@ Every frame, what it shows, its build status (**built** / **partial** / **not bu
 Under the live-documents rule (`AGENTS.md` §0) a stale frame is redrawn as a B&W sketch in the change that makes it stale (existing styled frames stay as-is until touched).
 
 - **Global right rail (2026-12-14):** `global-rail-01..06` are the live right rail: every tool stays visible, and a tool that does not apply stays disabled in place. Older frames that still draw a per-mode rail (Spline only in Sketch, Align omitted) or the earlier rail/tab strip (`main-ui-inner-v2.png`, `desk-01-sketch-main.png`, and the rest) are redrawn the next time a decision touches them. `motion-01..03` still show the older rail-button chrome until redrawn to match `motion-05-mode-desktop.png` (Mode drop-down `Motion Alt+7`).
+- **Part-mode Select options (Q-259, 2026-12-16):** the Auto/Body/Vertex/Edge/Face, X-ray and Multi options no longer float on screen; they live in the Select button's click+hold menu (the same menu as Click/Box/Circle/Lasso/Paint; a plain tap never shows them, a mode pick closes the menu). Frames that still draw the always-on bar: `selection-01-face-filter-hover`, `inner-01-part-select`, `mesh-mode-02..04` and `part-02`/`part-03`; redraw as B&W sketches when touched.
 
 ## Frames still to draw (2026-12-08)
 

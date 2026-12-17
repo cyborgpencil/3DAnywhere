@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { getSketchNode } from '@3da/core';
 import { projectWorldToScreen } from '@3da/render';
 import { gotoApp, createHarnessClient, createInputDriver, enterNumericValue } from '../drivers';
+import { pickSelectModeIfShown } from '../drivers/selectOptions';
 
 test.describe('dimensions.dimension journey', () => {
   test('dimensions line, circle, arc, toggles lock, and swaps over-constrained driving size across drivers', async ({
@@ -176,8 +177,7 @@ test.describe('dimensions.dimension journey', () => {
       expect(bossVol).toBeGreaterThan(6000);
 
       // 2. Select circular boss top face and open a sketch on it (press S -> new-sketch-use-face path).
-      const faceFilter = page.getByTestId('select-mode-face');
-      if (await faceFilter.isVisible()) await faceFilter.click();
+      await pickSelectModeIfShown(page, 'face');
       const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
       if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
       const topFacePt = projectWorldToScreen({ x: 0, y: 0, z: topZ }, bossState.camera, {

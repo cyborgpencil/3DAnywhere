@@ -9,6 +9,7 @@ import {
   type InputDriver,
 } from '../drivers';
 import { settledCamera } from '../drivers/cameraFrames';
+import { expectSelectMode, pickSelectMode } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 const SHOT_DIR = process.env.OUTLINER_DISC_SHOT_DIR ?? '';
@@ -207,8 +208,8 @@ async function runJourney(
     y: Math.round(canvasBox.y + 160),
   };
 
-  await page.getByTestId('select-mode-body').click();
-  await expect(page.getByTestId('select-mode-body')).toHaveAttribute('aria-checked', 'true');
+  await pickSelectMode(page, 'body');
+  await expectSelectMode(page, 'body');
   if (isTouch) {
     await page.touchscreen.tap(emptyPt.x, emptyPt.y);
   } else {
@@ -227,7 +228,7 @@ async function runJourney(
   // Switching to Auto intentionally clears selection, so re-select the whole body via Outliner
   // and verify click-and-hold in Auto mode still preserves the whole body.
   await page.keyboard.press('Escape');
-  await page.getByTestId('select-mode-auto').click();
+  await pickSelectMode(page, 'auto');
   await page.getByTestId('rail-pull-right').click();
   await page.getByTestId(`outliner-name-${discBodyId}`).click();
   await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-selected-kind', 'body');

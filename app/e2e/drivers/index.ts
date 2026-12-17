@@ -25,6 +25,15 @@ export {
 } from './extrudePanel';
 export { expectOverlaysWithinTolerance } from './overlayChecks';
 export { expectV2Screenshot } from './screenshot';
+export {
+  closeSelectOptions,
+  expectSelectMode,
+  openSelectOptions,
+  pickSelectMode,
+  pickSelectModeIfShown,
+  selectOption,
+  type SelectOptionMode,
+} from './selectOptions';
 
 /** Entry path + query for Playwright runs (preserves `?3da-test=1` when `PLAYWRIGHT_LIVE_URL` is set). */
 export function resolveAppEntryPath(): string {

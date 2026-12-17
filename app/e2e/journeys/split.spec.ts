@@ -8,6 +8,7 @@ import {
   type InputDriver,
   gotoApp,
 } from '../drivers';
+import { pickSelectMode } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -504,7 +505,7 @@ test.describe('split body journey', () => {
       await expectShapeCountAndSum(harness, 1, 12_000);
 
       // Preselect planar top face of Body 1 before triggering Split.
-      await page.getByTestId('select-mode-face').click();
+      await pickSelectMode(page, 'face');
       await clickTopFaceForSplit(page);
 
       await page.keyboard.press('x');

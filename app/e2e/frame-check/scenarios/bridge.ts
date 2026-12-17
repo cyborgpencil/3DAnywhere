@@ -3,6 +3,7 @@ import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 import { settledCamera } from '../../drivers/cameraFrames.ts';
 import type { FrameScenarioContext } from '../registry.ts';
 import type { HarnessClient, InputDriver } from '../../drivers/index.ts';
+import { pickSelectMode } from '../../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -121,7 +122,7 @@ export async function setupBridgeScene(
   const pt2 = { x: (b2.min.x + b2.max.x) / 2, y: (b2.min.y + b2.max.y) / 2, z: b2.max.z };
 
   // Face-center node on Body 1 top face.
-  await page.getByTestId('select-mode-face').click();
+  await pickSelectMode(page, 'face');
   await tapWorldPoint(page, harness, driver, pt1);
   await page.getByTestId('bottom-tab-add').click();
   await page.getByTestId('new-sketch-use-face').click();
@@ -135,7 +136,7 @@ export async function setupBridgeScene(
   await page.getByTestId('mode-dropdown').click();
   await page.getByTestId('mode-part').click();
   await page.getByTestId('view-cube-fit').click();
-  await page.getByTestId('select-mode-face').click();
+  await pickSelectMode(page, 'face');
   await tapWorldPoint(page, harness, driver, pt2);
   await page.getByTestId('bottom-tab-add').click();
   await page.getByTestId('new-sketch-use-face').click();

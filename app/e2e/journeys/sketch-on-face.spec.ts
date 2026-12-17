@@ -7,6 +7,7 @@ import {
   setExtrudeDepth,
   type HarnessClient,
 } from '../drivers';
+import { pickSelectMode, pickSelectModeIfShown } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -66,8 +67,7 @@ test.describe('Sketch on selected face journey', () => {
 
     // Keep the default oblique view (a locked Top view hides the 3D canvas); the top face sits just above center.
     // Turn on Face selection filter and click center of top face.
-    const faceFilter = page.getByTestId('select-mode-face');
-    if (await faceFilter.isVisible()) await faceFilter.click();
+    await pickSelectModeIfShown(page, 'face');
     const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
     if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
     const cx = canvasBox.x + canvasBox.width / 2;
@@ -128,9 +128,7 @@ test.describe('Sketch on selected face journey', () => {
     await expectTopZ(harness, 9.5);
     await expect(page.getByTestId('world-view-canvas')).toBeVisible();
 
-    const faceFilter = page.getByTestId('select-mode-face');
-    await expect(faceFilter).toBeVisible();
-    await faceFilter.click();
+    await pickSelectMode(page, 'face');
     const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
     if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
     const cx = canvasBox.x + canvasBox.width / 2;
@@ -242,9 +240,7 @@ test.describe('Sketch on selected face journey', () => {
     await expectTopZ(harness, 9.5);
     await expect(page.getByTestId('world-view-canvas')).toBeVisible();
 
-    const faceFilter = page.getByTestId('select-mode-face');
-    await expect(faceFilter).toBeVisible();
-    await faceFilter.tap();
+    await pickSelectMode(page, 'face');
     await driver.tap({ dx: 0, dy: -25 });
     await page.getByTestId('bottom-tab-add').tap();
     await expect(page.getByTestId('new-sketch-use-face')).toBeEnabled();
@@ -312,7 +308,7 @@ test.describe('Sketch on selected face journey', () => {
       await expectTopZ(harness, 49.5);
 
       // 3. Pick Base top face (on right exposed shelf away from upright) and sketch a circle boss.
-      await page.getByTestId('select-mode-face').click();
+      await pickSelectMode(page, 'face');
       const snap = await harness.readHarnessState();
       const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
       if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');

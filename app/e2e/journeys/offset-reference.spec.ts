@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoApp, createHarnessClient, createInputDriver, type HarnessClient } from '../drivers';
 import { runOffset03Scenario, runOffset04Scenario } from '../frame-check/scenarios/offset.ts';
+import { pickSelectModeIfShown } from '../drivers/selectOptions';
 
 const KERNEL_WAIT_MS = 480_000;
 
@@ -59,8 +60,7 @@ test.describe('Offset Approach A: face outline as locked reference', () => {
     await expect(page.getByTestId('world-view-canvas')).toBeVisible();
 
     // Pick the top planar face and press S to create Sketch 2 on the face.
-    const faceFilter = page.getByTestId('select-mode-face');
-    if (await faceFilter.isVisible()) await faceFilter.click();
+    await pickSelectModeIfShown(page, 'face');
     const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
     if (!canvasBox) throw new Error('world-view-canvas missing boundingBox');
     const cx = canvasBox.x + canvasBox.width / 2;
