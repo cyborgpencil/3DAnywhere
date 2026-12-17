@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import type { Point2 } from '../../../photo-calibration/src/index';
-import type { PhotoTraceImage, PhotoTraceResult } from '../photoTraceTypes';
+import type { PhotoTraceImage, PhotoTraceResult, PhotoTraceSeed } from '../photoTraceTypes';
 import type { PhotoTraceSessionApi } from './usePhotoTraceSession';
 
 type ViewTransform = { readonly scale: number; readonly ox: number; readonly oy: number };
@@ -91,20 +91,77 @@ function drawTraceOverlay(
   view: ViewTransform,
   pxPerMm: number,
   result: PhotoTraceResult,
+  seeds: readonly PhotoTraceSeed[],
 ): void {
   const colorMap = { outside: '#2ec4b6', inside: '#ff9f1c', centerline: '#56cfe1' } as const;
-  for (const path of result.paths) {
-    if (path.pointsMm.length < 2) continue;
-    ctx.strokeStyle = colorMap[path.kind];
-    ctx.lineWidth = 2;
+  if (result.primitives.length > 0) {
+    for (const prim of result.primitives) {
+      ctx.strokeStyle = colorMap[prim.pathKind];
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (prim.kind === 'line') {
+        ctx.moveTo(
+          view.ox + prim.a.x * pxPerMm * view.scale,
+          view.oy + prim.a.y * pxPerMm * view.scale,
+        );
+        ctx.lineTo(
+          view.ox + prim.b.x * pxPerMm * view.scale,
+          view.oy + prim.b.y * pxPerMm * view.scale,
+        );
+      } else if (prim.kind === 'circle') {
+        ctx.arc(
+          view.ox + prim.center.x * pxPerMm * view.scale,
+          view.oy + prim.center.y * pxPerMm * view.scale,
+          prim.radiusMm * pxPerMm * view.scale,
+          0,
+          Math.PI * 2,
+        );
+      } else if (prim.kind === 'arc') {
+        const a0 = Math.atan2(prim.start.y - prim.center.y, prim.start.x - prim.center.x);
+        const a1 = a0 + prim.sweepRad;
+        ctx.arc(
+          view.ox + prim.center.x * pxPerMm * view.scale,
+          view.oy + prim.center.y * pxPerMm * view.scale,
+          prim.radiusMm * pxPerMm * view.scale,
+          a0,
+          a1,
+          prim.sweepRad < 0,
+        );
+      } else if (prim.controlPoints.length >= 2) {
+        prim.controlPoints.forEach((pt, idx) => {
+          const sx = view.ox + pt.x * pxPerMm * view.scale;
+          const sy = view.oy + pt.y * pxPerMm * view.scale;
+          if (idx === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+      }
+      ctx.stroke();
+    }
+  } else {
+    for (const path of result.paths) {
+      if (path.pointsMm.length < 2) continue;
+      ctx.strokeStyle = colorMap[path.kind];
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      path.pointsMm.forEach((pt, idx) => {
+        const sx = view.ox + pt.x * pxPerMm * view.scale;
+        const sy = view.oy + pt.y * pxPerMm * view.scale;
+        if (idx === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      });
+      if (path.closed) ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  for (const seed of seeds) {
+    const sx = view.ox + seed.xMm * pxPerMm * view.scale;
+    const sy = view.oy + seed.yMm * pxPerMm * view.scale;
+    ctx.fillStyle = seed.kind === 'fg' ? '#2ec4b6' : '#ff9f1c';
     ctx.beginPath();
-    path.pointsMm.forEach((pt, idx) => {
-      const sx = view.ox + pt.x * pxPerMm * view.scale;
-      const sy = view.oy + pt.y * pxPerMm * view.scale;
-      if (idx === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
-    });
-    if (path.closed) ctx.closePath();
+    ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
   }
 }
@@ -198,10 +255,36 @@ function useStageCanvasSurface(
     );
     if (session.step === 'calibrate') drawCalibrationOverlay(ctx, view, session);
     else if (session.rectified && session.result)
-      drawTraceOverlay(ctx, view, session.rectified.pxPerMm, session.result);
+      drawTraceOverlay(
+        ctx,
+        view,
+        session.rectified.pxPerMm,
+        session.result,
+        session.params.foregroundSeeds,
+      );
   }, [canvasRef, session, size.h, size.w, sourceCanvas, view]);
 
   return { size, view };
+}
+
+function pickPointFromStageEvent(
+  event: PointerEvent<HTMLDivElement>,
+  view: ViewTransform | null,
+  activeImage: PhotoTraceImage | null,
+  session: PhotoTraceSessionApi,
+): void {
+  if (event.button !== 0 || !view || !activeImage || session.cameraOn) return;
+  const canPickTraceSeed = session.step === 'trace' && session.ai.seedMode !== 'off';
+  if (session.step !== 'calibrate' && !canPickTraceSeed) return;
+  const rect = event.currentTarget.getBoundingClientRect();
+  const rawX = (event.clientX - rect.left - view.ox) / view.scale;
+  const rawY = (event.clientY - rect.top - view.oy) / view.scale;
+  if (rawX >= -8 && rawY >= -8 && rawX <= activeImage.width + 8 && rawY <= activeImage.height + 8) {
+    session.addPickedPoint({
+      x: Math.max(0, Math.min(activeImage.width, rawX)),
+      y: Math.max(0, Math.min(activeImage.height, rawY)),
+    });
+  }
 }
 
 /** Interactive stage rendering either the calibration photo or the rectified 1:1 trace preview. */
@@ -218,25 +301,6 @@ export function PhotoTraceStage({
     session.step === 'trace' && session.rectified ? session.rectified.image : session.photo;
   const { size, view } = useStageCanvasSurface(wrapRef, canvasRef, session, activeImage, zoomMul);
 
-  const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
-    if (event.button !== 0 || !view || !activeImage || session.cameraOn) return;
-    if (session.step !== 'calibrate') return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const rawX = (event.clientX - rect.left - view.ox) / view.scale;
-    const rawY = (event.clientY - rect.top - view.oy) / view.scale;
-    if (
-      rawX >= -8 &&
-      rawY >= -8 &&
-      rawX <= activeImage.width + 8 &&
-      rawY <= activeImage.height + 8
-    ) {
-      session.addPickedPoint({
-        x: Math.max(0, Math.min(activeImage.width, rawX)),
-        y: Math.max(0, Math.min(activeImage.height, rawY)),
-      });
-    }
-  };
-
   return (
     <div
       ref={wrapRef}
@@ -246,7 +310,9 @@ export function PhotoTraceStage({
       data-origin={
         view ? `${Math.round(view.ox).toString()},${Math.round(view.oy).toString()}` : ''
       }
-      onPointerDown={handlePointerDown}
+      onPointerDown={(e) => {
+        pickPointFromStageEvent(e, view, activeImage, session);
+      }}
       onContextMenu={(event) => {
         event.preventDefault();
       }}

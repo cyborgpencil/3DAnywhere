@@ -12,7 +12,8 @@ import {
   type SketchLayer,
   type Vec2Mm,
 } from '@3da/core';
-import type { PhotoTracePathMm, PhotoTraceResult } from './photoTraceTypes';
+import type { Point2 } from '../../photo-calibration/src/index';
+import type { PhotoTracePathMm, PhotoTracePrimitive, PhotoTraceResult } from './photoTraceTypes';
 
 const PHOTO_TRACE_LAYER_NAME = 'Photo Trace';
 const PHOTO_TRACE_LAYER_COLOR = '#2ec4b6';
@@ -28,7 +29,47 @@ function pathToSvgD(path: PhotoTracePathMm): string {
   return cmds.join(' ');
 }
 
-/** Builds a clean `1:1` millimetre SVG containing the extracted Photo Trace paths. */
+function splineToSvgD(pts: readonly Point2[], closed: boolean): string {
+  if (pts.length < 2) return '';
+  const p0 = pts[0];
+  if (!p0) return '';
+  if (pts.length === 2) {
+    const p1 = pts[1];
+    return p1 ? `M${fmt(p0.x)} ${fmt(p0.y)} L${fmt(p1.x)} ${fmt(p1.y)}` : '';
+  }
+  const cmds = [`M${fmt(p0.x)} ${fmt(p0.y)}`];
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const cur = pts[i];
+    const next = pts[i + 1];
+    if (!cur || !next) continue;
+    const mx = (cur.x + next.x) * 0.5;
+    const my = (cur.y + next.y) * 0.5;
+    cmds.push(`Q${fmt(cur.x)} ${fmt(cur.y)} ${fmt(mx)} ${fmt(my)}`);
+  }
+  const last = pts[pts.length - 1];
+  if (last) cmds.push(`L${fmt(last.x)} ${fmt(last.y)}`);
+  if (closed) cmds.push('Z');
+  return cmds.join(' ');
+}
+
+function primitiveToSvgElement(prim: PhotoTracePrimitive): string {
+  if (prim.kind === 'circle') {
+    return `<circle cx="${fmt(prim.center.x)}" cy="${fmt(prim.center.y)}" r="${fmt(prim.radiusMm)}"/>`;
+  }
+  if (prim.kind === 'line') {
+    return `<path d="M${fmt(prim.a.x)} ${fmt(prim.a.y)} L${fmt(prim.b.x)} ${fmt(prim.b.y)}"/>`;
+  }
+  if (prim.kind === 'arc') {
+    const largeArc = Math.abs(prim.sweepRad) > Math.PI ? 1 : 0;
+    const sweep = prim.sweepRad >= 0 ? 1 : 0;
+    const r = fmt(prim.radiusMm);
+    return `<path d="M${fmt(prim.start.x)} ${fmt(prim.start.y)} A${r} ${r} 0 ${String(largeArc)} ${String(sweep)} ${fmt(prim.end.x)} ${fmt(prim.end.y)}"/>`;
+  }
+  const d = splineToSvgD(prim.controlPoints, prim.closed);
+  return d ? `<path d="${d}"/>` : '';
+}
+
+/** Builds a clean `1:1` millimetre SVG using fitted CAD primitives (`circle`, `arc`, `line`, `spline`). */
 export function buildPhotoTraceSvg(result: PhotoTraceResult): string {
   const w = fmt(Math.max(1, result.widthMm));
   const h = fmt(Math.max(1, result.heightMm));
@@ -37,9 +78,16 @@ export function buildPhotoTraceSvg(result: PhotoTraceResult): string {
     inside: [],
     centerline: [],
   };
-  for (const path of result.paths) {
-    const d = pathToSvgD(path);
-    if (d) groups[path.kind].push(`<path d="${d}"/>`);
+  if (result.primitives.length > 0) {
+    for (const prim of result.primitives) {
+      const el = primitiveToSvgElement(prim);
+      if (el) groups[prim.pathKind].push(el);
+    }
+  } else {
+    for (const path of result.paths) {
+      const d = pathToSvgD(path);
+      if (d) groups[path.kind].push(`<path d="${d}"/>`);
+    }
   }
   const lines = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">`,
@@ -97,9 +145,73 @@ function appendSketchLinesForPath(
   }
 }
 
+function appendSketchPrimitive(
+  prim: PhotoTracePrimitive,
+  result: PhotoTraceResult,
+  offsetMm: Vec2Mm,
+  layerId: NodeId,
+  nextId: IdGenerator,
+  ensurePoint: (pt: Vec2Mm) => NodeId,
+  entities: SketchEntity[],
+): void {
+  const toSketchPt = (p: Point2): Vec2Mm => ({
+    x: p.x - result.widthMm * 0.5 + offsetMm.x,
+    y: result.heightMm * 0.5 - p.y + offsetMm.y,
+  });
+  if (prim.kind === 'line') {
+    const startPointId = ensurePoint(toSketchPt(prim.a));
+    const endPointId = ensurePoint(toSketchPt(prim.b));
+    if (startPointId !== endPointId) {
+      entities.push({
+        id: nextId(),
+        kind: 'line',
+        startPointId,
+        endPointId,
+        construction: false,
+        layerId,
+      });
+    }
+    return;
+  }
+  if (prim.kind === 'circle') {
+    entities.push({
+      id: nextId(),
+      kind: 'circle',
+      centerPointId: ensurePoint(toSketchPt(prim.center)),
+      diameterMm: prim.radiusMm * 2,
+      construction: false,
+      layerId,
+    });
+    return;
+  }
+  if (prim.kind === 'arc') {
+    entities.push({
+      id: nextId(),
+      kind: 'arc',
+      startPointId: ensurePoint(toSketchPt(prim.start)),
+      midPointId: ensurePoint(toSketchPt(prim.mid)),
+      endPointId: ensurePoint(toSketchPt(prim.end)),
+      construction: false,
+      layerId,
+    });
+    return;
+  }
+  const controlPointIds = prim.controlPoints.map((p) => ensurePoint(toSketchPt(p)));
+  if (controlPointIds.length >= 2) {
+    entities.push({
+      id: nextId(),
+      kind: 'spline',
+      controlPointIds,
+      construction: false,
+      curveMode: 'through',
+      layerId,
+    });
+  }
+}
+
 /**
  * Builds an atomic command batch creating a dedicated `"Photo Trace"` sketch layer and inserting
- * `1:1` mm `point` and `line` `SketchEntity` records into `sketchId`.
+ * `1:1` mm `circle`, `arc`, `line`, and `spline` `SketchEntity` records into `sketchId`.
  */
 export function buildPhotoTraceSketchCommands(
   doc: ProjectDocument,
@@ -113,7 +225,7 @@ export function buildPhotoTraceSketchCommands(
   readonly layerId: NodeId | null;
 } {
   const sketch = getSketchNode(doc, sketchId);
-  if (!sketch || result.paths.length === 0) {
+  if (!sketch || (result.paths.length === 0 && result.primitives.length === 0)) {
     return { commands: [], entityCount: 0, layerId: null };
   }
   const layerId = nextId();
@@ -143,8 +255,14 @@ export function buildPhotoTraceSketchCommands(
   };
 
   const offset = options?.offsetMm ?? { x: 0, y: 0 };
-  for (const path of result.paths) {
-    appendSketchLinesForPath(path, offset, layerId, nextId, ensurePoint, entities);
+  if (result.primitives.length > 0) {
+    for (const prim of result.primitives) {
+      appendSketchPrimitive(prim, result, offset, layerId, nextId, ensurePoint, entities);
+    }
+  } else {
+    for (const path of result.paths) {
+      appendSketchLinesForPath(path, offset, layerId, nextId, ensurePoint, entities);
+    }
   }
   if (entities.length === 0) {
     return { commands: [], entityCount: 0, layerId: null };

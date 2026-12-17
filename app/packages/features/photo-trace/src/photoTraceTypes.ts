@@ -32,6 +32,18 @@ export type PhotoTraceCalibration = {
 
 export type PhotoTraceContourMode = 'outside' | 'inside' | 'all' | 'centerline';
 
+export type PhotoTraceSeedKind = 'fg' | 'bg';
+
+export type PhotoTraceSeed = {
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly kind: PhotoTraceSeedKind;
+};
+
+export type PhotoTraceCurveFitMode = 'cad' | 'polyline';
+
+export type PhotoTraceAiPackStatus = 'not-installed' | 'downloading' | 'installed' | 'error';
+
 export type PhotoTraceParams = {
   readonly thresholdPct: number;
   readonly contrastPct: number;
@@ -39,6 +51,13 @@ export type PhotoTraceParams = {
   readonly contourMode: PhotoTraceContourMode;
   readonly simplifyMm: number;
   readonly ignoreSpecksPx: number;
+  readonly aiOutlineEnabled: boolean;
+  readonly shadowCleanup: boolean;
+  readonly foregroundSeeds: readonly PhotoTraceSeed[];
+  readonly curveFitMode: PhotoTraceCurveFitMode;
+  readonly curveToleranceMm: number;
+  readonly zOffsetMm: number;
+  readonly cameraHeightMm: number;
 };
 
 export type PhotoTracePathKind = 'outside' | 'inside' | 'centerline';
@@ -52,16 +71,54 @@ export type PhotoTracePathMm = {
   readonly sketchPointsMm: readonly Point2[];
 };
 
+export type PhotoTracePrimitive =
+  | {
+      readonly kind: 'line';
+      readonly pathKind: PhotoTracePathKind;
+      readonly a: Point2;
+      readonly b: Point2;
+    }
+  | {
+      readonly kind: 'circle';
+      readonly pathKind: PhotoTracePathKind;
+      readonly center: Point2;
+      readonly radiusMm: number;
+    }
+  | {
+      readonly kind: 'arc';
+      readonly pathKind: PhotoTracePathKind;
+      readonly start: Point2;
+      readonly mid: Point2;
+      readonly end: Point2;
+      readonly center: Point2;
+      readonly radiusMm: number;
+      readonly sweepRad: number;
+    }
+  | {
+      readonly kind: 'spline';
+      readonly pathKind: PhotoTracePathKind;
+      readonly controlPoints: readonly Point2[];
+      readonly closed: boolean;
+    };
+
 export type PhotoTraceResult = {
   readonly widthMm: number;
   readonly heightMm: number;
   readonly paths: readonly PhotoTracePathMm[];
+  readonly primitives: readonly PhotoTracePrimitive[];
   readonly outsideCount: number;
   readonly insideCount: number;
   readonly centerlineCount: number;
+  readonly lineCount: number;
+  readonly arcCount: number;
+  readonly circleCount: number;
+  readonly splineCount: number;
   readonly nodeCount: number;
   readonly spanWidthMm: number;
   readonly spanHeightMm: number;
+  readonly parallaxScale: number;
+  readonly aiOutlineUsed: boolean;
+  readonly aiConfidencePct: number | null;
 };
 
 export const DEFAULT_PHOTO_TRACE_PARAMS: PhotoTraceParams = {
@@ -71,4 +128,11 @@ export const DEFAULT_PHOTO_TRACE_PARAMS: PhotoTraceParams = {
   contourMode: 'all',
   simplifyMm: 0.25,
   ignoreSpecksPx: 16,
+  aiOutlineEnabled: false,
+  shadowCleanup: true,
+  foregroundSeeds: [],
+  curveFitMode: 'cad',
+  curveToleranceMm: 0.35,
+  zOffsetMm: 0,
+  cameraHeightMm: 350,
 };

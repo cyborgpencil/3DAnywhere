@@ -42,6 +42,7 @@ import {
 } from './errors/errorsBus';
 import { AppProjectScreenOverlay } from './projectScreen/AppProjectScreenOverlay';
 import { AppDrawLayersOverlay } from './draw/AppDrawLayersOverlay';
+import { DrawPhotoTraceHost } from './draw/LazyPhotoTraceChrome';
 import { useProjectThumbnailAutosave } from './projectScreen/useProjectThumbnailAutosave';
 import { AppSettingsOverlay } from './settings/AppSettingsOverlay';
 import {
@@ -276,6 +277,7 @@ function renderAppExtraChildren(args: {
   readonly openSnapshotsMenu: () => void;
   readonly openFeaturesPanel: () => void;
   readonly onFocusDraw?: (() => void) | undefined;
+  readonly isDrawMode: boolean;
   readonly flushAutosave: () => Promise<void>;
   readonly enableTestHarness?: boolean | undefined;
 }): ReactElement {
@@ -327,6 +329,7 @@ function renderAppExtraChildren(args: {
       >
         <AppDrawLayersOverlay runtime={args.activeRuntime} onFocusDraw={args.onFocusDraw} />
       </PanelErrorBoundary>
+      <DrawPhotoTraceHost runtime={args.activeRuntime} isDrawMode={args.isDrawMode} />
       {args.enableTestHarness ? <LazyTestHarnessBridge runtime={args.activeRuntime} /> : null}
     </>
   );
@@ -410,6 +413,7 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
           openSnapshotsMenu,
           openFeaturesPanel,
           onFocusDraw: sketchUiProps.onSelectModeSketch,
+          isDrawMode: sketchUiProps.uiMode === 'draw',
           flushAutosave,
           enableTestHarness,
         })}

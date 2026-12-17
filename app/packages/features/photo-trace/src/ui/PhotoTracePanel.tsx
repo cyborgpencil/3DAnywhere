@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { PHOTO_TRACE_SHEET_PRESETS } from '../photoTraceCalibrate';
 import type { PhotoTraceSheetPresetId } from '../photoTraceTypes';
 import { TraceControlsSection } from './PhotoTraceControls';
+import { PhotoTraceParallaxFields } from './PhotoTraceParallaxFields';
 import type { PhotoTraceSessionApi } from './usePhotoTraceSession';
 
 function PhotoCaptureSection({
@@ -277,6 +278,8 @@ function CalibrateSection({ session }: { readonly session: PhotoTraceSessionApi 
       {session.calMethod === 'manual-quad' ? <QuadCalControls session={session} /> : null}
       {session.calMethod === 'scale-bar' ? <ScaleBarCalControls session={session} /> : null}
 
+      <PhotoTraceParallaxFields params={session.params} updateParams={session.updateParams} />
+
       <button
         type="button"
         className="ptr-btn ptr-btn--primary"
@@ -326,7 +329,9 @@ export function PhotoTracePanel({
     >
       <div className="ptr-hd">
         <h2 className="ptr-title">Photo Trace</h2>
-        <span className="ptr-badge">{session.step === 'trace' ? '1:1 Trace' : 'Phase 1'}</span>
+        <span className="ptr-badge">
+          {session.step === 'trace' ? '1:1 Trace' : '1:1 Calibrate'}
+        </span>
       </div>
       {session.step === 'calibrate' ? (
         <>

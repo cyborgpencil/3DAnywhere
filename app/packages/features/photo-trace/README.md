@@ -1,10 +1,10 @@
 # @3da/feature-photo-trace
 
-Lazy-loaded **2D Photo Trace (Shaper Trace)** module for Draw Mode, gated behind the default-OFF `photoTrace` feature flag (`?flag-photoTrace=1`).
+Lazy-loaded **2D Photo Trace (Shaper Trace)** module for Draw Mode, enabled by default via `photoTrace: true` (`?flag-photoTrace=0` opt-out) under Draw `Convert › Photo trace`.
 
-Reuses the shared `packages/features/photo-calibration` library (`DICT_3DA_4X4` 4-corner fiducial marker detection, homography solver, bilinear rectification, and printable A4/Letter marker sheets) without importing `svg-mode` or `measure-mode`.
+Reuses the shared `packages/features/photo-calibration` library (`DICT_3DA_4X4` 4-corner fiducial marker detection, homography solver, bilinear rectification, parallax scale helper, and printable A4/Letter marker sheets) without importing `svg-mode` or `measure-mode`.
 
-## Phase 1 Pipeline
+## Pipeline
 
 1. **Capture or import photo:** rear camera frame capture (`freezePhotoFrame`) or image file load (`photoFromBlob`), capped at `3200 px` on the long side.
 2. **Calibrate & rectify (`photoTraceCalibrate.ts`):**
@@ -12,5 +12,7 @@ Reuses the shared `packages/features/photo-calibration` library (`DICT_3DA_4X4` 
    - `4 Corners`: manual 4-corner quad (`TL → TR → BR → BL`) against `A4`, `Letter`, `Credit card`, or `Custom (W × H mm)`.
    - `Scale bar`: two clicked points with a typed `knownMm` distance for uniform `1:1` scaling.
    - `rectifyPhotoToMm`: warps the RGBA photo to a straight-on `1:1` mm canvas (`<= 2000 px`, `<= 8 px/mm`).
-3. **Extract contours (`photoTraceContours.ts`, `photoTraceThinning.ts`):** contrast + luminance threshold + despeckle + marching-squares loops (nesting-depth classified into `outside` / `inside` / `all`) or Zhang-Suen skeleton polylines (`centerline`), simplified in mm via Ramer-Douglas-Peucker.
-4. **Output (`photoTraceExport.ts`):** clean `1:1` mm SVG (`width="…mm" height="…mm"`) or atomic undoable `Photo Trace` sketch layer of `1:1` mm `point` + `line` `SketchEntity` records in the active Draw sketch.
+   - **Parallax Z-offset (`photoTraceCurveFit.ts`):** radial parallax scale compensation (`applyParallaxScale`) from `Face Z offset mm` and `Camera height mm` for raised part faces.
+3. **Opt-in AI foreground outlining (`photoTraceAiPack.ts`, `photoTraceForeground.ts`):** separately cached on-demand Cache Storage pack (`3da-photo-trace-ai-pack-v1`, outside Workbox precache caps) with border background modelling, chromaticity shadow/glare suppression, `+ Object` / `- Bg` seed pins, and hole preservation.
+4. **Extract contours & fit CAD curves (`photoTraceContours.ts`, `photoTraceThinning.ts`, `photoTraceCurveFit.ts`):** contrast + luminance threshold + despeckle + marching-squares loops (`outside` / `inside` / `all`) or Zhang-Suen `centerline`, Ramer-Douglas-Peucker simplification, and smart CAD `circle`, `arc`, `line`, and `spline` fitting (`Curves` mode with `Polyline` fallback).
+5. **Output (`photoTraceExport.ts`):** clean `1:1` mm SVG (`<circle>`, `A`, `Q`, `M/L` at `width="…mm" height="…mm"`) or atomic undoable `Photo Trace` sketch layer emitting real CAD `circle`, `arc`, `line`, and `spline` `SketchEntity` records in the active Draw sketch.

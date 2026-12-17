@@ -120,9 +120,10 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason: 'Measure Mode Phase 1 & 2 enabled by default (?flag-measureMode=0 opt-out).',
   },
   photoTrace: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-03-31',
-    reason: 'Staged rollout for Draw Mode 2D Photo Trace (Shaper Trace), ON after Phase 2.',
+    reason:
+      'Draw Mode 2D Photo Trace (Phase 1 + Phase 2 AI outlining & curve fitting) enabled by default (?flag-photoTrace=0 opt-out).',
   },
 };
 

@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react';
 import type { PhotoTraceContourMode } from '../photoTraceTypes';
+import { PhotoTraceAiSection } from './PhotoTraceAiSection';
+import { PhotoTraceCurveSection } from './PhotoTraceCurveSection';
 import type { PhotoTraceSessionApi } from './usePhotoTraceSession';
 
 function TraceFilterSliders({ session }: { readonly session: PhotoTraceSessionApi }): ReactElement {
@@ -135,11 +137,18 @@ export function TraceControlsSection({
   readonly onAddToDraw: () => void;
   readonly onExportSvg: () => void;
 }): ReactElement {
-  const { params } = session;
+  const { params, result } = session;
   return (
     <>
       <h3 className="ptr-step">3 Trace</h3>
+      <PhotoTraceAiSection
+        params={params}
+        updateParams={session.updateParams}
+        ai={session.ai}
+        confidencePct={result?.aiConfidencePct ?? null}
+      />
       <TraceFilterSliders session={session} />
+      <PhotoTraceCurveSection params={params} updateParams={session.updateParams} result={result} />
       <div className="ptr-grid2">
         {(
           [

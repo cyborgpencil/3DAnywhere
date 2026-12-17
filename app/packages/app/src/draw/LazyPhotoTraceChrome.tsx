@@ -105,21 +105,22 @@ function LazyPhotoTraceChrome({
   );
 }
 
+const NOOP = (): void => {};
+const NOOP_TOAST: ShowToast = () => {};
+
 /**
  * Isolated Draw Mode Photo Trace host: subscribes to external `photoTraceState` so toggling it
  * never triggers re-renders on `App`, and keeps `photo-trace` out of the initial bundle.
  */
 export function DrawPhotoTraceHost({
   runtime,
-  ensureSketchReady,
-  showToast,
+  isDrawMode,
 }: {
   readonly runtime: AppRuntime;
-  readonly ensureSketchReady: () => void;
-  readonly showToast: ShowToast;
+  readonly isDrawMode: boolean;
 }): ReactElement | null {
   const ui = useSyncExternalStore(subscribePhotoTraceUi, getPhotoTraceUiSnapshot);
-  if (!isFeatureEnabled('photoTrace') || !ui.open) return null;
+  if (!isFeatureEnabled('photoTrace') || !isDrawMode || !ui.open) return null;
   return (
     <PanelErrorBoundary
       boundaryId="draw-photo-trace-workspace"
@@ -133,8 +134,8 @@ export function DrawPhotoTraceHost({
     >
       <LazyPhotoTraceChrome
         runtime={runtime}
-        ensureSketchReady={ensureSketchReady}
-        showToast={showToast}
+        ensureSketchReady={ui.ensureSketchReady ?? NOOP}
+        showToast={ui.showToast ?? NOOP_TOAST}
       />
     </PanelErrorBoundary>
   );

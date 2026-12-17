@@ -26,6 +26,7 @@ import {
   type PhotoTraceResult,
   type PhotoTraceSheetPresetId,
 } from '../photoTraceTypes';
+import { usePhotoTraceAiState, type PhotoTraceAiControlApi } from './usePhotoTraceAiState';
 
 export type PhotoTraceStep = 'calibrate' | 'trace';
 
@@ -63,6 +64,7 @@ export type PhotoTraceSessionApi = {
   readonly updateParams: (patch: Partial<PhotoTraceParams>) => void;
   readonly result: PhotoTraceResult | null;
   readonly statusMessage: string;
+  readonly ai: PhotoTraceAiControlApi;
   readonly startCamera: () => Promise<void>;
   readonly captureCameraFrame: () => void;
   readonly loadPhotoFile: (file: File) => Promise<void>;
@@ -383,6 +385,31 @@ function useCalibrationControls(
   };
 }
 
+function useTraceOutputActions(
+  params: PhotoTraceParams,
+  rectified: RectifiedFrame | null,
+  aiPriors: PhotoTraceAiControlApi['aiPriors'],
+) {
+  const result = useMemo<PhotoTraceResult | null>(() => {
+    if (!rectified) return null;
+    return extractPhotoTraceContours(
+      rectified.image,
+      rectified.pxPerMm,
+      rectified.widthMm,
+      rectified.heightMm,
+      params,
+      { aiPriors },
+    );
+  }, [aiPriors, params, rectified]);
+
+  const buildExportSvg = useCallback((): string | null => {
+    if (!result || (result.paths.length === 0 && result.primitives.length === 0)) return null;
+    return buildPhotoTraceSvg(result);
+  }, [result]);
+
+  return { result, buildExportSvg };
+}
+
 /** Manages state and calibration/contour pipeline for the Draw Mode Photo Trace workspace. */
 export function usePhotoTraceSession(): PhotoTraceSessionApi {
   const [step, setStep] = useState<PhotoTraceStep>('calibrate');
@@ -393,24 +420,36 @@ export function usePhotoTraceSession(): PhotoTraceSessionApi {
 
   const cal = useCalibrationControls(photo, setStep, setRectified, setStatusMessage);
   const { clearPickedPoints } = cal;
+  const updateParams = useCallback((patch: Partial<PhotoTraceParams>) => {
+    setParams((prev) => ({ ...prev, ...patch }));
+  }, []);
+  const ai = usePhotoTraceAiState(updateParams, setStatusMessage);
 
   const onPhotoLoaded = useCallback(
     (img: PhotoTraceImage, msg: string) => {
       setPhoto(img);
       clearPickedPoints();
+      updateParams({ foregroundSeeds: [] });
       setStep('calibrate');
       setStatusMessage(msg);
     },
-    [clearPickedPoints],
+    [clearPickedPoints, updateParams],
   );
-
   const capture = usePhotoCaptureSource(onPhotoLoaded, setStatusMessage);
 
   const addPickedPoint = useCallback(
     (pt: Point2) => {
-      if (step === 'calibrate') cal.addPickedPoint(pt);
+      if (step === 'calibrate') {
+        cal.addPickedPoint(pt);
+        return;
+      }
+      if (rectified && ai.seedMode !== 'off') {
+        const kind = ai.seedMode;
+        const seed = { xMm: pt.x / rectified.pxPerMm, yMm: pt.y / rectified.pxPerMm, kind };
+        setParams((prev) => ({ ...prev, foregroundSeeds: [...prev.foregroundSeeds, seed] }));
+      }
     },
-    [cal, step],
+    [ai.seedMode, cal, rectified, step],
   );
 
   const rectifyNow = useCallback(() => {
@@ -427,35 +466,17 @@ export function usePhotoTraceSession(): PhotoTraceSessionApi {
     }
   }, [cal.calibration, photo]);
 
-  const updateParams = useCallback((patch: Partial<PhotoTraceParams>) => {
-    setParams((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const result = useMemo<PhotoTraceResult | null>(() => {
-    if (!rectified) return null;
-    return extractPhotoTraceContours(
-      rectified.image,
-      rectified.pxPerMm,
-      rectified.widthMm,
-      rectified.heightMm,
-      params,
-    );
-  }, [params, rectified]);
-
+  const { result, buildExportSvg } = useTraceOutputActions(params, rectified, ai.aiPriors);
   const downloadSheetSvg = useCallback((paper: 'a4' | 'letter') => {
     const sheet = buildCalibrationSheetSvg(paper);
     downloadTextFile(sheet.svg, sheet.filename, 'image/svg+xml');
     setStatusMessage(`Downloaded ${sheet.filename}. Print at 100% scale.`);
   }, []);
 
-  const buildExportSvg = useCallback((): string | null => {
-    if (!result || result.paths.length === 0) return null;
-    return buildPhotoTraceSvg(result);
-  }, [result]);
-
   return {
     ...capture,
     ...cal,
+    ai,
     step,
     setStep,
     photo,

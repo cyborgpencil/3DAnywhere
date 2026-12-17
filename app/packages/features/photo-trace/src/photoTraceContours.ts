@@ -1,4 +1,7 @@
 import type { Point2 } from '../../photo-calibration/src/index';
+import type { AiPackModelPriors } from './photoTraceAiPack';
+import { applyParallaxCompensation, fitPhotoTracePrimitives } from './photoTraceCurveFit';
+import { segmentForegroundMask } from './photoTraceForeground';
 import {
   buildForegroundMask,
   extractCenterlinePolylines,
@@ -10,6 +13,7 @@ import type {
   PhotoTraceParams,
   PhotoTracePathKind,
   PhotoTracePathMm,
+  PhotoTracePrimitive,
   PhotoTraceResult,
 } from './photoTraceTypes';
 
@@ -217,49 +221,114 @@ function toPathMm(
   return { kind, closed, pointsMm, sketchPointsMm };
 }
 
-function summarizeTrace(
+function polylinePrimitivesForPaths(paths: readonly PhotoTracePathMm[]): PhotoTracePrimitive[] {
+  const out: PhotoTracePrimitive[] = [];
+  for (const path of paths) {
+    const pts = path.pointsMm;
+    const count = path.closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < count; i += 1) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      if (!a || !b || Math.hypot(b.x - a.x, b.y - a.y) < 1e-4) continue;
+      out.push({ kind: 'line', pathKind: path.kind, a, b });
+    }
+  }
+  return out;
+}
+
+function spanFromPaths(
   paths: readonly PhotoTracePathMm[],
-  widthMm: number,
-  heightMm: number,
-): PhotoTraceResult {
-  let outsideCount = 0;
-  let insideCount = 0;
-  let centerlineCount = 0;
-  let nodeCount = 0;
+  primitives: readonly PhotoTracePrimitive[],
+): { readonly spanWidthMm: number; readonly spanHeightMm: number } {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-
-  for (const path of paths) {
-    if (path.kind === 'outside') outsideCount += 1;
-    else if (path.kind === 'inside') insideCount += 1;
-    else centerlineCount += 1;
-    nodeCount += path.pointsMm.length;
-    for (const pt of path.pointsMm) {
-      if (pt.x < minX) minX = pt.x;
-      if (pt.x > maxX) maxX = pt.x;
-      if (pt.y < minY) minY = pt.y;
-      if (pt.y > maxY) maxY = pt.y;
+  const expand = (x: number, y: number): void => {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  };
+  for (const path of paths) for (const pt of path.pointsMm) expand(pt.x, pt.y);
+  for (const prim of primitives) {
+    if (prim.kind === 'circle') {
+      expand(prim.center.x - prim.radiusMm, prim.center.y - prim.radiusMm);
+      expand(prim.center.x + prim.radiusMm, prim.center.y + prim.radiusMm);
     }
   }
   const hasPts = Number.isFinite(minX) && Number.isFinite(maxX);
   return {
-    widthMm,
-    heightMm,
-    paths,
-    outsideCount,
-    insideCount,
-    centerlineCount,
-    nodeCount,
     spanWidthMm: hasPts ? Math.max(0, maxX - minX) : 0,
     spanHeightMm: hasPts ? Math.max(0, maxY - minY) : 0,
   };
 }
 
+function finalizeTraceResult(args: {
+  readonly paths: readonly PhotoTracePathMm[];
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly params: PhotoTraceParams;
+  readonly aiOutlineUsed: boolean;
+  readonly aiConfidencePct: number | null;
+}): PhotoTraceResult {
+  const rawPrims =
+    args.params.curveFitMode === 'polyline'
+      ? polylinePrimitivesForPaths(args.paths)
+      : fitPhotoTracePrimitives(args.paths, args.params.curveToleranceMm);
+  const adjusted = applyParallaxCompensation(
+    args.widthMm,
+    args.heightMm,
+    args.paths,
+    rawPrims,
+    args.params.zOffsetMm,
+    args.params.cameraHeightMm,
+  );
+  let outsideCount = 0;
+  let insideCount = 0;
+  let centerlineCount = 0;
+  let nodeCount = 0;
+  for (const path of adjusted.paths) {
+    if (path.kind === 'outside') outsideCount += 1;
+    else if (path.kind === 'inside') insideCount += 1;
+    else centerlineCount += 1;
+    nodeCount += path.pointsMm.length;
+  }
+  let lineCount = 0;
+  let arcCount = 0;
+  let circleCount = 0;
+  let splineCount = 0;
+  for (const prim of adjusted.primitives) {
+    if (prim.kind === 'line') lineCount += 1;
+    else if (prim.kind === 'arc') arcCount += 1;
+    else if (prim.kind === 'circle') circleCount += 1;
+    else splineCount += 1;
+  }
+  const span = spanFromPaths(adjusted.paths, adjusted.primitives);
+  return {
+    widthMm: args.widthMm,
+    heightMm: args.heightMm,
+    paths: adjusted.paths,
+    primitives: adjusted.primitives,
+    outsideCount,
+    insideCount,
+    centerlineCount,
+    lineCount,
+    arcCount,
+    circleCount,
+    splineCount,
+    nodeCount,
+    spanWidthMm: span.spanWidthMm,
+    spanHeightMm: span.spanHeightMm,
+    parallaxScale: adjusted.scale,
+    aiOutlineUsed: args.aiOutlineUsed,
+    aiConfidencePct: args.aiConfidencePct,
+  };
+}
+
 /**
- * Extracts `1:1` mm contours (`outside`, `inside`, `all`, or `centerline`) from a rectified
- * `PhotoTraceImage` at `pxPerMm` resolution.
+ * Extracts `1:1` mm contours (`outside`, `inside`, `all`, or `centerline`), optional AI
+ * foreground segmentation, parallax Z-offset scaling, and CAD primitive fits.
  */
 export function extractPhotoTraceContours(
   image: PhotoTraceImage,
@@ -267,16 +336,32 @@ export function extractPhotoTraceContours(
   widthMm: number,
   heightMm: number,
   params: PhotoTraceParams,
+  options?: { readonly aiPriors?: AiPackModelPriors | null | undefined },
 ): PhotoTraceResult {
-  const gray = rgbaToContrastGray(image.data, image.width, image.height, params.contrastPct);
-  const mask = buildForegroundMask(
-    gray,
-    image.width,
-    image.height,
-    params.thresholdPct,
-    params.invert,
-    params.ignoreSpecksPx,
-  );
+  let mask: Uint8Array;
+  let aiConfidencePct: number | null = null;
+  if (params.aiOutlineEnabled) {
+    const seg = segmentForegroundMask(image, pxPerMm, {
+      thresholdPct: params.thresholdPct,
+      invert: params.invert,
+      shadowCleanup: params.shadowCleanup,
+      ignoreSpecksPx: params.ignoreSpecksPx,
+      seeds: params.foregroundSeeds,
+      priors: options?.aiPriors,
+    });
+    mask = seg.mask;
+    aiConfidencePct = seg.confidencePct;
+  } else {
+    const gray = rgbaToContrastGray(image.data, image.width, image.height, params.contrastPct);
+    mask = buildForegroundMask(
+      gray,
+      image.width,
+      image.height,
+      params.thresholdPct,
+      params.invert,
+      params.ignoreSpecksPx,
+    );
+  }
   const epsPx = Math.max(0.25, params.simplifyMm * pxPerMm);
 
   if (params.contourMode === 'centerline') {
@@ -290,7 +375,14 @@ export function extractPhotoTraceContours(
           : null;
       })
       .filter((p): p is PhotoTracePathMm => p !== null);
-    return summarizeTrace(paths, widthMm, heightMm);
+    return finalizeTraceResult({
+      paths,
+      widthMm,
+      heightMm,
+      params,
+      aiOutlineUsed: params.aiOutlineEnabled,
+      aiConfidencePct,
+    });
   }
 
   const loops = stitchSegments(collectMarchingSegments(mask, image.width, image.height))
@@ -307,5 +399,12 @@ export function extractPhotoTraceContours(
     if (params.contourMode !== 'all' && kind !== params.contourMode) continue;
     paths.push(toPathMm(loop, true, kind, pxPerMm, widthMm, heightMm));
   }
-  return summarizeTrace(paths, widthMm, heightMm);
+  return finalizeTraceResult({
+    paths,
+    widthMm,
+    heightMm,
+    params,
+    aiOutlineUsed: params.aiOutlineEnabled,
+    aiConfidencePct,
+  });
 }
