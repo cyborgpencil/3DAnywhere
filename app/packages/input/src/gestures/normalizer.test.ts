@@ -380,31 +380,51 @@ describe('InputNormalizer', () => {
       'doubleTap',
     ]);
 
-    // View lock: blocks touch/pen primary drag orbit while preserving pan/zoom and Blender middle-drag orbit
+    // View lock: converts orbit drags into pan across touch, pen, mouse middle-drag, and twoFingerDragAction:'orbit' while preserving zoom and active tools
     let viewLocked = true;
+    let cameraLocked = false;
+    let activeTool = false;
     const lockNorm = createInputNormalizer({
-      hasActiveTool: () => false,
+      hasActiveTool: () => activeTool,
       isViewLocked: () => viewLocked,
+      isCameraLocked: () => cameraLocked,
     });
     lockNorm.handlePointer(ptr('touch', 'down', 50, 50, 10, { pointerId: 20, buttons: 1 }));
     expect(
       lockNorm.handlePointer(ptr('touch', 'move', 90, 60, 20, { pointerId: 20, buttons: 1 }))[0],
-    ).toMatchObject({ channel: 'tool', event: { kind: 'dragStart' } });
+    ).toMatchObject({ channel: 'view', event: { kind: 'pan', delta: { x: 40, y: 10 } } });
     expect(
-      lockNorm.handlePointer(ptr('touch', 'up', 90, 60, 30, { pointerId: 20, buttons: 0 }))[0],
-    ).toMatchObject({ channel: 'tool', event: { kind: 'dragEnd' } });
+      lockNorm.handlePointer(ptr('touch', 'up', 90, 60, 30, { pointerId: 20, buttons: 0 })),
+    ).toEqual([]);
 
     lockNorm.handlePointer(ptr('pen', 'down', 50, 50, 40, { pointerId: 21, buttons: 1 }));
     expect(
       lockNorm.handlePointer(ptr('pen', 'move', 90, 60, 50, { pointerId: 21, buttons: 1 }))[0],
-    ).toMatchObject({ channel: 'tool', event: { kind: 'dragStart' } });
+    ).toMatchObject({ channel: 'view', event: { kind: 'pan', delta: { x: 40, y: 10 } } });
     lockNorm.handlePointer(ptr('pen', 'up', 90, 60, 60, { pointerId: 21, buttons: 0 }));
 
-    // Mouse middle-drag still orbits while locked; Shift+middle still pans
+    // Active drawing/selection tool keeps tool drag while locked; gizmo camera lock also stays tool
+    activeTool = true;
+    lockNorm.handlePointer(ptr('touch', 'down', 50, 50, 420, { pointerId: 25, buttons: 1 }));
+    expect(
+      lockNorm.handlePointer(ptr('touch', 'move', 90, 60, 430, { pointerId: 25, buttons: 1 }))[0],
+    ).toMatchObject({ channel: 'tool', event: { kind: 'dragStart' } });
+    lockNorm.handlePointer(ptr('touch', 'up', 90, 60, 440, { pointerId: 25, buttons: 0 }));
+    activeTool = false;
+
+    cameraLocked = true;
+    lockNorm.handlePointer(ptr('touch', 'down', 50, 50, 450, { pointerId: 26, buttons: 1 }));
+    expect(
+      lockNorm.handlePointer(ptr('touch', 'move', 90, 60, 460, { pointerId: 26, buttons: 1 }))[0],
+    ).toMatchObject({ channel: 'tool', event: { kind: 'dragStart' } });
+    lockNorm.handlePointer(ptr('touch', 'up', 90, 60, 470, { pointerId: 26, buttons: 0 }));
+    cameraLocked = false;
+
+    // Mouse middle-drag pans while locked; Shift+middle still pans
     lockNorm.handlePointer(ptr('mouse', 'down', 100, 100, 500, { button: 1, buttons: 4 }));
     expect(
       lockNorm.handlePointer(ptr('mouse', 'move', 120, 110, 510, { button: -1, buttons: 4 }))[0],
-    ).toMatchObject({ channel: 'view', event: { kind: 'orbit' } });
+    ).toMatchObject({ channel: 'view', event: { kind: 'pan', delta: { x: 20, y: 10 } } });
     lockNorm.handlePointer(ptr('mouse', 'up', 120, 110, 520, { button: 1, buttons: 0 }));
 
     lockNorm.handlePointer(
@@ -419,7 +439,8 @@ describe('InputNormalizer', () => {
       ptr('mouse', 'up', 115, 105, 550, { button: 1, buttons: 0, modifiers: shiftMods }),
     );
 
-    // Two-finger pan/zoom still emit view events while locked
+    // Two-finger pan/zoom still emit view events (even with twoFingerDragAction:'orbit')
+    lockNorm.setConfig({ profiles: { touch: { twoFingerDragAction: 'orbit' } } });
     lockNorm.handlePointer(ptr('touch', 'down', 100, 100, 600, { pointerId: 22, buttons: 1 }));
     lockNorm.handlePointer(ptr('touch', 'down', 180, 100, 605, { pointerId: 23, buttons: 1 }));
     const lockedTwoFinger = lockNorm.handlePointer(
@@ -429,13 +450,19 @@ describe('InputNormalizer', () => {
     lockNorm.handlePointer(ptr('touch', 'up', 120, 130, 620, { pointerId: 22, buttons: 0 }));
     lockNorm.handlePointer(ptr('touch', 'up', 180, 100, 625, { pointerId: 23, buttons: 0 }));
 
-    // Unlocking restores touch/pen primary drag orbit
+    // Unlocking restores touch primary drag & mouse middle-drag orbit
     viewLocked = false;
     lockNorm.handlePointer(ptr('touch', 'down', 50, 50, 700, { pointerId: 24, buttons: 1 }));
     expect(
       lockNorm.handlePointer(ptr('touch', 'move', 90, 60, 710, { pointerId: 24, buttons: 1 }))[0],
     ).toMatchObject({ channel: 'view', event: { kind: 'orbit' } });
     lockNorm.handlePointer(ptr('touch', 'up', 90, 60, 720, { pointerId: 24, buttons: 0 }));
+
+    lockNorm.handlePointer(ptr('mouse', 'down', 100, 100, 730, { button: 1, buttons: 4 }));
+    expect(
+      lockNorm.handlePointer(ptr('mouse', 'move', 120, 110, 740, { button: -1, buttons: 4 }))[0],
+    ).toMatchObject({ channel: 'view', event: { kind: 'orbit' } });
+    lockNorm.handlePointer(ptr('mouse', 'up', 120, 110, 750, { button: 1, buttons: 0 }));
   });
 
   it('tracks interaction start, end, and wheel pulses cleanly', () => {

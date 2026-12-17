@@ -17,6 +17,26 @@ async function expectCubeMatchesCamera(page: Page, camera: CameraState): Promise
   );
 }
 
+function viewDirection(a: CameraState): { x: number; y: number; z: number } {
+  const dx = a.position.x - a.target.x;
+  const dy = a.position.y - a.target.y;
+  const dz = a.position.z - a.target.z;
+  const len = Math.hypot(dx, dy, dz) || 1;
+  return { x: dx / len, y: dy / len, z: dz / len };
+}
+
+function directionChanged(a: CameraState, b: CameraState): boolean {
+  const da = viewDirection(a);
+  const db = viewDirection(b);
+  return Math.hypot(da.x - db.x, da.y - db.y, da.z - db.z) > 1e-3;
+}
+
+function targetChanged(a: CameraState, b: CameraState): boolean {
+  return (
+    Math.hypot(a.target.x - b.target.x, a.target.y - b.target.y, a.target.z - b.target.z) > 1e-2
+  );
+}
+
 function upChanged(a: CameraState, b: CameraState): boolean {
   return a.up.x !== b.up.x || a.up.y !== b.up.y || a.up.z !== b.up.z;
 }
@@ -143,15 +163,16 @@ test.describe('view cube parity with the earlier app', () => {
       await settledCamera(() => harness.readHarnessState());
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-view', /^Front · Ortho$/);
 
-      // While locked: 1-finger/pen canvas drag does NOT orbit; pan still works; desktop middle-drag still orbits.
+      // While locked: dragging pans parallel to the locked view (direction stays locked) rather than orbiting;
+      // left-drag on desktop still does not move camera; scroll/pinch zoom and drawing tools keep working.
       const lockedCam = await settledCamera(() => harness.readHarnessState());
       if (testInfo.project.name === 'desktop-mouse') {
         await driver.drag({ dx: -80, dy: 0 }, { dx: 40, dy: 60 }, 8);
         expect(positionChanged(lockedCam, (await harness.readHarnessState()).camera)).toBe(false);
         await driver.viewOrbit({ dx: -40, dy: 0 }, { dx: 80, dy: 60 }, 10);
-        const afterMiddle = (await harness.readHarnessState()).camera;
-        expect(positionChanged(lockedCam, afterMiddle)).toBe(true);
-        await expectCubeMatchesCamera(page, afterMiddle);
+        const afterLockedOrbitDrag = (await harness.readHarnessState()).camera;
+        expect(targetChanged(lockedCam, afterLockedOrbitDrag)).toBe(true);
+        expect(directionChanged(lockedCam, afterLockedOrbitDrag)).toBe(false);
         await expect(page.getByTestId('view-cube-card')).toHaveAttribute(
           'data-view-locked',
           'front',
@@ -160,20 +181,38 @@ test.describe('view cube parity with the earlier app', () => {
           'data-projection',
           'ortho',
         );
+        // Active drawing tool keeps drawing rather than panning while locked.
+        await page.getByTestId('rail-tool-sketch.line').click();
+        const camBeforeToolDrag = (await harness.readHarnessState()).camera;
+        await driver.drag({ dx: -40, dy: -20 }, { dx: 20, dy: -20 }, 6);
+        expect(targetChanged(camBeforeToolDrag, (await harness.readHarnessState()).camera)).toBe(
+          false,
+        );
+        await harness.deactivateTool('discard');
       } else {
         await driver.viewOrbit({ dx: -40, dy: 0 }, { dx: 100, dy: -60 }, 10);
-        expect(positionChanged(lockedCam, (await harness.readHarnessState()).camera)).toBe(false);
+        const afterLockedTouchDrag = (await harness.readHarnessState()).camera;
+        expect(targetChanged(lockedCam, afterLockedTouchDrag)).toBe(true);
+        expect(directionChanged(lockedCam, afterLockedTouchDrag)).toBe(false);
+        await expect(page.getByTestId('view-cube-card')).toHaveAttribute(
+          'data-view-locked',
+          'front',
+        );
       }
 
-      // Cube drag while locked still rotates freely, stays Ortho, and keeps the lock.
+      // Rotating the ViewCube automatically unlocks the view and restores regular orbit navigation.
       const camBeforeLockedCubeDrag = (await harness.readHarnessState()).camera;
       await driver.drag(cubeCenter, { dx: cubeCenter.dx + 16, dy: cubeCenter.dy + 16 }, 8);
-      expect(
-        positionChanged(camBeforeLockedCubeDrag, (await harness.readHarnessState()).camera),
-      ).toBe(true);
-      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'front');
+      const camAfterCubeDrag = (await harness.readHarnessState()).camera;
+      expect(directionChanged(camBeforeLockedCubeDrag, camAfterCubeDrag)).toBe(true);
+      await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'none');
+      await expect(page.getByTestId('view-cube-lock-badge')).toHaveCount(0);
       await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
       await expect(page.getByTestId('view-cube-face-top')).toBeVisible();
+      await driver.viewOrbit({ dx: -40, dy: 0 }, { dx: 60, dy: 50 }, 10);
+      expect(directionChanged(camAfterCubeDrag, (await harness.readHarnessState()).camera)).toBe(
+        true,
+      );
 
       // Tapping another face re-locks to that face.
       await driver.tap(await canvasOffsetOf(page, 'view-cube-face-top'));

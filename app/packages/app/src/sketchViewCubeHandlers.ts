@@ -361,6 +361,7 @@ export function applyOrbitDrag(
   runtime: AppRuntime,
   delta: { readonly x: number; readonly y: number },
 ): void {
+  runtime.setLockedFace(null);
   runtime.clearSnapTempGrid();
   runtime.notifyInteractionPulse();
   setCam(runtime, cubeGrabOrbit(runtime.store.getCamera(), delta), false);

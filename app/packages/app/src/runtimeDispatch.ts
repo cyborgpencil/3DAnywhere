@@ -73,11 +73,12 @@ function applyViewIntent(
   event: Extract<NormalizedIntent, { channel: 'view' }>['event'],
   canvasSize: CanvasSize,
   zoomToCursor: boolean,
+  isViewLocked: boolean,
   onCameraOrbit: (() => void) | undefined,
 ): void {
   cancelCameraAnimation();
   const cam = store.getCamera();
-  if (event.kind === 'pan') {
+  if (event.kind === 'pan' || (event.kind === 'orbit' && isViewLocked)) {
     store.setCamera(panCameraInViewPlane(cam, event.delta, CANVAS_PX_PER_MM), { batch: true });
     return;
   }
@@ -175,6 +176,7 @@ export function createRuntimeDispatcher(deps: {
   readonly getCanvasSize: () => CanvasSize;
   readonly getZoomToCursor?: (() => boolean) | undefined;
   readonly isCameraLocked?: (() => boolean) | undefined;
+  readonly isViewLocked?: (() => boolean) | undefined;
   readonly onCameraOrbit?: (() => void) | undefined;
   readonly tracker: {
     readonly recordToolEvent: (nextHover: Vec2Mm | null | undefined) => void;
@@ -198,6 +200,7 @@ export function createRuntimeDispatcher(deps: {
         intent.event,
         deps.getCanvasSize(),
         deps.getZoomToCursor?.() ?? true,
+        deps.isViewLocked?.() ?? false,
         deps.onCameraOrbit,
       );
       deps.tracker.recordViewEvent();

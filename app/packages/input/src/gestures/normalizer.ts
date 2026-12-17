@@ -27,6 +27,7 @@ import { handleTouchMultitouch, updatePenState, type NormalizerState } from './t
 export type InputNormalizerOptions = {
   readonly hasActiveTool?: (() => boolean) | undefined;
   readonly isViewLocked?: (() => boolean) | undefined;
+  readonly isCameraLocked?: (() => boolean) | undefined;
   readonly canDragSelectionAt?: ((position: Point2D) => boolean) | undefined;
   readonly onInteractionChange?: ((interacting: boolean) => void) | undefined;
   readonly onInteractionPulse?: (() => void) | undefined;
@@ -50,6 +51,7 @@ export type InputNormalizer = {
 function resolveModifiedViewRole(
   sample: RawPointerSample,
   profile: InputProfile,
+  viewLocked: boolean,
 ): 'orbit' | 'pan' | 'zoom' | null {
   if (sample.modifiers.shift) {
     return profile.shiftMiddleDragAction === 'pan' ? 'pan' : null;
@@ -57,19 +59,27 @@ function resolveModifiedViewRole(
   if (sample.modifiers.ctrl || sample.modifiers.meta) {
     return profile.ctrlMiddleDragAction === 'zoom' ? 'zoom' : null;
   }
-  return profile.middleDragAction === 'orbit' ? 'orbit' : null;
+  if (profile.middleDragAction !== 'orbit') return null;
+  return viewLocked ? 'pan' : 'orbit';
 }
 
 function resolvePointerDownRole(
   sample: RawPointerSample,
   profile: InputProfile,
+  rt: NormalizerState,
 ): 'tool' | 'orbit' | 'pan' | 'zoom' | null {
+  const locked = rt.isViewLocked();
   if (sample.device === 'mouse') {
-    if (sample.button === 1) {
-      return resolveModifiedViewRole(sample, profile);
+    if (sample.button === 1 && !rt.isCameraLocked()) {
+      return resolveModifiedViewRole(sample, profile, locked);
     }
-    if (sample.button === 0 && profile.emulateThreeButtonMouse && sample.modifiers.alt) {
-      return resolveModifiedViewRole(sample, profile);
+    if (
+      sample.button === 0 &&
+      profile.emulateThreeButtonMouse &&
+      sample.modifiers.alt &&
+      !rt.isCameraLocked()
+    ) {
+      return resolveModifiedViewRole(sample, profile, locked);
     }
     return sample.button === 0 ? 'tool' : null;
   }
@@ -92,10 +102,12 @@ function handleActiveDragMove(
     const nextRole =
       active.role === 'tool' &&
       !rt.hasActiveTool() &&
-      !rt.isViewLocked() &&
+      !rt.isCameraLocked() &&
       profile.primaryDragWithoutTool === 'orbit' &&
       !rt.canDragSelectionAt(active.start)
-        ? 'orbit'
+        ? rt.isViewLocked()
+          ? 'pan'
+          : 'orbit'
         : active.role;
     rt.activePointer = { ...active, role: nextRole, dragging: true, last: sample.position };
     const delta = { x: sample.position.x - active.start.x, y: sample.position.y - active.start.y };
@@ -245,7 +257,7 @@ function handleSinglePointer(
   profile: InputProfile,
 ): readonly NormalizedIntent[] {
   if (sample.phase === 'down') {
-    const role = resolvePointerDownRole(sample, profile);
+    const role = resolvePointerDownRole(sample, profile, rt);
     if (role === null) {
       return [];
     }
@@ -331,6 +343,7 @@ function createInitialNormalizerState(options?: InputNormalizerOptions): Normali
   return {
     hasActiveTool: options?.hasActiveTool ?? (() => true),
     isViewLocked: options?.isViewLocked ?? (() => false),
+    isCameraLocked: options?.isCameraLocked ?? (() => false),
     canDragSelectionAt: options?.canDragSelectionAt ?? (() => false),
     profiles: {
       mouse: getInputProfile('mouse', options?.profiles),

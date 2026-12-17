@@ -103,6 +103,11 @@ function buildViewTools(deps: {
   };
 }
 
+type CubeDragSnapshot = {
+  readonly camera: CameraState;
+  readonly lockedFace: ViewCubeFace | null;
+};
+
 function renderNewSketchOrPlanePicker(props: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly newSketchOpen: boolean;
@@ -176,7 +181,7 @@ function renderViewChrome(deps: {
   readonly onChoose3DSketch?: (() => void) | undefined;
   readonly onCloseNewSketch: () => void;
   readonly onButtonHint?: ((hint: string | null) => void) | undefined;
-  readonly cubeDragCameraRef: { current: CameraState | null };
+  readonly cubeDragCameraRef: { current: CubeDragSnapshot | null };
 }): ReactElement {
   const { runtime, cubeDragCameraRef } = deps;
   return (
@@ -194,7 +199,10 @@ function renderViewChrome(deps: {
           else applyCubeSnap(runtime, action.view);
         }}
         onOrbitStart={() => {
-          cubeDragCameraRef.current = runtime.store.getCamera();
+          cubeDragCameraRef.current = {
+            camera: runtime.store.getCamera(),
+            lockedFace: runtime.getLockedFace(),
+          };
           runtime.clearSnapTempGrid();
         }}
         onOrbitDrag={(delta) => {
@@ -203,7 +211,8 @@ function renderViewChrome(deps: {
         onOrbitCancel={() => {
           if (!cubeDragCameraRef.current) return;
           cancelCameraAnimation();
-          runtime.store.setCamera(cubeDragCameraRef.current);
+          runtime.store.setCamera(cubeDragCameraRef.current.camera);
+          runtime.setLockedFace(cubeDragCameraRef.current.lockedFace);
           cubeDragCameraRef.current = null;
         }}
       />
@@ -304,7 +313,7 @@ export type SketchViewChromeDeps = {
 function buildViewChromeForDeps(
   deps: SketchViewChromeDeps,
   viewTools: ViewToolsProps,
-  cubeDragCameraRef: { current: CameraState | null },
+  cubeDragCameraRef: { current: CubeDragSnapshot | null },
   gpuNotice: ReactNode,
 ): ReactNode {
   const chrome = renderViewChrome({ ...deps, viewTools, cubeDragCameraRef });
@@ -365,7 +374,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     deps.ghostOutlineSketchIds,
     selectedSketchIds,
   );
-  const cubeDragCameraRef = useRef<CameraState | null>(null);
+  const cubeDragCameraRef = useRef<CubeDragSnapshot | null>(null);
   const underlay = resolveWorldUnderlayState(deps, {
     model,
     solids,

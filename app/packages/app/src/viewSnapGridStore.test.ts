@@ -46,7 +46,7 @@ describe('viewSnapGridStore & View Cube snap temp grid lifecycle', () => {
     });
     expect(rt.getSnapTempGrid()?.view).toBe('front');
 
-    // Orbit intent hides temp grid immediately without touching persistent showGrid.
+    // While view-locked to Front, viewport orbit intents auto-pan parallel and keep temp grid.
     rt.dispatchIntent({
       channel: 'view',
       event: {
@@ -55,6 +55,21 @@ describe('viewSnapGridStore & View Cube snap temp grid lifecycle', () => {
         position: { x: 300, y: 300 },
         modifiers: { shift: false, ctrl: false, alt: false, meta: false },
         timestampMs: 3,
+      },
+    });
+    expect(rt.getSnapTempGrid()?.view).toBe('front');
+
+    // Unlocking the face (second tap) then orbiting clears temp grid without touching showGrid.
+    applyCubeFaceTap(rt, 'front');
+    expect(rt.getLockedFace()).toBeNull();
+    rt.dispatchIntent({
+      channel: 'view',
+      event: {
+        kind: 'orbit',
+        delta: { x: 25, y: -15 },
+        position: { x: 300, y: 300 },
+        modifiers: { shift: false, ctrl: false, alt: false, meta: false },
+        timestampMs: 4,
       },
     });
     expect(rt.getSnapTempGrid()).toBeNull();

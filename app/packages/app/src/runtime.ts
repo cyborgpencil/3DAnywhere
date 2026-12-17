@@ -332,7 +332,8 @@ function createRuntimeServices(
   const normalizer = createInputNormalizer({
     keymap: buildAppKeymap(),
     hasActiveTool: () => toolManager.getActiveTool() !== null || deps.isRegionSelectToolActive(),
-    isViewLocked: () => viewLock.getLockedFace() !== null || isGizmoCameraLocked(),
+    isViewLocked: () => viewLock.getLockedFace() !== null,
+    isCameraLocked: isGizmoCameraLocked,
     canDragSelectionAt: (pt) => idleNodeController.canDragSelectionAt(pt),
     onInteractionChange: deps.onInteractionChange,
     onInteractionPulse: deps.onInteractionPulse,
@@ -442,12 +443,15 @@ function buildRuntimeViewAccessors(
   };
 }
 
-export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
-  const idGenRef: { current: IdGenerator } = { current: createId };
-  const canvasSizeState = createReactiveValue<CanvasSize>(
+const createCanvasSizeState = () =>
+  createReactiveValue<CanvasSize>(
     { width: 752, height: 835 },
     (a, b) => a.width === b.width && a.height === b.height,
   );
+
+export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime {
+  const idGenRef: { current: IdGenerator } = { current: createId };
+  const canvasSizeState = createCanvasSizeState();
   const deviceState = createReactiveValue<RawPointerDevice>('mouse');
   const tracker = createHarnessTracker({ shouldBatchViewEvents: () => true });
   let readSelectedSketchEntityIds: () => readonly NodeId[] = () => [];
@@ -474,6 +478,7 @@ export function createAppRuntime(options?: CreateAppRuntimeOptions): AppRuntime 
     getCanvasSize: canvasSizeState.get,
     getZoomToCursor: nav.getZoomToCursor,
     isCameraLocked: isGizmoCameraLocked,
+    isViewLocked: () => svc.viewLock.getLockedFace() !== null,
     onCameraOrbit: svc.viewSnapGrid.clearSnapTempGrid,
     tracker,
     ...hooks,

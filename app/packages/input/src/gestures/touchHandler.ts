@@ -15,6 +15,7 @@ import {
 export type NormalizerState = {
   readonly hasActiveTool: () => boolean;
   readonly isViewLocked: () => boolean;
+  readonly isCameraLocked: () => boolean;
   readonly canDragSelectionAt: (position: Point2D) => boolean;
   readonly profiles: Readonly<Record<'mouse' | 'touch' | 'pen', InputProfile>>;
   readonly palmCooldownMs: number;
@@ -128,7 +129,7 @@ function handleTwoFingerMove(
     intents.push({
       channel: 'view',
       event:
-        profile.twoFingerDragAction === 'orbit'
+        profile.twoFingerDragAction === 'orbit' && !rt.isViewLocked() && !rt.isCameraLocked()
           ? {
               kind: 'orbit',
               delta: { x: dx, y: dy },
