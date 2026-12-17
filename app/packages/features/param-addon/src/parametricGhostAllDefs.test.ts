@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isFeatureEnabled } from '@3da/core';
 import type { ParamFieldSpec, ParametricObjectDefinition, ParametricValues } from '@3da/core';
 import {
   BUILTIN_PARAMETRIC_DEFINITIONS,
@@ -506,6 +507,8 @@ describe('Parametric live ghost audit across all definitions and controls', () =
       const skipped = NON_GEOMETRIC_METADATA_FIELDS[def.id] ?? new Set<string>();
       for (const field of def.fields) {
         if (skipped.has(field.key)) continue;
+        // Legacy fields replaced by a shared block while their flag is on (e.g. nutClearanceMm -> Fit preset).
+        if (field.hideWhenFeatureFlag && isFeatureEnabled(field.hideWhenFeatureFlag)) continue;
         const ctx = CONTEXT_FOR_FIELD[`${def.id}.${field.key}`] ?? CONTEXT_FOR_FIELD[field.key];
         const baseVals = resolveDefinitionValues(def, ctx);
         const baseRes = buildGhostFor(def, baseVals);

@@ -1,4 +1,4 @@
-import { isFeatureEnabled } from '@3da/core';
+import { isFeatureEnabled, resetFeatureFlags, setFeatureFlagOverride } from '@3da/core';
 import { describe, expect, it } from 'vitest';
 import {
   GEAR_DEFINITION,
@@ -103,9 +103,12 @@ describe('Parametric Involute Spur Gear geometry & plan', () => {
     expect(oversizedBore.valid).toBe(false);
     expect(oversizedBore.errors.length).toBeGreaterThan(0);
 
-    // Gated behind default-OFF paramBearingsGears
-    expect(isFeatureEnabled('paramBearingsGears')).toBe(false);
+    // Default-ON since Q-269; still gated by the paramBearingsGears flag (?flag-paramBearingsGears=0 opt-out)
+    expect(isFeatureEnabled('paramBearingsGears')).toBe(true);
+    expect(filterVisibleLibraryDefinitions([GEAR_DEFINITION])).toHaveLength(1);
+    setFeatureFlagOverride('paramBearingsGears', false);
     expect(filterVisibleLibraryDefinitions([GEAR_DEFINITION])).toHaveLength(0);
+    resetFeatureFlags();
   });
 
   it('computes ISO 53 helical & herringbone geometry, opposing hand twist, and symmetric chevron midplane', () => {

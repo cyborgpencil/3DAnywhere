@@ -57,7 +57,8 @@ test.describe('Parametric Ball Bearing (623..6201 + Custom) journey', () => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
 
-    await gotoApp(page, entryPath());
+    // Guard check: opt-out URL hides Ball Bearing (paramBearingsGears default-ON since Q-269)
+    await gotoApp(page, entryPath({ 'flag-paramBearingsGears': '0' }));
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-more').click();

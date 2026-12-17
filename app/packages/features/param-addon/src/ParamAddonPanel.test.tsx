@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetFeatureFlags, setFeatureFlagOverride } from '@3da/core';
 import type { ApplyParametricObjectInput } from '@3da/core';
 import { ParamAddonPanel, type ParamAddonPanelProps } from './index';
 
@@ -28,9 +29,7 @@ function collectTestIdsWithPrefix(root: Element, prefix: string): string[] {
 
 function queryByTestId(root: HTMLElement, testId: string): HTMLElement {
   const el = walkByTestId(root, testId);
-  if (!el) {
-    throw new Error(`Missing data-testid="${testId}"`);
-  }
+  if (!el) throw new Error(`Missing data-testid="${testId}"`);
   return el as HTMLElement;
 }
 
@@ -39,12 +38,11 @@ describe('ParamAddonPanel', () => {
   let root: Root | null = null;
 
   afterEach(() => {
+    resetFeatureFlags();
     localStorage.clear();
-    if (root) {
-      act(() => {
-        root?.unmount();
-      });
-    }
+    act(() => {
+      root?.unmount();
+    });
     container?.remove();
     root = null;
     container = null;
@@ -433,6 +431,7 @@ describe('ParamAddonPanel', () => {
   });
 
   it('toggles Nuts & Bolts modeled threads and custom chamfer size/angle enable states', () => {
+    setFeatureFlagOverride('paramThreadsPlus', false); // legacy thread engine path (paramThreadsPlus default-ON since Q-269)
     const { onApplyPlan } = renderPanel({ initialDefinitionId: 'bolt-tool' });
     const rootEl = container;
     if (!rootEl) throw new Error('missing container');
@@ -716,6 +715,7 @@ describe('ParamAddonPanel', () => {
   });
 
   it('lists Bolt and Nut as the top two Library cards, separates fields, syncs mm/in live, and preserves legacy bolt-tool edit', () => {
+    setFeatureFlagOverride('paramThreadsPlus', false); // legacy Nut clearance field path (paramThreadsPlus default-ON since Q-269)
     const onApplyPlan = vi.fn();
     renderPanel({
       instances: [

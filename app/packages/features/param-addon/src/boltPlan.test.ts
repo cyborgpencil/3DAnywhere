@@ -1,6 +1,12 @@
-import { applyParametricObjectCommand, createDocument, createDocumentStore } from '@3da/core';
+import {
+  applyParametricObjectCommand,
+  createDocument,
+  createDocumentStore,
+  resetFeatureFlags,
+  setFeatureFlagOverride,
+} from '@3da/core';
 import { layFlatForPrint } from '@3da/io';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDefinition';
 import { buildParametricPlan } from './buildParametricPlan';
 
@@ -10,6 +16,13 @@ function makeIdGen(prefix: string): () => string {
 }
 
 describe('boltPlan', () => {
+  // Legacy single-engine behaviour is asserted here; paramThreadsPlus is default-ON since Q-269.
+  beforeEach(() => {
+    setFeatureFlagOverride('paramThreadsPlus', false);
+  });
+  afterEach(() => {
+    resetFeatureFlags();
+  });
   it('generates valid plans for all 4 head styles in Metric and SAE with optional hex nut', () => {
     const cases = [
       {

@@ -69,14 +69,14 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason: 'Recently rolled out parametric feature DAG ordering and stable topological naming.',
   },
   paramHooks: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-02-28',
-    reason: 'Staged rollout for the Parametric Hook flat-stock generator.',
+    reason: 'Parametric Hook flat-stock generator enabled by default (?flag-paramHooks=0 opt-out).',
   },
   paramRuggedJar: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-02-28',
-    reason: 'Staged rollout for Rugged Jar & Grip Pattern parametric tools.',
+    reason: 'Rugged Jar & Grip Pattern tools enabled by default (?flag-paramRuggedJar=0 opt-out).',
   },
   featureHostApi: {
     defaultEnabled: true,
@@ -100,19 +100,22 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason: 'Unified Draw Mode (Sketch + SVG) enabled by default (?flag-drawMode=0 opt-out).',
   },
   paramThreadsPlus: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-03-31',
-    reason: 'Staged rollout for ISO M200, UNC/UNF, Tr, ACME, Custom & multi-start helical threads.',
+    reason:
+      'ISO M200, UNC/UNF, Tr, ACME, Custom & multi-start helical threads enabled by default (?flag-paramThreadsPlus=0 opt-out).',
   },
   paramTTrack: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-03-31',
-    reason: 'Staged rollout for woodworking T-Track and T-Track Insert generators.',
+    reason:
+      'Woodworking T-Track and T-Track Insert generators enabled by default (?flag-paramTTrack=0 opt-out).',
   },
   paramBearingsGears: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-03-31',
-    reason: 'Staged rollout for Parametric Bearings and Gears generators.',
+    reason:
+      'Parametric Bearings and Gears generators enabled by default (?flag-paramBearingsGears=0 opt-out).',
   },
   measureMode: {
     defaultEnabled: true,

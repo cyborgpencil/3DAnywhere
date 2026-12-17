@@ -118,7 +118,7 @@ describe('Parametric Cylindrical Worm & Wheel math and plan', () => {
     expect(badQ.valid).toBe(false);
     expect(badQ.errors.some((e) => /quotient q/i.test(e))).toBe(true);
 
-    expect(isFeatureEnabled('paramBearingsGears')).toBe(false);
+    expect(isFeatureEnabled('paramBearingsGears')).toBe(true);
   });
 
   it('computes single-enveloping throated wheel formulas, overrides, validation, and ghost delta', () => {

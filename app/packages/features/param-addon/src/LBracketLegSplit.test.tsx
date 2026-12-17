@@ -209,6 +209,7 @@ describe('Parametric L-Bracket Separate Leg A & Leg B UI', () => {
   });
 
   it('greys out Tapped / Threaded with an inline note when paramThreadsPlus is OFF, enables it when ON, and supports >2 holes + Auto-fit', () => {
+    setFeatureFlagOverride('paramThreadsPlus', false);
     renderLBracketPanel({ displayUnit: 'mm' });
     const rootEl = container;
     if (!rootEl) throw new Error('missing container');

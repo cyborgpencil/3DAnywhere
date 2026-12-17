@@ -68,7 +68,8 @@ test.describe('Parametric Spur Gear (ISO 53 involute) journey', () => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
 
-    await gotoApp(page, entryPath());
+    // Guard check: opt-out URL hides Involute Gear (paramBearingsGears default-ON since Q-269)
+    await gotoApp(page, entryPath({ 'flag-paramBearingsGears': '0' }));
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-more').click();
