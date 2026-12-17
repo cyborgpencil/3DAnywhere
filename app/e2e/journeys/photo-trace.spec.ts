@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
+import { markerBits } from '../../packages/features/photo-calibration/src/markers';
 import { createHarnessClient, gotoApp, resolveAppEntryPath } from '../drivers';
 
 const SHOT_DIR = process.env.PHOTO_TRACE_SHOT_DIR ?? '';
@@ -15,35 +16,16 @@ function photoTraceEntryPath(flagOverride?: boolean): string {
   return `${pathname || '/'}?${params.toString()}`;
 }
 
-/**
- * Builds an 800x600 RGB PNG depicting a 200x150 mm desk photo (`4 px/mm`) with uneven desk
- * illumination, a cast grey shadow, and a teal 100x50 mm bracket (`x=200..600`, `y=200..400`)
- * with a 20 mm circular hole (`r=40`).
- */
-function makeMessyBracketPng(width: number, height: number): Buffer {
+function encodeRgbPng(
+  width: number,
+  height: number,
+  pixelAt: (x: number, y: number) => readonly [number, number, number],
+): Buffer {
   const rows: Buffer[] = [];
   for (let y = 0; y < height; y += 1) {
     const row = Buffer.alloc(1 + width * 3);
     for (let x = 0; x < width; x += 1) {
-      const grad = (x / width) * 26 - 13;
-      let r = 214 + grad;
-      let g = 206 + grad;
-      let b = 190 + grad;
-
-      const inShadow = x >= 224 && x <= 624 && y >= 220 && y <= 420;
-      if (inShadow) {
-        r *= 0.68;
-        g *= 0.68;
-        b *= 0.68;
-      }
-
-      const inBracket = x >= 200 && x <= 600 && y >= 200 && y <= 400;
-      const inHole = (x - 400) ** 2 + (y - 300) ** 2 <= 40 * 40;
-      if (inBracket && !inHole) {
-        r = 34;
-        g = 112;
-        b = 138;
-      }
+      const [r, g, b] = pixelAt(x, y);
       row[1 + x * 3] = Math.max(0, Math.min(255, Math.round(r)));
       row[2 + x * 3] = Math.max(0, Math.min(255, Math.round(g)));
       row[3 + x * 3] = Math.max(0, Math.min(255, Math.round(b)));
@@ -71,6 +53,58 @@ function makeMessyBracketPng(width: number, height: number): Buffer {
   ]);
 }
 
+/**
+ * Builds an 800x600 RGB PNG depicting a 200x150 mm desk photo (`4 px/mm`) with uneven desk
+ * illumination, a cast grey shadow, and a teal 100x50 mm bracket (`x=200..600`, `y=200..400`)
+ * with a 20 mm circular hole (`r=40`).
+ */
+function makeMessyBracketPng(width: number, height: number): Buffer {
+  return encodeRgbPng(width, height, (x, y) => {
+    const grad = (x / width) * 26 - 13;
+    let r = 214 + grad;
+    let g = 206 + grad;
+    let b = 190 + grad;
+    if (x >= 224 && x <= 624 && y >= 220 && y <= 420) {
+      r *= 0.68;
+      g *= 0.68;
+      b *= 0.68;
+    }
+    const inBracket = x >= 200 && x <= 600 && y >= 200 && y <= 400;
+    const inHole = (x - 400) ** 2 + (y - 300) ** 2 <= 40 * 40;
+    return inBracket && !inHole ? [34, 112, 138] : [r, g, b];
+  });
+}
+
+function makeMatSubShotPng(xOffsetMm: number, shotSpanMm: number): Buffer {
+  const pxPerMm = 3;
+  const w = Math.round(shotSpanMm * pxPerMm);
+  const h = Math.round(200 * pxPerMm);
+  const tags = [
+    { id: 0, x0: 12, y0: 12 },
+    { id: 1, x0: 165, y0: 12 },
+    { id: 2, x0: 318, y0: 12 },
+    { id: 3, x0: 12, y0: 158 },
+    { id: 4, x0: 165, y0: 158 },
+    { id: 5, x0: 318, y0: 158 },
+  ];
+  return encodeRgbPng(w, h, (px, py) => {
+    const mx = xOffsetMm + (px + 0.5) / pxPerMm;
+    const my = (py + 0.5) / pxPerMm;
+    for (const tag of tags) {
+      if (mx >= tag.x0 && mx < tag.x0 + 30 && my >= tag.y0 && my < tag.y0 + 30) {
+        const col = Math.min(5, Math.floor((mx - tag.x0) / 5));
+        const row = Math.min(5, Math.floor((my - tag.y0) / 5));
+        if (col === 0 || col === 5 || row === 0 || row === 5) return [12, 12, 12];
+        const white = markerBits(tag.id)[row - 1]?.[col - 1] === true;
+        return white ? [246, 246, 246] : [12, 12, 12];
+      }
+    }
+    const inPart = mx >= 40 && mx <= 320 && my >= 60 && my <= 140;
+    const inHole = Math.hypot(mx - 80, my - 100) <= 10 || Math.hypot(mx - 280, my - 100) <= 10;
+    return inPart && !inHole ? [24, 24, 28] : [242, 242, 242];
+  });
+}
+
 async function saveShot(page: Page, name: string): Promise<void> {
   if (!SHOT_DIR) return;
   mkdirSync(SHOT_DIR, { recursive: true });
@@ -95,7 +129,7 @@ async function openPhotoTraceFromDraw(page: Page): Promise<void> {
 
 test.use({ actionTimeout: 15_000 });
 
-test.describe('Draw Mode Photo Trace (Phase 1 + Phase 2)', () => {
+test.describe('Draw Mode Photo Trace (Phase 1 to Phase 3)', () => {
   test('enabled by default and hidden only when ?flag-photoTrace=0 opt-out is set', async ({
     page,
   }) => {
@@ -222,6 +256,82 @@ test.describe('Draw Mode Photo Trace (Phase 1 + Phase 2)', () => {
     expect(openBtnBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     const zOffsetBox = await page.getByTestId('photo-trace-z-offset').boundingBox();
     expect(zOffsetBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const kitApplyBox = await page.getByTestId('photo-trace-kit-apply-btn').boundingBox();
+    expect(kitApplyBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const stitchAddBox = await page.getByTestId('photo-trace-stitch-add-btn').boundingBox();
+    expect(stitchAddBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     await saveShot(page, 'photo-trace-live-03-inner.png');
+  });
+
+  test('desktop: saved calibration kits persist reload, export SVG+STL, and multi-shot stitch traces 280x80mm bracket', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop Phase 3 kit & stitch flow.');
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await gotoApp(page, photoTraceEntryPath());
+    const client = createHarnessClient(page);
+    await openPhotoTraceFromDraw(page);
+
+    // Save a custom caliper-verified kit profile and verify persistence across page reload.
+    await page.getByTestId('photo-trace-kit-new-btn').click();
+    await page.getByTestId('photo-trace-kit-name-input').fill('Calibrated Bar 150.5');
+    await page.getByTestId('photo-trace-kit-bar-mm').fill('150.5');
+    await page.getByTestId('photo-trace-kit-save-btn').click();
+    await expect(page.getByTestId('photo-trace-kit-select')).toContainText('Calibrated Bar 150.5');
+
+    await page.reload();
+    await openPhotoTraceFromDraw(page);
+    const kitSelect = page.getByTestId('photo-trace-kit-select');
+    await expect(kitSelect).toContainText('Calibrated Bar 150.5');
+    await kitSelect.selectOption({ label: 'Calibrated Bar 150.5' });
+
+    // Verify lay-flat STL and 1:1 SVG kit exports.
+    const stlDl = page.waitForEvent('download');
+    await page.getByTestId('photo-trace-kit-stl-btn').click();
+    const stlFile = await stlDl;
+    expect(stlFile.suggestedFilename()).toContain('layflat.stl');
+    const stlPath = await stlFile.path();
+    if (stlPath) {
+      const stlBuf = readFileSync(stlPath);
+      expect(stlBuf.subarray(0, 26).toString('ascii')).toBe('3DAnywhere Calibration Kit');
+      expect(stlBuf.readUInt32LE(80)).toBeGreaterThan(100);
+    }
+
+    const svgKitDl = page.waitForEvent('download');
+    await page.getByTestId('photo-trace-kit-svg-btn').click();
+    const svgKitFile = await svgKitDl;
+    expect(svgKitFile.suggestedFilename()).toContain('.svg');
+
+    // Clean up custom kit, then apply built-in 2-Shot Stitch Mat (360 x 200 mm, 6 tags).
+    await page.getByTestId('photo-trace-kit-delete-btn').click();
+    await kitSelect.selectOption('builtin-stitch-mat-360');
+    await page.getByTestId('photo-trace-kit-apply-btn').click();
+
+    // Load 2 overlapping fiducial-marker shots and stitch into a 360 x 200 mm canvas.
+    await page.getByTestId('photo-trace-stitch-file-input').setInputFiles([
+      { name: 'shot-left.png', mimeType: 'image/png', buffer: makeMatSubShotPng(0, 215) },
+      { name: 'shot-right.png', mimeType: 'image/png', buffer: makeMatSubShotPng(145, 215) },
+    ]);
+    await expect(page.getByTestId('photo-trace-stitch-list')).toContainText('#0,#1,#3,#4');
+    await expect(page.getByTestId('photo-trace-stitch-list')).toContainText('#1,#2,#4,#5');
+    await page.getByTestId('photo-trace-stitch-run-btn').click();
+    await expect(page.getByTestId('photo-trace-status')).toContainText(
+      'Stitched 2 shots (360.0 × 200.0 mm',
+    );
+    await expect(page.getByTestId('photo-trace-primitives-summary')).toContainText('2 circles');
+    await saveShot(page, 'photo-trace-live-04-stitched.png');
+
+    await page.getByTestId('photo-trace-apply-draw-btn').click();
+    await expect(page.getByTestId('photo-trace-workspace')).toHaveCount(0);
+    const doc = await client.readDocument();
+    const sk = doc.activeSketchId ? doc.nodes[doc.activeSketchId] : undefined;
+    expect(sk?.kind).toBe('sketch');
+    if (sk?.kind === 'sketch') {
+      const circles = Object.values(sk.entities).filter((e) => e.kind === 'circle');
+      expect(circles.length).toBeGreaterThanOrEqual(2);
+    }
+    expect(errors).toEqual([]);
   });
 });

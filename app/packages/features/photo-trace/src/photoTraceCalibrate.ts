@@ -11,6 +11,7 @@ import {
   scaleConfidenceMm,
   solveHomography,
   type DetectedMarker,
+  type FiducialLayout,
   type Point2,
 } from '../../photo-calibration/src/index';
 import type {
@@ -72,38 +73,43 @@ function scaleMarkersToPhoto(
   }));
 }
 
-/**
- * Detects `DICT_3DA_4X4` corner markers in `photo` against the chosen sheet (`a4` or `letter`)
- * and returns a calibrated homography plus reprojection RMS and estimated `± mm` error.
- */
-export async function calibrateFromFiducialMarkers(
-  photo: PhotoTraceImage,
-  paper: 'a4' | 'letter',
-): Promise<{ readonly calibration: PhotoTraceCalibration | null; readonly message: string }> {
+/** Detects `DICT_3DA_4X4` fiducial markers in `photo`, scaled back to full photo pixels. */
+export async function detectPhotoTraceMarkers(photo: PhotoTraceImage): Promise<DetectedMarker[]> {
   const gray = rgbaToGray(photo);
   const scaled = downscaleGray(gray, DETECT_MAX_SIDE);
   const rawMarkers = await detectMarkersAsync(scaled.image);
-  const markers = scaleMarkersToPhoto(rawMarkers, 1 / scaled.scale);
+  return scaleMarkersToPhoto(rawMarkers, 1 / scaled.scale);
+}
 
+/**
+ * Calibrates a photo against a custom `FiducialLayout` (from a saved corner-tile or multi-shot
+ * calibration kit) when at least one layout marker is detected.
+ */
+export async function calibrateFromFiducialLayout(
+  photo: PhotoTraceImage,
+  layout: FiducialLayout,
+  widthMm: number,
+  heightMm: number,
+  label: string,
+): Promise<{ readonly calibration: PhotoTraceCalibration | null; readonly message: string }> {
+  const markers = await detectPhotoTraceMarkers(photo);
   if (markers.length === 0) {
     return {
       calibration: null,
       message: 'No markers found. Switch to 4 Corners or Scale bar.',
     };
   }
-  const sheet = buildFiducialSheet({ paper });
-  const cal = calibrationFromFiducials(markers, sheet.layout);
+  const cal = calibrationFromFiducials(markers, layout);
   if (!cal || !cal.imageToPlane) {
     return {
       calibration: null,
-      message: `Found ${String(markers.length)} marker(s); need corner tags from the printed ${paper.toUpperCase()} sheet.`,
+      message: `Found ${String(markers.length)} marker(s); need matching tags from ${label}.`,
     };
   }
-
   const srcPts: Point2[] = [];
   const dstPts: Point2[] = [];
   for (const m of markers) {
-    const ref = sheet.layout.markers.find((l) => l.id === m.id);
+    const ref = layout.markers.find((l) => l.id === m.id);
     if (!ref) continue;
     for (let i = 0; i < 4; i += 1) {
       const sp = m.corners[i];
@@ -116,21 +122,38 @@ export async function calibrateFromFiducialMarkers(
   }
   const rmsMm = homographyResidualRms(cal.imageToPlane, srcPts, dstPts);
   const residualRmsPx = cal.mmPerPx > 1e-9 ? rmsMm / cal.mmPerPx : 0;
-
   return {
     calibration: {
       method: 'fiducial',
-      label: `Markers (${String(markers.length)}/4, ${paper.toUpperCase()})`,
+      label: `${label} (${String(markers.length)}/${String(layout.markers.length)} tags)`,
       mmPerPx: cal.mmPerPx,
-      widthMm: sheet.paperMm.width,
-      heightMm: sheet.paperMm.height,
+      widthMm,
+      heightMm,
       imageToPlane: cal.imageToPlane,
       residualRmsPx,
       confidenceMm: cal.confidenceMm,
       detectedMarkers: markers,
     },
-    message: `Detected ${String(markers.length)}/4 markers (${cal.mmPerPx.toFixed(4)} mm/px).`,
+    message: `Detected ${String(markers.length)}/${String(layout.markers.length)} markers (${cal.mmPerPx.toFixed(4)} mm/px).`,
   };
+}
+
+/**
+ * Detects `DICT_3DA_4X4` corner markers in `photo` against the chosen sheet (`a4` or `letter`)
+ * and returns a calibrated homography plus reprojection RMS and estimated `± mm` error.
+ */
+export async function calibrateFromFiducialMarkers(
+  photo: PhotoTraceImage,
+  paper: 'a4' | 'letter',
+): Promise<{ readonly calibration: PhotoTraceCalibration | null; readonly message: string }> {
+  const sheet = buildFiducialSheet({ paper });
+  return calibrateFromFiducialLayout(
+    photo,
+    sheet.layout,
+    sheet.paperMm.width,
+    sheet.paperMm.height,
+    paper.toUpperCase(),
+  );
 }
 
 /**

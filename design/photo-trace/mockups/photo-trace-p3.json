@@ -1,0 +1,823 @@
+{
+  "chunk": "photo-trace-p3",
+  "feature": "Shaper Trace / 2D Photo Trace Phase 3: Multi-shot fiducial stitching and saved custom calibration kits with printable SVG & 3D-printable STL export",
+  "guesses": [
+    "Multi-shot stitching joins >= 2 overlapping camera shots sharing >= 1 common DICT_3DA_4X4 fiducial marker ID (either against a saved multi-shot mat layout or via free-tile homography chaining anchored on marker 0) up to 2400 px on the unified canvas long side.",
+    "Saved custom calibration kits persist in localStorage ('3da.photoTrace.calibrationKits.v1') alongside 3 built-in kits: 150 mm Caliper Bar, 4x Corner Fiducial Tiles (240 x 180 mm), and 2-Shot Stitch Mat (360 x 200 mm, 6 tags).",
+    "Calibrated STL export outputs watertight ASCII-header binary STL laid flat on Z = 0 per the LAY-FLAT rule with 0.4 mm raised DICT_3DA_4X4 markers (and 0.6 mm caliper end stops on scale bars) fitting inside 256 x 256 mm build plates.",
+    "On the 752 x 835 Fold inner screen, the stitched preview remains strictly left of the crease (x < 372) while Saved Calibration Kits and Multi-shot Stitch dock cleanly right of x = 384 with >= 44 px touch targets."
+  ],
+  "frames": [
+    {
+      "name": "photo-trace-p3-01-desktop-stitch",
+      "layout": "desktop",
+      "title": "Photo Trace P3 — Multi-Shot Fiducial Stitching (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Calibrate step includes Multi-shot stitch queue showing Shot 1 (IDs 0,1,2,3) and Shot 2 (IDs 1,2,4,5) sharing markers 1 & 2, overlap RMS readout, and unified 320 x 90 mm stitched canvas ready to trace.",
+      "chrome": {
+        "subtitle": "Draw | Photo Trace — Multi-Shot Stitch",
+        "right_label": "B&W sketch: Photo Trace Phase 3",
+        "mode": "Draw",
+        "left_tools": [
+          "Line",
+          "Arc",
+          "Circle",
+          "Rect",
+          "Spline",
+          "Dim",
+          "Modify",
+          "Convert"
+        ],
+        "active_left": "Convert"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 96,
+          "y": 54,
+          "w": 276,
+          "h": 656,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 78,
+          "txt": "Photo Trace",
+          "size": 16,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 358,
+          "y": 78,
+          "txt": "1:1 Calibrate",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 106,
+          "txt": "2  Calibrate + Stitch",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 110,
+          "y": 116,
+          "w": 248,
+          "options": ["Markers", "4 Corners", "Scale bar"],
+          "active": "Markers"
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 160,
+          "w": 248,
+          "h": 274,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 182,
+          "txt": "Multi-shot stitch (2 shots)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 120,
+          "y": 196,
+          "w": 112,
+          "h": 30,
+          "label": "+ Add shots...",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 238,
+          "y": 196,
+          "w": 110,
+          "h": 30,
+          "label": "Use current",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 120,
+          "y": 236,
+          "w": 228,
+          "h": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 258,
+          "txt": "1. shot-left.png   [IDs 0,1,2,3]",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 120,
+          "y": 278,
+          "w": 228,
+          "h": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 300,
+          "txt": "2. shot-right.png  [IDs 1,2,4,5]",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 334,
+          "txt": "Shared tags: #1, #2 | Overlap RMS: 0.14 mm",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 354,
+          "txt": "Stitched frame: 360.0 x 200.0 mm",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 120,
+          "y": 368,
+          "w": 146,
+          "h": 34,
+          "label": "Stitch & trace",
+          "active": true,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 272,
+          "y": 368,
+          "w": 76,
+          "h": 34,
+          "label": "Clear",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 446,
+          "w": 248,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 468,
+          "txt": "Stitched 2 shots -> 360 x 200 mm",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 490,
+          "txt": "Scale: 0.1800 mm/px | Est +-0.22 mm",
+          "size": 10.5
+        },
+        {
+          "type": "button",
+          "x": 110,
+          "y": 664,
+          "w": 248,
+          "h": 32,
+          "label": "Close (Esc)",
+          "active": false,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 54,
+          "w": 782,
+          "h": 656,
+          "fill": "#fafafa",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 406,
+          "y": 80,
+          "txt": "Stitched Canvas Preview (2 Overlapping Shots — 320 x 90 mm Part)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 440,
+          "y": 150,
+          "w": 410,
+          "h": 320,
+          "fill": "#ededed",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "dash": "5,4"
+        },
+        {
+          "type": "rect",
+          "x": 700,
+          "y": 150,
+          "w": 410,
+          "h": 320,
+          "fill": "#ededed",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "dash": "5,4"
+        },
+        {
+          "type": "rect",
+          "x": 490,
+          "y": 245,
+          "w": 570,
+          "h": 130,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.6,
+          "rx": 16
+        },
+        {
+          "type": "circle",
+          "cx": 560,
+          "cy": 310,
+          "r": 24,
+          "fill": "#ededed",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 990,
+          "cy": 310,
+          "r": 24,
+          "fill": "#ededed",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "rect",
+          "x": 760,
+          "y": 164,
+          "w": 32,
+          "h": 32,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 762,
+          "y": 212,
+          "txt": "Tag #1",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 760,
+          "y": 424,
+          "w": 32,
+          "h": 32,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 762,
+          "y": 472,
+          "txt": "Tag #2",
+          "size": 10.5,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "name": "photo-trace-p3-02-desktop-kits",
+      "layout": "desktop",
+      "title": "Photo Trace P3 — Saved Calibration Kits + SVG/STL Export (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Calibrate panel exposes Saved calibration kits (150 mm Caliper Bar, 4x Corner Tiles, 2-Shot Stitch Mat), inline Save kit form for caliper-measured lengths, Apply, Delete, Export SVG, and Export STL (laid flat on Z=0).",
+      "chrome": {
+        "subtitle": "Draw | Photo Trace — Calibration Kits",
+        "right_label": "B&W sketch: Photo Trace Phase 3",
+        "mode": "Draw",
+        "left_tools": [
+          "Line",
+          "Arc",
+          "Circle",
+          "Rect",
+          "Spline",
+          "Dim",
+          "Modify",
+          "Convert"
+        ],
+        "active_left": "Convert"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 96,
+          "y": 54,
+          "w": 276,
+          "h": 656,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 78,
+          "txt": "Photo Trace",
+          "size": 16,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 358,
+          "y": 78,
+          "txt": "1:1 Calibrate",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 104,
+          "w": 248,
+          "h": 344,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 126,
+          "txt": "Saved calibration kits",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 120,
+          "y": 138,
+          "w": 228,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 157,
+          "txt": "My Caliper Bar (150.12 mm)   [v]",
+          "size": 10.5
+        },
+        {
+          "type": "button",
+          "x": 120,
+          "y": 176,
+          "w": 72,
+          "h": 30,
+          "label": "Apply",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 198,
+          "y": 176,
+          "w": 72,
+          "h": 30,
+          "label": "+ New",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 276,
+          "y": 176,
+          "w": 72,
+          "h": 30,
+          "label": "Delete",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 120,
+          "y": 216,
+          "w": 228,
+          "h": 172,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 236,
+          "txt": "Kit Name:  My Caliper Bar",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 258,
+          "txt": "Type:      3D-Printed Scale Bar",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 280,
+          "txt": "Caliper (mm): 150.12   Tag: 24 mm",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 302,
+          "txt": "Width (mm):   240      Height: 180",
+          "size": 10.5
+        },
+        {
+          "type": "button",
+          "x": 128,
+          "y": 320,
+          "w": 212,
+          "h": 30,
+          "label": "Save calibration kit",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 120,
+          "y": 400,
+          "w": 110,
+          "h": 32,
+          "label": "Export SVG",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 238,
+          "y": 400,
+          "w": 110,
+          "h": 32,
+          "label": "Export STL",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 110,
+          "y": 664,
+          "w": 248,
+          "h": 32,
+          "label": "Close (Esc)",
+          "active": false,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 54,
+          "w": 782,
+          "h": 656,
+          "fill": "#fafafa",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 406,
+          "y": 80,
+          "txt": "Kit Export Helper — Printable SVG + Lay-Flat 3D-Printable STL (Z = 0)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 450,
+          "y": 170,
+          "w": 660,
+          "h": 110,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 465,
+          "y": 185,
+          "w": 80,
+          "h": 80,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0
+        },
+        {
+          "type": "rect",
+          "x": 1015,
+          "y": 185,
+          "w": 80,
+          "h": 80,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 780,
+          "y": 230,
+          "txt": "Rigid Scale Bar — Caliper-Verified 150.12 mm",
+          "size": 13,
+          "bold": true,
+          "anchor": "middle"
+        },
+        {
+          "type": "text",
+          "x": 780,
+          "y": 320,
+          "txt": "Export STL: Binary 3D mesh laid flat on Z = 0 with 0.4 mm raised DICT_3DA_4X4 relief",
+          "size": 11.5,
+          "anchor": "middle"
+        }
+      ]
+    },
+    {
+      "name": "photo-trace-p3-03-inner-stitch-kits",
+      "layout": "inner",
+      "title": "Photo Trace P3 — Stitch + Calibration Kits (Inner 752x835)",
+      "caption": "752x835 inner screen with Fold crease at x=376. Stitched preview renders left of the crease (x<=366); Saved calibration kits + Multi-shot stitch panel docks right of x=384 with >=44 px touch targets.",
+      "chrome": {
+        "mode": "Draw",
+        "active_left": "Convert",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 64,
+          "y": 54,
+          "w": 302,
+          "h": 688,
+          "fill": "#fafafa",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 76,
+          "y": 78,
+          "txt": "Stitched 2-Shot Stage",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 80,
+          "y": 190,
+          "w": 160,
+          "h": 140,
+          "fill": "#ededed",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "dash": "4,3"
+        },
+        {
+          "type": "rect",
+          "x": 190,
+          "y": 190,
+          "w": 160,
+          "h": 140,
+          "fill": "#ededed",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "dash": "4,3"
+        },
+        {
+          "type": "rect",
+          "x": 100,
+          "y": 230,
+          "w": 230,
+          "h": 60,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 8
+        },
+        {
+          "type": "circle",
+          "cx": 135,
+          "cy": 260,
+          "r": 12,
+          "fill": "#e5e5e5",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "circle",
+          "cx": 295,
+          "cy": 260,
+          "r": 12,
+          "fill": "#e5e5e5",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 54,
+          "w": 300,
+          "h": 688,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 80,
+          "txt": "Calibration Kits & Stitch",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 110,
+          "txt": "Saved calibration kit (>= 44 px)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 402,
+          "y": 124,
+          "w": 132,
+          "h": 46,
+          "label": "Apply kit",
+          "active": true,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 542,
+          "y": 124,
+          "w": 132,
+          "h": 46,
+          "label": "Export STL",
+          "active": false,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 200,
+          "txt": "Multi-shot stitch (2 shots)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 402,
+          "y": 214,
+          "w": 132,
+          "h": 46,
+          "label": "+ Add shots",
+          "active": false,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 542,
+          "y": 214,
+          "w": 132,
+          "h": 46,
+          "label": "Stitch & trace",
+          "active": true,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 402,
+          "y": 276,
+          "w": 272,
+          "h": 64,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 412,
+          "y": 302,
+          "txt": "Shared tags #1, #2 (0.14 mm RMS)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 412,
+          "y": 324,
+          "txt": "Canvas: 360.0 x 200.0 mm",
+          "size": 10.5
+        },
+        {
+          "type": "button",
+          "x": 402,
+          "y": 680,
+          "w": 272,
+          "h": 46,
+          "label": "Close (Esc)",
+          "active": false,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        }
+      ]
+    }
+  ]
+}

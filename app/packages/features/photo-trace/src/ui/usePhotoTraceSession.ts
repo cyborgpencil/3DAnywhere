@@ -1,20 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useMemo, useState, type RefObject } from 'react';
 import type { Point2 } from '../../../photo-calibration/src/index';
+import { buildFiducialLayoutForKit } from '../photoTraceCalibrationKits';
 import {
   buildCalibrationSheetSvg,
+  calibrateFromFiducialLayout,
   calibrateFromFiducialMarkers,
   calibrateFromManualQuad,
   calibrateFromScaleBar,
-  getSheetPreset,
   rectifyPhotoToMm,
 } from '../photoTraceCalibrate';
-import {
-  cameraSupported,
-  freezePhotoFrame,
-  openPhotoCamera,
-  photoFromBlob,
-  stopPhotoCamera,
-} from '../photoTraceCamera';
 import { extractPhotoTraceContours } from '../photoTraceContours';
 import { buildPhotoTraceSvg } from '../photoTraceExport';
 import {
@@ -27,6 +21,13 @@ import {
   type PhotoTraceSheetPresetId,
 } from '../photoTraceTypes';
 import { usePhotoTraceAiState, type PhotoTraceAiControlApi } from './usePhotoTraceAiState';
+import {
+  methodHint,
+  resolveQuadDimensions,
+  usePhotoCaptureSource,
+  useStitchedFrameApplier,
+} from './usePhotoTraceCapture';
+import { usePhotoTracePhase3State, type PhotoTracePhase3Api } from './usePhotoTracePhase3State';
 
 export type PhotoTraceStep = 'calibrate' | 'trace';
 
@@ -65,6 +66,7 @@ export type PhotoTraceSessionApi = {
   readonly result: PhotoTraceResult | null;
   readonly statusMessage: string;
   readonly ai: PhotoTraceAiControlApi;
+  readonly phase3: PhotoTracePhase3Api;
   readonly startCamera: () => Promise<void>;
   readonly captureCameraFrame: () => void;
   readonly loadPhotoFile: (file: File) => Promise<void>;
@@ -87,94 +89,6 @@ function downloadTextFile(text: string, filename: string, mime: string): void {
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 1000);
-}
-
-function resolveQuadDimensions(
-  presetId: PhotoTraceSheetPresetId,
-  customW: number,
-  customH: number,
-): { readonly widthMm: number; readonly heightMm: number } {
-  if (presetId === 'custom') return { widthMm: customW, heightMm: customH };
-  const p = getSheetPreset(presetId);
-  return { widthMm: p.widthMm, heightMm: p.heightMm };
-}
-
-function methodHint(method: PhotoTraceCalMethod): string {
-  if (method === 'fiducial') return 'Place 4 corner markers in view and click Detect markers.';
-  if (method === 'manual-quad') {
-    return 'Click 4 known corners clockwise: Top-Left, Top-Right, Bottom-Right, Bottom-Left.';
-  }
-  return 'Click 2 points on a known length, enter mm, then click Set scale.';
-}
-
-function usePhotoCaptureSource(
-  onPhotoLoaded: (img: PhotoTraceImage, status: string) => void,
-  setStatusMessage: (msg: string) => void,
-) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const [cameraOn, setCameraOn] = useState(false);
-  const canUseCamera = useMemo(() => cameraSupported(), []);
-
-  const stopStream = useCallback(() => {
-    stopPhotoCamera(streamRef.current);
-    streamRef.current = null;
-    setCameraOn(false);
-  }, []);
-
-  useEffect(() => stopStream, [stopStream]);
-
-  const startCamera = useCallback(async () => {
-    const video = videoRef.current;
-    if (!video) return;
-    stopStream();
-    try {
-      streamRef.current = await openPhotoCamera(video);
-      setCameraOn(true);
-      setStatusMessage('Camera live. Frame the part and click Freeze.');
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : 'Camera failed to start.');
-    }
-  }, [setStatusMessage, stopStream]);
-
-  const captureCameraFrame = useCallback(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    try {
-      const img = freezePhotoFrame(video);
-      stopStream();
-      onPhotoLoaded(img, `Captured ${String(img.width)} × ${String(img.height)} px frame.`);
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : 'Could not freeze frame.');
-    }
-  }, [onPhotoLoaded, setStatusMessage, stopStream]);
-
-  const loadPhotoFile = useCallback(
-    async (file: File) => {
-      stopStream();
-      try {
-        const img = await photoFromBlob(file);
-        onPhotoLoaded(
-          img,
-          `Loaded ${img.label} (${String(img.width)} × ${String(img.height)} px).`,
-        );
-      } catch (error) {
-        setStatusMessage(error instanceof Error ? error.message : 'Could not load image.');
-      }
-    },
-    [onPhotoLoaded, setStatusMessage, stopStream],
-  );
-
-  return {
-    videoRef,
-    fileInputRef,
-    cameraOn,
-    canUseCamera,
-    startCamera,
-    captureCameraFrame,
-    loadPhotoFile,
-  };
 }
 
 function commitManualQuad(
@@ -317,7 +231,6 @@ function useCalibrationControls(
   const [customHeightMm, setCustomHeightMm] = useState(150);
   const [scaleKnownMm, setScaleKnownMm] = useState(100);
   const [calibration, setCalibration] = useState<PhotoTraceCalibration | null>(null);
-
   const picking = useManualPointPicking({
     photo,
     calMethod,
@@ -328,14 +241,12 @@ function useCalibrationControls(
     setCalibration,
     setStatusMessage,
   });
-
   const clearPickedPoints = useCallback(() => {
     picking.setQuadPoints([]);
     picking.setScalePoints([]);
     setCalibration(null);
     setRectified(null);
   }, [picking, setRectified]);
-
   const setCalMethod = useCallback(
     (method: PhotoTraceCalMethod) => {
       setCalMethodRaw(method);
@@ -346,25 +257,9 @@ function useCalibrationControls(
     },
     [setRectified, setStatusMessage, setStep],
   );
-
-  const detectMarkers = useCallback(async () => {
-    if (!photo) return;
-    setBusy(true);
-    setStatusMessage('Detecting fiducial markers…');
-    try {
-      const paper: 'a4' | 'letter' = presetId === 'letter' ? 'letter' : 'a4';
-      const outcome = await calibrateFromFiducialMarkers(photo, paper);
-      setCalibration(outcome.calibration);
-      setStatusMessage(outcome.message);
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : 'Marker detection failed.');
-    } finally {
-      setBusy(false);
-    }
-  }, [photo, presetId, setStatusMessage]);
-
   return {
     busy,
+    setBusy,
     calMethod,
     setCalMethod,
     presetId,
@@ -378,11 +273,51 @@ function useCalibrationControls(
     quadPoints: picking.quadPoints,
     scalePoints: picking.scalePoints,
     calibration,
+    setCalibration,
     addPickedPoint: picking.addPickedPoint,
     clearPickedPoints,
     applyManualCalibration: picking.applyManualCalibration,
-    detectMarkers,
   };
+}
+
+function useDetectMarkersAction(args: {
+  readonly photo: PhotoTraceImage | null;
+  readonly presetId: PhotoTraceSheetPresetId;
+  readonly phase3: PhotoTracePhase3Api;
+  readonly setBusy: (v: boolean) => void;
+  readonly setCalibration: (cal: PhotoTraceCalibration | null) => void;
+  readonly setStatusMessage: (msg: string) => void;
+}) {
+  const { photo, presetId, phase3, setBusy, setCalibration, setStatusMessage } = args;
+  return useCallback(async () => {
+    if (!photo) return;
+    setBusy(true);
+    setStatusMessage('Detecting fiducial markers…');
+    try {
+      const kit = phase3.activeKitId
+        ? (phase3.kits.find((k) => k.id === phase3.activeKitId) ?? null)
+        : null;
+      const outcome =
+        kit && kit.kind !== 'scale-bar'
+          ? await (() => {
+              const info = buildFiducialLayoutForKit(kit);
+              return calibrateFromFiducialLayout(
+                photo,
+                info.layout,
+                info.widthMm,
+                info.heightMm,
+                kit.name,
+              );
+            })()
+          : await calibrateFromFiducialMarkers(photo, presetId === 'letter' ? 'letter' : 'a4');
+      setCalibration(outcome.calibration);
+      setStatusMessage(outcome.message);
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'Marker detection failed.');
+    } finally {
+      setBusy(false);
+    }
+  }, [phase3.activeKitId, phase3.kits, photo, presetId, setBusy, setCalibration, setStatusMessage]);
 }
 
 function useTraceOutputActions(
@@ -410,6 +345,71 @@ function useTraceOutputActions(
   return { result, buildExportSvg };
 }
 
+function useStageActions(args: {
+  readonly step: PhotoTraceStep;
+  readonly photo: PhotoTraceImage | null;
+  readonly rectified: RectifiedFrame | null;
+  readonly calibration: PhotoTraceCalibration | null;
+  readonly addCalibrationPoint: (pt: Point2) => void;
+  readonly seedMode: PhotoTraceAiControlApi['seedMode'];
+  readonly setParams: (fn: (prev: PhotoTraceParams) => PhotoTraceParams) => void;
+  readonly setRectified: (frame: RectifiedFrame | null) => void;
+  readonly setStep: (step: PhotoTraceStep) => void;
+  readonly setStatusMessage: (msg: string) => void;
+}) {
+  const {
+    step,
+    photo,
+    rectified,
+    calibration,
+    addCalibrationPoint,
+    seedMode,
+    setParams,
+    setRectified,
+    setStep,
+    setStatusMessage,
+  } = args;
+  const addPickedPoint = useCallback(
+    (pt: Point2) => {
+      if (step === 'calibrate') {
+        addCalibrationPoint(pt);
+        return;
+      }
+      if (rectified && seedMode !== 'off') {
+        const seed = {
+          xMm: pt.x / rectified.pxPerMm,
+          yMm: pt.y / rectified.pxPerMm,
+          kind: seedMode,
+        };
+        setParams((prev) => ({ ...prev, foregroundSeeds: [...prev.foregroundSeeds, seed] }));
+      }
+    },
+    [addCalibrationPoint, rectified, seedMode, setParams, step],
+  );
+  const rectifyNow = useCallback(() => {
+    if (!photo || !calibration) return;
+    try {
+      const nextRectified = rectifyPhotoToMm(photo, calibration);
+      setRectified(nextRectified);
+      setStep('trace');
+      setStatusMessage(
+        `Rectified ${nextRectified.widthMm.toFixed(1)} × ${nextRectified.heightMm.toFixed(1)} mm at ${nextRectified.pxPerMm.toFixed(1)} px/mm.`,
+      );
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'Rectification failed.');
+    }
+  }, [calibration, photo, setRectified, setStatusMessage, setStep]);
+  const downloadSheetSvg = useCallback(
+    (paper: 'a4' | 'letter') => {
+      const sheet = buildCalibrationSheetSvg(paper);
+      downloadTextFile(sheet.svg, sheet.filename, 'image/svg+xml');
+      setStatusMessage(`Downloaded ${sheet.filename}. Print at 100% scale.`);
+    },
+    [setStatusMessage],
+  );
+  return { addPickedPoint, rectifyNow, downloadSheetSvg };
+}
+
 /** Manages state and calibration/contour pipeline for the Draw Mode Photo Trace workspace. */
 export function usePhotoTraceSession(): PhotoTraceSessionApi {
   const [step, setStep] = useState<PhotoTraceStep>('calibrate');
@@ -424,7 +424,24 @@ export function usePhotoTraceSession(): PhotoTraceSessionApi {
     setParams((prev) => ({ ...prev, ...patch }));
   }, []);
   const ai = usePhotoTraceAiState(updateParams, setStatusMessage);
-
+  const applyStitchedFrame = useStitchedFrameApplier(setPhoto, setRectified, setStep);
+  const phase3 = usePhotoTracePhase3State({
+    setCalMethod: cal.setCalMethod,
+    setCustomWidthMm: cal.setCustomWidthMm,
+    setCustomHeightMm: cal.setCustomHeightMm,
+    setScaleKnownMm: cal.setScaleKnownMm,
+    setCalibration: cal.setCalibration,
+    applyStitchedFrame,
+    setStatusMessage,
+  });
+  const detectMarkers = useDetectMarkersAction({
+    photo,
+    presetId: cal.presetId,
+    phase3,
+    setBusy: cal.setBusy,
+    setCalibration: cal.setCalibration,
+    setStatusMessage,
+  });
   const onPhotoLoaded = useCallback(
     (img: PhotoTraceImage, msg: string) => {
       setPhoto(img);
@@ -436,47 +453,27 @@ export function usePhotoTraceSession(): PhotoTraceSessionApi {
     [clearPickedPoints, updateParams],
   );
   const capture = usePhotoCaptureSource(onPhotoLoaded, setStatusMessage);
-
-  const addPickedPoint = useCallback(
-    (pt: Point2) => {
-      if (step === 'calibrate') {
-        cal.addPickedPoint(pt);
-        return;
-      }
-      if (rectified && ai.seedMode !== 'off') {
-        const kind = ai.seedMode;
-        const seed = { xMm: pt.x / rectified.pxPerMm, yMm: pt.y / rectified.pxPerMm, kind };
-        setParams((prev) => ({ ...prev, foregroundSeeds: [...prev.foregroundSeeds, seed] }));
-      }
-    },
-    [ai.seedMode, cal, rectified, step],
-  );
-
-  const rectifyNow = useCallback(() => {
-    if (!photo || !cal.calibration) return;
-    try {
-      const nextRectified = rectifyPhotoToMm(photo, cal.calibration);
-      setRectified(nextRectified);
-      setStep('trace');
-      setStatusMessage(
-        `Rectified ${nextRectified.widthMm.toFixed(1)} × ${nextRectified.heightMm.toFixed(1)} mm at ${nextRectified.pxPerMm.toFixed(1)} px/mm.`,
-      );
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : 'Rectification failed.');
-    }
-  }, [cal.calibration, photo]);
-
   const { result, buildExportSvg } = useTraceOutputActions(params, rectified, ai.aiPriors);
-  const downloadSheetSvg = useCallback((paper: 'a4' | 'letter') => {
-    const sheet = buildCalibrationSheetSvg(paper);
-    downloadTextFile(sheet.svg, sheet.filename, 'image/svg+xml');
-    setStatusMessage(`Downloaded ${sheet.filename}. Print at 100% scale.`);
-  }, []);
+  const stageActions = useStageActions({
+    step,
+    photo,
+    rectified,
+    calibration: cal.calibration,
+    addCalibrationPoint: cal.addPickedPoint,
+    seedMode: ai.seedMode,
+    setParams,
+    setRectified,
+    setStep,
+    setStatusMessage,
+  });
 
   return {
     ...capture,
     ...cal,
+    ...stageActions,
+    detectMarkers,
     ai,
+    phase3,
     step,
     setStep,
     photo,
@@ -485,9 +482,6 @@ export function usePhotoTraceSession(): PhotoTraceSessionApi {
     updateParams,
     result,
     statusMessage,
-    addPickedPoint,
-    rectifyNow,
-    downloadSheetSvg,
     buildExportSvg,
   };
 }

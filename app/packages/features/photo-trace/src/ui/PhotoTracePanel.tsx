@@ -2,7 +2,9 @@ import type { ReactElement } from 'react';
 import { PHOTO_TRACE_SHEET_PRESETS } from '../photoTraceCalibrate';
 import type { PhotoTraceSheetPresetId } from '../photoTraceTypes';
 import { TraceControlsSection } from './PhotoTraceControls';
+import { PhotoTraceKitsSection } from './PhotoTraceKitsSection';
 import { PhotoTraceParallaxFields } from './PhotoTraceParallaxFields';
+import { PhotoTraceStitchSection } from './PhotoTraceStitchSection';
 import type { PhotoTraceSessionApi } from './usePhotoTraceSession';
 
 function PhotoCaptureSection({
@@ -279,6 +281,8 @@ function CalibrateSection({ session }: { readonly session: PhotoTraceSessionApi 
       {session.calMethod === 'scale-bar' ? <ScaleBarCalControls session={session} /> : null}
 
       <PhotoTraceParallaxFields params={session.params} updateParams={session.updateParams} />
+      <PhotoTraceKitsSection phase3={session.phase3} />
+      <PhotoTraceStitchSection phase3={session.phase3} currentPhoto={session.photo} />
 
       <button
         type="button"

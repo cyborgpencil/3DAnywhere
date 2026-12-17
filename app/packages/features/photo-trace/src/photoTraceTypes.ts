@@ -136,3 +136,61 @@ export const DEFAULT_PHOTO_TRACE_PARAMS: PhotoTraceParams = {
   zOffsetMm: 0,
   cameraHeightMm: 350,
 };
+
+export type PhotoTraceCalibrationKitKind = 'scale-bar' | 'corner-tiles' | 'multi-shot-grid';
+
+export type PhotoTraceCalibrationKit = {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: PhotoTraceCalibrationKitKind;
+  readonly builtIn: boolean;
+  readonly caliperVerified: boolean;
+  readonly barLengthMm: number;
+  readonly barWidthMm: number;
+  readonly barThicknessMm: number;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly markerSizeMm: number;
+  readonly marginMm: number;
+  readonly tileThicknessMm: number;
+  readonly gridCols: number;
+  readonly gridRows: number;
+  readonly markerIds: readonly number[];
+};
+
+export type PhotoTraceStitchShot = {
+  readonly id: string;
+  readonly label: string;
+  readonly photo: PhotoTraceImage;
+  readonly markers?: readonly DetectedMarker[] | undefined;
+};
+
+export type PhotoTraceStitchedShotSummary = {
+  readonly id: string;
+  readonly label: string;
+  readonly markerIds: readonly number[];
+  readonly residualMm: number;
+  readonly viaSharedMarkerIds: readonly number[];
+};
+
+export type PhotoTraceStitchResult = {
+  readonly image: PhotoTraceImage;
+  readonly pxPerMm: number;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly shots: readonly PhotoTraceStitchedShotSummary[];
+  readonly sharedMarkerIds: readonly number[];
+  readonly stitchRmsMm: number;
+  readonly confidenceMm: number;
+};
+
+export type PhotoTraceKitStlExport = {
+  readonly stl: Uint8Array;
+  readonly filename: string;
+  readonly triangleCount: number;
+  readonly boundsMm: {
+    readonly width: number;
+    readonly height: number;
+    readonly thickness: number;
+  };
+};

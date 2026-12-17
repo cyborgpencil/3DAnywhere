@@ -2,9 +2,12 @@ export type {
   PhotoTraceAiPackStatus,
   PhotoTraceCalMethod,
   PhotoTraceCalibration,
+  PhotoTraceCalibrationKit,
+  PhotoTraceCalibrationKitKind,
   PhotoTraceContourMode,
   PhotoTraceCurveFitMode,
   PhotoTraceImage,
+  PhotoTraceKitStlExport,
   PhotoTraceParams,
   PhotoTracePathKind,
   PhotoTracePathMm,
@@ -14,8 +17,22 @@ export type {
   PhotoTraceSeedKind,
   PhotoTraceSheetPreset,
   PhotoTraceSheetPresetId,
+  PhotoTraceStitchResult,
+  PhotoTraceStitchShot,
+  PhotoTraceStitchedShotSummary,
 } from './photoTraceTypes';
 export { DEFAULT_PHOTO_TRACE_PARAMS } from './photoTraceTypes';
+export {
+  BUILT_IN_CALIBRATION_KITS,
+  PHOTO_TRACE_KITS_STORAGE_KEY,
+  buildFiducialLayoutForKit,
+  deleteCalibrationKit,
+  loadCalibrationKits,
+  normalizeCalibrationKit,
+  saveCalibrationKit,
+} from './photoTraceCalibrationKits';
+export { buildCalibrationKitStl, buildCalibrationKitSvg } from './photoTraceKitExport';
+export { stitchPhotosByMarkers } from './photoTraceStitch';
 export {
   AI_PACK_META,
   PHOTO_TRACE_AI_CACHE,
@@ -41,9 +58,11 @@ export {
 export {
   PHOTO_TRACE_SHEET_PRESETS,
   buildCalibrationSheetSvg,
+  calibrateFromFiducialLayout,
   calibrateFromFiducialMarkers,
   calibrateFromManualQuad,
   calibrateFromScaleBar,
+  detectPhotoTraceMarkers,
   getSheetPreset,
   rectifyPhotoToMm,
 } from './photoTraceCalibrate';
