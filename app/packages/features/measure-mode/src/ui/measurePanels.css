@@ -1,0 +1,398 @@
+/* Measure Mode (design/measure-mode, frames measure-01..04). Desktop: the photo stage fills the view,
+   a setup card sits beside the left rail and a results card beside the right rail. Inner screen
+   (below 1000 px wide or a coarse pointer): the stage keeps the left pane (x < 376) and both cards
+   dock right of the fold crease (x >= 384) with 44 px touch targets. */
+.meas-root {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-text);
+}
+
+.meas-root::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #0c0d0f;
+  pointer-events: auto;
+}
+
+.meas-stage {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 396px;
+  right: 336px;
+  background: #0c0d0f;
+  pointer-events: auto;
+  touch-action: none;
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+.meas-canvas,
+.meas-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.meas-video {
+  object-fit: contain;
+  background: #000;
+}
+
+.meas-zoom {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 23;
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.meas-zoom button {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: rgb(38 42 46 / var(--menu-opacity, 0.92));
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.meas-zoom button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.meas-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin: 0;
+  padding: 0 24px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.meas-panel {
+  position: absolute;
+  z-index: 24;
+  pointer-events: auto;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: rgb(38 42 46 / var(--menu-opacity, 0.92));
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.58);
+  user-select: none;
+}
+
+.meas-panel--setup {
+  top: 54px;
+  left: 88px;
+  width: 300px;
+  max-height: calc(100% - 118px);
+}
+
+.meas-panel--results {
+  top: 54px;
+  right: 84px;
+  width: 240px;
+  max-height: calc(100% - 118px);
+}
+
+.meas-panel__hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.meas-panel__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.meas-panel__sub,
+.meas-hint {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.meas-panel__sub {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meas-step {
+  margin: 10px 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.meas-hint {
+  margin: 6px 0;
+}
+
+.meas-scale {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.meas-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+  color: var(--color-text-muted);
+}
+
+.meas-row--check {
+  cursor: pointer;
+}
+
+.meas-input,
+.meas-select {
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: var(--color-text);
+  font-size: 12px;
+  font-family: inherit;
+  min-width: 0;
+  min-height: 28px;
+}
+
+.meas-input--small {
+  width: 84px;
+  text-align: right;
+}
+
+.meas-select {
+  max-width: 160px;
+}
+
+.meas-seg,
+.meas-toolstrip {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--color-bg);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.meas-seg__btn {
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  min-height: 26px;
+  font-family: inherit;
+}
+
+.meas-seg__btn--active {
+  background: var(--color-panel-2, #2f3439);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.meas-seg__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.meas-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.meas-btn {
+  flex: 1;
+  min-height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--color-line);
+  background: var(--color-panel-2, #2f3439);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0 10px;
+}
+
+.meas-btn--primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #0d1f20;
+}
+
+.meas-btn--on {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.meas-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.meas-icon {
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: var(--color-panel-2, #2f3439);
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.meas-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meas-result {
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: #141619;
+  padding: 8px 10px;
+}
+
+.meas-result__hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.meas-metrics {
+  margin: 6px 0 0;
+}
+
+.meas-metric {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-text-muted);
+}
+
+.meas-metric dt,
+.meas-metric dd {
+  margin: 0;
+}
+
+.meas-metric dd {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.meas-status {
+  position: absolute;
+  left: 404px;
+  bottom: 56px;
+  z-index: 24;
+  margin: 0;
+  max-width: calc(100% - 756px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: rgb(38 42 46 / var(--menu-opacity, 0.92));
+  color: var(--color-text);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.meas-panel button:focus-visible,
+.meas-panel select:focus-visible,
+.meas-panel input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 999px), (pointer: coarse) {
+  .meas-stage {
+    left: 72px;
+    right: auto;
+    width: 296px;
+  }
+
+  .meas-panel--setup {
+    top: 8px;
+    left: 390px;
+    right: 8px;
+    width: auto;
+    max-height: calc(60% - 8px);
+  }
+
+  .meas-panel--results {
+    top: auto;
+    bottom: 8px;
+    left: 390px;
+    right: 8px;
+    width: auto;
+    max-height: calc(36% - 8px);
+  }
+
+  .meas-status {
+    left: 72px;
+    bottom: 8px;
+    max-width: 296px;
+  }
+
+  .meas-btn,
+  .meas-seg__btn,
+  .meas-input,
+  .meas-select {
+    min-height: 44px;
+  }
+
+  .meas-zoom button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .meas-icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

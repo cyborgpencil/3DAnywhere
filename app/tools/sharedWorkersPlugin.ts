@@ -21,6 +21,10 @@ export const SHARED_MODULE_WORKERS: readonly SharedWorkerEntry[] = [
   },
   { name: 'scanEngine.worker', entry: pkgWorker('features/scan-mode/src/scanEngine.worker.ts') },
   {
+    name: 'markerDetect.worker',
+    entry: pkgWorker('features/photo-calibration/src/markerWorker.ts'),
+  },
+  {
     name: 'cncSimulation.worker',
     entry: pkgWorker('features/svg-outputs/src/cncSimulation.worker.ts'),
   },

@@ -14,6 +14,7 @@ import { jumpCameraTo } from './cameraAnimation';
 import type { MaterialsSession } from './materials/useMaterialsSession';
 import type { MeshModeSession } from './meshMode/useMeshModeSession';
 import type { MotionModeSession } from './motion/useMotionModeSession';
+import type { MeasureModeSession } from './measure/useMeasureModeSession';
 import type { AppRuntime } from './runtime';
 import type { ScanModeSession } from './scanMode/useScanModeSession';
 import { lookAtActiveSketch } from './sketchViewCubeHandlers';
@@ -30,6 +31,7 @@ export const MODE_DISPLAY_LABELS: Readonly<Record<ModeId, string>> = {
   scan: 'Scan',
   cam: 'CAM',
   motion: 'Motion',
+  measure: 'Measure',
 };
 
 export type ActiveModeFlags = {
@@ -40,6 +42,7 @@ export type ActiveModeFlags = {
   readonly svgActive: boolean;
   readonly scanActive: boolean;
   readonly motionActive: boolean;
+  readonly measureActive: boolean;
 };
 
 /** Resolves the single currently active workspace ModeId from controller state. */
@@ -50,6 +53,7 @@ export function resolveActiveModeId(flags: ActiveModeFlags): ModeId {
   if (flags.svgActive) return 'svg';
   if (flags.scanActive) return 'scan';
   if (flags.motionActive) return 'motion';
+  if (flags.measureActive) return 'measure';
   return flags.baseUiMode;
 }
 
@@ -193,6 +197,7 @@ export type GlobalUndoCoordinatorDeps = {
   readonly svgMode: SvgModeSession;
   readonly scanMode: ScanModeSession;
   readonly motionMode: MotionModeSession;
+  readonly measureMode: MeasureModeSession;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
   readonly clearToast: () => void;
 };
@@ -237,6 +242,7 @@ function enterSecondaryMode(deps: GlobalUndoCoordinatorDeps, modeId: ModeId): vo
   else if (modeId === 'mesh') void deps.meshMode.enter();
   else if (modeId === 'scan') void deps.scanMode.enter();
   else if (modeId === 'motion') void deps.motionMode.enter();
+  else if (modeId === 'measure') void deps.measureMode.enter();
   else if (modeId === 'svg') void deps.svgMode.enter();
 }
 
@@ -307,6 +313,7 @@ export function useGlobalUndoCoordinator(deps: GlobalUndoCoordinatorDeps) {
     svgActive: deps.svgMode.active,
     scanActive: deps.scanMode.active,
     motionActive: deps.motionMode.active,
+    measureActive: deps.measureMode.active,
   });
   const activeModeRef = useRef<ModeId>(currentMode);
   activeModeRef.current = currentMode;

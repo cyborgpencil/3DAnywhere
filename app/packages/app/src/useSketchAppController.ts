@@ -428,6 +428,7 @@ function useWiredControllerModes(
     svgMode: modes.svgMode,
     scanMode: modes.scanMode,
     motionMode: modes.motionMode,
+    measureMode: modes.measureMode,
     showToast,
     clearToast,
   });

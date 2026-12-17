@@ -16,7 +16,8 @@ export type FeatureFlagKey =
   | 'drawMode'
   | 'paramThreadsPlus'
   | 'paramTTrack'
-  | 'paramBearingsGears';
+  | 'paramBearingsGears'
+  | 'measureMode';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -112,6 +113,12 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     expiresOn: '2027-03-31',
     reason: 'Staged rollout for Parametric Bearings and Gears generators.',
   },
+  measureMode: {
+    defaultEnabled: false,
+    expiresOn: '2027-03-31',
+    reason:
+      'Staged rollout for Measure Mode (camera photo calibration and measuring), ON after Phase 2.',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -132,6 +139,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   paramThreadsPlus: FEATURE_FLAG_METADATA.paramThreadsPlus.defaultEnabled,
   paramTTrack: FEATURE_FLAG_METADATA.paramTTrack.defaultEnabled,
   paramBearingsGears: FEATURE_FLAG_METADATA.paramBearingsGears.defaultEnabled,
+  measureMode: FEATURE_FLAG_METADATA.measureMode.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

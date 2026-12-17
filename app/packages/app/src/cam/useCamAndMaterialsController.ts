@@ -2,6 +2,7 @@ import type { CameraState, ModeId, ProjectDocument } from '@3da/core';
 import { useCamSession } from './useCamSession';
 import { useMaterialsSession } from '../materials/useMaterialsSession';
 import { useMeshModeSession } from '../meshMode/useMeshModeSession';
+import { useMeasureModeSession } from '../measure/useMeasureModeSession';
 import { useMotionModeSession } from '../motion/useMotionModeSession';
 import { useScanModeSession } from '../scanMode/useScanModeSession';
 import { useSvgModeSession } from '../svgMode/useSvgModeSession';
@@ -22,6 +23,7 @@ function createModeEnterHandler(deps: {
   readonly svgMode: ReturnType<typeof useSvgModeSession>;
   readonly scanMode: ReturnType<typeof useScanModeSession>;
   readonly motionMode: ReturnType<typeof useMotionModeSession>;
+  readonly measureMode: ReturnType<typeof useMeasureModeSession>;
 }) {
   return (id: ModeId) => {
     if (id === 'svg') {
@@ -35,6 +37,7 @@ function createModeEnterHandler(deps: {
     else if (id === 'mesh') void deps.meshMode.enter();
     else if (id === 'scan') void deps.scanMode.enter();
     else if (id === 'motion') void deps.motionMode.enter();
+    else if (id === 'measure') void deps.measureMode.enter();
   };
 }
 
@@ -96,6 +99,7 @@ export function useCamAndMaterialsController(deps: {
     modelUi: ws.modelUi,
     showToast,
   });
+  const measureMode = useMeasureModeSession({ runtime, doc, showToast });
   const modeHandlers = useControllerModeHandlers({
     runtime,
     ...ws,
@@ -109,7 +113,8 @@ export function useCamAndMaterialsController(deps: {
       svgMode,
       scanMode,
       motionMode,
+      measureMode,
     }),
   });
-  return { cam, materials, meshMode, svgMode, scanMode, motionMode, modeHandlers };
+  return { cam, materials, meshMode, svgMode, scanMode, motionMode, measureMode, modeHandlers };
 }

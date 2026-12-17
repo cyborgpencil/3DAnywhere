@@ -11,6 +11,7 @@ import type { KeyBinding } from '@3da/input';
 import { CAM_MODE_MANIFEST, loadCamModeModule } from './camMode';
 import { DRAW_MODE_MANIFEST, loadDrawModeModule } from './drawMode';
 import { MATERIALS_MODE_MANIFEST, loadMaterialsModeModule } from './materialsMode';
+import { MEASURE_MODE_MANIFEST, loadMeasureModeModule } from './measureMode';
 import { MESH_MODE_MANIFEST, loadMeshModeModule } from './meshMode';
 import { MOTION_MODE_MANIFEST, loadMotionModeModule } from './motionMode';
 import { PART_MODE_MANIFEST, loadPartModeModule } from './partMode';
@@ -37,11 +38,13 @@ export const MODE_REGISTRY: readonly RegisteredModeEntry[] = [
   { manifest: SCAN_MODE_MANIFEST, loadModule: loadScanModeModule },
   { manifest: CAM_MODE_MANIFEST, loadModule: loadCamModeModule },
   { manifest: MOTION_MODE_MANIFEST, loadModule: loadMotionModeModule },
+  { manifest: MEASURE_MODE_MANIFEST, loadModule: loadMeasureModeModule },
 ];
 
 const moduleCache = new Map<ModeId, Promise<ModeModule>>();
 
 function isManifestEnabledNow(manifest: ModeManifest, usingDefaultRegistry: boolean): boolean {
+  if (manifest.id === 'measure') return isFeatureEnabled('measureMode');
   if (!usingDefaultRegistry) return manifest.enabled;
   if (isFeatureEnabled('drawMode')) {
     if (manifest.id === 'draw') return true;

@@ -186,6 +186,9 @@ export default defineConfig([
         { type: 'input', pattern: 'packages/input' },
         { type: 'ui', pattern: 'packages/ui' },
         { type: 'app', pattern: 'packages/app' },
+        // Reusable feature-neutral libraries (photo calibration for Measure Mode and Shaper Trace).
+        // Listed before the generic feature pattern so they are their own element type.
+        { type: 'shared-feature', pattern: 'packages/features/photo-calibration' },
         { type: 'feature', pattern: 'packages/features/*', capture: ['name'] },
       ],
     },
@@ -232,7 +235,15 @@ export default defineConfig([
             // and kernel ports through @3da/core. NEVER import another feature, kernel, render, input, or app directly.
             {
               from: { element: { type: 'feature' } },
-              allow: { to: { element: { types: ['core', 'compute', 'mesh', 'sketch', 'ui'] } } },
+              allow: {
+                to: {
+                  element: { types: ['core', 'compute', 'mesh', 'sketch', 'ui', 'shared-feature'] },
+                },
+              },
+            },
+            {
+              from: { element: { type: 'shared-feature' } },
+              allow: { to: { element: { types: ['core'] } } },
             },
             // Only the app wires everything together.
             {
@@ -251,6 +262,7 @@ export default defineConfig([
                       'input',
                       'ui',
                       'feature',
+                      'shared-feature',
                     ],
                   },
                 },

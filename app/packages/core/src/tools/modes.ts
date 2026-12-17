@@ -12,6 +12,7 @@ export const MODE_IDS = [
   'scan',
   'cam',
   'motion',
+  'measure',
 ] as const;
 
 export type ModeId = (typeof MODE_IDS)[number];

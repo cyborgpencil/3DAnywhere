@@ -154,6 +154,7 @@ interface ToolSession {
 - Boundaries and bans: `app\eslint.config.js` (rules in sections 4 and 7), proven against deliberate-violation fixtures in `app\tools\fixtures\lint\` via `app\tools\lint-boundaries.test.ts`.
 - **Size caps** (guess, tune at step 0): at most **500 lines per file** and **80 lines per function** (blank lines and comments not counted). CI fails above the cap. The old app's problem files were 4,000 to 9,000 lines.
 - `app\packages\app\src` (the composition root) stays under about 300 lines.
+- **Shared feature libraries:** packages/features/photo-calibration (homography, calibration, markers, detector worker; reused by Measure Mode and later Shaper Trace) is its own shared-feature element in eslint.config.js: features may import it, and it may import only @3da/core. Every other feature still imports no other feature.
 - No feature may be added unless it is in the Phase 1 list in section 2 and has a design folder (scope ledger: ideas for later go to a `backlog` note, not code).
 - `AGENTS.md` stays short. Long reasoning goes into ADRs: `docs\decisions\NNNN-title.md`.
 

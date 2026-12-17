@@ -35,6 +35,7 @@ describe('globalUndoCoordinator pure helpers', () => {
         svgActive: false,
         scanActive: false,
         motionActive: false,
+        measureActive: false,
       }),
     ).toBe('sketch');
 
@@ -48,6 +49,7 @@ describe('globalUndoCoordinator pure helpers', () => {
       ['svgActive', 'svg'],
       ['scanActive', 'scan'],
       ['motionActive', 'motion'],
+      ['measureActive', 'measure'],
     ];
 
     for (const [flag, expected] of secondaryCases) {
@@ -60,6 +62,7 @@ describe('globalUndoCoordinator pure helpers', () => {
           svgActive: flag === 'svgActive',
           scanActive: flag === 'scanActive',
           motionActive: flag === 'motionActive',
+          measureActive: flag === 'measureActive',
         }),
       ).toBe(expected);
     }

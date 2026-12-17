@@ -143,3 +143,25 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
     expect(await loadModeModule('svg', MODE_REGISTRY, defaultCache)).toBeNull();
   });
 });
+
+describe('Measure mode (measureMode flag)', () => {
+  it('stays out of the mode list by default and is Alt+9 when the flag is on', async () => {
+    expect(enabledModeOptions().some((o) => o.id === 'measure')).toBe(false);
+    expect(await loadModeModule('measure')).toBeNull();
+    try {
+      setFeatureFlagOverride('measureMode', true);
+      const measure = enabledModeOptions().find((o) => o.id === 'measure');
+      expect(measure).toEqual({
+        id: 'measure',
+        label: 'Measure',
+        shortcut: 'Alt+9',
+        digit: 'Digit9',
+      });
+      const loaded = await loadModeModule('measure', MODE_REGISTRY, new Map());
+      expect(loaded?.id).toBe('measure');
+      expect(getModeManifest('measure')?.ownObjectTypes).toEqual([]);
+    } finally {
+      resetFeatureFlags();
+    }
+  });
+});

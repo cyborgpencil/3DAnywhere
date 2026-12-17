@@ -9,6 +9,8 @@ import { withDrawModeScreenProps } from '../draw/withDrawModeScreenProps';
 import { withMaterialsScreenProps, type MaterialsSession } from '../materials/useMaterialsSession';
 import type { MotionModeSession } from '../motion/useMotionModeSession';
 import { withMotionModeScreenProps } from '../motion/withMotionModeScreenProps';
+import { withMeasureModeScreenProps } from '../measure/withMeasureModeScreenProps';
+import type { MeasureModeSession } from '../measure/useMeasureModeSession';
 import { withScanModeScreenProps, type ScanModeSession } from '../scanMode/useScanModeSession';
 import { withSvgModeScreenProps, type SvgModeSession } from '../svgMode/useSvgModeSession';
 import { ModelSelectChrome, ModelSelectionBar } from '../model/ModelChrome';
@@ -183,6 +185,7 @@ export function applyControllerModeOverlays<
     Parameters<typeof withDrawModeScreenProps>[0] &
     Parameters<typeof withScanModeScreenProps>[0] &
     Parameters<typeof withMotionModeScreenProps>[0] &
+    Parameters<typeof withMeasureModeScreenProps>[0] &
     MeshAdaptableScreen,
 >(
   baseScreen: T,
@@ -192,23 +195,27 @@ export function applyControllerModeOverlays<
     readonly svgMode: SvgModeSession;
     readonly scanMode: ScanModeSession;
     readonly motionMode: MotionModeSession;
+    readonly measureMode: MeasureModeSession;
     readonly meshMode: MeshModeSession;
   },
   meshDeps: MeshScreenDeps,
 ): T {
   return withMeshModeScreenProps(
-    withMotionModeScreenProps(
-      withScanModeScreenProps(
-        withDrawModeScreenProps(
-          withSvgModeScreenProps(
-            withMaterialsScreenProps(withCamScreenProps(baseScreen, modes.cam), modes.materials),
+    withMeasureModeScreenProps(
+      withMotionModeScreenProps(
+        withScanModeScreenProps(
+          withDrawModeScreenProps(
+            withSvgModeScreenProps(
+              withMaterialsScreenProps(withCamScreenProps(baseScreen, modes.cam), modes.materials),
+              modes.svgMode,
+            ),
             modes.svgMode,
           ),
-          modes.svgMode,
+          modes.scanMode,
         ),
-        modes.scanMode,
+        modes.motionMode,
       ),
-      modes.motionMode,
+      modes.measureMode,
     ),
     modes.meshMode,
     meshDeps,

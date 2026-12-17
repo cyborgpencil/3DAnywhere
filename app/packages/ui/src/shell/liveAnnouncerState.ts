@@ -11,6 +11,7 @@ const MODE_DISPLAY_LABELS: Readonly<Record<ModeId, string>> = {
   scan: 'Scan',
   cam: 'CAM',
   motion: 'Motion',
+  measure: 'Measure',
 };
 
 /** Maps a workspace mode id to its human-readable screen-reader label. */
