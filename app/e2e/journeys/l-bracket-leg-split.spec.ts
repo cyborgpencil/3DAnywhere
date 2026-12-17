@@ -68,7 +68,12 @@ test.describe('Parametric L-Bracket Separate Leg A and Leg B settings', () => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
 
-    await gotoApp(page);
+    // paramThreadsPlus default-ON since Q-269: opt out to keep the greyed-out Tapped / Threaded check
+    const lBracketBase = resolveAppEntryPath();
+    await gotoApp(
+      page,
+      `${lBracketBase}${lBracketBase.includes('?') ? '&' : '?'}flag-paramThreadsPlus=0`,
+    );
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await harness.startKernel();

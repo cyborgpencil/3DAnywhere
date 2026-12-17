@@ -2,6 +2,8 @@
 
 Additive, lazy-loaded parametric object generator (`packages/features/param-addon`, gated behind `paramAddon`) enabling users to pick a template (built-in or custom saved definition), configure typed parameters, generate multi-body native 3DA geometry (`PlaneNode` + `SketchNode` + `ExtrudeFeature` / `CutFeature`) in one atomic undoable command, and edit parameters later to regenerate an instance cleanly in place.
 
+> **Flag status (Q-269, 2026-12-17):** the staged flags `paramThreadsPlus`, `paramHooks`, `paramRuggedJar`, `paramTTrack` and `paramBearingsGears` are default-ON (`defaultEnabled: true`); append `?flag-<name>=0` to opt out. Section titles below that say `: false` record the original staged-rollout state, not the current default.
+
 ## Frames
 
 | Frame                                                  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Status                                         |

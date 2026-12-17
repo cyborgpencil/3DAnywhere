@@ -44,7 +44,8 @@ test.describe('Split Bolt and Nut top selections journey', () => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
 
-    await gotoApp(page);
+    // Legacy Nut clearance field path: paramThreadsPlus default-ON since Q-269, so opt out here.
+    await gotoApp(page, '/?3da-test=1&flag-paramThreadsPlus=0');
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await harness.startKernel();

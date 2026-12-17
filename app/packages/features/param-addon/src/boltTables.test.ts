@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { resetFeatureFlags, setFeatureFlagOverride } from '@3da/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   METRIC_BOLT_SIZES,
   METRIC_STD_LENGTHS_MM,
@@ -9,6 +10,13 @@ import {
 } from './boltTables';
 
 describe('boltTables (ISO & ASME standards)', () => {
+  // Legacy clearance behaviour is asserted here; paramThreadsPlus is default-ON since Q-269.
+  beforeEach(() => {
+    setFeatureFlagOverride('paramThreadsPlus', false);
+  });
+  afterEach(() => {
+    resetFeatureFlags();
+  });
   it('defines all 9 Metric ISO sizes M2..M12 with consistent geometry', () => {
     expect(METRIC_BOLT_SIZES.map((r) => r.size)).toEqual([
       'M2',

@@ -34,6 +34,7 @@ describe('Shared Thread Fit & Clearance Block (threadFit)', () => {
   });
 
   it('preserves legacy nutClearanceMm behavior when paramThreadsPlus is OFF', () => {
+    setFeatureFlagOverride('paramThreadsPlus', false);
     const m6Legacy = resolveBoltSpec({
       system: 'metric',
       metricSize: 'M6',

@@ -53,8 +53,11 @@ test.describe('Rugged Jar Phase 1B — Jar Body, Threaded Lid & TPU Gasket journ
       if (msg.type() === 'error') errors.push(msg.text());
     });
 
-    // Guard check: default flag OFF hides Rugged Jar
-    await gotoApp(page);
+    // Guard check: opt-out URL hides Rugged Jar (paramRuggedJar default-ON since Q-269)
+    await gotoApp(
+      page,
+      ruggedJarEnabledEntryPath().replace('flag-paramRuggedJar=1', 'flag-paramRuggedJar=0'),
+    );
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-part').click();
     await page.getByTestId('rail-part-more').click();
