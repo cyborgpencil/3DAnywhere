@@ -1,0 +1,671 @@
+{
+  "chunk": "q262-measure-mode-p3",
+  "feature": "Measure Mode Phase 3 (WebXR Live AR with photo fallback, Auto rectangle & Auto-contour area, Multi-photo scale check, Floor reference height, Web Bluetooth laser meter)",
+  "guesses": [
+    "WebXR immersive-ar hit-test uses a dedicated Live AR subcard and gracefully falls back to the calibrated photo when unsupported.",
+    "Auto rectangle and Auto contour run offline on the photo via Otsu thresholding, Moore-Neighbor contour tracing, RDP simplification, and rotating-calipers bounding box.",
+    "Multi-photo scale check pins a reference measurement from Photo A and compares it against the next photo's measurement with match (<2%), warn (2-5%), or mismatch (>5%) status.",
+    "Floor height computes target height from a known-height reference standing on the same floor plane, with optional horizon perspective depth ratio.",
+    "Web Bluetooth laser meter parses standard ASCII and binary GATT laser distance packets and lets the user apply readings as calibration scale or project parameters."
+  ],
+  "frames": [
+    {
+      "name": "measure-08-desktop-ar-and-auto",
+      "layout": "desktop",
+      "title": "Measure Mode Phase 3 - Live AR, Auto Detect, Floor Height & BLE Laser (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Left setup panel shows Live AR + photo fallback banner, Auto rectangle / Auto contour buttons, and collapsible Multi-photo check, Floor height, and Laser meter (BLE) subcards. Stage shows auto-detected rotated rectangle, auto-contour polygon, and floor-height vertical reference/target bars. Right Results panel displays Auto rectangle, Auto contour, and To Params controls.",
+      "chrome": {
+        "subtitle": "Measure | Phase 3",
+        "right_label": "B&W mockup: Measure Mode Phase 3",
+        "mode": "Measure",
+        "left_tools": [
+          "Draw",
+          "Part",
+          "Mesh",
+          "Doc/SVG",
+          "Scan",
+          "CAM",
+          "Motion",
+          "Materials",
+          "Measure"
+        ],
+        "active_left": "Measure"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 98,
+          "y": 54,
+          "w": 270,
+          "h": 658,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 78,
+          "txt": "Measure (Phase 3)",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 90,
+          "w": 118,
+          "h": 28,
+          "label": "Auto rectangle",
+          "active": true,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 238,
+          "y": 90,
+          "w": 118,
+          "h": 28,
+          "label": "Auto contour",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "line",
+          "x1": 112,
+          "y1": 128,
+          "x2": 356,
+          "y2": 128,
+          "sw": 0.8
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 146,
+          "txt": "Live AR (WebXR Hit-Test)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 156,
+          "w": 116,
+          "h": 28,
+          "label": "Live AR",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 236,
+          "y": 156,
+          "w": 120,
+          "h": 28,
+          "label": "Use photo",
+          "active": true,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 112,
+          "y": 192,
+          "w": 244,
+          "h": 42,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 210,
+          "txt": "WebXR AR unavailable here.",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 225,
+          "txt": "Using calibrated photo fallback.",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "line",
+          "x1": 112,
+          "y1": 246,
+          "x2": 356,
+          "y2": 246,
+          "sw": 0.8
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 264,
+          "txt": "Multi-photo scale check",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 282,
+          "txt": "Ref: 50.00 mm  Cur: 50.40 mm",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "pill_row",
+          "x": 112,
+          "y": 292,
+          "w": 244,
+          "options": ["Match 0.8%", "Pin ref", "To Params"],
+          "active": "Match 0.8%",
+          "h": 26,
+          "size": 10
+        },
+        {
+          "type": "line",
+          "x1": 112,
+          "y1": 330,
+          "x2": 356,
+          "y2": 330,
+          "sw": 0.8
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 348,
+          "txt": "Floor height (known ref)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 366,
+          "txt": "Ref H: [ 100 ] mm  [x] Perspective",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 378,
+          "w": 118,
+          "h": 28,
+          "label": "Pick 4 points",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 238,
+          "y": 378,
+          "w": 118,
+          "h": 28,
+          "label": "H: 200.0 mm",
+          "active": true,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "line",
+          "x1": 112,
+          "y1": 418,
+          "x2": 356,
+          "y2": 418,
+          "sw": 0.8
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 436,
+          "txt": "Laser meter (Web Bluetooth)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 448,
+          "w": 118,
+          "h": 28,
+          "label": "Connect BLE",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 238,
+          "y": 448,
+          "w": 118,
+          "h": 28,
+          "label": "Use as scale",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 494,
+          "txt": "Last laser: 42.50 mm (BLE)",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "rect",
+          "x": 384,
+          "y": 90,
+          "w": 556,
+          "h": 540,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 8
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [450, 210],
+            [720, 210],
+            [720, 350],
+            [450, 350]
+          ],
+          "sw": 2.2,
+          "closed": true,
+          "fill": "none"
+        },
+        {
+          "type": "text",
+          "x": 470,
+          "y": 240,
+          "txt": "Auto rectangle: 150.00 x 50.00 mm",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [465, 290],
+            [640, 290],
+            [640, 335],
+            [700, 335],
+            [700, 410],
+            [465, 410]
+          ],
+          "sw": 1.6,
+          "dash": "5,3",
+          "closed": true,
+          "fill": "none"
+        },
+        {
+          "type": "text",
+          "x": 470,
+          "y": 395,
+          "txt": "Auto contour: 4210 mm^2",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "line",
+          "x1": 790,
+          "y1": 520,
+          "x2": 790,
+          "y2": 420,
+          "sw": 2.0
+        },
+        {
+          "type": "text",
+          "x": 755,
+          "y": 540,
+          "txt": "Ref 100 mm",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "line",
+          "x1": 870,
+          "y1": 520,
+          "x2": 870,
+          "y2": 320,
+          "sw": 2.2
+        },
+        {
+          "type": "text",
+          "x": 835,
+          "y": 540,
+          "txt": "Target 200 mm",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 956,
+          "y": 54,
+          "w": 236,
+          "h": 658,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 970,
+          "y": 78,
+          "txt": "Results (Phase 3)",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 970,
+          "y": 94,
+          "w": 208,
+          "h": 88,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 980,
+          "y": 114,
+          "txt": "Auto rectangle",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 980,
+          "y": 134,
+          "txt": "L: 150.00 mm  W: 50.00 mm",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "button",
+          "x": 980,
+          "y": 146,
+          "w": 188,
+          "h": 26,
+          "label": "To Params",
+          "active": false,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 5
+        },
+        {
+          "type": "rect",
+          "x": 970,
+          "y": 192,
+          "w": 208,
+          "h": 88,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 980,
+          "y": 212,
+          "txt": "Auto contour",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 980,
+          "y": 232,
+          "txt": "Area: 4210.00 mm^2",
+          "size": 10.5,
+          "bold": false
+        },
+        {
+          "type": "button",
+          "x": 980,
+          "y": 244,
+          "w": 188,
+          "h": 26,
+          "label": "Send to Draw",
+          "active": true,
+          "disabled": false,
+          "size": 10.5,
+          "rx": 5
+        }
+      ]
+    },
+    {
+      "name": "measure-09-inner-ar-and-auto",
+      "layout": "inner",
+      "title": "Measure Mode Phase 3 - Inner Screen (752x835, Crease x=376)",
+      "caption": "752x835 inner screen, fold crease x=376. Photo/AR stage left of crease shows Auto rectangle, Auto contour, and Floor height overlays. Phase 3 controls (Live AR, Auto detect, Multi-photo check, Floor height, Laser BLE) dock right of x=384 with >= 44 px touch targets.",
+      "chrome": {
+        "mode": "Measure",
+        "status_pill": "Measure | Phase 3",
+        "left_tools": [
+          "Draw",
+          "Part",
+          "Mesh",
+          "Doc/SVG",
+          "Scan",
+          "CAM",
+          "Motion",
+          "Materials",
+          "Measure"
+        ],
+        "active_left": "Measure"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 66,
+          "w": 276,
+          "h": 658,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 8
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [116, 200],
+            [340, 200],
+            [340, 340],
+            [116, 340]
+          ],
+          "sw": 2.0,
+          "closed": true,
+          "fill": "none"
+        },
+        {
+          "type": "text",
+          "x": 124,
+          "y": 230,
+          "txt": "Auto rect 150x50 mm",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 150,
+          "y1": 520,
+          "x2": 150,
+          "y2": 430,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 250,
+          "y1": 520,
+          "x2": 250,
+          "y2": 340,
+          "sw": 2.0
+        },
+        {
+          "type": "text",
+          "x": 124,
+          "y": 546,
+          "txt": "Floor H: 200.0 mm",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "rect",
+          "x": 384,
+          "y": 66,
+          "w": 276,
+          "h": 700,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 396,
+          "y": 92,
+          "txt": "Phase 3 Extras (44px)",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 396,
+          "y": 106,
+          "w": 122,
+          "h": 44,
+          "label": "Auto rect",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 526,
+          "y": 106,
+          "w": 122,
+          "h": 44,
+          "label": "Auto area",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 396,
+          "y": 160,
+          "w": 122,
+          "h": 44,
+          "label": "Live AR",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 526,
+          "y": 160,
+          "w": 122,
+          "h": 44,
+          "label": "Use photo",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 396,
+          "y": 214,
+          "w": 122,
+          "h": 44,
+          "label": "Pin scale ref",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 526,
+          "y": 214,
+          "w": 122,
+          "h": 44,
+          "label": "Floor pick 4",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 396,
+          "y": 268,
+          "w": 122,
+          "h": 44,
+          "label": "Connect BLE",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 526,
+          "y": 268,
+          "w": 122,
+          "h": 44,
+          "label": "To Params",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 396,
+          "y": 342,
+          "txt": "Scale check: Match 0.8%",
+          "size": 11.5,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 396,
+          "y": 368,
+          "txt": "Laser BLE: 42.50 mm",
+          "size": 11.5,
+          "bold": false
+        }
+      ]
+    }
+  ]
+}

@@ -27,7 +27,11 @@ function loupeAnchor(pointer: StagePointer, size: Args['size']): Point2 {
 /** Repaints the stage canvas (photo, overlay, rubber band and loupe) whenever its inputs change. */
 export function useStageDraw(args: Args): void {
   const { canvasRef, size, state, view, source, items, pointer } = args;
-  const picks = state.step === 'calibrate' ? state.calPoints : state.pending;
+  const picks = state.floorHeightPicking
+    ? state.floorHeightPoints
+    : state.step === 'calibrate'
+      ? state.calPoints
+      : state.pending;
   const hover = useMemo(
     () => (pointer && view ? screenToPhoto(view, pointer.sx, pointer.sy) : null),
     [pointer, view],
@@ -50,7 +54,7 @@ export function useStageDraw(args: Args): void {
       view,
       items,
       picks,
-      pickColor: state.step === 'calibrate' ? 'calibrate' : 'measure',
+      pickColor: state.floorHeightPicking || state.step === 'calibrate' ? 'calibrate' : 'measure',
       hover,
     });
     if (pointer?.down && hover) drawLoupe(ctx, source, hover, loupeAnchor(pointer, size));
@@ -60,6 +64,8 @@ export function useStageDraw(args: Args): void {
     state.photo,
     state.cameraOn,
     state.step,
+    state.floorHeightPicking,
+    state.floorHeightPoints,
     view,
     source,
     items,

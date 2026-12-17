@@ -51,15 +51,23 @@ function useRowsAndItems(state: ReturnType<MeasureStore['getState']>) {
       activeLens,
     ],
   );
-  const items = useMemo<readonly OverlayItem[]>(
-    () =>
-      rows.flatMap((row) =>
-        row.build
-          ? [{ build: row.build, label: overlayLabelForRow(row, state.unit, state.snap) }]
-          : [],
-      ),
-    [rows, state.unit, state.snap],
-  );
+  const items = useMemo<readonly OverlayItem[]>(() => {
+    const base = rows.flatMap((row) =>
+      row.build
+        ? [{ build: row.build, label: overlayLabelForRow(row, state.unit, state.snap) }]
+        : [],
+    );
+    const fh = state.floorHeightPoints;
+    if (fh.length >= 2 && fh[0] && fh[1]) {
+      const paths = [{ pts: [fh[0], fh[1]], closed: false }];
+      if (fh.length >= 4 && fh[2] && fh[3]) paths.push({ pts: [fh[2], fh[3]], closed: false });
+      base.push({
+        build: { title: 'Floor height', metrics: [], paths, anchor: fh[1] },
+        label: fh.length >= 4 ? 'Target' : 'Ref',
+      });
+    }
+    return base;
+  }, [rows, state.unit, state.snap, state.floorHeightPoints]);
   return { rows, items };
 }
 

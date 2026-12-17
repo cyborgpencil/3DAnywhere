@@ -6,8 +6,10 @@ import { MEASURE_TOOL_SPECS, canFinishTool } from '../measureTools';
 import type { MeasureState } from '../measureTypes';
 import { MEASURE_SNAP_OPTIONS, MEASURE_UNIT_OPTIONS } from '../units';
 import { useDeviceTilt } from '../useDeviceTilt';
+import { AutoDetectSection } from './AutoDetectSection';
 import { CalibrateBody } from './CalibrationFields';
 import { LensCalibrationSection } from './LensCalibrationSection';
+import { MeasureExtrasSection } from './MeasureExtrasSection';
 import { ScanScalePanel } from './ScanScalePanel';
 import './measurePanels.css';
 
@@ -280,6 +282,14 @@ export function MeasureSetupPanel(props: MeasureSetupPanelProps): ReactElement {
       <h3 className="meas-step">3 Measure</h3>
       <UnitRows {...props} />
       <ToolSection {...props} />
+      <AutoDetectSection store={props.store} state={state} onToast={onToast} />
+      <MeasureExtrasSection
+        store={props.store}
+        state={state}
+        lastMeasureMm={lastMeasureMm}
+        ports={ports}
+        onToast={onToast}
+      />
     </aside>
   );
 }

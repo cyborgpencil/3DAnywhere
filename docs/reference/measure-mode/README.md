@@ -1,6 +1,6 @@
 # Measure Mode (Camera Measuring Tools)
 
-Status: **Phase 1 & Phase 2 built (`measureMode: true` by default, `?flag-measureMode=0` opt-out):** `packages/features/measure-mode/` (12 tools incl. area/box/arc/fillet/count/note, live DeviceOrientation tilt warning, parallax Z-offset, 9×6 checkerboard lens profile, PNG/CSV/JSON/SVG/DXF exports, `Send to Params`, `Send to Draw` 1:1 underlay, `Scan scale` 1:1 calibration, Schema 17 saved measurement sets) and `packages/features/photo-calibration/` (homography, calibration, `DICT_3DA_4X4` markers, detector worker, printable sheet, rectification, checkerboard + radial lens fitting, parallax scaling). Shortcut is `Alt+9` because `Alt+8` is Materials. Phase 3 (WebXR live AR + Web Bluetooth laser meter) is listed below and not built yet. Mirror of the Notion Reference topic; public-safe.
+Status: **Phase 1, 2 & 3 built (`measureMode: true` by default, `?flag-measureMode=0` opt-out):** `packages/features/measure-mode/` (12 tools incl. area/box/arc/fillet/count/note, live DeviceOrientation tilt warning, parallax Z-offset, 9×6 checkerboard lens profile, PNG/CSV/JSON/SVG/DXF exports, `Send to Params`, `Send to Draw` 1:1 underlay, `Scan scale` 1:1 calibration, Schema 17 saved measurement sets, plus Phase 3 WebXR `immersive-ar` hit-test with photo fallback, `Auto rectangle` / `Auto contour`, `Multi-photo scale check`, `Floor reference height`, and Web Bluetooth laser meter) and `packages/features/photo-calibration/` (homography, calibration, `DICT_3DA_4X4` markers, detector worker, printable sheet, rectification, checkerboard + radial lens fitting, parallax scaling). Shortcut is `Alt+9` because `Alt+8` is Materials. Mirror of the Notion Reference topic; public-safe.
 
 Filed 2026-12-16 MT. Research, master function list, CAD and 3D-scanning picks, and the phased build plan for a new **Measure Mode** in 3D Anywhere. Public-safe: no personal or local info.
 
@@ -168,7 +168,7 @@ Camera or photo, then Calibrate and rectify (fiducial, known object or 2 points)
 - Exports: annotated PNG, CSV and JSON table, SVG and DXF.
 - Saved measurement sets in the project (Schema 17); `measureMode` flag is ON by default.
 
-**Phase 3: Live AR extras** (waits for every Phase 2 line)
+**Phase 3: Live AR extras (built)** (waits for every Phase 2 line)
 
 - WebXR immersive-ar hit-test live measuring where supported, with photo fallback.
 - Auto rectangle detection and auto-contour area.

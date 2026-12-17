@@ -35,12 +35,17 @@ export function initialMeasureState(): MeasureState {
     lensEnabled: true,
     activeSetId: null,
     activeSetName: '',
+    scaleCheckRef: null,
+    floorHeightPicking: false,
+    floorHeightPoints: [],
+    floorRefHeightMm: 100,
+    floorUsePerspective: true,
     status: 'Open a photo or start the camera.',
     nextId: 1,
   };
 }
 
-/** Replaces the photo and clears the scale, picks and measurements (units and lens are kept). */
+/** Replaces the photo and clears the scale, picks and measurements (units, lens, and scale-check ref are kept). */
 export function withPhoto(state: MeasureState, photo: MeasurePhoto): MeasureState {
   const baseName = photo.label.replace(/\.[^.]+$/, '') || 'Measurement set';
   return {
@@ -53,6 +58,8 @@ export function withPhoto(state: MeasureState, photo: MeasurePhoto): MeasureStat
     tool: null,
     pending: [],
     entries: [],
+    floorHeightPicking: false,
+    floorHeightPoints: [],
     activeSetId: null,
     activeSetName: baseName,
     status: `${photo.label}: set the scale to start measuring.`,
@@ -106,6 +113,8 @@ export function withLoadedMeasureSet(
     entries: set.entries,
     unit: set.unit,
     snap: set.snap,
+    floorHeightPicking: false,
+    floorHeightPoints: [],
     activeSetId: set.id,
     activeSetName: set.name,
     nextId: maxId + 1,
@@ -150,9 +159,41 @@ function commitEntry(
   };
 }
 
-/** Handles one tap or click on the photo (calibration pick or measuring pick). */
+/** Commits an auto-detected rectangle or contour polygon as a measurement entry. */
+export function commitAutoEntry(
+  state: MeasureState,
+  tool: 'box' | 'area',
+  points: readonly Point2[],
+  label: string,
+): MeasureState {
+  const entry: MeasureEntry = { id: state.nextId, tool, points, text: label };
+  return {
+    ...state,
+    entries: [...state.entries, entry],
+    nextId: state.nextId + 1,
+    pending: [],
+    status: `${label} added.`,
+  };
+}
+
+/** Handles one tap or click on the photo (floor height, calibration pick, or measuring pick). */
 export function pickMeasurePoint(state: MeasureState, p: Point2): MeasureState {
   if (!state.photo) return state;
+  if (state.floorHeightPicking) {
+    const next = state.floorHeightPoints.length >= 4 ? [p] : [...state.floorHeightPoints, p];
+    const done = next.length >= 4;
+    const prompts = [
+      'Pick reference top (2/4).',
+      'Pick target floor base (3/4).',
+      'Pick target top (4/4).',
+    ];
+    return {
+      ...state,
+      floorHeightPoints: next,
+      floorHeightPicking: !done,
+      status: done ? 'Floor height computed.' : (prompts[next.length - 1] ?? 'Pick floor points.'),
+    };
+  }
   if (state.step === 'calibrate') {
     if (CALIBRATION_PICKS[state.calMethod] === 0) return state;
     const picks = state.calPoints.length >= 2 ? [p] : [...state.calPoints, p];
@@ -172,8 +213,11 @@ export function finishMeasureTool(state: MeasureState): MeasureState {
   return commitEntry(state, state.tool, state.pending);
 }
 
-/** Removes the most recent pick of the active tool or calibration. */
+/** Removes the most recent pick of the active tool, floor height, or calibration. */
 export function undoMeasurePick(state: MeasureState): MeasureState {
+  if (state.floorHeightPicking) {
+    return { ...state, floorHeightPoints: state.floorHeightPoints.slice(0, -1) };
+  }
   if (state.step === 'calibrate') return { ...state, calPoints: state.calPoints.slice(0, -1) };
   return { ...state, pending: state.pending.slice(0, -1) };
 }

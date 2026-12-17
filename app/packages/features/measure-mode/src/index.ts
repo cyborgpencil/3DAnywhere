@@ -1,5 +1,6 @@
 export { useMeasureModeSession, type MeasureChromeRenderProps } from './useMeasureModeSession';
 export {
+  commitAutoEntry,
   createMeasureStore,
   deleteMeasureEntry,
   finishMeasureTool,
@@ -71,3 +72,36 @@ export {
   zoomAt,
   type StageView,
 } from './stageView';
+export {
+  detectAutoContour,
+  detectAutoRectangle,
+  type AutoContourResult,
+  type AutoRectangleResult,
+} from './autoDetect';
+export {
+  compareScaleReadings,
+  type ScaleCheckComparison,
+  type ScaleCheckOptions,
+  type ScaleCheckSnapshot,
+  type ScaleCheckStatus,
+} from './multiPhotoCheck';
+export { computeFloorHeight, type FloorHeightInput, type FloorHeightResult } from './floorHeight';
+export {
+  arDeltaMm,
+  arDistanceMm,
+  createWebXrMeasureSession,
+  probeWebXrArSupport,
+  type LiveArReading,
+  type Point3,
+  type WebXrMeasureCallbacks,
+  type WebXrMeasureController,
+  type WebXrSupportResult,
+} from './webXrAr';
+export {
+  bluetoothLaserSupported,
+  connectLaserMeter,
+  parseLaserReadingMm,
+  type LaserMeterConnection,
+  type LaserProtocol,
+  type LaserReading,
+} from './bluetoothLaser';

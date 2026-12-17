@@ -1,4 +1,5 @@
 import type { LensProfile, PhotoCalibration, Point2 } from '../../photo-calibration/src/index';
+import type { ScaleCheckSnapshot } from './multiPhotoCheck';
 
 /** Measuring tools shown on the Measure rail. */
 export type MeasureToolId =
@@ -76,6 +77,13 @@ export type MeasureState = {
   readonly activeSetId: string | null;
   /** Name used when saving the current session as a project measurement set. */
   readonly activeSetName: string;
+  /** Pinned measurement from another photo for multi-photo scale checking (kept across photo switch). */
+  readonly scaleCheckRef: ScaleCheckSnapshot | null;
+  /** True while picking the 4 floor-height points (ref base/top, target base/top). */
+  readonly floorHeightPicking: boolean;
+  readonly floorHeightPoints: readonly Point2[];
+  readonly floorRefHeightMm: number;
+  readonly floorUsePerspective: boolean;
   readonly status: string;
   readonly nextId: number;
 };
