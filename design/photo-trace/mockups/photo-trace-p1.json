@@ -1,0 +1,1099 @@
+{
+  "chunk": "photo-trace-p1",
+  "feature": "Shaper Trace / 2D Photo Trace for Draw Mode Phase 1",
+  "guesses": [
+    "Photo Trace sits behind the default-OFF photoTrace feature flag until Phase 2 (AI outlining and curve fitting) lands.",
+    "Entry point is Draw Mode Convert > Photo trace (right below Trace image).",
+    "Phase 1 reuses the shared DICT_3DA_4X4 four-corner fiducial marker kit and homography engine from photo-calibration, with manual 4-corner quad and single scale-bar fallbacks.",
+    "Contour extraction classifies closed marching-squares loops into Outside, Inside, and All using polygon containment parity, plus Zhang-Suen skeleton polylines for Centerline.",
+    "Add to Draw inserts exact 1:1 mm sketch entities into a Photo Trace layer in the active Draw sketch in one undoable batch; Export 1:1 SVG downloads a millimeter-unit SVG."
+  ],
+  "frames": [
+    {
+      "name": "photo-trace-01-desktop-calibrate",
+      "layout": "desktop",
+      "title": "Photo Trace — Calibrate (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Draw Mode active with Photo Trace workspace: left panel shows 1 Photo (Camera, Open photo, Freeze) and 2 Calibrate (Markers / 4 Corners / Scale bar, A4/Letter/Card/Custom presets, Detect markers, Print sheet, Rectify, mm/px + RMS + +/- mm readout); stage shows an angled photo with 4 corner fiducial markers and a bracket.",
+      "chrome": {
+        "subtitle": "Draw | Photo Trace — Calibrate",
+        "right_label": "B&W sketch: Photo Trace Phase 1",
+        "mode": "Draw",
+        "left_tools": [
+          "Line",
+          "Arc",
+          "Circle",
+          "Rect",
+          "Spline",
+          "Dim",
+          "Modify",
+          "Convert"
+        ],
+        "active_left": "Convert"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 96,
+          "y": 54,
+          "w": 276,
+          "h": 656,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 78,
+          "txt": "Photo Trace",
+          "size": 16,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 358,
+          "y": 78,
+          "txt": "Phase 1",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 106,
+          "txt": "1  Photo",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 110,
+          "y": 114,
+          "w": 78,
+          "h": 30,
+          "label": "Camera",
+          "active": false,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 194,
+          "y": 114,
+          "w": 84,
+          "h": 30,
+          "label": "Open photo",
+          "active": true,
+          "disabled": false,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 284,
+          "y": 114,
+          "w": 74,
+          "h": 30,
+          "label": "Freeze",
+          "active": false,
+          "disabled": true,
+          "size": 11,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 166,
+          "txt": "2  Calibrate",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 110,
+          "y": 176,
+          "w": 248,
+          "options": ["Markers", "4 Corners", "Scale bar"],
+          "active": "Markers"
+        },
+        {
+          "type": "pill_row",
+          "x": 110,
+          "y": 212,
+          "w": 248,
+          "options": ["A4", "Letter", "Card", "Custom"],
+          "active": "A4"
+        },
+        {
+          "type": "button",
+          "x": 110,
+          "y": 250,
+          "w": 132,
+          "h": 32,
+          "label": "Detect markers",
+          "active": true,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 248,
+          "y": 250,
+          "w": 110,
+          "h": 32,
+          "label": "Print sheet...",
+          "active": false,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 110,
+          "y": 290,
+          "w": 248,
+          "h": 32,
+          "label": "Rectify to 1:1 mm",
+          "active": false,
+          "disabled": false,
+          "size": 12,
+          "rx": 6
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 334,
+          "w": 248,
+          "h": 76,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 354,
+          "txt": "4/4 markers detected (A4)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 374,
+          "txt": "Scale: 0.142 mm/px  |  RMS: 0.42 px",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 394,
+          "txt": "Est. 100 mm error: +/- 0.25 mm",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 110,
+          "y": 664,
+          "w": 118,
+          "h": 32,
+          "label": "Close (Esc)",
+          "active": false,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 54,
+          "w": 782,
+          "h": 656,
+          "fill": "#fafafa",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 406,
+          "y": 80,
+          "txt": "Photo Stage — bracket-photo.jpg (1600 x 1200)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "polygon",
+          "pts": [
+            [470, 120],
+            [1090, 145],
+            [1120, 625],
+            [440, 600]
+          ],
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "rect",
+          "x": 484,
+          "y": 134,
+          "w": 42,
+          "h": 42,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.5
+        },
+        {
+          "type": "rect",
+          "x": 1036,
+          "y": 156,
+          "w": 42,
+          "h": 42,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.5
+        },
+        {
+          "type": "rect",
+          "x": 1062,
+          "y": 570,
+          "w": 42,
+          "h": 42,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.5
+        },
+        {
+          "type": "rect",
+          "x": 456,
+          "y": 548,
+          "w": 42,
+          "h": 42,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.5
+        },
+        { "type": "node_marker", "cx": 484, "cy": 134, "label": "0" },
+        { "type": "node_marker", "cx": 1078, "cy": 156, "label": "1" },
+        { "type": "node_marker", "cx": 1104, "cy": 612, "label": "2" },
+        { "type": "node_marker", "cx": 456, "cy": 590, "label": "3" },
+        {
+          "type": "polygon",
+          "pts": [
+            [600, 260],
+            [960, 270],
+            [970, 470],
+            [590, 460]
+          ],
+          "fill": "#dcdcdc",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "circle",
+          "cx": 690,
+          "cy": 362,
+          "r": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 880,
+          "cy": 368,
+          "r": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "callout",
+          "x": 600,
+          "y": 528,
+          "w": 380,
+          "h": 76,
+          "title": "Fiducial markers or 4-corner fallback",
+          "lines": [
+            "Shared DICT_3DA_4X4 corner tags detected offline",
+            "Falls back to manual 4 corners or 2-pt scale bar"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "photo-trace-02-desktop-trace",
+      "layout": "desktop",
+      "title": "Photo Trace — Extract & Export (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Rectified 1:1 mm stage shows traced outside silhouette and inside cutout loops; left panel shows 3 Trace (Threshold, Contrast, Invert, Outside/Inside/All/Centerline, Simplify mm), path/dimension summary, Add to Draw, and Export 1:1 SVG.",
+      "chrome": {
+        "subtitle": "Draw | Photo Trace — 1:1 Trace",
+        "right_label": "B&W sketch: Photo Trace Phase 1",
+        "mode": "Draw",
+        "left_tools": [
+          "Line",
+          "Arc",
+          "Circle",
+          "Rect",
+          "Spline",
+          "Dim",
+          "Modify",
+          "Convert"
+        ],
+        "active_left": "Convert"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 96,
+          "y": 54,
+          "w": 276,
+          "h": 656,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 78,
+          "txt": "Photo Trace",
+          "size": 16,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 270,
+          "y": 62,
+          "w": 88,
+          "h": 22,
+          "label": "Rectified"
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 112,
+          "txt": "3  Trace",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 138,
+          "txt": "Threshold: 50%",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 146,
+          "w": 248,
+          "h": 10,
+          "fill": "#eeeeee",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "circle",
+          "cx": 234,
+          "cy": 151,
+          "r": 7,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.5
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 178,
+          "txt": "Contrast: +20%",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 186,
+          "w": 248,
+          "h": 10,
+          "fill": "#eeeeee",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "circle",
+          "cx": 264,
+          "cy": 191,
+          "r": 7,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.5
+        },
+        {
+          "type": "checkbox",
+          "x": 110,
+          "y": 212,
+          "label": "Invert light / dark",
+          "checked": false
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 252,
+          "txt": "Contours:",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 110,
+          "y": 262,
+          "w": 248,
+          "options": ["Outside", "Inside", "All", "Centerline"],
+          "active": "All"
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 310,
+          "txt": "Simplify: 0.20 mm",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 318,
+          "w": 248,
+          "h": 10,
+          "fill": "#eeeeee",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "circle",
+          "cx": 170,
+          "cy": 323,
+          "r": 7,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.5
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 348,
+          "w": 248,
+          "h": 70,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 368,
+          "txt": "3 paths (1 outside, 2 inside)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 388,
+          "txt": "Span: 100.2 x 50.1 mm | 28 nodes",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 408,
+          "txt": "1:1 real-world mm scale",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 110,
+          "y": 572,
+          "w": 248,
+          "h": 36,
+          "label": "Add to Draw",
+          "active": true,
+          "disabled": false,
+          "size": 12.5,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 110,
+          "y": 616,
+          "w": 248,
+          "h": 34,
+          "label": "Export 1:1 SVG...",
+          "active": false,
+          "disabled": false,
+          "size": 12,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 110,
+          "y": 658,
+          "w": 248,
+          "h": 32,
+          "label": "Back to Calibrate",
+          "active": false,
+          "disabled": false,
+          "size": 11.5,
+          "rx": 6
+        },
+
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 54,
+          "w": 782,
+          "h": 656,
+          "fill": "#fafafa",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 406,
+          "y": 80,
+          "txt": "Rectified 1:1 Preview (210 x 297 mm)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 510,
+          "y": 140,
+          "w": 540,
+          "h": 420,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6
+        },
+        {
+          "type": "rect",
+          "x": 580,
+          "y": 230,
+          "w": 400,
+          "h": 200,
+          "fill": "#e5e5e5",
+          "stroke": "#000000",
+          "sw": 2.6
+        },
+        {
+          "type": "circle",
+          "cx": 680,
+          "cy": 330,
+          "r": 42,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4
+        },
+        {
+          "type": "circle",
+          "cx": 880,
+          "cy": 330,
+          "r": 42,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4
+        },
+        {
+          "type": "line",
+          "x1": 580,
+          "y1": 210,
+          "x2": 980,
+          "y2": 210,
+          "sw": 1.3,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 780,
+          "cy": 202,
+          "txt": "100.2 mm",
+          "size": 12,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "name": "photo-trace-03-inner-calibrate",
+      "layout": "inner",
+      "title": "Photo Trace — Calibrate (Inner 752x835)",
+      "caption": "752x835 inner screen with Fold crease at x=376. Photo stage sits strictly left of the crease (x<=372); Photo Trace calibrate card docks right of x=384 with >=44 px touch targets.",
+      "chrome": {
+        "mode": "Draw",
+        "active_left": "Convert",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 64,
+          "y": 54,
+          "w": 304,
+          "h": 688,
+          "fill": "#fafafa",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 78,
+          "y": 78,
+          "txt": "Photo Stage",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "polygon",
+          "pts": [
+            [94, 150],
+            [336, 166],
+            [344, 520],
+            [86, 504]
+          ],
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 102,
+          "y": 160,
+          "w": 24,
+          "h": 24,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2
+        },
+        {
+          "type": "rect",
+          "x": 304,
+          "y": 172,
+          "w": 24,
+          "h": 24,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2
+        },
+        {
+          "type": "rect",
+          "x": 312,
+          "y": 488,
+          "w": 24,
+          "h": 24,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2
+        },
+        {
+          "type": "rect",
+          "x": 94,
+          "y": 472,
+          "w": 24,
+          "h": 24,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2
+        },
+        {
+          "type": "rect",
+          "x": 146,
+          "y": 270,
+          "w": 140,
+          "h": 110,
+          "fill": "#dcdcdc",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+
+        {
+          "type": "rect",
+          "x": 384,
+          "y": 54,
+          "w": 360,
+          "h": 688,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 400,
+          "y": 82,
+          "txt": "Photo Trace — Calibrate",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 400,
+          "y": 104,
+          "w": 104,
+          "h": 44,
+          "label": "Camera",
+          "active": false,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 512,
+          "y": 104,
+          "w": 110,
+          "h": 44,
+          "label": "Open",
+          "active": true,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 630,
+          "y": 104,
+          "w": 98,
+          "h": 44,
+          "label": "Freeze",
+          "active": false,
+          "disabled": true,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 400,
+          "y": 168,
+          "w": 104,
+          "h": 44,
+          "label": "Markers",
+          "active": true,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 512,
+          "y": 168,
+          "w": 108,
+          "h": 44,
+          "label": "4 Corners",
+          "active": false,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 628,
+          "y": 168,
+          "w": 100,
+          "h": 44,
+          "label": "Scale bar",
+          "active": false,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 400,
+          "y": 230,
+          "w": 328,
+          "h": 46,
+          "label": "Detect markers",
+          "active": true,
+          "disabled": false,
+          "size": 13,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 400,
+          "y": 286,
+          "w": 328,
+          "h": 46,
+          "label": "Rectify to 1:1 mm",
+          "active": false,
+          "disabled": false,
+          "size": 13,
+          "rx": 8
+        },
+        {
+          "type": "rect",
+          "x": 400,
+          "y": 350,
+          "w": 328,
+          "h": 88,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 414,
+          "y": 376,
+          "txt": "4/4 markers | 0.142 mm/px",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 414,
+          "y": 400,
+          "txt": "RMS 0.42 px | +/- 0.25 mm",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 414,
+          "y": 424,
+          "txt": "Panel docked >= 384 px (>=44 px targets)",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "name": "photo-trace-04-inner-trace",
+      "layout": "inner",
+      "title": "Photo Trace — Trace & Export (Inner 752x835)",
+      "caption": "752x835 inner screen with Fold crease at x=376. Rectified 1:1 contour preview on the left; Threshold/Contrast sliders, Outside/Inside/All/Centerline buttons, Add to Draw and Export 1:1 SVG docked right of x=384 with >=44 px targets.",
+      "chrome": {
+        "mode": "Draw",
+        "active_left": "Convert",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 64,
+          "y": 54,
+          "w": 304,
+          "h": 688,
+          "fill": "#fafafa",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 78,
+          "y": 78,
+          "txt": "Rectified 1:1 Contours",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 140,
+          "w": 248,
+          "h": 420,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6
+        },
+        {
+          "type": "rect",
+          "x": 126,
+          "y": 240,
+          "w": 180,
+          "h": 140,
+          "fill": "#e5e5e5",
+          "stroke": "#000000",
+          "sw": 2.4
+        },
+        {
+          "type": "circle",
+          "cx": 176,
+          "cy": 310,
+          "r": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 256,
+          "cy": 310,
+          "r": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+
+        {
+          "type": "rect",
+          "x": 384,
+          "y": 54,
+          "w": 360,
+          "h": 688,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 400,
+          "y": 82,
+          "txt": "Photo Trace — Trace",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 400,
+          "y": 116,
+          "txt": "Threshold: 50%  |  Contrast: +20%",
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 400,
+          "y": 126,
+          "w": 328,
+          "h": 12,
+          "fill": "#eeeeee",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 400,
+          "y": 160,
+          "w": 160,
+          "h": 44,
+          "label": "Outside",
+          "active": false,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 568,
+          "y": 160,
+          "w": 160,
+          "h": 44,
+          "label": "Inside",
+          "active": false,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 400,
+          "y": 212,
+          "w": 160,
+          "h": 44,
+          "label": "All",
+          "active": true,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 568,
+          "y": 212,
+          "w": 160,
+          "h": 44,
+          "label": "Centerline",
+          "active": false,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        },
+        {
+          "type": "rect",
+          "x": 400,
+          "y": 276,
+          "w": 328,
+          "h": 72,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 414,
+          "y": 304,
+          "txt": "3 paths | 100.2 x 50.1 mm | 28 nodes",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 414,
+          "y": 330,
+          "txt": "Ready for 1:1 Draw sketch or SVG",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 400,
+          "y": 540,
+          "w": 328,
+          "h": 48,
+          "label": "Add to Draw",
+          "active": true,
+          "disabled": false,
+          "size": 13.5,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 400,
+          "y": 598,
+          "w": 328,
+          "h": 46,
+          "label": "Export 1:1 SVG...",
+          "active": false,
+          "disabled": false,
+          "size": 13,
+          "rx": 8
+        },
+        {
+          "type": "button",
+          "x": 400,
+          "y": 654,
+          "w": 328,
+          "h": 44,
+          "label": "Back to Calibrate",
+          "active": false,
+          "disabled": false,
+          "size": 12,
+          "rx": 8
+        }
+      ]
+    }
+  ]
+}

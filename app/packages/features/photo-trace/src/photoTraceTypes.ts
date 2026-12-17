@@ -1,0 +1,74 @@
+import type { DetectedMarker, Homography, Point2 } from '../../photo-calibration/src/index';
+
+export type PhotoTraceImage = {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8ClampedArray;
+  readonly label: string;
+};
+
+export type PhotoTraceCalMethod = 'fiducial' | 'manual-quad' | 'scale-bar';
+
+export type PhotoTraceSheetPresetId = 'a4' | 'letter' | 'credit-card' | 'custom';
+
+export type PhotoTraceSheetPreset = {
+  readonly id: PhotoTraceSheetPresetId;
+  readonly label: string;
+  readonly widthMm: number;
+  readonly heightMm: number;
+};
+
+export type PhotoTraceCalibration = {
+  readonly method: PhotoTraceCalMethod;
+  readonly label: string;
+  readonly mmPerPx: number;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly imageToPlane: Homography | null;
+  readonly residualRmsPx: number;
+  readonly confidenceMm: number;
+  readonly detectedMarkers: readonly DetectedMarker[];
+};
+
+export type PhotoTraceContourMode = 'outside' | 'inside' | 'all' | 'centerline';
+
+export type PhotoTraceParams = {
+  readonly thresholdPct: number;
+  readonly contrastPct: number;
+  readonly invert: boolean;
+  readonly contourMode: PhotoTraceContourMode;
+  readonly simplifyMm: number;
+  readonly ignoreSpecksPx: number;
+};
+
+export type PhotoTracePathKind = 'outside' | 'inside' | 'centerline';
+
+export type PhotoTracePathMm = {
+  readonly kind: PhotoTracePathKind;
+  readonly closed: boolean;
+  /** Y-down plane coordinates in millimetres `[0..widthMm] x [0..heightMm]` (for SVG & rectified preview). */
+  readonly pointsMm: readonly Point2[];
+  /** Y-up sketch coordinates in millimetres centered at `(0, 0)`. */
+  readonly sketchPointsMm: readonly Point2[];
+};
+
+export type PhotoTraceResult = {
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly paths: readonly PhotoTracePathMm[];
+  readonly outsideCount: number;
+  readonly insideCount: number;
+  readonly centerlineCount: number;
+  readonly nodeCount: number;
+  readonly spanWidthMm: number;
+  readonly spanHeightMm: number;
+};
+
+export const DEFAULT_PHOTO_TRACE_PARAMS: PhotoTraceParams = {
+  thresholdPct: 50,
+  contrastPct: 20,
+  invert: false,
+  contourMode: 'all',
+  simplifyMm: 0.25,
+  ignoreSpecksPx: 16,
+};

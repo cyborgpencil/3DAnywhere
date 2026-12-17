@@ -7,6 +7,26 @@ import { openExportSvg } from '../files/svgSession';
 import type { SvgModeSession } from '../svgMode/useSvgModeSession';
 import { triggerConvertActiveSketchToMesh } from './drawConvertLoader';
 import { openDocumentSettingsPanel, openDrawLayersPanel } from './drawLayersState';
+import { DrawPhotoTraceHost } from './LazyPhotoTraceChrome';
+import { getPhotoTraceUiSnapshot, openPhotoTrace } from './photoTraceState';
+
+function buildPhotoTraceConvertItem(svgMode: SvgModeSession): readonly RailFlyoutItem[] {
+  if (!isFeatureEnabled('photoTrace')) return [];
+  return [
+    {
+      id: 'draw-convert-photo-trace',
+      testId: 'draw-convert-photo-trace',
+      label: 'Photo trace',
+      tooltip: 'Calibrate and trace a real-world photo at 1:1 mm scale',
+      icon: 'trace',
+      active: getPhotoTraceUiSnapshot().open,
+      onChoose: () => {
+        svgMode.ensureSketchReady();
+        openPhotoTrace();
+      },
+    },
+  ];
+}
 
 function buildExtrudeConvertItem(svgMode: SvgModeSession, canExtrude: boolean): RailFlyoutItem {
   return {
@@ -62,6 +82,7 @@ function buildDrawConvertItems(
         svgMode.trace.openTrace();
       },
     },
+    ...buildPhotoTraceConvertItem(svgMode),
     buildExtrudeConvertItem(svgMode, canExtrude),
     {
       id: 'draw-convert-to-mesh',
@@ -117,26 +138,37 @@ export function withDrawModeScreenProps<
   }
   const traceChrome = svgMode.trace.renderChrome();
   const canExtrude = Boolean(screenProps.canExtrude);
+  const photoTraceEnabled = isFeatureEnabled('photoTrace');
+  const hasExtraChrome = Boolean(traceChrome) || photoTraceEnabled;
   return {
     ...screenProps,
     uiMode: 'draw',
     drawConvertItems: buildDrawConvertItems(svgMode, canExtrude),
     traceOpen: svgMode.trace.open,
     toolPanelOpen: Boolean(screenProps.toolPanelOpen) || svgMode.trace.open,
-    viewChrome: traceChrome ? (
+    viewChrome: hasExtraChrome ? (
       <>
         {screenProps.viewChrome}
-        <PanelErrorBoundary
-          boundaryId="draw-trace-workspace"
-          panelLabel="Trace workspace"
-          placement="workspace"
-          modeLabel="draw"
-          onResetPanel={() => {
-            resetRegisteredMode('svg');
-          }}
-        >
-          {traceChrome}
-        </PanelErrorBoundary>
+        {traceChrome ? (
+          <PanelErrorBoundary
+            boundaryId="draw-trace-workspace"
+            panelLabel="Trace workspace"
+            placement="workspace"
+            modeLabel="draw"
+            onResetPanel={() => {
+              resetRegisteredMode('svg');
+            }}
+          >
+            {traceChrome}
+          </PanelErrorBoundary>
+        ) : null}
+        {photoTraceEnabled ? (
+          <DrawPhotoTraceHost
+            runtime={svgMode.runtime}
+            ensureSketchReady={svgMode.ensureSketchReady}
+            showToast={svgMode.showToast}
+          />
+        ) : null}
       </>
     ) : (
       screenProps.viewChrome
