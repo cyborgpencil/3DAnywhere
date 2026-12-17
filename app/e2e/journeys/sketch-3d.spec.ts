@@ -173,11 +173,12 @@ test.describe('Full 3D Sketch (sketch3d)', () => {
       await harness.reset({ deterministicIds: true, withActiveSketch: false });
       await harness.startKernel();
 
-      // Switch to Draw/Sketch Anywhere bar and launch 3D Sketch via `3D Sketch` button.
+      // Switch to Draw Mode and launch 3D Sketch via LeftRail Plane flyout -> `3D Sketch`.
       await page.getByTestId('mode-dropdown').tap();
       await page.getByTestId('mode-draw').tap();
-      await expect(page.getByTestId('sketch-anywhere-3d')).toBeVisible();
-      await page.getByTestId('sketch-anywhere-3d').tap();
+      await page.getByTestId('rail-sketch-plane').tap();
+      await expect(page.getByTestId('sketch-plane-3d')).toBeVisible();
+      await page.getByTestId('sketch-plane-3d').tap();
 
       const strip = page.getByTestId('sketch-3d-strip');
       await expect(strip).toBeVisible({ timeout: 20_000 });

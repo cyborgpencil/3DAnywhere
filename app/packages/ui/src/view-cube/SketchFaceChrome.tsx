@@ -34,74 +34,11 @@ export type SketchFaceChromeProps = {
   readonly onFinishSketch?: (() => void) | undefined;
 };
 
-function renderAutoPlaneBar(props: SketchFaceChromeProps): ReactElement {
+function renderSketchPlaneError(props: SketchFaceChromeProps): ReactElement | null {
+  if (props.errorMessage === null) return null;
   return (
-    <div className="sketch-plane-strip sketch-anywhere-strip" data-testid="sketch-anywhere-strip">
-      <span className="sketch-plane-strip__label">
-        Sketch plane · <strong>{props.autoPlaneLabel ?? 'Auto (tap any face or plane)'}</strong>
-      </span>
-      <span className="btn-tip-slot" data-tooltip="Pick or change sketch plane">
-        <button
-          type="button"
-          className="sketch-plane-strip__btn"
-          disabled={!props.onPickPlane}
-          data-testid="sketch-anywhere-pick-plane"
-          onClick={props.onPickPlane}
-        >
-          Pick plane…
-        </button>
-      </span>
-      {props.onCreate3DSketch ? (
-        <span
-          className="btn-tip-slot"
-          data-tooltip="Draw lines, arcs, and splines freely in 3D space"
-        >
-          <button
-            type="button"
-            className="sketch-plane-strip__btn"
-            data-testid="sketch-anywhere-3d"
-            onClick={props.onCreate3DSketch}
-          >
-            3D Sketch
-          </button>
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function renderSketchPlaneBar(props: SketchFaceChromeProps): ReactElement {
-  if (props.errorMessage !== null) {
-    return (
-      <div className="sketch-plane-error" role="status" data-testid="sketch-plane-error">
-        <span className="sketch-plane-error__msg">{props.errorMessage}</span>
-        <span className="btn-tip-slot" data-tooltip="Change sketch plane">
-          <button
-            type="button"
-            className="sketch-plane-strip__btn"
-            disabled={!props.onChangePlane}
-            data-testid="sketch-plane-change"
-            onClick={props.onChangePlane}
-          >
-            Change…
-          </button>
-        </span>
-      </div>
-    );
-  }
-  return (
-    <div className="sketch-plane-strip" data-testid="sketch-plane-strip">
-      <span className="sketch-plane-strip__label">
-        Sketch plane · <strong>{props.sourceLabel}</strong>
-      </span>
-      <button
-        type="button"
-        className="sketch-plane-strip__btn"
-        data-testid="sketch-plane-look-at"
-        onClick={props.onLookAtPlane}
-      >
-        Look at plane
-      </button>
+    <div className="sketch-plane-error" role="status" data-testid="sketch-plane-error">
+      <span className="sketch-plane-error__msg">{props.errorMessage}</span>
       <span className="btn-tip-slot" data-tooltip="Change sketch plane">
         <button
           type="button"
@@ -113,26 +50,14 @@ function renderSketchPlaneBar(props: SketchFaceChromeProps): ReactElement {
           Change…
         </button>
       </span>
-      {props.onFinishSketch ? (
-        <span className="btn-tip-slot" data-tooltip="Finish sketch & send to 2D folder">
-          <button
-            type="button"
-            className="sketch-plane-strip__btn"
-            data-testid="sketch-finish-btn"
-            onClick={props.onFinishSketch}
-          >
-            Finish
-          </button>
-        </span>
-      ) : null}
     </div>
   );
 }
 
-/** Renders the dashed reference outline, reference chip, and Sketch plane strip for face-based sketches. */
+/** Renders the dashed reference outline, reference chip, and broken-source error banner for face-based sketches. */
 export function SketchFaceChrome(props: SketchFaceChromeProps): ReactElement | null {
   if (props.autoMode) {
-    return renderAutoPlaneBar(props);
+    return null;
   }
   if (props.sourceLabel === null && props.errorMessage === null && !props.referenceChip) {
     return null;
@@ -185,7 +110,7 @@ export function SketchFaceChrome(props: SketchFaceChromeProps): ReactElement | n
         </div>
       ) : null}
 
-      {renderSketchPlaneBar(props)}
+      {renderSketchPlaneError(props)}
     </>
   );
 }

@@ -17,6 +17,12 @@ export {
 } from './LeftRail';
 export { RailButton, type RailButtonProps } from './RailButton';
 export { RailFlyout, type RailFlyoutItem, type RailFlyoutProps } from './RailFlyout';
+export {
+  SketchPlaneFlyout,
+  type SketchPlaneFlyoutProps,
+  type SketchPlaneMenuState,
+  type SketchPlaneQuickId,
+} from './SketchPlaneFlyout';
 export { RailPullTabs, type RailPullTabsProps } from './RailPullTabs';
 export { RailSliders, type RailSlidersProps, type RightSliderBinding } from './RailSliders';
 export { RightRail, type RightRailProps } from './RightRail';

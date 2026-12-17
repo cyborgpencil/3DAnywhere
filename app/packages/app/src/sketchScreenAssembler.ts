@@ -18,6 +18,7 @@ import type {
   RailToolItem,
   SelectionFilterState,
   SketchLayersSectionProps,
+  SketchPlaneMenuState,
   SketchScreenProps,
 } from '@3da/ui';
 import {
@@ -108,6 +109,7 @@ export type AssembleSketchScreenDeps = {
   readonly extrudeOpen: boolean;
   readonly sketchOnFaceContext?: CanvasContextActions['sketchOnFace'] | undefined;
   readonly onStartChangePlane?: (() => void) | undefined;
+  readonly sketchPlaneMenu?: SketchPlaneMenuState | undefined;
   readonly selectOtherContext?: CanvasContextActions['selectOther'] | undefined;
   readonly sketchLayers?: SketchLayersSectionProps | undefined;
 };
@@ -364,6 +366,7 @@ export function assembleSketchScreenProps(
     constraintIconsVisible: deps.step2.effectiveConstraintIconsVisible,
     constraintIconsForcedOn: deps.step2.constraintIconsForcedOn,
     leftTools: deps.leftTools,
+    sketchPlaneMenu: deps.sketchPlaneMenu,
     shapesItems: buildShapesItems(deps),
     partActions: buildPartRailActions({}),
     bottomTabs: deps.bottomTabs,

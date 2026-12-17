@@ -114,7 +114,8 @@ test.describe('Sketch Anywhere (Phase A)', () => {
         'true',
       );
       await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
-      await expect(page.getByTestId('sketch-anywhere-strip')).toBeVisible();
+      await expect(page.getByTestId('sketch-anywhere-strip')).toHaveCount(0);
+      await expect(page.getByTestId('rail-sketch-plane')).toContainText('Auto');
       await expect(canvas).toBeVisible();
       await expect(canvas).toHaveAttribute('data-solid-count', solidCount);
       await expect(canvas).toHaveAttribute('data-ghost-solids', solidCount);
@@ -122,21 +123,29 @@ test.describe('Sketch Anywhere (Phase A)', () => {
 
       // 2. Tap on the extruded solid top face -> auto-creates a face-linked sketch & starts drawing.
       await driver.tap({ dx: -25, dy: -22 });
-      await expect(page.getByTestId('sketch-plane-strip')).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId('sketch-plane-strip')).toContainText('Extrude 1');
+      await expect(page.getByTestId('sketch-plane-strip')).toHaveCount(0);
+      await expect(page.getByTestId('rail-sketch-plane')).toHaveAttribute(
+        'data-plane-label',
+        /Extrude 1/,
+        { timeout: 15_000 },
+      );
       await driver.tap({ dx: -5, dy: 5 });
       await page.getByTestId('tool-popup-apply').click();
       await expect(canvas).toHaveAttribute('data-ghost-solids', solidCount);
       await saveShot(page, 'app-02.png');
 
-      // 3. Explicit plane change from top-left strip + Outliner + right-click menu.
+      // 3. Explicit plane change from left-rail Plane flyout + Outliner + right-click menu.
+      await page.getByTestId('rail-sketch-plane').click();
       await page.getByTestId('sketch-plane-change').click();
       await expect(page.getByTestId('new-sketch-panel')).toContainText('Change sketch plane');
       await expect(page.getByTestId('new-sketch-view-plane')).toBeEnabled();
       await saveShot(page, 'app-03.png');
       await page.getByTestId('new-sketch-view-plane').click();
       await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
-      await expect(page.getByTestId('sketch-plane-strip')).toContainText('View plane');
+      await expect(page.getByTestId('rail-sketch-plane')).toHaveAttribute(
+        'data-plane-label',
+        /View plane/,
+      );
 
       // Outliner row Change sketch plane… opens Change-plane picker for that sketch.
       await openOutliner(page);
@@ -160,7 +169,8 @@ test.describe('Sketch Anywhere (Phase A)', () => {
       await page.getByTestId('mode-dropdown').click();
       await page.getByTestId('mode-part').click();
       await page.keyboard.press('l');
-      await expect(page.getByTestId('sketch-anywhere-strip')).toBeVisible();
+      await expect(page.getByTestId('sketch-anywhere-strip')).toHaveCount(0);
+      await expect(page.getByTestId('rail-sketch-plane')).toContainText('Auto');
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('mode-dropdown')).toContainText('Draw');
     } finally {
@@ -195,17 +205,24 @@ test.describe('Sketch Anywhere (Phase A)', () => {
       );
       await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
 
-      const strip = page.getByTestId('sketch-anywhere-strip');
-      await expect(strip).toBeVisible();
-      const stripBox = await strip.boundingBox();
-      expect(stripBox).not.toBeNull();
-      if (stripBox) {
-        expect(stripBox.x + stripBox.width).toBeLessThanOrEqual(376);
+      await expect(page.getByTestId('sketch-anywhere-strip')).toHaveCount(0);
+      const planeBtn = page.getByTestId('rail-sketch-plane');
+      await expect(planeBtn).toBeVisible();
+      await expect(planeBtn).toContainText('Auto');
+      await planeBtn.tap();
+      const flyout = page.getByTestId('sketch-plane-flyout');
+      await expect(flyout).toBeVisible();
+      const flyoutBox = await flyout.boundingBox();
+      expect(flyoutBox).not.toBeNull();
+      if (flyoutBox) {
+        expect(flyoutBox.x + flyoutBox.width).toBeLessThanOrEqual(376);
       }
       const pickBtn = page.getByTestId('sketch-anywhere-pick-plane');
       const pickBox = await pickBtn.boundingBox();
       expect(pickBox && pickBox.height >= 44).toBe(true);
       await saveShot(page, 'app-04.png');
+      await planeBtn.tap();
+      await expect(flyout).toHaveCount(0);
 
       // Tap ground area (below the solid) -> resolves Ground (XY) & draws.
       await driver.tap({ dx: 0, dy: 120 });

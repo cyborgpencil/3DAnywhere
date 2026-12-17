@@ -35,6 +35,7 @@ import type {
   RailFlyoutItem,
   RailToolItem,
   RightSliderBinding,
+  SketchPlaneMenuState,
   SelectModifierOp,
   SelectToolKind,
   StatusPillEditContext,
@@ -152,6 +153,7 @@ export type SketchScreenProps = Omit<
   readonly modeActions?: readonly LeftRailPartAction[] | undefined;
   readonly shapesItems?: readonly RailFlyoutItem[] | undefined;
   readonly drawConvertItems?: readonly RailFlyoutItem[] | undefined;
+  readonly sketchPlaneMenu?: SketchPlaneMenuState | undefined;
   readonly bottomTabs: readonly BottomTabItem[];
   readonly bottomTimeline?: BottomTimelineData | undefined;
   readonly canUndo: boolean;

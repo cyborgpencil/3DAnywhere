@@ -99,6 +99,7 @@ export function assembleBaseScreenForController<
     ...desktopAssembleFields(modelUi, deps.showToast),
     sketchOnFaceContext: deps.sketchOnFace.contextMenuOption,
     onStartChangePlane: deps.sketchOnFace.onStartChangePlane,
+    sketchPlaneMenu: deps.sketchOnFace.sketchPlaneMenu,
     sendSketchOpen: deps.sendSketch.open,
     onOpenSendSketch: deps.sendSketch.openSendSketch,
     selectOtherContext: deps.selectOther.contextOption,

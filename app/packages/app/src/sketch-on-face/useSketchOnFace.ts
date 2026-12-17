@@ -24,6 +24,7 @@ import {
   computeActiveFaceChrome,
   computeUpdatedChip,
 } from './faceChromeHelpers';
+import { buildSketchPlaneMenu } from './sketchPlaneMenu';
 import { useAutoSketchPlane } from './useAutoSketchPlane';
 import { useNewSketchPicker } from './newSketchPlanePicker';
 import { useChangeSketchPlane } from './useChangeSketchPlane';
@@ -180,6 +181,18 @@ function buildFaceOutputs(
       deps.onCreate3DSketch,
       { deps, updatedNotice },
     ),
+    sketchPlaneMenu: buildSketchPlaneMenu({
+      uiMode: deps.uiMode,
+      doc: deps.doc,
+      runtime: deps.runtime,
+      activeFaceChrome,
+      autoPlaneLabel: autoPlane.autoPlaneLabel ?? deps.autoPlaneLabel,
+      setOpenMenu: deps.setOpenMenu,
+      onStartChangePlane: changePlane.onStartChangePlane,
+      onChangeSketchBasePlane: changePlane.onChangeSketchBasePlane,
+      onCreate3DSketch: deps.onCreate3DSketch,
+      showToast: deps.showToast,
+    }),
     facePlaneError: activeFaceChrome?.errorMessage ?? null,
     referenceBroken: activeFaceChrome?.referenceStatus === 'fixed-copy',
   };

@@ -165,6 +165,7 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         featuresOpen={props.openMenu === 'features'}
         newSketchOpen={props.openMenu === 'new-sketch'}
         onNewSketch={props.onAddSketch}
+        sketchPlaneMenu={props.sketchPlaneMenu}
         onSelectMode={props.onSelectMode}
         onSelectModeSketch={props.onSelectModeSketch}
         onSelectModePart={props.onSelectModePart}

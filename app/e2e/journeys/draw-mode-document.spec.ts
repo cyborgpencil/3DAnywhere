@@ -154,7 +154,8 @@ async function sketchAndImportInDocStep(
   await driver.tap({ dx: 0, dy: 0 });
   await driver.tap({ dx: 45, dy: -35 });
   await page.getByTestId('tool-popup-apply').click();
-  await page.getByTestId('sketch-finish-btn').click();
+  await page.getByTestId('rail-sketch-plane').click();
+  await page.getByTestId('sketch-plane-finish').click();
   await expect
     .poll(async () => (await harness.readDocument()).nodes[childSketchId]?.parentId)
     .toBe(docId);

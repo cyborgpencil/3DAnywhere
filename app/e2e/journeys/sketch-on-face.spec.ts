@@ -80,7 +80,10 @@ test.describe('Sketch on selected face journey', () => {
     await page.keyboard.press('Escape');
 
     await page.keyboard.press('s');
-    await expect(page.getByTestId('sketch-plane-strip')).toContainText('Extrude 1');
+    await expect(page.getByTestId('rail-sketch-plane')).toHaveAttribute(
+      'data-plane-label',
+      /Extrude 1/,
+    );
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
     // Draw a second rectangle on the top face and extrude another 10 mm.
@@ -136,10 +139,12 @@ test.describe('Sketch on selected face journey', () => {
     await page.mouse.click(cx, cy);
     await page.keyboard.press('s');
 
-    const strip = page.getByTestId('sketch-plane-strip');
-    await expect(strip).toContainText('Extrude 1');
-    await expect(strip).toContainText('top face');
+    const planeBtn = page.getByTestId('rail-sketch-plane');
+    await expect(planeBtn).toHaveAttribute('data-plane-label', /Extrude 1/);
+    await expect(planeBtn).toHaveAttribute('data-plane-label', /top face/);
+    await page.getByTestId('rail-sketch-plane').click();
     await expect(page.getByTestId('sketch-plane-change')).toBeEnabled();
+    await page.keyboard.press('Escape');
 
     // Draw a rectangle inside Sketch 2 and capture the 1280x720 solid-05 active screenshot.
     await page.getByTestId('rail-tool-sketch.rect').click();
@@ -162,7 +167,8 @@ test.describe('Sketch on selected face journey', () => {
         ([id, ent]) => [id, ent.kind === 'point' ? { xMm: ent.xMm, yMm: ent.yMm } : null] as const,
       );
 
-    // Open Change… picker, orbit slightly, and pick another planar face on Extrude 1.
+    // Open Change… picker from LeftRail Plane flyout, orbit slightly, and pick another planar face on Extrude 1.
+    await page.getByTestId('rail-sketch-plane').click();
     await page.getByTestId('sketch-plane-change').click();
     await expect(page.getByTestId('new-sketch-panel')).toBeVisible();
     await expect(page.getByTestId('new-sketch-panel')).toContainText('Change sketch plane');
@@ -178,8 +184,8 @@ test.describe('Sketch on selected face journey', () => {
     await useFaceBtn.click();
 
     await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
-    await expect(strip).toContainText('Extrude 1');
-    await expect(strip).not.toContainText('top face');
+    await expect(planeBtn).toHaveAttribute('data-plane-label', /Extrude 1/);
+    await expect(planeBtn).not.toHaveAttribute('data-plane-label', /top face/);
 
     const afterFaceDoc = await harness.readDocument();
     const afterFaceSketch = afterFaceDoc.nodes[sketchId];
@@ -192,13 +198,14 @@ test.describe('Sketch on selected face journey', () => {
 
     // 1-step Undo restores Extrude 1 · top face.
     await page.keyboard.press('Control+z');
-    await expect(strip).toContainText('top face');
+    await expect(planeBtn).toHaveAttribute('data-plane-label', /top face/);
 
-    // Change… -> base plane XZ clears face strip, preserves 2D coords, and undoes in 1 step.
+    // Change… -> base plane XZ updates plane label, preserves 2D coords, and undoes in 1 step.
+    await page.getByTestId('rail-sketch-plane').click();
     await page.getByTestId('sketch-plane-change').click();
     await page.getByTestId('new-sketch-plane-xz').click();
     await expect(page.getByTestId('new-sketch-panel')).toHaveCount(0);
-    await expect(page.getByTestId('sketch-plane-strip')).toHaveCount(0);
+    await expect(planeBtn).toHaveAttribute('data-plane-label', /XZ Plane/);
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
     const afterBaseDoc = await harness.readDocument();
@@ -210,7 +217,7 @@ test.describe('Sketch on selected face journey', () => {
     }
 
     await page.keyboard.press('Control+z');
-    await expect(page.getByTestId('sketch-plane-strip')).toContainText('top face');
+    await expect(planeBtn).toHaveAttribute('data-plane-label', /top face/);
   });
 
   test('inner-screen touch Change… meets 44 px target, moves to base plane, and undoes', async ({
@@ -246,8 +253,9 @@ test.describe('Sketch on selected face journey', () => {
     await expect(page.getByTestId('new-sketch-use-face')).toBeEnabled();
     await page.getByTestId('new-sketch-use-face').tap();
 
-    const strip = page.getByTestId('sketch-plane-strip');
-    await expect(strip).toContainText('Extrude 1');
+    const planeBtn = page.getByTestId('rail-sketch-plane');
+    await expect(planeBtn).toHaveAttribute('data-plane-label', /Extrude 1/);
+    await planeBtn.tap();
     const changeBtn = page.getByTestId('sketch-plane-change');
     const box = await changeBtn.boundingBox();
     expect(box && box.height >= 44).toBe(true);
@@ -255,10 +263,10 @@ test.describe('Sketch on selected face journey', () => {
     await changeBtn.tap();
     await expect(page.getByTestId('new-sketch-panel')).toContainText('Change sketch plane');
     await page.getByTestId('new-sketch-plane-xz').tap();
-    await expect(page.getByTestId('sketch-plane-strip')).toHaveCount(0);
+    await expect(planeBtn).toHaveAttribute('data-plane-label', /XZ Plane/);
 
     await page.getByTestId('rail-undo').tap();
-    await expect(page.getByTestId('sketch-plane-strip')).toContainText('Extrude 1');
+    await expect(planeBtn).toHaveAttribute('data-plane-label', /Extrude 1/);
   });
 
   test('face-attached sketch after Join and Boolean Union keeps pre-merge bounds without Z teleport', async ({
@@ -323,8 +331,14 @@ test.describe('Sketch on selected face journey', () => {
       );
       await page.mouse.click(canvasBox.x + pt.x, canvasBox.y + pt.y);
       await page.keyboard.press('s');
-      await expect(page.getByTestId('sketch-plane-strip')).toContainText('Extrude 1');
-      await expect(page.getByTestId('sketch-plane-strip')).toContainText('top face');
+      await expect(page.getByTestId('rail-sketch-plane')).toHaveAttribute(
+        'data-plane-label',
+        /Extrude 1/,
+      );
+      await expect(page.getByTestId('rail-sketch-plane')).toHaveAttribute(
+        'data-plane-label',
+        /top face/,
+      );
 
       await page.getByTestId('rail-tool-sketch.circle').click();
       await driver.tap({ dx: 20, dy: 0 });

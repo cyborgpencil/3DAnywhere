@@ -48,7 +48,10 @@ const SOLID_TOOLS: readonly SolidTool[] = [
       await expect(page.getByTestId('canvas-ctx-sketch-on-face')).toBeEnabled();
       await page.keyboard.press('Escape');
       await page.keyboard.press('s');
-      await expect(page.getByTestId('sketch-plane-strip')).toContainText('Extrude 1');
+      await expect(page.getByTestId('rail-sketch-plane')).toHaveAttribute(
+        'data-plane-label',
+        /Extrude 1/,
+      );
       await page.getByTestId('rail-tool-sketch.rect').click();
       await driver.tap({ dx: -24, dy: 16 });
       await driver.tap({ dx: 24, dy: -16 });
@@ -170,7 +173,10 @@ const SOLID_TOOLS: readonly SolidTool[] = [
       await expect(page.getByTestId('canvas-ctx-sketch-on-face')).toBeEnabled();
       await page.keyboard.press('Escape');
       await page.keyboard.press('s');
-      await expect(page.getByTestId('sketch-plane-strip')).toContainText('Extrude 1');
+      await expect(page.getByTestId('rail-sketch-plane')).toHaveAttribute(
+        'data-plane-label',
+        /Extrude 1/,
+      );
       await expect
         .poll(async () => {
           const doc = await harness.readDocument();

@@ -237,7 +237,8 @@ test.describe('Draw Mode Phase 4 — Unified Rail & Sketch-to-Mesh', () => {
       await driver.tap({ dx: 60, dy: -45 });
       await page.getByTestId('tool-popup-apply').click();
 
-      await page.getByTestId('sketch-finish-btn').click();
+      await page.getByTestId('rail-sketch-plane').click();
+      await page.getByTestId('sketch-plane-finish').click();
       await expect
         .poll(async () => {
           const doc = await harness.readDocument();

@@ -53,10 +53,15 @@ test.describe('Face-picked sketch Move detaches freely and Extrude follows', () 
       // 2. Start a sketch tool in Part mode and tap the top face of the solid (Sketch Anywhere auto-face).
       await page.getByTestId('rail-part-sketch').click();
       await page.getByTestId('part-sketch-circle').click();
-      await expect(page.getByTestId('sketch-anywhere-strip')).toBeVisible();
+      await expect(page.getByTestId('sketch-anywhere-strip')).toHaveCount(0);
+      await expect(page.getByTestId('rail-sketch-plane')).toContainText('Auto');
       await driver.tap({ dx: 0, dy: -20 });
-      await expect(page.getByTestId('sketch-plane-strip')).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId('sketch-plane-strip')).toContainText('Extrude 1');
+      await expect(page.getByTestId('sketch-plane-strip')).toHaveCount(0);
+      await expect(page.getByTestId('rail-sketch-plane')).toHaveAttribute(
+        'data-plane-label',
+        /Extrude 1/,
+        { timeout: 15_000 },
+      );
 
       // Draw a 10 mm circle on the face-picked sketch.
       await driver.tap({ dx: 0, dy: 0 });

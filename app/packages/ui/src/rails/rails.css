@@ -459,6 +459,69 @@
   flex: 1;
 }
 
+.sketch-plane-flyout {
+  min-width: 214px;
+  max-width: 268px;
+}
+
+.sketch-plane-flyout__hd {
+  padding: 4px 8px 6px;
+  border-bottom: 1px solid var(--color-line);
+  margin-bottom: 2px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--color-text-muted);
+  word-break: break-word;
+}
+
+.sketch-plane-flyout__hd strong {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.sketch-plane-flyout__quick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 2px 4px;
+}
+
+.sketch-plane-flyout__quick-btn {
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 7px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sketch-plane-flyout__quick-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.sketch-plane-flyout__quick-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.sketch-plane-flyout__quick-btn--on {
+  border-color: var(--color-accent);
+  background: rgba(46, 196, 198, 0.16);
+  color: var(--color-accent);
+}
+
+.sketch-plane-flyout__sep {
+  height: 1px;
+  background: var(--color-line);
+  margin: 3px 4px;
+}
+
 .select-popup {
   min-width: 174px;
 }
@@ -1300,6 +1363,11 @@
     min-height: 44px;
     height: auto;
     padding: 6px 9px;
+  }
+
+  .sketch-plane-flyout__quick-btn {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   .rail-slider__range {

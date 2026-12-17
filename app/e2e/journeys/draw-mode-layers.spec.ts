@@ -69,8 +69,9 @@ async function runAutoSendAndExtrudeStep(
   await driver.tap({ dx: 0, dy: 0 });
   await driver.tap({ dx: 80, dy: -60 });
   await page.getByTestId('tool-popup-apply').click();
-  await expect(page.getByTestId('sketch-finish-btn')).toBeVisible();
-  await page.getByTestId('sketch-finish-btn').click();
+  await page.getByTestId('rail-sketch-plane').click();
+  await expect(page.getByTestId('sketch-plane-finish')).toBeVisible();
+  await page.getByTestId('sketch-plane-finish').click();
 
   await expect
     .poll(async () => {
@@ -278,6 +279,9 @@ test.describe('Draw Mode Phase 2: Outliner 2D Folder, Layers & Auto-Send', () =>
     const harness = createHarnessClient(page);
     await harness.reset({ deterministicIds: true, withActiveSketch: true });
     await expect(page.getByTestId('sketch-finish-btn')).toHaveCount(0);
+    await page.getByTestId('rail-sketch-plane').click();
+    await expect(page.getByTestId('sketch-plane-finish')).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await page.getByTestId('rail-pull-right').click();
     await expect(page.getByTestId('outliner-draw-layers-btn')).toHaveCount(0);
   });

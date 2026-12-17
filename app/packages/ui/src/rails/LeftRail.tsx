@@ -6,6 +6,7 @@ import type { ModeOption } from './modeDropdownModel';
 import { ModifyFlyout } from './ModifyFlyout';
 import { RailButton } from './RailButton';
 import { RailFlyout, type RailFlyoutItem } from './RailFlyout';
+import { SketchPlaneFlyout, type SketchPlaneMenuState } from './SketchPlaneFlyout';
 
 export type RailToolItem = {
   readonly id: string;
@@ -44,6 +45,7 @@ export type LeftRailProps = {
   readonly featuresOpen: boolean;
   readonly newSketchOpen?: boolean | undefined;
   readonly onNewSketch?: (() => void) | undefined;
+  readonly sketchPlaneMenu?: SketchPlaneMenuState | undefined;
   readonly onSelectMode?: ((id: ModeId) => void) | undefined;
   readonly onSelectModeSketch: () => void;
   readonly onSelectModePart: () => void;
@@ -191,6 +193,9 @@ function SketchModeTools(props: LeftRailProps): ReactElement {
   return (
     <>
       <NewSketchRailButton {...props} />
+      {props.sketchPlaneMenu ? (
+        <SketchPlaneFlyout menu={props.sketchPlaneMenu} onButtonHint={props.onButtonHint} />
+      ) : null}
       <SketchDrawButtons {...props} />
       <RailButton
         testId="rail-construct"

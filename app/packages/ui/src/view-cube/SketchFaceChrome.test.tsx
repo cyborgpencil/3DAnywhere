@@ -35,8 +35,12 @@ function findButton(host: HTMLElement, testId: string): HTMLButtonElement | unde
   );
 }
 
+function findDiv(host: HTMLElement, testId: string): HTMLDivElement | undefined {
+  return Array.from(host.getElementsByTagName('div')).find((div) => div.dataset.testid === testId);
+}
+
 describe('SketchFaceChrome and NewSketchPanel Change plane', () => {
-  it('enables Change… on both the active plane strip and error banner and dispatches onChangePlane', () => {
+  it('omits floating plane strips in both active and auto mode, and enables Change… on the error banner', () => {
     const onChange = vi.fn();
     const host = renderEl(
       <SketchFaceChrome
@@ -47,16 +51,29 @@ describe('SketchFaceChrome and NewSketchPanel Change plane', () => {
         onChangePlane={onChange}
       />,
     );
-    const btn = findButton(host, 'sketch-plane-change');
-    expect(btn).toBeDefined();
-    expect(btn?.disabled).toBe(false);
-    expect(btn?.parentElement?.getAttribute('data-tooltip')).toBe('Change sketch plane');
-    act(() => {
-      btn?.click();
-    });
-    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(findDiv(host, 'sketch-plane-strip')).toBeUndefined();
+    expect(findDiv(host, 'sketch-anywhere-strip')).toBeUndefined();
 
-    // Also works when source face is broken.
+    // Auto mode renders no floating viewport box either.
+    act(() => {
+      root?.render(
+        <SketchFaceChrome
+          sourceLabel={null}
+          outlineSegments={[]}
+          errorMessage={null}
+          autoMode
+          autoPlaneLabel="Auto (tap any face or plane)"
+          onPickPlane={() => undefined}
+          onCreate3DSketch={() => undefined}
+          onLookAtPlane={() => undefined}
+          onChangePlane={onChange}
+        />,
+      );
+    });
+    expect(findDiv(host, 'sketch-plane-strip')).toBeUndefined();
+    expect(findDiv(host, 'sketch-anywhere-strip')).toBeUndefined();
+
+    // Broken source face still renders the error banner with Change…
     act(() => {
       root?.render(
         <SketchFaceChrome
@@ -73,7 +90,7 @@ describe('SketchFaceChrome and NewSketchPanel Change plane', () => {
     act(() => {
       errBtn?.click();
     });
-    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it('renders NewSketchPanel in Change sketch plane mode with existing planes when provided', () => {

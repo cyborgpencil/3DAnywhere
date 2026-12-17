@@ -189,7 +189,10 @@ test.describe('dimensions.dimension journey', () => {
       await page.getByTestId('bottom-tab-add').click();
       await expect(page.getByTestId('new-sketch-use-face')).toBeEnabled();
       await page.getByTestId('new-sketch-use-face').click();
-      await expect(page.getByTestId('sketch-plane-strip')).toContainText('Extrude 1');
+      await expect(page.getByTestId('rail-sketch-plane')).toHaveAttribute(
+        'data-plane-label',
+        /Extrude 1/,
+      );
       await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'sketch');
 
       // Wait for lookAtActiveSketch camera animation to settle before projecting sketch points.
