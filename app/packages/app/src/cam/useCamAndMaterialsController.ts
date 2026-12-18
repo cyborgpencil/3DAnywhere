@@ -3,6 +3,8 @@ import { isFeatureEnabled, type CameraState, type ModeId, type ProjectDocument }
 import type { BodyMeshView } from '../model/rebuildController';
 import { useCamSession } from './useCamSession';
 import { useMaterialsSession } from '../materials/useMaterialsSession';
+import { formatWoodMaterialLabel } from '../meshMode/meshReliefHandlers';
+import { meshHandleId } from '../meshMode/meshHandleIds';
 import { useMeshModeSession } from '../meshMode/useMeshModeSession';
 import { useMeasureModeSession } from '../measure/useMeasureModeSession';
 import { useMotionModeSession } from '../motion/useMotionModeSession';
@@ -94,6 +96,31 @@ function useCamBodyMeshes(
   }, [built, solids]);
 }
 
+function createReliefCamSendHandler(
+  runtime: AppRuntime,
+  ws: ReturnType<typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>>,
+  cam: ReturnType<typeof useCamSession>,
+) {
+  return (
+    payload: Parameters<typeof ws.modelUi.setSelectedSolids>[0] extends never
+      ? never
+      : {
+          readonly bodyId: Parameters<typeof meshHandleId>[0];
+          readonly setup: Parameters<typeof cam.enterWithSetup>[0];
+          readonly woodMaterial: Parameters<typeof formatWoodMaterialLabel>[0];
+          readonly reliefDepthMm: number;
+        },
+  ) => {
+    activatePartMode(runtime);
+    ws.modelUi.setAppMode('model');
+    ws.modelUi.setSelectedSolids(() => [{ kind: 'body', handleId: meshHandleId(payload.bodyId) }]);
+    void cam.enterWithSetup(payload.setup, {
+      materialLabel: formatWoodMaterialLabel(payload.woodMaterial),
+      reliefDepthMm: payload.reliefDepthMm,
+    });
+  };
+}
+
 /** Hosts lazy CAM, Materials, Mesh, SVG, Scan, and Motion mode sessions and connects Mode dropdown transitions. */
 export function useCamAndMaterialsController(deps: {
   readonly runtime: AppRuntime;
@@ -146,6 +173,7 @@ export function useCamAndMaterialsController(deps: {
     viewport,
     modelUi: ws.modelUi,
     showToast,
+    onSendReliefToCam: createReliefCamSendHandler(runtime, ws, cam),
   });
   const measureMode = useMeasureModeSession({
     runtime,

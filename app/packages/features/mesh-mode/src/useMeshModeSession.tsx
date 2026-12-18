@@ -21,6 +21,7 @@ import type {
   MeshModeSessionBridge,
   MeshToolId,
 } from './meshSessionBridge';
+import { useMeshReliefState } from './useMeshReliefState';
 
 export type {
   MeshExtrudeStatsLike,
@@ -337,6 +338,7 @@ export function useMeshModeSession<
   const s = useMeshUiState<TFullFeature>(bridge.getLoadedFeature);
   const d = useMeshDerivedState(doc, selectedSolids, s, bridge);
   const boolRunner = useBooleanWorkerRunner(bridge);
+  const relief = useMeshReliefState(s.feature, s.activeTool);
   const sel = useMeshSelectionActions(host, bridge, s, d, boolRunner, selectedSolids, altKeyRef);
 
   const effectiveTargetId =
@@ -356,6 +358,7 @@ export function useMeshModeSession<
             active: s.active,
             activeTool: s.activeTool,
             addParams: s.addParams,
+            reliefPreviewMesh: relief.previewMesh,
             extrudePreviewMesh: d.extrudePreview.mesh,
             activeMesh: d.activeMesh,
             activeBodyId: d.activeBody?.id ?? null,
@@ -364,7 +367,14 @@ export function useMeshModeSession<
             selectedFaces: d.selectedIds.faces,
           })
         : null,
-    [d.activeBody?.id, d.activeMesh, d.extrudePreview.mesh, d.selectedIds.faces, s],
+    [
+      d.activeBody?.id,
+      d.activeMesh,
+      d.extrudePreview.mesh,
+      d.selectedIds.faces,
+      relief.previewMesh,
+      s,
+    ],
   );
 
   const viewportSolids = useCallback(
@@ -377,6 +387,7 @@ export function useMeshModeSession<
     s,
     d,
     boolRunner,
+    relief,
     effectiveTargetId,
     effectiveToolId,
     toolPreview,

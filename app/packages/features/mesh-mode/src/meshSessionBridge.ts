@@ -9,9 +9,10 @@ import type {
   ToolPreviewSpec,
   WorldSolidMesh,
 } from '@3da/core';
-import type { PolygonMesh } from '@3da/mesh';
+import type { DepthMapBuffer, DepthMapSettings, PolygonMesh, ReliefMeshOptions } from '@3da/mesh';
 import type { SelectionBarMode } from '@3da/ui';
 import type * as MeshModeApi from './index';
+import type { LoadedReliefImage } from './meshReliefImageIO';
 import type { MeshBooleanJobInput, MeshBooleanJobOutput, MeshBooleanOp } from './meshBooleanTypes';
 import type { MeshToolId } from './meshModeTools';
 import type { MeshAddParams } from './ui/MeshAddMenu';
@@ -47,6 +48,17 @@ export type MeshFeatureApi<TImported = unknown> = Pick<
   'MESH_BOOLEAN_JOB_KIND' | 'buildMeshModeRailActions'
 > & {
   readonly meshDiagnostics: (mesh: PolygonMesh) => { readonly watertight: boolean };
+  readonly decodeImageFileToRgba: (file: File, maxDim?: number) => Promise<LoadedReliefImage>;
+  readonly computeDepthMapFromRgba: (
+    rgba: Uint8ClampedArray | Uint8Array,
+    width: number,
+    height: number,
+    settings?: DepthMapSettings,
+  ) => DepthMapBuffer;
+  readonly buildReliefPolygonMesh: (
+    depth: DepthMapBuffer,
+    options?: ReliefMeshOptions,
+  ) => PolygonMesh;
   readonly getBodyMeshPolygon: (body: BodyNode | null, rev?: number) => PolygonMesh | null;
   readonly extractSelectedMeshIds: (
     selectedSolids: readonly ModelSelectionRef[],
@@ -68,6 +80,7 @@ export type MeshFeatureApi<TImported = unknown> = Pick<
     readonly active: boolean;
     readonly activeTool: MeshToolId | null;
     readonly addParams: MeshAddParams;
+    readonly reliefPreviewMesh?: PolygonMesh | null | undefined;
     readonly extrudePreviewMesh: PolygonMesh | null;
     readonly activeMesh: PolygonMesh | null;
     readonly activeBodyId: NodeId | null;

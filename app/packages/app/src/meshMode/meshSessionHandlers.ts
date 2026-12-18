@@ -74,6 +74,7 @@ export function buildMeshToolPreview(args: {
   readonly active: boolean;
   readonly activeTool: MeshToolId | null;
   readonly addParams: MeshAddParams;
+  readonly reliefPreviewMesh?: PolygonMesh | null | undefined;
   readonly extrudePreviewMesh: PolygonMesh | null;
   readonly activeMesh: PolygonMesh | null;
   readonly activeBodyId: NodeId | null;
@@ -85,6 +86,12 @@ export function buildMeshToolPreview(args: {
   if (args.activeTool === 'add') {
     const poly = buildPrimitivePolygonMesh(args.addParams);
     return { tone: 'add', meshes: [polygonMeshToWorldData(poly, 'preview-add')] };
+  }
+  if (args.activeTool === 'relief' && args.reliefPreviewMesh) {
+    return {
+      tone: 'add',
+      meshes: [polygonMeshToWorldData(args.reliefPreviewMesh, 'preview-relief')],
+    };
   }
   if (args.activeTool === 'extrude' && args.extrudePreviewMesh) {
     return {

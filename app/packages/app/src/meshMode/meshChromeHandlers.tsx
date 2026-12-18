@@ -6,6 +6,8 @@ import type { ImportedBodyRecord } from '../files/importRegistry';
 import type { ShowToast } from '../files/projectFileActions';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { AppRuntime } from '../runtime';
+import type { MeshReliefStateSlice } from '../../../features/mesh-mode/src/useMeshReliefState';
+import { buildReliefChromeProps, type SendReliefToCamPayload } from './meshReliefHandlers';
 import { LazyMeshChrome } from './LazyMeshChrome';
 import type {
   MeshAddParams,
@@ -26,6 +28,7 @@ export type MeshModeSessionDeps = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly modelUi: ModelWorkspace;
   readonly showToast: ShowToast;
+  readonly onSendReliefToCam?: ((payload: SendReliefToCamPayload) => void) | undefined;
 };
 
 export type MeshUiStateSlice = {
@@ -183,6 +186,9 @@ function buildPrimaryChromeHandlers(
     onOpenAdd: () => {
       s.setActiveTool('add');
     },
+    onOpenRelief: () => {
+      s.setActiveTool('relief');
+    },
     onConvertCandidate: () => {
       if (!d.convertCandidate || !s.feature) return;
       const id = s.feature.convertBodyCandidateToMesh(
@@ -298,6 +304,8 @@ function buildMeshChromeElement(
   s: MeshUiStateSlice,
   d: MeshDerivedStateSlice,
   boolRunner: MeshBooleanRunnerSlice,
+  relief: MeshReliefStateSlice,
+  exitMeshMode: () => void,
   effectiveTargetId: string,
   effectiveToolId: string,
   mergePreviewRemoved: number,
@@ -336,6 +344,17 @@ function buildMeshChromeElement(
       booleanBusy={boolRunner.busy}
       booleanProgressPct={boolRunner.progressPct}
       booleanError={boolRunner.error}
+      relief={buildReliefChromeProps({
+        feature: s.feature,
+        runtime: deps.runtime,
+        doc: deps.doc,
+        modelUi: deps.modelUi,
+        setActiveBodyId: s.setActiveBodyId,
+        exitMeshMode,
+        relief,
+        showToast: deps.showToast,
+        onSendReliefToCam: deps.onSendReliefToCam,
+      })}
       camera={deps.camera}
       viewport={deps.viewport}
       displayUnit={deps.doc.units.displayUnit}
@@ -350,6 +369,8 @@ export function useMeshChromeRenderer(
   s: MeshUiStateSlice,
   d: MeshDerivedStateSlice,
   boolRunner: MeshBooleanRunnerSlice,
+  relief: MeshReliefStateSlice,
+  exitMeshMode: () => void,
   effectiveTargetId: string,
   effectiveToolId: string,
 ): () => ReactNode {
@@ -393,6 +414,8 @@ export function useMeshChromeRenderer(
             s,
             d,
             boolRunner,
+            relief,
+            exitMeshMode,
             effectiveTargetId,
             effectiveToolId,
             mergePreviewRemoved,
@@ -404,7 +427,9 @@ export function useMeshChromeRenderer(
       deps,
       effectiveTargetId,
       effectiveToolId,
+      exitMeshMode,
       mergePreviewRemoved,
+      relief,
       s,
       subdivideProjectedTris,
     ],
@@ -440,6 +465,9 @@ export function useMeshRailActions(
       },
       onDeleteSelected: deleteSelected,
       onOpenBoolean,
+      onOpenRelief: () => {
+        s.setActiveTool('relief');
+      },
     });
   }, [
     d.activeBody,

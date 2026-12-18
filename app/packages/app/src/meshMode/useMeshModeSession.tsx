@@ -130,6 +130,8 @@ export function useMeshModeSession(deps: MeshModeSessionDeps) {
     core.s,
     core.d,
     core.boolRunner,
+    core.relief,
+    core.exit,
     core.effectiveTargetId,
     core.effectiveToolId,
   );

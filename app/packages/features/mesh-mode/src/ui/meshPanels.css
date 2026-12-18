@@ -227,6 +227,59 @@
   outline-offset: 1px;
 }
 
+.mesh-panel--relief {
+  width: 312px;
+}
+
+.mesh-relief__hidden-file {
+  display: none;
+}
+
+.mesh-relief__tabs {
+  margin-bottom: 8px;
+}
+
+.mesh-relief__tab {
+  flex: 1;
+}
+
+.mesh-relief__preview-box {
+  margin: 8px 0;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+}
+
+.mesh-relief__canvas {
+  display: block;
+  width: 100%;
+  max-height: 148px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #111;
+}
+
+.mesh-relief__range {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+
+.mesh-relief__fname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+
+.mesh-relief__weights {
+  padding-left: 8px;
+  border-left: 2px solid var(--color-line);
+}
+
 @media (max-width: 999px), (pointer: coarse) {
   .mesh-panel {
     left: calc(50vw + 14px);
@@ -251,5 +304,13 @@
   .mesh-panel__select,
   .mesh-panel__input {
     min-height: 44px;
+  }
+
+  .mesh-panel--relief {
+    left: 70px;
+    right: auto;
+    width: 294px;
+    top: 126px;
+    max-height: calc(100% - 196px);
   }
 }

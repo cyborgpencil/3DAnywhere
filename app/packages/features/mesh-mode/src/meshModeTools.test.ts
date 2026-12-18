@@ -25,8 +25,10 @@ describe('buildMeshModeRailActions', () => {
       'Merge',
       'Delete',
       'Bool',
+      'Relief',
     ]);
     expect(empty.find((a) => a.id === 'mesh.add')?.enabled).toBe(true);
+    expect(empty.find((a) => a.id === 'mesh.relief')?.enabled).toBe(true);
     expect(empty.find((a) => a.id === 'mesh.extrude')?.enabled).toBe(false);
     expect(empty.find((a) => a.id === 'mesh.boolean')?.enabled).toBe(false);
 

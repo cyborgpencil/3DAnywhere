@@ -52,3 +52,21 @@ export {
 } from './mergeElements';
 export { deleteMeshElements } from './deleteElements';
 export { polygonMeshFromTessellation } from './convertBrep';
+export {
+  DEFAULT_DEPTH_MAP_SETTINGS,
+  computeDepthMapFromRgba,
+  computeDepthMapStats,
+  depthMapToPreviewRgba,
+  resampleDepthMap,
+  type DepthChannelMode,
+  type DepthMapBuffer,
+  type DepthMapSettings,
+  type DepthMapStats,
+} from './depthMap';
+export {
+  DEFAULT_RELIEF_MESH_OPTIONS,
+  buildReliefPolygonMesh,
+  resolveReliefGridDimensions,
+  type ReliefBorderStyle,
+  type ReliefMeshOptions,
+} from './reliefMesh';

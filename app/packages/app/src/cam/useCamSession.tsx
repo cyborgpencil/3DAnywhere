@@ -1,5 +1,10 @@
-import { useMemo, type ReactNode } from 'react';
-import type { ModelSelectionRef, ProjectDocument } from '@3da/core';
+import { useCallback, useMemo, type ReactNode } from 'react';
+import {
+  setCamSetupCommand,
+  type CamStockSetup,
+  type ModelSelectionRef,
+  type ProjectDocument,
+} from '@3da/core';
 import type { LeftRailPartAction } from '@3da/ui';
 import {
   useCamSession as useFeatureCamSession,
@@ -149,7 +154,40 @@ export function useCamSession(deps: CamSessionDeps) {
     isActive: () => session.active,
   });
 
-  return session;
+  const enterWithSetup = useCallback(
+    async (
+      setup: CamStockSetup,
+      woodOpts?: {
+        readonly materialLabel?: string;
+        readonly reliefDepthMm?: number;
+        readonly toolId?: string;
+      },
+    ) => {
+      runtime.store.dispatch(setCamSetupCommand(setup));
+      await session.enter();
+      state.setSetupDraft(setup);
+      if (woodOpts?.reliefDepthMm !== undefined) {
+        const reliefDepthMm = woodOpts.reliefDepthMm;
+        state.setRoughingDraft((cur) => ({
+          kind: 'pocket-roughing',
+          toolId: woodOpts.toolId ?? 'tool-flat-3175',
+          stepoverMm: 1.4,
+          stepdownMm: 1.5,
+          stockToLeaveMm: 0.3,
+          climb: cur?.climb ?? true,
+          rampLeadIn: false,
+          roughingStrategy: 'z-level',
+          reliefMaxDepthMm: reliefDepthMm,
+        }));
+      }
+      if (woodOpts?.materialLabel) {
+        showToast(`CAM wood stock ready (${woodOpts.materialLabel})`);
+      }
+    },
+    [runtime.store, session, showToast, state],
+  );
+
+  return { ...session, enterWithSetup };
 }
 
 export type CamSession = ReturnType<typeof useCamSession>;

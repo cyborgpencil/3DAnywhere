@@ -31,3 +31,6 @@ export {
   type MeshBooleanBodyOption,
   type MeshBooleanPanelProps,
 } from './ui/MeshBooleanPanel';
+export { MeshReliefPanel, type MeshReliefPanelProps } from './ui/MeshReliefPanel';
+export type { ReliefWoodMaterialId } from './meshReliefWood';
+export { decodeImageFileToRgba, type LoadedReliefImage } from './meshReliefImageIO';

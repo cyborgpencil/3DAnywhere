@@ -6,22 +6,22 @@ Decisions and open questions live in `DESIGN.md` §15 (single source). This file
 
 ## Frames
 
-| Frame | Shows |
-| --- | --- |
-| `mesh-mode-01-mode-switch` | The Mode drop-down (`Mesh`), the empty state (no mesh body yet; Add primitive or Convert), and the solid dimmed and locked. |
-| `mesh-mode-02-select-vertex` | Vertex mode: the Select panel (Body · Vertex 1 · Edge 2 · Face 3 · X-ray), selected and hovered vertices, and tools enabled by selection. |
-| `mesh-mode-03-select-edge` | Edge mode: an Alt+click edge loop and a hovered edge. |
-| `mesh-mode-04-select-face` | Face mode: face-centre dots, a selected face, a hovered face, and the face info label. |
-| `mesh-mode-05-tools-add-primitive` | The Mesh rail (`Add`, `Extrude`, `Subdiv`, `Merge`, `Delete`, `Bool`) and the Add menu (`Cube`, `Sphere`, `Cylinder`, `Plane`). |
-| `mesh-mode-06-extrude-face-in-progress` | Extrude face with its left slide-out panel (Distance, Direction, Faces, result counts, ✗ Cancel / ✓ OK), live preview and the orange distance arrow. |
-| `mesh-mode-07-inner-screen` | Inner screen (`752 × 835` at `3x`): crease-safe (`x = 376`) right-pane `Select` bar + `MeshExtrudePanel` with `>= 44 px` touch targets and `44 px` touch pick radius. |
-| `mesh-mode-08-boolean-panel` | Mesh Boolean slide-out panel (`Union \| Subtract \| Intersect`, Target, Tool, Keep tool, manifold check, `@3da/compute` worker progress). |
-| `mesh-relief-01-import-desktop` | Desktop (`1280 × 720`): Mesh LeftRail with `Relief` active; Step 1 `1. Image` import panel (`PNG / JPG / WebP`), natural pixel readout, and aspect ratio lock (`designed (B&W sketches)`). |
-| `mesh-relief-02-depth-map-desktop` | Desktop (`1280 × 720`): Step 2 `2. Depth` panel (Luminance/Red/Green/Blue/Custom weights, Brightness, Contrast, Gamma, Invert, Gaussian blur, Edge/detail boost, live grayscale preview, Export Depth PNG). |
-| `mesh-relief-03-builder-desktop` | Desktop (`1280 × 720`): Step 3 `3. Mesh` watertight 3D relief builder (X/Y mm size, carve Z mm, solid base mm, grid resolution, smoothing, flat border/frame, `Build Relief Mesh` + `Send to CAM Mode`). |
-| `mesh-relief-04-send-cam-desktop` | Desktop (`1280 × 720`): `Send to CAM Mode` result with relief mesh routed to CAM Mode wood stock (`150 × 100 × 18 mm`, hardwood/pine) for 3D roughing + finishing. |
-| `mesh-relief-05-inner-depth` | Inner screen (`752 × 835`): crease-safe (`<= 364 px`, `>= 44 px` targets) Image to Depth Map controls left of `x = 376` fold and live grayscale preview note right. |
-| `mesh-relief-06-inner-builder` | Inner screen (`752 × 835`): crease-safe (`<= 364 px`, `>= 44 px` targets) 3D Relief Builder + `Send to CAM Mode` left of `x = 376` fold and plaque summary right. |
+| Frame                                   | Shows                                                                                                                                                                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mesh-mode-01-mode-switch`              | The Mode drop-down (`Mesh`), the empty state (no mesh body yet; Add primitive or Convert), and the solid dimmed and locked.                                                                                 |
+| `mesh-mode-02-select-vertex`            | Vertex mode: the Select panel (Body · Vertex 1 · Edge 2 · Face 3 · X-ray), selected and hovered vertices, and tools enabled by selection.                                                                   |
+| `mesh-mode-03-select-edge`              | Edge mode: an Alt+click edge loop and a hovered edge.                                                                                                                                                       |
+| `mesh-mode-04-select-face`              | Face mode: face-centre dots, a selected face, a hovered face, and the face info label.                                                                                                                      |
+| `mesh-mode-05-tools-add-primitive`      | The Mesh rail (`Add`, `Extrude`, `Subdiv`, `Merge`, `Delete`, `Bool`, `Relief`) and the Add menu (`Cube`, `Sphere`, `Cylinder`, `Plane`).                                                                 |
+| `mesh-mode-06-extrude-face-in-progress` | Extrude face with its left slide-out panel (Distance, Direction, Faces, result counts, ✗ Cancel / ✓ OK), live preview and the orange distance arrow.                                                        |
+| `mesh-mode-07-inner-screen`             | Inner screen (`752 × 835` at `3x`): crease-safe (`x = 376`) right-pane `Select` bar + `MeshExtrudePanel` with `>= 44 px` touch targets and `44 px` touch pick radius.                                       |
+| `mesh-mode-08-boolean-panel`            | Mesh Boolean slide-out panel (`Union \| Subtract \| Intersect`, Target, Tool, Keep tool, manifold check, `@3da/compute` worker progress).                                                                   |
+| `mesh-relief-01-import-desktop`         | Desktop (`1280 × 720`): Mesh LeftRail with `Relief` active; Tab `1. Depth Map` import (`PNG / JPG / WebP`), natural pixel readout, and aspect ratio lock (`built`).                                       |
+| `mesh-relief-02-depth-map-desktop`      | Desktop (`1280 × 720`): Tab `1. Depth Map` filters (`Luma`/`Red`/`Green`/`Blue`/`Custom` weights, Brightness, Contrast, Gamma, Invert, Blur, Edge/detail, live grayscale preview, Export PNG).              |
+| `mesh-relief-03-builder-desktop`        | Desktop (`1280 × 720`): Tab `2. 3D Mesh & CAM` watertight builder (`Size X`/`Y` mm, `Relief Depth Z`, `Base Thickness`, `Low`/`Med`/`High` grid, smoothing, border/frame, `Generate Mesh` + `Send to CAM Mode`). |
+| `mesh-relief-04-send-cam-desktop`       | Desktop (`1280 × 720`): `Send to CAM Mode` result routing the relief mesh to CAM Mode fixed wood stock (`150 × 100 × 16 mm` default, hardwood/pine/plywood) for `3.175 mm` roughing + finishing.          |
+| `mesh-relief-05-inner-depth`            | Inner screen (`752 × 835`): crease-safe (`<= 364 px`, `>= 44 px` targets) Image to Depth Map controls left of `x = 376` fold and live grayscale preview note right.                                         |
+| `mesh-relief-06-inner-builder`          | Inner screen (`752 × 835`): crease-safe (`<= 364 px`, `>= 44 px` targets) 3D Relief Builder + `Send to CAM Mode` left of `x = 376` fold and plaque summary right.                                           |
 
 The frames keep today's look: opaque menus and the current view cube.
 
@@ -78,12 +78,12 @@ The frames keep today's look: opaque menus and the current view cube.
   4. Official `manifold-3d@4.0.0` WASM measures `227,011 B` gz (`601,953 B` raw), well inside budget without custom C++ trimming.
   5. `mesh-mode-07-inner-screen` (`752 × 835`, crease-safe `>= 44 px`) and `mesh-mode-08-boolean-panel` (`1280 × 720`) match built layouts.
 
-## Mesh 3D Relief from Depth Maps (Designed B&W Sketches, guesses)
+## Mesh 3D Relief from Depth Maps (Built — `Relief` tool in Mesh Mode)
 
 - **Frames:** `mockups/mesh-relief-spec.json` (`mesh-relief-01..06`, B&W sketches; 4 desktop `1280 × 720`, 2 inner screen `752 × 835`).
-- **Stated design guesses (`MESH-RELIEF-G1..G5`):**
-  - `MESH-RELIEF-G1` (Rail & packaging): Add `Relief` tool on Mesh Mode LeftRail (`tool.meshRelief`, default-ON like Mesh Mode, extracted into its own lazy chunk if needed for budget caps).
-  - `MESH-RELIEF-G2` (Color-to-depth processing): Decode local PNG/JPG/WebP to `RGBA`, map to normalized depth `[0..1]` via `Luma` (BT.709), `Red`, `Green`, `Blue`, or custom RGB weights, followed by Brightness, Contrast, Gamma, Invert, separable Gaussian blur (`0..8 px`), Edge/detail boost, live grayscale canvas preview, and Export Depth PNG.
-  - `MESH-RELIEF-G3` (Watertight 3D solid builder): Build a single closed `PolygonMesh` (`Z_top(u,v) = baseMm + reliefZ * depth(u,v)`, optional flat or raised outer frame border, vertical perimeter walls down to flat `Z = 0.00 mm` baseplate), default `200 × 134` grid capped at `512 × 512` to stay under the `500k` tri warn threshold, stored in `MeshBinaryStore` through the normal mesh store.
-  - `MESH-RELIEF-G4` (`Send to CAM Mode`): Dispatches wood stock setup (`mode: 'fixed'`, matching plaque X/Y and `base + reliefZ + 1 mm` stock height, `G54` top-center, `Softwood / Pine` / `Hardwood / Walnut` material preset) and switches to CAM Mode (`Alt+6`) with the generated relief `BodyNode` (`geometry: 'mesh'`) active in CAM `meshes`.
-  - `MESH-RELIEF-G5` (Inner screen): Dock strictly left of `x = 376` crease (`<= 364 px`) with `>= 44 px` touch targets across all step pills, toggles, and action buttons.
+- **Resolved design decisions (`MESH-RELIEF-G1..G5`):**
+  - `MESH-RELIEF-G1` (Rail & lazy chunk, RESOLVED): Added `Relief` (`tool.meshRelief`) on the Mesh Mode LeftRail and `MeshEmptyCard`; default-ON like Mesh Mode, hosted inside the lazy `features/mesh-mode` chunk (`meshReliefHandlers.ts`, `useMeshReliefState.ts`, `MeshReliefPanel.tsx`) so eager startup JS stays flat.
+  - `MESH-RELIEF-G2` (Color-to-depth processing, RESOLVED): `decodeImageFileToRgba` (`PNG`/`JPG`/`WebP`) composites transparent alpha onto white; `computeDepthMapFromRgba` (`@3da/mesh`) maps RGB to `[0..1]` via `Luma` (BT.709), `Red`, `Green`, `Blue`, or `Custom` RGB weights, followed by Brightness (`-1..1`), Contrast (`-1..1`), Gamma (`0.2..3`), Invert, separable Gaussian blur (`0..8 px`), and unsharp edge/detail boost (`0..2`), rendering a live grayscale canvas preview with `Export PNG`.
+  - `MESH-RELIEF-G3` (Watertight 3D solid builder, RESOLVED): `buildReliefPolygonMesh` (`@3da/mesh`) generates a closed manifold `PolygonMesh` (`Z = baseThicknessMm + reliefDepthMm * depth` top quad grid + stitched vertical walls + bottom triangle fan to `(0, 0, 0)`), Laplacian smoothing (`0..5` passes), `None`/`Flat`/`Raised` border, default `150 × 100 mm`, `6 mm` relief / `10 mm` base, `160 × 108` grid capped `<= 480k` tris, committed via `MeshBinaryStore`.
+  - `MESH-RELIEF-G4` (`Send to CAM Mode`, RESOLVED): Commits the relief `BodyNode` (`geometry: 'mesh'` automatically fed into CAM `meshes`), dispatches fixed wood `CamStockSetup` (`widthX × heightY × (base + reliefZ) mm`, `G54` top-center, `carvera-air`), pre-populates wood `3.175 mm` roughing defaults, and enters CAM Mode (`Alt+6`).
+  - `MESH-RELIEF-G5` (Inner screen, RESOLVED): `.mesh-panel--relief` docks at `left: 70px; width: 294px` (`right = 364px < 376px` crease) on `< 1000 px` with `>= 44 px` touch targets.

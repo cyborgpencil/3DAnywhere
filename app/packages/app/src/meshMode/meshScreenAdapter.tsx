@@ -26,6 +26,7 @@ const MESH_TOOL_LABELS: Readonly<Record<MeshToolId, string>> = {
   merge: 'Merge',
   delete: 'Delete',
   boolean: 'Boolean',
+  relief: '3D Relief',
 };
 
 export type MeshScreenDeps = {

@@ -9,6 +9,7 @@ export type MeshConvertCandidate = {
 export type MeshEmptyCardProps = {
   readonly convertCandidate: MeshConvertCandidate | null;
   readonly onAddPrimitive: () => void;
+  readonly onOpenRelief?: () => void;
   readonly onConvertCandidate: () => void;
 };
 
@@ -25,8 +26,8 @@ export function MeshEmptyCard(props: MeshEmptyCardProps): ReactElement {
         <span className="mesh-panel__badge">Mesh</span>
       </div>
       <p className="mesh-panel__desc">
-        Solid bodies are dimmed and locked in Mesh Mode. Add a mesh primitive or convert a solid
-        into an editable copy.
+        Solid bodies are dimmed and locked in Mesh Mode. Add a primitive, create a 3D relief from an
+        image depth map, or convert a solid.
       </p>
       <div className="mesh-panel__actions">
         <button
@@ -37,6 +38,16 @@ export function MeshEmptyCard(props: MeshEmptyCardProps): ReactElement {
         >
           + Add primitive
         </button>
+        {props.onOpenRelief ? (
+          <button
+            type="button"
+            className="mesh-panel__btn"
+            data-testid="mesh-empty-relief"
+            onClick={props.onOpenRelief}
+          >
+            3D Relief
+          </button>
+        ) : null}
         {props.convertCandidate ? (
           <button
             type="button"

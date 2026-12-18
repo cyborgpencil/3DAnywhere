@@ -1,6 +1,7 @@
 import type { LeftRailPartAction } from '@3da/ui';
 
-export type MeshToolId = 'add' | 'extrude' | 'subdivide' | 'merge' | 'delete' | 'boolean';
+export type MeshToolId =
+  'add' | 'extrude' | 'subdivide' | 'merge' | 'delete' | 'boolean' | 'relief';
 
 export type MeshModeRailState = {
   readonly activeTool: MeshToolId | null;
@@ -18,6 +19,7 @@ export type MeshModeRailHandlers = MeshModeRailState & {
   readonly onOpenMerge: () => void;
   readonly onDeleteSelected: () => void;
   readonly onOpenBoolean: () => void;
+  readonly onOpenRelief?: () => void;
 };
 
 function meshAction(
@@ -44,6 +46,50 @@ function meshAction(
     disabledReason,
     onTap,
   };
+}
+
+function buildSecondaryMeshRailActions(
+  h: MeshModeRailHandlers,
+  hasAnySub: boolean,
+): readonly LeftRailPartAction[] {
+  return [
+    meshAction(
+      'mesh.delete',
+      'rail-mesh-delete',
+      'Delete',
+      'Delete selected mesh elements',
+      'trash',
+      'X',
+      h.hasActiveMesh && (hasAnySub || h.meshCount > 0),
+      false,
+      'Select vertices, edges, faces, or a mesh body first',
+      h.onDeleteSelected,
+    ),
+    meshAction(
+      'mesh.boolean',
+      'rail-mesh-boolean',
+      'Bool',
+      'Mesh Boolean (Union, Subtract, Intersect)',
+      'boolean',
+      undefined,
+      h.meshCount >= 2,
+      h.activeTool === 'boolean',
+      'Add at least 2 mesh bodies for Boolean',
+      h.onOpenBoolean,
+    ),
+    meshAction(
+      'mesh.relief',
+      'rail-mesh-relief',
+      'Relief',
+      'Create 3D relief mesh from color image depth map',
+      'shell',
+      undefined,
+      true,
+      h.activeTool === 'relief',
+      '',
+      h.onOpenRelief ?? h.onOpenAdd,
+    ),
+  ];
 }
 
 /** Builds the Mesh Mode (Alt+3) left-rail actions in Blender order. */
@@ -98,29 +144,6 @@ export function buildMeshModeRailActions(h: MeshModeRailHandlers): readonly Left
       'Add or convert a mesh first',
       h.onOpenMerge,
     ),
-    meshAction(
-      'mesh.delete',
-      'rail-mesh-delete',
-      'Delete',
-      'Delete selected mesh elements',
-      'trash',
-      'X',
-      h.hasActiveMesh && (hasAnySub || h.meshCount > 0),
-      false,
-      'Select vertices, edges, faces, or a mesh body first',
-      h.onDeleteSelected,
-    ),
-    meshAction(
-      'mesh.boolean',
-      'rail-mesh-boolean',
-      'Bool',
-      'Mesh Boolean (Union, Subtract, Intersect)',
-      'boolean',
-      undefined,
-      h.meshCount >= 2,
-      h.activeTool === 'boolean',
-      'Add at least 2 mesh bodies for Boolean',
-      h.onOpenBoolean,
-    ),
+    ...buildSecondaryMeshRailActions(h, hasAnySub),
   ];
 }

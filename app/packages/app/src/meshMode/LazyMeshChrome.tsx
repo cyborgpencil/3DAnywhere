@@ -1,6 +1,7 @@
-import { Suspense, lazy, type ReactElement } from 'react';
+import { Suspense, lazy, type ComponentProps, type ReactElement } from 'react';
 import type { CameraState, DisplayUnit } from '@3da/core';
 import type { PolygonMesh } from '@3da/mesh';
+import type { MeshReliefPanel } from '../../../features/mesh-mode/src/ui/MeshReliefPanel';
 import type {
   MeshAddParams,
   MeshBooleanBodyOption,
@@ -30,6 +31,9 @@ const LazyMergePanel = lazy(() =>
 );
 const LazyBooleanPanel = lazy(() =>
   loadMeshModeFeature().then((mod) => ({ default: mod.MeshBooleanPanel })),
+);
+const LazyReliefPanel = lazy(() =>
+  loadMeshModeFeature().then((mod) => ({ default: mod.MeshReliefPanel })),
 );
 
 export type LazyMeshChromeProps = {
@@ -65,10 +69,12 @@ export type LazyMeshChromeProps = {
   readonly booleanBusy: boolean;
   readonly booleanProgressPct: number;
   readonly booleanError: string | null;
+  readonly relief: Omit<ComponentProps<typeof MeshReliefPanel>, 'onClose'>;
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly displayUnit: DisplayUnit;
   readonly onOpenAdd: () => void;
+  readonly onOpenRelief: () => void;
   readonly onConvertCandidate: () => void;
   readonly onChangeAddParams: (next: MeshAddParams) => void;
   readonly onApplyAdd: () => void;
@@ -144,11 +150,15 @@ function renderMeshSecondaryTool(props: LazyMeshChromeProps): ReactElement | nul
       />
     );
   }
+  if (props.activeTool === 'relief') {
+    return <LazyReliefPanel {...props.relief} onClose={props.onCloseTool} />;
+  }
   if (props.meshCount === 0) {
     return (
       <LazyEmptyCard
         convertCandidate={props.convertCandidate}
         onAddPrimitive={props.onOpenAdd}
+        onOpenRelief={props.onOpenRelief}
         onConvertCandidate={props.onConvertCandidate}
       />
     );

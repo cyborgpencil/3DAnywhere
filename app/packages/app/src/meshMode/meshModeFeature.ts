@@ -1,4 +1,10 @@
-export { meshDiagnostics, mergeVerticesByDistance } from '@3da/mesh';
+export {
+  buildReliefPolygonMesh,
+  computeDepthMapFromRgba,
+  mergeVerticesByDistance,
+  meshDiagnostics,
+  triangleCountOf,
+} from '@3da/mesh';
 export { MeshExtrudeHandleOverlay } from './MeshExtrudeHandleOverlay';
 export { extractSelectedMeshIds, selectAllMeshElements } from './meshSelectionHelpers';
 export {
@@ -29,9 +35,12 @@ export {
   MeshEmptyCard,
   MeshExtrudePanel,
   MeshMergePanel,
+  MeshReliefPanel,
   MeshSubdividePanel,
   buildMeshModeRailActions,
   createMeshBooleanRunner,
+  decodeImageFileToRgba,
+  type LoadedReliefImage,
   type MeshAddParams,
   type MeshBooleanBodyOption,
   type MeshBooleanJobInput,
@@ -42,4 +51,5 @@ export {
   type MeshModeRailHandlers,
   type MeshPrimitiveKind,
   type MeshToolId,
+  type ReliefWoodMaterialId,
 } from '../../../features/mesh-mode/src/index';
