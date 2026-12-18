@@ -1,11 +1,12 @@
-import { useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
-import { CarveraJogSpindleTab, CarveraProbeSettingsTab } from './CamCarveraControlTabs';
 import {
   DEFAULT_CONNECT_FORM,
   LiveConnectTab,
   type CarveraConnectForm,
 } from './CamCarveraLiveConnect';
+import { CamCarveraLiveHwTab } from './CamCarveraLiveHwTab';
+import { CamCarveraLiveJogTab } from './CamCarveraLiveJogTab';
 import {
   LiveDiagnoseTab,
   LiveDro,
@@ -15,6 +16,7 @@ import {
   type CarveraLiveTab,
 } from './CamCarveraLiveParts';
 import type { CarveraLink, CarveraLinkSnapshot } from './carveraLink';
+import type { CarveraAxis } from './carveraMotion';
 import { canExecuteMachineMotion } from './carveraProtocol';
 import { isCarveraControlAllowed } from './carveraTransport';
 import { useCarveraLink } from './useCarveraLink';
@@ -24,9 +26,10 @@ function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : 'The command failed.';
 }
 
-function LiveTabContent(props: {
+type LiveTabProps = {
   readonly tab: CarveraLiveTab;
   readonly motionOk: boolean;
+  readonly canSafeStop: boolean;
   readonly hasNc: boolean;
   readonly live: ReturnType<typeof useCarveraLink>;
   readonly form: CarveraConnectForm;
@@ -34,7 +37,9 @@ function LiveTabContent(props: {
   readonly onFeedback: (msg: string) => void;
   readonly onDownloadNc: () => void;
   readonly run: (label: string, fn: (l: CarveraLink) => Promise<unknown>) => void;
-}): ReactElement {
+};
+
+function LiveConnectOrDiagnoseTab(props: LiveTabProps): ReactElement {
   const { live, tab } = props;
   const snap = live.snapshot;
   if (tab === 'connect') {
@@ -60,35 +65,65 @@ function LiveTabContent(props: {
       />
     );
   }
-  if (tab === 'diagnose') {
+  return (
+    <LiveDiagnoseTab
+      snap={snap}
+      connected={snap.state === 'connected'}
+      onRunDiagnose={() => {
+        props.run('Diagnose finished.', (l) => l.runDiagnose());
+      }}
+      onRunM119={() => {
+        props.run('M119 finished.', (l) => l.runM119());
+      }}
+      onCopy={() => {
+        const text = (snap.diagnose?.raw ?? []).join('\n');
+        navigator.clipboard.writeText(text).then(
+          () => {
+            props.onFeedback('Report copied.');
+          },
+          () => {
+            props.onFeedback('Could not copy the report.');
+          },
+        );
+      }}
+    />
+  );
+}
+
+function LiveTabContent(props: LiveTabProps): ReactElement {
+  if (props.tab === 'connect' || props.tab === 'diagnose') {
+    return <LiveConnectOrDiagnoseTab {...props} />;
+  }
+  const sendDirect = (label: string, cmd: string, allowWhileHold = false): void => {
+    props.run(label, (l) => l.sendDirectCommand(cmd, { allowWhileHold }));
+  };
+  const startCont = (axis: CarveraAxis, dir: 1 | -1, feed: number): void => {
+    props.run(`Jogging ${axis}${dir > 0 ? '+' : '-'}...`, (l) =>
+      l.startContinuousJog(axis, dir, feed),
+    );
+  };
+  const stopCont = (): void => {
+    const link = props.live.link();
+    if (link) void link.stopContinuousJog();
+  };
+  if (props.tab === 'jog') {
     return (
-      <LiveDiagnoseTab
-        snap={snap}
-        connected={snap.state === 'connected'}
-        onRunDiagnose={() => {
-          props.run('Diagnose finished.', (l) => l.runDiagnose());
-        }}
-        onRunM119={() => {
-          props.run('M119 finished.', (l) => l.runM119());
-        }}
-        onCopy={() => {
-          const text = (snap.diagnose?.raw ?? []).join('\n');
-          navigator.clipboard.writeText(text).then(
-            () => {
-              props.onFeedback('Report copied.');
-            },
-            () => {
-              props.onFeedback('Could not copy the report.');
-            },
-          );
-        }}
+      <CamCarveraLiveJogTab
+        motionOk={props.motionOk}
+        canSafeStop={props.canSafeStop}
+        onDirect={sendDirect}
+        onStartCont={startCont}
+        onStopCont={stopCont}
       />
     );
   }
-  if (tab === 'jog') {
-    return <CarveraJogSpindleTab controlsEnabled={props.motionOk} onSend={props.onFeedback} />;
-  }
-  return <CarveraProbeSettingsTab controlsEnabled={props.motionOk} onSend={props.onFeedback} />;
+  return (
+    <CamCarveraLiveHwTab
+      motionOk={props.motionOk}
+      canSafeStop={props.canSafeStop}
+      onDirect={sendDirect}
+    />
+  );
 }
 
 function LiveHeader(props: { readonly snap: CarveraLinkSnapshot }): ReactElement {
@@ -145,7 +180,51 @@ function LiveFooter(props: {
   );
 }
 
-/** CAM v4 Carvera Air controller with a real or mock link (`carveraLink`); read-only until `camDirectSend`. */
+function useStopJogOnBlurOrEscape(getLink: () => CarveraLink | null, active: boolean): void {
+  const getLinkRef = useRef(getLink);
+  getLinkRef.current = getLink;
+
+  useEffect(() => {
+    if (!active) return;
+    const stop = (): void => {
+      void getLinkRef.current()?.stopContinuousJog();
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') stop();
+    };
+    window.addEventListener('blur', stop);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('blur', stop);
+      window.removeEventListener('keydown', onKey);
+      stop();
+    };
+  }, [active]);
+}
+
+function buildEmergencyCallbacks(
+  run: (label: string, fn: (l: CarveraLink) => Promise<unknown>) => void,
+) {
+  return {
+    onHold: (): void => {
+      run('Feed Hold (!) sent.', (l) => l.holdFeed());
+    },
+    onResume: (): void => {
+      run('Cycle Resume (~) sent.', (l) => l.resumeCycle());
+    },
+    onCancel: (): void => {
+      run('Action Cancelled (Ctrl-Y).', (l) => l.cancelAction());
+    },
+    onStop: (): void => {
+      run('Reset / STOP (Ctrl-X) sent.', (l) => l.emergencyStop());
+    },
+    onUnlock: (): void => {
+      run('Unlock ($X) sent.', (l) => l.unlock());
+    },
+  };
+}
+
+/** CAM v4 Carvera Air controller with a real or mock link (`carveraLink`); motion gated behind `camDirectSend`. */
 export function CamCarveraLivePanel(props: {
   readonly hasNc: boolean;
   readonly onDownloadNc: () => void;
@@ -161,6 +240,7 @@ export function CamCarveraLivePanel(props: {
   const snap = live.snapshot;
   const connected = snap.state === 'connected';
   const directAllowed = isCarveraControlAllowed();
+  const canSafeStop = connected && directAllowed && snap.status !== null && !snap.status.halted;
   const motionOk =
     connected &&
     snap.status !== null &&
@@ -169,6 +249,7 @@ export function CamCarveraLivePanel(props: {
       presenceConfirmed: false,
       status: snap.status,
     }).ok;
+  useStopJogOnBlurOrEscape(live.link, snap.continuousJogActive);
 
   const run = (label: string, fn: (l: CarveraLink) => Promise<unknown>): void => {
     const link = live.link();
@@ -182,6 +263,7 @@ export function CamCarveraLivePanel(props: {
       },
     );
   };
+  const emergency = buildEmergencyCallbacks(run);
 
   return (
     <div
@@ -197,23 +279,12 @@ export function CamCarveraLivePanel(props: {
       }}
     >
       <LiveHeader snap={snap} />
-      <LiveEmergencyRow
-        enabled={connected}
-        alarm={snap.status?.halted === true}
-        onHold={() => {
-          run('Feed Hold (!) sent.', (l) => l.holdFeed());
-        }}
-        onStop={() => {
-          run('Reset / STOP (Ctrl-X) sent.', (l) => l.emergencyStop());
-        }}
-        onUnlock={() => {
-          run('Unlock ($X) sent.', (l) => l.unlock());
-        }}
-      />
+      <LiveEmergencyRow enabled={connected} alarm={snap.status?.halted === true} {...emergency} />
       <LiveTabBar tab={tab} onChange={setTab} />
       <LiveTabContent
         tab={tab}
         motionOk={motionOk}
+        canSafeStop={canSafeStop}
         hasNc={props.hasNc}
         live={live}
         form={form}

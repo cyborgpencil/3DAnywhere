@@ -36,6 +36,7 @@ const DISCONNECTED: CarveraLinkSnapshot = {
   version: null,
   diagnose: null,
   consoleLines: [],
+  continuousJogActive: false,
   error: null,
 };
 

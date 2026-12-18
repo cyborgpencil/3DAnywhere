@@ -11,17 +11,18 @@ async function saveShot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(SHOT_DIR, `${name}.png`) });
 }
 
-function linkEntryPath(): string {
+function linkEntryPath(extraFlags: Record<string, string> = {}): string {
   const base = resolveAppEntryPath();
   const [pathname, rawSearch = ''] = base.split('?');
   const params = new URLSearchParams(rawSearch);
   if (!params.has('3da-test')) params.set('3da-test', '1');
   params.set('flag-carveraLink', '1');
+  for (const [k, v] of Object.entries(extraFlags)) params.set(k, v);
   return `${pathname || '/'}?${params.toString()}`;
 }
 
-async function openLinkPanel(page: Page): Promise<void> {
-  await gotoApp(page, linkEntryPath());
+async function openLinkPanel(page: Page, extraFlags: Record<string, string> = {}): Promise<void> {
+  await gotoApp(page, linkEntryPath(extraFlags));
   await page.keyboard.press('Alt+6');
   await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'cam');
   await page.getByTestId('rail-cam-controller').click();
@@ -76,11 +77,84 @@ test.describe('Carvera Air live link (carveraLink)', () => {
     await expect(page.getByTestId('cam-v4-hold-btn')).toBeDisabled();
   });
 
-  test('keeps the live panel clear of the inner-screen crease with >=44px Hold/STOP', async ({
+  test('supports Phase 2 motion, spindle, probing, switches, power and laser behind camDirectSend', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop Phase 2 flow');
+    await openLinkPanel(page, { 'flag-camDirectSend': '1' });
+
+    await page.getByTestId('cam-v4-mock-chk').check();
+    await page.getByTestId('cam-v4-connect-btn').click();
+    await expect(page.getByTestId('cam-v4-link-pill')).toContainText('Connected | makera | CA1', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('cam-v4-dro-x')).toContainText('12.50');
+
+    // Real-time Hold / Resume / Cancel / STOP visible across tabs
+    await expect(page.getByTestId('cam-v4-hold-btn')).toBeVisible();
+    await expect(page.getByTestId('cam-v4-resume-btn')).toBeVisible();
+    await expect(page.getByTestId('cam-v4-cancel-btn')).toBeVisible();
+    await expect(page.getByTestId('cam-v4-stop-btn')).toBeVisible();
+
+    await page.getByTestId('cam-v4-tab-jog').click();
+    await page.getByTestId('cam-v4-jog-x-plus').click();
+    await expect(page.getByTestId('cam-v4-dro-x')).toContainText('13.50', { timeout: 5_000 });
+
+    await page.getByTestId('cam-v4-jog-mode-cont').click();
+    await page.getByTestId('cam-v4-jog-y-plus').dispatchEvent('pointerdown');
+    await expect(page.getByTestId('cam-v4-status-dro')).toContainText('Run', { timeout: 5_000 });
+    await page.getByTestId('cam-v4-jog-y-plus').dispatchEvent('pointerup');
+    await expect(page.getByTestId('cam-v4-status-dro')).toContainText('Idle', { timeout: 5_000 });
+
+    await page.getByTestId('cam-v4-g53-go-btn').click();
+    await page.getByTestId('cam-v4-m17-btn').click();
+    await expect(page.getByTestId('cam-v4-feedback')).toContainText('M17');
+
+    await page.getByTestId('cam-v4-spindle-start-btn').click();
+    await expect(page.getByTestId('cam-v4-spindle-confirm-dialog')).toBeVisible();
+    await page.getByTestId('cam-v4-spindle-confirm-btn').click();
+    await expect(page.getByTestId('cam-v4-dro-info')).toContainText('S 12000 RPM', {
+      timeout: 5_000,
+    });
+    await page.getByTestId('cam-v4-spindle-stop-btn').click();
+    await expect(page.getByTestId('cam-v4-dro-info')).toContainText('S 0 RPM', { timeout: 5_000 });
+
+    await page.getByTestId('cam-v4-tool-num').fill('2');
+    await page.getByTestId('cam-v4-m490-btn').click();
+    await expect(page.getByTestId('cam-v4-m490-checklist')).toBeVisible();
+    await page.getByTestId('cam-v4-m490-send-btn').click();
+    await expect(page.getByTestId('cam-v4-dro-info')).toContainText('T2', { timeout: 5_000 });
+    await saveShot(page, 'cam-carvera-p2-live-jog-desktop');
+
+    await page.getByTestId('cam-v4-tab-probe').click();
+    await expect(page.getByTestId('cam-v4-stop-btn')).toBeVisible();
+    await page.getByTestId('cam-v4-run-probe-btn').click();
+    await expect(page.getByTestId('cam-v4-feedback')).toContainText('M460');
+    await page.getByTestId('cam-v4-sw-powerfan').click();
+    await expect(page.getByTestId('cam-v4-feedback')).toContainText('M801');
+
+    await page.getByTestId('cam-v4-pwr-24-btn').click();
+    await expect(page.getByTestId('cam-v4-pwr-24-confirm')).toBeVisible();
+    await page.getByTestId('cam-v4-pwr-24-confirm-btn').click();
+    await expect(page.getByTestId('cam-v4-feedback')).toContainText('24V off');
+
+    await expect(page.getByTestId('cam-v4-laser-m321-btn')).toBeDisabled();
+    await page.getByTestId('cam-v4-laser-chk-goggles').check();
+    await page.getByTestId('cam-v4-laser-chk-cover').check();
+    await page.getByTestId('cam-v4-laser-chk-stop').check();
+    await expect(page.getByTestId('cam-v4-laser-m321-btn')).toBeEnabled();
+    await page.getByTestId('cam-v4-laser-m321-btn').click();
+    await expect(page.getByTestId('cam-v4-feedback')).toContainText('M321');
+    await page.getByTestId('cam-v4-laser-m322-btn').click();
+    await expect(page.getByTestId('cam-v4-feedback')).toContainText('M322');
+    await saveShot(page, 'cam-carvera-p2-live-hw-desktop');
+  });
+
+  test('keeps the live panel clear of the inner-screen crease with >=44px Phase 2 controls', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen check');
-    await openLinkPanel(page);
+    await openLinkPanel(page, { 'flag-camDirectSend': '1' });
     const box = await page.getByTestId('cam-v4-controller-panel').boundingBox();
     expect(box).not.toBeNull();
     expect((box?.x ?? 999) + (box?.width ?? 999)).toBeLessThanOrEqual(376);
@@ -88,6 +162,21 @@ test.describe('Carvera Air live link (carveraLink)', () => {
     expect(hold?.height ?? 0).toBeGreaterThanOrEqual(44);
     const connect = await page.getByTestId('cam-v4-connect-btn').boundingBox();
     expect(connect?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await saveShot(page, 'cam-carvera-p1-live-connect-inner');
+
+    await page.getByTestId('cam-v4-mock-chk').check();
+    await page.getByTestId('cam-v4-connect-btn').click();
+    await expect(page.getByTestId('cam-v4-link-pill')).toContainText('Connected', {
+      timeout: 15_000,
+    });
+    await page.getByTestId('cam-v4-tab-jog').click();
+    const jogBtn = await page.getByTestId('cam-v4-jog-y-plus').boundingBox();
+    expect(jogBtn?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const jogBox = await page.getByTestId('cam-v4-controller-panel').boundingBox();
+    expect((jogBox?.x ?? 999) + (jogBox?.width ?? 999)).toBeLessThanOrEqual(376);
+
+    await page.getByTestId('cam-v4-tab-probe').click();
+    const probeBtn = await page.getByTestId('cam-v4-run-probe-btn').boundingBox();
+    expect(probeBtn?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await saveShot(page, 'cam-carvera-p2-live-inner');
   });
 });

@@ -82,11 +82,13 @@ export function LiveEmergencyRow(props: {
   readonly enabled: boolean;
   readonly alarm: boolean;
   readonly onHold: () => void;
+  readonly onResume: () => void;
+  readonly onCancel: () => void;
   readonly onStop: () => void;
   readonly onUnlock: () => void;
 }): ReactElement {
   return (
-    <div className="cam-estop-row">
+    <div className="cam-rt-row" data-testid="cam-v4-rt-row">
       <button
         type="button"
         className="dlg-btn cam-laser-hold-btn"
@@ -94,7 +96,25 @@ export function LiveEmergencyRow(props: {
         disabled={!props.enabled}
         onClick={props.onHold}
       >
-        Hold (!)
+        Hold !
+      </button>
+      <button
+        type="button"
+        className="dlg-btn cam-btn--sec"
+        data-testid="cam-v4-resume-btn"
+        disabled={!props.enabled}
+        onClick={props.onResume}
+      >
+        Resume ~
+      </button>
+      <button
+        type="button"
+        className="dlg-btn cam-btn--sec"
+        data-testid="cam-v4-cancel-btn"
+        disabled={!props.enabled}
+        onClick={props.onCancel}
+      >
+        Cancel ^Y
       </button>
       <button
         type="button"
@@ -103,7 +123,7 @@ export function LiveEmergencyRow(props: {
         disabled={!props.enabled}
         onClick={props.onStop}
       >
-        STOP (Ctrl-X)
+        STOP ^X
       </button>
       <button
         type="button"
@@ -112,7 +132,7 @@ export function LiveEmergencyRow(props: {
         disabled={!props.enabled}
         onClick={props.onUnlock}
       >
-        Unlock ($X)
+        Unlock $X
       </button>
     </div>
   );
@@ -122,7 +142,7 @@ const TABS: ReadonlyArray<{ readonly id: CarveraLiveTab; readonly label: string 
   { id: 'connect', label: 'Connect & Files' },
   { id: 'diagnose', label: 'Diagnose' },
   { id: 'jog', label: 'Jog & Spindle' },
-  { id: 'probe', label: 'Probe & Config' },
+  { id: 'probe', label: 'Probe & HW' },
 ];
 
 export function LiveTabBar(props: {

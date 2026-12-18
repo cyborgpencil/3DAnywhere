@@ -4,13 +4,25 @@ import {
   type CarveraDiagnoseReport,
 } from './carveraDiagnose';
 import {
+  CARVERA_CONTINUOUS_JOG_KEEPALIVE_MS,
+  CARVERA_RT,
+  buildContinuousJogCommand,
+  buildJogKeepaliveBytes,
+  type CarveraAxis,
+} from './carveraMotion';
+import {
   MAKERA_FRAME_TYPE,
+  canExecuteMachineMotion,
   decodeMakeraFrames,
   encodeMakeraFrame,
   parseCarveraStatusReport,
   type CarveraStatusReport,
 } from './carveraProtocol';
-import type { CarveraWireMode, MachineTransport } from './carveraTransport';
+import {
+  isCarveraControlAllowed,
+  type CarveraWireMode,
+  type MachineTransport,
+} from './carveraTransport';
 
 export type CarveraLinkTransport = MachineTransport & {
   readonly reopenAtBaud?: ((baud: number) => Promise<void>) | undefined;
@@ -31,6 +43,7 @@ export type CarveraLinkSnapshot = {
   readonly version: string | null;
   readonly diagnose: CarveraDiagnoseReport | null;
   readonly consoleLines: readonly string[];
+  readonly continuousJogActive: boolean;
   readonly error: string | null;
 };
 
@@ -90,6 +103,7 @@ export class CarveraLink {
     version: null,
     diagnose: null,
     consoleLines: [],
+    continuousJogActive: false,
     error: null,
   };
   private readonly listeners = new Set<() => void>();
@@ -98,6 +112,7 @@ export class CarveraLink {
   private probeText = '';
   private collector: string[] | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private jogTimer: ReturnType<typeof setInterval> | null = null;
   private offBytes: (() => void) | null = null;
   private offClosed: (() => void) | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -170,6 +185,7 @@ export class CarveraLink {
   }
 
   async disconnect(): Promise<void> {
+    this.clearJogTimer();
     this.stopPolling();
     this.offBytes?.();
     this.offBytes = null;
@@ -183,14 +199,16 @@ export class CarveraLink {
       steps: IDLE_STEPS,
       wireMode: null,
       status: null,
+      continuousJogActive: false,
       error: null,
     });
   }
 
   private markLost(message: string): void {
     if (this.snap.state !== 'connected') return;
+    this.clearJogTimer();
     this.stopPolling();
-    this.set({ state: 'lost', error: message });
+    this.set({ state: 'lost', continuousJogActive: false, error: message });
   }
 
   private async detectWireMode(): Promise<CarveraWireMode> {
@@ -268,19 +286,126 @@ export class CarveraLink {
     await this.opts.transport.write(this.frame(MAKERA_FRAME_TYPE.COMMAND, bytes));
   }
 
+  private clearJogTimer(): void {
+    if (this.jogTimer !== null) clearInterval(this.jogTimer);
+    this.jogTimer = null;
+  }
+
   /** Feed Hold `!`; always allowed while a port is open. */
   holdFeed(): Promise<void> {
-    return this.sendRealtime(0x21);
+    this.clearJogTimer();
+    if (this.snap.continuousJogActive) this.set({ continuousJogActive: false });
+    return this.sendRealtime(CARVERA_RT.HOLD);
+  }
+
+  /** Cycle Start / Resume `~`; always allowed while a port is open. */
+  resumeCycle(): Promise<void> {
+    return this.sendRealtime(CARVERA_RT.RESUME);
+  }
+
+  /** Cancel current action / stop continuous jog (`Ctrl-Y`); always allowed while connected. */
+  cancelAction(): Promise<void> {
+    this.clearJogTimer();
+    if (this.snap.continuousJogActive) this.set({ continuousJogActive: false });
+    return this.sendRealtime(CARVERA_RT.CANCEL);
   }
 
   /** Reset / STOP (Ctrl-X); always allowed while a port is open. */
   emergencyStop(): Promise<void> {
-    return this.sendRealtime(0x18);
+    this.clearJogTimer();
+    if (this.snap.continuousJogActive) this.set({ continuousJogActive: false });
+    return this.sendRealtime(CARVERA_RT.ESTOP);
   }
 
   /** Unlock `$X` after an alarm; always allowed while a port is open. */
   unlock(): Promise<void> {
     return this.writeLine('$X');
+  }
+
+  private assertDirectMotionAllowed(opts?: {
+    readonly directSendAllowed?: boolean | undefined;
+    readonly allowWhileHold?: boolean | undefined;
+  }): void {
+    if (this.snap.state !== 'connected') {
+      throw new Error('Connect to the Carvera Air first.');
+    }
+    const allowed = opts?.directSendAllowed ?? isCarveraControlAllowed();
+    if (!allowed) {
+      throw new Error('Machine control & direct send gated OFF (camDirectSend=false).');
+    }
+    const status = this.snap.status;
+    if (!status) {
+      throw new Error('Waiting for machine status before sending motion commands.');
+    }
+    const isSafeHoldStop =
+      opts?.allowWhileHold === true &&
+      !status.halted &&
+      !status.state.toLowerCase().includes('alarm');
+    if (isSafeHoldStop) return;
+    const guard = canExecuteMachineMotion({
+      directSendAllowed: allowed,
+      presenceConfirmed: false,
+      status,
+    });
+    if (!guard.ok) throw new Error(guard.reason ?? 'Machine control blocked.');
+  }
+
+  /** Sends a gated hardware/motion G-code or M-code command when `camDirectSend` allows it. */
+  sendDirectCommand(
+    command: string,
+    opts?: {
+      readonly directSendAllowed?: boolean | undefined;
+      readonly allowWhileHold?: boolean | undefined;
+      readonly windowMs?: number | undefined;
+    },
+  ): Promise<string[]> {
+    try {
+      this.assertDirectMotionAllowed(opts);
+    } catch (err) {
+      return Promise.reject(err instanceof Error ? err : new Error(messageOf(err)));
+    }
+    return this.requestLines(command, opts?.windowMs);
+  }
+
+  /** Starts `$J -c` continuous jog and sends `<400 ms` keepalive frames until `stopContinuousJog`. */
+  async startContinuousJog(
+    axis: CarveraAxis,
+    direction: 1 | -1,
+    feedMmMin = 600,
+    opts?: {
+      readonly directSendAllowed?: boolean | undefined;
+      readonly keepaliveMs?: number | undefined;
+    },
+  ): Promise<void> {
+    this.assertDirectMotionAllowed(opts);
+    this.clearJogTimer();
+    const cmd = buildContinuousJogCommand(axis, direction, feedMmMin);
+    await this.writeLine(cmd);
+    this.set({ continuousJogActive: true });
+    const period = Math.min(
+      350,
+      Math.max(50, opts?.keepaliveMs ?? CARVERA_CONTINUOUS_JOG_KEEPALIVE_MS),
+    );
+    this.jogTimer = setInterval(() => {
+      if (this.snap.state !== 'connected') {
+        this.clearJogTimer();
+        return;
+      }
+      const bytes = buildJogKeepaliveBytes(this.snap.wireMode ?? 'makera');
+      this.opts.transport.write(bytes).catch((err: unknown) => {
+        this.markLost(messageOf(err));
+      });
+    }, period);
+  }
+
+  /** Stops continuous jog immediately, clearing the keepalive timer and sending `Ctrl-Y` (`0x19`). */
+  async stopContinuousJog(): Promise<void> {
+    const wasActive = this.snap.continuousJogActive || this.jogTimer !== null;
+    this.clearJogTimer();
+    if (this.snap.continuousJogActive) this.set({ continuousJogActive: false });
+    if (wasActive && this.snap.state === 'connected') {
+      await this.sendRealtime(CARVERA_RT.CANCEL);
+    }
   }
 
   private requestLines(command: string, windowMs?: number): Promise<string[]> {
