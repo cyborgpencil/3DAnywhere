@@ -181,6 +181,27 @@ export const DEFAULT_FINISHING_OP: CamOperation = {
   angleDeg: 0,
 };
 
+function mergeCamToolsWithDefaults(saved: readonly CamTool[]): readonly CamTool[] {
+  if (saved.length === 0) return DEFAULT_CAM_TOOLS;
+  const byId = new Map(saved.map((t) => [t.id, t] as const));
+  const byNum = new Map(saved.map((t) => [t.toolNumber, t] as const));
+  const usedIds = new Set<string>();
+  const merged: CamTool[] = [];
+  for (const def of DEFAULT_CAM_TOOLS) {
+    const override = byId.get(def.id) ?? byNum.get(def.toolNumber);
+    if (override) {
+      usedIds.add(override.id);
+      merged.push(override);
+    } else {
+      merged.push(def);
+    }
+  }
+  for (const extra of saved) {
+    if (!usedIds.has(extra.id)) merged.push(extra);
+  }
+  return merged;
+}
+
 /** Returns stored CAM data or initialized Carvera Air defaults. */
 export function resolveCamProject(doc: ProjectDocument): CamProjectData {
   if (!doc.cam) {
@@ -192,7 +213,7 @@ export function resolveCamProject(doc: ProjectDocument): CamProjectData {
   }
   return {
     setup: doc.cam.setup,
-    tools: doc.cam.tools.length > 0 ? doc.cam.tools : DEFAULT_CAM_TOOLS,
+    tools: mergeCamToolsWithDefaults(doc.cam.tools),
     operations: doc.cam.operations.length > 0 ? doc.cam.operations : [DEFAULT_FINISHING_OP],
   };
 }

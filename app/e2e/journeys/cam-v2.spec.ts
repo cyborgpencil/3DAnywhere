@@ -191,6 +191,13 @@ test.describe('CAM Mode v2: Heightmap Sim, BVH 3D Relief & 2.5D Adaptive/Rest/Ch
     await page.keyboard.press('Alt+6');
     await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'cam');
 
+    // Editing one cutter's material feeds must preserve all other default tools (T11..T13)
+    await page.getByTestId('rail-cam-tools').click();
+    await page.getByTestId('cam-tool-item-tool-vbit-30-02').click();
+    await page.getByTestId('cam-tool-material').selectOption('tooling-board');
+    await page.getByTestId('cam-tool-calc-feeds').click();
+    await page.getByTestId('cam-tools-apply').click();
+
     await page.getByTestId('rail-cam-roughing').click();
     await expect(page.getByTestId('cam-rough-mesh-intake')).toContainText('12 tris (OK)');
     await page.getByTestId('cam-rough-tool').selectOption('tool-flat-3175');

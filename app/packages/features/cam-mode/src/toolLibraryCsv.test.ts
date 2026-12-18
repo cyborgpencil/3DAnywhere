@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CAM_TOOLS } from './camDefaults';
+import { createDocument } from '@3da/core';
+import {
+  DEFAULT_CAM_SETUP,
+  DEFAULT_CAM_TOOLS,
+  DEFAULT_FINISHING_OP,
+  resolveCamProject,
+} from './camDefaults';
 import { exportToolsToCsv, importToolsFromCsv } from './toolLibraryCsv';
 import { calculateFeedsAndSpeeds } from './toolLibraryPresets';
 
@@ -70,5 +76,26 @@ describe('CAM tool library presets & CSV import/export', () => {
     expect(badRow.added).toBe(1);
     expect(badRow.tools.some((t) => t.toolNumber === 1)).toBe(true);
     expect(badRow.tools.some((t) => t.toolNumber === 8)).toBe(true);
+  });
+
+  it('keeps remaining default tools available when saving one edited tool into doc.cam.tools', () => {
+    const vbit = DEFAULT_CAM_TOOLS.find((t) => t.id === 'tool-vbit-30-02');
+    if (!vbit) throw new Error('Missing tool-vbit-30-02');
+    const customFeed = calculateFeedsAndSpeeds(vbit, 'tooling-board', 13_000);
+    const base = createDocument({ name: 'Tool Merge' });
+    const doc = {
+      ...base,
+      cam: {
+        setup: DEFAULT_CAM_SETUP,
+        tools: [{ ...vbit, feedMmMin: customFeed.feedXyMmMin }],
+        operations: [DEFAULT_FINISHING_OP],
+      },
+    };
+    const resolved = resolveCamProject(doc);
+    expect(resolved.tools.length).toBe(DEFAULT_CAM_TOOLS.length);
+    expect(resolved.tools.find((t) => t.id === 'tool-vbit-30-02')?.feedMmMin).toBe(
+      customFeed.feedXyMmMin,
+    );
+    expect(resolved.tools.some((t) => t.id === 'tool-flat-3175')).toBe(true);
   });
 });
