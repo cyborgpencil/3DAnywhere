@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { isFeatureEnabled, type CameraState, type ModeId, type ProjectDocument } from '@3da/core';
+import type { BodyMeshView } from '../model/rebuildController';
 import { useCamSession } from './useCamSession';
 import { useMaterialsSession } from '../materials/useMaterialsSession';
 import { useMeshModeSession } from '../meshMode/useMeshModeSession';
@@ -41,6 +43,57 @@ function createModeEnterHandler(deps: {
   };
 }
 
+function computeMeshBoundsMm(pos: Float32Array) {
+  if (pos.length < 3) {
+    return { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
+  }
+  let minX = pos[0] ?? 0;
+  let minY = pos[1] ?? 0;
+  let minZ = pos[2] ?? 0;
+  let maxX = minX;
+  let maxY = minY;
+  let maxZ = minZ;
+  for (let i = 3; i + 2 < pos.length; i += 3) {
+    const x = pos[i] ?? 0;
+    const y = pos[i + 1] ?? 0;
+    const z = pos[i + 2] ?? 0;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (z < minZ) minZ = z;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+    if (z > maxZ) maxZ = z;
+  }
+  return { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ } };
+}
+
+function useCamBodyMeshes(
+  built: readonly BodyMeshView[] | undefined,
+  solids: ReturnType<
+    typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>
+  >['modelUi']['solids'],
+): readonly BodyMeshView[] {
+  return useMemo(() => {
+    const base = built ?? [];
+    const seen = new Set(base.map((m) => m.handleId));
+    const extras: BodyMeshView[] = [];
+    for (const solid of solids) {
+      if (solid.preview || seen.has(solid.handleId)) continue;
+      seen.add(solid.handleId);
+      extras.push({
+        handleId: solid.handleId,
+        featureId: solid.featureId ?? solid.bodyId ?? null,
+        mesh: {
+          ...solid.mesh,
+          handleId: solid.handleId,
+          boundingBoxMm: computeMeshBoundsMm(solid.mesh.positionsMm),
+        },
+      });
+    }
+    return extras.length > 0 ? [...base, ...extras] : base;
+  }, [built, solids]);
+}
+
 /** Hosts lazy CAM, Materials, Mesh, SVG, Scan, and Motion mode sessions and connects Mode dropdown transitions. */
 export function useCamAndMaterialsController(deps: {
   readonly runtime: AppRuntime;
@@ -55,7 +108,7 @@ export function useCamAndMaterialsController(deps: {
   const cam = useCamSession({
     runtime,
     doc,
-    meshes: ws.modelUi.builtMeshes ?? [],
+    meshes: useCamBodyMeshes(ws.modelUi.builtMeshes, ws.modelUi.solids),
     selectedSolids: ws.modelUi.selectedSolids,
     showToast,
   });

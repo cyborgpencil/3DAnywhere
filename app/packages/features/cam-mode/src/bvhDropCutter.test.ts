@@ -149,4 +149,36 @@ describe('CAM-3D-A pure-TS BVH drop-cutter, mesh intake, relief & islands', () =
     );
     expect(entersIsland).toBe(false);
   });
+
+  it('respects V-bit tipDiameterMm flat land in BVH drop-cutter clearance', () => {
+    const vbit02 = DEFAULT_CAM_TOOLS.find((t) => t.id === 'tool-vbit-30-02');
+    if (!vbit02) throw new Error('Missing tool-vbit-30-02');
+    const vbitSharp: CamTool = { ...vbit02, tipDiameterMm: 0 };
+    const boss = makeSlopedBoxMesh(1, 1, 10, 0);
+    const bvh = buildBvhDropCutter(buildDropTriangles([boss]));
+    const zWithFlatTip = queryBvhDropCutterZ(bvh, 1.0, 0, vbit02, 0, 0);
+    const zSharpTip = queryBvhDropCutterZ(bvh, 1.0, 0, vbitSharp, 0, 0);
+    expect(zWithFlatTip).toBeGreaterThan(zSharpTip + 0.1);
+    expect(zWithFlatTip).toBeLessThan(10);
+  });
+
+  it('falls back to pocket clearing in z-level roughing when tight stock margin leaves zero island gap', () => {
+    const recessedRelief = makeSlopedBoxMesh(40, 40, 6, 0);
+    const tightStock = {
+      min: { x: -21, y: -21, z: 0 },
+      max: { x: 21, y: 21, z: 10 },
+      wcsOriginMm: { x: 0, y: 0, z: 10 },
+    };
+    const result = generateZLevelRoughingWithIslands({
+      kind: 'z-level-roughing',
+      meshes: [recessedRelief],
+      stock: tightStock,
+      tool: FLAT_TOOL,
+      stepoverMm: 2,
+      stepdownMm: 2,
+      stockToLeaveMm: 0.2,
+      safeZMm: 5,
+    });
+    expect(result.segments.length).toBeGreaterThan(4);
+  });
 });

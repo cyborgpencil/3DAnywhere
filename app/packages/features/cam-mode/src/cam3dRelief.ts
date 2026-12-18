@@ -19,6 +19,7 @@ import {
   summarizeCamSegments,
   type CamToolpathResult,
 } from './dropCutter';
+import { generatePocketRoughing } from './roughing';
 
 export const CAM_STL_DECIMATE_WARN_DESKTOP = 1_000_000;
 export const CAM_STL_DECIMATE_WARN_MOBILE = 250_000;
@@ -221,6 +222,36 @@ function appendLoopAtZ(
   pushPolylineWithRapid(segments, pts, safeZ, cursor);
 }
 
+function computeZLevelWorkRegion(
+  tris: ReturnType<typeof buildDropTriangles>,
+  stockPath: PathsD,
+  zSlice: number,
+  rClear: number,
+): PathsD {
+  const triPolys: PathsD = [];
+  for (const t of tris) {
+    if (t.maxZ < zSlice + 0.05) continue;
+    const area2 = (t.bx - t.ax) * (t.cy - t.ay) - (t.by - t.ay) * (t.cx - t.ax);
+    if (Math.abs(area2) < 1e-6) continue;
+    triPolys.push([
+      { x: t.ax, y: t.ay },
+      { x: t.bx, y: t.by },
+      { x: t.cx, y: t.cy },
+    ]);
+  }
+  if (triPolys.length === 0) return stockPath;
+  const merged = unionD(triPolys, [], FillRule.NonZero, CLIPPER_DIGITS);
+  const keepOut = inflatePathsD(
+    merged,
+    rClear,
+    JoinType.Round,
+    EndType.Polygon,
+    MITER_LIMIT,
+    CLIPPER_DIGITS,
+  );
+  return differenceD(stockPath, keepOut, FillRule.NonZero, CLIPPER_DIGITS);
+}
+
 /** Generates true 3D Z-level roughing clearing passes around Clipper2-derived model islands. */
 export function generateZLevelRoughingWithIslands(
   input: Cam3dReliefInput,
@@ -239,10 +270,10 @@ export function generateZLevelRoughingWithIslands(
   const levels = Math.max(1, Math.ceil((max.z - floorZ) / stepZ));
   const stockPath: PathsD = [
     [
-      { x: min.x + rClear, y: min.y + rClear },
-      { x: max.x - rClear, y: min.y + rClear },
-      { x: max.x - rClear, y: max.y - rClear },
-      { x: min.x + rClear, y: max.y - rClear },
+      { x: min.x, y: min.y },
+      { x: max.x, y: min.y },
+      { x: max.x, y: max.y },
+      { x: min.x, y: max.y },
     ],
   ];
   const segments: CamToolpathSegment[] = [];
@@ -251,31 +282,7 @@ export function generateZLevelRoughingWithIslands(
   for (let lv = 1; lv <= levels; lv += 1) {
     if (hooks?.isCancelled()) break;
     const zSlice = Math.max(floorZ, max.z - lv * stepZ);
-    const triPolys: PathsD = [];
-    for (const t of tris) {
-      if (t.maxZ < zSlice + 0.05) continue;
-      const area2 = (t.bx - t.ax) * (t.cy - t.ay) - (t.by - t.ay) * (t.cx - t.ax);
-      if (Math.abs(area2) < 1e-6) continue;
-      triPolys.push([
-        { x: t.ax, y: t.ay },
-        { x: t.bx, y: t.by },
-        { x: t.cx, y: t.cy },
-      ]);
-    }
-    let workRegion: PathsD = stockPath;
-    if (triPolys.length > 0) {
-      const merged = unionD(triPolys, [], FillRule.NonZero, CLIPPER_DIGITS);
-      const keepOut = inflatePathsD(
-        merged,
-        rClear,
-        JoinType.Round,
-        EndType.Polygon,
-        MITER_LIMIT,
-        CLIPPER_DIGITS,
-      );
-      workRegion = differenceD(stockPath, keepOut, FillRule.NonZero, CLIPPER_DIGITS);
-    }
-    let current = workRegion;
+    let current = computeZLevelWorkRegion(tris, stockPath, zSlice, rClear);
     for (let pass = 0; pass < 40 && current.length > 0; pass += 1) {
       for (const ring of current) {
         if (Math.abs(areaD(ring)) < 0.2) continue;
@@ -294,6 +301,22 @@ export function generateZLevelRoughingWithIslands(
   }
   if (cursor.pos) {
     segments.push({ start: cursor.pos, end: { ...cursor.pos, z: safeZ }, kind: 'rapid' });
+  }
+  if (segments.length === 0) {
+    return generatePocketRoughing(
+      {
+        meshes: input.meshes,
+        stock: input.stock,
+        tool: input.tool,
+        stepoverMm: input.stepoverMm,
+        stepdownMm: input.stepdownMm,
+        stockToLeaveMm: input.stockToLeaveMm,
+        climb: true,
+        rampLeadIn: true,
+        safeZMm: input.safeZMm,
+      },
+      hooks,
+    );
   }
   return summarizeCamSegments(segments, input.tool.feedMmMin, levels);
 }

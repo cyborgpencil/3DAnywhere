@@ -54,6 +54,12 @@ export const CAM_MATERIAL_PRESETS: readonly CamMaterialRecord[] = [
     warning: 'Use 30 deg V-bit or corn bit with shallow stepdowns and dust extraction.',
   },
   {
+    id: 'tooling-board',
+    name: 'Epoxy Tooling Board',
+    category: 'plastic',
+    hardnessClass: 'medium',
+  },
+  {
     id: 'aluminum-6061',
     name: '6061 Aluminum',
     category: 'aluminum',
@@ -107,6 +113,13 @@ const MATERIAL_SCALES: Readonly<Record<string, MaterialScale>> = {
     plungeRatio: 0.25,
     stepdownRatio: 0.15,
     stepoverRatio: 0.3,
+  },
+  'tooling-board': {
+    rpm: 12_000,
+    chipLoadMm: 0.06,
+    plungeRatio: 0.4,
+    stepdownRatio: 0.5,
+    stepoverRatio: 0.4,
   },
   'aluminum-6061': {
     rpm: 12_000,

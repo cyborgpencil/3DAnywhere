@@ -128,4 +128,89 @@ test.describe('CAM Mode v2: Heightmap Sim, BVH 3D Relief & 2.5D Adaptive/Rest/Ch
       page.getByTestId('cam-sim-run-btn'),
     );
   });
+
+  test('routes imported STL mesh into CAM Mode and posts multi-op T11 roughing + T12 V-bit 3D relief', async ({
+    page,
+  }, testInfo) => {
+    const makeBoxStlBuffer = (dx: number, dy: number, dz: number): Buffer => {
+      const pts: ReadonlyArray<readonly [number, number, number]> = [
+        [0, 0, 0],
+        [dx, 0, 0],
+        [dx, dy, 0],
+        [0, dy, 0],
+        [0, 0, dz],
+        [dx, 0, dz],
+        [dx, dy, dz],
+        [0, dy, dz],
+      ];
+      const tris: ReadonlyArray<readonly [number, number, number]> = [
+        [0, 2, 1],
+        [0, 3, 2],
+        [4, 5, 6],
+        [4, 6, 7],
+        [0, 1, 5],
+        [0, 5, 4],
+        [1, 2, 6],
+        [1, 6, 5],
+        [2, 3, 7],
+        [2, 7, 6],
+        [3, 0, 4],
+        [3, 4, 7],
+      ];
+      const buf = Buffer.alloc(84 + tris.length * 50);
+      buf.writeUInt32LE(tris.length, 80);
+      tris.forEach(([ia, ib, ic], idx) => {
+        const off = 84 + idx * 50;
+        const triPts = [pts[ia], pts[ib], pts[ic]];
+        triPts.forEach((p, vi) => {
+          if (!p) return;
+          buf.writeFloatLE(p[0], off + 12 + vi * 12);
+          buf.writeFloatLE(p[1], off + 16 + vi * 12);
+          buf.writeFloatLE(p[2], off + 20 + vi * 12);
+        });
+      });
+      return buf;
+    };
+    if (testInfo.project.name !== 'desktop-mouse') {
+      test.skip(true, 'Imported STL CAM multi-op workflow runs on desktop-mouse project');
+    }
+    test.setTimeout(90_000);
+    await gotoApp(page, '/?3da-test=1');
+    const harness = createHarnessClient(page);
+    await harness.reset({ deterministicIds: true, withActiveSketch: true });
+    await page.getByTestId('file-open-input').setInputFiles({
+      name: 'relief-block.stl',
+      mimeType: 'application/octet-stream',
+      buffer: makeBoxStlBuffer(40, 30, 8),
+    });
+    await expect(page.getByTestId('world-view-canvas')).not.toHaveAttribute(
+      'data-solid-count',
+      '0',
+      { timeout: 25_000 },
+    );
+    await page.keyboard.press('Alt+6');
+    await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'cam');
+
+    await page.getByTestId('rail-cam-roughing').click();
+    await expect(page.getByTestId('cam-rough-mesh-intake')).toContainText('12 tris (OK)');
+    await page.getByTestId('cam-rough-tool').selectOption('tool-flat-3175');
+    await page.getByTestId('cam-rough-generate-btn').click();
+    await expect(page.getByTestId('cam-rough-summary')).toBeVisible({ timeout: 25_000 });
+
+    await page.getByTestId('cam-rough-relief').click();
+    await page.getByTestId('cam-rough-tool').selectOption('tool-vbit-30-02');
+    await page.getByTestId('cam-rough-stepover').fill('0.3');
+    await page.getByTestId('cam-rough-max-depth').fill('4');
+    await page.getByTestId('cam-rough-generate-btn').click();
+    await expect(page.getByTestId('cam-rough-summary')).toBeVisible({ timeout: 25_000 });
+    await page.getByTestId('cam-rough-close').click();
+
+    await page.getByTestId('rail-cam-post').click();
+    await expect(page.getByTestId('cam-post-linter-badge')).toContainText('Linter PASS');
+    await expect(page.getByTestId('cam-post-op-list')).toContainText('3D Z-Level Roughing');
+    await expect(page.getByTestId('cam-post-op-list')).toContainText('3D Relief');
+    await expect(page.getByTestId('cam-post-gcode-preview')).toContainText('Ops: 2');
+    await expect(page.getByTestId('cam-post-gcode-preview')).toContainText('number=11');
+    await expect(page.getByTestId('cam-post-gcode-preview')).toContainText('number=12');
+  });
 });

@@ -42,11 +42,16 @@ function toolProfileOffset(d: number, r: number, tool: CamTool): number {
       ? ((tool.taperAngleDeg ?? 5.4) * Math.PI) / 180
       : ((tool.tipAngleDeg ?? 60) * Math.PI) / 360;
   const tanHalf = Math.max(0.05, Math.tan(halfAngle));
-  const tipR = tool.kind === 'tapered' ? Math.min(r * 0.35, 0.25) : 0;
+  const tipR =
+    tool.kind === 'tapered'
+      ? Math.min(r * 0.35, 0.25)
+      : tool.kind === 'vbit'
+        ? Math.min(r, Math.max(0, (tool.tipDiameterMm ?? 0) / 2))
+        : 0;
   if (tipR > 0 && d <= tipR) {
-    return tipR - Math.sqrt(Math.max(0, tipR * tipR - d * d));
+    return tool.kind === 'vbit' ? 0 : tipR - Math.sqrt(Math.max(0, tipR * tipR - d * d));
   }
-  return tipR + (d - tipR) / tanHalf;
+  return (tool.kind === 'vbit' ? 0 : tipR) + (d - tipR) / tanHalf;
 }
 
 function pointInTriXY(px: number, py: number, t: BvhTriangle): number | null {
@@ -99,6 +104,8 @@ function evalFaceTangent(
   } else if (tool.kind === 'tapered') {
     const tipR = Math.min(r * 0.35, 0.25);
     d = tipR * horiz;
+  } else if (tool.kind === 'vbit') {
+    d = Math.min(r, Math.max(0, (tool.tipDiameterMm ?? 0) / 2));
   }
   const cx = px + ux * d;
   const cy = py + uy * d;

@@ -141,8 +141,8 @@ function RoughFields(props: {
         label="Stepover mm"
         testId="cam-rough-stepover"
         value={props.draft.stepoverMm}
-        min={0.4}
-        step={0.5}
+        min={0.15}
+        step={0.1}
         onChange={(v) => {
           props.onChange({ stepoverMm: v });
         }}
