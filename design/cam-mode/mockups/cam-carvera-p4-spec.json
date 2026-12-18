@@ -1,0 +1,1475 @@
+{
+  "chunk": "carvera-p4",
+  "feature": "Carvera Air Controller Phase 4: Wi-Fi LAN bridge, UDP 3333 discovery, and machine picker (carveraWifiBridge)",
+  "guesses": [
+    "Browsers cannot open raw TCP (2222) or UDP (3333) sockets directly, so Wi-Fi mode connects through a local WebSocket relay (default ws://127.0.0.1:8765, user-configurable) behind a default-OFF carveraWifiBridge flag while camDirectSend also remains OFF by default.",
+    "The Air Ctrl Connect & Files tab adds a Transport selector (USB Serial, WebUSB-FTDI, Wi-Fi Bridge, Mock) and a collapsible Wi-Fi Bridge Setup card with WS endpoint, TCP/UDP port reference (2222/3333), manual <ip>:2222 entry, and inline setup instructions.",
+    "Discovery parses forwarded UDP 3333 CSV beacons (<machine_name>,<ip>,<tcp_port>,<busy>) into a Machine Picker list showing device name, IP:port, age, and an explicit Idle vs Busy (another client active) badge.",
+    "Firmware tcp_timeout_s disconnects idle TCP 2222 clients after 10 s, so the link manager sends keepalive status polls (?) at <= 2 s intervals whenever no transfer is active, surfacing a live keepalive countdown badge and auto-pausing only during active 0xB0-0xB6 uploads.",
+    "Wi-Fi connections automatically switch transfer chunks to 8192 B (vs 128 B USB) and offer explicit Disconnect and Switch Machine actions because firmware enforces a single active TCP controller (busy=1).",
+    "On the 752 x 835 inner screen, the controller card docks strictly left of the x = 376 fold (right edge <= 364 px), uses a 2x2 DRO grid, keeps Hold ! / Resume ~ / STOP ^X reachable, and sizes all touch targets >= 44 px."
+  ],
+  "frames": [
+    {
+      "name": "cam-carvera-p4-01-desktop-bridge-setup",
+      "layout": "desktop",
+      "title": "Carvera Air Controller - Wi-Fi Bridge Setup (Desktop 1280x720)",
+      "caption": "1280x720 desktop. CAM Mode (Alt+6) Air Ctrl Connect & Files tab with Wi-Fi Bridge transport selected (carveraWifiBridge: ON), showing WebSocket relay URL (ws://127.0.0.1:8765 -> TCP 2222 / UDP 3333), manual IP fallback, Test Bridge, and setup instructions.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Wi-Fi Bridge Setup",
+        "right_label": "B&W mockup: Carvera Phase 4",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl"
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 195,
+          "y": 125,
+          "w": 240,
+          "h": 120,
+          "label": "3D Viewport (Carvera Air Ready)"
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 295,
+          "w": 680,
+          "h": 270,
+          "title": "Wi-Fi LAN Bridge Architecture & Firmware Rules",
+          "lines": [
+            "- Browser PWA connects via WebSocket (ws://127.0.0.1:8765) to a local relay.",
+            "- Relay bridges bidirectional raw TCP stream to <machine_ip>:2222 (TCP_NODELAY)",
+            "  and forwards UDP port 3333 discovery beacons: <name>,<ip>,<tcp_port>,<busy>.",
+            "- Firmware tcp_timeout_s drops idle TCP 2222 clients after 10 s:",
+            "  poll '?' every <= 2.0 s to stay connected (paused during 0xB0-0xB6 uploads).",
+            "- Single-client limit: firmware sets busy=1 while client_num > 0.",
+            "- Flags: carveraWifiBridge: false (new, default OFF); carveraLink: false;",
+            "  camDirectSend: false until verified on physical Carvera Air hardware."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "Carvera Air Controller",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1252,
+          "y": 76,
+          "txt": "carveraWifiBridge: ON",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "badge",
+          "x": 852,
+          "y": 84,
+          "w": 400,
+          "h": 24,
+          "label": "Disconnected | Bridge: Waiting on ws://127.0.0.1:8765"
+        },
+
+        {
+          "type": "button",
+          "x": 852,
+          "y": 116,
+          "w": 74,
+          "h": 28,
+          "label": "Hold !",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 931,
+          "y": 116,
+          "w": 82,
+          "h": 28,
+          "label": "Resume ~",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1018,
+          "y": 116,
+          "w": 78,
+          "h": 28,
+          "label": "Cancel ^Y",
+          "disabled": true,
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 1101,
+          "y": 116,
+          "w": 76,
+          "h": 28,
+          "label": "STOP ^X",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1182,
+          "y": 116,
+          "w": 70,
+          "h": 28,
+          "label": "Unlock",
+          "disabled": true,
+          "size": 11.5
+        },
+
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 152,
+          "w": 400,
+          "h": 28,
+          "options": [
+            "Connect & Files",
+            "Diagnose",
+            "Jog & Spindle",
+            "Probe & HW"
+          ],
+          "active": "Connect & Files",
+          "size": 11
+        },
+
+        {
+          "type": "text",
+          "x": 852,
+          "y": 196,
+          "txt": "Transport",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 206,
+          "w": 400,
+          "h": 28,
+          "options": ["USB Serial", "WebUSB", "Wi-Fi Bridge", "Mock"],
+          "active": "Wi-Fi Bridge",
+          "size": 11
+        },
+
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 244,
+          "w": 400,
+          "title": "Wi-Fi Bridge Setup",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Bridge WS URL",
+              "value": "ws://127.0.0.1:8765"
+            },
+            {
+              "kind": "field",
+              "label": "Target TCP Port",
+              "value": "2222 (TCP_NODELAY)"
+            },
+            {
+              "kind": "field",
+              "label": "Discovery UDP",
+              "value": "3333 (beacon forward)"
+            },
+            {
+              "kind": "field",
+              "label": "Keepalive Poll",
+              "value": "2.0 s (10 s idle timeout)"
+            },
+            {
+              "kind": "field",
+              "label": "Manual IP:Port",
+              "value": "<machine-ip>:2222"
+            }
+          ],
+          "buttons": []
+        },
+
+        {
+          "type": "button",
+          "x": 852,
+          "y": 468,
+          "w": 195,
+          "h": 34,
+          "label": "Test Bridge Health",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1057,
+          "y": 468,
+          "w": 195,
+          "h": 34,
+          "label": "Listen UDP 3333",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 852,
+          "y": 510,
+          "w": 400,
+          "h": 34,
+          "label": "Connect Manual IP (<machine-ip>:2222)",
+          "size": 12
+        },
+
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 554,
+          "w": 400,
+          "h": 138,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 576,
+          "txt": "Local Bridge Quick Start (Offline / LAN)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 598,
+          "txt": "1. Ensure host + Carvera Air share LAN or SoftAP.",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 618,
+          "txt": "2. Start the WS->TCP 2222 / UDP 3333 relay on 8765.",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 638,
+          "txt": "3. Click Listen UDP 3333 or enter machine IP above.",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 658,
+          "txt": "4. No cloud account or external server required.",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p4-02-desktop-discovery-picker",
+      "layout": "desktop",
+      "title": "Carvera Air Controller - UDP 3333 Discovery & Machine Picker (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Bridge listening and forwarding UDP 3333 CSV beacons into the Machine Picker: Idle machine selectable for TCP 2222 connect, Busy machine clearly marked with single-client lock.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Discovery & Picker",
+        "right_label": "B&W mockup: Carvera Phase 4",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl"
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 195,
+          "y": 125,
+          "w": 240,
+          "h": 120,
+          "label": "LAN Discovery (UDP 3333)"
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 295,
+          "w": 680,
+          "h": 240,
+          "title": "UDP 3333 Beacon Parsing & Busy Guard",
+          "lines": [
+            "- Bridge forwards raw UDP 3333 CSV datagrams over WebSocket JSON events.",
+            "- Expected beacon fields: <machine_name>,<ip>,<tcp_port>,<busy>",
+            "- Machines seen within 12 s stay active in picker; older entries show stale age.",
+            "- busy=0 -> Idle (ready for TCP 2222 connect + echo echo protocol probe).",
+            "- busy=1 -> Firmware reports client_num > 0: Connect disabled by default with",
+            "  reason ('Another controller connected'); manual retry option available."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "Carvera Air Controller",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1252,
+          "y": 76,
+          "txt": "Bridge: Healthy",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "badge",
+          "x": 852,
+          "y": 84,
+          "w": 400,
+          "h": 24,
+          "label": "Wi-Fi Bridge Online | 2 machines discovered (UDP 3333)"
+        },
+
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 118,
+          "w": 400,
+          "h": 28,
+          "options": [
+            "Connect & Files",
+            "Diagnose",
+            "Jog & Spindle",
+            "Probe & HW"
+          ],
+          "active": "Connect & Files",
+          "size": 11
+        },
+
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 154,
+          "w": 400,
+          "h": 28,
+          "options": ["USB Serial", "WebUSB", "Wi-Fi Bridge", "Mock"],
+          "active": "Wi-Fi Bridge",
+          "size": 11
+        },
+
+        {
+          "type": "text",
+          "x": 852,
+          "y": 204,
+          "txt": "Discovered Machines (UDP 3333)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 1142,
+          "y": 188,
+          "w": 110,
+          "h": 26,
+          "label": "Refresh List",
+          "size": 11
+        },
+
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 220,
+          "w": 400,
+          "h": 76,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 242,
+          "txt": "[x] carvera-air-01  (CA1)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 1170,
+          "y": 228,
+          "w": 72,
+          "h": 22,
+          "label": "Idle"
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 264,
+          "txt": "Host: carvera-air-01.local : 2222  |  Age: 0.4 s",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 282,
+          "txt": "Selected target -> TCP 2222 (8192 B upload chunks)",
+          "size": 10.5
+        },
+
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 304,
+          "w": 400,
+          "h": 76,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 326,
+          "txt": "[ ] carvera-air-02  (CA1)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 1126,
+          "y": 312,
+          "w": 116,
+          "h": 22,
+          "label": "Busy (1 client)"
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 348,
+          "txt": "Host: carvera-air-02.local : 2222  |  Age: 1.1 s",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 366,
+          "txt": "Unavailable: another host holds TCP 2222 (busy=1)",
+          "size": 10.5
+        },
+
+        {
+          "type": "button",
+          "x": 852,
+          "y": 392,
+          "w": 400,
+          "h": 38,
+          "label": "Connect Selected (carvera-air-01.local:2222)",
+          "active": true,
+          "size": 12.5
+        },
+
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 444,
+          "w": 400,
+          "title": "Manual Endpoint Fallback",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Host / IP",
+              "value": "carvera-air-01.local"
+            },
+            {
+              "kind": "field",
+              "label": "TCP Port",
+              "value": "2222"
+            }
+          ],
+          "buttons": []
+        },
+
+        {
+          "type": "button",
+          "x": 852,
+          "y": 566,
+          "w": 400,
+          "h": 34,
+          "label": "Connect Manual Endpoint",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 852,
+          "y": 608,
+          "w": 400,
+          "h": 34,
+          "label": "Save .nc (Offline fallback always active)",
+          "size": 12
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p4-03-desktop-wifi-connected",
+      "layout": "desktop",
+      "title": "Carvera Air Controller - Connected via Wi-Fi Keepalive & Busy Handling (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Active Wi-Fi TCP 2222 session via WebSocket bridge showing live DRO, 10 s keepalive status indicator, 8192 B chunk profile, Switch Machine / Disconnect actions, and Busy / Idle-Timeout recovery behavior.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Wi-Fi Connected",
+        "right_label": "B&W mockup: Carvera Phase 4",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl"
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 195,
+          "y": 125,
+          "w": 240,
+          "h": 120,
+          "label": "CA1 Linked via TCP 2222"
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 295,
+          "w": 680,
+          "h": 245,
+          "title": "Keepalive (10 s Timeout), Busy & Disconnect States",
+          "lines": [
+            "- Keepalive polls '?' every <= 2.0 s while idle (resets firmware 10 s timer).",
+            "- During active 0xB0-0xB6 uploads, '?' polling pauses and resets timer on ACK.",
+            "- While connected, UDP 3333 reports our target as busy=1 (single controller).",
+            "- Clean Disconnect closes TCP 2222 so machine returns busy=0 within 1-2 s.",
+            "- If Wi-Fi drops or > 10 s silence occurs: greys DRO, keeps Hold/STOP disabled,",
+            "  never auto-restarts jobs, and offers Reconnect or Switch to USB Serial."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "Carvera Air Controller",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1252,
+          "y": 76,
+          "txt": "Wi-Fi | 8192 B",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "badge",
+          "x": 852,
+          "y": 84,
+          "w": 400,
+          "h": 24,
+          "label": "Connected: Idle | carvera-air-01.local:2222"
+        },
+
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 114,
+          "w": 400,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 133,
+          "txt": "WPos  X 18.40   Y 24.00   Z 5.00   A 0.00",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 150,
+          "txt": "F:0  S:0/12000  T:1  G54  Keepalive: 1.4s / 10.0s",
+          "size": 10.5
+        },
+
+        {
+          "type": "button",
+          "x": 852,
+          "y": 166,
+          "w": 74,
+          "h": 28,
+          "label": "Hold !",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 931,
+          "y": 166,
+          "w": 82,
+          "h": 28,
+          "label": "Resume ~",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1018,
+          "y": 166,
+          "w": 78,
+          "h": 28,
+          "label": "Cancel ^Y",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 1101,
+          "y": 166,
+          "w": 76,
+          "h": 28,
+          "label": "STOP ^X",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1182,
+          "y": 166,
+          "w": 70,
+          "h": 28,
+          "label": "Unlock",
+          "size": 11.5
+        },
+
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 202,
+          "w": 400,
+          "h": 28,
+          "options": [
+            "Connect & Files",
+            "Diagnose",
+            "Jog & Spindle",
+            "Probe & HW"
+          ],
+          "active": "Connect & Files",
+          "size": 11
+        },
+
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 240,
+          "w": 400,
+          "title": "Active Wi-Fi Link (Makera 0x8668)",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Machine",
+              "value": "carvera-air-01 (CA1)"
+            },
+            {
+              "kind": "field",
+              "label": "Stream",
+              "value": "ws://127.0.0.1:8765 -> carvera-air-01.local:2222"
+            },
+            {
+              "kind": "field",
+              "label": "Keepalive",
+              "value": "Active (0.5 s reply, < 10 s limit)"
+            },
+            {
+              "kind": "field",
+              "label": "Busy Lock",
+              "value": "Held by this browser session"
+            },
+            {
+              "kind": "field",
+              "label": "Upload Chunks",
+              "value": "8192 B (Wi-Fi profile)"
+            }
+          ],
+          "buttons": []
+        },
+
+        {
+          "type": "button",
+          "x": 852,
+          "y": 462,
+          "w": 195,
+          "h": 34,
+          "label": "Switch Machine",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1057,
+          "y": 462,
+          "w": 195,
+          "h": 34,
+          "label": "Disconnect TCP",
+          "size": 12
+        },
+
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 506,
+          "w": 400,
+          "h": 146,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 528,
+          "txt": "SD Jobs (/sd/gcodes/)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 550,
+          "txt": "-> facing_100x60.nc  (14.2 KB)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 570,
+          "txt": "   test_probe.nc     (1.8 KB)",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 864,
+          "y": 592,
+          "w": 182,
+          "h": 34,
+          "label": "Upload (.nc / 8 KB)",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1058,
+          "y": 592,
+          "w": 182,
+          "h": 34,
+          "label": "Play SD (Presence)",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 642,
+          "txt": "camDirectSend: OFF -> upload/play stay gated",
+          "size": 10.5
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p4-04-inner-bridge-setup",
+      "layout": "inner",
+      "title": "Carvera Air Controller - Wi-Fi Bridge Setup (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Crease-safe card docked strictly left of x = 376 (x = 88..364, >= 44 px targets), configuring the local WebSocket bridge (TCP 2222 / UDP 3333) and keepalive settings.",
+      "chrome": {
+        "status_pill": "Phase 4 Inner: Wi-Fi Bridge",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "h": 750,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 98,
+          "y": 86,
+          "txt": "Air Ctrl (Wi-Fi Bridge)",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 98,
+          "y": 96,
+          "w": 256,
+          "h": 26,
+          "label": "carveraWifiBridge: ON | Idle Timeout 10s"
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 132,
+          "w": 82,
+          "h": 44,
+          "label": "Hold !",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 185,
+          "y": 132,
+          "w": 82,
+          "h": 44,
+          "label": "Resume ~",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 272,
+          "y": 132,
+          "w": 82,
+          "h": 44,
+          "label": "STOP ^X",
+          "disabled": true,
+          "size": 11.5
+        },
+
+        {
+          "type": "pill_row",
+          "x": 98,
+          "y": 186,
+          "w": 256,
+          "h": 44,
+          "options": ["USB", "WebUSB", "Wi-Fi", "Mock"],
+          "active": "Wi-Fi",
+          "size": 11
+        },
+
+        {
+          "type": "panel",
+          "x": 98,
+          "y": 240,
+          "w": 256,
+          "title": "Bridge Configuration",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "WS URL",
+              "value": "ws://127.0.0.1:8765"
+            },
+            {
+              "kind": "field",
+              "label": "Ports",
+              "value": "TCP 2222 / UDP 3333"
+            },
+            {
+              "kind": "field",
+              "label": "Keepalive",
+              "value": "2.0 s (< 10 s limit)"
+            },
+            {
+              "kind": "field",
+              "label": "Manual IP",
+              "value": "<machine-ip>:2222"
+            }
+          ],
+          "buttons": []
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 444,
+          "w": 256,
+          "h": 48,
+          "label": "Listen UDP 3333 Beacons",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 504,
+          "w": 256,
+          "h": 44,
+          "label": "Test Bridge Health",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 560,
+          "w": 256,
+          "h": 44,
+          "label": "Connect Manual IP",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 616,
+          "w": 256,
+          "h": 44,
+          "label": "Setup Guide & Notes",
+          "size": 12
+        },
+
+        {
+          "type": "callout",
+          "x": 392,
+          "y": 140,
+          "w": 264,
+          "h": 245,
+          "title": "Inner Screen Rules",
+          "lines": [
+            "- Card spans x = 88..364 (< 376).",
+            "- All touch targets >= 44 px.",
+            "- Hold/Resume/STOP pinned.",
+            "- Offline .nc always active."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p4-05-inner-machine-picker",
+      "layout": "inner",
+      "title": "Carvera Air Controller - Discovery & Machine Picker (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Crease-safe discovery list and machine picker showing Idle vs Busy UDP 3333 beacons, >= 44 px tap targets, and Connect Selected.",
+      "chrome": {
+        "status_pill": "Phase 4 Inner: Picker",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "h": 750,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 98,
+          "y": 86,
+          "txt": "Machine Picker (UDP 3333)",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 98,
+          "y": 96,
+          "w": 256,
+          "h": 26,
+          "label": "Bridge Ready | 2 beacons seen"
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 132,
+          "w": 82,
+          "h": 44,
+          "label": "Hold !",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 185,
+          "y": 132,
+          "w": 82,
+          "h": 44,
+          "label": "Resume ~",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 272,
+          "y": 132,
+          "w": 82,
+          "h": 44,
+          "label": "STOP ^X",
+          "disabled": true,
+          "size": 11.5
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 188,
+          "w": 256,
+          "h": 44,
+          "label": "Refresh UDP 3333 List",
+          "size": 12
+        },
+
+        {
+          "type": "rect",
+          "x": 98,
+          "y": 244,
+          "w": 256,
+          "h": 92,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 266,
+          "txt": "[x] carvera-air-01  [Idle]",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 288,
+          "txt": "carvera-air-01.local : 2222 (0.4 s)",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 310,
+          "txt": "Ready -> 8192 B Wi-Fi profile",
+          "size": 10.5
+        },
+
+        {
+          "type": "rect",
+          "x": 98,
+          "y": 348,
+          "w": 256,
+          "h": 92,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 370,
+          "txt": "[ ] carvera-air-02  [Busy]",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 392,
+          "txt": "carvera-air-02.local : 2222 (1.1 s)",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 414,
+          "txt": "Locked by another controller",
+          "size": 10.5
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 456,
+          "w": 256,
+          "h": 52,
+          "label": "Connect (carvera-air-01)",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 520,
+          "w": 256,
+          "h": 44,
+          "label": "Edit Manual IP : 2222",
+          "size": 12
+        },
+
+        {
+          "type": "callout",
+          "x": 392,
+          "y": 140,
+          "w": 264,
+          "h": 215,
+          "title": "Single-Client Rule",
+          "lines": [
+            "- Beacons send busy=1 when",
+            "  another host holds TCP 2222.",
+            "- Busy entries block clicks.",
+            "- Each machine card is 92 px."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p4-06-inner-wifi-connected",
+      "layout": "inner",
+      "title": "Carvera Air Controller - Connected Keepalive & Busy Guard (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Active Wi-Fi TCP 2222 connection docked left of x = 376 with 2x2 DRO grid, live keepalive timer (< 10 s timeout), Switch Machine / Disconnect buttons (>= 44 px), and Busy Conflict notice right of the crease.",
+      "chrome": {
+        "status_pill": "Phase 4 Inner: Wi-Fi Live",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "h": 750,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 98,
+          "y": 86,
+          "txt": "CA1 | carvera-air-01",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 98,
+          "y": 96,
+          "w": 256,
+          "h": 26,
+          "label": "Wi-Fi Idle | Keepalive 1.4s / 10s"
+        },
+
+        {
+          "type": "rect",
+          "x": 98,
+          "y": 130,
+          "w": 256,
+          "h": 68,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 149,
+          "txt": "X  18.40      Y  24.00",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 170,
+          "txt": "Z   5.00      A   0.00",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 189,
+          "txt": "G54 | F:0 | S:0/12000 | 8192 B",
+          "size": 10.5
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 208,
+          "w": 82,
+          "h": 44,
+          "label": "Hold !",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 185,
+          "y": 208,
+          "w": 82,
+          "h": 44,
+          "label": "Resume ~",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 272,
+          "y": 208,
+          "w": 82,
+          "h": 44,
+          "label": "STOP ^X",
+          "active": true,
+          "size": 11.5
+        },
+
+        {
+          "type": "pill_row",
+          "x": 98,
+          "y": 262,
+          "w": 256,
+          "h": 44,
+          "options": ["Conn", "Diag", "Jog", "HW"],
+          "active": "Conn",
+          "size": 11
+        },
+
+        {
+          "type": "panel",
+          "x": 98,
+          "y": 318,
+          "w": 256,
+          "title": "Wi-Fi Keepalive & State",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Protocol",
+              "value": "makera (0x8668)"
+            },
+            {
+              "kind": "field",
+              "label": "Idle Poll",
+              "value": "Every 2.0 s (?)"
+            },
+            {
+              "kind": "field",
+              "label": "Timeout",
+              "value": "10.0 s (firmware)"
+            },
+            {
+              "kind": "field",
+              "label": "Busy Lock",
+              "value": "Active (this client)"
+            }
+          ],
+          "buttons": []
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 518,
+          "w": 256,
+          "h": 46,
+          "label": "Switch Machine (Picker)",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 576,
+          "w": 256,
+          "h": 46,
+          "label": "Disconnect Wi-Fi TCP",
+          "size": 12
+        },
+
+        {
+          "type": "rect",
+          "x": 392,
+          "y": 140,
+          "w": 264,
+          "h": 250,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 168,
+          "txt": "Busy / Timeout Sheet",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 404,
+          "y": 182,
+          "w": 240,
+          "h": 26,
+          "label": "carvera-air-02 Busy (1 client)"
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 230,
+          "txt": "- Another controller holds",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 250,
+          "txt": "  carvera-air-02.local:2222 (busy=1).",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 274,
+          "txt": "- Wait or pick another machine.",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 404,
+          "y": 310,
+          "w": 114,
+          "h": 46,
+          "label": "Pick Other",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 530,
+          "y": 310,
+          "w": 114,
+          "h": 46,
+          "label": "Retry IP",
+          "size": 11.5
+        }
+      ]
+    }
+  ]
+}
