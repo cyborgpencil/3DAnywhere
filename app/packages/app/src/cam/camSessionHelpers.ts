@@ -320,12 +320,9 @@ function useCam25dAction(deps: CamOpsDeps, runJob: RunJobFn) {
   );
 }
 
-export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<CamFeatureModule>) {
+function useCamFinishingAction(deps: CamOpsDeps, runJob: RunJobFn) {
   const { runtime, setupDraft, finishingDraft } = deps;
-  const runJob = useCamJobRunner(deps, ensureLoaded);
-  const onGenerate25d = useCam25dAction(deps, runJob);
-
-  const onGenerateFinishing = useCallback(
+  return useCallback(
     () =>
       runJob(
         async (mod) => {
@@ -336,14 +333,31 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
             meshes: deps.meshes,
             setupDraft,
             finishingDraft,
+            opResults: deps.opResults,
             onProgress: deps.setProgressText,
           });
-          return out ? { opId: deps.doc.cam?.operations[0]?.id ?? 'op-finishing-1', ...out } : null;
+          return out ? { opId: 'op-finishing-1', ...out } : null;
         },
         (n) => `Generated ${String(n)} finishing segments`,
       ),
-    [deps.doc, deps.meshes, deps.setProgressText, finishingDraft, runJob, runtime, setupDraft],
+    [
+      deps.doc,
+      deps.meshes,
+      deps.opResults,
+      deps.setProgressText,
+      finishingDraft,
+      runJob,
+      runtime,
+      setupDraft,
+    ],
   );
+}
+
+export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<CamFeatureModule>) {
+  const { runtime, setupDraft } = deps;
+  const runJob = useCamJobRunner(deps, ensureLoaded);
+  const onGenerate25d = useCam25dAction(deps, runJob);
+  const onGenerateFinishing = useCamFinishingAction(deps, runJob);
 
   const onGenerateRoughing = useCallback(
     () =>

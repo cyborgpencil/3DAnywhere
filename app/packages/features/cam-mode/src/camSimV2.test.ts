@@ -162,4 +162,43 @@ describe('CAM-SIM parser and Z-map warning verification', () => {
     expect(sim.stepsSimulated).toBe(7);
     expect(Math.min(...sim.heightfield.heights)).toBeCloseTo(2, 1);
   });
+
+  it('uses per-tool cached part envelopes across M6 tool changes and repeated playback ticks', () => {
+    const flat3175 = DEFAULT_CAM_TOOLS.find((t) => t.id === 'tool-flat-3175');
+    const vbit30 = DEFAULT_CAM_TOOLS.find((t) => t.id === 'tool-vbit-30-02');
+    const ball3 = DEFAULT_CAM_TOOLS.find((t) => t.id === 'tool-ball-3');
+    if (!flat3175 || !vbit30 || !ball3) throw new Error('Expected starter tools');
+    const mesh = makeBoxMesh(30, 20, 10);
+    const stock = {
+      min: { x: -15, y: -10, z: 0 },
+      max: { x: 15, y: 10, z: 12 },
+      wcsOriginMm: { x: 0, y: 0, z: 12 },
+    };
+    const gcode = [
+      'G21 G90 G17',
+      `T${String(flat3175.toolNumber)} M6`,
+      'G0 X-5 Y0 Z2',
+      'G1 Z-1.5 F300',
+      'G1 X5 Y0 F800',
+      'G0 Z2',
+      `T${String(vbit30.toolNumber)} M6`,
+      'G0 X-5 Y2 Z2',
+      'G1 Z-1.8 F200',
+      'G1 X5 Y2 F300',
+    ].join('\n');
+
+    for (const progress01 of [0.25, 0.5, 1]) {
+      const sim = simulateStockRemoval({
+        stock,
+        meshes: [mesh],
+        tool: ball3,
+        tools: DEFAULT_CAM_TOOLS,
+        segments: [],
+        gcodeText: gcode,
+        gridSize: 40,
+        progress01,
+      });
+      expect(sim.gouges).toBe(0);
+    }
+  });
 });

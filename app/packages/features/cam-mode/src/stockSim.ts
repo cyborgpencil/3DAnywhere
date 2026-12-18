@@ -11,6 +11,7 @@ import type { IndexedMeshData } from './camDefaults';
 import { buildDropTriangles } from './dropCutter';
 import { checkToolpathFixtureCollisions, computeFixtureKeepOuts } from './fixtures';
 import { parseCamGcodeToSegments } from './gcodeParser';
+import { getCachedPartEnvelope } from './partEnvelopeCache';
 
 export const CAM_SIM_MAX_CELLS = 16_000_000;
 
@@ -355,6 +356,40 @@ function resolveActiveToolAtSegment(
   return activeTool;
 }
 
+function computeRemovedPct(grid: Float32Array, stock: CamStockBox): number {
+  const initH = Math.max(0.1, stock.max.z - stock.min.z);
+  let remainSum = 0;
+  for (let i = 0; i < grid.length; i += 1) {
+    remainSum += Math.max(0, (grid[i] ?? stock.min.z) - stock.min.z);
+  }
+  return Math.max(0, Math.min(100, (1 - remainSum / (grid.length * initH)) * 100));
+}
+
+function stepCpuToolEnvelope(
+  s: number,
+  toolChanges: readonly { readonly segmentIndex: number; readonly toolNumber: number }[],
+  tcCursor: { idx: number },
+  input: StockSimulationInput,
+  dims: SimGridDims,
+  activeTool: CamTool,
+  env: Float32Array,
+): { readonly activeTool: CamTool; readonly env: Float32Array } {
+  const nextTool = resolveActiveToolAtSegment(s, toolChanges, tcCursor, input.tools, activeTool);
+  if (nextTool.id === activeTool.id) return { activeTool, env };
+  return {
+    activeTool: nextTool,
+    env: getCachedPartEnvelope(
+      input.meshes,
+      input.stock,
+      nextTool,
+      dims.nx,
+      dims.ny,
+      dims.dx,
+      dims.dy,
+    ),
+  };
+}
+
 /** Runs 3D Z-map heightfield stock removal, gouge/rapid/fixture/stick-out warnings, and surface meshing. */
 export function simulateStockRemoval(input: StockSimulationInput): StockSimulationResult {
   const parsed =
@@ -366,10 +401,11 @@ export function simulateStockRemoval(input: StockSimulationInput): StockSimulati
   const dims = computeSimGridDims(input.stock, input.gridSize, input.cellSizeMm);
   const grid = new Float32Array(dims.totalCells).fill(input.stock.max.z);
   const gougeMask = new Uint8Array(dims.totalCells);
-  const env = computePartEnvelope(
+  let activeTool = input.tool;
+  let env = getCachedPartEnvelope(
     input.meshes,
     input.stock,
-    input.tool,
+    activeTool,
     dims.nx,
     dims.ny,
     dims.dx,
@@ -384,10 +420,11 @@ export function simulateStockRemoval(input: StockSimulationInput): StockSimulati
   const counts = { rapid: 0, gouges: 0, stickout: 0 };
   const stickoutChecked = { warned: false };
   const tcCursor = { idx: 0 };
-  let activeTool = input.tool;
 
   for (let s = 0; s < limit; s += 1) {
-    activeTool = resolveActiveToolAtSegment(s, toolChanges, tcCursor, input.tools, activeTool);
+    const resolved = stepCpuToolEnvelope(s, toolChanges, tcCursor, input, dims, activeTool, env);
+    activeTool = resolved.activeTool;
+    env = resolved.env;
     const seg = segs[s];
     if (!seg) continue;
     checkSegmentPhysics(
@@ -406,12 +443,7 @@ export function simulateStockRemoval(input: StockSimulationInput): StockSimulati
     );
   }
   const fixtureCollisions = appendFixtureWarnings(segs.slice(0, limit), input, warnings);
-  const initH = Math.max(0.1, input.stock.max.z - input.stock.min.z);
-  let remainSum = 0;
-  for (let i = 0; i < grid.length; i += 1) {
-    remainSum += Math.max(0, (grid[i] ?? input.stock.min.z) - input.stock.min.z);
-  }
-  const removedPct = Math.max(0, Math.min(100, (1 - remainSum / (grid.length * initH)) * 100));
+  const removedPct = computeRemovedPct(grid, input.stock);
   return {
     stockMesh: buildHeightfieldMesh(grid, dims.nx, dims.ny, input.stock, dims.dx, dims.dy),
     removedPct,

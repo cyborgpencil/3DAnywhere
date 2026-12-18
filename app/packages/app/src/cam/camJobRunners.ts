@@ -130,6 +130,20 @@ function resolveCamJobContext(
 
 type ResolvedCamJobCtx = NonNullable<ReturnType<typeof resolveCamJobContext>>;
 
+function upsertCamOperation(
+  runtime: AppRuntime,
+  opPayload: Parameters<typeof addCamOperationCommand>[0],
+): void {
+  // Check persisted doc.cam?.operations rather than resolveCamProject() fallback defaults.
+  const existsInDoc =
+    runtime.store.getDocument().cam?.operations.some((o) => o.id === opPayload.id) ?? false;
+  runtime.store.dispatch(
+    existsInDoc
+      ? updateCamOperationCommand(opPayload.id, opPayload)
+      : addCamOperationCommand(opPayload),
+  );
+}
+
 function emitJobGcode(
   args: {
     readonly mod: CamFeatureModule;
@@ -205,7 +219,7 @@ export async function runFinishingJob(args: {
     args.onProgress,
   );
   const opPayload = {
-    id: doc.cam?.operations[0]?.id ?? 'op-finishing-1',
+    id: 'op-finishing-1',
     name:
       draft.kind === 'flowline-finishing' ? '3D Flowline Finishing' : `3D ${draft.kind} Finishing`,
     suppressed: false,
@@ -223,11 +237,7 @@ export async function runFinishingJob(args: {
     ...flow.opFields,
     geometryHash: mod.computeCamGeometryHash(doc, setup),
   };
-  runtime.store.dispatch(
-    doc.cam?.operations[0]
-      ? updateCamOperationCommand(opPayload.id, opPayload)
-      : addCamOperationCommand(opPayload),
-  );
+  upsertCamOperation(runtime, opPayload);
   const gcode = emitJobGcode(args, ctx, opPayload, computed);
   return { computed, gcode, tool };
 }
@@ -243,7 +253,7 @@ export async function runRoughingJob(args: {
   const { mod, runtime, meshes, roughingDraft: draft } = args;
   const ctx = resolveCamJobContext(mod, runtime, meshes, args.setupDraft, draft.toolId);
   if (!ctx) return null;
-  const { data, setup, tool, idxMeshes, stock } = ctx;
+  const { setup, tool, idxMeshes, stock } = ctx;
   const jobKind =
     draft.kind === 'contour-3d' ? mod.CAM_CONTOUR_JOB_KIND : mod.CAM_ROUGHING_JOB_KIND;
   const jobInput: RoughingToolpathInput = {
@@ -278,12 +288,7 @@ export async function runRoughingJob(args: {
     rampLeadIn: draft.rampLeadIn,
     geometryHash: mod.computeCamGeometryHash(runtime.store.getDocument(), setup),
   };
-  const existingRough = data.operations.find((o) => o.id === opPayload.id);
-  runtime.store.dispatch(
-    existingRough
-      ? updateCamOperationCommand(opPayload.id, opPayload)
-      : addCamOperationCommand(opPayload),
-  );
+  upsertCamOperation(runtime, opPayload);
   const gcode = emitJobGcode(args, ctx, opPayload, computed);
   return { computed, gcode, tool };
 }
@@ -327,7 +332,7 @@ export async function runDrillingJob(args: {
   const { mod, runtime, doc, meshes, drillingDraft: draft } = args;
   const ctx = resolveCamJobContext(mod, runtime, meshes, args.setupDraft, draft.toolId);
   if (!ctx) return null;
-  const { data, setup, tool, stock } = ctx;
+  const { setup, tool, stock } = ctx;
   const detected = mod.detectPartHoles(doc, Math.max(1, stock.max.z - stock.min.z));
   const holes: CamDrillHole[] =
     detected.length > 0
@@ -365,12 +370,7 @@ export async function runDrillingJob(args: {
     peck,
     customDepthMm: draft.customDepthMm,
   });
-  const existingDrill = data.operations.find((o) => o.id === opPayload.id);
-  runtime.store.dispatch(
-    existingDrill
-      ? updateCamOperationCommand(opPayload.id, opPayload)
-      : addCamOperationCommand(opPayload),
-  );
+  upsertCamOperation(runtime, opPayload);
   const gcode = emitJobGcode(args, ctx, opPayload, computed, computed.cycles);
   return { computed, gcode, tool };
 }
@@ -447,7 +447,7 @@ export async function run25dJob(args: {
   const doc = runtime.store.getDocument();
   const ctx = resolveCamJobContext(mod, runtime, meshes, args.setupDraft, d.toolId);
   if (!ctx) return null;
-  const { data, setup, tool, idxMeshes, stock } = ctx;
+  const { setup, tool, idxMeshes, stock } = ctx;
   const sketchIds = d.targetSketchId ? [d.targetSketchId] : undefined;
   const skLoops = mod.extractSketchLoops2d(doc, sketchIds);
   const loops =
@@ -474,12 +474,7 @@ export async function run25dJob(args: {
     args.onProgress,
   );
   const opPayload = build25dOpPayload({ mod, doc, setup, meshes, d, toolId: tool.id });
-  const existing = data.operations.find((o) => o.id === opPayload.id);
-  runtime.store.dispatch(
-    existing
-      ? updateCamOperationCommand(opPayload.id, opPayload)
-      : addCamOperationCommand(opPayload),
-  );
+  upsertCamOperation(runtime, opPayload);
   const gcode = buildMultiOpGcodeForDoc({
     mod,
     runtime,

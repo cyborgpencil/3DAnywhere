@@ -12,10 +12,10 @@ import {
   type OffscreenScopeLike,
 } from './camGpuHeightfieldGl';
 import { parseCamGcodeToSegments } from './gcodeParser';
+import { getCachedPartEnvelope } from './partEnvelopeCache';
 import {
   appendFixtureWarnings,
   buildHeightfieldMesh,
-  computePartEnvelope,
   computeSimGridDims,
   type CamSimWarning,
   type SimGridDims,
@@ -285,6 +285,42 @@ function stepGpuSimulationSegment(args: {
   );
 }
 
+function resolveGpuStepEnvelope(
+  s: number,
+  program: ReturnType<typeof resolveSimProgram>,
+  tcCursor: { idx: number },
+  input: StockSimulationInput,
+  activeTool: CamTool,
+  env: Float32Array,
+  res: GpuHeightfieldResources,
+  dims: SimGridDims,
+  stamps: number[],
+): { readonly activeTool: CamTool; readonly env: Float32Array } {
+  const nextTool = resolveGpuSegmentTool(
+    s,
+    program.toolChanges,
+    tcCursor,
+    input.tools,
+    activeTool,
+    res,
+    dims,
+    stamps,
+  );
+  if (nextTool.id === activeTool.id) return { activeTool, env };
+  return {
+    activeTool: nextTool,
+    env: getCachedPartEnvelope(
+      input.meshes,
+      input.stock,
+      nextTool,
+      dims.nx,
+      dims.ny,
+      dims.dx,
+      dims.dy,
+    ),
+  };
+}
+
 function runGpuSimulationPass(
   res: GpuHeightfieldResources,
   input: StockSimulationInput,
@@ -295,10 +331,10 @@ function runGpuSimulationPass(
   let activeTool = input.tool;
   prepareGpuPass(res, input.stock, dims, activeTool);
   const gougeMask = new Uint8Array(dims.totalCells);
-  const env = computePartEnvelope(
+  let env = getCachedPartEnvelope(
     input.meshes,
     input.stock,
-    input.tool,
+    activeTool,
     dims.nx,
     dims.ny,
     dims.dx,
@@ -316,16 +352,19 @@ function runGpuSimulationPass(
   const tcCursor = { idx: 0 };
 
   for (let s = 0; s < limit; s += 1) {
-    activeTool = resolveGpuSegmentTool(
+    const resolved = resolveGpuStepEnvelope(
       s,
-      program.toolChanges,
+      program,
       tcCursor,
-      input.tools,
+      input,
       activeTool,
+      env,
       res,
       dims,
       stamps,
     );
+    activeTool = resolved.activeTool;
+    env = resolved.env;
     const seg = segs[s];
     if (!seg) continue;
     stepGpuSimulationSegment({
