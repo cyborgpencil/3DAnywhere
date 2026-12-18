@@ -1,0 +1,1812 @@
+{
+  "chunk": "carvera-p3",
+  "feature": "Carvera Air Controller Phase 3: file transfer and CAM-to-machine jobs (CAM Mode, carveraLink + camDirectSend)",
+  "guesses": [
+    "Post & Export .nc adds a Send to Carvera action that stages the post-processed .nc into the Air Ctrl Connect & Files tab (Download .nc and Copy G-code always stay enabled for offline fallback).",
+    "Makera wire mode uploads use the real 0xB0-0xB6 handshake (PTYPE_FILE_START -> host 32-char MD5 0xB1 -> machine VIEW 0xB2 -> host >IH total_packets/packet_size -> 1-indexed DATA 0xB3 requests -> END 0xB4, CAN 0xB5, RETRY 0xB6); Smoothie mode falls back to modified XMODEM-CRC + MD5 check.",
+    "Transfer chunk sizes match transport limits: 128 B over USB serial and 8192 B over Wi-Fi; QuickLZ .lz compression is optional (opt-in toggle, used only if the target firmware requires .lz).",
+    "Status polling (?) automatically pauses during active file transfers so serial/TCP frames do not collide with upload packets, while Hold (!), Resume (~), and STOP (Ctrl-X) remain reachable above the tabs.",
+    "All upload, delete (rm), and play paths escape reserved characters before framing: \\ -> /, space -> \\x01, ? -> \\x02, & -> \\x03, ! -> \\x04, ~ -> \\x05.",
+    "SD job list (ls -e -s /sd/gcodes/) supports Refresh, Select, Delete (rm with confirmation), and Play SD locked behind a mandatory 3-check Operator-at-Machine confirmation modal (blocked in Alarm/Hold or camDirectSend: false); jobs never auto-start after upload or reconnect.",
+    "On the inner screen (752 x 835), the controller card docks strictly left of the x = 376 fold (right edge <= 368 px), uses a 2x2 DRO grid, and keeps all touch targets >= 44 px."
+  ],
+  "frames": [
+    {
+      "name": "cam-carvera-p3-01-desktop-post-send",
+      "layout": "desktop",
+      "title": "Post & Export .nc -> Send to Carvera (Desktop 1280x720)",
+      "caption": "1280x720 desktop. CAM Mode (Alt+6) Post & Export .nc panel showing Linter PASS, .nc preview, always-enabled offline Download .nc / Copy G-code, and new Send to Carvera button staging the job into Air Ctrl (gated by camDirectSend: false until hardware-verified).",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Post & Export .nc | Send to Carvera",
+        "right_label": "B&W mockup: Carvera Phase 3",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Post"
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 130,
+          "y": 140,
+          "w": 220,
+          "h": 125,
+          "label": "Bracket Part + Toolpaths"
+        },
+        {
+          "type": "arrow",
+          "x1": 455,
+          "y1": 210,
+          "x2": 828,
+          "y2": 210
+        },
+        {
+          "type": "text",
+          "x": 468,
+          "y": 192,
+          "txt": "Stage G-code -> Air Ctrl (Connect & Files)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "callout",
+          "x": 120,
+          "y": 330,
+          "w": 660,
+          "h": 215,
+          "title": "CAM Post -> Carvera Air Handoff & Path Escaping",
+          "lines": [
+            "- Post & Export .nc validates G-code (Linter PASS, <= 13,000 RPM) and keeps",
+            "  Download .nc / Copy G-code enabled at all times for offline fallback.",
+            "- Send to Carvera stages /sd/gcodes/<escaped_name>.nc into Air Ctrl.",
+            "- Path escaping (Makera upload/download/play):",
+            "  '\\\\' -> '/'   |   ' ' -> \\x01   |   '?' -> \\x02   |   '&' -> \\x03   |   '!' -> \\x04   |   '~' -> \\x05",
+            "- Blocked with inline reason if camDirectSend: false or controller disconnected.",
+            "- Never auto-starts play after transfer completes."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "Post & Export .nc",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1252,
+          "y": 76,
+          "txt": "Dialect: carvera-air@1",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "badge",
+          "x": 852,
+          "y": 88,
+          "w": 400,
+          "h": 24,
+          "label": "Linter PASS | 2 op(s) | G54 | ~14.2 min"
+        },
+
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 120,
+          "w": 400,
+          "title": "Operations & Preview",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Op 1",
+              "value": "T1 Contour (2.5d) [ON]"
+            },
+            {
+              "kind": "field",
+              "label": "Op 2",
+              "value": "T2 Drill Holes (drill) [ON]"
+            },
+            {
+              "kind": "field",
+              "label": "Target Path",
+              "value": "/sd/gcodes/bracket_op1.nc"
+            },
+            {
+              "kind": "field",
+              "label": "MD5 Digest",
+              "value": "9f84c2e1...3b7a (32 hex)"
+            }
+          ],
+          "buttons": []
+        },
+
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 322,
+          "w": 400,
+          "h": 148,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 340,
+          "txt": ";@MKR Carvera Air Post (carvera-air@1)",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 358,
+          "txt": "G90 G21 G54",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 376,
+          "txt": "M3 S12000",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 394,
+          "txt": "G0 X12.500 Y24.000 Z5.000",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 412,
+          "txt": "G1 Z-3.000 F320",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 430,
+          "txt": "M5 / M30 (1,420 bytes | 12 packets @ 128 B)",
+          "size": 10.5
+        },
+
+        {
+          "type": "badge",
+          "x": 852,
+          "y": 482,
+          "w": 400,
+          "h": 26,
+          "label": "Send to Carvera gated: camDirectSend OFF (save .nc)"
+        },
+        {
+          "type": "button",
+          "x": 852,
+          "y": 518,
+          "w": 195,
+          "h": 34,
+          "label": "Copy G-code",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1057,
+          "y": 518,
+          "w": 195,
+          "h": 34,
+          "label": "Download .nc",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 852,
+          "y": 562,
+          "w": 400,
+          "h": 38,
+          "label": "Send to Carvera... (Air Ctrl)",
+          "disabled": true,
+          "size": 12.5
+        },
+        {
+          "type": "button",
+          "x": 852,
+          "y": 612,
+          "w": 400,
+          "h": 32,
+          "label": "Close",
+          "size": 12
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p3-02-desktop-sd-jobs",
+      "layout": "desktop",
+      "title": "Carvera Air Controller - SD Jobs List (Desktop 1280x720)",
+      "caption": "1280x720 desktop. CAM Mode (Alt+6) Air Ctrl Connect & Files tab with persistent X/Y/Z/A DRO, pinned Hold/Resume/Cancel/STOP/Unlock row, SD jobs list (/sd/gcodes/ from ls -e -s), QuickLZ .lz opt-in toggle, Upload staged .nc, Delete (rm), Save .nc, and Play SD.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Connect & Files",
+        "right_label": "B&W mockup: Carvera Phase 3",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl"
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 195,
+          "y": 140,
+          "w": 240,
+          "h": 125,
+          "label": "Stock Setup (G54 Ready)"
+        },
+        {
+          "type": "callout",
+          "x": 120,
+          "y": 335,
+          "w": 660,
+          "h": 195,
+          "title": "SD Card Directory & Staged Job Actions",
+          "lines": [
+            "- SD listing queries 'ls -e -s /sd/gcodes/' in makera (0xA2) or smoothie.",
+            "- Staged job from Post & Export .nc shows filename, byte count, and MD5.",
+            "- Chunk size adapts to transport: 128 B over USB serial | 8192 B over Wi-Fi.",
+            "- QuickLZ (.lz, \\x00\\x00 prefix) is OFF by default; enable only if FW requires .lz.",
+            "- Delete sends 'rm /sd/gcodes/<escaped>' after confirmation.",
+            "- Offline Save .nc remains active even while disconnected or camDirectSend OFF."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "Carvera Air Controller",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1252,
+          "y": 76,
+          "txt": "camDirectSend: ON (flag)",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "badge",
+          "x": 852,
+          "y": 84,
+          "w": 400,
+          "h": 24,
+          "label": "Connected: Idle | CA1 (Makera 0x8668)"
+        },
+
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 114,
+          "w": 400,
+          "h": 40,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 132,
+          "txt": "WPos  X 0.00   Y 0.00   Z 5.00   A 0.00",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 148,
+          "txt": "F:0  S:0/12000  T:1  G54  Last reply: 0.1s",
+          "size": 10.5
+        },
+
+        {
+          "type": "button",
+          "x": 852,
+          "y": 162,
+          "w": 74,
+          "h": 28,
+          "label": "Hold !",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 931,
+          "y": 162,
+          "w": 82,
+          "h": 28,
+          "label": "Resume ~",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1018,
+          "y": 162,
+          "w": 78,
+          "h": 28,
+          "label": "Cancel ^Y",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 1101,
+          "y": 162,
+          "w": 76,
+          "h": 28,
+          "label": "STOP ^X",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1182,
+          "y": 162,
+          "w": 70,
+          "h": 28,
+          "label": "Unlock",
+          "disabled": true,
+          "size": 11.5
+        },
+
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 198,
+          "w": 400,
+          "h": 26,
+          "options": ["Connect", "Diagnose", "Jog & Spindle", "Probe & HW"],
+          "active": "Connect",
+          "size": 11
+        },
+
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 234,
+          "w": 400,
+          "title": "Staged Post Job (from CAM Post)",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "File",
+              "value": "bracket_op1.nc (1.4 KB)"
+            },
+            {
+              "kind": "field",
+              "label": "QuickLZ (.lz)",
+              "value": "[ ] Compress .lz (if FW requires)"
+            }
+          ],
+          "buttons": ["Save .nc", "Upload to SD"],
+          "active_button": "Upload to SD"
+        },
+
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 402,
+          "w": 400,
+          "h": 224,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 424,
+          "txt": "SD Jobs (/sd/gcodes/)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 1164,
+          "y": 408,
+          "w": 78,
+          "h": 26,
+          "label": "Refresh",
+          "size": 11
+        },
+
+        {
+          "type": "rect",
+          "x": 862,
+          "y": 442,
+          "w": 380,
+          "h": 34,
+          "fill": "#f0f0f0",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 872,
+          "y": 463,
+          "txt": "[*] bracket_op1.nc   1,420 B",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 1180,
+          "y": 446,
+          "w": 54,
+          "h": 26,
+          "label": "rm",
+          "size": 11
+        },
+
+        {
+          "type": "rect",
+          "x": 862,
+          "y": 482,
+          "w": 380,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 872,
+          "y": 503,
+          "txt": "[ ] facing_100x60.nc   840 B",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1180,
+          "y": 486,
+          "w": 54,
+          "h": 26,
+          "label": "rm",
+          "size": 11
+        },
+
+        {
+          "type": "rect",
+          "x": 862,
+          "y": 522,
+          "w": 380,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 872,
+          "y": 543,
+          "txt": "[ ] test_probe.nc   312 B",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1180,
+          "y": 526,
+          "w": 54,
+          "h": 26,
+          "label": "rm",
+          "size": 11
+        },
+
+        {
+          "type": "button",
+          "x": 862,
+          "y": 574,
+          "w": 380,
+          "h": 38,
+          "label": "Play SD: bracket_op1.nc...",
+          "active": true,
+          "size": 12.5
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p3-03-desktop-upload-progress",
+      "layout": "desktop",
+      "title": "Carvera Air Controller - Active Upload Progress (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Active 0xB0-0xB6 file transfer showing paused (?) status polling banner, Makera 0xB0-0xB6 vs Smoothie XMODEM-CRC protocol readout, 128 B USB / 8192 B Wi-Fi chunking, MD5/VIEW/DATA sequence progress bar, and Cancel (0xB5 CAN) while Hold/STOP stay active.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Upload Progress",
+        "right_label": "B&W mockup: Carvera Phase 3",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl"
+      },
+      "elements": [
+        {
+          "type": "callout",
+          "x": 115,
+          "y": 115,
+          "w": 665,
+          "h": 265,
+          "title": "Makera Binary Upload (0xB0-0xB6) & Smoothie XMODEM-CRC",
+          "lines": [
+            "1. 0xB0 PTYPE_FILE_START: 'upload /sd/gcodes/bracket_op1.nc\\n' (escaped path)",
+            "2. 0xB1 MD5: host sends 32-char lowercase MD5 hex digest",
+            "3. 0xB2 VIEW: machine signals readiness; host sends >IH (total_packets, pkt_size)",
+            "   (pkt_size = 128 B over USB Serial | 8192 B over Wi-Fi TCP 2222)",
+            "4. 0xB3 DATA: machine requests 1-indexed seq (>I); host sends >I seq + slice",
+            "   Machine sends 0xB6 RETRY on mismatch, 0xB4 END when all chunks received.",
+            "5. Smoothie fallback (M485.1): modified XMODEM-CRC (SOH/STX/EOT/ACK/NAK/C) + MD5.",
+            "6. ? status polling stays PAUSED until END or CAN (0xB5) completes."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 115,
+          "y": 420,
+          "w": 665,
+          "h": 140,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 135,
+          "y": 448,
+          "txt": "Wire Handshake Sequence (No Auto-Play After END)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 135,
+          "y": 466,
+          "w": 118,
+          "h": 34,
+          "label": "0xB0 START"
+        },
+        {
+          "type": "arrow",
+          "x1": 258,
+          "y1": 483,
+          "x2": 284,
+          "y2": 483
+        },
+        {
+          "type": "badge",
+          "x": 288,
+          "y": 466,
+          "w": 108,
+          "h": 34,
+          "label": "0xB1 MD5"
+        },
+        {
+          "type": "arrow",
+          "x1": 401,
+          "y1": 483,
+          "x2": 427,
+          "y2": 483
+        },
+        {
+          "type": "badge",
+          "x": 431,
+          "y": 466,
+          "w": 114,
+          "h": 34,
+          "label": "0xB2 VIEW"
+        },
+        {
+          "type": "arrow",
+          "x1": 550,
+          "y1": 483,
+          "x2": 576,
+          "y2": 483
+        },
+        {
+          "type": "badge",
+          "x": 580,
+          "y": 466,
+          "w": 180,
+          "h": 34,
+          "label": "0xB3 DATA -> 0xB4 END"
+        },
+        {
+          "type": "text",
+          "x": 135,
+          "y": 530,
+          "txt": "Abort anytime sends 0xB5 CAN (Makera) or 0x18 CAN (XMODEM) and resumes 5 Hz ? poll.",
+          "size": 11
+        },
+
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "Carvera Air Controller",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 852,
+          "y": 86,
+          "w": 400,
+          "h": 24,
+          "label": "Connected: Uploading | ? Status Poll PAUSED"
+        },
+
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 116,
+          "w": 400,
+          "h": 38,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 134,
+          "txt": "Last WPos  X 0.00   Y 0.00   Z 5.00   A 0.00",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 148,
+          "txt": "(frozen while transfer owns transport)",
+          "size": 10
+        },
+
+        {
+          "type": "button",
+          "x": 852,
+          "y": 162,
+          "w": 74,
+          "h": 28,
+          "label": "Hold !",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 931,
+          "y": 162,
+          "w": 82,
+          "h": 28,
+          "label": "Resume ~",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1018,
+          "y": 162,
+          "w": 78,
+          "h": 28,
+          "label": "Cancel ^Y",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 1101,
+          "y": 162,
+          "w": 76,
+          "h": 28,
+          "label": "STOP ^X",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1182,
+          "y": 162,
+          "w": 70,
+          "h": 28,
+          "label": "Unlock",
+          "disabled": true,
+          "size": 11.5
+        },
+
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 198,
+          "w": 400,
+          "h": 26,
+          "options": ["Connect", "Diagnose", "Jog & Spindle", "Probe & HW"],
+          "active": "Connect",
+          "size": 11
+        },
+
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 236,
+          "w": 400,
+          "title": "Uploading to Carvera SD...",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Protocol",
+              "value": "Makera Framed (0xB0-0xB6)"
+            },
+            {
+              "kind": "field",
+              "label": "Fallback",
+              "value": "Smoothie XMODEM-CRC ready"
+            },
+            {
+              "kind": "field",
+              "label": "Dest Path",
+              "value": "/sd/gcodes/bracket_op1.nc"
+            },
+            {
+              "kind": "field",
+              "label": "Chunk Size",
+              "value": "128 B (USB) | 120 pkts"
+            },
+            {
+              "kind": "field",
+              "label": "Stage",
+              "value": "0xB3 DATA seq 48 / 120 (40%)"
+            },
+            {
+              "kind": "field",
+              "label": "Retries",
+              "value": "0xB6: 0  |  MD5: 0xB1 ACK"
+            }
+          ],
+          "buttons": []
+        },
+
+        {
+          "type": "rect",
+          "x": 864,
+          "y": 496,
+          "w": 376,
+          "h": 20,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4
+        },
+        {
+          "type": "rect",
+          "x": 864,
+          "y": 496,
+          "w": 150,
+          "h": 20,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 534,
+          "txt": "40% (6,144 / 15,360 B)  -  Status poll (?) paused",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 864,
+          "y": 556,
+          "w": 376,
+          "h": 38,
+          "label": "Cancel Upload (0xB5 CAN)",
+          "active": true,
+          "size": 12.5
+        },
+        {
+          "type": "button",
+          "x": 864,
+          "y": 606,
+          "w": 376,
+          "h": 34,
+          "label": "Play SD (disabled until transfer completes)",
+          "disabled": true,
+          "size": 11.5
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p3-04-desktop-play-confirm",
+      "layout": "desktop",
+      "title": "Carvera Air Controller - Play SD Job Confirmation (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Operator-at-Machine confirmation modal before firing 'play /sd/gcodes/bracket_op1.nc', showing 3 mandatory safety checkboxes, WCS/MD5 verification, active Hold/STOP bar, and block rules (Alarm/Hold/camDirectSend OFF).",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Operator-at-Machine Check",
+        "right_label": "B&W mockup: Carvera Phase 3",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 150,
+          "y": 110,
+          "w": 610,
+          "h": 465,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 172,
+          "y": 144,
+          "txt": "Operator-at-Machine Safety Check (Play SD Job)",
+          "size": 16,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 172,
+          "y": 162,
+          "w": 566,
+          "h": 28,
+          "label": "Command: play /sd/gcodes/bracket_op1.nc  |  WCS: G54  |  MD5 OK"
+        },
+        {
+          "type": "text",
+          "x": 172,
+          "y": 216,
+          "txt": "[x] 1. I am physically present at the Carvera Air machine now.",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 172,
+          "y": 248,
+          "txt": "[x] 2. Stock clamped, T1 collet tightened, Z zeroed, cover closed.",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 172,
+          "y": 280,
+          "txt": "[ ] 3. Toolpath clear of fixtures & E-STOP button within reach.",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 172,
+          "y": 310,
+          "w": 566,
+          "h": 110,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 186,
+          "y": 334,
+          "txt": "Safety Rules:",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 186,
+          "y": 356,
+          "txt": "- Start button unlocks ONLY when all 3 boxes are checked & state = Idle.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 186,
+          "y": 376,
+          "txt": "- Blocked in Alarm, Hold, Active Transfer, or camDirectSend: false.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 186,
+          "y": 396,
+          "txt": "- While running, DRO reads P:lines,pct,sec,playing from 5 Hz ? poll.",
+          "size": 11.5
+        },
+
+        {
+          "type": "button",
+          "x": 172,
+          "y": 448,
+          "w": 270,
+          "h": 42,
+          "label": "Cancel",
+          "size": 13
+        },
+        {
+          "type": "button",
+          "x": 468,
+          "y": 448,
+          "w": 270,
+          "h": 42,
+          "label": "Start Job (play) [Check 3]",
+          "disabled": true,
+          "size": 13
+        },
+        {
+          "type": "text",
+          "x": 172,
+          "y": 524,
+          "txt": "Note: Never auto-starts after upload or USB/Wi-Fi reconnect.",
+          "size": 11.5
+        },
+        {
+          "type": "arrow",
+          "x1": 760,
+          "y1": 592,
+          "x2": 845,
+          "y2": 592
+        },
+
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "Carvera Air Controller",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 852,
+          "y": 86,
+          "w": 400,
+          "h": 24,
+          "label": "Connected: Idle | MD5 Verified"
+        },
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 116,
+          "w": 400,
+          "h": 40,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 134,
+          "txt": "WPos  X 0.00   Y 0.00   Z 5.00   A 0.00",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 862,
+          "y": 150,
+          "txt": "P:0/320  0%  0s  playing=0",
+          "size": 10.5
+        },
+        {
+          "type": "button",
+          "x": 852,
+          "y": 162,
+          "w": 74,
+          "h": 28,
+          "label": "Hold !",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 931,
+          "y": 162,
+          "w": 82,
+          "h": 28,
+          "label": "Resume ~",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1018,
+          "y": 162,
+          "w": 78,
+          "h": 28,
+          "label": "Cancel ^Y",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 1101,
+          "y": 162,
+          "w": 76,
+          "h": 28,
+          "label": "STOP ^X",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1182,
+          "y": 162,
+          "w": 70,
+          "h": 28,
+          "label": "Unlock",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 198,
+          "w": 400,
+          "h": 26,
+          "options": ["Connect", "Diagnose", "Jog & Spindle", "Probe & HW"],
+          "active": "Connect",
+          "size": 11
+        },
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 236,
+          "w": 400,
+          "title": "Selected SD Job",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Selected",
+              "value": "/sd/gcodes/bracket_op1.nc"
+            },
+            {
+              "kind": "field",
+              "label": "Size / MD5",
+              "value": "1,420 B | 9f84c2e1...3b7a"
+            },
+            {
+              "kind": "field",
+              "label": "Last Upload",
+              "value": "0xB4 END verified"
+            }
+          ],
+          "buttons": ["Refresh", "Delete (rm)"],
+          "active_button": "Refresh"
+        },
+        {
+          "type": "button",
+          "x": 852,
+          "y": 574,
+          "w": 400,
+          "h": 40,
+          "label": "Play SD: bracket_op1.nc...",
+          "active": true,
+          "size": 12.5
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p3-05-inner-post-and-sd",
+      "layout": "inner",
+      "title": "Inner Screen: Send to Carvera & SD Jobs",
+      "caption": "752x835 inner screen. Crease-safe Connect & Files SD jobs card docked strictly left of x=376 fold (right edge 364 <= 368), 2x2 DRO, >=44 px emergency/tab/action targets; right half shows Post Export Send to Carvera handoff and path-escaping notes.",
+      "chrome": {
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "h": 750,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 98,
+          "y": 86,
+          "txt": "Carvera Air (Files)",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 98,
+          "y": 94,
+          "w": 256,
+          "h": 24,
+          "label": "Connected: Idle | CA1"
+        },
+
+        {
+          "type": "rect",
+          "x": 98,
+          "y": 124,
+          "w": 125,
+          "h": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 140,
+          "txt": "X 0.00",
+          "size": 12,
+          "bold": true
+        },
+        { "type": "text", "x": 104, "y": 154, "txt": "M -155.0", "size": 9.5 },
+        {
+          "type": "rect",
+          "x": 229,
+          "y": 124,
+          "w": 125,
+          "h": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 235,
+          "y": 140,
+          "txt": "Y 0.00",
+          "size": 12,
+          "bold": true
+        },
+        { "type": "text", "x": 235, "y": 154, "txt": "M -120.0", "size": 9.5 },
+        {
+          "type": "rect",
+          "x": 98,
+          "y": 164,
+          "w": 125,
+          "h": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 180,
+          "txt": "Z 5.00",
+          "size": 12,
+          "bold": true
+        },
+        { "type": "text", "x": 104, "y": 194, "txt": "M -25.0", "size": 9.5 },
+        {
+          "type": "rect",
+          "x": 229,
+          "y": 164,
+          "w": 125,
+          "h": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 235,
+          "y": 180,
+          "txt": "A 0.00",
+          "size": 12,
+          "bold": true
+        },
+        { "type": "text", "x": 235, "y": 194, "txt": "S:0  G54", "size": 9.5 },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 206,
+          "w": 82,
+          "h": 44,
+          "label": "Hold !",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 185,
+          "y": 206,
+          "w": 82,
+          "h": 44,
+          "label": "Resume ~",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 272,
+          "y": 206,
+          "w": 82,
+          "h": 44,
+          "label": "STOP ^X",
+          "active": true,
+          "size": 11.5
+        },
+
+        {
+          "type": "pill_row",
+          "x": 98,
+          "y": 258,
+          "w": 256,
+          "h": 44,
+          "options": ["Conn", "Diag", "Jog", "HW"],
+          "active": "Conn",
+          "size": 11
+        },
+
+        {
+          "type": "text",
+          "x": 98,
+          "y": 324,
+          "txt": "Staged: bracket_op1.nc (1.4 KB)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 336,
+          "w": 125,
+          "h": 44,
+          "label": "Save .nc",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 229,
+          "y": 336,
+          "w": 125,
+          "h": 44,
+          "label": "Upload",
+          "active": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 98,
+          "y": 404,
+          "txt": "SD Jobs (/sd/gcodes/)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 416,
+          "w": 256,
+          "h": 44,
+          "label": "Refresh SD List (ls -e -s)",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 468,
+          "w": 196,
+          "h": 44,
+          "label": "[*] bracket_op1.nc",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 300,
+          "y": 468,
+          "w": 54,
+          "h": 44,
+          "label": "rm",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 520,
+          "w": 196,
+          "h": 44,
+          "label": "[ ] facing_100.nc",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 300,
+          "y": 520,
+          "w": 54,
+          "h": 44,
+          "label": "rm",
+          "size": 11.5
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 584,
+          "w": 256,
+          "h": 48,
+          "label": "Play SD Job...",
+          "active": true,
+          "size": 12.5
+        },
+        {
+          "type": "text",
+          "x": 98,
+          "y": 656,
+          "txt": "Right edge 364 <= 368; targets >= 44 px.",
+          "size": 10.5
+        },
+
+        {
+          "type": "rect",
+          "x": 392,
+          "y": 90,
+          "w": 276,
+          "h": 270,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 116,
+          "txt": "Post & Export (Inner)",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 404,
+          "y": 132,
+          "w": 252,
+          "h": 26,
+          "label": "Linter PASS | carvera-air@1"
+        },
+        {
+          "type": "button",
+          "x": 404,
+          "y": 174,
+          "w": 252,
+          "h": 44,
+          "label": "Download .nc (Offline)",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 404,
+          "y": 230,
+          "w": 252,
+          "h": 44,
+          "label": "Send to Carvera... (Stage)",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 298,
+          "txt": "Needs camDirectSend ON + link.",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 320,
+          "txt": "Escapes \\->/, ' '->\\x01, ?&!~",
+          "size": 10.5
+        },
+
+        {
+          "type": "callout",
+          "x": 392,
+          "y": 388,
+          "w": 276,
+          "h": 152,
+          "title": "Crease-Safe Transfer",
+          "lines": [
+            "- Fold x=376 stays clear.",
+            "- 128 B USB / 8192 B Wi-Fi.",
+            "- Opt-in QuickLZ .lz.",
+            "- Hold/STOP pinned >=44 px."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cam-carvera-p3-06-inner-upload-play",
+      "layout": "inner",
+      "title": "Inner Screen: Upload Progress & Play Confirmation",
+      "caption": "752x835 inner screen. Crease-safe upload progress card strictly left of x=376 fold (paused ? poll banner, 0xB0-0xB6 / XMODEM-CRC, >=44 px Cancel CAN); right half shows >=44 px Operator-at-Machine Play SD confirmation modal.",
+      "chrome": {
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Air Ctrl",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "h": 750,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 98,
+          "y": 86,
+          "txt": "Carvera Air (Upload)",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 98,
+          "y": 96,
+          "w": 256,
+          "h": 26,
+          "label": "Uploading | ? Poll PAUSED"
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 134,
+          "w": 82,
+          "h": 44,
+          "label": "Hold !",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 185,
+          "y": 134,
+          "w": 82,
+          "h": 44,
+          "label": "Resume ~",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 272,
+          "y": 134,
+          "w": 82,
+          "h": 44,
+          "label": "STOP ^X",
+          "active": true,
+          "size": 11.5
+        },
+
+        {
+          "type": "pill_row",
+          "x": 98,
+          "y": 188,
+          "w": 256,
+          "h": 44,
+          "options": ["Conn", "Diag", "Jog", "HW"],
+          "active": "Conn",
+          "size": 11
+        },
+
+        {
+          "type": "rect",
+          "x": 98,
+          "y": 244,
+          "w": 256,
+          "h": 196,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 268,
+          "txt": "Makera 0xB0-0xB6 (128 B USB)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 290,
+          "txt": "Path: /sd/gcodes/bracket_op1.nc",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 310,
+          "txt": "0xB1 MD5 OK | 0xB2 VIEW OK",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 330,
+          "txt": "0xB3 DATA seq 48/120 (40%)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 108,
+          "y": 346,
+          "w": 236,
+          "h": 22,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4
+        },
+        {
+          "type": "rect",
+          "x": 108,
+          "y": 346,
+          "w": 95,
+          "h": 22,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 390,
+          "txt": "Smoothie XMODEM-CRC fallback ready",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 412,
+          "txt": "0xB6 Retries: 0",
+          "size": 10.5
+        },
+
+        {
+          "type": "button",
+          "x": 98,
+          "y": 456,
+          "w": 256,
+          "h": 48,
+          "label": "Cancel Upload (0xB5 CAN)",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 516,
+          "w": 256,
+          "h": 44,
+          "label": "Play SD (after upload)",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "rect",
+          "x": 392,
+          "y": 105,
+          "w": 276,
+          "h": 388,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 134,
+          "txt": "Operator-at-Machine Check",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 404,
+          "y": 150,
+          "w": 252,
+          "h": 26,
+          "label": "play /sd/gcodes/bracket_op1.nc"
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 198,
+          "txt": "[x] Physically at Carvera Air",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 224,
+          "txt": "[x] Stock, collet & cover OK",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 250,
+          "txt": "[ ] Path clear & E-stop near",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 404,
+          "y": 292,
+          "w": 252,
+          "h": 44,
+          "label": "Cancel",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 404,
+          "y": 348,
+          "w": 252,
+          "h": 44,
+          "label": "Start Job (play) [Need 3/3]",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 420,
+          "txt": "Blocked in Alarm, Hold, or",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 440,
+          "txt": "when camDirectSend is OFF.",
+          "size": 11
+        }
+      ]
+    }
+  ]
+}
