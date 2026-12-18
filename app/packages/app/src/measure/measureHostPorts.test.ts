@@ -135,7 +135,13 @@ describe('createMeasureHostPorts', () => {
     expect(pts?.positions[3]).toBe(10);
 
     ports.scans.scale(scanId, 2);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(
+      () => {
+        const n = rt.store.getDocument().nodes[scanId];
+        expect(n?.kind === 'scan' ? n.boundsMm.maxX : NaN).toBeCloseTo(20, 5);
+      },
+      { timeout: 5000, interval: 25 },
+    );
 
     const updated = rt.store.getDocument().nodes[scanId];
     expect(updated?.kind === 'scan' ? updated.boundsMm.maxX : NaN).toBeCloseTo(20, 5);
