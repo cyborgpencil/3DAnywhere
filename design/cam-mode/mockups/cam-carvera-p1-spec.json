@@ -1,0 +1,4002 @@
+{
+ "chunk": "carvera-p1",
+ "feature": "Carvera Air Controller Phase 1: connection, live DRO and diagnostics (CAM Mode, camV4Connect)",
+ "guesses": [
+  "Connect, status polling (?), diagnose and M119 are read-only and run whenever camV4Connect is on; every command that moves the machine or writes to it (jog, spindle, upload, play) stays behind camDirectSend (default OFF) until verified on real hardware.",
+  "Hold (!), STOP (Ctrl-X) and Unlock ($X) are visible in every tab and state; they are greyed (disabled) only while no port is open.",
+  "A new Diagnose tab is added after Connect & Files; the tab order is Connect & Files, Diagnose, Jog & Spindle, Probe & Config. The DRO moves above the tabs and is always visible.",
+  "DRO shows work position (WPos) large and machine position (MPos) small for X, Y, Z and A, with feed, spindle RPM, tool, WCS and job line underneath; placeholders (dashes, dashed outline) show when no status has arrived.",
+  "Status polling defaults to 5 per second; the panel shows the rate and the age of the last reply.",
+  "Baud boost to 1.5 Mbaud is an opt-in checkbox, off by default (Community firmware 2.1.0c or newer, reverts after about 15 s of silence).",
+  "The mock Carvera is a checkbox in the Connect tab for CI and offline demos; it is never selected automatically.",
+  "A lost connection greys the last values and offers Reconnect; nothing ever resumes or restarts a job on its own.",
+  "On the inner screen the card is docked left of the x=376 fold, DRO is a 2x2 grid, and all controls are at least 44 px.",
+  "Numbers in the sketches are illustrative and not to scale."
+ ],
+ "frames": [
+  {
+   "name": "cam-carvera-p1-01-desktop-connect",
+   "layout": "desktop",
+   "title": "Carvera Air Controller - Connect (Desktop 1280x720)",
+   "caption": "1280x720 desktop. CAM Mode (Alt+6) with Air Ctrl open. Connect tab while connecting: transport and port picker, baud boost option, wire-mode autodetect, mock machine, four-step handshake checklist, dashed DRO placeholders, Hold/STOP/Unlock visible but disabled until the port is open.",
+   "chrome": {
+    "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Connect",
+    "right_label": "B&W mockup: Carvera Phase 1",
+    "mode": "CAM",
+    "left_tools": [
+     "Stock",
+     "Tools",
+     "2.5D",
+     "3D",
+     "4-Axis",
+     "Probe",
+     "Sim",
+     "Post",
+     "Air Ctrl"
+    ],
+    "active_left": "Air Ctrl"
+   },
+   "elements": [
+    {
+     "type": "rect",
+     "x": 840,
+     "y": 54,
+     "w": 424,
+     "h": 652,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 10
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 78,
+     "txt": "Carvera Air Controller",
+     "size": 15,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1252,
+     "y": 78,
+     "txt": "camV4Connect",
+     "size": 11,
+     "bold": false,
+     "anchor": "end"
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 88,
+     "w": 400,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 13
+    },
+    {
+     "type": "centered_text",
+     "cx": 1052.0,
+     "cy": 101,
+     "txt": "Connecting... USB Web Serial",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 130,
+     "txt": "Position: large = work (WPos), small = machine (MPos)",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 6,
+     "dash": "4,3"
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 153,
+     "txt": "X",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 182,
+     "txt": "- - -",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 202,
+     "txt": "M - - -",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 954.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 6,
+     "dash": "4,3"
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 153,
+     "txt": "Y",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 182,
+     "txt": "- - -",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 202,
+     "txt": "M - - -",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1056.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 6,
+     "dash": "4,3"
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 153,
+     "txt": "Z",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 182,
+     "txt": "- - -",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 202,
+     "txt": "M - - -",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1158.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 6,
+     "dash": "4,3"
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 153,
+     "txt": "A",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 182,
+     "txt": "- - -",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 202,
+     "txt": "M - - -",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 234,
+     "txt": "No status yet (port closed)",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 852,
+     "y": 250,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "Hold (!)",
+     "active": false,
+     "disabled": true,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 987.3333333333334,
+     "y": 250,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "STOP (Ctrl-X)",
+     "active": true,
+     "disabled": true,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1122.6666666666667,
+     "y": 250,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "Unlock ($X)",
+     "active": false,
+     "disabled": true,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 900.5,
+     "cy": 307.0,
+     "txt": "Connect & Files",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 953.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1001.5,
+     "cy": 307.0,
+     "txt": "Diagnose",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1054.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1102.5,
+     "cy": 307.0,
+     "txt": "Jog & Spindle",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1155.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1203.5,
+     "cy": 307.0,
+     "txt": "Probe & Config",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "oblique_box",
+     "x": 150,
+     "y": 250,
+     "w": 420,
+     "h": 230,
+     "label": "Carvera Air bed"
+    },
+    {
+     "type": "circle",
+     "cx": 330,
+     "cy": 330,
+     "r": 9
+    },
+    {
+     "type": "line",
+     "x1": 321,
+     "y1": 330,
+     "x2": 339,
+     "y2": 330,
+     "sw": 1.2
+    },
+    {
+     "type": "line",
+     "x1": 330,
+     "y1": 321,
+     "x2": 330,
+     "y2": 339,
+     "sw": 1.2
+    },
+    {
+     "type": "arrow",
+     "x1": 440,
+     "y1": 200,
+     "x2": 340,
+     "y2": 322,
+     "sw": 1.4
+    },
+    {
+     "type": "rect",
+     "x": 380,
+     "y": 168,
+     "w": 170,
+     "h": 34,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 8
+    },
+    {
+     "type": "centered_text",
+     "cx": 465,
+     "cy": 185,
+     "txt": "Tool marker follows MPos",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 348,
+     "txt": "Transport",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 936,
+     "y": 332,
+     "w": 316,
+     "h": 24,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 3
+    },
+    {
+     "type": "text",
+     "x": 944,
+     "y": 348,
+     "txt": "USB Web Serial (FT232R 115200)",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 376,
+     "txt": "Port",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 936,
+     "y": 360,
+     "w": 316,
+     "h": 24,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 3
+    },
+    {
+     "type": "text",
+     "x": 944,
+     "y": 376,
+     "txt": "FT232R 0403:6001 (remembered)",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 852,
+     "y": 392,
+     "w": 150,
+     "h": 28,
+     "label": "Choose USB port...",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1010,
+     "y": 392,
+     "w": 110,
+     "h": 28,
+     "label": "Disconnect",
+     "active": false,
+     "disabled": true,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1128,
+     "y": 392,
+     "w": 124,
+     "h": 28,
+     "label": "Connect",
+     "active": true,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "checkbox",
+     "x": 852,
+     "y": 430,
+     "label": "Boost to 1.5 Mbaud after connect (FW 2.1.0c+)",
+     "checked": false,
+     "size": 11.5
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 470,
+     "txt": "Wire mode",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 936,
+     "y": 454,
+     "w": 316,
+     "h": 24,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 3
+    },
+    {
+     "type": "text",
+     "x": 944,
+     "y": 470,
+     "txt": "Autodetect (echo echo)",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "checkbox",
+     "x": 852,
+     "y": 486,
+     "label": "Mock Carvera (CI and offline demo, no hardware)",
+     "checked": false,
+     "size": 11.5
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 514,
+     "w": 400,
+     "h": 106,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 531,
+     "txt": "Connection steps",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 552,
+     "txt": "[x]",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 890,
+     "y": 552,
+     "txt": "Port open, 115200 8N1, no flow control",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 569,
+     "txt": "[x]",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 890,
+     "y": 569,
+     "txt": "DTR low, wait 0.5 s, flush, DTR high, send newline",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 586,
+     "txt": "[>]",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 890,
+     "y": 586,
+     "txt": "Protocol probe: echo echo (3 tries) -> makera?",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 603,
+     "txt": "[ ]",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 890,
+     "y": 603,
+     "txt": "Read model + version, start ? status polling",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 652,
+     "w": 400,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.3,
+     "rx": 4,
+     "dash": "5,4"
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 669,
+     "txt": "Read-only: connect, status ?, diagnose and M119 run now.",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 685,
+     "txt": "Motion, Upload, Play stay off (camDirectSend=false).",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "callout",
+     "x": 108,
+     "y": 540,
+     "w": 660,
+     "h": 150,
+     "title": "Phase 1: connect (guesses recorded in CHECKPOINT)",
+     "lines": [
+      "Hold and STOP stay on screen in every tab; greyed until a port is open.",
+      "DRO shows dashes (no values) while disconnected or connecting.",
+      "Mock Carvera replaces hardware in CI; same panel, same state machine.",
+      "Never auto-starts a job after reconnect (existing rule kept)."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "cam-carvera-p1-02-desktop-dro",
+   "layout": "desktop",
+   "title": "Carvera Air Controller - Live DRO (Desktop 1280x720)",
+   "caption": "1280x720 desktop. Connected and Idle: persistent X/Y/Z/A DRO (WPos large, MPos small) with feed, spindle, tool, WCS and job row, always-on Hold/STOP/Unlock, connect tab with polling health, Phase 3 SD jobs placeholder, read-only gate note, bed sketch with tool marker.",
+   "chrome": {
+    "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Idle",
+    "right_label": "B&W mockup: Carvera Phase 1",
+    "mode": "CAM",
+    "left_tools": [
+     "Stock",
+     "Tools",
+     "2.5D",
+     "3D",
+     "4-Axis",
+     "Probe",
+     "Sim",
+     "Post",
+     "Air Ctrl"
+    ],
+    "active_left": "Air Ctrl"
+   },
+   "elements": [
+    {
+     "type": "rect",
+     "x": 840,
+     "y": 54,
+     "w": 424,
+     "h": 652,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 10
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 78,
+     "txt": "Carvera Air Controller",
+     "size": 15,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1252,
+     "y": 78,
+     "txt": "camV4Connect",
+     "size": 11,
+     "bold": false,
+     "anchor": "end"
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 88,
+     "w": 400,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 13
+    },
+    {
+     "type": "centered_text",
+     "cx": 1052.0,
+     "cy": 101,
+     "txt": "Connected | USB | makera | CA1 FW 2.2.0c",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 130,
+     "txt": "Position: large = work (WPos), small = machine (MPos)",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 153,
+     "txt": "X",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 182,
+     "txt": "12.50",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 202,
+     "txt": "M 112.50",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 954.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 153,
+     "txt": "Y",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 182,
+     "txt": "-3.25",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 202,
+     "txt": "M 96.75",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1056.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 153,
+     "txt": "Z",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 182,
+     "txt": "5.00",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 202,
+     "txt": "M -45.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1158.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 153,
+     "txt": "A",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 182,
+     "txt": "0.00",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 202,
+     "txt": "M 0.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 234,
+     "txt": "F 0/0 mm/min 100%   S 0 RPM 100%   T1   G54   Job: none",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 852,
+     "y": 250,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "Hold (!)",
+     "active": false,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 987.3333333333334,
+     "y": 250,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "STOP (Ctrl-X)",
+     "active": true,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1122.6666666666667,
+     "y": 250,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "Unlock ($X)",
+     "active": false,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 900.5,
+     "cy": 307.0,
+     "txt": "Connect & Files",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 953.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1001.5,
+     "cy": 307.0,
+     "txt": "Diagnose",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1054.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1102.5,
+     "cy": 307.0,
+     "txt": "Jog & Spindle",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1155.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1203.5,
+     "cy": 307.0,
+     "txt": "Probe & Config",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "oblique_box",
+     "x": 150,
+     "y": 250,
+     "w": 420,
+     "h": 230,
+     "label": "Carvera Air bed"
+    },
+    {
+     "type": "circle",
+     "cx": 330,
+     "cy": 330,
+     "r": 9
+    },
+    {
+     "type": "line",
+     "x1": 321,
+     "y1": 330,
+     "x2": 339,
+     "y2": 330,
+     "sw": 1.2
+    },
+    {
+     "type": "line",
+     "x1": 330,
+     "y1": 321,
+     "x2": 330,
+     "y2": 339,
+     "sw": 1.2
+    },
+    {
+     "type": "arrow",
+     "x1": 440,
+     "y1": 200,
+     "x2": 340,
+     "y2": 322,
+     "sw": 1.4
+    },
+    {
+     "type": "rect",
+     "x": 380,
+     "y": 168,
+     "w": 170,
+     "h": 34,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 8
+    },
+    {
+     "type": "centered_text",
+     "cx": 465,
+     "cy": 185,
+     "txt": "Tool marker follows MPos",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 350,
+     "txt": "Port",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 936,
+     "y": 334,
+     "w": 316,
+     "h": 24,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 3
+    },
+    {
+     "type": "text",
+     "x": 944,
+     "y": 350,
+     "txt": "FT232R 0403:6001 - open 115200",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 380,
+     "txt": "Wire mode",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 936,
+     "y": 364,
+     "w": 316,
+     "h": 24,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 3
+    },
+    {
+     "type": "text",
+     "x": 944,
+     "y": 380,
+     "txt": "makera (autodetected)",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 852,
+     "y": 398,
+     "w": 150,
+     "h": 28,
+     "label": "Choose USB port...",
+     "active": false,
+     "disabled": true,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1010,
+     "y": 398,
+     "w": 110,
+     "h": 28,
+     "label": "Disconnect",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1128,
+     "y": 398,
+     "w": 124,
+     "h": 28,
+     "label": "Connect",
+     "active": false,
+     "disabled": true,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "checkbox",
+     "x": 852,
+     "y": 440,
+     "label": "Boost to 1.5 Mbaud (reverts after 15 s idle)",
+     "checked": false,
+     "size": 11.5
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 470,
+     "w": 400,
+     "h": 86,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 488,
+     "txt": "Status polling (?)",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 508,
+     "txt": "Rate: 5 per second   Last reply: 80 ms ago",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 528,
+     "txt": "Link: OK (idle timeout 10 s on Wi-Fi never hit)",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 547,
+     "txt": "Format: tolerant parser, FW 2.2.0c and 2.3.0c",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 568,
+     "w": 400,
+     "h": 70,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 6,
+     "dash": "5,4"
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 586,
+     "txt": "SD Jobs (/sd/gcodes/): arrives in Phase 3",
+     "size": 11.5,
+     "bold": true
+    },
+    {
+     "type": "button",
+     "x": 862,
+     "y": 598,
+     "w": 100,
+     "h": 30,
+     "label": "Upload",
+     "active": false,
+     "disabled": true,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 970,
+     "y": 598,
+     "w": 100,
+     "h": 30,
+     "label": "Play SD",
+     "active": false,
+     "disabled": true,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1078,
+     "y": 598,
+     "w": 100,
+     "h": 30,
+     "label": "Save .nc",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 652,
+     "w": 400,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.3,
+     "rx": 4,
+     "dash": "5,4"
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 669,
+     "txt": "Read-only now: status, diagnose, M119. Hold and STOP work.",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 685,
+     "txt": "Motion, Upload, Play stay off (camDirectSend=false).",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "callout",
+     "x": 108,
+     "y": 540,
+     "w": 660,
+     "h": 150,
+     "title": "Phase 1: live position readout (DRO)",
+     "lines": [
+      "Large numbers are work coordinates (WPos, current G54..G59.3); small are machine (MPos).",
+      "Info row: feed, spindle RPM with override, active tool, WCS, job line (idle: none).",
+      "Bed sketch tool marker follows MPos from the same status reports.",
+      "State pill reads Idle / Run / Hold / Alarm / Home from the ? reply."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "cam-carvera-p1-03-desktop-diagnose",
+   "layout": "desktop",
+   "title": "Carvera Air Controller - Diagnose (Desktop 1280x720)",
+   "caption": "1280x720 desktop. New Diagnose tab: eight input chips (4 endstops, cover, Z probe, E-stop, front button), spindle and PSU temperatures with halt limits, Run diagnose / Run M119 / Copy report, and a read-only console of recent replies. DRO and Hold/STOP stay above the tabs.",
+   "chrome": {
+    "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Diagnose",
+    "right_label": "B&W mockup: Carvera Phase 1",
+    "mode": "CAM",
+    "left_tools": [
+     "Stock",
+     "Tools",
+     "2.5D",
+     "3D",
+     "4-Axis",
+     "Probe",
+     "Sim",
+     "Post",
+     "Air Ctrl"
+    ],
+    "active_left": "Air Ctrl"
+   },
+   "elements": [
+    {
+     "type": "rect",
+     "x": 840,
+     "y": 54,
+     "w": 424,
+     "h": 652,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 10
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 78,
+     "txt": "Carvera Air Controller",
+     "size": 15,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1252,
+     "y": 78,
+     "txt": "camV4Connect",
+     "size": 11,
+     "bold": false,
+     "anchor": "end"
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 88,
+     "w": 400,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 13
+    },
+    {
+     "type": "centered_text",
+     "cx": 1052.0,
+     "cy": 101,
+     "txt": "Connected | USB | makera | CA1 FW 2.2.0c",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 130,
+     "txt": "Position: large = work (WPos), small = machine (MPos)",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 153,
+     "txt": "X",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 182,
+     "txt": "12.50",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 202,
+     "txt": "M 112.50",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 954.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 153,
+     "txt": "Y",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 182,
+     "txt": "-3.25",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 202,
+     "txt": "M 96.75",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1056.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 153,
+     "txt": "Z",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 182,
+     "txt": "5.00",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 202,
+     "txt": "M -45.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1158.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 153,
+     "txt": "A",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 182,
+     "txt": "0.00",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 202,
+     "txt": "M 0.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 234,
+     "txt": "F 0/0 mm/min 100%   S 0 RPM 100%   T1   G54   Job: none",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 852,
+     "y": 250,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "Hold (!)",
+     "active": false,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 987.3333333333334,
+     "y": 250,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "STOP (Ctrl-X)",
+     "active": true,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1122.6666666666667,
+     "y": 250,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "Unlock ($X)",
+     "active": false,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 900.5,
+     "cy": 307.0,
+     "txt": "Connect & Files",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 953.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1001.5,
+     "cy": 307.0,
+     "txt": "Diagnose",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 1054.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1102.5,
+     "cy": 307.0,
+     "txt": "Jog & Spindle",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1155.0,
+     "y": 294,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1203.5,
+     "cy": 307.0,
+     "txt": "Probe & Config",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "oblique_box",
+     "x": 150,
+     "y": 250,
+     "w": 420,
+     "h": 230,
+     "label": "Carvera Air bed"
+    },
+    {
+     "type": "circle",
+     "cx": 330,
+     "cy": 330,
+     "r": 9
+    },
+    {
+     "type": "line",
+     "x1": 321,
+     "y1": 330,
+     "x2": 339,
+     "y2": 330,
+     "sw": 1.2
+    },
+    {
+     "type": "line",
+     "x1": 330,
+     "y1": 321,
+     "x2": 330,
+     "y2": 339,
+     "sw": 1.2
+    },
+    {
+     "type": "arrow",
+     "x1": 440,
+     "y1": 200,
+     "x2": 340,
+     "y2": 322,
+     "sw": 1.4
+    },
+    {
+     "type": "rect",
+     "x": 380,
+     "y": 168,
+     "w": 170,
+     "h": 34,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 8
+    },
+    {
+     "type": "centered_text",
+     "cx": 465,
+     "cy": 185,
+     "txt": "Tool marker follows MPos",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 340,
+     "txt": "Switches and inputs (M119 and diagnose)",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 348,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 364,
+     "txt": "X end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 381,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 953.5,
+     "y": 348,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 961.5,
+     "y": 364,
+     "txt": "Y end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 961.5,
+     "y": 381,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1055.0,
+     "y": 348,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1063.0,
+     "y": 364,
+     "txt": "Z end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1063.0,
+     "y": 381,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1156.5,
+     "y": 348,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1164.5,
+     "y": 364,
+     "txt": "A end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1164.5,
+     "y": 381,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 394,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 410,
+     "txt": "Cover",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 427,
+     "txt": "closed",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 953.5,
+     "y": 394,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 961.5,
+     "y": 410,
+     "txt": "Z probe",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 961.5,
+     "y": 427,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1055.0,
+     "y": 394,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1063.0,
+     "y": 410,
+     "txt": "E-stop",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1063.0,
+     "y": 427,
+     "txt": "released",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1156.5,
+     "y": 394,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1164.5,
+     "y": 410,
+     "txt": "Front btn",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1164.5,
+     "y": 427,
+     "txt": "up",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 452,
+     "txt": "Temperatures (halts at 70 C spindle, 60 C PSU)",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 476,
+     "txt": "Spindle",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 916,
+     "y": 460,
+     "w": 132.0,
+     "h": 24,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 3
+    },
+    {
+     "type": "text",
+     "x": 924,
+     "y": 476,
+     "txt": "38 C",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 1056.0,
+     "y": 476,
+     "txt": "PSU",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1100.0,
+     "y": 460,
+     "w": 152.0,
+     "h": 24,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 3
+    },
+    {
+     "type": "text",
+     "x": 1108.0,
+     "y": 476,
+     "txt": "31 C",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 852,
+     "y": 496,
+     "w": 126,
+     "h": 30,
+     "label": "Run diagnose",
+     "active": true,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 986,
+     "y": 496,
+     "w": 126,
+     "h": 30,
+     "label": "Run M119",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1120,
+     "y": 496,
+     "w": 132,
+     "h": 30,
+     "label": "Copy report",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 536,
+     "w": 400,
+     "h": 112,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 4
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 552,
+     "txt": "Console (last replies, read-only commands only)",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 570,
+     "txt": "> ?          <Idle|MPos:112.5,96.8,-45,0|WPos:12.5,-3.3,5,0|...>",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 589,
+     "txt": "> M119       X:0 Y:0 Z:0 A:0 cover:closed probe:open",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 608,
+     "txt": "> diagnose   state ok; spindle 38 C; psu 31 C; estop released",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 627,
+     "txt": "> model      CA1  (version 2.2.0c)",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 652,
+     "w": 400,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.3,
+     "rx": 4,
+     "dash": "5,4"
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 669,
+     "txt": "Diagnose and M119 are read-only; no motion is sent from here.",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 685,
+     "txt": "Anything that moves the machine stays off (camDirectSend=false).",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "callout",
+     "x": 108,
+     "y": 540,
+     "w": 660,
+     "h": 150,
+     "title": "Phase 1: diagnostics",
+     "lines": [
+      "New Diagnose tab: endstops, cover, Z probe, E-stop, front button, temperatures.",
+      "A hit endstop or open cover gets a heavy outline (bold value) so it reads at a glance.",
+      "Run diagnose sends diagnose; Run M119 sends M119; Copy report copies the text.",
+      "Console shows the last replies, no command line (read-only in Phase 1)."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "cam-carvera-p1-04-desktop-alarm",
+   "layout": "desktop",
+   "title": "Carvera Air Controller - Alarm (Desktop 1280x720)",
+   "caption": "1280x720 desktop. Alarm state: heavy state pill and banner, Unlock ($X) active, halt reasons (Z end stop hit, cover open) from diagnose/M119, Run diagnose / Run M119 / Copy report, and a link-lost example with Reconnect.",
+   "chrome": {
+    "subtitle": "CAM Mode (Alt+6) | Carvera Air Controller | Alarm",
+    "right_label": "B&W mockup: Carvera Phase 1",
+    "mode": "CAM",
+    "left_tools": [
+     "Stock",
+     "Tools",
+     "2.5D",
+     "3D",
+     "4-Axis",
+     "Probe",
+     "Sim",
+     "Post",
+     "Air Ctrl"
+    ],
+    "active_left": "Air Ctrl"
+   },
+   "elements": [
+    {
+     "type": "rect",
+     "x": 840,
+     "y": 54,
+     "w": 424,
+     "h": 652,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 10
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 78,
+     "txt": "Carvera Air Controller",
+     "size": 15,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1252,
+     "y": 78,
+     "txt": "camV4Connect",
+     "size": 11,
+     "bold": false,
+     "anchor": "end"
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 88,
+     "w": 400,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.2,
+     "rx": 13
+    },
+    {
+     "type": "centered_text",
+     "cx": 1052.0,
+     "cy": 101,
+     "txt": "Connected | USB | makera | CA1 | ALARM (H:1)",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 130,
+     "txt": "Position: large = work (WPos), small = machine (MPos)",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 153,
+     "txt": "X",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 182,
+     "txt": "12.50",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 202,
+     "txt": "M 112.50",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 954.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 153,
+     "txt": "Y",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 182,
+     "txt": "-3.25",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 962.0,
+     "y": 202,
+     "txt": "M 96.75",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1056.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 153,
+     "txt": "Z",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 182,
+     "txt": "5.00",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1064.0,
+     "y": 202,
+     "txt": "M -45.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1158.0,
+     "y": 136,
+     "w": 94.0,
+     "h": 78,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 153,
+     "txt": "A",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 182,
+     "txt": "0.00",
+     "size": 19,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1166.0,
+     "y": 202,
+     "txt": "M 0.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 234,
+     "txt": "F 0/0 mm/min 100%   S 0 RPM 100%   T1   G54   Job: none",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 246,
+     "w": 400,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 4
+    },
+    {
+     "type": "centered_text",
+     "cx": 1052.0,
+     "cy": 259,
+     "txt": "ALARM: halted. Motion and Play are off until Unlock",
+     "size": 11.5,
+     "bold": true
+    },
+    {
+     "type": "button",
+     "x": 852,
+     "y": 280,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "Hold (!)",
+     "active": false,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 987.3333333333334,
+     "y": 280,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "STOP (Ctrl-X)",
+     "active": true,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1122.6666666666667,
+     "y": 280,
+     "w": 129.33333333333334,
+     "h": 32,
+     "label": "Unlock ($X)",
+     "active": true,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 324,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 900.5,
+     "cy": 337.0,
+     "txt": "Connect & Files",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 953.0,
+     "y": 324,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1001.5,
+     "cy": 337.0,
+     "txt": "Diagnose",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 1054.0,
+     "y": 324,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1102.5,
+     "cy": 337.0,
+     "txt": "Jog & Spindle",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1155.0,
+     "y": 324,
+     "w": 97.0,
+     "h": 26,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 1203.5,
+     "cy": 337.0,
+     "txt": "Probe & Config",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "oblique_box",
+     "x": 150,
+     "y": 250,
+     "w": 420,
+     "h": 230,
+     "label": "Carvera Air bed"
+    },
+    {
+     "type": "circle",
+     "cx": 330,
+     "cy": 330,
+     "r": 9
+    },
+    {
+     "type": "line",
+     "x1": 321,
+     "y1": 330,
+     "x2": 339,
+     "y2": 330,
+     "sw": 1.2
+    },
+    {
+     "type": "line",
+     "x1": 330,
+     "y1": 321,
+     "x2": 330,
+     "y2": 339,
+     "sw": 1.2
+    },
+    {
+     "type": "arrow",
+     "x1": 440,
+     "y1": 200,
+     "x2": 340,
+     "y2": 322,
+     "sw": 1.4
+    },
+    {
+     "type": "rect",
+     "x": 380,
+     "y": 168,
+     "w": 170,
+     "h": 34,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 8
+    },
+    {
+     "type": "centered_text",
+     "cx": 465,
+     "cy": 185,
+     "txt": "Tool marker follows MPos",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 852,
+     "y": 370,
+     "txt": "Why is it halted? (read from diagnose and M119)",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 378,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 394,
+     "txt": "X end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 411,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 953.5,
+     "y": 378,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 961.5,
+     "y": 394,
+     "txt": "Y end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 961.5,
+     "y": 411,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1055.0,
+     "y": 378,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1063.0,
+     "y": 394,
+     "txt": "Z end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1063.0,
+     "y": 411,
+     "txt": "HIT",
+     "size": 11.5,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 1156.5,
+     "y": 378,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1164.5,
+     "y": 394,
+     "txt": "A end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1164.5,
+     "y": 411,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852.0,
+     "y": 424,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 440,
+     "txt": "Cover",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 860.0,
+     "y": 457,
+     "txt": "OPEN",
+     "size": 11.5,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 953.5,
+     "y": 424,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 961.5,
+     "y": 440,
+     "txt": "Z probe",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 961.5,
+     "y": 457,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1055.0,
+     "y": 424,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1063.0,
+     "y": 440,
+     "txt": "E-stop",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1063.0,
+     "y": 457,
+     "txt": "released",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 1156.5,
+     "y": 424,
+     "w": 95.5,
+     "h": 40,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 1164.5,
+     "y": 440,
+     "txt": "Front btn",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 1164.5,
+     "y": 457,
+     "txt": "up",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 476,
+     "w": 400,
+     "h": 62,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 494,
+     "txt": "Alarm: Z end stop hit and cover open",
+     "size": 12.5,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 511,
+     "txt": "1. Close the cover and clear the Z end stop.",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 528,
+     "txt": "2. Press Unlock ($X), then home ($H) in Phase 2.",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 852,
+     "y": 548,
+     "w": 126,
+     "h": 30,
+     "label": "Run diagnose",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 986,
+     "y": 548,
+     "w": 126,
+     "h": 30,
+     "label": "Run M119",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 1120,
+     "y": 548,
+     "w": 132,
+     "h": 30,
+     "label": "Copy report",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 590,
+     "w": 400,
+     "h": 52,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.8,
+     "rx": 8,
+     "dash": "6,4"
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 608,
+     "txt": "Link lost example (USB unplugged):",
+     "size": 11.5,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 862,
+     "y": 628,
+     "txt": "Last DRO greyed. Never auto-starts.",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 1132,
+     "y": 602,
+     "w": 110,
+     "h": 30,
+     "label": "Reconnect",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 852,
+     "y": 652,
+     "w": 400,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.3,
+     "rx": 4,
+     "dash": "5,4"
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 669,
+     "txt": "While Alarm or halted, motion and Play stay disabled.",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 860,
+     "y": 685,
+     "txt": "Hold, STOP, Unlock and Diagnose always work.",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "callout",
+     "x": 108,
+     "y": 540,
+     "w": 660,
+     "h": 150,
+     "title": "Phase 1: alarm and error states",
+     "lines": [
+      "Alarm shows a heavy state pill, a banner and Unlock ($X) as the active button.",
+      "Halt reasons are listed from the same diagnose and M119 read.",
+      "Unplugged cable: values grey out, a plain Reconnect button appears.",
+      "No automatic reconnect-and-resume of any job."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "cam-carvera-p1-05-inner-connect",
+   "layout": "inner",
+   "title": "Carvera Air Controller - Connect (Inner screen)",
+   "caption": "752x835 inner screen. Controller card docked left of the x=376 fold: connection status pill, 2x2 DRO, Hold/STOP/Unlock at 46 px, four tabs at 44 px, Connect tab with port, wire mode, Disconnect, boost, mock.",
+   "chrome": {
+    "mode": "CAM",
+    "left_tools": [
+     "Stock",
+     "Tools",
+     "2.5D",
+     "3D",
+     "Probe",
+     "Sim",
+     "Air Ctrl"
+    ],
+    "active_left": "Air Ctrl",
+    "show_crease": true
+   },
+   "elements": [
+    {
+     "type": "rect",
+     "x": 92,
+     "y": 62,
+     "w": 276,
+     "h": 740,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 10
+    },
+    {
+     "type": "text",
+     "x": 102,
+     "y": 86,
+     "txt": "Carvera Air Controller",
+     "size": 14,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 102,
+     "y": 96,
+     "w": 256,
+     "h": 36,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.4,
+     "rx": 18
+    },
+    {
+     "type": "centered_text",
+     "cx": 230.0,
+     "cy": 114,
+     "txt": "Connected | USB | makera | CA1",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 142,
+     "w": 125.0,
+     "h": 60,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 158,
+     "txt": "X",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 180,
+     "txt": "12.50",
+     "size": 18,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 196,
+     "txt": "M 112.50",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 233.0,
+     "y": 142,
+     "w": 125.0,
+     "h": 60,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 158,
+     "txt": "Y",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 180,
+     "txt": "-3.25",
+     "size": 18,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 196,
+     "txt": "M 96.75",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 208,
+     "w": 125.0,
+     "h": 60,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 224,
+     "txt": "Z",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 246,
+     "txt": "5.00",
+     "size": 18,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 262,
+     "txt": "M -45.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 233.0,
+     "y": 208,
+     "w": 125.0,
+     "h": 60,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 224,
+     "txt": "A",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 246,
+     "txt": "0.00",
+     "size": 18,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 262,
+     "txt": "M 0.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 102,
+     "y": 290,
+     "txt": "F 0/0  S 0 RPM  T1  G54",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 102,
+     "y": 300,
+     "w": 81.33333333333333,
+     "h": 46,
+     "label": "Hold",
+     "active": false,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 189.33333333333331,
+     "y": 300,
+     "w": 81.33333333333333,
+     "h": 46,
+     "label": "STOP",
+     "active": true,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 276.66666666666663,
+     "y": 300,
+     "w": 81.33333333333333,
+     "h": 46,
+     "label": "Unlock",
+     "active": false,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 356,
+     "w": 61.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 132.5,
+     "cy": 378,
+     "txt": "Connect",
+     "size": 10.5,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 167.0,
+     "y": 356,
+     "w": 61.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 197.5,
+     "cy": 378,
+     "txt": "Diagnose",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 232.0,
+     "y": 356,
+     "w": 61.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 262.5,
+     "cy": 378,
+     "txt": "Jog",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 297.0,
+     "y": 356,
+     "w": 61.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 327.5,
+     "cy": 378,
+     "txt": "Probe",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 102,
+     "y": 426,
+     "txt": "Port: FT232R 0403:6001",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 102,
+     "y": 444,
+     "txt": "Wire mode: makera (autodetected)",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 102,
+     "y": 456,
+     "w": 256,
+     "h": 44,
+     "label": "Disconnect",
+     "active": false,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 102,
+     "y": 506,
+     "w": 256,
+     "h": 44,
+     "label": "Choose USB port...",
+     "active": false,
+     "disabled": true,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "checkbox",
+     "x": 102,
+     "y": 568,
+     "label": "Boost to 1.5 Mbaud",
+     "checked": false,
+     "size": 11.5
+    },
+    {
+     "type": "checkbox",
+     "x": 102,
+     "y": 602,
+     "label": "Mock Carvera (no hardware)",
+     "checked": false,
+     "size": 11.5
+    },
+    {
+     "type": "rect",
+     "x": 102,
+     "y": 636,
+     "w": 256,
+     "h": 64,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110,
+     "y": 656,
+     "txt": "Polling 5/s, last 80 ms ago",
+     "size": 11.5,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110,
+     "y": 676,
+     "txt": "Link OK. Never auto-starts.",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 102,
+     "y": 712,
+     "w": 256,
+     "h": 56,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 6,
+     "dash": "5,4"
+    },
+    {
+     "type": "text",
+     "x": 110,
+     "y": 734,
+     "txt": "Read-only now. Motion, Upload,",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 110,
+     "y": 752,
+     "txt": "Play off (camDirectSend=false).",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "oblique_box",
+     "x": 396,
+     "y": 200,
+     "w": 200,
+     "h": 130,
+     "label": "Carvera bed"
+    },
+    {
+     "type": "circle",
+     "cx": 490,
+     "cy": 255,
+     "r": 8
+    },
+    {
+     "type": "callout",
+     "x": 392,
+     "y": 540,
+     "w": 280,
+     "h": 112,
+     "title": "Fold-safe, 44 px targets",
+     "lines": [
+      "Panel stays left of x=376.",
+      "DRO and Hold/STOP always on top."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "cam-carvera-p1-06-inner-diagnose",
+   "layout": "inner",
+   "title": "Carvera Air Controller - Diagnose (Inner screen)",
+   "caption": "752x835 inner screen. Alarm state with Diagnose tab: 2-column input chips (heavy outline on hit or open), temperatures, Diagnose / M119 / Copy report at 44 px, and the halt-reason banner.",
+   "chrome": {
+    "mode": "CAM",
+    "left_tools": [
+     "Stock",
+     "Tools",
+     "2.5D",
+     "3D",
+     "Probe",
+     "Sim",
+     "Air Ctrl"
+    ],
+    "active_left": "Air Ctrl",
+    "show_crease": true
+   },
+   "elements": [
+    {
+     "type": "rect",
+     "x": 92,
+     "y": 62,
+     "w": 276,
+     "h": 740,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 10
+    },
+    {
+     "type": "text",
+     "x": 102,
+     "y": 86,
+     "txt": "Carvera Air Controller",
+     "size": 14,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 102,
+     "y": 96,
+     "w": 256,
+     "h": 36,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.2,
+     "rx": 18
+    },
+    {
+     "type": "centered_text",
+     "cx": 230.0,
+     "cy": 114,
+     "txt": "ALARM (H:1) | CA1",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 142,
+     "w": 125.0,
+     "h": 60,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 158,
+     "txt": "X",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 180,
+     "txt": "12.50",
+     "size": 18,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 196,
+     "txt": "M 112.50",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 233.0,
+     "y": 142,
+     "w": 125.0,
+     "h": 60,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 158,
+     "txt": "Y",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 180,
+     "txt": "-3.25",
+     "size": 18,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 196,
+     "txt": "M 96.75",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 208,
+     "w": 125.0,
+     "h": 60,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 224,
+     "txt": "Z",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 246,
+     "txt": "5.00",
+     "size": 18,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 262,
+     "txt": "M -45.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 233.0,
+     "y": 208,
+     "w": 125.0,
+     "h": 60,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.0,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 224,
+     "txt": "A",
+     "size": 12,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 246,
+     "txt": "0.00",
+     "size": 18,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 262,
+     "txt": "M 0.00",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 102,
+     "y": 290,
+     "txt": "F 0/0  S 0 RPM  T1  G54",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 102,
+     "y": 300,
+     "w": 81.33333333333333,
+     "h": 46,
+     "label": "Hold",
+     "active": false,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 189.33333333333331,
+     "y": 300,
+     "w": 81.33333333333333,
+     "h": 46,
+     "label": "STOP",
+     "active": true,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 276.66666666666663,
+     "y": 300,
+     "w": 81.33333333333333,
+     "h": 46,
+     "label": "Unlock",
+     "active": true,
+     "disabled": false,
+     "size": 12,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 356,
+     "w": 61.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 132.5,
+     "cy": 378,
+     "txt": "Connect",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 167.0,
+     "y": 356,
+     "w": 61.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 197.5,
+     "cy": 378,
+     "txt": "Diagnose",
+     "size": 10.5,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 232.0,
+     "y": 356,
+     "w": 61.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 262.5,
+     "cy": 378,
+     "txt": "Jog",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 297.0,
+     "y": 356,
+     "w": 61.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.0,
+     "rx": 5
+    },
+    {
+     "type": "centered_text",
+     "cx": 327.5,
+     "cy": 378,
+     "txt": "Probe",
+     "size": 10.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 412,
+     "w": 125.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 430,
+     "txt": "X end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 447,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 233.0,
+     "y": 412,
+     "w": 125.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 430,
+     "txt": "Y end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 447,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 460,
+     "w": 125.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 478,
+     "txt": "Z end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 495,
+     "txt": "HIT",
+     "size": 11.5,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 233.0,
+     "y": 460,
+     "w": 125.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 478,
+     "txt": "A end",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 495,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 508,
+     "w": 125.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.4,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 526,
+     "txt": "Cover",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 543,
+     "txt": "OPEN",
+     "size": 11.5,
+     "bold": true
+    },
+    {
+     "type": "rect",
+     "x": 233.0,
+     "y": 508,
+     "w": 125.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 526,
+     "txt": "Z probe",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 543,
+     "txt": "open",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 102.0,
+     "y": 556,
+     "w": 125.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 574,
+     "txt": "E-stop",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110.0,
+     "y": 591,
+     "txt": "released",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "rect",
+     "x": 233.0,
+     "y": 556,
+     "w": 125.0,
+     "h": 44,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 1.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 574,
+     "txt": "Front btn",
+     "size": 11,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 241.0,
+     "y": 591,
+     "txt": "up",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "text",
+     "x": 102,
+     "y": 622,
+     "txt": "Spindle 38 C   PSU 31 C",
+     "size": 11.5,
+     "bold": false
+    },
+    {
+     "type": "button",
+     "x": 102,
+     "y": 632,
+     "w": 125.0,
+     "h": 44,
+     "label": "Diagnose",
+     "active": true,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 233.0,
+     "y": 632,
+     "w": 125.0,
+     "h": 44,
+     "label": "M119",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "button",
+     "x": 102,
+     "y": 682,
+     "w": 256,
+     "h": 44,
+     "label": "Copy report",
+     "active": false,
+     "disabled": false,
+     "size": 11.5,
+     "rx": 6
+    },
+    {
+     "type": "rect",
+     "x": 102,
+     "y": 734,
+     "w": 256,
+     "h": 56,
+     "fill": "#ffffff",
+     "stroke": "#000000",
+     "sw": 2.2,
+     "rx": 6
+    },
+    {
+     "type": "text",
+     "x": 110,
+     "y": 754,
+     "txt": "Alarm: Z end stop, cover open",
+     "size": 11.5,
+     "bold": true
+    },
+    {
+     "type": "text",
+     "x": 110,
+     "y": 774,
+     "txt": "Close cover, then Unlock ($X)",
+     "size": 11,
+     "bold": false
+    },
+    {
+     "type": "oblique_box",
+     "x": 396,
+     "y": 200,
+     "w": 200,
+     "h": 130,
+     "label": "Carvera bed"
+    },
+    {
+     "type": "callout",
+     "x": 392,
+     "y": 540,
+     "w": 280,
+     "h": 112,
+     "title": "Alarm on the inner screen",
+     "lines": [
+      "Unlock is the active button.",
+      "Diagnose lists the halt reasons."
+     ]
+    }
+   ]
+  }
+ ]
+}
