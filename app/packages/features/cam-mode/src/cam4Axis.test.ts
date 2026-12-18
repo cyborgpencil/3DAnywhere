@@ -8,8 +8,9 @@ import {
   generateRotaryWrapToolpath,
   resolveCylinderStockSpec,
 } from './cam4Axis';
+import { rotaryBlankRadiusAt } from './cam4AxisSampler';
 import { simulateCylinderStockRemoval } from './camCylinderSim';
-import { generateCamGcode } from './gcodePost';
+import { generateCamGcode, generateMultiOpCamGcode } from './gcodePost';
 import { lintCamGcode } from './gcodeLinter';
 import { collectIrTransferables, segmentsToToolpathIr, toolpathIrToSegments } from './toolpathIr';
 
@@ -161,7 +162,131 @@ describe('CAM-4AXIS rotary engine, IR, post guards & cylindrical sim', () => {
       progress01: 1,
     });
     expect(sim.removedPct).toBeGreaterThan(0);
-    expect(sim.stockMesh.positions.length).toBe(sim.nTheta * sim.nX * 3);
-    expect(sim.stockMesh.indices.length).toBe(sim.nTheta * (sim.nX - 1) * 6);
+    expect(sim.stockMesh.positions.length).toBe((sim.nTheta * sim.nX + 2) * 3);
+    expect(sim.stockMesh.indices.length).toBe(sim.nTheta * (sim.nX - 1) * 6 + sim.nTheta * 6);
+  });
+
+  it('samples angle-dependent 3D relief ridges and multi-stepdown square blank roughing', () => {
+    const positions = new Float32Array([
+      -20, 0, 14, 20, 0, 14, 20, 14, 0, -20, 14, 0, -20, 0, 8, 20, 0, 8,
+    ]);
+    const indices = new Uint32Array([0, 1, 2, 0, 2, 3, 0, 4, 5, 0, 5, 1]);
+    const squareSetup: CamStockSetup = {
+      ...ROTARY_SETUP,
+      cylinderDiameterMm: 35,
+      cylinderLengthMm: 80,
+      chuckKeepOutMm: 10,
+      tailstockKeepOutMm: 10,
+      squareRotaryBlank: true,
+    };
+    const spec = resolveCylinderStockSpec(squareSetup);
+    expect(rotaryBlankRadiusAt(35, 0, true)).toBeCloseTo(17.5, 2);
+    expect(rotaryBlankRadiusAt(35, Math.PI / 4, true)).toBeCloseTo(17.5 * Math.SQRT2, 2);
+
+    const rough = generateRotaryWrapToolpath({
+      mode: 'wrap-g93',
+      passKind: 'rough',
+      meshes: [{ positions, indices }],
+      cylinder: spec,
+      tool: TOOL,
+      stepoverMm: 8,
+      stepdownMm: 3,
+      stockToLeaveMm: 0.5,
+      safeZMm: 8,
+    });
+    const finish = generateRotaryWrapToolpath({
+      mode: 'wrap-g93',
+      passKind: 'finish',
+      meshes: [{ positions, indices }],
+      cylinder: spec,
+      tool: { ...TOOL, id: 'tool-vbit-30-02', kind: 'vbit', toolNumber: 12, tipDiameterMm: 0.2 },
+      stepoverMm: 8,
+      stepdownMm: 2,
+      stockToLeaveMm: 0,
+      safeZMm: 8,
+    });
+    expect(rough.segments.length).toBeGreaterThan(finish.segments.length);
+    const finishZs = finish.segments.filter((s) => s.kind === 'feed').map((s) => s.end.z);
+    expect(Math.max(...finishZs) - Math.min(...finishZs)).toBeGreaterThan(2);
+
+    const multiSim = simulateCylinderStockRemoval({
+      cylinder: spec,
+      tool: TOOL,
+      segments: rough.segments,
+      opPasses: [
+        { tool: TOOL, segments: rough.segments },
+        {
+          tool: {
+            ...TOOL,
+            id: 'tool-vbit-30-02',
+            kind: 'vbit',
+            toolNumber: 12,
+            tipDiameterMm: 0.2,
+          },
+          segments: finish.segments,
+        },
+      ],
+      progress01: 1,
+    });
+    expect(multiSim.removedPct).toBeGreaterThan(10);
+
+    const nc = generateMultiOpCamGcode({
+      projectName: 'Rotary Relief',
+      setup: squareSetup,
+      stock: STOCK,
+      operations: [
+        {
+          operation: {
+            id: 'op-rotary-wrap-g93-rough',
+            name: '4-Axis Wrap G93 Rough',
+            suppressed: false,
+            kind: 'rotary-wrap',
+            toolId: TOOL.id,
+            targetBodyIds: [],
+            stepoverMm: 8,
+            stepdownMm: 3,
+            stockToLeaveMm: 0.5,
+            climb: true,
+            rampLeadIn: false,
+            rotaryMode: 'wrap-g93',
+            rotaryPassKind: 'rough',
+            rotaryShrinkA: true,
+          },
+          tool: TOOL,
+          segments: rough.segments,
+        },
+        {
+          operation: {
+            id: 'op-rotary-wrap-g93-finish',
+            name: '4-Axis Wrap G93 Finish',
+            suppressed: false,
+            kind: 'rotary-wrap',
+            toolId: 'tool-vbit-30-02',
+            targetBodyIds: [],
+            stepoverMm: 8,
+            stepdownMm: 2,
+            stockToLeaveMm: 0,
+            climb: true,
+            rampLeadIn: false,
+            rotaryMode: 'wrap-g93',
+            rotaryPassKind: 'finish',
+            rotaryShrinkA: true,
+          },
+          tool: {
+            ...TOOL,
+            id: 'tool-vbit-30-02',
+            kind: 'vbit',
+            toolNumber: 12,
+            tipDiameterMm: 0.2,
+          },
+          segments: finish.segments,
+        },
+      ],
+    });
+    expect(nc).toContain('T12 M6');
+    expect(nc).toContain('G93');
+    expect(nc).toContain('G92.4 A0 S0');
+    expect(nc).toContain('G0 Z32.749');
+    expect(lintCamGcode(nc, { dialect: 'carvera-air' }).ok).toBe(true);
   });
 });

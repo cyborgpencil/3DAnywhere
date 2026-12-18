@@ -95,6 +95,7 @@ export type CamStockSetup = {
   readonly chuckKeepOutMm?: number | undefined;
   readonly tailstockEnabled?: boolean | undefined;
   readonly tailstockKeepOutMm?: number | undefined;
+  readonly squareRotaryBlank?: boolean | undefined;
 };
 
 export type CamOperationKind =
@@ -175,6 +176,7 @@ export type CamOperation = {
   readonly rotaryStartDeg?: number | undefined;
   readonly rotaryEndDeg?: number | undefined;
   readonly rotaryShrinkA?: boolean | undefined;
+  readonly rotaryPassKind?: 'rough' | 'finish' | undefined;
   readonly probeMacroKind?: CamProbeMacroKind | undefined;
   readonly probeToolMode?: 'wired-z' | '3d-probe' | undefined;
   readonly laserMode?: 'line' | 'fill' | 'offset-fill' | 'grayscale' | 'halftone' | undefined;

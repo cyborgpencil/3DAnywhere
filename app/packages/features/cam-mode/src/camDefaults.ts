@@ -248,6 +248,15 @@ export function computeBodiesBoundsMm(meshes: readonly IndexedMeshData[]): Bound
 
 /** Resolves stock bounding box + WCS origin from part bounds and setup settings. */
 export function computeStockBox(bounds: Bounds3D, setup: CamStockSetup): CamStockBox {
+  if (setup.stockShape === 'cylinder') {
+    const hx = Math.max(10, (setup.cylinderLengthMm ?? 140) * 0.5);
+    const hr = Math.max(5, (setup.cylinderDiameterMm ?? 60) * 0.5);
+    return {
+      min: { x: -hx, y: -hr, z: -hr },
+      max: { x: hx, y: hr, z: hr },
+      wcsOriginMm: { x: 0, y: 0, z: 0 },
+    };
+  }
   let min: Vec3Mm;
   let max: Vec3Mm;
   if (setup.mode === 'fixed' && setup.fixedSizeMm) {

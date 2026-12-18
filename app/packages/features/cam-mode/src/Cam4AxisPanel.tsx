@@ -12,16 +12,24 @@ const ROTARY_MODES = [
   { value: 'wrap-g93', label: 'Wrap G93', testId: 'cam-4axis-mode-wrap' },
 ] as const;
 
+const PASS_KINDS = [
+  { value: 'rough', label: 'Rough', testId: 'cam-4axis-pass-rough' },
+  { value: 'finish', label: 'Finish', testId: 'cam-4axis-pass-finish' },
+] as const;
+
 export type Cam4AxisDraft = {
   readonly mode: '3plus1' | 'wrap-g93';
+  readonly passKind?: 'rough' | 'finish' | undefined;
   readonly toolId: string;
   readonly diameterMm: number;
   readonly lengthMm: number;
   readonly chuckKeepOutMm: number;
   readonly tailstockEnabled: boolean;
   readonly tailstockKeepOutMm: number;
+  readonly squareStock?: boolean | undefined;
   readonly stepoverMm: number;
   readonly stepdownMm: number;
+  readonly stockToLeaveMm?: number | undefined;
   readonly shrinkA: boolean;
 };
 
@@ -64,6 +72,17 @@ function RotaryKeepOutCheckboxes(props: {
       <label className="cam-check">
         <input
           type="checkbox"
+          data-testid="cam-4axis-square-stock"
+          checked={Boolean(draft.squareStock)}
+          onChange={(e) => {
+            onChange({ squareStock: e.target.checked });
+          }}
+        />
+        Square blank
+      </label>
+      <label className="cam-check">
+        <input
+          type="checkbox"
           data-testid="cam-4axis-tailstock"
           checked={draft.tailstockEnabled}
           onChange={(e) => {
@@ -83,6 +102,72 @@ function RotaryKeepOutCheckboxes(props: {
         />
         G92.4 A0 S0
       </label>
+    </div>
+  );
+}
+
+function RotaryStockSizeGrid(props: {
+  readonly draft: Cam4AxisDraft;
+  readonly onChange: (patch: Partial<Cam4AxisDraft>) => void;
+}): ReactElement {
+  const { draft, onChange } = props;
+  return (
+    <div className="cam-fixed-grid">
+      <RotaryNumField
+        label="Ø Dia mm"
+        testId="cam-4axis-dia"
+        value={draft.diameterMm}
+        min={10}
+        max={CARVERA_AIR_4AXIS_MM.maxDiameterMm}
+        step={2}
+        onChange={(v) => {
+          onChange({ diameterMm: v });
+        }}
+      />
+      <RotaryNumField
+        label="Length mm"
+        testId="cam-4axis-len"
+        value={draft.lengthMm}
+        min={20}
+        max={CARVERA_AIR_4AXIS_MM.maxLengthMm}
+        step={5}
+        onChange={(v) => {
+          onChange({ lengthMm: v });
+        }}
+      />
+      <RotaryNumField
+        label="Chuck keep"
+        testId="cam-4axis-chuck"
+        value={draft.chuckKeepOutMm}
+        min={0}
+        max={60}
+        step={1}
+        onChange={(v) => {
+          onChange({ chuckKeepOutMm: v });
+        }}
+      />
+      <RotaryNumField
+        label="Stepover mm"
+        testId="cam-4axis-stepover"
+        value={draft.stepoverMm}
+        min={0.3}
+        max={20}
+        step={0.1}
+        onChange={(v) => {
+          onChange({ stepoverMm: v });
+        }}
+      />
+      <RotaryNumField
+        label="Stepdown mm"
+        testId="cam-4axis-stepdown"
+        value={draft.stepdownMm}
+        min={0.3}
+        max={10}
+        step={0.2}
+        onChange={(v) => {
+          onChange({ stepdownMm: v });
+        }}
+      />
     </div>
   );
 }
@@ -112,41 +197,7 @@ function RotaryConfigFields(props: {
           ))}
         </select>
       </div>
-      <div className="cam-fixed-grid">
-        <RotaryNumField
-          label="Ø Dia mm"
-          testId="cam-4axis-dia"
-          value={draft.diameterMm}
-          min={10}
-          max={CARVERA_AIR_4AXIS_MM.maxDiameterMm}
-          step={2}
-          onChange={(v) => {
-            onChange({ diameterMm: v });
-          }}
-        />
-        <RotaryNumField
-          label="Length mm"
-          testId="cam-4axis-len"
-          value={draft.lengthMm}
-          min={20}
-          max={CARVERA_AIR_4AXIS_MM.maxLengthMm}
-          step={5}
-          onChange={(v) => {
-            onChange({ lengthMm: v });
-          }}
-        />
-        <RotaryNumField
-          label="Chuck keep"
-          testId="cam-4axis-chuck"
-          value={draft.chuckKeepOutMm}
-          min={0}
-          max={60}
-          step={5}
-          onChange={(v) => {
-            onChange({ chuckKeepOutMm: v });
-          }}
-        />
-      </div>
+      <RotaryStockSizeGrid draft={draft} onChange={onChange} />
       <RotaryKeepOutCheckboxes draft={draft} onChange={onChange} />
     </>
   );
@@ -303,6 +354,15 @@ export function Cam4AxisPanel(props: {
         selectedValue={props.draft.mode}
         onSelect={(m) => {
           props.onChange({ mode: m as Cam4AxisDraft['mode'] });
+        }}
+      />
+      <DialogSegmentedRow
+        label="Pass"
+        options={PASS_KINDS}
+        selectedValue={props.draft.passKind ?? 'rough'}
+        onSelect={(p) => {
+          const passKind = p === 'finish' ? 'finish' : 'rough';
+          props.onChange({ passKind, stockToLeaveMm: passKind === 'rough' ? 0.5 : 0 });
         }}
       />
       <RotaryConfigFields draft={props.draft} tools={props.tools} onChange={props.onChange} />

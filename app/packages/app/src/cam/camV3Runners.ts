@@ -4,6 +4,27 @@ import { useCallback } from 'react';
 import type { CamFeatureModule } from './camLoader';
 import type { CamOpsDeps } from './camSessionHelpers';
 
+function apply4AxisResult(
+  deps: CamOpsDeps,
+  mod: CamFeatureModule,
+  out: NonNullable<Awaited<ReturnType<CamFeatureModule['run4AxisJob']>>>,
+): void {
+  const nextOpResults = { ...deps.opResults, [out.opId]: out.computed };
+  const projectData = mod.resolveCamProject(deps.runtime.store.getDocument());
+  const combinedSegs = projectData.operations
+    .filter((op) => !op.suppressed && (op.kind === 'rotary-wrap' || op.kind === 'rotary-indexed'))
+    .flatMap((op) => nextOpResults[op.id]?.segments ?? []);
+  deps.setSetupDraft(out.nextSetup);
+  deps.setRotaryResult(out.computed);
+  deps.setResult(
+    combinedSegs.length > 0 ? { ...out.computed, segments: combinedSegs } : out.computed,
+  );
+  deps.setOpResults(nextOpResults);
+  deps.setCylSimResult(null);
+  deps.setNcText(out.gcode);
+  deps.showToast(`Generated ${String(out.computed.segments.length)} 4-axis rotary segments`);
+}
+
 /** React handlers for CAM v3 (4-Axis Rotary, Cylindrical Sim & Probe Macros). */
 export function useCamV3Handlers(deps: CamOpsDeps, ensureLoaded: () => Promise<CamFeatureModule>) {
   const { runtime, setupDraft, showToast } = deps;
@@ -18,15 +39,9 @@ export function useCamV3Handlers(deps: CamOpsDeps, ensureLoaded: () => Promise<C
         meshes: deps.meshes,
         setupDraft,
         draft: deps.draft4Axis ?? mod.default4AxisDraft(mod, setupDraft),
+        opResults: deps.opResults,
       });
-      if (!out) return;
-      deps.setSetupDraft(out.nextSetup);
-      deps.setRotaryResult(out.computed);
-      deps.setResult(out.computed);
-      deps.setOpResults((cur) => ({ ...cur, [out.opId]: out.computed }));
-      deps.setCylSimResult(null);
-      deps.setNcText(out.gcode);
-      showToast(`Generated ${String(out.computed.segments.length)} 4-axis rotary segments`);
+      if (out) apply4AxisResult(deps, mod, out);
     } catch (err) {
       if (!isComputeJobCancelledError(err)) {
         showToast(err instanceof Error ? err.message : '4-Axis CAM failed', 'warn');
@@ -51,6 +66,7 @@ export function useCamV3Handlers(deps: CamOpsDeps, ensureLoaded: () => Promise<C
           setupDraft,
           draft: deps.draft4Axis ?? mod.default4AxisDraft(mod, setupDraft),
           result: deps.rotaryResult,
+          opResults: deps.opResults,
           progress01,
         });
         if (sim) deps.setCylSimResult(sim);

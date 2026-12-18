@@ -46,6 +46,7 @@ export {
   type RotaryCollisionWarning,
 } from '../../../features/cam-mode/src/cam4Axis';
 export type {
+  CylinderSimOpPass,
   CylinderSimulationInput,
   CylinderSimulationResult,
 } from '../../../features/cam-mode/src/camCylinderSim';

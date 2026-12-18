@@ -201,6 +201,7 @@ export type CamMachineVisual = {
   readonly toolLengthMm: number;
   readonly toolTipMm: Vec3Mm;
   readonly showStockBlock?: boolean | undefined;
+  readonly rotaryFixture?: boolean | undefined;
 };
 
 export type CamGuideCurveVisual = {
@@ -232,6 +233,7 @@ export type CamOverlaySpec = {
   readonly simBackend?: string | undefined;
   readonly guideCurves?: readonly CamGuideCurveVisual[] | undefined;
   readonly machine?: CamMachineVisual | null | undefined;
+  readonly rotaryAngleDeg?: number | undefined;
 };
 
 /** Host port for camera, viewport sizing, workspace mode, and external tool preview overlays. */

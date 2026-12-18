@@ -215,7 +215,28 @@ function addSpindleAndEndMill(group: Group, machine: CamMachineVisual): void {
   group.add(spindle);
 }
 
-/** Builds simple Carvera Air + SMW plate/vise/stock/spindle primitives (no 4th axis). */
+function addRotaryChuckAndTailstock(group: Group, stock: CamStockBoxVisual): void {
+  const rotary = new Group();
+  rotary.name = 'cam-machine-rotary-fixture';
+  const mat = new MeshStandardMaterial({ color: 0x3b444f, roughness: 0.55, metalness: 0.28 });
+  const cy = (stock.min.y + stock.max.y) * 0.5;
+  const cz = (stock.min.z + stock.max.z) * 0.5;
+  addBoxMesh(rotary, 'rotary-chuck-base', [24, 52, 48], [stock.min.x - 18, cy, cz], mat);
+  const chuck = new Mesh(new CylinderGeometry(22, 22, 12, 24), mat);
+  chuck.name = 'rotary-chuck-ring';
+  chuck.rotation.z = Math.PI / 2;
+  chuck.position.set(stock.min.x - 6, cy, cz);
+  rotary.add(chuck);
+  addBoxMesh(rotary, 'rotary-tailstock-base', [18, 42, 44], [stock.max.x + 15, cy, cz], mat);
+  const center = new Mesh(new CylinderGeometry(2, 7, 10, 16), mat);
+  center.name = 'rotary-tailstock-center';
+  center.rotation.z = Math.PI / 2;
+  center.position.set(stock.max.x + 5, cy, cz);
+  rotary.add(center);
+  group.add(rotary);
+}
+
+/** Builds simple Carvera Air + SMW plate/vise/stock/spindle primitives. */
 export function addCarveraAirMachineShapes(
   group: Group,
   stock: CamStockBoxVisual,
@@ -229,7 +250,11 @@ export function addCarveraAirMachineShapes(
   const plateTopZ = stock.min.z - CARVERA_AIR_DIMENSIONS_MM.viseMm.parallelHeightAbovePlate;
 
   addBedPlateAndSetter(group, cx, cy, plateTopZ);
-  addSmwHobbyVise(group, cx, stock, plateTopZ);
+  if (machine.rotaryFixture) {
+    addRotaryChuckAndTailstock(group, stock);
+  } else {
+    addSmwHobbyVise(group, cx, stock, plateTopZ);
+  }
 
   if (machine.showStockBlock !== false) {
     addBoxMesh(

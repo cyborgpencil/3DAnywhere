@@ -177,14 +177,20 @@ export function buildCamMachineVisual(args: {
     y: args.stockPreview.wcsOriginMm.y,
     z: args.stockPreview.max.z + 18,
   };
-  const toolTipMm =
-    args.panel === 'simulate' && args.segments.length > 0
+  const hasRotary = args.panel === 'rotary' || args.segments.some((s) => s.aDeg !== undefined);
+  const rawTip =
+    (args.panel === 'simulate' || args.panel === 'rotary') && args.segments.length > 0
       ? sampleToolpathTip(args.segments, args.simProgress01, homeMm)
       : homeMm;
+  const toolTipMm: Vec3Mm =
+    hasRotary && args.panel === 'rotary' && args.segments.length > 0
+      ? { x: rawTip.x, y: 0, z: Math.max(0, Math.hypot(rawTip.y, rawTip.z)) }
+      : rawTip;
   return {
     toolDiameterMm,
     toolLengthMm,
     toolTipMm,
-    showStockBlock: !(args.panel === 'simulate' && args.hasSimMesh),
+    rotaryFixture: hasRotary,
+    showStockBlock: !(args.hasSimMesh && (args.panel === 'simulate' || hasRotary)),
   };
 }

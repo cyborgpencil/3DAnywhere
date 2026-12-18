@@ -7,7 +7,13 @@ import type {
   Vec3Mm,
 } from '@3da/core';
 import type { CamDrillCycle } from './drilling';
-import { appendToolpathIrLines } from './gcodeIrPost';
+import {
+  appendCustomGcodeLines,
+  appendToolpathIrLines,
+  FALLBACK_MKR_TOOL,
+  resolveSafeRetractZMm,
+  sanitizeGcodeLine,
+} from './gcodeIrPost';
 import type { CamToolpathIR } from './toolpathIr';
 
 export const CARVERA_AIR_MAX_RPM = 13_000;
@@ -101,25 +107,6 @@ function validateFeed(feedMmMin: number): number {
     throw new Error(`Invalid cutting feed rate (${String(feedMmMin)} mm/min); must be > 0.`);
   }
   return Math.round(feedMmMin);
-}
-
-function stripCommentsForCheck(raw: string): string {
-  const noParens = raw.replace(/\([^)]*\)/g, ' ');
-  const semi = noParens.indexOf(';');
-  return (semi >= 0 ? noParens.slice(0, semi) : noParens).toUpperCase();
-}
-
-function sanitizeLine(raw: string): string | null {
-  const codeOnly = stripCommentsForCheck(raw);
-  if (/\bG0*20\b/.test(codeOnly)) {
-    throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
-  }
-  if (!/\bG28\.1\b/i.test(raw)) return raw;
-  const cleaned = raw
-    .replace(/\bG28\.1\b/gi, '')
-    .replace(/[ \t]{2,}/g, ' ')
-    .trim();
-  return cleaned.length > 0 ? cleaned : null;
 }
 
 function buildMkrPreviewHeaders(setup: CamStockSetup, tool: CamTool, stock: CamStockBox): string[] {
@@ -385,7 +372,7 @@ function appendOpBodyMoves(
 function finalizeSanitizedProgram(rawLines: readonly string[]): string {
   const sanitized: string[] = [];
   for (const line of rawLines) {
-    const clean = sanitizeLine(line);
+    const clean = sanitizeGcodeLine(line);
     if (clean !== null) sanitized.push(clean);
   }
   return `${sanitized.join('\n')}\n`;
@@ -397,9 +384,11 @@ export function generateCamGcode(input: GenerateGcodeInput): string {
     throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
   const { setup, tool, operation, stock } = input;
   const rawLines = buildHeader(setup, tool, operation, stock, input.maxSpindleRpm);
-  appendCustomLines(rawLines, input.customBlocks);
+  appendCustomGcodeLines(rawLines, input.customBlocks);
   appendOpBodyMoves(rawLines, input);
-  rawLines.push(`G0 Z${fmt(setup.safeZMm)}`, 'M5', 'M30', '%');
+  const hasRotary =
+    input.segments.some((s) => s.aDeg !== undefined) || Boolean(operation.rotaryMode);
+  rawLines.push(`G0 Z${fmt(resolveSafeRetractZMm(setup, hasRotary))}`, 'M5', 'M30', '%');
   return finalizeSanitizedProgram(rawLines);
 }
 
@@ -439,15 +428,6 @@ function appendToolChangeAndModal(
   return spindle.rpm;
 }
 
-function appendCustomLines(lines: string[], blocks: readonly string[] | undefined): void {
-  if (!blocks || blocks.length === 0) return;
-  for (const block of blocks) {
-    for (const line of block.split(/\r?\n/)) {
-      if (line.trim().length > 0) lines.push(line);
-    }
-  }
-}
-
 function buildMultiOpHeader(
   input: MultiOpGcodeInput,
   active: readonly MultiOpGcodeEntry[],
@@ -471,18 +451,7 @@ function buildMultiOpHeader(
     for (const tool of seenTools.values()) lines.push(buildMultiOpMkrToolHeader(tool));
     const stockHeaders = buildMkrPreviewHeaders(
       input.setup,
-      active[0]?.tool ?? {
-        id: 't1',
-        name: 'Default',
-        kind: 'flat',
-        toolNumber: 1,
-        diameterMm: 3.175,
-        fluteLengthMm: 12,
-        flutes: 2,
-        spindleRpm: 12000,
-        feedMmMin: 600,
-        plungeMmMin: 200,
-      },
+      active[0]?.tool ?? FALLBACK_MKR_TOOL,
       input.stock,
     );
     for (const h of stockHeaders.slice(1)) lines.push(h);
@@ -517,9 +486,11 @@ export function generateMultiOpCamGcode(input: MultiOpGcodeInput): string {
     }
     const customBlocks =
       entry.customBlocks ?? (operation.customGcode ? [operation.customGcode] : undefined);
-    appendCustomLines(rawLines, customBlocks);
+    appendCustomGcodeLines(rawLines, customBlocks);
     appendOpBodyMoves(rawLines, { setup: input.setup, stock: input.stock, ...entry });
-    rawLines.push(`G0 Z${fmt(input.setup.safeZMm)}`);
+    const hasRotary =
+      entry.segments.some((s) => s.aDeg !== undefined) || Boolean(operation.rotaryMode);
+    rawLines.push(`G0 Z${fmt(resolveSafeRetractZMm(input.setup, hasRotary))}`);
   }
 
   rawLines.push('M5', 'M30', '%');

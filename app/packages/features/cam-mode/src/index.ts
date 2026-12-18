@@ -242,6 +242,7 @@ export {
 } from './cam4Axis';
 export {
   simulateCylinderStockRemoval,
+  type CylinderSimOpPass,
   type CylinderSimulationInput,
   type CylinderSimulationResult,
 } from './camCylinderSim';

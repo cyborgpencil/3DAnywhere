@@ -1,5 +1,11 @@
 import type { CamStockSetup, CamTool, CamToolpathSegment, Vec3Mm } from '@3da/core';
 import type { IndexedMeshData } from './camDefaults';
+import {
+  prepareRotaryMeshSampler,
+  rotaryBlankRadiusAt,
+  sampleRotaryRadiusAt,
+  type RotaryMeshPrep,
+} from './cam4AxisSampler';
 import { summarizeCamSegments, type CamToolpathResult } from './dropCutter';
 import type { CamEngineHooks } from './computeEngine';
 
@@ -19,10 +25,12 @@ export type CamCylinderStockSpec = {
   readonly chuckKeepOutMm: number;
   readonly tailstockEnabled: boolean;
   readonly tailstockKeepOutMm: number;
+  readonly squareStock?: boolean | undefined;
 };
 
 export type CamRotaryToolpathInput = {
   readonly mode: '3plus1' | 'wrap-g93';
+  readonly passKind?: 'rough' | 'finish' | undefined;
   readonly meshes: readonly IndexedMeshData[];
   readonly cylinder: CamCylinderStockSpec;
   readonly tool: CamTool;
@@ -64,7 +72,24 @@ export function resolveCylinderStockSpec(setup: CamStockSetup): CamCylinderStock
       0,
       setup.tailstockKeepOutMm ?? CARVERA_AIR_4AXIS_MM.defaultTailstockKeepOutMm,
     ),
+    squareStock: setup.squareRotaryBlank ?? false,
   };
+}
+
+function resolveRotaryClearance(
+  spec: CamCylinderStockSpec,
+  safeZMm: number,
+): { readonly rStock: number; readonly cornerR: number; readonly safeR: number } {
+  const rStock = spec.diameterMm / 2;
+  const cornerR = spec.squareStock ? rStock * Math.SQRT2 : rStock;
+  return { rStock, cornerR, safeR: cornerR + safeZMm };
+}
+
+function effectiveRotaryToolRadius(tool: CamTool): number {
+  if (tool.kind === 'vbit' || tool.kind === 'engrave') {
+    return Math.max(0.1, (tool.tipDiameterMm ?? 0.2) * 0.5);
+  }
+  return Math.max(0.15, tool.diameterMm * 0.5);
 }
 
 /**
@@ -93,7 +118,8 @@ export function checkRotaryKeepOutCollisions(
 ): RotaryCollisionWarning[] {
   const warnings: RotaryCollisionWarning[] = [];
   const halfLen = spec.lengthMm / 2;
-  const maxR = spec.diameterMm / 2 + 2;
+  const cornerR = spec.squareStock ? (spec.diameterMm / 2) * Math.SQRT2 : spec.diameterMm / 2;
+  const maxR = cornerR + 2;
   const minSafeX = -halfLen + spec.chuckKeepOutMm;
   const maxSafeX = spec.tailstockEnabled ? halfLen - spec.tailstockKeepOutMm : halfLen;
 
@@ -127,29 +153,6 @@ export function checkRotaryKeepOutCollisions(
   return warnings;
 }
 
-function sampleMaxRadiusNearX(
-  meshes: readonly IndexedMeshData[],
-  x: number,
-  xTolMm: number,
-  fallbackRadiusMm: number,
-): number {
-  let maxR = fallbackRadiusMm;
-  let found = false;
-  for (const m of meshes) {
-    const p = m.positions;
-    for (let i = 0; i + 2 < p.length; i += 3) {
-      const vx = p[i] ?? 0;
-      if (Math.abs(vx - x) > xTolMm) continue;
-      const r = Math.hypot(p[i + 1] ?? 0, p[i + 2] ?? 0);
-      if (r > maxR || !found) {
-        maxR = r;
-        found = true;
-      }
-    }
-  }
-  return maxR;
-}
-
 /** Generates 3+1 indexed multi-face rotary passes at specified `indexAnglesDeg`. */
 export function generateRotaryIndexedToolpath(
   input: CamRotaryToolpathInput,
@@ -158,8 +161,8 @@ export function generateRotaryIndexedToolpath(
   const angles = input.indexAnglesDeg?.length ? input.indexAnglesDeg : [0, 90, 180, 270];
   const { cylinder, tool } = input;
   const toolRad = tool.diameterMm / 2;
-  const rStock = cylinder.diameterMm / 2;
-  const safeR = rStock + input.safeZMm;
+  const cutRad = effectiveRotaryToolRadius(tool);
+  const { rStock, safeR } = resolveRotaryClearance(cylinder, input.safeZMm);
   const minX = -cylinder.lengthMm / 2 + cylinder.chuckKeepOutMm + toolRad + 1;
   const maxX =
     cylinder.lengthMm / 2 -
@@ -169,12 +172,25 @@ export function generateRotaryIndexedToolpath(
   const usableSpan = Math.max(4, maxX - minX);
   const stepY = Math.max(0.5, input.stepoverMm);
   const rows = Math.max(2, Math.min(8, Math.floor((rStock * 0.8) / stepY)));
-  const cutZ = Math.max(2, rStock - Math.max(0.5, input.stepdownMm) + input.stockToLeaveMm);
+  const fallbackZ = Math.max(2, rStock - Math.max(0.5, input.stepdownMm) + input.stockToLeaveMm);
+  const prep = prepareRotaryMeshSampler(input.meshes, minX, maxX, toolRad);
 
   const segments: CamToolpathSegment[] = [];
   let cursor: Vec3Mm = { x: minX, y: 0, z: safeR };
   angles.forEach((aDeg, idx) => {
     if (hooks?.isCancelled()) return;
+    const thetaRad = (aDeg * Math.PI) / 180;
+    const outerR = rotaryBlankRadiusAt(cylinder.diameterMm, thetaRad, cylinder.squareStock);
+    const sampled = prep.hasTriangles
+      ? Math.min(
+          outerR,
+          Math.max(
+            2,
+            sampleRotaryRadiusAt(prep, (minX + maxX) * 0.5, thetaRad, cutRad, fallbackZ) +
+              input.stockToLeaveMm,
+          ),
+        )
+      : fallbackZ;
     segments.push({
       start: cursor,
       end: { x: minX, y: -rStock * 0.35, z: safeR },
@@ -187,31 +203,21 @@ export function generateRotaryIndexedToolpath(
       const y = -rStock * 0.35 + (r / Math.max(1, rows - 1)) * (rStock * 0.7);
       const xStart = r % 2 === 0 ? minX : minX + usableSpan;
       const xEnd = r % 2 === 0 ? minX + usableSpan : minX;
-      if (r === 0) {
-        segments.push({
-          start: cursor,
-          end: { x: xStart, y, z: cutZ },
-          kind: 'plunge',
-          aDeg,
-          feedMode: 'G94',
-        });
-      } else {
-        segments.push({
-          start: cursor,
-          end: { x: xStart, y, z: cutZ },
-          kind: 'feed',
-          aDeg,
-          feedMode: 'G94',
-        });
-      }
       segments.push({
-        start: { x: xStart, y, z: cutZ },
-        end: { x: xEnd, y, z: cutZ },
+        start: cursor,
+        end: { x: xStart, y, z: sampled },
+        kind: r === 0 ? 'plunge' : 'feed',
+        aDeg,
+        feedMode: 'G94',
+      });
+      segments.push({
+        start: { x: xStart, y, z: sampled },
+        end: { x: xEnd, y, z: sampled },
         kind: 'feed',
         aDeg,
         feedMode: 'G94',
       });
-      cursor = { x: xEnd, y, z: cutZ };
+      cursor = { x: xEnd, y, z: sampled };
     }
     const retract = { ...cursor, z: safeR };
     segments.push({ start: cursor, end: retract, kind: 'rapid', aDeg, feedMode: 'G94' });
@@ -219,30 +225,125 @@ export function generateRotaryIndexedToolpath(
     hooks?.onProgress(idx + 1, angles.length);
   });
 
-  const collisions = checkRotaryKeepOutCollisions(segments, cylinder, tool.diameterMm / 2);
+  const collisions = checkRotaryKeepOutCollisions(segments, cylinder, toolRad);
   return {
     ...summarizeCamSegments(segments, tool.feedMmMin, angles.length),
     collisions,
   };
 }
 
-function emitWrapArcLoop(args: {
+function sampleWrapSliceRadii(args: {
+  readonly prep: RotaryMeshPrep;
+  readonly cylinder: CamCylinderStockSpec;
+  readonly x: number;
+  readonly cutRad: number;
+  readonly rStock: number;
+  readonly stepdownMm: number;
+  readonly stockToLeaveMm: number;
+  readonly startDeg: number;
+  readonly endDeg: number;
+  readonly aSteps: number;
+}): { readonly targets: number[]; readonly outers: number[]; readonly minTarget: number } {
+  const fallback = Math.max(2, args.rStock - args.stepdownMm);
+  const targets: number[] = [];
+  const outers: number[] = [];
+  let minTarget = args.rStock;
+  for (let s = 0; s <= args.aSteps; s += 1) {
+    const aDeg = args.startDeg + (s / args.aSteps) * (args.endDeg - args.startDeg);
+    const thetaRad = (aDeg * Math.PI) / 180;
+    const outerR = rotaryBlankRadiusAt(
+      args.cylinder.diameterMm,
+      thetaRad,
+      args.cylinder.squareStock,
+    );
+    const modelR = sampleRotaryRadiusAt(args.prep, args.x, thetaRad, args.cutRad, fallback);
+    const target = Math.min(outerR, Math.max(2, modelR + args.stockToLeaveMm));
+    outers.push(outerR);
+    targets.push(target);
+    if (target < minTarget) minTarget = target;
+  }
+  return { targets, outers, minTarget };
+}
+
+function emitWrapApproach(args: {
+  readonly segments: CamToolpathSegment[];
+  readonly cursor: Vec3Mm;
+  readonly curA: number;
+  readonly entryA: number;
+  readonly approachPt: Vec3Mm;
+  readonly isFirstApproach: boolean;
+  readonly safeR: number;
+  readonly feedMmMin: number;
+}): void {
+  const { segments, cursor, curA, entryA, approachPt, isFirstApproach, safeR, feedMmMin } = args;
+  if (isFirstApproach) {
+    segments.push({
+      start: cursor,
+      end: { x: approachPt.x, y: 0, z: safeR },
+      kind: 'rapid',
+      aDeg: entryA,
+      feedMode: 'G94',
+    });
+    segments.push({
+      start: { x: approachPt.x, y: 0, z: safeR },
+      end: approachPt,
+      kind: 'plunge',
+      aDeg: entryA,
+      feedMode: 'G94',
+    });
+    return;
+  }
+  segments.push({
+    start: cursor,
+    end: approachPt,
+    kind: 'feed',
+    aDeg: entryA,
+    feedMode: 'G93',
+    inverseTimeFeed: computeG93InverseTimeFeed(
+      feedMmMin,
+      approachPt.x - cursor.x,
+      0,
+      approachPt.z - cursor.z,
+      entryA - curA,
+      (cursor.z + approachPt.z) * 0.5,
+    ),
+  });
+}
+
+function emitWrapLayerPass(args: {
   readonly rev: boolean;
   readonly startDeg: number;
   readonly endDeg: number;
   readonly aSteps: number;
   readonly x: number;
-  readonly targetZ: number;
+  readonly layerFloor: number;
+  readonly targets: readonly number[];
+  readonly outers: readonly number[];
   readonly feedMmMin: number;
   readonly segments: CamToolpathSegment[];
   readonly cursor: Vec3Mm;
   readonly curA: number;
+  readonly isFirstApproach: boolean;
+  readonly safeR: number;
 }): { readonly cursor: Vec3Mm; readonly curA: number } {
-  let { cursor, curA } = args;
+  const entryIdx = args.rev ? args.aSteps : 0;
+  const entryA = args.rev ? args.endDeg : args.startDeg;
+  const entryZ = Math.min(
+    (args.outers[entryIdx] ?? args.layerFloor) + 0.05,
+    Math.max(args.targets[entryIdx] ?? args.layerFloor, args.layerFloor),
+  );
+  const approachPt = { x: args.x, y: 0, z: entryZ };
+  emitWrapApproach({ ...args, entryA, approachPt });
+  let cursor = approachPt;
+  let curA = entryA;
   for (let s = 1; s <= args.aSteps; s += 1) {
-    const t = args.rev ? 1 - s / args.aSteps : s / args.aSteps;
-    const nextA = args.startDeg + t * (args.endDeg - args.startDeg);
-    const nextPt = { x: args.x, y: 0, z: args.targetZ };
+    const idx = args.rev ? args.aSteps - s : s;
+    const nextA = args.startDeg + (idx / args.aSteps) * (args.endDeg - args.startDeg);
+    const nextZ = Math.min(
+      (args.outers[idx] ?? args.layerFloor) + 0.05,
+      Math.max(args.targets[idx] ?? args.layerFloor, args.layerFloor),
+    );
+    const nextPt = { x: args.x, y: 0, z: nextZ };
     args.segments.push({
       start: cursor,
       end: nextPt,
@@ -253,9 +354,9 @@ function emitWrapArcLoop(args: {
         args.feedMmMin,
         0,
         0,
-        0,
+        nextZ - cursor.z,
         nextA - curA,
-        args.targetZ,
+        (cursor.z + nextZ) * 0.5,
       ),
     });
     cursor = nextPt;
@@ -270,71 +371,62 @@ function appendWrapSlice(args: {
   readonly minX: number;
   readonly maxX: number;
   readonly rStock: number;
+  readonly cornerR: number;
   readonly safeR: number;
   readonly startDeg: number;
   readonly endDeg: number;
   readonly aSteps: number;
-  readonly stepX: number;
+  readonly cutRad: number;
+  readonly prep: RotaryMeshPrep;
   readonly input: CamRotaryToolpathInput;
   readonly segments: CamToolpathSegment[];
   readonly cursor: Vec3Mm;
   readonly curA: number;
 }): { readonly cursor: Vec3Mm; readonly curA: number } {
-  const { ix, slicesX, minX, maxX, rStock, safeR, startDeg, endDeg, aSteps, input, segments } =
-    args;
+  const { ix, slicesX, minX, maxX, rStock, cornerR, safeR, startDeg, endDeg, aSteps, input } = args;
   const x = minX + (ix / slicesX) * Math.max(4, maxX - minX);
-  const sampledR = Math.min(
+  const { targets, outers, minTarget } = sampleWrapSliceRadii({
+    prep: args.prep,
+    cylinder: input.cylinder,
+    x,
+    cutRad: args.cutRad,
     rStock,
-    Math.max(4, sampleMaxRadiusNearX(input.meshes, x, args.stepX, rStock - input.stepdownMm)),
-  );
-  const targetZ = Math.max(3, sampledR + input.stockToLeaveMm);
-  const rev = ix % 2 === 1;
-  const entryA = rev ? endDeg : startDeg;
-  const approachPt = { x, y: 0, z: targetZ };
-  if (ix === 0) {
-    segments.push({
-      start: args.cursor,
-      end: { x, y: 0, z: safeR },
-      kind: 'rapid',
-      aDeg: entryA,
-      feedMode: 'G94',
-    });
-    segments.push({
-      start: { x, y: 0, z: safeR },
-      end: approachPt,
-      kind: 'plunge',
-      aDeg: entryA,
-      feedMode: 'G94',
-    });
-  } else {
-    segments.push({
-      start: args.cursor,
-      end: approachPt,
-      kind: 'feed',
-      aDeg: entryA,
-      feedMode: 'G93',
-      inverseTimeFeed: computeG93InverseTimeFeed(
-        input.tool.feedMmMin,
-        approachPt.x - args.cursor.x,
-        0,
-        approachPt.z - args.cursor.z,
-        entryA - args.curA,
-        targetZ,
-      ),
-    });
-  }
-  return emitWrapArcLoop({
-    rev,
+    stepdownMm: input.stepdownMm,
+    stockToLeaveMm: input.stockToLeaveMm,
     startDeg,
     endDeg,
     aSteps,
-    x,
-    targetZ,
-    feedMmMin: input.tool.feedMmMin,
-    segments,
-    cursor: approachPt,
-    curA: entryA,
   });
+  const maxDepth = Math.max(0, cornerR - minTarget);
+  const nLayers =
+    input.passKind === 'rough'
+      ? Math.max(1, Math.min(6, Math.ceil(maxDepth / Math.max(0.5, input.stepdownMm))))
+      : 1;
+  let state = { cursor: args.cursor, curA: args.curA };
+  for (let p = 1; p <= nLayers; p += 1) {
+    const layerFloor =
+      p === nLayers
+        ? minTarget
+        : Math.max(minTarget, cornerR - p * Math.max(0.5, input.stepdownMm));
+    const rev = (ix + p - 1) % 2 === 1;
+    state = emitWrapLayerPass({
+      rev,
+      startDeg,
+      endDeg,
+      aSteps,
+      x,
+      layerFloor,
+      targets,
+      outers,
+      feedMmMin: input.tool.feedMmMin,
+      segments: args.segments,
+      cursor: state.cursor,
+      curA: state.curA,
+      isFirstApproach: ix === 0 && p === 1,
+      safeR,
+    });
+  }
+  return state;
 }
 
 /** Generates continuous rotary wrap (`G93` inverse-time feed) relief passes along cylinder axis X. */
@@ -344,8 +436,8 @@ export function generateRotaryWrapToolpath(
 ): CamRotaryToolpathResult {
   const { cylinder, tool } = input;
   const toolRad = tool.diameterMm / 2;
-  const rStock = cylinder.diameterMm / 2;
-  const safeR = rStock + input.safeZMm;
+  const cutRad = effectiveRotaryToolRadius(tool);
+  const { rStock, cornerR, safeR } = resolveRotaryClearance(cylinder, input.safeZMm);
   const startDeg = input.rotaryStartDeg ?? 0;
   const endDeg = input.rotaryEndDeg ?? 360;
   const minX = -cylinder.lengthMm / 2 + cylinder.chuckKeepOutMm + toolRad + 1;
@@ -355,8 +447,9 @@ export function generateRotaryWrapToolpath(
     toolRad -
     1;
   const stepX = Math.max(0.5, input.stepoverMm);
-  const slicesX = Math.max(2, Math.min(48, Math.ceil(Math.max(4, maxX - minX) / stepX)));
-  const aSteps = Math.max(2, Math.ceil(Math.abs(endDeg - startDeg) / 15));
+  const slicesX = Math.max(2, Math.min(96, Math.ceil(Math.max(4, maxX - minX) / stepX)));
+  const aSteps = Math.max(2, Math.min(72, Math.ceil(Math.abs(endDeg - startDeg) / 8)));
+  const prep = prepareRotaryMeshSampler(input.meshes, minX, maxX, toolRad);
   const segments: CamToolpathSegment[] = [];
   let state = { cursor: { x: minX, y: 0, z: safeR } as Vec3Mm, curA: startDeg };
 
@@ -368,11 +461,13 @@ export function generateRotaryWrapToolpath(
       minX,
       maxX,
       rStock,
+      cornerR,
       safeR,
       startDeg,
       endDeg,
       aSteps,
-      stepX,
+      cutRad,
+      prep,
       input,
       segments,
       cursor: state.cursor,
@@ -388,7 +483,7 @@ export function generateRotaryWrapToolpath(
     feedMode: 'G94',
   });
 
-  const collisions = checkRotaryKeepOutCollisions(segments, cylinder, tool.diameterMm / 2);
+  const collisions = checkRotaryKeepOutCollisions(segments, cylinder, toolRad);
   return {
     ...summarizeCamSegments(segments, tool.feedMmMin, slicesX + 1),
     collisions,

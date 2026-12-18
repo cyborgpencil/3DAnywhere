@@ -22,6 +22,59 @@ function ensureG94(lines: string[], state: { feedMode: 'G93' | 'G94'; prevRate: 
   state.prevRate = -1;
 }
 
+/** Returns safe retract Z height, clearing rotary cylinder/square blank corners when active. */
+export function resolveSafeRetractZMm(setup: CamStockSetup, hasRotary: boolean): number {
+  if (!hasRotary && setup.stockShape !== 'cylinder') return setup.safeZMm;
+  const maxR = (setup.cylinderDiameterMm ?? 60) * 0.5 * (setup.squareRotaryBlank ? Math.SQRT2 : 1);
+  return Math.max(setup.safeZMm, Number((maxR + setup.safeZMm).toFixed(3)));
+}
+
+export const FALLBACK_MKR_TOOL: CamTool = {
+  id: 't1',
+  name: 'Default',
+  kind: 'flat',
+  toolNumber: 1,
+  diameterMm: 3.175,
+  fluteLengthMm: 12,
+  flutes: 2,
+  spindleRpm: 12000,
+  feedMmMin: 600,
+  plungeMmMin: 200,
+};
+
+function stripCommentsForCheck(raw: string): string {
+  const noParens = raw.replace(/\([^)]*\)/g, ' ');
+  const semi = noParens.indexOf(';');
+  return (semi >= 0 ? noParens.slice(0, semi) : noParens).toUpperCase();
+}
+
+/** Rejects `G20` inch mode and strips unsafe `G28.1` home commands per post safety rules. */
+export function sanitizeGcodeLine(raw: string): string | null {
+  const codeOnly = stripCommentsForCheck(raw);
+  if (/\bG0*20\b/.test(codeOnly)) {
+    throw new Error('G20 inch mode is not allowed; CAM post enforces millimetres (G21).');
+  }
+  if (!/\bG28\.1\b/i.test(raw)) return raw;
+  const cleaned = raw
+    .replace(/\bG28\.1\b/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+/** Appends non-empty lines from custom post/macro G-code blocks. */
+export function appendCustomGcodeLines(
+  lines: string[],
+  blocks: readonly string[] | undefined,
+): void {
+  if (!blocks || blocks.length === 0) return;
+  for (const block of blocks) {
+    for (const line of block.split(/\r?\n/)) {
+      if (line.trim().length > 0) lines.push(line);
+    }
+  }
+}
+
 /** Emits arc-aware (`G0`/`G1`/`G2`/`G3`/`G4`) G-code lines directly from a `CamToolpathIR`. */
 export function appendToolpathIrLines(
   lines: string[],

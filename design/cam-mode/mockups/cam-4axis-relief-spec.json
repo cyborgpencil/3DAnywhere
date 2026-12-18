@@ -1,0 +1,355 @@
+{
+  "chunk": "cam-4axis-relief",
+  "feature": "CAM Mode 4th-Axis Rotary Multi-Op Rough/Finish, Square Blank, Wrapped Toolpath & Carved Cylinder Sim",
+  "guesses": [
+    "Cam4AxisPanel adds Pass (Rough / Finish), Stepover mm, Stepdown mm, and Square blank (35x35x80 mm corner radius halfSide*sqrt(2)), storing Rough and Finish under separate op IDs so multi-op .nc combines T11 M6 + T12 M6 cleanly.",
+    "Continuous Wrap G93 samples R(x, A) at every angular step around X so non-axisymmetric reliefs and flutes carve cleanly in multi-pass radial stepdowns.",
+    "Cylinder simulation interpolates A smoothly along each segment, models square blank initial corners and watertight end caps, and simulates active rotary ops in Rough -> Finish order with each tool's tip geometry.",
+    "3D viewport renders both wrapped rotary toolpath polylines around the cylinder axis X and the carved cylinder stock mesh during 4-Axis mode and after closing panels.",
+    "Carvera Air rotary post retracts Z above the rotating stock diagonal corner radius + safeZ before rapids and tool changes."
+  ],
+  "frames": [
+    {
+      "name": "cam-4axis-relief-01-desktop",
+      "layout": "desktop",
+      "title": "4th-Axis Rotary Relief (Desktop 1280x720)",
+      "caption": "1280x720 desktop. CAM Mode (Alt+6) 4-Axis panel showing Wrap G93, Pass (Rough / Finish), Cutter (T11 3.175mm 1-Flute / T12 30deg 0.2mm V-Bit), 35x35x80 Square blank, Stepover/Stepdown, slowed-down Play & Speed (0.25x), and carved 3D cylinder relief viewport.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | 4th-Axis Rotary Relief | Square Blank + Multi-Op",
+        "right_label": "B&W mockup: 4-Axis Relief",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "4-Axis"
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 195,
+          "y": 120,
+          "w": 260,
+          "h": 110,
+          "label": "Carved 3D Relief + Wrapped A Paths"
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 290,
+          "w": 680,
+          "h": 270,
+          "title": "4th-Axis Rotary Rough + Finish Pipeline",
+          "lines": [
+            "- True R(x, A) triangle-ray sampler queries 3D height at every angle step A.",
+            "- Square blank initializes polar R(theta) = halfSide / max(|cos|, |sin|).",
+            "- Multi-op opIds (op-rotary-wrap-rough + finish) combine T11 M6 + T12 M6",
+            "  into one multi-op .nc program with G93, A words, G92.4 A0 S0, and safe Z.",
+            "- Viewport wraps toolpaths around X by A and shows the capped cylinder mesh",
+            "  even after panel close so final screenshots are clean."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "4th-Axis Rotary",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1252,
+          "y": 76,
+          "txt": "92 x 200 mm max",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 90,
+          "w": 400,
+          "h": 28,
+          "options": ["3+1 Index", "Wrap G93"],
+          "active": "Wrap G93",
+          "size": 11.5
+        },
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 126,
+          "w": 400,
+          "h": 28,
+          "options": ["Rough (Leave 0.5)", "Finish (Leave 0.0)"],
+          "active": "Finish (Leave 0.0)",
+          "size": 11.5
+        },
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 164,
+          "w": 400,
+          "title": "Rotary Blank, Cutter & Passes",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Cutter",
+              "value": "T12 30 deg 0.2mm V-Bit (T11 Rough)"
+            },
+            {
+              "kind": "field",
+              "label": "Size (mm)",
+              "value": "W/Dia: 35   Len: 80   Chuck: 15"
+            },
+            {
+              "kind": "field",
+              "label": "Options",
+              "value": "[x] Square blank  [x] Tailstock  [x] G92.4"
+            },
+            {
+              "kind": "field",
+              "label": "Cut Params",
+              "value": "Stepover: 0.8 mm   Stepdown: 1.0 mm"
+            }
+          ],
+          "buttons": []
+        },
+        {
+          "type": "badge",
+          "x": 852,
+          "y": 366,
+          "w": 400,
+          "h": 24,
+          "label": "Rough + Finish: 2480 segs | Cyl R(120x80) | 0 warns"
+        },
+        {
+          "type": "rect",
+          "x": 852,
+          "y": 400,
+          "w": 400,
+          "h": 76,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 422,
+          "txt": "Progress (100%)   |   Speed: 0.25x (20 s full play)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 864,
+          "y": 436,
+          "w": 376,
+          "h": 28,
+          "options": ["0.1x", "0.25x", "0.5x", "1x", "2x", "4x"],
+          "active": "0.25x",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 852,
+          "y": 490,
+          "w": 92,
+          "h": 34,
+          "label": "Close",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 952,
+          "y": 490,
+          "w": 94,
+          "h": 34,
+          "label": "Play",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1054,
+          "y": 490,
+          "w": 94,
+          "h": 34,
+          "label": "Sim Cyl",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1156,
+          "y": 490,
+          "w": 96,
+          "h": 34,
+          "label": "Generate",
+          "active": true,
+          "size": 12
+        }
+      ]
+    },
+    {
+      "name": "cam-4axis-relief-02-inner",
+      "layout": "inner",
+      "title": "4th-Axis Rotary Relief (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Crease-safe 4th-Axis Rotary panel docked strictly left of x = 376 fold (x = 88..364, >= 44 px targets) showing Wrap G93, Pass (Rough/Finish), Square blank, Stepover/Stepdown, Play & 0.25x Speed.",
+      "chrome": {
+        "status_pill": "Inner Screen: 4-Axis Relief",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "4-Axis",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "h": 750,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 98,
+          "y": 86,
+          "txt": "4th-Axis Rotary",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 98,
+          "y": 98,
+          "w": 256,
+          "h": 44,
+          "options": ["3+1 Index", "Wrap G93"],
+          "active": "Wrap G93",
+          "size": 11.5
+        },
+        {
+          "type": "pill_row",
+          "x": 98,
+          "y": 150,
+          "w": 256,
+          "h": 44,
+          "options": ["Rough", "Finish"],
+          "active": "Finish",
+          "size": 11.5
+        },
+        {
+          "type": "panel",
+          "x": 98,
+          "y": 204,
+          "w": 256,
+          "title": "Square Blank (35x35x80)",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Cutter",
+              "value": "T12 30 deg 0.2 V-Bit"
+            },
+            {
+              "kind": "field",
+              "label": "Params",
+              "value": "Step: 0.8  Depth: 1.0"
+            },
+            {
+              "kind": "field",
+              "label": "Blank",
+              "value": "[x] Square  [x] G92.4"
+            }
+          ],
+          "buttons": []
+        },
+        {
+          "type": "pill_row",
+          "x": 98,
+          "y": 366,
+          "w": 256,
+          "h": 44,
+          "options": ["0.1x", "0.25x", "0.5x", "1x"],
+          "active": "0.25x",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 424,
+          "w": 124,
+          "h": 46,
+          "label": "Play",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 230,
+          "y": 424,
+          "w": 124,
+          "h": 46,
+          "label": "Sim Cyl",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 98,
+          "y": 482,
+          "w": 256,
+          "h": 48,
+          "label": "Generate Rotary Pass",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "callout",
+          "x": 392,
+          "y": 140,
+          "w": 264,
+          "h": 215,
+          "title": "Inner Screen Rotary Rules",
+          "lines": [
+            "- Card spans x = 88..364 (< 376).",
+            "- Touch controls >= 44 px tall.",
+            "- Capped carved cylinder stays",
+            "  visible in the right half."
+          ]
+        }
+      ]
+    }
+  ]
+}

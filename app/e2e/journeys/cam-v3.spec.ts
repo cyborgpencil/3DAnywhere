@@ -56,10 +56,20 @@ test.describe('CAM Mode v3: CAM-3D-B, CAM-4AXIS & CAM-PROBE-SEND', () => {
     await page.getByTestId('cam-finish-pencil').click();
     await page.getByTestId('cam-finishing-close').click();
 
-    // 2. CAM-4AXIS: 3+1 Indexed & Wrap G93 + Cylindrical Sim.
+    // 2. CAM-4AXIS: Square blank + Wrap G93 Rough then Finish + Cylindrical Sim.
     await page.getByTestId('rail-cam-rotary').click();
     await expect(page.getByTestId('cam-4axis-panel')).toBeVisible();
     await page.getByTestId('cam-4axis-mode-wrap').click();
+    await page.getByTestId('cam-4axis-square-stock').check();
+    await page.getByTestId('cam-4axis-pass-rough').click();
+    await page.getByTestId('cam-4axis-tool').selectOption('tool-flat-3175');
+    await page.getByTestId('cam-4axis-stepover').fill('6');
+    await page.getByTestId('cam-4axis-stepdown').fill('3');
+    await page.getByTestId('cam-4axis-generate-btn').click();
+    await expect(page.getByTestId('cam-4axis-summary')).toBeVisible({ timeout: 25_000 });
+    await page.getByTestId('cam-4axis-pass-finish').click();
+    await page.getByTestId('cam-4axis-tool').selectOption('tool-vbit-30-02');
+    await page.getByTestId('cam-4axis-stepover').fill('4');
     await page.getByTestId('cam-4axis-generate-btn').click();
     await expect(page.getByTestId('cam-4axis-summary')).toBeVisible({ timeout: 25_000 });
     await page.getByTestId('cam-4axis-sim-btn').click();
@@ -102,6 +112,8 @@ test.describe('CAM Mode v3: CAM-3D-B, CAM-4AXIS & CAM-PROBE-SEND', () => {
     await seedSketchRectAndEnterCam(page, testInfo);
 
     await page.getByTestId('rail-cam-rotary').click();
+    await expect(page.getByTestId('cam-4axis-pass-rough')).toBeVisible();
+    await expect(page.getByTestId('cam-4axis-square-stock')).toBeVisible();
     await assertCreaseClearAndTouchSize(
       page.getByTestId('cam-4axis-panel'),
       page.getByTestId('cam-4axis-generate-btn'),

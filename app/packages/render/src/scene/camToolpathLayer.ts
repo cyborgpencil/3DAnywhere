@@ -86,26 +86,62 @@ function addWcsGnomon(group: Group, origin: Vec3Mm): void {
   }
 }
 
+function rotateRotaryPt(pt: Vec3Mm, aDeg: number): Vec3Mm {
+  const rad = (aDeg * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return { x: pt.x, y: pt.y * c + pt.z * s, z: -pt.y * s + pt.z * c };
+}
+
+function appendWrappedSegment(
+  coords: number[],
+  seg: CamToolpathSegment,
+  startA: number,
+  endA: number,
+): void {
+  if (seg.aDeg === undefined) {
+    coords.push(seg.start.x, seg.start.y, seg.start.z, seg.end.x, seg.end.y, seg.end.z);
+    return;
+  }
+  const steps = Math.max(1, Math.min(24, Math.ceil(Math.abs(endA - startA) / 8)));
+  for (let k = 0; k < steps; k += 1) {
+    const u0 = k / steps;
+    const u1 = (k + 1) / steps;
+    const p0 = rotateRotaryPt(
+      {
+        x: seg.start.x + (seg.end.x - seg.start.x) * u0,
+        y: seg.start.y + (seg.end.y - seg.start.y) * u0,
+        z: seg.start.z + (seg.end.z - seg.start.z) * u0,
+      },
+      startA + (endA - startA) * u0,
+    );
+    const p1 = rotateRotaryPt(
+      {
+        x: seg.start.x + (seg.end.x - seg.start.x) * u1,
+        y: seg.start.y + (seg.end.y - seg.start.y) * u1,
+        z: seg.start.z + (seg.end.z - seg.start.z) * u1,
+      },
+      startA + (endA - startA) * u1,
+    );
+    coords.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z);
+  }
+}
+
 function addSegmentsForKind(
   group: Group,
   segments: readonly CamToolpathSegment[],
   kind: CamToolpathSegmentKind,
 ): void {
-  const filtered = segments.filter((s) => s.kind === kind);
-  if (filtered.length === 0) return;
-  const pos = new Float32Array(filtered.length * 6);
-  for (let i = 0; i < filtered.length; i += 1) {
-    const s = filtered[i] as CamToolpathSegment;
-    const base = i * 6;
-    pos[base] = s.start.x;
-    pos[base + 1] = s.start.y;
-    pos[base + 2] = s.start.z;
-    pos[base + 3] = s.end.x;
-    pos[base + 4] = s.end.y;
-    pos[base + 5] = s.end.z;
+  const coords: number[] = [];
+  let prevA = segments[0]?.aDeg ?? 0;
+  for (const s of segments) {
+    const endA = s.aDeg ?? prevA;
+    if (s.kind === kind) appendWrappedSegment(coords, s, prevA, endA);
+    prevA = endA;
   }
+  if (coords.length === 0) return;
   const geom = new BufferGeometry();
-  geom.setAttribute('position', new BufferAttribute(pos, 3));
+  geom.setAttribute('position', new BufferAttribute(new Float32Array(coords), 3));
   const mat = new LineBasicMaterial({
     color: SEGMENT_COLORS[kind],
     transparent: kind === 'rapid',
@@ -123,11 +159,9 @@ function addSimulatedStockMesh(group: Group, meshData: CamStockMeshVisual): void
   geom.setIndex(new BufferAttribute(meshData.indices, 1));
   geom.computeVertexNormals();
   const mat = new MeshStandardMaterial({
-    color: 0x73849b,
-    roughness: 0.55,
-    metalness: 0.15,
-    transparent: true,
-    opacity: 0.78,
+    color: 0x8ea3bd,
+    roughness: 0.44,
+    metalness: 0.14,
   });
   const mesh = new Mesh(geom, mat);
   mesh.name = 'cam-sim-stock';
@@ -177,11 +211,17 @@ export function addCamOverlay(parent: Object3D, spec: CamOverlaySpec | null | un
       showStockBlock: spec.machine.showStockBlock !== false && !spec.stockMesh,
     });
   }
-  if (spec.stockMesh && !spec.heightfield) addSimulatedStockMesh(group, spec.stockMesh);
   if (spec.stock) addStockWireframe(group, spec.stock);
   if (guides.length > 0) addGuideCurves(group, guides);
-  addSegmentsForKind(group, segs, 'rapid');
-  addSegmentsForKind(group, segs, 'plunge');
-  addSegmentsForKind(group, segs, 'feed');
+  const rotaryGroup = new Group();
+  rotaryGroup.name = 'cam-rotary-group';
+  if (typeof spec.rotaryAngleDeg === 'number') {
+    rotaryGroup.rotation.x = (spec.rotaryAngleDeg * Math.PI) / 180;
+  }
+  if (spec.stockMesh && !spec.heightfield) addSimulatedStockMesh(rotaryGroup, spec.stockMesh);
+  addSegmentsForKind(rotaryGroup, segs, 'rapid');
+  addSegmentsForKind(rotaryGroup, segs, 'plunge');
+  addSegmentsForKind(rotaryGroup, segs, 'feed');
+  group.add(rotaryGroup);
   parent.add(group);
 }

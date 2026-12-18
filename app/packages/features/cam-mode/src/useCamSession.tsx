@@ -303,9 +303,25 @@ function useCamLifecycle(deps: CamFeatureSessionDeps, stopPlayback: () => void) 
   return { enter, exit };
 }
 
+function sampleRotaryAngleAt(
+  segments: readonly NonNullable<CamOverlaySpec['segments']>[number][],
+  progress01: number,
+): number {
+  if (segments.length === 0) return 0;
+  const clamped = Math.max(0, Math.min(1, progress01));
+  const scaled = clamped * segments.length;
+  const idx = Math.min(segments.length - 1, Math.floor(scaled));
+  const prevA = idx > 0 ? (segments[idx - 1]?.aDeg ?? 0) : (segments[0]?.aDeg ?? 0);
+  const seg = segments[idx];
+  const endA = seg?.aDeg ?? prevA;
+  const frac = clamped >= 1 ? 1 : scaled - idx;
+  return prevA + (endA - prevA) * frac;
+}
+
 function useCamOverlayAndRail(
   deps: CamFeatureSessionDeps,
   simProgress01: number,
+  cylProgress01: number,
   stockPreview: CamStockBox | null,
   tools: ReturnType<CamFeatureSessionBridge['resolveCamProject']>['tools'],
   opsCount: number,
@@ -319,11 +335,24 @@ function useCamOverlayAndRail(
         ? (s.roughingDraft?.toolId ?? s.activeToolId)
         : panel === 'drilling'
           ? (s.drillingDraft?.toolId ?? s.activeToolId)
-          : (s.finishingDraft?.toolId ?? s.activeToolId);
+          : panel === 'rotary'
+            ? (s.draft4Axis?.toolId ?? s.activeToolId)
+            : (s.finishingDraft?.toolId ?? s.activeToolId);
+    const segments = s.result?.segments ?? [];
+    const hasRotary = segments.some((seg) => seg.aDeg !== undefined);
+    const stockMesh =
+      panel === 'simulate'
+        ? (s.simResult?.stockMesh ?? s.cylSimResult?.stockMesh)
+        : (s.cylSimResult?.stockMesh ?? undefined);
+    const rotaryAngleDeg =
+      panel === 'rotary' && hasRotary && cylProgress01 > 0 && cylProgress01 < 1
+        ? sampleRotaryAngleAt(segments, cylProgress01)
+        : undefined;
+    const activeProgress = panel === 'rotary' ? cylProgress01 : simProgress01;
     return {
       stock: stockPreview,
-      segments: s.result?.segments ?? [],
-      stockMesh: panel === 'simulate' ? s.simResult?.stockMesh : undefined,
+      segments,
+      stockMesh,
       heightfield:
         panel === 'simulate' && s.simResult
           ? {
@@ -337,17 +366,18 @@ function useCamOverlayAndRail(
           : null,
       simBackend: panel === 'simulate' ? s.simResult?.simBackend : undefined,
       guideCurves: s.flowlineGuideCurves.length > 0 ? s.flowlineGuideCurves : undefined,
+      rotaryAngleDeg,
       machine: bridge.buildCamMachineVisual({
         stockPreview,
         panel,
         toolId,
-        segments: s.result?.segments ?? [],
-        simProgress01,
-        hasSimMesh: Boolean(s.simResult?.stockMesh),
+        segments,
+        simProgress01: activeProgress,
+        hasSimMesh: Boolean(stockMesh),
         tools,
       }),
     };
-  }, [active, bridge, featureLoaded, panel, s, simProgress01, stockPreview, tools]);
+  }, [active, bridge, cylProgress01, featureLoaded, panel, s, simProgress01, stockPreview, tools]);
 
   const railActions = useMemo(
     () =>
@@ -402,6 +432,7 @@ export function useCamSession(deps: CamFeatureSessionDeps) {
   const { overlay, railActions } = useCamOverlayAndRail(
     deps,
     sim.simProgress01,
+    sim.cylProgress01,
     stockPreview,
     camProject?.tools ?? [],
     camProject?.operations.length ?? 0,
