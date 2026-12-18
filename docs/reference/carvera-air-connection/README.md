@@ -4,6 +4,8 @@ Clean-room technical specification for connecting 3DAnywhere (`CAM v4`, `camV4Co
 
 > **Licensing rule (CRITICAL):** Both Carvera Community Controller (`GPL-2.0`) and Official Makera Controller / Firmwares (`GPL-3.0`) are copyleft repositories. Community post-processor profiles carry no permissive license. **Do not copy or port controller code into 3DAnywhere (MIT).** Implement only public protocol facts (wire framing, CRC16-CCITT, commands, and status formats) from scratch.
 
+**See also:** [carvera-air-comm-and-hardware-reference.md](../carvera-air/carvera-air-comm-and-hardware-reference.md) for the full protocol, file-transfer handshake, pin map and hardware-level command reference this spec builds on.
+
 ---
 
 ## 1. Transports & Browser Constraints
