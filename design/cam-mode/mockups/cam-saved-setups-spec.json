@@ -1,0 +1,2299 @@
+{
+  "chunk": "cam-saved-setups",
+  "feature": "CAM Mode Saved Setups and SMW Fixture Plate Setup",
+  "guesses": [
+    "Per-project saved setups persisted offline using the same local store pattern as project storage (IndexedDB / localStorage), with the built-in SMW Fixture Plate preset always available.",
+    "First-load migration automatically preserves the existing active CAM setup as Current Setup (marked with an Auto-preserved badge) so existing work and .3da files are never overwritten or lost.",
+    "Built-in SMW Fixture Plate setup defaults stock to Fixed Size 306 x 222 mm (12.047 x 8.740 in, matching the Saunders Machine Works Carvera Air fixture tooling plate bed) and editable stock Z 18 mm (default wood/aluminium blank); the 17.8 mm (0.700 in) 6061 aluminium plate thickness is shown as a fixture reference, not stock height.",
+    "Because 306 x 222 mm exceeds Carvera Air's 300 x 200 mm travel, CAM shows a non-blocking info note rather than an error and keeps stock XY editable.",
+    "Optional toggleable SMW plate outline and hole grid drawn beneath the stock in the viewport (Inch 1/4-20 @ 0.75 in / 19.05 mm or Metric M6 @ 20 mm centers); Delete asks for confirmation; inner screen (752 x 835) keeps cards strictly clear of the x = 376 hinge fold with >= 44 px touch targets."
+  ],
+  "frames": [
+    {
+      "name": "cam-saved-setups-01-desktop-selector",
+      "layout": "desktop",
+      "title": "CAM Saved Setups - Selector & Auto-Preserved Setup (Desktop 1280x720)",
+      "caption": "1280x720 desktop. CAM Mode (Alt+6) Stock panel with Saved Setup selector showing auto-preserved Current Setup, manager actions (Save, Save As, Duplicate, Rename, Delete), and full setup fields.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Stock & WCS | Saved Setups",
+        "right_label": "B&W mockup: CAM Saved Setups",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Stock"
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 110,
+          "y": 76,
+          "w": 700,
+          "h": 310,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.6
+        },
+        {
+          "type": "oblique_box",
+          "x": 270,
+          "y": 165,
+          "w": 260,
+          "h": 110,
+          "dx": 60,
+          "dy": -36,
+          "label": "Active Stock: Current Setup (100 x 60 x 19 mm)"
+        },
+        {
+          "type": "node_marker",
+          "cx": 385,
+          "cy": 220,
+          "label": "WCS G54",
+          "lx": 402,
+          "ly": 224
+        },
+        {
+          "type": "callout",
+          "x": 118,
+          "y": 420,
+          "w": 686,
+          "h": 215,
+          "title": "First-Load Migration & Preserved Active Setup",
+          "lines": [
+            "- On first load after Saved Setups ships, the existing active CAM setup",
+            "  is automatically migrated into Saved Setups as 'Current Setup'.",
+            "- Marked with an 'Auto-preserved' badge so users know nothing was lost.",
+            "- Existing .3da projects and saved files open unchanged (additive fields).",
+            "- Each setup stores: stock X/Y/Z & shape, material, origin/WCS, machine,",
+            "  fixture & work-offset settings, operations/toolpaths, clamps & notes.",
+            "- Stored offline per project (same local persistence pattern as projects)."
+          ]
+        },
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 78,
+          "txt": "CAM Stock & WCS Setup",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 1138,
+          "y": 62,
+          "w": 112,
+          "h": 22,
+          "label": "Auto-preserved",
+          "bold": true,
+          "size": 10.5,
+          "sw": 1.3,
+          "rx": 8
+        },
+        {
+          "type": "line",
+          "x1": 840,
+          "y1": 90,
+          "x2": 1264,
+          "y2": 90,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 110,
+          "txt": "Saved Setup",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 118,
+          "w": 396,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 139,
+          "txt": "Current Setup  [Active]  [Preserved]",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1236,
+          "y": 139,
+          "txt": "v",
+          "size": 13,
+          "bold": true,
+          "anchor": "end"
+        },
+        {
+          "type": "button",
+          "x": 854,
+          "y": 160,
+          "w": 68,
+          "h": 28,
+          "label": "Save",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 927,
+          "y": 160,
+          "w": 84,
+          "h": 28,
+          "label": "Save As...",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1016,
+          "y": 160,
+          "w": 82,
+          "h": 28,
+          "label": "Duplicate",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1103,
+          "y": 160,
+          "w": 74,
+          "h": 28,
+          "label": "Rename",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1182,
+          "y": 160,
+          "w": 68,
+          "h": 28,
+          "label": "Delete",
+          "size": 11.5
+        },
+        {
+          "type": "line",
+          "x1": 854,
+          "y1": 200,
+          "x2": 1250,
+          "y2": 200,
+          "sw": 0.9,
+          "dash": "3,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 222,
+          "txt": "Machine",
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 946,
+          "y": 207,
+          "w": 304,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 956,
+          "y": 224,
+          "txt": "Carvera Air (3-Axis)   (300 x 200 x 130)",
+          "size": 11.5
+        },
+        {
+          "type": "pill_row",
+          "x": 854,
+          "y": 244,
+          "w": 396,
+          "label": "Stock",
+          "options": ["BBox + Margin", "Fixed Size"],
+          "active": "BBox + Margin",
+          "h": 26,
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 294,
+          "txt": "Material",
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 946,
+          "y": 279,
+          "w": 304,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 956,
+          "y": 296,
+          "txt": "Birch Plywood (default)",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 328,
+          "txt": "WCS Code",
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 946,
+          "y": 313,
+          "w": 112,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 956,
+          "y": 330,
+          "txt": "G54        v",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 1074,
+          "y": 330,
+          "txt": "Origin: Top Center",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 356,
+          "txt": "10-Point WCS Origin",
+          "size": 11.5
+        },
+        {
+          "type": "pill_row",
+          "x": 854,
+          "y": 364,
+          "w": 396,
+          "options": ["T-FL", "T-C", "T-FR", "T-BL", "T-BR"],
+          "active": "T-C",
+          "h": 24,
+          "size": 10.5
+        },
+        {
+          "type": "pill_row",
+          "x": 854,
+          "y": 392,
+          "w": 396,
+          "options": ["B-FL", "B-C", "B-FR", "B-BL", "B-BR"],
+          "active": "",
+          "h": 24,
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 438,
+          "txt": "Fixtures",
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 946,
+          "y": 423,
+          "w": 304,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 956,
+          "y": 440,
+          "txt": "SMW Plate + Mod Vise               v",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 472,
+          "txt": "Safe Z mm",
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 946,
+          "y": 457,
+          "w": 96,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 956,
+          "y": 474,
+          "txt": "5.0",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 1060,
+          "y": 474,
+          "txt": "Flip: Off  |  Ops: 2",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 506,
+          "txt": "Clamps & Notes",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 514,
+          "w": 396,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 532,
+          "txt": "Clamps: 2 toe clamps, back jaw parallel",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 549,
+          "txt": "Notes: Probe Z on top center before Op 1",
+          "size": 11
+        },
+        {
+          "type": "badge",
+          "x": 854,
+          "y": 568,
+          "w": 396,
+          "h": 26,
+          "label": "Stock: 100.0 x 60.0 x 19.0 mm (G54) | Saved offline",
+          "bold": false,
+          "size": 11.5,
+          "sw": 1.1,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 854,
+          "y": 604,
+          "w": 396,
+          "h": 30,
+          "label": "Setup Sheet...",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 854,
+          "y": 644,
+          "w": 192,
+          "h": 34,
+          "label": "Cancel",
+          "size": 12.5
+        },
+        {
+          "type": "button",
+          "x": 1058,
+          "y": 644,
+          "w": 192,
+          "h": 34,
+          "label": "Apply",
+          "active": true,
+          "size": 12.5
+        }
+      ]
+    },
+    {
+      "name": "cam-saved-setups-02-desktop-smw-plate",
+      "layout": "desktop",
+      "title": "CAM Saved Setups - SMW Fixture Plate Preset (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Built-in SMW Fixture Plate preset selected: 306 x 222 mm (12.047 x 8.740 in) bed stock, editable Z 18 mm, 17.8 mm 6061 alum. fixture ref, optional hole grid, non-error travel info note.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Stock & WCS | SMW Fixture Plate",
+        "right_label": "B&W mockup: SMW Fixture Plate",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Stock"
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 190,
+          "y": 250,
+          "w": 420,
+          "h": 28,
+          "dx": 105,
+          "dy": -70,
+          "label": null,
+          "sw": 1.6,
+          "dash": "6,4"
+        },
+        {
+          "type": "grid",
+          "x": 226,
+          "y": 192,
+          "w": 410,
+          "h": 54,
+          "step": 28,
+          "dash": "1,10",
+          "sw": 1.3
+        },
+        {
+          "type": "circle",
+          "cx": 265,
+          "cy": 226,
+          "r": 2.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "circle",
+          "cx": 310,
+          "cy": 226,
+          "r": 2.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "circle",
+          "cx": 355,
+          "cy": 226,
+          "r": 2.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "circle",
+          "cx": 400,
+          "cy": 226,
+          "r": 2.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "circle",
+          "cx": 445,
+          "cy": 226,
+          "r": 2.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "circle",
+          "cx": 490,
+          "cy": 226,
+          "r": 2.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "circle",
+          "cx": 535,
+          "cy": 226,
+          "r": 2.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "circle",
+          "cx": 580,
+          "cy": 226,
+          "r": 2.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "oblique_box",
+          "x": 190,
+          "y": 216,
+          "w": 420,
+          "h": 34,
+          "dx": 105,
+          "dy": -70,
+          "label": null,
+          "sw": 2.2
+        },
+        {
+          "type": "arrow",
+          "x1": 400,
+          "y1": 310,
+          "x2": 190,
+          "y2": 310,
+          "sw": 1.4
+        },
+        {
+          "type": "arrow",
+          "x1": 400,
+          "y1": 310,
+          "x2": 610,
+          "y2": 310,
+          "sw": 1.4
+        },
+        {
+          "type": "centered_text",
+          "cx": 400,
+          "cy": 330,
+          "txt": "X = 306 mm (12.047 in) SMW Bed",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "arrow",
+          "x1": 678,
+          "y1": 245,
+          "x2": 626,
+          "y2": 280,
+          "sw": 1.4
+        },
+        {
+          "type": "arrow",
+          "x1": 678,
+          "y1": 245,
+          "x2": 730,
+          "y2": 210,
+          "sw": 1.4
+        },
+        {
+          "type": "text",
+          "x": 686,
+          "y": 274,
+          "txt": "Y = 222 mm (8.740 in)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 216,
+          "x2": 168,
+          "y2": 250,
+          "sw": 1.6
+        },
+        {
+          "type": "text",
+          "x": 162,
+          "y": 236,
+          "txt": "Z 18",
+          "size": 11.5,
+          "bold": true,
+          "anchor": "end"
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 250,
+          "x2": 168,
+          "y2": 278,
+          "sw": 1.2,
+          "dash": "3,2"
+        },
+        {
+          "type": "text",
+          "x": 162,
+          "y": 269,
+          "txt": "Ref 17.8",
+          "size": 11,
+          "anchor": "end"
+        },
+        {
+          "type": "callout",
+          "x": 118,
+          "y": 376,
+          "w": 686,
+          "h": 240,
+          "title": "SMW Carvera Air Fixture Tooling Plate (Verified Reference)",
+          "lines": [
+            "- Bed footprint: 306 x 222 mm (12.047 x 8.740 in).",
+            "- Plate thickness: 17.8 mm (0.700 in) 6061 aluminium (fixture ref, NOT stock Z).",
+            "- Hole patterns: Inch 1/4-20 on 0.75 in (19.05 mm) centers,",
+            "  or Metric M6 on 20 mm centers (toggleable viewport overlay below stock).",
+            "- Stock Z stays editable (default 18 mm blank, wood or aluminium).",
+            "- Carvera Air travel is 300 x 200 mm: 306 x 222 mm shows an INFO note,",
+            "  never a blocking error; stock XY remain fully editable."
+          ]
+        },
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 78,
+          "txt": "CAM Stock & WCS Setup",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 1138,
+          "y": 62,
+          "w": 112,
+          "h": 22,
+          "label": "Built-in Preset",
+          "bold": true,
+          "size": 10.5,
+          "sw": 1.5,
+          "rx": 8
+        },
+        {
+          "type": "line",
+          "x1": 840,
+          "y1": 90,
+          "x2": 1264,
+          "y2": 90,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 110,
+          "txt": "Saved Setup",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 118,
+          "w": 396,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 139,
+          "txt": "SMW Fixture Plate  [Built-in Preset]",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1236,
+          "y": 139,
+          "txt": "v",
+          "size": 13,
+          "bold": true,
+          "anchor": "end"
+        },
+        {
+          "type": "button",
+          "x": 854,
+          "y": 160,
+          "w": 68,
+          "h": 28,
+          "label": "Save",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 927,
+          "y": 160,
+          "w": 84,
+          "h": 28,
+          "label": "Save As...",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1016,
+          "y": 160,
+          "w": 82,
+          "h": 28,
+          "label": "Duplicate",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1103,
+          "y": 160,
+          "w": 74,
+          "h": 28,
+          "label": "Rename",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1182,
+          "y": 160,
+          "w": 68,
+          "h": 28,
+          "label": "Delete",
+          "disabled": true,
+          "size": 11.5
+        },
+        {
+          "type": "pill_row",
+          "x": 854,
+          "y": 200,
+          "w": 396,
+          "label": "Stock",
+          "options": ["BBox + Margin", "Fixed Size"],
+          "active": "Fixed Size",
+          "h": 26,
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 248,
+          "txt": "X mm (12.047 in)",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 990,
+          "y": 248,
+          "txt": "Y mm (8.740 in)",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 1126,
+          "y": 248,
+          "txt": "Z mm (editable)",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 255,
+          "w": 124,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 274,
+          "txt": "306",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 990,
+          "y": 255,
+          "w": 124,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 1002,
+          "y": 274,
+          "txt": "222",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1126,
+          "y": 255,
+          "w": 124,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 1138,
+          "y": 274,
+          "txt": "18",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 295,
+          "w": 396,
+          "h": 44,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "dash": "4,3",
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 313,
+          "txt": "INFO: 306 x 222 mm matches SMW bed; exceeds",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 330,
+          "txt": "300 x 200 travel — info only, XY stays editable.",
+          "size": 11
+        },
+        {
+          "type": "line",
+          "x1": 854,
+          "y1": 352,
+          "x2": 1250,
+          "y2": 352,
+          "sw": 0.9,
+          "dash": "3,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 374,
+          "txt": "Fixture Ref",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 936,
+          "y": 374,
+          "txt": "SMW Plate 17.8 mm (0.700 in) 6061 alum.",
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 854,
+          "y": 390,
+          "label": "Show plate outline & hole grid under stock",
+          "checked": true,
+          "size": 12
+        },
+        {
+          "type": "radio_row",
+          "x": 854,
+          "y": 426,
+          "label": "Grid",
+          "options": ["Inch 1/4-20 @ 0.75 in", "Metric M6 @ 20 mm"],
+          "selected": "Inch 1/4-20 @ 0.75 in",
+          "spacing": 168,
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 466,
+          "txt": "Material",
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 946,
+          "y": 451,
+          "w": 304,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 956,
+          "y": 468,
+          "txt": "Wood / 6061 Aluminium (editable)   v",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 500,
+          "txt": "WCS / Origin",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 946,
+          "y": 500,
+          "txt": "G54  |  Stock Top Center  |  Safe Z 5.0",
+          "size": 11.5
+        },
+        {
+          "type": "badge",
+          "x": 854,
+          "y": 532,
+          "w": 396,
+          "h": 28,
+          "label": "Stock: 306.0 x 222.0 x 18.0 mm (G54)",
+          "bold": true,
+          "size": 11.5,
+          "sw": 1.3,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 580,
+          "txt": "Tip: Save As to store custom Z or toolpaths.",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 854,
+          "y": 604,
+          "w": 396,
+          "h": 30,
+          "label": "Setup Sheet...",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 854,
+          "y": 644,
+          "w": 192,
+          "h": 34,
+          "label": "Cancel",
+          "size": 12.5
+        },
+        {
+          "type": "button",
+          "x": 1058,
+          "y": 644,
+          "w": 192,
+          "h": 34,
+          "label": "Apply",
+          "active": true,
+          "size": 12.5
+        }
+      ]
+    },
+    {
+      "name": "cam-saved-setups-03-desktop-manager-delete",
+      "layout": "desktop",
+      "title": "CAM Saved Setups - Manager List & Delete Confirmation (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Saved Setups manager list with Current Setup [Auto-preserved], built-in SMW Fixture Plate, and user setup Oak Sign Blank; inline Rename/Save As input and Delete confirmation dialog.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Saved Setups Manager | Delete Confirm",
+        "right_label": "B&W mockup: Setup Manager",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Air Ctrl"
+        ],
+        "active_left": "Stock"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 225,
+          "y": 140,
+          "w": 460,
+          "h": 215,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 12
+        },
+        {
+          "type": "text",
+          "x": 243,
+          "y": 172,
+          "txt": "Delete Saved Setup?",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 225,
+          "y1": 186,
+          "x2": 685,
+          "y2": 186,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 243,
+          "y": 214,
+          "txt": "Delete 'Oak Sign Blank' from this project's saved setups?",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 243,
+          "y": 237,
+          "txt": "Its stock, WCS, fixtures, ops, clamps & notes will be removed.",
+          "size": 12.5
+        },
+        {
+          "type": "text",
+          "x": 243,
+          "y": 260,
+          "txt": "This cannot be undone. Built-in presets are never deleted.",
+          "size": 12.5
+        },
+        {
+          "type": "button",
+          "x": 243,
+          "y": 292,
+          "w": 204,
+          "h": 38,
+          "label": "Cancel",
+          "size": 13
+        },
+        {
+          "type": "button",
+          "x": 463,
+          "y": 292,
+          "w": 204,
+          "h": 38,
+          "label": "Delete Setup",
+          "active": true,
+          "size": 13
+        },
+        {
+          "type": "callout",
+          "x": 118,
+          "y": 405,
+          "w": 686,
+          "h": 235,
+          "title": "Full Persisted Setup State (Per Project, Offline)",
+          "lines": [
+            "- Stock X, Y, Z dimensions & shape (box or cylinder, bbox or fixed)",
+            "- Material selection & preset feeds reference",
+            "- WCS code (G54-G59.3), 10-point origin & work-offset settings",
+            "- Machine profile (e.g. Carvera Air 3-Axis) & safe Z",
+            "- Fixture preset (None, SMW Plate, Mod Vise, Plate+Vise) & flip axis",
+            "- Operations & toolpaths list, clamps & user setup notes",
+            "- Built-in SMW Fixture Plate preset cannot be deleted or overwritten."
+          ]
+        },
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 78,
+          "txt": "Manage Saved Setups",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 840,
+          "y1": 90,
+          "x2": 1264,
+          "y2": 90,
+          "sw": 1.0
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 106,
+          "w": 396,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 128,
+          "txt": "Current Setup",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 1044,
+          "y": 112,
+          "w": 112,
+          "h": 20,
+          "label": "Auto-preserved",
+          "size": 10,
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "badge",
+          "x": 1164,
+          "y": 112,
+          "w": 74,
+          "h": 20,
+          "label": "Active",
+          "size": 10,
+          "sw": 1.6,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 150,
+          "txt": "100 x 60 x 19 mm | G54 | Birch Plywood | 2 ops",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 168,
+          "txt": "Fixture: SMW Plate + Mod Vise | Offline saved",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 188,
+          "w": 396,
+          "h": 72,
+          "fill": "#f7f7f7",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 210,
+          "txt": "SMW Fixture Plate",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 1138,
+          "y": 194,
+          "w": 100,
+          "h": 20,
+          "label": "Built-in",
+          "size": 10,
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 232,
+          "txt": "306 x 222 x 18 mm (Z edit) | 12.047 x 8.740 in",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 250,
+          "txt": "Plate ref: 17.8 mm 6061 alum. | 1/4-20 or M6",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 270,
+          "w": 396,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "dash": "5,3",
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 292,
+          "txt": "Oak Sign Blank",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 1164,
+          "y": 276,
+          "w": 74,
+          "h": 20,
+          "label": "Saved",
+          "size": 10,
+          "sw": 1.1,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 314,
+          "txt": "240 x 150 x 22 mm | G55 | Hardwood | 4 ops",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 332,
+          "txt": "Selected for Delete confirmation <-",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 854,
+          "y1": 358,
+          "x2": 1250,
+          "y2": 358,
+          "sw": 0.9,
+          "dash": "3,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 382,
+          "txt": "Save As / Rename",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 392,
+          "w": 396,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 866,
+          "y": 413,
+          "txt": "Oak Sign Blank (v2)|",
+          "size": 12.5
+        },
+        {
+          "type": "button",
+          "x": 854,
+          "y": 438,
+          "w": 126,
+          "h": 32,
+          "label": "Save As New",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 989,
+          "y": 438,
+          "w": 126,
+          "h": 32,
+          "label": "Rename",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 1124,
+          "y": 438,
+          "w": 126,
+          "h": 32,
+          "label": "Duplicate",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 854,
+          "y": 482,
+          "w": 192,
+          "h": 32,
+          "label": "Load Selected",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1058,
+          "y": 482,
+          "w": 192,
+          "h": 32,
+          "label": "Delete...",
+          "size": 12
+        },
+        {
+          "type": "toast",
+          "cx": 1052,
+          "y": 540,
+          "text": "Saved setups persist offline across reloads",
+          "w": 360,
+          "h": 30
+        },
+        {
+          "type": "button",
+          "x": 854,
+          "y": 644,
+          "w": 396,
+          "h": 34,
+          "label": "Back to Setup Fields",
+          "size": 12
+        }
+      ]
+    },
+    {
+      "name": "cam-saved-setups-04-inner-selector",
+      "layout": "inner",
+      "title": "CAM Saved Setups (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Crease-safe CAM Stock & WCS Setup card docked strictly left of x = 376 (x = 92..368) with >= 44 px touch targets; Saved Setup dropdown marks Current Setup as Preserved.",
+      "chrome": {
+        "title": "CAM Saved Setups",
+        "mode": "CAM",
+        "status_pill": "CAM Stock & WCS · Fold-safe",
+        "left_tools": ["Stock", "Tools", "2.5D", "3D", "4-Axis", "Sim", "Post"],
+        "active_left": "Stock",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 68,
+          "w": 276,
+          "h": 698,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 92,
+          "txt": "CAM Saved Setups",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 270,
+          "y": 76,
+          "w": 88,
+          "h": 22,
+          "label": "Preserved",
+          "size": 10.5,
+          "sw": 1.3,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 116,
+          "txt": "Active Setup",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 124,
+          "w": 252,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 150,
+          "txt": "Current Setup [Active]     v",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 104,
+          "y": 178,
+          "w": 80,
+          "h": 44,
+          "label": "Save",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 190,
+          "y": 178,
+          "w": 80,
+          "h": 44,
+          "label": "Save As",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 276,
+          "y": 178,
+          "w": 80,
+          "h": 44,
+          "label": "Dup",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 104,
+          "y": 230,
+          "w": 123,
+          "h": 44,
+          "label": "Rename",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 233,
+          "y": 230,
+          "w": 123,
+          "h": 44,
+          "label": "Delete",
+          "size": 12
+        },
+        {
+          "type": "line",
+          "x1": 104,
+          "y1": 286,
+          "x2": 356,
+          "y2": 286,
+          "sw": 1.0,
+          "dash": "3,3"
+        },
+        {
+          "type": "pill_row",
+          "x": 104,
+          "y": 298,
+          "w": 252,
+          "options": ["BBox", "Fixed Size"],
+          "active": "BBox",
+          "h": 44,
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 366,
+          "txt": "Machine: Carvera Air (3-Axis)",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 376,
+          "w": 252,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 402,
+          "txt": "WCS: G54  |  Top Center     v",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 430,
+          "w": 252,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 456,
+          "txt": "Fixture: SMW + Mod Vise     v",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 484,
+          "w": 252,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 510,
+          "txt": "Material: Birch Plywood     v",
+          "size": 11.5
+        },
+        {
+          "type": "badge",
+          "x": 104,
+          "y": 544,
+          "w": 252,
+          "h": 34,
+          "label": "100 x 60 x 19 mm | 2 ops",
+          "size": 11,
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 104,
+          "y": 656,
+          "w": 252,
+          "h": 44,
+          "label": "Setup Sheet...",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 104,
+          "y": 710,
+          "w": 123,
+          "h": 44,
+          "label": "Cancel",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 233,
+          "y": 710,
+          "w": 123,
+          "h": 44,
+          "label": "Apply",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "oblique_box",
+          "x": 420,
+          "y": 210,
+          "w": 170,
+          "h": 80,
+          "dx": 42,
+          "dy": -26,
+          "label": "Current Setup Stock"
+        },
+        {
+          "type": "callout",
+          "x": 388,
+          "y": 380,
+          "w": 270,
+          "h": 175,
+          "title": "Crease-Safe Layout",
+          "lines": [
+            "- Card docks left of x = 376",
+            "  (x = 92..368 px).",
+            "- Every button & selector is",
+            "  at least 44 px tall.",
+            "- Existing active setup auto-",
+            "  migrates as Preserved."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cam-saved-setups-05-inner-smw-plate",
+      "layout": "inner",
+      "title": "SMW Fixture Plate Setup (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. SMW Fixture Plate preset docked left of x = 376 (x = 92..368) with >= 44 px controls; right half renders oblique stock over the SMW plate hole grid and dimensions.",
+      "chrome": {
+        "title": "SMW Fixture Plate",
+        "mode": "CAM",
+        "status_pill": "SMW 306 x 222 mm · Fold-safe",
+        "left_tools": ["Stock", "Tools", "2.5D", "3D", "4-Axis", "Sim", "Post"],
+        "active_left": "Stock",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 68,
+          "w": 276,
+          "h": 698,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 92,
+          "txt": "SMW Fixture Plate",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 282,
+          "y": 76,
+          "w": 76,
+          "h": 22,
+          "label": "Built-in",
+          "size": 10.5,
+          "sw": 1.4,
+          "rx": 8
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 112,
+          "w": 252,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 138,
+          "txt": "SMW Fixture Plate          v",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 176,
+          "txt": "X mm",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 191,
+          "y": 176,
+          "txt": "Y mm",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 278,
+          "y": 176,
+          "txt": "Z (edit)",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 184,
+          "w": 78,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 6
+        },
+        {
+          "type": "centered_text",
+          "cx": 143,
+          "cy": 206,
+          "txt": "306",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 191,
+          "y": 184,
+          "w": 78,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 6
+        },
+        {
+          "type": "centered_text",
+          "cx": 230,
+          "cy": 206,
+          "txt": "222",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 278,
+          "y": 184,
+          "w": 78,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.1,
+          "rx": 6
+        },
+        {
+          "type": "centered_text",
+          "cx": 317,
+          "cy": 206,
+          "txt": "18",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 244,
+          "txt": "12.047 x 8.740 in bed (XY editable)",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 256,
+          "w": 252,
+          "h": 48,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "dash": "4,3",
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 114,
+          "y": 276,
+          "txt": "INFO: > 300 x 200 travel.",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 114,
+          "y": 293,
+          "txt": "Not an error; XY editable.",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 328,
+          "txt": "Plate ref: 17.8 mm (0.700 in)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 346,
+          "txt": "6061 alum. fixture (not stock Z)",
+          "size": 10.5
+        },
+        {
+          "type": "checkbox",
+          "x": 104,
+          "y": 368,
+          "label": "Show plate & hole grid",
+          "checked": true,
+          "size": 12
+        },
+        {
+          "type": "pill_row",
+          "x": 104,
+          "y": 400,
+          "w": 252,
+          "options": ["1/4-20 (.75\")", "M6 (20 mm)"],
+          "active": "1/4-20 (.75\")",
+          "h": 44,
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 104,
+          "y": 462,
+          "w": 252,
+          "h": 44,
+          "label": "Save As Custom Setup...",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "badge",
+          "x": 104,
+          "y": 524,
+          "w": 252,
+          "h": 34,
+          "label": "306 x 222 x 18 mm (G54)",
+          "size": 11,
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "button",
+          "x": 104,
+          "y": 710,
+          "w": 123,
+          "h": 44,
+          "label": "Cancel",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 233,
+          "y": 710,
+          "w": 123,
+          "h": 44,
+          "label": "Apply",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "oblique_box",
+          "x": 402,
+          "y": 244,
+          "w": 200,
+          "h": 20,
+          "dx": 48,
+          "dy": -32,
+          "label": null,
+          "sw": 1.5,
+          "dash": "5,4"
+        },
+        {
+          "type": "grid",
+          "x": 420,
+          "y": 216,
+          "w": 186,
+          "h": 24,
+          "step": 22,
+          "dash": "1,7",
+          "sw": 1.2
+        },
+        {
+          "type": "oblique_box",
+          "x": 402,
+          "y": 218,
+          "w": 200,
+          "h": 26,
+          "dx": 48,
+          "dy": -32,
+          "label": null,
+          "sw": 2.1
+        },
+        {
+          "type": "arrow",
+          "x1": 502,
+          "y1": 288,
+          "x2": 402,
+          "y2": 288,
+          "sw": 1.4
+        },
+        {
+          "type": "arrow",
+          "x1": 502,
+          "y1": 288,
+          "x2": 602,
+          "y2": 288,
+          "sw": 1.4
+        },
+        {
+          "type": "centered_text",
+          "cx": 502,
+          "cy": 308,
+          "txt": "306 mm (12.047 in)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "callout",
+          "x": 388,
+          "y": 350,
+          "w": 270,
+          "h": 210,
+          "title": "SMW Bed & Hole Grid",
+          "lines": [
+            "- Bed: 306 x 222 mm",
+            "  (12.047 x 8.740 in).",
+            "- Plate ref: 17.8 mm thick",
+            "  (0.700 in) 6061 alum.",
+            "- Inch: 1/4-20 @ 0.75 in.",
+            "- Metric: M6 @ 20 mm.",
+            "- Stock Z editable (18 mm)."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cam-saved-setups-06-inner-delete-confirm",
+      "layout": "inner",
+      "title": "Delete Saved Setup Confirm (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Saved setups list docked left of x = 376 (x = 92..368) and Delete confirmation modal docked right of x = 376 (x = 388..660) with >= 44 px Cancel and Delete Setup buttons.",
+      "chrome": {
+        "title": "Delete Setup Confirm",
+        "mode": "CAM",
+        "status_pill": "Delete Confirm · Fold-safe",
+        "left_tools": ["Stock", "Tools", "2.5D", "3D", "4-Axis", "Sim", "Post"],
+        "active_left": "Stock",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 68,
+          "w": 276,
+          "h": 698,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 104,
+          "y": 94,
+          "txt": "Saved Setups List",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 112,
+          "w": 252,
+          "h": 76,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 134,
+          "txt": "Current Setup",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 266,
+          "y": 118,
+          "w": 82,
+          "h": 20,
+          "label": "Preserved",
+          "size": 9.5,
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 156,
+          "txt": "100 x 60 x 19 | G54 | Active",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 176,
+          "txt": "Auto-migrated on first load",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 200,
+          "w": 252,
+          "h": 76,
+          "fill": "#f7f7f7",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 222,
+          "txt": "SMW Fixture Plate",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 276,
+          "y": 206,
+          "w": 72,
+          "h": 20,
+          "label": "Built-in",
+          "size": 9.5,
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 244,
+          "txt": "306 x 222 x 18 mm (Z edit)",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 264,
+          "txt": "Locked preset (Save As to edit)",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 104,
+          "y": 288,
+          "w": 252,
+          "h": 76,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "dash": "5,3",
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 310,
+          "txt": "Oak Sign Blank",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 282,
+          "y": 294,
+          "w": 66,
+          "h": 20,
+          "label": "Saved",
+          "size": 9.5,
+          "sw": 1.1,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 332,
+          "txt": "240 x 150 x 22 | G55 | 4 ops",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 352,
+          "txt": "Pending delete confirm ->",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 104,
+          "y": 656,
+          "w": 252,
+          "h": 44,
+          "label": "New / Save As...",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 104,
+          "y": 710,
+          "w": 252,
+          "h": 44,
+          "label": "Back",
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 180,
+          "w": 272,
+          "h": 290,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 12
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 214,
+          "txt": "Delete Setup?",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 388,
+          "y1": 228,
+          "x2": 660,
+          "y2": 228,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 256,
+          "txt": "Remove 'Oak Sign Blank'",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 278,
+          "txt": "from saved setups?",
+          "size": 12.5
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 304,
+          "txt": "This cannot be undone.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 404,
+          "y": 324,
+          "txt": "Built-in presets stay safe.",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 404,
+          "y": 354,
+          "w": 240,
+          "h": 44,
+          "label": "Cancel",
+          "size": 12.5
+        },
+        {
+          "type": "button",
+          "x": 404,
+          "y": 408,
+          "w": 240,
+          "h": 44,
+          "label": "Delete Setup",
+          "active": true,
+          "size": 12.5
+        },
+        {
+          "type": "toast",
+          "cx": 524,
+          "y": 506,
+          "text": "Neither card crosses fold",
+          "w": 248,
+          "h": 30
+        }
+      ]
+    }
+  ]
+}
