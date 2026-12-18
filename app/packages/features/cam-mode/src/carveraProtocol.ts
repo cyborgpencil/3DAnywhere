@@ -110,14 +110,39 @@ export function decodeMakeraFrames(buf: Uint8Array): {
   return { frames, remainder: buf.slice(offset) };
 }
 
-/** Escapes reserved Smoothie text characters (`? & ! ~` and spaces) in remote file paths. */
+/** Normalizes `\\` -> `/` and escapes reserved Smoothie characters (` `, `?`, `&`, `!`, `~`) in remote paths. */
 export function escapeSmoothiePath(raw: string): string {
   return raw
+    .replaceAll('\\', '/')
     .replaceAll(' ', '\x01')
     .replaceAll('?', '\x02')
     .replaceAll('&', '\x03')
     .replaceAll('!', '\x04')
     .replaceAll('~', '\x05');
+}
+
+/** Canonical path escaper shared across Makera and Smoothie upload, delete (`rm`), and `play`. */
+export const escapeCarveraPath = escapeSmoothiePath;
+
+/** Reverses `escapeCarveraPath` back into human-readable characters for UI display. */
+export function unescapeCarveraPath(escaped: string): string {
+  return escaped
+    .replaceAll('\x01', ' ')
+    .replaceAll('\x02', '?')
+    .replaceAll('\x03', '&')
+    .replaceAll('\x04', '!')
+    .replaceAll('\x05', '~');
+}
+
+/** Builds a safe `/sd/gcodes/<slug>.nc` destination path from a project name. */
+export function sanitizeSdGcodePath(projectName?: string): string {
+  const base = (projectName ?? 'cam_job')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const stem = base.length > 0 ? base.replace(/\.nc$/i, '') : 'cam_job';
+  return `/sd/gcodes/${stem}.nc`;
 }
 
 function parseQuad(raw: string | undefined): readonly [number, number, number, number] {

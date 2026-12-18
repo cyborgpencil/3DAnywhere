@@ -26,11 +26,42 @@ function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : 'The command failed.';
 }
 
+function buildSdHandlers(
+  run: (label: string, fn: (l: CarveraLink) => Promise<unknown>) => void,
+  live: ReturnType<typeof useCarveraLink>,
+) {
+  return {
+    onListSd: (): void => {
+      run('SD files refreshed.', (l) => l.listSdFiles());
+    },
+    onUploadSd: (remotePath: string, content: string, useQuickLz: boolean): void => {
+      run(`Uploaded ${remotePath}.`, async (l) => {
+        const res = await l.uploadFile({ remotePath, content, useQuickLz });
+        if (!res.ok) throw new Error(res.message);
+        await l.listSdFiles();
+        return res;
+      });
+    },
+    onCancelUpload: (): void => {
+      live.link()?.cancelUpload();
+    },
+    onDeleteSd: (remotePath: string): void => {
+      run(`Deleted ${remotePath}.`, (l) => l.deleteSdFile(remotePath));
+    },
+    onPlaySd: (remotePath: string, checklist: Parameters<CarveraLink['playSdFile']>[1]): void => {
+      run(`Started SD job ${remotePath}.`, (l) => l.playSdFile(remotePath, checklist));
+    },
+  };
+}
+
 type LiveTabProps = {
   readonly tab: CarveraLiveTab;
   readonly motionOk: boolean;
   readonly canSafeStop: boolean;
+  readonly directAllowed: boolean;
   readonly hasNc: boolean;
+  readonly ncText?: string | null | undefined;
+  readonly projectName?: string | undefined;
   readonly live: ReturnType<typeof useCarveraLink>;
   readonly form: CarveraConnectForm;
   readonly onForm: (patch: Partial<CarveraConnectForm>) => void;
@@ -43,6 +74,7 @@ function LiveConnectOrDiagnoseTab(props: LiveTabProps): ReactElement {
   const { live, tab } = props;
   const snap = live.snapshot;
   if (tab === 'connect') {
+    const sd = buildSdHandlers(props.run, live);
     return (
       <LiveConnectTab
         snap={snap}
@@ -51,6 +83,9 @@ function LiveConnectOrDiagnoseTab(props: LiveTabProps): ReactElement {
         notice={live.notice}
         form={props.form}
         hasNc={props.hasNc}
+        ncText={props.ncText}
+        projectName={props.projectName}
+        directAllowed={props.directAllowed}
         onForm={props.onForm}
         onConnect={() => {
           void live.connect(props.form);
@@ -62,6 +97,7 @@ function LiveConnectOrDiagnoseTab(props: LiveTabProps): ReactElement {
           void live.choosePort();
         }}
         onDownloadNc={props.onDownloadNc}
+        {...sd}
       />
     );
   }
@@ -227,6 +263,8 @@ function buildEmergencyCallbacks(
 /** CAM v4 Carvera Air controller with a real or mock link (`carveraLink`); motion gated behind `camDirectSend`. */
 export function CamCarveraLivePanel(props: {
   readonly hasNc: boolean;
+  readonly ncText?: string | null | undefined;
+  readonly projectName?: string | undefined;
   readonly onDownloadNc: () => void;
   readonly onClose: () => void;
 }): ReactElement {
@@ -285,7 +323,10 @@ export function CamCarveraLivePanel(props: {
         tab={tab}
         motionOk={motionOk}
         canSafeStop={canSafeStop}
+        directAllowed={directAllowed}
         hasNc={props.hasNc}
+        ncText={props.ncText}
+        projectName={props.projectName}
         live={live}
         form={form}
         onForm={(patch) => {

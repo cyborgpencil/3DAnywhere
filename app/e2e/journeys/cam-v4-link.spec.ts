@@ -178,5 +178,76 @@ test.describe('Carvera Air live link (carveraLink)', () => {
     const probeBtn = await page.getByTestId('cam-v4-run-probe-btn').boundingBox();
     expect(probeBtn?.height ?? 0).toBeGreaterThanOrEqual(44);
     await saveShot(page, 'cam-carvera-p2-live-inner');
+
+    await page.getByTestId('cam-v4-tab-connect').click();
+    const refreshBtn = await page.getByTestId('cam-v4-sd-refresh-btn').boundingBox();
+    expect(refreshBtn?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const playBtn = await page.getByTestId('cam-v4-play-btn').boundingBox();
+    expect(playBtn?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const connBox = await page.getByTestId('cam-v4-controller-panel').boundingBox();
+    expect((connBox?.x ?? 999) + (connBox?.width ?? 999)).toBeLessThanOrEqual(376);
+  });
+
+  test('supports Phase 3 Post Send to Carvera, 0xB0-0xB6 upload, SD list/rm and 3-check Play SD behind camDirectSend', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop Phase 3 transfer flow');
+
+    // 1. Default camDirectSend=false: offline Download .nc stays enabled, Send to Carvera gated.
+    await gotoApp(page, linkEntryPath());
+    await page.keyboard.press('Alt+6');
+    await page.getByTestId('rail-cam-ops25d').click();
+    await page.getByTestId('cam-25d-kind-facing').click();
+    await page.getByTestId('cam-25d-generate').click();
+    await expect(page.getByTestId('cam-25d-summary')).toBeVisible({ timeout: 25_000 });
+    await page.getByTestId('cam-25d-close').click();
+    await page.getByTestId('rail-cam-post').click();
+    await expect(page.getByTestId('cam-post-panel')).toBeVisible();
+    await expect(page.getByTestId('cam-post-download-nc')).toBeEnabled();
+    await expect(page.getByTestId('cam-post-send-gated-note')).toBeVisible();
+    await expect(page.getByTestId('cam-post-send-carvera')).toBeDisabled();
+
+    // 2. With camDirectSend=1: Send to Carvera stages G-code -> Refresh SD -> Upload -> 3-check Play -> STOP.
+    await gotoApp(page, linkEntryPath({ 'flag-camDirectSend': '1' }));
+    await page.keyboard.press('Alt+6');
+    await page.getByTestId('rail-cam-ops25d').click();
+    await page.getByTestId('cam-25d-kind-facing').click();
+    await page.getByTestId('cam-25d-generate').click();
+    await expect(page.getByTestId('cam-25d-summary')).toBeVisible({ timeout: 25_000 });
+    await page.getByTestId('cam-25d-close').click();
+    await page.getByTestId('rail-cam-post').click();
+    await expect(page.getByTestId('cam-post-send-carvera')).toBeEnabled();
+    await page.getByTestId('cam-post-send-carvera').click();
+    await expect(page.getByTestId('cam-v4-controller-panel')).toBeVisible();
+    await expect(page.getByTestId('cam-v4-staged-box')).toContainText('B');
+
+    await page.getByTestId('cam-v4-mock-chk').check();
+    await page.getByTestId('cam-v4-connect-btn').click();
+    await expect(page.getByTestId('cam-v4-link-pill')).toContainText('Connected | makera | CA1', {
+      timeout: 15_000,
+    });
+
+    await page.getByTestId('cam-v4-sd-refresh-btn').click();
+    await expect(page.getByTestId('cam-v4-sd-list')).toContainText('facing_100x60.nc', {
+      timeout: 5_000,
+    });
+
+    await page.getByTestId('cam-v4-upload-btn').click();
+    await expect(page.getByTestId('cam-v4-upload-progress')).toContainText('stage: done', {
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId('cam-v4-status-dro')).toContainText('Idle');
+
+    await page.getByTestId('cam-v4-play-btn').click();
+    await expect(page.getByTestId('cam-v4-play-confirm-dialog')).toBeVisible();
+    await expect(page.getByTestId('cam-v4-play-confirm-btn')).toBeDisabled();
+    await page.getByTestId('cam-v4-play-chk-present').check();
+    await page.getByTestId('cam-v4-play-chk-setup').check();
+    await page.getByTestId('cam-v4-play-chk-clear').check();
+    await expect(page.getByTestId('cam-v4-play-confirm-btn')).toBeEnabled();
+    await page.getByTestId('cam-v4-play-confirm-btn').click();
+    await expect(page.getByTestId('cam-v4-status-dro')).toContainText('Run', { timeout: 5_000 });
+    await page.getByTestId('cam-v4-stop-btn').click();
+    await expect(page.getByTestId('cam-v4-status-dro')).toContainText('Alarm', { timeout: 5_000 });
   });
 });

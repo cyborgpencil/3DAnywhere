@@ -8,6 +8,7 @@ import {
   type CamTool,
 } from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
+import { isCarveraControlAllowed } from './carveraTransport';
 import { CAM_POST_DIALECTS } from './gcodePost';
 import { lintCamGcode, type GcodeLintResult } from './gcodeLinter';
 import type { CamSimWarning } from './stockSim';
@@ -26,6 +27,7 @@ export type CamPostExportPanelProps = {
   readonly onChangeDialect: (dialect: CamPostFlavor) => void;
   readonly onToggleOperation?: ((opId: string) => void) | undefined;
   readonly onEmitProbeNc?: ((nc: string, macroKind: CamProbeMacroKind) => void) | undefined;
+  readonly onSendToCarvera?: (() => void) | undefined;
   readonly onDownloadNc: () => void;
   readonly onClose: () => void;
 };
@@ -95,54 +97,80 @@ function PostActionButtons(props: {
   readonly nc: string;
   readonly copied: boolean;
   readonly blockedByWarnings: boolean;
+  readonly directSendAllowed: boolean;
+  readonly onSendToCarvera?: (() => void) | undefined;
   readonly onDownloadNc: () => void;
   readonly onCopy: () => void;
   readonly onClose: () => void;
 }): ReactElement {
   const hasShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const sendDisabled =
+    props.nc.length === 0 ||
+    props.blockedByWarnings ||
+    !props.directSendAllowed ||
+    !props.onSendToCarvera;
   return (
-    <div className="dlg-btns">
-      <button
-        type="button"
-        className="dlg-btn dlg-btn--no"
-        data-testid="cam-post-close"
-        onClick={props.onClose}
-      >
-        Close
-      </button>
-      <button
-        type="button"
-        className="dlg-btn cam-btn--sec"
-        disabled={props.nc.length === 0}
-        data-testid="cam-post-copy"
-        onClick={props.onCopy}
-      >
-        {props.copied ? 'Copied' : 'Copy G-code'}
-      </button>
-      {hasShare ? (
+    <>
+      {props.onSendToCarvera && !props.directSendAllowed ? (
+        <div className="cam-warn-bar" data-testid="cam-post-send-gated-note">
+          Send to Carvera gated OFF (<code>camDirectSend=false</code>). Offline .nc export stays
+          active.
+        </div>
+      ) : null}
+      <div className="dlg-btns">
+        <button
+          type="button"
+          className="dlg-btn dlg-btn--no"
+          data-testid="cam-post-close"
+          onClick={props.onClose}
+        >
+          Close
+        </button>
         <button
           type="button"
           className="dlg-btn cam-btn--sec"
           disabled={props.nc.length === 0}
-          onClick={() => {
-            void navigator
-              .share({ title: '3DAnywhere CAM G-code', text: props.nc })
-              .catch(() => {});
-          }}
+          data-testid="cam-post-copy"
+          onClick={props.onCopy}
         >
-          Share…
+          {props.copied ? 'Copied' : 'Copy G-code'}
         </button>
-      ) : null}
-      <button
-        type="button"
-        className="dlg-btn dlg-btn--ok"
-        disabled={props.nc.length === 0 || props.blockedByWarnings}
-        data-testid="cam-post-download-nc"
-        onClick={props.onDownloadNc}
-      >
-        Download .nc
-      </button>
-    </div>
+        {hasShare ? (
+          <button
+            type="button"
+            className="dlg-btn cam-btn--sec"
+            disabled={props.nc.length === 0}
+            onClick={() => {
+              void navigator
+                .share({ title: '3DAnywhere CAM G-code', text: props.nc })
+                .catch(() => {});
+            }}
+          >
+            Share…
+          </button>
+        ) : null}
+        {props.onSendToCarvera ? (
+          <button
+            type="button"
+            className="dlg-btn cam-btn--sec"
+            disabled={sendDisabled}
+            data-testid="cam-post-send-carvera"
+            onClick={props.onSendToCarvera}
+          >
+            Send to Carvera…
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="dlg-btn dlg-btn--ok"
+          disabled={props.nc.length === 0 || props.blockedByWarnings}
+          data-testid="cam-post-download-nc"
+          onClick={props.onDownloadNc}
+        >
+          Download .nc
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -270,6 +298,8 @@ function PostExportBody(props: {
         nc={props.nc}
         copied={props.copied}
         blockedByWarnings={props.blockedByWarnings}
+        directSendAllowed={isCarveraControlAllowed()}
+        onSendToCarvera={p.onSendToCarvera}
         onDownloadNc={p.onDownloadNc}
         onCopy={props.onCopy}
         onClose={p.onClose}

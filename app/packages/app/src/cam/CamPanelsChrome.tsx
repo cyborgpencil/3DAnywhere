@@ -109,6 +109,7 @@ export type CamPanelsChromeProps = {
   readonly onExportNc: () => void;
   readonly onOpenPost: () => void;
   readonly onOpen25d: () => void;
+  readonly onOpenController?: (() => void) | undefined;
   readonly onClosePanel: () => void;
 };
 
@@ -170,6 +171,29 @@ function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactEl
   return renderSimOpsAndPostPanels(mod, p);
 }
 
+function renderPostPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactElement | null {
+  if (p.panel !== 'post' || !p.setupDraft || !p.stockPreview) return null;
+  const { CamPostExportPanel } = mod;
+  return (
+    <CamPostExportPanel
+      setup={p.setupDraft}
+      stock={p.stockPreview}
+      projectName={p.projectName}
+      tools={p.tools}
+      operations={p.operations ?? []}
+      ncText={p.ncText}
+      estimatedMinutes={p.result?.estMinutes}
+      simWarnings={p.camV2Enabled ? p.simResult?.warnings : undefined}
+      onChangeDialect={p.onChangePostDialect}
+      onToggleOperation={p.onToggleOpSuppressed}
+      onEmitProbeNc={p.onEmitProbeNc}
+      onSendToCarvera={p.onOpenController}
+      onDownloadNc={p.onExportNc}
+      onClose={p.onClosePanel}
+    />
+  );
+}
+
 function renderRotaryAndPostPanels(
   mod: CamFeatureModule,
   p: CamPanelsChromeProps,
@@ -228,27 +252,7 @@ function renderRotaryAndPostPanels(
       />
     );
   }
-  if (p.panel === 'post' && p.setupDraft && p.stockPreview) {
-    const { CamPostExportPanel } = mod;
-    return (
-      <CamPostExportPanel
-        setup={p.setupDraft}
-        stock={p.stockPreview}
-        projectName={p.projectName}
-        tools={p.tools}
-        operations={p.operations ?? []}
-        ncText={p.ncText}
-        estimatedMinutes={p.result?.estMinutes}
-        simWarnings={p.camV2Enabled ? p.simResult?.warnings : undefined}
-        onChangeDialect={p.onChangePostDialect}
-        onToggleOperation={p.onToggleOpSuppressed}
-        onEmitProbeNc={p.onEmitProbeNc}
-        onDownloadNc={p.onExportNc}
-        onClose={p.onClosePanel}
-      />
-    );
-  }
-  return null;
+  return renderPostPanel(mod, p);
 }
 
 function renderSimOpsAndPostPanels(
@@ -356,6 +360,8 @@ export function CamPanelsChrome(props: CamPanelsChromeProps): ReactElement | nul
     return (
       <CamCarveraControllerPanel
         hasNc={Boolean(props.ncText)}
+        ncText={props.ncText}
+        projectName={props.projectName}
         onDownloadNc={props.onExportNc}
         onClose={props.onClosePanel}
       />

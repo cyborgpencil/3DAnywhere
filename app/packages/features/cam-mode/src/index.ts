@@ -394,6 +394,32 @@ export {
   type CarveraSwitchId,
 } from './carveraMotion';
 export { CamCarveraControllerPanel, type CarveraControllerTab } from './CamCarveraControllerPanel';
+export { md5Hex } from './carveraMd5';
+export { escapeCarveraPath, sanitizeSdGcodePath, unescapeCarveraPath } from './carveraProtocol';
+export {
+  CARVERA_USB_CHUNK_BYTES,
+  CARVERA_WIFI_CHUNK_BYTES,
+  emptyPlayPresenceChecklist,
+  encodeQuickLzFrame,
+  isPlayPresenceChecklistComplete,
+  parseCarveraSdList,
+  selectCarveraChunkBytes,
+  uploadCarveraFile,
+  uploadMakeraFramed,
+  uploadSmoothieXmodem,
+  type CarveraPlayPresenceChecklist,
+  type CarveraSdFileEntry,
+  type CarveraTransferProgress,
+  type CarveraTransferResult,
+  type CarveraTransferStage,
+} from './carveraTransfer';
+export {
+  XMODEM_128_PAYLOAD_BYTES,
+  XMODEM_CAN,
+  XMODEM_CRC_C,
+  XMODEM_SOH,
+  encodeXmodemPacket,
+} from './camSerialTransport';
 export {
   ISO_THREAD_DEPTH_FACTOR,
   buildThreadMillToolpath,

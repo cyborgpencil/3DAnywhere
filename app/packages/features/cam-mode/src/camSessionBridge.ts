@@ -201,6 +201,7 @@ export type CamChromeRenderProps = {
   readonly onExportNc: () => void;
   readonly onOpenPost: () => void;
   readonly onOpen25d: () => void;
+  readonly onOpenController?: (() => void) | undefined;
   readonly onClosePanel: () => void;
 };
 

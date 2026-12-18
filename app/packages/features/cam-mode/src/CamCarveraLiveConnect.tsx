@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react';
+import { CamCarveraLiveSdSection } from './CamCarveraLiveSdSection';
 import type { CarveraHandshakeStepId, CarveraLinkSnapshot, CarveraStepState } from './carveraLink';
+import type { CarveraPlayPresenceChecklist } from './carveraTransfer';
 import type { CarveraWireMode, MachineTransportKind } from './carveraTransport';
 import './camMode.css';
 
@@ -55,7 +57,9 @@ function PollingInfo(props: {
         Rate: 5 per second · Last reply: {age === null ? 'none yet' : `${String(age)} ms ago`}
       </div>
       <div>
-        Tolerant parser for firmware 2.2.0c and 2.3.0c status lines. Never auto-starts a job.
+        {props.snap.pollingPaused
+          ? 'Polling PAUSED during active file transfer.'
+          : 'Tolerant parser for firmware 2.2.0c and 2.3.0c status lines. Never auto-starts a job.'}
       </div>
     </div>
   );
@@ -120,11 +124,19 @@ type ConnectTabProps = {
   readonly notice: string | null;
   readonly form: CarveraConnectForm;
   readonly hasNc: boolean;
+  readonly ncText?: string | null | undefined;
+  readonly projectName?: string | undefined;
+  readonly directAllowed: boolean;
   readonly onForm: (patch: Partial<CarveraConnectForm>) => void;
   readonly onConnect: () => void;
   readonly onDisconnect: () => void;
   readonly onChoosePort: () => void;
   readonly onDownloadNc: () => void;
+  readonly onListSd: () => void;
+  readonly onUploadSd: (remotePath: string, content: string, useQuickLz: boolean) => void;
+  readonly onCancelUpload: () => void;
+  readonly onDeleteSd: (remotePath: string) => void;
+  readonly onPlaySd: (remotePath: string, checklist: CarveraPlayPresenceChecklist) => void;
 };
 
 function TransportBox(props: ConnectTabProps): ReactElement {
@@ -189,44 +201,6 @@ function TransportBox(props: ConnectTabProps): ReactElement {
   );
 }
 
-function SdPlaceholder(props: {
-  readonly hasNc: boolean;
-  readonly onDownloadNc: () => void;
-}): ReactElement {
-  return (
-    <div className="cam-laser-box">
-      <strong>SD Jobs (/sd/gcodes/): arrives in a later phase</strong>
-      <div className="cam-estop-row">
-        <button
-          type="button"
-          className="dlg-btn cam-btn--sec"
-          disabled
-          data-testid="cam-v4-upload-btn"
-        >
-          Upload
-        </button>
-        <button
-          type="button"
-          className="dlg-btn cam-btn--sec"
-          disabled
-          data-testid="cam-v4-play-btn"
-        >
-          Play SD
-        </button>
-        <button
-          type="button"
-          className="dlg-btn dlg-btn--ok"
-          data-testid="cam-v4-download-nc-btn"
-          disabled={!props.hasNc}
-          onClick={props.onDownloadNc}
-        >
-          Save .nc
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function LiveConnectTab(props: ConnectTabProps): ReactElement {
   const { snap } = props;
   const problem = snap.error ?? props.notice;
@@ -243,7 +217,19 @@ export function LiveConnectTab(props: ConnectTabProps): ReactElement {
       ) : (
         <ConnectionSteps snap={snap} />
       )}
-      <SdPlaceholder hasNc={props.hasNc} onDownloadNc={props.onDownloadNc} />
+      <CamCarveraLiveSdSection
+        snap={snap}
+        hasNc={props.hasNc}
+        ncText={props.ncText}
+        projectName={props.projectName}
+        directAllowed={props.directAllowed}
+        onDownloadNc={props.onDownloadNc}
+        onListSd={props.onListSd}
+        onUploadSd={props.onUploadSd}
+        onCancelUpload={props.onCancelUpload}
+        onDeleteSd={props.onDeleteSd}
+        onPlaySd={props.onPlaySd}
+      />
     </div>
   );
 }

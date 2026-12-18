@@ -3,9 +3,14 @@ import {
   MAKERA_FRAME_TYPE,
   canExecuteMachineMotion,
   encodeMakeraFrame,
-  escapeSmoothiePath,
+  escapeCarveraPath,
   type CarveraStatusReport,
 } from './carveraProtocol';
+import {
+  type CarveraTransferProgress,
+  type CarveraTransferResult,
+  uploadCarveraFile,
+} from './carveraTransfer';
 
 export type MachineTransportKind = 'web-serial' | 'web-usb-ftdi' | 'ws-bridge';
 export type CarveraWireMode = 'makera' | 'smoothie';
@@ -28,6 +33,7 @@ export type CarveraSdUploadResult = {
   readonly chunksSent: number;
   readonly remotePath: string;
   readonly message: string;
+  readonly transfer?: CarveraTransferResult | undefined;
 };
 
 const TEXT_ENCODER = new TextEncoder();
@@ -90,7 +96,7 @@ export class CarveraControllerClient {
       requirePresence: true,
     });
     if (!guard.ok) return { ok: false, message: guard.reason ?? 'Blocked.' };
-    const clean = this.wireMode === 'smoothie' ? escapeSmoothiePath(remotePath) : remotePath;
+    const clean = escapeCarveraPath(remotePath);
     const raw = TEXT_ENCODER.encode(`play ${clean}`);
     const bytes =
       this.wireMode === 'makera'
@@ -102,8 +108,12 @@ export class CarveraControllerClient {
 
   async uploadFramedFile(args: {
     readonly remotePath: string;
-    readonly content: string;
+    readonly content: string | Uint8Array;
     readonly chunkBytes?: number | undefined;
+    readonly useQuickLz?: boolean | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly onProgress?: ((p: CarveraTransferProgress) => void) | undefined;
   }): Promise<CarveraSdUploadResult> {
     if (!isCarveraControlAllowed()) {
       return {
@@ -113,35 +123,23 @@ export class CarveraControllerClient {
         message: 'Direct upload gated OFF (camDirectSend=false). Use offline .nc export.',
       };
     }
-    const payload = TEXT_ENCODER.encode(args.content);
-    const step = Math.max(128, Math.min(8192, args.chunkBytes ?? 128));
-    await this.transport.write(
-      encodeMakeraFrame(
-        MAKERA_FRAME_TYPE.FILE_START,
-        TEXT_ENCODER.encode(`upload ${args.remotePath}`),
-      ),
-    );
-    await this.transport.write(
-      encodeMakeraFrame(
-        MAKERA_FRAME_TYPE.FILE_MD5,
-        TEXT_ENCODER.encode(`len:${String(payload.length)}`),
-      ),
-    );
-    let sent = 0;
-    for (let idx = 0; idx * step < payload.length; idx += 1) {
-      const slice = payload.subarray(idx * step, (idx + 1) * step);
-      const chunk = new Uint8Array(4 + slice.length);
-      new DataView(chunk.buffer).setUint32(0, idx, false);
-      chunk.set(slice, 4);
-      await this.transport.write(encodeMakeraFrame(MAKERA_FRAME_TYPE.FILE_DATA, chunk));
-      sent += 1;
-    }
-    await this.transport.write(encodeMakeraFrame(MAKERA_FRAME_TYPE.FILE_END, new Uint8Array(0)));
-    return {
-      ok: true,
-      chunksSent: sent,
+    const transfer = await uploadCarveraFile({
+      transport: this.transport,
+      wireMode: this.wireMode,
       remotePath: args.remotePath,
-      message: `Uploaded ${args.remotePath}`,
+      content: args.content,
+      useQuickLz: args.useQuickLz,
+      chunkBytes: args.chunkBytes,
+      timeoutMs: args.timeoutMs,
+      signal: args.signal,
+      onProgress: args.onProgress,
+    });
+    return {
+      ok: transfer.ok,
+      chunksSent: transfer.packetsSent,
+      remotePath: transfer.remotePath,
+      message: transfer.message,
+      transfer,
     };
   }
 }

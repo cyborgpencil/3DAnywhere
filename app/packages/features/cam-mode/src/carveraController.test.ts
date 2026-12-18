@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { resetFeatureFlags, setFeatureFlagOverride } from '@3da/core';
+import { createMockCarvera } from './carveraMockTransport';
 import {
   MAKERA_MAX_PAYLOAD_BYTES,
   MAKERA_FRAME_TYPE,
@@ -68,8 +69,8 @@ describe('Carvera Air clean-room protocol & controller client (Q-090)', () => {
     ).toThrow(/8200 byte limit/);
   });
 
-  it('escapes Smoothie paths, parses tolerant status lines (FW 2.2.0c & 2.3.0c), and discovery beacons', () => {
-    expect(escapeSmoothiePath('/sd/gcodes/my part?1&2!~.nc')).toBe(
+  it('escapes Smoothie paths (incl. backslash -> slash), parses tolerant status lines (FW 2.2.0c & 2.3.0c), and discovery beacons', () => {
+    expect(escapeSmoothiePath('\\sd\\gcodes\\my part?1&2!~.nc')).toBe(
       '/sd/gcodes/my\x01part\x021\x032\x04\x05.nc',
     );
 
@@ -137,19 +138,25 @@ describe('Carvera Air clean-room protocol & controller client (Q-090)', () => {
     expect(await client.sendCommand('$H', halted, true)).toBe(false);
     expect((await client.playSdFile('/sd/gcodes/op1.nc', idle, false)).ok).toBe(false);
 
-    const okUpload = await client.uploadFramedFile({
+    const mockCarvera = createMockCarvera({ wireMode: 'makera' });
+    await mockCarvera.transport.open();
+    const liveClient = new CarveraControllerClient(mockCarvera.transport, 'makera');
+    const okUpload = await liveClient.uploadFramedFile({
       remotePath: '/sd/gcodes/op1.nc',
       content: 'G90\nG0 X10 Y10\nM30\n',
       chunkBytes: 128,
     });
     expect(okUpload.ok).toBe(true);
     expect(okUpload.chunksSent).toBe(1);
-    expect(mock.writes.length).toBe(4);
+    expect(okUpload.transfer?.md5).toHaveLength(32);
 
-    const okPlay = await client.playSdFile('/sd/gcodes/op1.nc', idle, true);
+    const okPlay = await liveClient.playSdFile('/sd/gcodes/op1.nc', idle, true);
     expect(okPlay.ok).toBe(true);
+    await liveClient.sendFeedHold();
+    await liveClient.sendEmergencyStop();
+    expect(mockCarvera.realtime).toEqual(expect.arrayContaining([0x21, 0x18]));
     await client.sendFeedHold();
     await client.sendEmergencyStop();
-    expect(mock.writes.length).toBe(7);
+    expect(mock.writes.length).toBe(2);
   });
 });

@@ -406,12 +406,18 @@ function CamCarveraSimulatedPanel(props: {
 /** CAM v4 Carvera Air controller: live link behind `carveraLink`, simulated panel otherwise. */
 export function CamCarveraControllerPanel(props: {
   readonly hasNc: boolean;
+  readonly ncText?: string | null | undefined;
+  readonly projectName?: string | undefined;
   readonly onDownloadNc: () => void;
   readonly onClose: () => void;
 }): ReactElement {
   return isFeatureEnabled('carveraLink') ? (
     <CamCarveraLivePanel {...props} />
   ) : (
-    <CamCarveraSimulatedPanel {...props} />
+    <CamCarveraSimulatedPanel
+      hasNc={props.hasNc}
+      onDownloadNc={props.onDownloadNc}
+      onClose={props.onClose}
+    />
   );
 }

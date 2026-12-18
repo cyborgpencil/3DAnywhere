@@ -99,3 +99,26 @@ export function describeCarveraHaltReasons(report: CarveraDiagnoseReport): reado
   if (report.probeTriggered === true) reasons.push('Z probe triggered');
   return reasons;
 }
+
+/** Merges incremental diagnose/M119 fields onto the previous report snapshot. */
+export function mergeCarveraDiagnose(
+  prev: CarveraDiagnoseReport,
+  next: CarveraDiagnoseReport,
+): CarveraDiagnoseReport {
+  const pick = <T>(a: T | null, b: T | null): T | null => b ?? a;
+  return {
+    endstops: {
+      x: pick(prev.endstops.x, next.endstops.x),
+      y: pick(prev.endstops.y, next.endstops.y),
+      z: pick(prev.endstops.z, next.endstops.z),
+      a: pick(prev.endstops.a, next.endstops.a),
+    },
+    coverOpen: pick(prev.coverOpen, next.coverOpen),
+    probeTriggered: pick(prev.probeTriggered, next.probeTriggered),
+    estopPressed: pick(prev.estopPressed, next.estopPressed),
+    frontButtonDown: pick(prev.frontButtonDown, next.frontButtonDown),
+    spindleTempC: pick(prev.spindleTempC, next.spindleTempC),
+    psuTempC: pick(prev.psuTempC, next.psuTempC),
+    raw: [...prev.raw, ...next.raw].slice(-40),
+  };
+}

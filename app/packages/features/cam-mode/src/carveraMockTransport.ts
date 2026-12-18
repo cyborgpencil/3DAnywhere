@@ -1,4 +1,12 @@
-import { MAKERA_FRAME_TYPE, decodeMakeraFrames, encodeMakeraFrame } from './carveraProtocol';
+import { md5Hex } from './carveraMd5';
+import { MockCarveraUploadResponder } from './carveraMockUpload';
+import {
+  MAKERA_FRAME_TYPE,
+  decodeMakeraFrames,
+  encodeMakeraFrame,
+  unescapeCarveraPath,
+} from './carveraProtocol';
+import type { CarveraSdFileEntry } from './carveraTransfer';
 import type { CarveraWireMode, MachineTransport } from './carveraTransport';
 
 export type MockCarveraState = 'Idle' | 'Run' | 'Hold' | 'Alarm';
@@ -18,6 +26,9 @@ export type MockCarvera = {
   readonly getState: () => MockCarveraState;
   readonly getSpindleRpm: () => number;
   readonly getToolNum: () => number;
+  readonly getSdFiles: () => readonly CarveraSdFileEntry[];
+  readonly getSdFileBytes: (path: string) => Uint8Array | null;
+  readonly getPlayingFile: () => string | null;
 };
 
 const DEFAULT_DIAGNOSE = [
@@ -29,11 +40,13 @@ const DEFAULT_DIAGNOSE = [
 const TEXT_DECODER = new TextDecoder();
 const TEXT_ENCODER = new TextEncoder();
 
-/** Protocol-level Carvera Air model: autodetect reply, status, diagnose, hold, stop, unlock. */
+/** Protocol-level Carvera Air model: autodetect reply, status, diagnose, motion & SD upload. */
 class MockMachine {
   readonly received: string[] = [];
   readonly realtime: number[] = [];
   readonly listeners = new Set<(bytes: Uint8Array) => void>();
+  readonly sdFiles = new Map<string, Uint8Array>();
+  readonly uploader: MockCarveraUploadResponder;
   opened = false;
   state: MockCarveraState = 'Idle';
   mpos: Quad = [112.5, 96.75, -45, 0];
@@ -41,6 +54,7 @@ class MockMachine {
   spindleRpm = 0;
   toolNum = 1;
   keepalives = 0;
+  playingFile: string | null = null;
   diagnose: readonly string[] = DEFAULT_DIAGNOSE;
   private smoothieLine = '';
   private smoothieExpectKeepaliveOne = false;
@@ -49,7 +63,20 @@ class MockMachine {
   constructor(
     private readonly wireMode: CarveraWireMode,
     private readonly version: string,
-  ) {}
+    failOnceAtSeq?: number,
+  ) {
+    this.sdFiles.set('/sd/gcodes/facing_100x60.nc', TEXT_ENCODER.encode('G90\nG0 X0 Y0\nM30\n'));
+    this.sdFiles.set('/sd/gcodes/test_probe.nc', TEXT_ENCODER.encode('G38.2 Z-10 F80\n'));
+    this.uploader = new MockCarveraUploadResponder({
+      failOnceAtSeq,
+      emitBytes: (bytes) => {
+        this.emit(bytes);
+      },
+      onStored: (path, bytes) => {
+        this.sdFiles.set(path, bytes);
+      },
+    });
+  }
 
   private emit(bytes: Uint8Array): void {
     for (const cb of [...this.listeners]) cb(bytes);
@@ -67,7 +94,8 @@ class MockMachine {
   private statusText(): string {
     const halted = this.state === 'Alarm' ? 1 : 0;
     const fmt = (q: Quad): string => q.map((n) => n.toFixed(3)).join(',');
-    return `<${this.state}|MPos:${fmt(this.mpos)}|WPos:${fmt(this.wpos)}|F:0,0,100|S:${String(this.spindleRpm)},0,100|T:${String(this.toolNum)},0|C:CA1|G:G54|H:${String(halted)}>`;
+    const prog = this.playingFile ? '|P:10,25.0,4,1' : '';
+    return `<${this.state}|MPos:${fmt(this.mpos)}|WPos:${fmt(this.wpos)}|F:0,0,100|S:${String(this.spindleRpm)},0,100|T:${String(this.toolNum)},0|C:CA1|G:G54${prog}|H:${String(halted)}>`;
   }
 
   private onRealtime(byte: number): void {
@@ -78,6 +106,7 @@ class MockMachine {
     else if (byte === 0x18) {
       this.state = 'Alarm';
       this.spindleRpm = 0;
+      this.playingFile = null;
     } else if (byte === 0x19) {
       this.state = 'Idle';
     } else if (byte === 0x1a) {
@@ -112,7 +141,41 @@ class MockMachine {
     this.wpos = nextW;
   }
 
+  private handleSdCommand(line: string, lower: string): boolean {
+    if (lower.startsWith('ls')) {
+      for (const [p, bytes] of this.sdFiles.entries()) {
+        const name = p.split('/').pop() ?? p;
+        this.reply(MAKERA_FRAME_TYPE.TEXT, `${name} ${String(bytes.length)}`);
+      }
+      return true;
+    }
+    if (lower.startsWith('rm ')) {
+      const target = unescapeCarveraPath(line.slice(3).trim());
+      this.sdFiles.delete(target);
+      this.reply(MAKERA_FRAME_TYPE.TEXT, 'ok');
+      return true;
+    }
+    if (lower.startsWith('md5sum ')) {
+      const target = unescapeCarveraPath(line.slice(7).trim());
+      const bytes = this.sdFiles.get(target);
+      this.reply(MAKERA_FRAME_TYPE.TEXT, bytes ? `${md5Hex(bytes)}  ${target}` : 'not found');
+      return true;
+    }
+    if (lower.startsWith('play ')) {
+      this.playingFile = unescapeCarveraPath(line.slice(5).trim());
+      this.state = 'Run';
+      this.reply(MAKERA_FRAME_TYPE.TEXT, `playing ${this.playingFile}`);
+      return true;
+    }
+    if (lower.startsWith('upload ')) {
+      this.uploader.startSmoothieUpload(line.slice(7));
+      return true;
+    }
+    return false;
+  }
+
   private handleMotionOrHwCommand(line: string, lower: string): void {
+    if (this.handleSdCommand(line, lower)) return;
     if (lower.startsWith('$j -c')) {
       this.state = 'Run';
       this.reply(MAKERA_FRAME_TYPE.TEXT, 'ok');
@@ -164,8 +227,10 @@ class MockMachine {
     else if (lower === 'version') this.reply(MAKERA_FRAME_TYPE.TEXT, `version = ${this.version}`);
     else if (lower === 'diagnose' || lower === 'm119') {
       for (const d of this.diagnose) this.reply(MAKERA_FRAME_TYPE.DIAGNOSE, d);
-    } else if (line === '$X') this.state = 'Idle';
-    else this.handleMotionOrHwCommand(line, lower);
+    } else if (line === '$X') {
+      this.state = 'Idle';
+      this.playingFile = null;
+    } else this.handleMotionOrHwCommand(line, lower);
   }
 
   write(bytes: Uint8Array): void {
@@ -180,6 +245,7 @@ class MockMachine {
     const { frames, remainder } = decodeMakeraFrames(joined);
     this.makeraRest = remainder.length > 256 ? new Uint8Array(0) : remainder;
     for (const f of frames) {
+      if (this.uploader.handleMakeraFrame(f.frameType, f.payload)) continue;
       if (f.frameType === MAKERA_FRAME_TYPE.REALTIME) {
         for (const b of f.payload) this.onRealtime(b);
       } else if (f.frameType === MAKERA_FRAME_TYPE.COMMAND) {
@@ -190,6 +256,10 @@ class MockMachine {
 
   private writeSmoothie(bytes: Uint8Array): void {
     for (const b of bytes) {
+      if (this.uploader.isSmoothieActive()) {
+        this.uploader.feedSmoothieByte(b);
+        continue;
+      }
       if (this.smoothieExpectKeepaliveOne) {
         this.smoothieExpectKeepaliveOne = false;
         if (b === 0x31) {
@@ -209,16 +279,21 @@ class MockMachine {
 }
 
 /**
- * Mock Carvera Air for CI and offline demos. Models only protocol-level behaviour (autodetect reply,
- * status, diagnose, hold, stop, unlock); no motion is simulated.
+ * Mock Carvera Air for CI and offline demos. Models protocol-level autodetect, status, diagnose,
+ * motion/HW acks, `ls`/`rm`/`play`, and `0xB0`-`0xB6` + `XMODEM-CRC` uploads.
  */
 export function createMockCarvera(
   args: {
     readonly wireMode?: CarveraWireMode | undefined;
     readonly version?: string | undefined;
+    readonly failOnceAtSeq?: number | undefined;
   } = {},
 ): MockCarvera {
-  const m = new MockMachine(args.wireMode ?? 'makera', args.version ?? '2.2.0c');
+  const m = new MockMachine(
+    args.wireMode ?? 'makera',
+    args.version ?? '2.2.0c',
+    args.failOnceAtSeq,
+  );
   const transport: MachineTransport = {
     kind: 'web-serial',
     open: () => {
@@ -260,5 +335,13 @@ export function createMockCarvera(
     getState: () => m.state,
     getSpindleRpm: () => m.spindleRpm,
     getToolNum: () => m.toolNum,
+    getSdFiles: () =>
+      [...m.sdFiles.entries()].map(([path, bytes]) => ({
+        name: path.split('/').pop() ?? path,
+        path,
+        sizeBytes: bytes.length,
+      })),
+    getSdFileBytes: (path) => m.sdFiles.get(path) ?? null,
+    getPlayingFile: () => m.playingFile,
   };
 }

@@ -206,6 +206,9 @@ function buildCamSecondaryChromeHandlers(
     onOpen25d: () => {
       void s.openPanel('ops25d');
     },
+    onOpenController: () => {
+      void s.openPanel('controller');
+    },
   };
 }
 
