@@ -1,8 +1,10 @@
 import type { ReactElement } from 'react';
 import { CamCarveraLiveSdSection } from './CamCarveraLiveSdSection';
+import { CamCarveraWifiSection } from './CamCarveraWifiSection';
 import type { CarveraHandshakeStepId, CarveraLinkSnapshot, CarveraStepState } from './carveraLink';
 import type { CarveraPlayPresenceChecklist } from './carveraTransfer';
 import type { CarveraWireMode, MachineTransportKind } from './carveraTransport';
+import type { UseCarveraWifi } from './useCarveraWifi';
 import './camMode.css';
 
 export type CarveraConnectForm = {
@@ -71,20 +73,23 @@ function ConnectOptions(props: {
   readonly onForm: (patch: Partial<CarveraConnectForm>) => void;
 }): ReactElement {
   const { form } = props;
+  const isSerial = form.transport === 'web-serial';
   return (
     <>
-      <label className="cam-laser-safety-row">
-        <input
-          type="checkbox"
-          data-testid="cam-v4-boost-chk"
-          checked={form.boost}
-          disabled={props.locked}
-          onChange={(e) => {
-            props.onForm({ boost: e.target.checked });
-          }}
-        />
-        <span>Boost to 1.5 Mbaud after connect (firmware 2.1.0c or newer)</span>
-      </label>
+      {isSerial ? (
+        <label className="cam-laser-safety-row">
+          <input
+            type="checkbox"
+            data-testid="cam-v4-boost-chk"
+            checked={form.boost}
+            disabled={props.locked}
+            onChange={(e) => {
+              props.onForm({ boost: e.target.checked });
+            }}
+          />
+          <span>Boost to 1.5 Mbaud after connect (firmware 2.1.0c or newer)</span>
+        </label>
+      ) : null}
       <div className="dlg-row">
         <span className="dlg-row__label">Wire mode</span>
         <select
@@ -127,9 +132,12 @@ type ConnectTabProps = {
   readonly ncText?: string | null | undefined;
   readonly projectName?: string | undefined;
   readonly directAllowed: boolean;
+  readonly wifiBridgeAllowed: boolean;
+  readonly wifi: UseCarveraWifi;
   readonly onForm: (patch: Partial<CarveraConnectForm>) => void;
   readonly onConnect: () => void;
   readonly onDisconnect: () => void;
+  readonly onSwitchMachine: () => void;
   readonly onChoosePort: () => void;
   readonly onDownloadNc: () => void;
   readonly onListSd: () => void;
@@ -143,6 +151,9 @@ function TransportBox(props: ConnectTabProps): ReactElement {
   const { snap, form } = props;
   const live = snap.state === 'connected' || snap.state === 'connecting';
   const retry = snap.state === 'lost' || snap.state === 'error';
+  const isWifi = form.transport === 'ws-bridge';
+  const selectedBusy = isWifi && props.wifi.resolvedTarget()?.busy === true;
+  const wifiBlocked = isWifi && (!props.wifiBridgeAllowed || selectedBusy);
   return (
     <div className="cam-laser-box">
       <div className="dlg-row">
@@ -158,25 +169,29 @@ function TransportBox(props: ConnectTabProps): ReactElement {
         >
           <option value="web-serial">USB Web Serial (FT232R 115200)</option>
           <option value="web-usb-ftdi">WebUSB-FTDI Fallback</option>
-          <option value="ws-bridge">Wi-Fi WS Relay (:2222 / UDP :3333)</option>
+          <option value="ws-bridge">Wi-Fi Bridge (TCP :2222 / UDP :3333)</option>
         </select>
       </div>
-      <div className="cam-summary" data-testid="cam-v4-port-label">
-        Port:{' '}
-        {form.useMock
-          ? 'Mock Carvera'
-          : (props.portLabel ?? 'not chosen yet (the browser asks on Connect)')}
-      </div>
+      {!isWifi ? (
+        <div className="cam-summary" data-testid="cam-v4-port-label">
+          Port:{' '}
+          {form.useMock
+            ? 'Mock Carvera'
+            : (props.portLabel ?? 'not chosen yet (the browser asks on Connect)')}
+        </div>
+      ) : null}
       <div className="cam-estop-row">
-        <button
-          type="button"
-          className="dlg-btn cam-btn--sec"
-          data-testid="cam-v4-choose-port-btn"
-          disabled={live || form.useMock}
-          onClick={props.onChoosePort}
-        >
-          Choose USB port...
-        </button>
+        {!isWifi ? (
+          <button
+            type="button"
+            className="dlg-btn cam-btn--sec"
+            data-testid="cam-v4-choose-port-btn"
+            disabled={live || form.useMock}
+            onClick={props.onChoosePort}
+          >
+            Choose USB port...
+          </button>
+        ) : null}
         <button
           type="button"
           className="dlg-btn cam-btn--sec"
@@ -190,7 +205,7 @@ function TransportBox(props: ConnectTabProps): ReactElement {
           type="button"
           className="dlg-btn dlg-btn--ok"
           data-testid="cam-v4-connect-btn"
-          disabled={snap.state === 'connecting' || snap.state === 'connected'}
+          disabled={snap.state === 'connecting' || snap.state === 'connected' || wifiBlocked}
           onClick={props.onConnect}
         >
           {retry ? 'Reconnect' : 'Connect'}
@@ -204,9 +219,20 @@ function TransportBox(props: ConnectTabProps): ReactElement {
 export function LiveConnectTab(props: ConnectTabProps): ReactElement {
   const { snap } = props;
   const problem = snap.error ?? props.notice;
+  const isWifi = props.form.transport === 'ws-bridge';
   return (
     <div data-testid="cam-v4-connect-tab">
       <TransportBox {...props} />
+      {isWifi ? (
+        <CamCarveraWifiSection
+          snap={snap}
+          nowMs={props.nowMs}
+          useMock={props.form.useMock}
+          bridgeAllowed={props.wifiBridgeAllowed}
+          wifi={props.wifi}
+          onSwitchMachine={props.onSwitchMachine}
+        />
+      ) : null}
       {problem ? (
         <div className="cam-warn-bar" data-testid="cam-v4-link-error">
           {problem}

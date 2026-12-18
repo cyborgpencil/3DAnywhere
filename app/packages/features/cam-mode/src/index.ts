@@ -395,6 +395,32 @@ export {
 } from './carveraMotion';
 export { CamCarveraControllerPanel, type CarveraControllerTab } from './CamCarveraControllerPanel';
 export { md5Hex } from './carveraMd5';
+export {
+  CARVERA_BEACON_STALE_MS,
+  CARVERA_WIFI_IDLE_TIMEOUT_MS,
+  CARVERA_WIFI_KEEPALIVE_MS,
+  DEFAULT_CARVERA_WS_BRIDGE_URL,
+  parseBridgeControlFrame,
+  parseCarveraUdpBeacon,
+  parseManualWifiEndpoint,
+  pruneStaleMachines,
+  upsertDiscoveredMachine,
+  validateBridgeWsUrl,
+  type CarveraBridgeControlEvent,
+  type CarveraDiscoveredMachine,
+} from './carveraWifiDiscovery';
+export {
+  createCarveraWsBridgeTransport,
+  probeCarveraWsBridge,
+  type BridgeWebSocketLike,
+  type CarveraBridgeProbeResult,
+  type CarveraWsBridgeOptions,
+} from './carveraWsBridgeTransport';
+export {
+  createMockWifiBridge,
+  type MockWifiBridge,
+  type MockWifiBridgeSession,
+} from './carveraMockWifiBridge';
 export { escapeCarveraPath, sanitizeSdGcodePath, unescapeCarveraPath } from './carveraProtocol';
 export {
   CARVERA_USB_CHUNK_BYTES,

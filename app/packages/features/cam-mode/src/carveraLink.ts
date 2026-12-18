@@ -11,18 +11,11 @@ import {
   buildJogKeepaliveBytes,
   type CarveraAxis,
 } from './carveraMotion';
-import {
-  MAKERA_FRAME_TYPE,
-  canExecuteMachineMotion,
-  decodeMakeraFrames,
-  encodeMakeraFrame,
-  escapeCarveraPath,
-  parseCarveraStatusReport,
-} from './carveraProtocol';
+import { MAKERA_FRAME_TYPE, encodeMakeraFrame, escapeCarveraPath } from './carveraProtocol';
+import { createCarveraRxDecoder } from './carveraLinkIngest';
 import {
   type CarveraPlayPresenceChecklist,
   type CarveraSdFileEntry,
-  isPlayPresenceChecklistComplete,
   parseCarveraSdList,
   type CarveraTransferResult,
   uploadCarveraFile,
@@ -34,11 +27,14 @@ import {
   type CarveraStepState,
   IDLE_CARVERA_STEPS,
   INITIAL_CARVERA_SNAPSHOT,
+  assertLinkMotionAllowed,
+  assertLinkPlaySdAllowed,
   createLinkTransferTransport,
   linkDelay,
   linkErrorMessage,
 } from './carveraLinkTypes';
-import { isCarveraControlAllowed, type CarveraWireMode } from './carveraTransport';
+import type { CarveraWireMode } from './carveraTransport';
+import { CARVERA_WIFI_IDLE_TIMEOUT_MS, CARVERA_WIFI_KEEPALIVE_MS } from './carveraWifiDiscovery';
 
 export type {
   CarveraHandshakeStepId,
@@ -50,9 +46,7 @@ export type {
 } from './carveraLinkTypes';
 
 const ENCODER = new TextEncoder();
-const DECODER = new TextDecoder();
 const CONSOLE_CAP = 40;
-const RX_CAP_BYTES = 16384;
 
 const READ_ONLY_COMMAND = /^(diagnose|m119|model|version|m485|echo echo|ls(\s+.*)?|md5sum\s+.+)$/i;
 
@@ -64,9 +58,6 @@ export class CarveraLink {
   readonly autoStartOnReconnect = false;
   private snap: CarveraLinkSnapshot = INITIAL_CARVERA_SNAPSHOT;
   private readonly listeners = new Set<() => void>();
-  private rx: Uint8Array = new Uint8Array(0);
-  private textBuf = '';
-  private probeText = '';
   private collector: string[] | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private jogTimer: ReturnType<typeof setInterval> | null = null;
@@ -75,6 +66,17 @@ export class CarveraLink {
   private offBytes: (() => void) | null = null;
   private offClosed: (() => void) | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly decoder = createCarveraRxDecoder({
+    getWireMode: () => this.snap.wireMode,
+    onStatus: (status) => {
+      this.set({ status, lastReplyAt: this.now() });
+    },
+    onLine: (line) => {
+      this.set({ lastReplyAt: this.now() });
+      this.log(line);
+      this.collector?.push(line);
+    },
+  });
 
   constructor(private readonly opts: CarveraLinkOptions) {}
 
@@ -112,6 +114,9 @@ export class CarveraLink {
     this.set({
       state: 'connecting',
       steps: IDLE_CARVERA_STEPS,
+      transportKind: transport.kind,
+      wifiTarget: this.opts.targetLabel ?? null,
+      keepaliveLimitMs: transport.kind === 'ws-bridge' ? CARVERA_WIFI_IDLE_TIMEOUT_MS : null,
       error: null,
       status: null,
       diagnose: null,
@@ -123,15 +128,18 @@ export class CarveraLink {
     this.offClosed?.();
     this.offClosed =
       transport.onClosed?.(() => {
-        this.markLost('USB connection lost. Plug the cable back in and press Reconnect.');
+        this.markLost(
+          transport.kind === 'ws-bridge'
+            ? 'Wi-Fi TCP 2222 connection closed (idle > 10 s or machine disconnected). Press Reconnect.'
+            : 'USB connection lost. Plug the cable back in and press Reconnect.',
+        );
       }) ?? null;
     try {
       this.step('port', 'active');
       await transport.open();
       this.set({ steps: { ...this.snap.steps, port: 'done', dtr: 'done', protocol: 'active' } });
       const wire = await this.detectWireMode();
-      this.rx = new Uint8Array(0);
-      this.textBuf = '';
+      this.decoder.reset();
       this.set({
         wireMode: wire,
         steps: { ...this.snap.steps, protocol: 'done', identity: 'active' },
@@ -158,8 +166,7 @@ export class CarveraLink {
     this.offClosed?.();
     this.offClosed = null;
     await this.opts.transport.close().catch(() => undefined);
-    this.rx = new Uint8Array(0);
-    this.textBuf = '';
+    this.decoder.reset();
     this.set(INITIAL_CARVERA_SNAPSHOT);
   }
 
@@ -177,11 +184,11 @@ export class CarveraLink {
     const fixed = this.opts.wireMode;
     if (fixed === 'makera' || fixed === 'smoothie') return fixed;
     const attempts = this.opts.probeAttempts ?? 3;
-    this.probeText = '';
+    this.decoder.reset();
     for (let i = 0; i < attempts; i += 1) {
       await this.opts.transport.write(ENCODER.encode('echo echo\n'));
       await linkDelay(this.opts.probeWaitMs ?? 100);
-      if (this.probeText.toLowerCase().includes('echo')) return 'smoothie';
+      if (this.decoder.getProbeText().toLowerCase().includes('echo')) return 'smoothie';
     }
     return 'makera';
   }
@@ -208,7 +215,11 @@ export class CarveraLink {
   private startPolling(): void {
     this.stopPolling();
     if (this.snap.pollingPaused) return;
-    const period = Math.max(20, Math.round(1000 / (this.opts.pollHz ?? 5)));
+    const rawPeriod = Math.max(20, Math.round(1000 / (this.opts.pollHz ?? 5)));
+    const period =
+      this.opts.transport.kind === 'ws-bridge'
+        ? Math.min(rawPeriod, CARVERA_WIFI_KEEPALIVE_MS)
+        : rawPeriod;
     this.pollTimer = setInterval(() => {
       this.pollOnce();
     }, period);
@@ -222,8 +233,15 @@ export class CarveraLink {
   private pollOnce(): void {
     if (this.snap.state !== 'connected' || this.snap.pollingPaused) return;
     const last = this.snap.lastReplyAt;
-    if (last !== null && this.now() - last > (this.opts.staleAfterMs ?? 3000)) {
-      this.markLost('The machine stopped answering. Check the cable and press Reconnect.');
+    const staleLimit =
+      this.opts.staleAfterMs ??
+      (this.opts.transport.kind === 'ws-bridge' ? CARVERA_WIFI_IDLE_TIMEOUT_MS : 3000);
+    if (last !== null && this.now() - last > staleLimit) {
+      this.markLost(
+        this.opts.transport.kind === 'ws-bridge'
+          ? 'Wi-Fi session timed out (> 10 s idle limit). Press Reconnect.'
+          : 'The machine stopped answering. Check the cable and press Reconnect.',
+      );
       return;
     }
     this.sendRealtime(0x3f).catch((err: unknown) => {
@@ -282,25 +300,7 @@ export class CarveraLink {
     readonly directSendAllowed?: boolean | undefined;
     readonly allowWhileHold?: boolean | undefined;
   }): void {
-    if (this.snap.state !== 'connected') throw new Error('Connect to the Carvera Air first.');
-    const allowed = opts?.directSendAllowed ?? isCarveraControlAllowed();
-    if (!allowed) throw new Error('Machine control & direct send gated OFF (camDirectSend=false).');
-    if (this.snap.pollingPaused || this.uploadAbort) {
-      throw new Error('Wait for the active file transfer to finish.');
-    }
-    const status = this.snap.status;
-    if (!status) throw new Error('Waiting for machine status before sending motion commands.');
-    const isSafeHoldStop =
-      opts?.allowWhileHold === true &&
-      !status.halted &&
-      !status.state.toLowerCase().includes('alarm');
-    if (isSafeHoldStop) return;
-    const guard = canExecuteMachineMotion({
-      directSendAllowed: allowed,
-      presenceConfirmed: false,
-      status,
-    });
-    if (!guard.ok) throw new Error(guard.reason ?? 'Machine control blocked.');
+    assertLinkMotionAllowed(this.snap, this.uploadAbort !== null, opts);
   }
 
   sendDirectCommand(
@@ -382,22 +382,12 @@ export class CarveraLink {
     checklist: CarveraPlayPresenceChecklist,
     opts?: { readonly directSendAllowed?: boolean | undefined },
   ): Promise<void> {
-    if (this.snap.state !== 'connected') throw new Error('Connect to the Carvera Air first.');
-    if (this.snap.pollingPaused || this.uploadAbort) {
-      throw new Error('Cannot start a job while a file transfer is active.');
-    }
-    const status = this.snap.status;
-    if (!status) throw new Error('Waiting for machine status before Play.');
-    if (status.state.toLowerCase().includes('hold') || status.state.toLowerCase().includes('run')) {
-      throw new Error(`Cannot start SD job while machine state is ${status.state}.`);
-    }
-    const guard = canExecuteMachineMotion({
-      directSendAllowed: opts?.directSendAllowed ?? isCarveraControlAllowed(),
-      presenceConfirmed: isPlayPresenceChecklistComplete(checklist),
-      status,
-      requirePresence: true,
-    });
-    if (!guard.ok) throw new Error(guard.reason ?? 'Play SD blocked.');
+    assertLinkPlaySdAllowed(
+      this.snap,
+      this.uploadAbort !== null,
+      checklist,
+      opts?.directSendAllowed,
+    );
     await this.requestLines(`play ${escapeCarveraPath(remotePath)}`);
     this.set({ activeJobPath: remotePath });
   }
@@ -439,8 +429,7 @@ export class CarveraLink {
     } finally {
       this.transferByteListener = null;
       this.uploadAbort = null;
-      this.rx = new Uint8Array(0);
-      this.textBuf = '';
+      this.decoder.reset();
       this.set({ pollingPaused: false, lastReplyAt: this.now() });
       if (this.snap.state === 'connected') this.startPolling();
     }
@@ -492,52 +481,6 @@ export class CarveraLink {
       this.transferByteListener(bytes);
       return;
     }
-    if (this.snap.wireMode === 'makera') {
-      const joined = new Uint8Array(this.rx.length + bytes.length);
-      joined.set(this.rx, 0);
-      joined.set(bytes, this.rx.length);
-      const { frames, remainder } = decodeMakeraFrames(joined);
-      this.rx = remainder.length > RX_CAP_BYTES ? new Uint8Array(0) : remainder;
-      for (const f of frames) this.ingestFrame(f.frameType, DECODER.decode(f.payload));
-      return;
-    }
-    this.ingestText(DECODER.decode(bytes));
-  }
-
-  private ingestFrame(frameType: number, text: string): void {
-    if (frameType === MAKERA_FRAME_TYPE.STATUS || frameType === MAKERA_FRAME_TYPE.DIAGNOSE) {
-      for (const line of text.split('\n')) this.handleLine(line);
-    } else if (frameType === MAKERA_FRAME_TYPE.TEXT) {
-      this.ingestText(text);
-    }
-  }
-
-  private ingestText(text: string): void {
-    if (this.snap.wireMode === null) this.probeText += text;
-    this.textBuf += text;
-    let idx = this.textBuf.indexOf('\n');
-    while (idx >= 0) {
-      this.handleLine(this.textBuf.slice(0, idx));
-      this.textBuf = this.textBuf.slice(idx + 1);
-      idx = this.textBuf.indexOf('\n');
-    }
-    if (this.textBuf.trimEnd().endsWith('>') && this.textBuf.includes('<')) {
-      this.handleLine(this.textBuf);
-      this.textBuf = '';
-    }
-    if (this.textBuf.length > RX_CAP_BYTES) this.textBuf = '';
-  }
-
-  private handleLine(raw: string): void {
-    const line = raw.replace(/\r/g, '').trim();
-    if (line === '') return;
-    const status = line.includes('<') ? parseCarveraStatusReport(line) : null;
-    if (status) {
-      this.set({ status, lastReplyAt: this.now() });
-      return;
-    }
-    this.set({ lastReplyAt: this.now() });
-    this.log(line);
-    this.collector?.push(line);
+    this.decoder.ingest(bytes);
   }
 }

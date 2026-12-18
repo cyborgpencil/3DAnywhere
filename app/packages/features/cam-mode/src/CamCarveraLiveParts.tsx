@@ -15,9 +15,12 @@ function fmt(n: number | undefined): string {
 export function linkPillText(snap: CarveraLinkSnapshot): string {
   switch (snap.state) {
     case 'connecting':
-      return 'Connecting... USB Web Serial';
+      return snap.transportKind === 'ws-bridge'
+        ? 'Connecting... Wi-Fi Bridge'
+        : 'Connecting... USB Web Serial';
     case 'connected': {
       const parts = ['Connected', snap.wireMode ?? '?', snap.model ?? 'CA1'];
+      if (snap.transportKind === 'ws-bridge') parts.push('Wi-Fi 2222');
       if (snap.version) parts.push(`FW ${snap.version}`);
       if (snap.status?.halted) parts.push('ALARM (H:1)');
       return parts.join(' | ');

@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isFeatureEnabled } from '@3da/core';
 import { CarveraLink, type CarveraLinkSnapshot, type CarveraLinkTransport } from './carveraLink';
+import { INITIAL_CARVERA_SNAPSHOT } from './carveraLinkTypes';
 import { createMockCarvera } from './carveraMockTransport';
+import { createMockWifiBridge } from './carveraMockWifiBridge';
 import {
   createWebSerialCarveraTransport,
   type CarveraSerialTransport,
 } from './carveraWebSerialTransport';
 import type { CarveraWireMode, MachineTransportKind } from './carveraTransport';
+import type { CarveraDiscoveredMachine } from './carveraWifiDiscovery';
+import { createCarveraWsBridgeTransport } from './carveraWsBridgeTransport';
 
 export type CarveraConnectRequest = {
   readonly transport: MachineTransportKind;
   readonly useMock: boolean;
   readonly boost: boolean;
   readonly wireMode: 'auto' | CarveraWireMode;
+  readonly bridgeUrl?: string | undefined;
+  readonly wifiTarget?: CarveraDiscoveredMachine | null | undefined;
+  readonly onBeacon?: ((machine: CarveraDiscoveredMachine) => void) | undefined;
 };
 
 export type UseCarveraLink = {
@@ -26,25 +34,52 @@ export type UseCarveraLink = {
   readonly link: () => CarveraLink | null;
 };
 
-const DISCONNECTED: CarveraLinkSnapshot = {
-  state: 'disconnected',
-  steps: { port: 'pending', dtr: 'pending', protocol: 'pending', identity: 'pending' },
-  wireMode: null,
-  status: null,
-  lastReplyAt: null,
-  model: null,
-  version: null,
-  diagnose: null,
-  consoleLines: [],
-  continuousJogActive: false,
-  pollingPaused: false,
-  sdFiles: [],
-  transfer: null,
-  activeJobPath: null,
-  error: null,
-};
-
 const BOOST_BAUD = 1_500_000;
+
+function resolveLinkTransport(
+  req: CarveraConnectRequest,
+  serial: () => CarveraSerialTransport,
+):
+  | {
+      readonly ok: true;
+      readonly transport: CarveraLinkTransport;
+      readonly targetLabel?: string | undefined;
+    }
+  | { readonly ok: false; readonly reason: string } {
+  const wire: CarveraWireMode = req.wireMode === 'smoothie' ? 'smoothie' : 'makera';
+  if (req.transport === 'ws-bridge') {
+    if (!isFeatureEnabled('carveraWifiBridge')) {
+      return {
+        ok: false,
+        reason:
+          'Wi-Fi Bridge is gated OFF (carveraWifiBridge=false). Use USB Web Serial or enable ?flag-carveraWifiBridge=1.',
+      };
+    }
+    const target = req.wifiTarget;
+    if (!target) {
+      return { ok: false, reason: 'Select a discovered Idle machine or enter a host:port first.' };
+    }
+    const targetLabel = `${target.name} (${target.host}:${String(target.tcpPort)})`;
+    const transport = req.useMock
+      ? createMockWifiBridge().createSession(target, wire).transport
+      : createCarveraWsBridgeTransport({
+          bridgeUrl: req.bridgeUrl,
+          host: target.host,
+          tcpPort: target.tcpPort,
+          onBeacon: req.onBeacon,
+        });
+    return { ok: true, transport, targetLabel };
+  }
+  if (!req.useMock && req.transport !== 'web-serial') {
+    return {
+      ok: false,
+      reason:
+        'WebUSB-FTDI fallback arrives in hardware bring-up. Use USB Web Serial, Wi-Fi Bridge, or Mock Carvera.',
+    };
+  }
+  const transport = req.useMock ? createMockCarvera({ wireMode: wire }).transport : serial();
+  return { ok: true, transport };
+}
 
 function describeError(err: unknown): string {
   if (err instanceof DOMException && err.name === 'NotFoundError') {
@@ -75,7 +110,7 @@ export function useCarveraLink(): UseCarveraLink {
   const linkRef = useRef<CarveraLink | null>(null);
   const serialRef = useRef<CarveraSerialTransport | null>(null);
   const offRef = useRef<(() => void) | null>(null);
-  const [snapshot, setSnapshot] = useState<CarveraLinkSnapshot>(DISCONNECTED);
+  const [snapshot, setSnapshot] = useState<CarveraLinkSnapshot>(INITIAL_CARVERA_SNAPSHOT);
   const [portLabel, setPortLabel] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const nowMs = useNowMs(500);
@@ -112,21 +147,17 @@ export function useCarveraLink(): UseCarveraLink {
   const connect = useCallback(
     async (req: CarveraConnectRequest) => {
       setNotice(null);
-      if (!req.useMock && req.transport !== 'web-serial') {
-        setNotice(
-          'This transport arrives in a later phase. Use USB Web Serial or the mock Carvera.',
-        );
+      const resolved = resolveLinkTransport(req, serial);
+      if (!resolved.ok) {
+        setNotice(resolved.reason);
         return;
       }
       await detach();
-      const transport: CarveraLinkTransport = req.useMock
-        ? createMockCarvera({ wireMode: req.wireMode === 'smoothie' ? 'smoothie' : 'makera' })
-            .transport
-        : serial();
       const link = new CarveraLink({
-        transport,
+        transport: resolved.transport,
+        targetLabel: resolved.targetLabel,
         wireMode: req.wireMode,
-        boostBaud: req.boost ? BOOST_BAUD : undefined,
+        boostBaud: req.boost && req.transport === 'web-serial' ? BOOST_BAUD : undefined,
       });
       linkRef.current = link;
       offRef.current = link.subscribe(() => {
@@ -141,7 +172,7 @@ export function useCarveraLink(): UseCarveraLink {
 
   const disconnect = useCallback(async () => {
     await detach();
-    setSnapshot(DISCONNECTED);
+    setSnapshot(INITIAL_CARVERA_SNAPSHOT);
   }, [detach]);
 
   return {

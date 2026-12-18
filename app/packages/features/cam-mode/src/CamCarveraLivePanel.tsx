@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { isFeatureEnabled } from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import {
   DEFAULT_CONNECT_FORM,
@@ -20,6 +21,7 @@ import type { CarveraAxis } from './carveraMotion';
 import { canExecuteMachineMotion } from './carveraProtocol';
 import { isCarveraControlAllowed } from './carveraTransport';
 import { useCarveraLink } from './useCarveraLink';
+import { useCarveraWifi, type UseCarveraWifi } from './useCarveraWifi';
 import './camMode.css';
 
 function messageOf(err: unknown): string {
@@ -59,10 +61,12 @@ type LiveTabProps = {
   readonly motionOk: boolean;
   readonly canSafeStop: boolean;
   readonly directAllowed: boolean;
+  readonly wifiBridgeAllowed: boolean;
   readonly hasNc: boolean;
   readonly ncText?: string | null | undefined;
   readonly projectName?: string | undefined;
   readonly live: ReturnType<typeof useCarveraLink>;
+  readonly wifi: UseCarveraWifi;
   readonly form: CarveraConnectForm;
   readonly onForm: (patch: Partial<CarveraConnectForm>) => void;
   readonly onFeedback: (msg: string) => void;
@@ -71,7 +75,7 @@ type LiveTabProps = {
 };
 
 function LiveConnectOrDiagnoseTab(props: LiveTabProps): ReactElement {
-  const { live, tab } = props;
+  const { live, tab, wifi } = props;
   const snap = live.snapshot;
   if (tab === 'connect') {
     const sd = buildSdHandlers(props.run, live);
@@ -86,12 +90,22 @@ function LiveConnectOrDiagnoseTab(props: LiveTabProps): ReactElement {
         ncText={props.ncText}
         projectName={props.projectName}
         directAllowed={props.directAllowed}
+        wifiBridgeAllowed={props.wifiBridgeAllowed}
+        wifi={wifi}
         onForm={props.onForm}
         onConnect={() => {
-          void live.connect(props.form);
+          void live.connect({
+            ...props.form,
+            bridgeUrl: wifi.bridgeUrl,
+            wifiTarget: wifi.resolvedTarget(),
+            onBeacon: wifi.upsertBeacon,
+          });
         }}
         onDisconnect={() => {
           void live.disconnect();
+        }}
+        onSwitchMachine={() => {
+          void live.disconnect().then(() => wifi.discover(props.form.useMock));
         }}
         onChoosePort={() => {
           void live.choosePort();
@@ -260,6 +274,27 @@ function buildEmergencyCallbacks(
   };
 }
 
+function computePanelGates(snap: CarveraLinkSnapshot) {
+  const connected = snap.state === 'connected';
+  const directAllowed = isCarveraControlAllowed();
+  const canSafeStop = connected && directAllowed && snap.status !== null && !snap.status.halted;
+  const motionOk =
+    connected &&
+    snap.status !== null &&
+    canExecuteMachineMotion({
+      directSendAllowed: directAllowed,
+      presenceConfirmed: false,
+      status: snap.status,
+    }).ok;
+  return {
+    connected,
+    directAllowed,
+    wifiBridgeAllowed: isFeatureEnabled('carveraWifiBridge'),
+    canSafeStop,
+    motionOk,
+  };
+}
+
 /** CAM v4 Carvera Air controller with a real or mock link (`carveraLink`); motion gated behind `camDirectSend`. */
 export function CamCarveraLivePanel(props: {
   readonly hasNc: boolean;
@@ -273,20 +308,11 @@ export function CamCarveraLivePanel(props: {
   const [form, setForm] = useState<CarveraConnectForm>(DEFAULT_CONNECT_FORM);
   const [feedback, setFeedback] = useState<string | null>(null);
   const live = useCarveraLink();
+  const wifi = useCarveraWifi();
   useDialogAutoFocus(cardRef);
 
   const snap = live.snapshot;
-  const connected = snap.state === 'connected';
-  const directAllowed = isCarveraControlAllowed();
-  const canSafeStop = connected && directAllowed && snap.status !== null && !snap.status.halted;
-  const motionOk =
-    connected &&
-    snap.status !== null &&
-    canExecuteMachineMotion({
-      directSendAllowed: directAllowed,
-      presenceConfirmed: false,
-      status: snap.status,
-    }).ok;
+  const gates = computePanelGates(snap);
   useStopJogOnBlurOrEscape(live.link, snap.continuousJogActive);
 
   const run = (label: string, fn: (l: CarveraLink) => Promise<unknown>): void => {
@@ -317,17 +343,20 @@ export function CamCarveraLivePanel(props: {
       }}
     >
       <LiveHeader snap={snap} />
-      <LiveEmergencyRow enabled={connected} alarm={snap.status?.halted === true} {...emergency} />
+      <LiveEmergencyRow
+        enabled={gates.connected}
+        alarm={snap.status?.halted === true}
+        {...emergency}
+      />
       <LiveTabBar tab={tab} onChange={setTab} />
       <LiveTabContent
         tab={tab}
-        motionOk={motionOk}
-        canSafeStop={canSafeStop}
-        directAllowed={directAllowed}
+        {...gates}
         hasNc={props.hasNc}
         ncText={props.ncText}
         projectName={props.projectName}
         live={live}
+        wifi={wifi}
         form={form}
         onForm={(patch) => {
           setForm((f) => ({ ...f, ...patch }));
@@ -336,7 +365,7 @@ export function CamCarveraLivePanel(props: {
         onDownloadNc={props.onDownloadNc}
         run={run}
       />
-      <LiveFooter directAllowed={directAllowed} feedback={feedback} onClose={props.onClose} />
+      <LiveFooter directAllowed={gates.directAllowed} feedback={feedback} onClose={props.onClose} />
     </div>
   );
 }

@@ -19,7 +19,8 @@ export type FeatureFlagKey =
   | 'paramBearingsGears'
   | 'measureMode'
   | 'photoTrace'
-  | 'carveraLink';
+  | 'carveraLink'
+  | 'carveraWifiBridge';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -135,6 +136,12 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason:
       'Draw Mode 2D Photo Trace (Phase 1 + Phase 2 AI outlining & curve fitting) enabled by default (?flag-photoTrace=0 opt-out).',
   },
+  carveraWifiBridge: {
+    defaultEnabled: false,
+    expiresOn: '2027-03-31',
+    reason:
+      'Carvera Air Controller Phase 4 Wi-Fi LAN bridge (WebSocket relay to TCP 2222, UDP 3333 discovery, 10 s keepalive); OFF by default until hardware-verified.',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -158,6 +165,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   measureMode: FEATURE_FLAG_METADATA.measureMode.defaultEnabled,
   photoTrace: FEATURE_FLAG_METADATA.photoTrace.defaultEnabled,
   carveraLink: FEATURE_FLAG_METADATA.carveraLink.defaultEnabled,
+  carveraWifiBridge: FEATURE_FLAG_METADATA.carveraWifiBridge.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

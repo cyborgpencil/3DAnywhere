@@ -250,4 +250,67 @@ test.describe('Carvera Air live link (carveraLink)', () => {
     await page.getByTestId('cam-v4-stop-btn').click();
     await expect(page.getByTestId('cam-v4-status-dro')).toContainText('Alarm', { timeout: 5_000 });
   });
+
+  test('supports Phase 4 Wi-Fi bridge setup, UDP 3333 discovery picker, keepalive and busy guard behind carveraWifiBridge', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop Phase 4 Wi-Fi bridge flow');
+
+    // 1. Default carveraWifiBridge=false: selecting ws-bridge shows gated notice & disables Connect.
+    await openLinkPanel(page);
+    await page.getByTestId('cam-v4-transport-select').selectOption('ws-bridge');
+    await expect(page.getByTestId('cam-v4-wifi-gated-note')).toBeVisible();
+    await expect(page.getByTestId('cam-v4-connect-btn')).toBeDisabled();
+
+    // 2. With carveraWifiBridge=1: Test Bridge -> Listen UDP 3333 -> Idle vs Busy -> Connect -> Switch.
+    await openLinkPanel(page, { 'flag-carveraWifiBridge': '1' });
+    await page.getByTestId('cam-v4-transport-select').selectOption('ws-bridge');
+    await page.getByTestId('cam-v4-mock-chk').check();
+    await page.getByTestId('cam-v4-wifi-health-btn').click();
+    await expect(page.getByTestId('cam-v4-wifi-status-msg')).toContainText('healthy', {
+      timeout: 5_000,
+    });
+
+    await page.getByTestId('cam-v4-wifi-discover-btn').click();
+    const idleBtn = page.getByTestId('cam-v4-wifi-machine-carvera-air-01');
+    const busyBtn = page.getByTestId('cam-v4-wifi-machine-carvera-air-02');
+    await expect(idleBtn).toBeVisible();
+    await expect(idleBtn).toBeEnabled();
+    await expect(page.getByTestId('cam-v4-wifi-badge-carvera-air-01')).toContainText('Idle');
+    await expect(busyBtn).toBeDisabled();
+    await expect(page.getByTestId('cam-v4-wifi-badge-carvera-air-02')).toContainText(
+      'Busy (1 client)',
+    );
+
+    await expect(page.getByTestId('cam-v4-connect-btn')).toBeEnabled();
+    await page.getByTestId('cam-v4-connect-btn').click();
+    await expect(page.getByTestId('cam-v4-link-pill')).toContainText(
+      'Connected | makera | CA1 | Wi-Fi 2222',
+      { timeout: 15_000 },
+    );
+    await expect(page.getByTestId('cam-v4-wifi-connected-box')).toContainText('8192 B');
+    await expect(page.getByTestId('cam-v4-wifi-keepalive')).toContainText('10.0s idle limit');
+
+    await page.getByTestId('cam-v4-wifi-switch-btn').click();
+    await expect(page.getByTestId('cam-v4-wifi-panel')).toBeVisible({ timeout: 5_000 });
+  });
+
+  test('keeps Phase 4 Wi-Fi discovery and picker clear of inner-screen crease with >=44px controls', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'inner-screen-touch', 'Inner-screen Phase 4 check');
+    await openLinkPanel(page, { 'flag-carveraWifiBridge': '1' });
+    await page.getByTestId('cam-v4-transport-select').selectOption('ws-bridge');
+    await page.getByTestId('cam-v4-mock-chk').check();
+
+    const discoverBtn = page.getByTestId('cam-v4-wifi-discover-btn');
+    const discBox = await discoverBtn.boundingBox();
+    expect(discBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await discoverBtn.click();
+
+    const idleBox = await page.getByTestId('cam-v4-wifi-machine-carvera-air-01').boundingBox();
+    expect(idleBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const panelBox = await page.getByTestId('cam-v4-controller-panel').boundingBox();
+    expect((panelBox?.x ?? 999) + (panelBox?.width ?? 999)).toBeLessThanOrEqual(376);
+  });
 });

@@ -1,7 +1,17 @@
 import type { CarveraDiagnoseReport } from './carveraDiagnose';
-import type { CarveraStatusReport } from './carveraProtocol';
-import type { CarveraSdFileEntry, CarveraTransferProgress } from './carveraTransfer';
-import type { CarveraWireMode, MachineTransport } from './carveraTransport';
+import { canExecuteMachineMotion, type CarveraStatusReport } from './carveraProtocol';
+import {
+  isPlayPresenceChecklistComplete,
+  type CarveraPlayPresenceChecklist,
+  type CarveraSdFileEntry,
+  type CarveraTransferProgress,
+} from './carveraTransfer';
+import {
+  isCarveraControlAllowed,
+  type CarveraWireMode,
+  type MachineTransport,
+  type MachineTransportKind,
+} from './carveraTransport';
 
 export type CarveraLinkTransport = MachineTransport & {
   readonly reopenAtBaud?: ((baud: number) => Promise<void>) | undefined;
@@ -27,11 +37,15 @@ export type CarveraLinkSnapshot = {
   readonly sdFiles: readonly CarveraSdFileEntry[];
   readonly transfer: CarveraTransferProgress | null;
   readonly activeJobPath: string | null;
+  readonly transportKind: MachineTransportKind | null;
+  readonly wifiTarget: string | null;
+  readonly keepaliveLimitMs: number | null;
   readonly error: string | null;
 };
 
 export type CarveraLinkOptions = {
   readonly transport: CarveraLinkTransport;
+  readonly targetLabel?: string | undefined;
   /** `auto` runs the `echo echo` probe; a fixed mode skips it. */
   readonly wireMode?: 'auto' | CarveraWireMode | undefined;
   readonly pollHz?: number | undefined;
@@ -66,6 +80,9 @@ export const INITIAL_CARVERA_SNAPSHOT: CarveraLinkSnapshot = {
   sdFiles: [],
   transfer: null,
   activeJobPath: null,
+  transportKind: null,
+  wifiTarget: null,
+  keepaliveLimitMs: null,
   error: null,
 };
 
@@ -95,4 +112,55 @@ export function createLinkTransferTransport(
       };
     },
   };
+}
+
+export function assertLinkMotionAllowed(
+  snap: CarveraLinkSnapshot,
+  uploading: boolean,
+  opts?: {
+    readonly directSendAllowed?: boolean | undefined;
+    readonly allowWhileHold?: boolean | undefined;
+  },
+): void {
+  if (snap.state !== 'connected') throw new Error('Connect to the Carvera Air first.');
+  const allowed = opts?.directSendAllowed ?? isCarveraControlAllowed();
+  if (!allowed) throw new Error('Machine control & direct send gated OFF (camDirectSend=false).');
+  if (snap.pollingPaused || uploading)
+    throw new Error('Wait for the active file transfer to finish.');
+  const status = snap.status;
+  if (!status) throw new Error('Waiting for machine status before sending motion commands.');
+  const safeHold =
+    opts?.allowWhileHold === true &&
+    !status.halted &&
+    !status.state.toLowerCase().includes('alarm');
+  if (safeHold) return;
+  const guard = canExecuteMachineMotion({
+    directSendAllowed: allowed,
+    presenceConfirmed: false,
+    status,
+  });
+  if (!guard.ok) throw new Error(guard.reason ?? 'Machine control blocked.');
+}
+
+export function assertLinkPlaySdAllowed(
+  snap: CarveraLinkSnapshot,
+  uploading: boolean,
+  checklist: CarveraPlayPresenceChecklist,
+  directSendAllowed?: boolean,
+): void {
+  if (snap.state !== 'connected') throw new Error('Connect to the Carvera Air first.');
+  if (snap.pollingPaused || uploading)
+    throw new Error('Cannot start a job while a file transfer is active.');
+  const status = snap.status;
+  if (!status) throw new Error('Waiting for machine status before Play.');
+  if (status.state.toLowerCase().includes('hold') || status.state.toLowerCase().includes('run')) {
+    throw new Error(`Cannot start SD job while machine state is ${status.state}.`);
+  }
+  const guard = canExecuteMachineMotion({
+    directSendAllowed: directSendAllowed ?? isCarveraControlAllowed(),
+    presenceConfirmed: isPlayPresenceChecklistComplete(checklist),
+    status,
+    requirePresence: true,
+  });
+  if (!guard.ok) throw new Error(guard.reason ?? 'Play SD blocked.');
 }
