@@ -1,0 +1,140 @@
+{
+  "chunk": "q279-sim-speed",
+  "feature": "CAM simulation playback speed (slow-down)",
+  "guesses": [
+    "guess: speed presets 0.1x, 0.25x, 0.5x, 1x, 2x, 4x plus a log-scale slider from 0.05x to 4x; 1x plays a full simulation in about 5 s, so 0.1x takes about 50 s and 0.05x about 100 s.",
+    "guess: the speed is remembered for the browser session (sessionStorage) and is shared by the 3D stock simulation and the 4th-axis cylinder simulation; it can be changed while playing and takes effect on the next tick.",
+    "guess: playback advances on elapsed real time in small steps (about every 100 ms), skipping a tick while the previous simulation job is still running, so slow speeds look smooth and fast machines never speed up the clock.",
+    "guess: the 4th-axis cylinder simulation gets the same Progress slider, Play/Pause button and Speed row in the 4th-Axis Rotary panel (today it is a one-shot Sim Cyl at 100 percent)."
+  ],
+  "frames": [
+    {
+      "name": "cam-sim-speed-01-stock-sim",
+      "layout": "desktop",
+      "title": "CAM Mode - 3D Stock Simulation with Speed control (Desktop)",
+      "caption": "Desktop 1280x720 B&W sketch: 3D Stock Simulation panel with the new Speed preset row, speed slider, and full-play duration hint.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) - Simulate",
+        "right_label": "Simulation speed",
+        "mode": "CAM",
+        "active_left": "Simulate",
+        "outliner_items": ["Body 1", "Op: Roughing"],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Setup", "Roughing", "Simulate"]
+      },
+      "elements": [
+        { "type": "oblique_box", "x": 150, "y": 210, "w": 260, "h": 170, "label": "Stock (material removal)" },
+        {
+          "type": "panel",
+          "x": 690,
+          "y": 54,
+          "w": 330,
+          "title": "3D Stock Simulation",
+          "rows": [
+            { "kind": "field", "label": "Progress (35%)", "value": "|=======o---------|" },
+            { "kind": "pills", "label": "Speed:", "options": ["0.1x", "0.25x", "0.5x", "1x", "2x", "4x"], "active": "0.25x" },
+            { "kind": "field", "label": "Slow-mo", "value": "0.05x |---o--------| 4x" },
+            { "kind": "field", "label": "Full play", "value": "about 20 s at 0.25x" },
+            { "kind": "field", "label": "Stats", "value": "Removed 41.2% | Gouges 0 | Rapids 0" }
+          ],
+          "buttons": ["Close", "Play", "Sim .nc", "Simulate"],
+          "active_button": "Play"
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 540,
+          "w": 520,
+          "h": 92,
+          "title": "Speed applies while playing",
+          "lines": ["Preset or slider changes the next tick; no restart, progress keeps its place", "Slowest speed (0.05x) makes one full play last about 100 s"]
+        },
+        { "type": "arrow", "x1": 640, "y1": 170, "x2": 700, "y2": 130 }
+      ]
+    },
+    {
+      "name": "cam-sim-speed-02-4axis",
+      "layout": "desktop",
+      "title": "CAM Mode - 4th-Axis Rotary with cylinder simulation playback (Desktop)",
+      "caption": "Desktop 1280x720 B&W sketch: 4th-Axis Rotary panel gains cylinder Progress, Play/Pause and the same Speed row.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) - 4th-Axis Rotary",
+        "right_label": "Cylinder simulation",
+        "mode": "CAM",
+        "active_left": "4th Axis",
+        "outliner_items": ["Body 1", "Op: 4-axis rotary"],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Setup", "4-axis rotary"]
+      },
+      "elements": [
+        { "type": "oblique_cylinder", "cx": 280, "y_top": 210, "rx": 70, "ry": 20, "height": 170, "label": "Rotary stock (partly cut)" },
+        {
+          "type": "panel",
+          "x": 690,
+          "y": 54,
+          "w": 330,
+          "title": "4th-Axis Rotary",
+          "rows": [
+            { "kind": "pills", "label": "Mode:", "options": ["Rough", "Finish"], "active": "Finish" },
+            { "kind": "field", "label": "Stock", "value": "35 x 80 mm" },
+            { "kind": "field", "label": "Toolpath", "value": "812 segs | 640 mm | 0 warn" },
+            { "kind": "field", "label": "Cyl sim (R 96x120)", "value": "Removed 33.8%" },
+            { "kind": "field", "label": "Progress (60%)", "value": "|===========o-----|" },
+            { "kind": "pills", "label": "Speed:", "options": ["0.1x", "0.25x", "0.5x", "1x", "2x", "4x"], "active": "0.1x" },
+            { "kind": "field", "label": "Slow-mo", "value": "0.05x |o----------| 4x" }
+          ],
+          "buttons": ["Close", "Play", "Sim Cyl", "Generate"],
+          "active_button": "Play"
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 540,
+          "w": 520,
+          "h": 92,
+          "title": "Cylinder sim now plays",
+          "lines": ["Play steps progress 0-100% on real time; Sim Cyl still jumps to 100%", "Speed row is shared with the 3D stock simulation"]
+        }
+      ]
+    },
+    {
+      "name": "cam-sim-speed-03-inner",
+      "layout": "inner",
+      "title": "3D Stock Simulation - Speed (inner screen)",
+      "caption": "Inner screen 752x835 B&W sketch: crease-safe Simulation panel left of the x=376 fold with 44 px speed preset targets.",
+      "chrome": {
+        "mode": "CAM",
+        "active_left": "Simulate",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "title": "3D Stock Simulation",
+          "rows": [
+            { "kind": "field", "label": "Progress", "value": "35%" },
+            { "kind": "pills", "label": "Speed:", "options": ["0.1x", "0.25x", "0.5x", "1x"], "active": "0.25x" },
+            { "kind": "pills", "label": "More:", "options": ["2x", "4x"], "active": "" },
+            { "kind": "field", "label": "Slow-mo", "value": "0.05x - 4x slider" },
+            { "kind": "field", "label": "Full play", "value": "about 20 s" }
+          ],
+          "buttons": ["Close", "Play", "Simulate"],
+          "active_button": "Play"
+        },
+        { "type": "oblique_box", "x": 430, "y": 190, "w": 220, "h": 170, "label": "Stock" },
+        {
+          "type": "callout",
+          "x": 88,
+          "y": 640,
+          "w": 276,
+          "h": 92,
+          "title": "Crease-safe >=44px controls",
+          "lines": ["Panel stays left of x=376 fold"]
+        }
+      ]
+    }
+  ]
+}

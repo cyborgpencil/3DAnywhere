@@ -37,23 +37,29 @@ export function useCamV3Handlers(deps: CamOpsDeps, ensureLoaded: () => Promise<C
     }
   }, [deps, ensureLoaded, runtime, setupDraft, showToast]);
 
-  const onRunCylinderSim = useCallback(async () => {
-    if (!deps.rotaryResult) return;
-    const mod = await ensureLoaded();
-    deps.setBusy(true);
-    try {
-      const sim = await mod.runCylinderSimJob({
-        mod,
-        runtime,
-        setupDraft,
-        draft: deps.draft4Axis ?? mod.default4AxisDraft(mod, setupDraft),
-        result: deps.rotaryResult,
-      });
-      if (sim) deps.setCylSimResult(sim);
-    } finally {
-      deps.setBusy(false);
-    }
-  }, [deps, ensureLoaded, runtime, setupDraft]);
+  const onRunCylinderSim = useCallback(
+    async (progress01 = 1) => {
+      if (!deps.rotaryResult) return;
+      const mod = await ensureLoaded();
+      // Playback ticks (progress below 100 percent) stay quiet: no busy flicker.
+      const oneShot = progress01 >= 1;
+      if (oneShot) deps.setBusy(true);
+      try {
+        const sim = await mod.runCylinderSimJob({
+          mod,
+          runtime,
+          setupDraft,
+          draft: deps.draft4Axis ?? mod.default4AxisDraft(mod, setupDraft),
+          result: deps.rotaryResult,
+          progress01,
+        });
+        if (sim) deps.setCylSimResult(sim);
+      } finally {
+        if (oneShot) deps.setBusy(false);
+      }
+    },
+    [deps, ensureLoaded, runtime, setupDraft],
+  );
 
   const onEmitProbeNc = useCallback(
     (probeNc: string, macroKind: CamProbeMacroKind) => {

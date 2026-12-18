@@ -68,6 +68,12 @@ export type CamPanelsChromeProps = {
   readonly ncText: string | null;
   readonly simProgress01: number;
   readonly simPlaying: boolean;
+  readonly simSpeed?: number | undefined;
+  readonly onChangeSimSpeed?: ((speed: number) => void) | undefined;
+  readonly cylProgress01?: number | undefined;
+  readonly cylPlaying?: boolean | undefined;
+  readonly onScrubCylSim?: ((p01: number) => void) | undefined;
+  readonly onTogglePlayCylSim?: (() => void) | undefined;
   readonly simResult: StockSimulationResult | null;
   readonly onChangeSetup: (patch: Partial<CamStockSetup>) => void;
   readonly onApplySetup: () => void;
@@ -210,6 +216,12 @@ function renderRotaryAndPostPanels(
         onChange={p.onChange4Axis}
         onGenerate={p.onGenerate4Axis}
         onRunCylinderSim={p.onRunCylinderSim}
+        progress01={p.cylProgress01}
+        playing={p.cylPlaying}
+        speed={p.simSpeed}
+        onScrub={p.onScrubCylSim}
+        onTogglePlay={p.onTogglePlayCylSim}
+        onChangeSpeed={p.onChangeSimSpeed}
         onClose={p.onClosePanel}
       />
     );
@@ -253,6 +265,8 @@ function renderSimOpsAndPostPanels(
         simResult={p.simResult}
         onScrub={p.onScrubSim}
         onTogglePlay={p.onTogglePlaySim}
+        speed={p.simSpeed}
+        onChangeSpeed={p.onChangeSimSpeed}
         onRunSim={p.onRunSim}
         onRunSimNc={p.camV2Enabled ? p.onRunSimNc : undefined}
         onClose={p.onClosePanel}

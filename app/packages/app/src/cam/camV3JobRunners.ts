@@ -127,6 +127,7 @@ export async function runCylinderSimJob(args: {
   readonly setupDraft: CamStockSetup | null;
   readonly draft: Cam4AxisDraft;
   readonly result: CamRotaryToolpathResult;
+  readonly progress01?: number | undefined;
 }): Promise<CylinderSimulationResult | null> {
   const { mod, runtime, draft, result } = args;
   const data = mod.resolveCamProject(runtime.store.getDocument());
@@ -146,7 +147,7 @@ export async function runCylinderSimJob(args: {
     cylinder: mod.resolveCylinderStockSpec(setup),
     tool,
     segments: result.segments,
-    progress01: 1,
+    progress01: Math.min(1, Math.max(0, args.progress01 ?? 1)),
   };
   return runCamWorkerJob<CylinderSimulationResult>(
     mod,

@@ -1,6 +1,8 @@
 import { useRef, type ReactElement } from 'react';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import type { CamSimWarning, StockSimulationResult } from './stockSim';
+import { CamSimSpeedControl } from './CamSimSpeedControl';
+import { SIM_SPEED_DEFAULT } from './camSimPlayback';
 import './camMode.css';
 
 function SimStatsSummary(props: {
@@ -119,6 +121,8 @@ export function CamSimulationPanel(props: {
   readonly onTogglePlay: () => void;
   readonly onRunSim: () => void;
   readonly onRunSimNc?: (() => void) | undefined;
+  readonly speed?: number | undefined;
+  readonly onChangeSpeed?: ((speed: number) => void) | undefined;
   readonly onClose: () => void;
 }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
@@ -151,6 +155,13 @@ export function CamSimulationPanel(props: {
           }}
         />
       </div>
+      {props.onChangeSpeed ? (
+        <CamSimSpeedControl
+          speed={props.speed ?? SIM_SPEED_DEFAULT}
+          onChange={props.onChangeSpeed}
+          testIdPrefix="cam-sim"
+        />
+      ) : null}
       <SimStatsSummary hasToolpath={props.hasToolpath} simResult={props.simResult} />
       <SimWarningsList warnings={props.simResult?.warnings ?? []} />
       <SimActionsRow

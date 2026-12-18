@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import type {
   CamOverlaySpec,
   CamProbeMacroKind,
@@ -13,6 +13,13 @@ import type {
   CamPanelKind,
   CamRunnerStateSlice,
 } from './camSessionBridge';
+import {
+  useCylSimPlayback,
+  useSimPlaybackLoop,
+  useSimProgress,
+  useSimSpeed,
+  useStockSimRunner,
+} from './useCamSimPlayback';
 import type { CamToolpathResult, StockSimulationResult } from './index';
 
 export type {
@@ -32,49 +39,42 @@ function useCamSimState(deps: {
   readonly ncText: string | null;
   readonly activeToolId: string;
   readonly runStockSimAt: CamFeatureSessionBridge['runStockSimAt'];
+  readonly runCylinderSimAt: (p01: number) => Promise<void>;
   readonly setBusy: (v: boolean) => void;
   readonly setSimResult: (r: StockSimulationResult | null) => void;
 }) {
-  const [simProgress01, setSimProgress01] = useState(1);
-  const [simPlaying, setSimPlaying] = useState(false);
-
-  const runSimAt = useCallback(
-    async (p01: number, gcodeText?: string) => {
-      if (!gcodeText && (!deps.result || deps.result.segments.length === 0)) return;
-      deps.setBusy(true);
-      try {
-        const res = await deps.runStockSimAt({
-          meshes: deps.meshes,
-          setupDraft: deps.setupDraft,
-          toolId: deps.activeToolId,
-          segments: deps.result?.segments ?? [],
-          progress01: p01,
-          gcodeText,
-        });
-        if (res) deps.setSimResult(res);
-      } catch {
-        // Ignore superseded / cancelled simulation ticks during fast scrub.
-      } finally {
-        deps.setBusy(false);
-      }
-    },
-    [deps],
-  );
+  const { simSpeed, speedRef, onChangeSimSpeed } = useSimSpeed();
+  const stock = useSimProgress();
+  const { setPlaying: setSimPlaying, setProgress01: setSimProgress01 } = stock;
+  const cyl = useCylSimPlayback({
+    active: deps.active,
+    panel: deps.panel,
+    speedRef,
+    runCylinderSimAt: deps.runCylinderSimAt,
+  });
+  const { setPlaying: setCylPlaying } = cyl;
+  const runSimAt = useStockSimRunner(deps);
+  const { panel } = deps;
 
   useEffect(() => {
-    if (!deps.active || deps.panel !== 'simulate' || !simPlaying) return undefined;
-    const id = setInterval(() => {
-      setSimProgress01((cur) => {
-        const next = cur >= 1 ? 0.1 : Math.min(1, Number((cur + 0.15).toFixed(2)));
-        void runSimAt(next);
-        if (next >= 1) setSimPlaying(false);
-        return next;
-      });
-    }, 350);
-    return () => {
-      clearInterval(id);
-    };
-  }, [deps.active, deps.panel, runSimAt, simPlaying]);
+    if (panel !== 'simulate') setSimPlaying(false);
+  }, [panel, setSimPlaying]);
+
+  useSimPlaybackLoop({
+    enabled: deps.active && panel === 'simulate' && stock.playing,
+    speedRef,
+    progressRef: stock.progressRef,
+    onProgress: setSimProgress01,
+    onDone: () => {
+      setSimPlaying(false);
+    },
+    run: (p01) => runSimAt(p01),
+  });
+
+  const stopPlayback = useCallback(() => {
+    setSimPlaying(false);
+    setCylPlaying(false);
+  }, [setCylPlaying, setSimPlaying]);
 
   const onScrubSim = useCallback(
     (p01: number) => {
@@ -82,24 +82,31 @@ function useCamSimState(deps: {
       setSimPlaying(false);
       void runSimAt(p01);
     },
-    [runSimAt],
+    [runSimAt, setSimPlaying, setSimProgress01],
   );
 
   const onTogglePlaySim = useCallback(() => {
     setSimPlaying((p) => !p);
-  }, []);
+  }, [setSimPlaying]);
 
   const runSimNc = useCallback(() => {
     if (!deps.ncText) return;
     setSimProgress01(1);
     setSimPlaying(false);
     void runSimAt(1, deps.ncText);
-  }, [deps.ncText, runSimAt]);
+  }, [deps.ncText, runSimAt, setSimPlaying, setSimProgress01]);
 
   return {
-    simProgress01,
-    simPlaying,
-    setSimPlaying,
+    simProgress01: stock.progress01,
+    simPlaying: stock.playing,
+    stopPlayback,
+    simSpeed,
+    onChangeSimSpeed,
+    cylProgress01: cyl.progress01,
+    cylPlaying: cyl.playing,
+    onScrubCylSim: cyl.onScrub,
+    onTogglePlayCylSim: cyl.onTogglePlay,
+    runCylinderSimFull: cyl.runFull,
     runSimAt,
     runSimNc,
     onScrubSim,
@@ -133,9 +140,7 @@ function buildCamPrimaryChromeHandlers(
     onGenerate4Axis: () => {
       void s.onGenerate4Axis();
     },
-    onRunCylinderSim: () => {
-      void s.onRunCylinderSim();
-    },
+    onRunCylinderSim: sim.runCylinderSimFull,
     onChangeLaser: (p: Partial<NonNullable<CamRunnerStateSlice['laserDraft']>>) => {
       s.setLaserDraft((c) => (c ? { ...c, ...p } : c));
     },
@@ -152,7 +157,7 @@ function buildCamPrimaryChromeHandlers(
     },
     onClosePanel: () => {
       s.setPanel('none');
-      sim.setSimPlaying(false);
+      sim.stopPlayback();
     },
   };
 }
@@ -248,13 +253,19 @@ function buildCamChromeProps(
     ncText: s.ncText,
     simProgress01: sim.simProgress01,
     simPlaying: sim.simPlaying,
+    simSpeed: sim.simSpeed,
+    onChangeSimSpeed: sim.onChangeSimSpeed,
+    cylProgress01: sim.cylProgress01,
+    cylPlaying: sim.cylPlaying,
+    onScrubCylSim: sim.onScrubCylSim,
+    onTogglePlayCylSim: sim.onTogglePlayCylSim,
     simResult: s.simResult,
     ...buildCamPrimaryChromeHandlers(s, sim),
     ...buildCamSecondaryChromeHandlers(s, sim),
   };
 }
 
-function useCamLifecycle(deps: CamFeatureSessionDeps, setSimPlaying: (v: boolean) => void) {
+function useCamLifecycle(deps: CamFeatureSessionDeps, stopPlayback: () => void) {
   const { host, state: s, bridge } = deps;
   const enter = useCallback(async () => {
     s.setActive(true);
@@ -265,8 +276,8 @@ function useCamLifecycle(deps: CamFeatureSessionDeps, setSimPlaying: (v: boolean
     s.setActive(false);
     s.setPanel('none');
     s.setBusy(false);
-    setSimPlaying(false);
-  }, [s, setSimPlaying]);
+    stopPlayback();
+  }, [s, stopPlayback]);
 
   useEffect(
     () =>
@@ -360,10 +371,11 @@ export function useCamSession(deps: CamFeatureSessionDeps) {
     ncText: s.ncText,
     activeToolId: s.activeToolId,
     runStockSimAt: bridge.runStockSimAt,
+    runCylinderSimAt: s.onRunCylinderSim,
     setBusy: s.setBusy,
     setSimResult: s.setSimResult,
   });
-  const { enter, exit } = useCamLifecycle(deps, sim.setSimPlaying);
+  const { enter, exit } = useCamLifecycle(deps, sim.stopPlayback);
 
   const camProject = useMemo(
     () => (featureLoaded ? bridge.resolveCamProject(doc) : null),

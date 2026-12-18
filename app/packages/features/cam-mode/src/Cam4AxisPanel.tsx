@@ -3,6 +3,8 @@ import type { CamTool } from '@3da/core';
 import { DialogSegmentedRow, handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import { CARVERA_AIR_4AXIS_MM, type CamRotaryToolpathResult } from './cam4Axis';
 import type { CylinderSimulationResult } from './camCylinderSim';
+import { CamSimSpeedControl } from './CamSimSpeedControl';
+import { SIM_SPEED_DEFAULT } from './camSimPlayback';
 import './camMode.css';
 
 const ROTARY_MODES = [
@@ -172,6 +174,93 @@ function RotaryStatusBanners(props: {
   );
 }
 
+/** Cylinder simulation progress slider plus the shared speed control. */
+function RotarySimPlayback(props: {
+  readonly progress01: number;
+  readonly speed: number;
+  readonly disabled: boolean;
+  readonly onScrub: (p01: number) => void;
+  readonly onChangeSpeed: (speed: number) => void;
+}): ReactElement {
+  const pct = Math.round(props.progress01 * 100);
+  return (
+    <>
+      <div className="dlg-row">
+        <span className="dlg-row__label">Progress ({pct}%)</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          data-testid="cam-4axis-scrub"
+          value={pct}
+          disabled={props.disabled}
+          onChange={(e) => {
+            props.onScrub(Number(e.target.value) / 100);
+          }}
+        />
+      </div>
+      <CamSimSpeedControl
+        speed={props.speed}
+        onChange={props.onChangeSpeed}
+        testIdPrefix="cam-4axis"
+      />
+    </>
+  );
+}
+
+function RotaryActionsRow(props: {
+  readonly busy: boolean;
+  readonly hasResult: boolean;
+  readonly playing: boolean;
+  readonly onTogglePlay?: (() => void) | undefined;
+  readonly onRunCylinderSim: () => void;
+  readonly onGenerate: () => void;
+  readonly onClose: () => void;
+}): ReactElement {
+  return (
+    <div className="dlg-btns">
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--no"
+        data-testid="cam-4axis-close"
+        onClick={props.onClose}
+      >
+        Close
+      </button>
+      {props.onTogglePlay ? (
+        <button
+          type="button"
+          className="dlg-btn cam-btn--sec"
+          data-testid="cam-4axis-play"
+          disabled={!props.hasResult}
+          onClick={props.onTogglePlay}
+        >
+          {props.playing ? 'Pause' : 'Play'}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className="dlg-btn cam-btn--sec"
+        data-testid="cam-4axis-sim-btn"
+        disabled={props.busy || !props.hasResult}
+        onClick={props.onRunCylinderSim}
+      >
+        Sim Cyl
+      </button>
+      <button
+        type="button"
+        className="dlg-btn dlg-btn--ok"
+        data-testid="cam-4axis-generate-btn"
+        disabled={props.busy}
+        onClick={props.onGenerate}
+      >
+        {props.busy ? 'Working…' : 'Generate'}
+      </button>
+    </div>
+  );
+}
+
 /** 4th-Axis Rotary & Cylindrical Stock Sim panel (`cam-v3-02`, `cam-v3-04`). */
 export function Cam4AxisPanel(props: {
   readonly draft: Cam4AxisDraft;
@@ -182,6 +271,12 @@ export function Cam4AxisPanel(props: {
   readonly onChange: (patch: Partial<Cam4AxisDraft>) => void;
   readonly onGenerate: () => void;
   readonly onRunCylinderSim: () => void;
+  readonly progress01?: number | undefined;
+  readonly playing?: boolean | undefined;
+  readonly speed?: number | undefined;
+  readonly onScrub?: ((p01: number) => void) | undefined;
+  readonly onTogglePlay?: (() => void) | undefined;
+  readonly onChangeSpeed?: ((speed: number) => void) | undefined;
   readonly onClose: () => void;
 }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
@@ -212,34 +307,24 @@ export function Cam4AxisPanel(props: {
       />
       <RotaryConfigFields draft={props.draft} tools={props.tools} onChange={props.onChange} />
       <RotaryStatusBanners result={props.result} cylSimResult={props.cylSimResult} />
-      <div className="dlg-btns">
-        <button
-          type="button"
-          className="dlg-btn dlg-btn--no"
-          data-testid="cam-4axis-close"
-          onClick={props.onClose}
-        >
-          Close
-        </button>
-        <button
-          type="button"
-          className="dlg-btn cam-btn--sec"
-          data-testid="cam-4axis-sim-btn"
-          disabled={props.busy || !props.result}
-          onClick={props.onRunCylinderSim}
-        >
-          Sim Cyl
-        </button>
-        <button
-          type="button"
-          className="dlg-btn dlg-btn--ok"
-          data-testid="cam-4axis-generate-btn"
-          disabled={props.busy}
-          onClick={props.onGenerate}
-        >
-          {props.busy ? 'Working…' : 'Generate'}
-        </button>
-      </div>
+      {props.onScrub && props.onChangeSpeed ? (
+        <RotarySimPlayback
+          progress01={props.progress01 ?? 1}
+          speed={props.speed ?? SIM_SPEED_DEFAULT}
+          disabled={!props.result}
+          onScrub={props.onScrub}
+          onChangeSpeed={props.onChangeSpeed}
+        />
+      ) : null}
+      <RotaryActionsRow
+        busy={props.busy}
+        hasResult={Boolean(props.result)}
+        playing={Boolean(props.playing)}
+        onTogglePlay={props.onTogglePlay}
+        onRunCylinderSim={props.onRunCylinderSim}
+        onGenerate={props.onGenerate}
+        onClose={props.onClose}
+      />
     </div>
   );
 }

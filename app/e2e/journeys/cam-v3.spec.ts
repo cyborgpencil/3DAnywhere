@@ -66,6 +66,18 @@ test.describe('CAM Mode v3: CAM-3D-B, CAM-4AXIS & CAM-PROBE-SEND', () => {
     await expect(page.getByTestId('cam-4axis-sim-stats')).toContainText('Removed:', {
       timeout: 25_000,
     });
+
+    // 2b. Cylinder simulation plays slowly with the shared speed control (Q-279).
+    await page.getByTestId('cam-4axis-speed-0.1').click();
+    await expect(page.getByTestId('cam-4axis-speed-hint')).toContainText('about 50 s');
+    await page.getByTestId('cam-4axis-play').click();
+    await expect(page.getByTestId('cam-4axis-play')).toHaveText('Pause');
+    await page.waitForTimeout(2000);
+    const panelText = (await page.getByTestId('cam-4axis-panel').textContent()) ?? '';
+    const pct = Number(/Progress \((\d+)%\)/.exec(panelText)?.[1] ?? '100');
+    expect(pct).toBeLessThan(25);
+    await page.getByTestId('cam-4axis-play').click();
+    await expect(page.getByTestId('cam-4axis-play')).toHaveText('Play');
     await page.getByTestId('cam-4axis-close').click();
 
     // 3. CAM-PROBE-SEND: Probing macro emit + direct USB Send disabled by default.

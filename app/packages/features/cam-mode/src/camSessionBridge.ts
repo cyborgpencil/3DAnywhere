@@ -108,7 +108,7 @@ export type CamRunnerStateSlice = {
   readonly onImportTools: (tools: readonly CamTool[]) => void;
   readonly onGenerate25d: () => Promise<void>;
   readonly onGenerate4Axis: () => Promise<void>;
-  readonly onRunCylinderSim: () => Promise<void>;
+  readonly onRunCylinderSim: (progress01?: number) => Promise<void>;
   readonly onEmitProbeNc: (nc: string, kind: CamProbeMacroKind) => void;
   readonly onGenerateFinishing: () => Promise<void>;
   readonly onGenerateRoughing: () => Promise<void>;
@@ -160,6 +160,12 @@ export type CamChromeRenderProps = {
   readonly ncText: string | null;
   readonly simProgress01: number;
   readonly simPlaying: boolean;
+  readonly simSpeed: number;
+  readonly onChangeSimSpeed: (speed: number) => void;
+  readonly cylProgress01: number;
+  readonly cylPlaying: boolean;
+  readonly onScrubCylSim: (p01: number) => void;
+  readonly onTogglePlayCylSim: () => void;
   readonly simResult: StockSimulationResult | null;
   readonly onChangeSetup: (patch: Partial<CamStockSetup>) => void;
   readonly onApplySetup: () => void;

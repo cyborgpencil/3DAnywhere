@@ -74,6 +74,45 @@ test.describe('C37 GPU heightfield simulation worker & main-thread fallback pari
     assertClean();
   });
 
+  test('slows playback with speed presets and keeps a full play at least 10 s at 0.1x', async ({
+    page,
+  }, testInfo) => {
+    if (testInfo.project.name !== 'desktop-mouse') {
+      test.skip(true, 'Speed control journey runs on desktop-mouse project');
+    }
+    test.setTimeout(120_000);
+    const assertClean = attachErrorCollector(page);
+    await runPocketAndSimulate(page, '/?3da-test=1', testInfo);
+
+    await page.getByTestId('cam-sim-speed-0.1').click();
+    await expect(page.getByTestId('cam-sim-speed-0.1')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('cam-sim-speed-hint')).toContainText('about 50 s');
+    await page.getByTestId('cam-sim-speed-slider').fill('0');
+    await expect(page.getByTestId('cam-sim-speed-hint')).toContainText('0.05x');
+    await page.getByTestId('cam-sim-speed-0.1').click();
+
+    await page.getByTestId('cam-sim-play').click();
+    await expect(page.getByTestId('cam-sim-play')).toHaveText('Pause');
+    await page.waitForTimeout(3000);
+    const pctText = (await page.getByTestId('cam-sim-panel').textContent()) ?? '';
+    const match = /Progress \((\d+)%\)/.exec(pctText);
+    expect(match).not.toBeNull();
+    const pct = Number(match?.[1] ?? '100');
+    // 3 s at 0.1x covers about 6 percent of a 5 s reference play; never near the end.
+    expect(pct).toBeLessThan(25);
+    await testInfo.attach('cam-sim-speed-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await page.getByTestId('cam-sim-play').click();
+    await expect(page.getByTestId('cam-sim-play')).toHaveText('Play');
+
+    // The speed is remembered for the browser session.
+    const remembered = await page.evaluate(() => sessionStorage.getItem('3da.cam.simSpeed'));
+    expect(remembered).toBe('0.1');
+    assertClean();
+  });
+
   test('falls back cleanly when OffscreenCanvas is unavailable by default', async ({
     page,
   }, testInfo) => {

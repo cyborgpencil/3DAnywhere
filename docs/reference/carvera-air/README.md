@@ -4,6 +4,8 @@ Technical reference for published and measured dimensions of the Makera Carvera 
 
 **Communication and hardware-level control:** see [carvera-air-comm-and-hardware-reference.md](carvera-air-comm-and-hardware-reference.md) (USB serial and Wi-Fi transports, makera and smoothie wire protocols, file transfer, pin map, switches and safety). The clean-room connection spec for the app is [carvera-air-connection](../carvera-air-connection/README.md).
 
+**Beginner projects:** see [carvera-air-beginner-projects.md](carvera-air-beginner-projects.md) (the beginner projects that ship with the Air, minus the laser one, with stock, tools and the similar own projects used as CAM night tests).
+
 ## Key facts
 
 | Item            | Value                                                                                                    | Confidence                |
