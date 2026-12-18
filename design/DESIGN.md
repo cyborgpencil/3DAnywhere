@@ -1287,7 +1287,7 @@ Owner asks of 2026-12-08, built across two batches (`CH-SKETCH-PART-BATCH` PR #2
 
 - **Default-ON `camFlowline` inside `3D Finishing` (B&W frames `cam-flowline-01..03`):** Exposed as `Flowline` strategy inside `CamFinishingPanel` by default (`camFlowline: true`, `?flag-camFlowline=0` opt-out). Supports viewport/panel face-set (`flowlineFaceIds`) and two opposite boundary guide picks (`Guide 1` amber / `Guide 2` magenta overlay curves, matching opposite default selections in dropdowns and blocking duplicate-edge selections), `Along` / `Across` interpolation (`(1 - v) * A(u) + v * B(u)` projected via `FlatBvhDropCutter`), unidirectional `Climb` / `Conventional` pass orientation, Carvera Air `.nc` G-code export, pick-state reset on panel/mode exit, and `<= 368.5 px` crease-safe inner-screen controls (`>= 44 px` touch height).
 
-### CAM Simulation Playback Speed (`design/cam-mode/` `cam-sim-speed-01..03`, `CAM-G13`, RESOLVED 2026-12-18)
+### CAM Simulation Playback Speed (`design/cam-mode/` `cam-sim-speed-01..03`, `CAM-G14`, RESOLVED 2026-12-18)
 
 - **Speed control in `3D Stock Simulation` and `4th-Axis Rotary`:** presets `0.1x`, `0.25x`, `0.5x`, `1x`, `2x`, `4x` plus a log-scale slider down to `0.05x`, with a full-play hint (one play lasts 5 s at `1x`, about 100 s at `0.05x`). Playback steps on elapsed real time (about 100 ms ticks, one simulation job in flight), the speed can change while playing and is remembered for the browser session. The cylinder simulation gained Progress and Play/Pause; `Sim Cyl` still jumps to 100%. Inner screen keeps the cards left of the `x = 376` fold.
 
