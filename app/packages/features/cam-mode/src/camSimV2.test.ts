@@ -127,4 +127,39 @@ describe('CAM-SIM parser and Z-map warning verification', () => {
     expect(sim.removedPct).toBeGreaterThan(0);
     expect(sim.stepsSimulated).toBe(4);
   });
+
+  it('switches active cutter on T# M6 tool changes and respects V-bit tipDiameterMm', () => {
+    const vbit30 = DEFAULT_CAM_TOOLS.find((t) => t.id === 'tool-vbit-30-02');
+    const corn08 = DEFAULT_CAM_TOOLS.find((t) => t.id === 'tool-corn-08');
+    if (!vbit30 || !corn08) throw new Error('Expected Carvera starter V-bit and corn bit');
+    const stock = {
+      min: { x: -20, y: -20, z: 0 },
+      max: { x: 20, y: 20, z: 4 },
+      wcsOriginMm: { x: 0, y: 0, z: 4 },
+    };
+    const sim = simulateStockRemoval({
+      stock,
+      meshes: [],
+      tool: FLAT_TOOL,
+      tools: DEFAULT_CAM_TOOLS,
+      segments: [],
+      gcodeText: [
+        'G21 G90 G17 G94',
+        `T${String(vbit30.toolNumber)} M6`,
+        'G0 X-10 Y0 Z2',
+        'G1 Z-0.5 F200',
+        'G1 X0 Y0 F300',
+        'G0 Z2',
+        `T${String(corn08.toolNumber)} M6`,
+        'G0 X5 Y-5 Z2',
+        'G1 Z-2 F200',
+        'G1 X12 Y-5 F320',
+      ].join('\n'),
+      gridSize: 64,
+      progress01: 1,
+    });
+    expect(sim.removedPct).toBeGreaterThan(0);
+    expect(sim.stepsSimulated).toBe(7);
+    expect(Math.min(...sim.heightfield.heights)).toBeCloseTo(2, 1);
+  });
 });

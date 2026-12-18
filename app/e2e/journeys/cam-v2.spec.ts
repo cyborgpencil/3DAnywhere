@@ -63,6 +63,16 @@ test.describe('CAM Mode v2: Heightmap Sim, BVH 3D Relief & 2.5D Adaptive/Rest/Ch
     await expect(page.getByTestId('cam-25d-chamfer-width')).toBeVisible();
     await page.getByTestId('cam-25d-generate').click();
     await expect(page.getByTestId('cam-25d-summary')).toBeVisible({ timeout: 25_000 });
+
+    await page.getByTestId('cam-25d-kind-pcb-isolation').click();
+    await expect(page.getByTestId('cam-25d-pcb-trace-w')).toBeVisible();
+    await expect(page.getByTestId('cam-25d-pcb-passes')).toBeVisible();
+    await expect(page.getByTestId('cam-25d-sketch')).toBeVisible();
+    await page.getByTestId('cam-25d-tabs').check();
+    await expect(page.getByTestId('cam-25d-tab-width')).toBeVisible();
+    await page.getByTestId('cam-25d-tabs').uncheck();
+    await page.getByTestId('cam-25d-generate').click();
+    await expect(page.getByTestId('cam-25d-summary')).toBeVisible({ timeout: 25_000 });
     await page.getByTestId('cam-25d-close').click();
 
     // 2. 3D Relief & Z-level roughing panel controls.
@@ -108,6 +118,8 @@ test.describe('CAM Mode v2: Heightmap Sim, BVH 3D Relief & 2.5D Adaptive/Rest/Ch
     await page.getByTestId('cam-25d-kind-adaptive-2d').click();
     await page.getByTestId('cam-25d-generate').click();
     await expect(page.getByTestId('cam-25d-summary')).toBeVisible({ timeout: 25_000 });
+    await page.getByTestId('cam-25d-kind-pcb-isolation').click();
+    await expect(page.getByTestId('cam-25d-pcb-trace-w')).toBeVisible();
     await page.getByTestId('cam-25d-close').click();
 
     await page.getByTestId('rail-cam-simulate').click();

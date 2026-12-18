@@ -165,9 +165,10 @@ export async function runStockSimJob(args: {
     stock,
     meshes: idxMeshes,
     tool,
+    tools: data.tools,
     segments: args.segments,
     progress01: args.progress01,
-    gridSize: 48,
+    gridSize: 120,
     fixturePreset: data.setups?.[0]?.fixturePreset,
     gcodeText: args.gcodeText,
   };

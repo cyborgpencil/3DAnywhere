@@ -7,9 +7,10 @@ import { generateContour25d, generateFacing25d, type Cam25dInput } from './cam25
 import {
   generateCam25dToolpath,
   generateEngrave25d,
+  generatePcbIsolation25d,
   generatePocket25d,
   generateVCarve25d,
-} from './cam25dPocketVcarve';
+} from './index';
 
 const STOCK: CamStockBox = {
   min: { x: -20, y: -20, z: 0 },
@@ -204,5 +205,92 @@ describe('2.5D CAM toolpaths', () => {
 
     const direct = generateCam25dToolpath(makeBaseInput({ kind: 'custom-gcode' }));
     expect(direct.passCount).toBe(1);
+  });
+
+  it('subdivides 4-vertex rectangles for arc-length tabs across every pass below tabZ', () => {
+    const res = generateContour25d(
+      makeBaseInput({
+        side: 'outside',
+        cutDepthMm: 4,
+        stepdownMm: 1.5,
+        tabsEnabled: true,
+        tabCount: 4,
+        tabWidthMm: 4,
+        tabHeightMm: 2,
+        leadInArcMm: 0,
+        rampAngleDeg: 0,
+        loops: {
+          regions: [{ outer: SQUARE_GROUP.outer, islands: [] }],
+          openChains: [],
+        },
+      }),
+    );
+    // tabZ = 4.0; passes at z=4.5 (no tabs), z=3.0 (4 tabs), z=2.0 (4 tabs) -> 8 lifted tab spans.
+    const tabFeedSegs = res.segments.filter(
+      (s) =>
+        s.kind === 'feed' &&
+        Math.abs(s.start.z - 4) < 1e-2 &&
+        Math.abs(s.end.z - 4) < 1e-2 &&
+        Math.hypot(s.end.x - s.start.x, s.end.y - s.start.y) > 0.5,
+    );
+    expect(tabFeedSegs).toHaveLength(8);
+    expect(
+      Math.min(...res.segments.filter((s) => s.kind === 'feed').map((s) => s.end.z)),
+    ).toBeCloseTo(2, 2);
+  });
+
+  it('engraves inner island loops as well as outer loops and open chains', () => {
+    const res = generateEngrave25d(
+      makeBaseInput({
+        kind: 'engrave',
+        cutDepthMm: 0.4,
+        stepdownMm: 0.4,
+      }),
+    );
+    const hitsIsland = res.segments.some(
+      (s) =>
+        s.kind === 'feed' &&
+        Math.abs(Math.abs(s.end.x) - 4) < 0.1 &&
+        Math.abs(Math.abs(s.end.y) - 4) < 0.1,
+    );
+    expect(hitsIsland).toBe(true);
+  });
+
+  it('merges PCB open traces and closed pads into multi-pass V-bit isolation loops', () => {
+    const vbit30 = DEFAULT_CAM_TOOLS.find((t) => t.id === 'tool-vbit-30-02') ?? DEFAULT_TEST_TOOL;
+    const res = generatePcbIsolation25d(
+      makeBaseInput({
+        kind: 'pcb-isolation',
+        tool: vbit30,
+        cutDepthMm: 0.1,
+        stepdownMm: 0.1,
+        stepoverMm: 0.18,
+        pcbTraceWidthMm: 0.8,
+        pcbIsolationPasses: 2,
+        loops: {
+          regions: [
+            {
+              outer: [
+                { x: -10, y: -5 },
+                { x: -6, y: -5 },
+                { x: -6, y: 5 },
+                { x: -10, y: 5 },
+              ],
+              islands: [],
+            },
+          ],
+          openChains: [
+            [
+              { x: -8, y: 0 },
+              { x: 10, y: 0 },
+            ],
+          ],
+        },
+      }),
+    );
+    expect(res.passCount).toBe(2);
+    expect(res.segments.length).toBeGreaterThan(10);
+    const minZ = Math.min(...res.segments.filter((s) => s.kind === 'feed').map((s) => s.end.z));
+    expect(minZ).toBeCloseTo(STOCK.max.z - 0.1, 2);
   });
 });

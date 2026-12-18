@@ -1,0 +1,137 @@
+{
+  "chunk": "cam-pcb-isolation",
+  "feature": "CAM 2.5D PCB isolation, sketch targeting, and holding tabs",
+  "guesses": [
+    "guess: PCB isolation merges open-chain traces (inflated by trace width) and closed pad regions via Clipper2 union, then emits multi-pass outward offset contours scaled by V-bit tip diameter + tip angle at cut depth.",
+    "guess: 2.5D Operations adds a Sketch target selector (All visible sketches or a specific sketch) so each operation targets its own sketch without losing prior ops in the Operations Manager.",
+    "guess: Holding tabs subdivide closed contour loops by exact perimeter arc length and lift Z on every depth pass below tab height, with editable Tab #, Tab W, and Tab H inputs shown when Tabs is checked."
+  ],
+  "frames": [
+    {
+      "name": "cam-pcb-iso-01-desktop",
+      "layout": "desktop",
+      "title": "CAM Mode - 2.5D PCB Isolation (Desktop)",
+      "caption": "Desktop 1280x720 B&W sketch: 2.5D Operations card with PCB Iso pill selected, Sketch target selector, 30 deg 0.2 mm V-Bit, Trace W, and Iso Passes.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) - 2.5D Operations",
+        "right_label": "PCB isolation",
+        "mode": "CAM",
+        "active_left": "2.5D",
+        "outliner_items": ["PCB Board", "PCB Traces", "PCB Outline"],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Setup", "PCB Iso", "Contour"]
+      },
+      "elements": [
+        { "type": "oblique_box", "x": 150, "y": 210, "w": 270, "h": 170, "label": "PCB Stock (60 x 40 x 1.5)" },
+        {
+          "type": "panel",
+          "x": 690,
+          "y": 54,
+          "w": 330,
+          "title": "2.5D Operations",
+          "rows": [
+            { "kind": "pills", "label": "Op:", "options": ["Contour", "Pocket", "Engrave", "PCB Iso"], "active": "PCB Iso" },
+            { "kind": "field", "label": "Sketch", "value": "PCB Traces [v]" },
+            { "kind": "field", "label": "Cutter", "value": "T7 30 deg 0.2 mm V-Bit [v]" },
+            { "kind": "field", "label": "Depth / Step", "value": "0.10 / 0.10 / 0.18 mm" },
+            { "kind": "field", "label": "Trace W / Passes", "value": "0.80 mm  |  2 passes" }
+          ],
+          "buttons": ["Close", "Post .nc", "Generate 2.5D"],
+          "active_button": "Generate 2.5D"
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 540,
+          "w": 520,
+          "h": 92,
+          "title": "Merged trace + pad islands",
+          "lines": ["Open traces inflate by Trace W/2 and union with pads before offsetting", "Sketch selector keeps each op targeted without overwriting others"]
+        },
+        { "type": "arrow", "x1": 640, "y1": 170, "x2": 700, "y2": 130 }
+      ]
+    },
+    {
+      "name": "cam-pcb-iso-02-tabs-sketch",
+      "layout": "desktop",
+      "title": "CAM Mode - 2.5D Contour Holding Tabs (Desktop)",
+      "caption": "Desktop 1280x720 B&W sketch: Contour mode with Tabs enabled revealing Tab #, Tab W, and Tab H inputs plus arc-length tab placement.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) - 2.5D Contour & Tabs",
+        "right_label": "Arc-length tabs",
+        "mode": "CAM",
+        "active_left": "2.5D",
+        "outliner_items": ["PCB Board", "PCB Traces", "PCB Outline"],
+        "highlight_outliner_idx": 2,
+        "timeline_items": ["Setup", "PCB Iso", "Contour"]
+      },
+      "elements": [
+        { "type": "oblique_box", "x": 150, "y": 210, "w": 270, "h": 170, "label": "Contour w/ 4 evenly spaced tabs" },
+        {
+          "type": "panel",
+          "x": 690,
+          "y": 54,
+          "w": 330,
+          "title": "2.5D Operations",
+          "rows": [
+            { "kind": "pills", "label": "Op:", "options": ["Contour", "Pocket", "Engrave", "PCB Iso"], "active": "Contour" },
+            { "kind": "field", "label": "Sketch", "value": "PCB Outline [v]" },
+            { "kind": "field", "label": "Side / Lead / Ramp", "value": "Outside | 1.0 | 5 deg" },
+            { "kind": "field", "label": "Flags", "value": "[x] Climb   [x] Tabs (4)" },
+            { "kind": "field", "label": "Tab # / W / H", "value": "4  |  3.0 mm  |  0.6 mm" }
+          ],
+          "buttons": ["Close", "Post .nc", "Generate 2.5D"],
+          "active_button": "Generate 2.5D"
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 540,
+          "w": 520,
+          "h": 92,
+          "title": "Subdivided arc-length tabs",
+          "lines": ["4-vertex rectangles subdivide along perimeter so all tabs stay exact width", "Tab bridges lift Z on every pass deeper than tab height"]
+        }
+      ]
+    },
+    {
+      "name": "cam-pcb-iso-03-inner",
+      "layout": "inner",
+      "title": "CAM Mode - 2.5D PCB Iso & Tabs (Inner Screen)",
+      "caption": "Inner screen 752x835 B&W sketch: crease-safe 2.5D Operations card left of the x=376 fold with >= 44 px touch controls.",
+      "chrome": {
+        "mode": "CAM",
+        "active_left": "2.5D",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "title": "2.5D Operations",
+          "rows": [
+            { "kind": "pills", "label": "Op:", "options": ["Contour", "Pocket", "PCB Iso"], "active": "PCB Iso" },
+            { "kind": "field", "label": "Sketch", "value": "PCB Traces [v]" },
+            { "kind": "field", "label": "Cutter", "value": "T7 30 deg 0.2 V-Bit" },
+            { "kind": "field", "label": "Trace W / Passes", "value": "0.80 mm | 2" },
+            { "kind": "field", "label": "Tab # / W / H", "value": "4 | 3.0 | 0.6 mm" }
+          ],
+          "buttons": ["Close", "Post .nc", "Generate"],
+          "active_button": "Generate"
+        },
+        { "type": "oblique_box", "x": 430, "y": 190, "w": 220, "h": 170, "label": "PCB Stock" },
+        {
+          "type": "callout",
+          "x": 88,
+          "y": 640,
+          "w": 276,
+          "h": 92,
+          "title": "Crease-safe >=44px controls",
+          "lines": ["Panel stays left of x=376 fold"]
+        }
+      ]
+    }
+  ]
+}

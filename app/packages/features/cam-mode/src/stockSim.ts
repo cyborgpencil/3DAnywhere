@@ -47,6 +47,7 @@ export type StockSimulationInput = {
   readonly stock: CamStockBox;
   readonly meshes: readonly IndexedMeshData[];
   readonly tool: CamTool;
+  readonly tools?: readonly CamTool[] | undefined;
   readonly segments: readonly CamToolpathSegment[];
   readonly progress01: number;
   readonly gridSize?: number | undefined;
@@ -120,8 +121,9 @@ function toolZOffsetAtDist(d: number, tool: CamTool): number {
   if (tool.kind === 'flat' || tool.kind === 'drill') return 0;
   const r = Math.max(0.05, tool.diameterMm / 2);
   if (tool.kind === 'ball') return r - Math.sqrt(Math.max(0, r * r - d * d));
+  const tipR = Math.max(0, (tool.tipDiameterMm ?? 0) / 2);
   const halfAngle = ((tool.tipAngleDeg ?? 60) * Math.PI) / 360;
-  return d / Math.max(0.1, Math.tan(halfAngle));
+  return Math.max(0, d - tipR) / Math.max(0.1, Math.tan(halfAngle));
 }
 
 type DirtyTracker = { minX: number; minY: number; maxX: number; maxY: number; touched: boolean };
@@ -241,12 +243,13 @@ function checkSegmentPhysics(
   gougeMask: Uint8Array,
   dims: SimGridDims,
   input: StockSimulationInput,
+  tool: CamTool,
   dirty: DirtyTracker,
   warnings: CamSimWarning[],
   counts: { rapid: number; gouges: number; stickout: number },
   stickoutChecked: { warned: boolean },
 ): void {
-  const { stock, tool } = input;
+  const { stock } = input;
   const maxStickout = tool.holder?.gaugeLengthMm ?? Math.max(tool.fluteLengthMm * 1.5, 18);
   const dist = Math.hypot(
     seg.end.x - seg.start.x,
@@ -334,13 +337,32 @@ export function appendFixtureWarnings(
   return hits.length;
 }
 
+function resolveActiveToolAtSegment(
+  s: number,
+  toolChanges: readonly { readonly segmentIndex: number; readonly toolNumber: number }[],
+  cursor: { idx: number },
+  tools: readonly CamTool[] | undefined,
+  currentTool: CamTool,
+): CamTool {
+  let activeTool = currentTool;
+  while (cursor.idx < toolChanges.length && (toolChanges[cursor.idx]?.segmentIndex ?? 1e9) <= s) {
+    const tc = toolChanges[cursor.idx];
+    cursor.idx += 1;
+    if (tc && tools) {
+      activeTool = tools.find((t) => t.toolNumber === tc.toolNumber) ?? activeTool;
+    }
+  }
+  return activeTool;
+}
+
 /** Runs 3D Z-map heightfield stock removal, gouge/rapid/fixture/stick-out warnings, and surface meshing. */
 export function simulateStockRemoval(input: StockSimulationInput): StockSimulationResult {
-  const segs =
+  const parsed =
     typeof input.gcodeText === 'string' && input.gcodeText.trim().length > 0
       ? parseCamGcodeToSegments(input.gcodeText, input.stock.wcsOriginMm, input.stock.max.z + 5)
-          .segments
-      : input.segments;
+      : null;
+  const segs = parsed ? parsed.segments : input.segments;
+  const toolChanges = parsed?.toolChanges ?? [];
   const dims = computeSimGridDims(input.stock, input.gridSize, input.cellSizeMm);
   const grid = new Float32Array(dims.totalCells).fill(input.stock.max.z);
   const gougeMask = new Uint8Array(dims.totalCells);
@@ -353,14 +375,19 @@ export function simulateStockRemoval(input: StockSimulationInput): StockSimulati
     dims.dx,
     dims.dy,
   );
-  const p01 = Math.max(0, Math.min(1, input.progress01));
-  const limit = Math.min(segs.length, Math.round(segs.length * p01));
+  const limit = Math.min(
+    segs.length,
+    Math.round(segs.length * Math.max(0, Math.min(1, input.progress01))),
+  );
   const dirty: DirtyTracker = { minX: 0, minY: 0, maxX: 0, maxY: 0, touched: false };
   const warnings: CamSimWarning[] = [];
   const counts = { rapid: 0, gouges: 0, stickout: 0 };
   const stickoutChecked = { warned: false };
+  const tcCursor = { idx: 0 };
+  let activeTool = input.tool;
 
   for (let s = 0; s < limit; s += 1) {
+    activeTool = resolveActiveToolAtSegment(s, toolChanges, tcCursor, input.tools, activeTool);
     const seg = segs[s];
     if (!seg) continue;
     checkSegmentPhysics(
@@ -371,6 +398,7 @@ export function simulateStockRemoval(input: StockSimulationInput): StockSimulati
       gougeMask,
       dims,
       input,
+      activeTool,
       dirty,
       warnings,
       counts,

@@ -56,6 +56,7 @@ const OP_KINDS = new Set([
   'chamfer-2d',
   'engrave',
   'v-carve',
+  'pcb-isolation',
   'rotary-indexed',
   'rotary-wrap',
   'probe-macro',

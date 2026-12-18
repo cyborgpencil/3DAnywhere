@@ -126,8 +126,8 @@ function buildMkrPreviewHeaders(setup: CamStockSetup, tool: CamTool, stock: CamS
   const mkrType = MKR_TOOL_TYPE[tool.kind] ?? 'flat end';
   const safeName = tool.name.replace(/[\r\n|]+/g, ' ').trim();
   const angle = tool.tipAngleDeg ?? (tool.kind === 'drill' ? 118 : tool.kind === 'vbit' ? 60 : 0);
-  const cornerRadius = tool.kind === 'ball' ? tool.diameterMm / 2 : 0;
-  const tipDiameter = tool.kind === 'flat' ? tool.diameterMm : 0;
+  const cornerRadius = tool.cornerRadiusMm ?? (tool.kind === 'ball' ? tool.diameterMm / 2 : 0);
+  const tipDiameter = tool.tipDiameterMm ?? (tool.kind === 'flat' ? tool.diameterMm : 0);
   const stickLength = Math.max(tool.fluteLengthMm + 6, 20);
   const dx = Math.max(0, stock.max.x - stock.min.x);
   const dy = Math.max(0, stock.max.y - stock.min.y);

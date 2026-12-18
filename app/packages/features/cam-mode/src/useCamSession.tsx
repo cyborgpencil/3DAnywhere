@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
   CamOverlaySpec,
   CamProbeMacroKind,
@@ -46,6 +46,7 @@ function useCamSimState(deps: {
   const { simSpeed, speedRef, onChangeSimSpeed } = useSimSpeed();
   const stock = useSimProgress();
   const { setPlaying: setSimPlaying, setProgress01: setSimProgress01 } = stock;
+  const [simNcActive, setSimNcActive] = useState(false);
   const cyl = useCylSimPlayback({
     active: deps.active,
     panel: deps.panel,
@@ -68,7 +69,7 @@ function useCamSimState(deps: {
     onDone: () => {
       setSimPlaying(false);
     },
-    run: (p01) => runSimAt(p01),
+    run: (p01) => runSimAt(p01, simNcActive && deps.ncText ? deps.ncText : undefined),
   });
 
   const stopPlayback = useCallback(() => {
@@ -80,9 +81,9 @@ function useCamSimState(deps: {
     (p01: number) => {
       setSimProgress01(p01);
       setSimPlaying(false);
-      void runSimAt(p01);
+      void runSimAt(p01, simNcActive && deps.ncText ? deps.ncText : undefined);
     },
-    [runSimAt, setSimPlaying, setSimProgress01],
+    [deps.ncText, runSimAt, setSimPlaying, setSimProgress01, simNcActive],
   );
 
   const onTogglePlaySim = useCallback(() => {
@@ -91,6 +92,7 @@ function useCamSimState(deps: {
 
   const runSimNc = useCallback(() => {
     if (!deps.ncText) return;
+    setSimNcActive(true);
     setSimProgress01(1);
     setSimPlaying(false);
     void runSimAt(1, deps.ncText);
@@ -108,6 +110,7 @@ function useCamSimState(deps: {
     onTogglePlayCylSim: cyl.onTogglePlay,
     runCylinderSimFull: cyl.runFull,
     runSimAt,
+    setSimNcActive,
     runSimNc,
     onScrubSim,
     onTogglePlaySim,
@@ -192,6 +195,7 @@ function buildCamSecondaryChromeHandlers(
     onScrubSim: sim.onScrubSim,
     onTogglePlaySim: sim.onTogglePlaySim,
     onRunSim: () => {
+      sim.setSimNcActive(false);
       void sim.runSimAt(sim.simProgress01);
     },
     onRunSimNc: sim.runSimNc,
@@ -213,6 +217,9 @@ function buildCamChromeProps(
   const { doc, meshes, state: s, bridge } = deps;
   const camProject = s.featureLoaded ? bridge.resolveCamProject(doc) : null;
   const tools = camProject?.tools ?? [];
+  const sketches = Object.values(doc.nodes)
+    .filter((n) => n.kind === 'sketch')
+    .map((n) => ({ id: n.id, name: n.name }));
   return {
     active: s.active,
     panel: s.panel,
@@ -224,6 +231,7 @@ function buildCamChromeProps(
     setupDraft: s.setupDraft,
     stockPreview,
     tools,
+    sketches,
     operations: camProject?.operations ?? [],
     currentGeometryHash:
       s.featureLoaded && s.setupDraft ? bridge.computeCamGeometryHash(doc, s.setupDraft) : '',

@@ -9,6 +9,7 @@ import type { AppRuntime } from '../runtime';
 import type {
   Cam25dDraft,
   Cam25dInput,
+  CamDrillCycle,
   CamDrillHole,
   CamToolpathResult,
   DrillingDraft,
@@ -23,6 +24,15 @@ import type {
 import type { CamFeatureModule } from './camLoader';
 import { buildFlowlineJobFields } from './useCamFlowlineState';
 
+import {
+  default25dDraft,
+  defaultDrillingDraft,
+  defaultRoughingDraft,
+  resolveFinishingDraft,
+} from './camDraftDefaults';
+
+export { default25dDraft, defaultDrillingDraft, defaultRoughingDraft, resolveFinishingDraft };
+
 export function toIndexedMeshes(meshes: readonly BodyMeshView[]) {
   return meshes.map((m) => ({ positions: m.mesh.positionsMm, indices: m.mesh.indices }));
 }
@@ -33,91 +43,6 @@ export function toWorkerMeshes(meshes: readonly BodyMeshView[]) {
     positions: new Float32Array(m.mesh.positionsMm),
     indices: new Uint32Array(m.mesh.indices),
   }));
-}
-
-export function resolveFinishingDraft(
-  mod: CamFeatureModule,
-  data: ReturnType<CamFeatureModule['resolveCamProject']>,
-  cur?: FinishingDraft | null,
-): FinishingDraft {
-  if (cur) return cur;
-  const op = data.operations[0] ?? mod.DEFAULT_FINISHING_OP;
-  const kind =
-    op.kind === 'waterline-finishing' ||
-    op.kind === 'scallop-finishing' ||
-    op.kind === 'pencil-finishing' ||
-    op.kind === 'steep-shallow-finishing' ||
-    op.kind === 'flowline-finishing'
-      ? op.kind
-      : 'parallel-finishing';
-  return {
-    kind,
-    toolId: op.toolId,
-    stepoverMm: op.stepoverMm,
-    stepdownMm: op.stepdownMm,
-    stockToLeaveMm: op.stockToLeaveMm,
-    angleDeg: op.angleDeg ?? 0,
-    steepShallowDeg: op.steepShallowDeg ?? 45,
-    scallopCuspMm: op.scallopCuspMm ?? 0.015,
-    flowlineFaceIds: op.flowlineFaceIds ?? [],
-    flowlineGuideAId: op.flowlineGuideAId,
-    flowlineGuideBId: op.flowlineGuideBId,
-    flowlineDirection: op.flowlineDirection ?? 'along',
-    climb: op.climb,
-  };
-}
-
-export function defaultRoughingDraft(mod: CamFeatureModule): RoughingDraft {
-  return {
-    kind: 'pocket-roughing',
-    toolId: mod.DEFAULT_CAM_TOOLS[0]?.id ?? 'tool-flat-6',
-    stepoverMm: 2.5,
-    stepdownMm: 2.5,
-    stockToLeaveMm: 0.3,
-    climb: true,
-    rampLeadIn: true,
-  };
-}
-
-export function defaultDrillingDraft(mod: CamFeatureModule): DrillingDraft {
-  const drill = mod.DEFAULT_CAM_TOOLS.find((t) => t.kind === 'drill') ?? mod.DEFAULT_CAM_TOOLS[0];
-  return {
-    toolId: drill?.id ?? 'tool-drill-3',
-    cycleMode: 'peck',
-    peckDepthMm: 3,
-    customXMm: 0,
-    customYMm: 0,
-    customDepthMm: 8,
-  };
-}
-
-export function default25dDraft(mod: CamFeatureModule): Cam25dDraft {
-  return {
-    kind: 'contour-2d',
-    toolId: mod.DEFAULT_CAM_TOOLS[0]?.id ?? 'tool-flat-6',
-    cutDepthMm: 3,
-    startZMm: 0,
-    stepdownMm: 1.5,
-    stepoverMm: 2,
-    side: 'outside',
-    climb: true,
-    pocketStrategy: 'offset-in',
-    leadInArcMm: 1,
-    rampAngleDeg: 5,
-    tabsEnabled: false,
-    tabCount: 4,
-    tabWidthMm: 4,
-    tabHeightMm: 1.5,
-    threadKind: 'internal',
-    threadMajorDiaMm: 10,
-    threadPitchMm: 1.5,
-    threadDepthMm: 9,
-    threadEndZMm: -9,
-    threadPasses: 2,
-    threadCenterXMm: 0,
-    threadCenterYMm: 0,
-    customGcode: '(Custom G-code)',
-  };
 }
 
 export function buildMultiOpGcodeForDoc(args: {
@@ -139,14 +64,17 @@ export function buildMultiOpGcodeForDoc(args: {
     const tool =
       data.tools.find((t) => t.id === op.toolId) ?? data.tools[0] ?? args.mod.DEFAULT_CAM_TOOLS[0];
     if (!tool) continue;
-    const res =
-      args.latestResult?.opId === op.id ? args.latestResult.computed : args.opResults[op.id];
+    const res = (
+      args.latestResult?.opId === op.id ? args.latestResult.computed : args.opResults[op.id]
+    ) as
+      (CamToolpathResult & { readonly cycles?: readonly CamDrillCycle[] | undefined }) | undefined;
     if (!res && op.kind !== 'custom-gcode') continue;
     entries.push({
       operation: op,
       tool,
       segments: res?.segments ?? [],
       ir: res?.ir,
+      drillCycles: res?.cycles,
     });
   }
   if (entries.length === 0) return '';
@@ -324,6 +252,33 @@ export async function runRoughingJob(args: {
   return { computed, gcode, tool };
 }
 
+function buildDrillingOpPayload(args: {
+  readonly mod: CamFeatureModule;
+  readonly doc: ProjectDocument;
+  readonly setup: CamStockSetup;
+  readonly meshes: readonly BodyMeshView[];
+  readonly toolId: string;
+  readonly toolDiaMm: number;
+  readonly peck: number;
+  readonly customDepthMm: number;
+}) {
+  return {
+    id: 'op-drilling-1',
+    name: '3D Drilling',
+    suppressed: false,
+    kind: 'drilling' as const,
+    toolId: args.toolId,
+    targetBodyIds: args.meshes.map((m) => m.featureId ?? m.handleId),
+    stepoverMm: args.toolDiaMm,
+    stepdownMm: Math.max(1, args.peck || args.customDepthMm),
+    stockToLeaveMm: 0,
+    climb: true,
+    rampLeadIn: false,
+    peckDepthMm: args.peck,
+    geometryHash: args.mod.computeCamGeometryHash(args.doc, args.setup),
+  };
+}
+
 export async function runDrillingJob(args: {
   readonly mod: CamFeatureModule;
   readonly runtime: AppRuntime;
@@ -331,6 +286,7 @@ export async function runDrillingJob(args: {
   readonly meshes: readonly BodyMeshView[];
   readonly setupDraft: CamStockSetup | null;
   readonly drillingDraft: DrillingDraft;
+  readonly opResults?: Readonly<Record<string, CamToolpathResult>> | undefined;
 }) {
   const { mod, runtime, doc, meshes, drillingDraft: draft } = args;
   const data = mod.resolveCamProject(runtime.store.getDocument());
@@ -354,49 +310,52 @@ export async function runDrillingJob(args: {
           },
         ];
   const peck = draft.cycleMode === 'peck' ? draft.peckDepthMm : 0;
-  const jobInput: DrillingToolpathInput = {
-    stock,
-    tool,
-    holes,
-    peckDepthMm: peck,
-    safeZMm: setup.safeZMm,
-  };
   const computed = await runCamWorkerJob<DrillingToolpathResult>(
     mod,
     runtime,
     mod.CAM_DRILLING_JOB_KIND,
     'drilling',
-    jobInput,
+    {
+      stock,
+      tool,
+      holes,
+      peckDepthMm: peck,
+      safeZMm: setup.safeZMm,
+    } satisfies DrillingToolpathInput,
   );
-  const opPayload = {
-    id: 'op-drilling-1',
-    name: '3D Drilling',
-    suppressed: false,
-    kind: 'drilling' as const,
+  const opPayload = buildDrillingOpPayload({
+    mod,
+    doc,
+    setup,
+    meshes,
     toolId: tool.id,
-    targetBodyIds: meshes.map((m) => m.featureId ?? m.handleId),
-    stepoverMm: tool.diameterMm,
-    stepdownMm: Math.max(1, peck || draft.customDepthMm),
-    stockToLeaveMm: 0,
-    climb: true,
-    rampLeadIn: false,
-    peckDepthMm: peck,
-    geometryHash: mod.computeCamGeometryHash(doc, setup),
-  };
+    toolDiaMm: tool.diameterMm,
+    peck,
+    customDepthMm: draft.customDepthMm,
+  });
   const existingDrill = data.operations.find((o) => o.id === opPayload.id);
   runtime.store.dispatch(
     existingDrill
       ? updateCamOperationCommand(opPayload.id, opPayload)
       : addCamOperationCommand(opPayload),
   );
-  const gcode = mod.generateCamGcode({
-    setup,
-    tool,
-    operation: opPayload,
-    stock,
-    segments: computed.segments,
-    drillCycles: computed.cycles,
-  });
+  const gcode = args.opResults
+    ? buildMultiOpGcodeForDoc({
+        mod,
+        runtime,
+        meshes,
+        setupDraft: setup,
+        opResults: args.opResults,
+        latestResult: { opId: opPayload.id, computed },
+      })
+    : mod.generateCamGcode({
+        setup,
+        tool,
+        operation: opPayload,
+        stock,
+        segments: computed.segments,
+        drillCycles: computed.cycles,
+      });
   return { computed, gcode, tool };
 }
 
@@ -423,6 +382,9 @@ function shared25dFields(d: Cam25dDraft) {
     threadPasses: d.threadPasses,
     threadCenterXMm: d.threadCenterXMm,
     threadCenterYMm: d.threadCenterYMm,
+    pcbTraceWidthMm: d.pcbTraceWidthMm,
+    pcbIsolationPasses: d.pcbIsolationPasses,
+    targetSketchIds: d.targetSketchId ? [d.targetSketchId] : undefined,
     customGcode: d.customGcode,
   };
 }
@@ -436,9 +398,12 @@ function build25dOpPayload(args: {
   readonly toolId: string;
 }) {
   const { mod, doc, setup, meshes, d, toolId } = args;
+  const targetSketch = d.targetSketchId ? doc.nodes[d.targetSketchId] : undefined;
+  const suffix = d.targetSketchId ? `-${d.targetSketchId}` : '';
+  const skLabel = targetSketch?.kind === 'sketch' ? ` (${targetSketch.name})` : '';
   return {
-    id: `op-25d-${d.kind}`,
-    name: `2.5D ${d.kind}`,
+    id: `op-25d-${d.kind}${suffix}`,
+    name: `2.5D ${d.kind}${skLabel}`,
     suppressed: false,
     kind: d.kind,
     toolId,
@@ -471,7 +436,8 @@ export async function run25dJob(args: {
   if (!tool) return null;
   const idxMeshes = toWorkerMeshes(meshes);
   const stock = mod.computeStockBox(mod.computeBodiesBoundsMm(idxMeshes), setup);
-  const skLoops = mod.extractSketchLoops2d(doc);
+  const sketchIds = d.targetSketchId ? [d.targetSketchId] : undefined;
+  const skLoops = mod.extractSketchLoops2d(doc, sketchIds);
   const loops =
     skLoops.regions.length > 0 || skLoops.openChains.length > 0
       ? skLoops

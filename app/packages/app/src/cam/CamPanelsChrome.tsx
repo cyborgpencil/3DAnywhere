@@ -42,6 +42,7 @@ export type CamPanelsChromeProps = {
   readonly setupDraft: CamStockSetup | null;
   readonly stockPreview: CamStockBox | null;
   readonly tools: readonly CamTool[];
+  readonly sketches?: readonly { readonly id: string; readonly name: string }[] | undefined;
   readonly operations?: readonly CamOperation[] | undefined;
   readonly currentGeometryHash: string;
   readonly selectedToolId: string;
@@ -118,6 +119,7 @@ function renderOpsPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactEl
       <Cam25dPanel
         draft={p.draft25d}
         tools={p.tools}
+        sketches={p.sketches}
         busy={p.busy}
         progressText={p.progressText}
         result={p.result}

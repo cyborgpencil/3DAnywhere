@@ -1,5 +1,6 @@
-import type { CamStockBox, CamToolpathSegment } from '@3da/core';
+import type { CamStockBox, CamTool, CamToolpathSegment } from '@3da/core';
 import {
+  applyGpuToolUniforms,
   createGpuHeightfieldResources,
   decodeRgbaHeightsToGrid,
   disposeGpuHeightfieldResources,
@@ -103,12 +104,13 @@ function sampleCutSegmentAndQueueStamps(
   gougeMask: Uint8Array,
   dims: SimGridDims,
   input: StockSimulationInput,
+  tool: CamTool,
   stamps: number[],
   warnings: CamSimWarning[],
   counts: { gouges: number; stickout: number },
   stickoutChecked: { warned: boolean },
 ): void {
-  const { stock, tool } = input;
+  const { stock } = input;
   const maxStickout = tool.holder?.gaugeLengthMm ?? Math.max(tool.fluteLengthMm * 1.5, 18);
   let gougeHit = false;
   for (let t = 0; t <= steps; t += 1) {
@@ -195,11 +197,10 @@ function buildGpuResult(args: {
   };
 }
 
-function resolveSimSegments(input: StockSimulationInput): readonly CamToolpathSegment[] {
+function resolveSimProgram(input: StockSimulationInput) {
   return typeof input.gcodeText === 'string' && input.gcodeText.trim().length > 0
     ? parseCamGcodeToSegments(input.gcodeText, input.stock.wcsOriginMm, input.stock.max.z + 5)
-        .segments
-    : input.segments;
+    : { segments: input.segments, toolChanges: [] };
 }
 
 function readVerifiedGpuHeightfield(res: GpuHeightfieldResources, stock: CamStockBox) {
@@ -210,13 +211,89 @@ function readVerifiedGpuHeightfield(res: GpuHeightfieldResources, stock: CamStoc
   return result;
 }
 
+function resolveGpuSegmentTool(
+  s: number,
+  toolChanges: readonly { readonly segmentIndex: number; readonly toolNumber: number }[],
+  cursor: { idx: number },
+  tools: readonly CamTool[] | undefined,
+  currentTool: CamTool,
+  res: GpuHeightfieldResources,
+  dims: SimGridDims,
+  stamps: number[],
+): CamTool {
+  let activeTool = currentTool;
+  while (cursor.idx < toolChanges.length && (toolChanges[cursor.idx]?.segmentIndex ?? 1e9) <= s) {
+    const tc = toolChanges[cursor.idx];
+    cursor.idx += 1;
+    if (tc && tools) {
+      const nextTool = tools.find((t) => t.toolNumber === tc.toolNumber);
+      if (nextTool && nextTool.id !== activeTool.id) {
+        flushGpuStamps(res, stamps);
+        activeTool = nextTool;
+        applyGpuToolUniforms(res, dims, activeTool);
+      }
+    }
+  }
+  return activeTool;
+}
+
+function stepGpuSimulationSegment(args: {
+  readonly seg: CamToolpathSegment;
+  readonly segIdx: number;
+  readonly res: GpuHeightfieldResources;
+  readonly dims: SimGridDims;
+  readonly input: StockSimulationInput;
+  readonly activeTool: CamTool;
+  readonly env: Float32Array;
+  readonly gougeMask: Uint8Array;
+  readonly stamps: number[];
+  readonly warnings: CamSimWarning[];
+  readonly counts: { rapid: number; gouges: number; stickout: number };
+  readonly stickoutChecked: { warned: boolean };
+  readonly cachedGrid: { grid: Float32Array | null };
+}): void {
+  const { seg, segIdx, res, dims, input, activeTool, stamps, warnings, counts, cachedGrid } = args;
+  const dist = Math.hypot(
+    seg.end.x - seg.start.x,
+    seg.end.y - seg.start.y,
+    seg.end.z - seg.start.z,
+  );
+  const steps = Math.max(1, Math.ceil(dist / Math.max(0.5, activeTool.diameterMm * 0.4)));
+  if (seg.kind === 'rapid') {
+    if (Math.min(seg.start.z, seg.end.z) >= input.stock.max.z - 0.15) return;
+    if (stamps.length > 0 || cachedGrid.grid === null) {
+      flushGpuStamps(res, stamps);
+      cachedGrid.grid = readGpuHeightfieldGrid(res, input.stock).heights;
+    }
+    recordRapidCollisions(seg, segIdx, steps, cachedGrid.grid, dims, input.stock, warnings, counts);
+    return;
+  }
+  cachedGrid.grid = null;
+  sampleCutSegmentAndQueueStamps(
+    seg,
+    segIdx,
+    steps,
+    args.env,
+    args.gougeMask,
+    dims,
+    input,
+    activeTool,
+    stamps,
+    warnings,
+    counts,
+    args.stickoutChecked,
+  );
+}
+
 function runGpuSimulationPass(
   res: GpuHeightfieldResources,
   input: StockSimulationInput,
 ): StockSimulationResult {
-  const segs = resolveSimSegments(input);
+  const program = resolveSimProgram(input);
+  const segs = program.segments;
   const dims = computeSimGridDims(input.stock, input.gridSize, input.cellSizeMm);
-  prepareGpuPass(res, input.stock, dims, input.tool);
+  let activeTool = input.tool;
+  prepareGpuPass(res, input.stock, dims, activeTool);
   const gougeMask = new Uint8Array(dims.totalCells);
   const env = computePartEnvelope(
     input.meshes,
@@ -235,40 +312,37 @@ function runGpuSimulationPass(
   const counts = { rapid: 0, gouges: 0, stickout: 0 };
   const stickoutChecked = { warned: false };
   const stamps: number[] = [];
-  let cachedGrid: Float32Array | null = null;
+  const cachedGrid: { grid: Float32Array | null } = { grid: null };
+  const tcCursor = { idx: 0 };
 
   for (let s = 0; s < limit; s += 1) {
+    activeTool = resolveGpuSegmentTool(
+      s,
+      program.toolChanges,
+      tcCursor,
+      input.tools,
+      activeTool,
+      res,
+      dims,
+      stamps,
+    );
     const seg = segs[s];
     if (!seg) continue;
-    const dist = Math.hypot(
-      seg.end.x - seg.start.x,
-      seg.end.y - seg.start.y,
-      seg.end.z - seg.start.z,
-    );
-    const steps = Math.max(1, Math.ceil(dist / Math.max(0.5, input.tool.diameterMm * 0.4)));
-    if (seg.kind === 'rapid') {
-      if (Math.min(seg.start.z, seg.end.z) >= input.stock.max.z - 0.15) continue;
-      if (stamps.length > 0 || cachedGrid === null) {
-        flushGpuStamps(res, stamps);
-        cachedGrid = readGpuHeightfieldGrid(res, input.stock).heights;
-      }
-      recordRapidCollisions(seg, s, steps, cachedGrid, dims, input.stock, warnings, counts);
-      continue;
-    }
-    cachedGrid = null;
-    sampleCutSegmentAndQueueStamps(
+    stepGpuSimulationSegment({
       seg,
-      s,
-      steps,
-      env,
-      gougeMask,
+      segIdx: s,
+      res,
       dims,
       input,
+      activeTool,
+      env,
+      gougeMask,
       stamps,
       warnings,
       counts,
       stickoutChecked,
-    );
+      cachedGrid,
+    });
   }
   flushGpuStamps(res, stamps);
   const { heights, dirtyRect } = readVerifiedGpuHeightfield(res, input.stock);

@@ -130,6 +130,7 @@ export {
   generatePocket25d,
   generateVCarve25d,
 } from './cam25dPocketVcarve';
+export { generatePcbIsolation25d } from './camPcbIsolation';
 export {
   computeChamferGeometry,
   generateAdaptive25d,

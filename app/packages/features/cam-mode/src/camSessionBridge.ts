@@ -134,6 +134,7 @@ export type CamChromeRenderProps = {
   readonly setupDraft: CamStockSetup | null;
   readonly stockPreview: CamStockBox | null;
   readonly tools: readonly CamTool[];
+  readonly sketches?: readonly { readonly id: string; readonly name: string }[] | undefined;
   readonly operations: readonly CamOperation[];
   readonly currentGeometryHash: string;
   readonly selectedToolId: string;

@@ -21,6 +21,7 @@ import {
   type Cam25dInput,
 } from './cam25dOps';
 import { generateAdaptive25d, generateChamfer25d, generateRest25d } from './cam25dAdvanced';
+import { generatePcbIsolation25d } from './camPcbIsolation';
 import { generateThreadMill25d } from './camThreadMill';
 import type { CamEngineHooks } from './computeEngine';
 import { summarizeCamSegments, type CamToolpathResult } from './dropCutter';
@@ -147,8 +148,8 @@ function buildRasterPocketLines(
 
 /** Generates 2.5D Pocket toolpaths (`offset-in`, `offset-out`, or `raster`) respecting islands. */
 export function generatePocket25d(input: Cam25dInput, hooks?: CamEngineHooks): CamToolpathResult {
-  const r = Math.max(0.2, input.tool.diameterMm / 2) + (input.stockToLeaveMm ?? 0);
-  const stepover = Math.max(0.2, Math.min(input.tool.diameterMm * 0.9, input.stepoverMm));
+  const r = Math.max(0.05, input.tool.diameterMm / 2) + (input.stockToLeaveMm ?? 0);
+  const stepover = Math.max(0.05, Math.min(input.tool.diameterMm * 0.9, input.stepoverMm));
   const topZ = input.startZMm ?? input.stock.max.z;
   const bottomZ = topZ - Math.max(0.1, input.cutDepthMm);
   const safeZ = input.stock.max.z + 5;
@@ -209,7 +210,10 @@ export function generateEngrave25d(input: Cam25dInput, hooks?: CamEngineHooks): 
   const safeZ = input.stock.max.z + 5;
   const zPasses = buildZPasses(topZ, bottomZ, input.stepdownMm);
   const paths: { readonly pts: readonly Vec2Mm[]; readonly closed: boolean }[] = [
-    ...input.loops.regions.map((g) => ({ pts: g.outer, closed: true })),
+    ...input.loops.regions.flatMap((g) => [
+      { pts: g.outer, closed: true },
+      ...g.islands.map((isl) => ({ pts: isl, closed: true })),
+    ]),
     ...input.loops.openChains.map((c) => ({ pts: c, closed: false })),
   ];
   const segments: CamToolpathSegment[] = [];
@@ -322,6 +326,7 @@ export function generateCam25dToolpath(
   if (input.kind === 'chamfer-2d') return generateChamfer25d(input, hooks);
   if (input.kind === 'engrave') return generateEngrave25d(input, hooks);
   if (input.kind === 'v-carve') return generateVCarve25d(input, hooks);
+  if (input.kind === 'pcb-isolation') return generatePcbIsolation25d(input, hooks);
   if (input.kind === 'thread-mill') return generateThreadMill25d(input, hooks);
   return generateCustomGcode25d(input);
 }

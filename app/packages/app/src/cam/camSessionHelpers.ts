@@ -256,10 +256,21 @@ function dispatchRecalcOp(
     op.kind === 'chamfer-2d' ||
     op.kind === 'engrave' ||
     op.kind === 'v-carve' ||
+    op.kind === 'pcb-isolation' ||
     op.kind === 'custom-gcode'
   ) {
     const opKind = op.kind;
-    deps.setDraft25d((cur) => (cur ? { ...cur, kind: opKind, toolId: op.toolId } : cur));
+    const sketchId = op.targetSketchIds?.[0] ?? '';
+    const nextDraft = (cur: Cam25dDraft | null, fallback: Cam25dDraft): Cam25dDraft => ({
+      ...(cur ?? fallback),
+      kind: opKind,
+      toolId: op.toolId,
+      targetSketchId: sketchId,
+      ...(op.cutDepthMm !== undefined ? { cutDepthMm: op.cutDepthMm } : {}),
+      stepdownMm: op.stepdownMm,
+      stepoverMm: op.stepoverMm,
+    });
+    deps.setDraft25d((cur) => (cur ? nextDraft(cur, cur) : cur));
     void runJob(
       (mod) =>
         mod.run25dJob({
@@ -267,11 +278,7 @@ function dispatchRecalcOp(
           runtime: deps.runtime,
           meshes: deps.meshes,
           setupDraft: deps.setupDraft,
-          draft25d: {
-            ...(deps.draft25d ?? mod.default25dDraft(mod)),
-            kind: opKind,
-            toolId: op.toolId,
-          },
+          draft25d: nextDraft(deps.draft25d, mod.default25dDraft(mod)),
           opResults: deps.opResults,
           onProgress: deps.setProgressText,
         }),
@@ -373,6 +380,7 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
             meshes: deps.meshes,
             setupDraft,
             drillingDraft: deps.drillingDraft ?? mod.defaultDrillingDraft(mod),
+            opResults: deps.opResults,
           });
           if (out) deps.setDrillResult(out.computed);
           return out ? { opId: 'op-drilling-1', ...out } : null;
@@ -381,7 +389,6 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
       ),
     [deps, runJob, runtime, setupDraft],
   );
-
   const onRecalcOp = (op: CamOperation) => {
     dispatchRecalcOp(op, deps, runJob, {
       onGenerateDrilling,
@@ -389,14 +396,7 @@ export function useCamRunHandlers(deps: CamOpsDeps, ensureLoaded: () => Promise<
       onGenerateFinishing,
     });
   };
-
-  return {
-    onGenerateFinishing,
-    onGenerateRoughing,
-    onGenerateDrilling,
-    onGenerate25d,
-    onRecalcOp,
-  };
+  return { onGenerateFinishing, onGenerateRoughing, onGenerateDrilling, onGenerate25d, onRecalcOp };
 }
 
 /** Ephemeral UI drafts and latest results held while CAM Mode is open. */

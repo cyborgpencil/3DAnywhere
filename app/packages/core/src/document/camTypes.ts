@@ -116,6 +116,7 @@ export type CamOperationKind =
   | 'chamfer-2d'
   | 'engrave'
   | 'v-carve'
+  | 'pcb-isolation'
   | 'rotary-indexed'
   | 'rotary-wrap'
   | 'probe-macro'
@@ -194,6 +195,9 @@ export type CamOperation = {
   readonly threadPasses?: number | undefined;
   readonly threadCenterXMm?: number | undefined;
   readonly threadCenterYMm?: number | undefined;
+  readonly pcbTraceWidthMm?: number | undefined;
+  readonly pcbIsolationPasses?: number | undefined;
+  readonly pcbIsolationClearanceMm?: number | undefined;
   readonly geometryHash?: string | undefined;
 };
 

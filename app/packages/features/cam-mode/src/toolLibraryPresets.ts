@@ -40,6 +40,20 @@ export const CAM_MATERIAL_PRESETS: readonly CamMaterialRecord[] = [
   { id: 'plywood', name: 'Birch Plywood', category: 'wood', hardnessClass: 'medium' },
   { id: 'wood-hard', name: 'Hardwood / Walnut', category: 'wood', hardnessClass: 'hard' },
   {
+    id: 'plastic-abs',
+    name: 'ABS / Acrylic Plastic',
+    category: 'plastic',
+    hardnessClass: 'soft',
+    warning: 'Use single-flute cutters and keep feed brisk to avoid melting.',
+  },
+  {
+    id: 'pcb-fr4',
+    name: 'FR4 Copper PCB',
+    category: 'plastic',
+    hardnessClass: 'abrasive',
+    warning: 'Use 30 deg V-bit or corn bit with shallow stepdowns and dust extraction.',
+  },
+  {
     id: 'aluminum-6061',
     name: '6061 Aluminum',
     category: 'aluminum',
@@ -79,6 +93,20 @@ const MATERIAL_SCALES: Readonly<Record<string, MaterialScale>> = {
     plungeRatio: 0.3,
     stepdownRatio: 0.35,
     stepoverRatio: 0.35,
+  },
+  'plastic-abs': {
+    rpm: 12_000,
+    chipLoadMm: 0.05,
+    plungeRatio: 0.35,
+    stepdownRatio: 0.45,
+    stepoverRatio: 0.4,
+  },
+  'pcb-fr4': {
+    rpm: 12_000,
+    chipLoadMm: 0.02,
+    plungeRatio: 0.25,
+    stepdownRatio: 0.15,
+    stepoverRatio: 0.3,
   },
   'aluminum-6061': {
     rpm: 12_000,

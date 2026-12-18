@@ -102,6 +102,7 @@ uniform float uStockMinZ;
 uniform float uStockMaxZ;
 uniform float uCoverRadius;
 uniform float uProfileRadius;
+uniform float uTipRadius;
 uniform float uTanHalfAngle;
 uniform int uToolKind;
 in vec3 vStamp;
@@ -115,7 +116,7 @@ void main() {
   if (uToolKind == 1) {
     zOff = uProfileRadius - sqrt(max(0.0, uProfileRadius * uProfileRadius - d * d));
   } else if (uToolKind == 2) {
-    zOff = d / max(0.1, uTanHalfAngle);
+    zOff = max(0.0, d - uTipRadius) / max(0.1, uTanHalfAngle);
   }
   float cutZ = max(uStockMinZ, vStamp.z + zOff);
   if (cutZ >= uStockMaxZ) discard;
@@ -203,6 +204,27 @@ export function createGpuHeightfieldResources(
   };
 }
 
+/** Updates tool geometry uniforms without clearing the active FBO (for multi-tool G-code). */
+export function applyGpuToolUniforms(
+  res: GpuHeightfieldResources,
+  dims: SimGridDims,
+  tool: CamTool,
+): void {
+  const { gl, program } = res;
+  const coverR = Math.max(0.2, tool.diameterMm / 2);
+  const profileR = Math.max(0.05, tool.diameterMm / 2);
+  const tipR = Math.max(0, (tool.tipDiameterMm ?? 0) / 2);
+  const pad = Math.max(dims.dx, dims.dy) + 0.05;
+  const toolKind = tool.kind === 'ball' ? 1 : tool.kind === 'flat' || tool.kind === 'drill' ? 0 : 2;
+  const tanHalf = Math.tan(((tool.tipAngleDeg ?? 60) * Math.PI) / 360);
+  gl.uniform1f(gl.getUniformLocation(program, 'uStampHalfSpan'), coverR + pad);
+  gl.uniform1f(gl.getUniformLocation(program, 'uCoverRadius'), coverR);
+  gl.uniform1f(gl.getUniformLocation(program, 'uProfileRadius'), profileR);
+  gl.uniform1f(gl.getUniformLocation(program, 'uTipRadius'), tipR);
+  gl.uniform1f(gl.getUniformLocation(program, 'uTanHalfAngle'), tanHalf);
+  gl.uniform1i(gl.getUniformLocation(program, 'uToolKind'), toolKind);
+}
+
 /** Prepares and clears the FBO plus tool uniforms for a GPU heightfield simulation pass. */
 export function prepareGpuPass(
   res: GpuHeightfieldResources,
@@ -243,21 +265,12 @@ export function prepareGpuPass(
   gl.clearColor(1.0, 1.0, 1.0, 0.0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.useProgram(program);
-  const coverR = Math.max(0.2, tool.diameterMm / 2);
-  const profileR = Math.max(0.05, tool.diameterMm / 2);
-  const pad = Math.max(dims.dx, dims.dy) + 0.05;
-  const toolKind = tool.kind === 'ball' ? 1 : tool.kind === 'flat' || tool.kind === 'drill' ? 0 : 2;
-  const tanHalf = Math.tan(((tool.tipAngleDeg ?? 60) * Math.PI) / 360);
   gl.uniform2f(gl.getUniformLocation(program, 'uStockMin'), stock.min.x, stock.min.y);
   gl.uniform2f(gl.getUniformLocation(program, 'uCellStep'), dims.dx, dims.dy);
   gl.uniform2f(gl.getUniformLocation(program, 'uGridSize'), dims.nx, dims.ny);
-  gl.uniform1f(gl.getUniformLocation(program, 'uStampHalfSpan'), coverR + pad);
   gl.uniform1f(gl.getUniformLocation(program, 'uStockMinZ'), stock.min.z);
   gl.uniform1f(gl.getUniformLocation(program, 'uStockMaxZ'), stock.max.z);
-  gl.uniform1f(gl.getUniformLocation(program, 'uCoverRadius'), coverR);
-  gl.uniform1f(gl.getUniformLocation(program, 'uProfileRadius'), profileR);
-  gl.uniform1f(gl.getUniformLocation(program, 'uTanHalfAngle'), tanHalf);
-  gl.uniform1i(gl.getUniformLocation(program, 'uToolKind'), toolKind);
+  applyGpuToolUniforms(res, dims, tool);
 }
 
 /** Draws queued instanced stamps onto the active FBO without clearing. */

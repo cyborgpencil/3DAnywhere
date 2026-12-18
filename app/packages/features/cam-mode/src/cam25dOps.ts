@@ -23,6 +23,7 @@ export type Cam25dKind =
   | 'chamfer-2d'
   | 'engrave'
   | 'v-carve'
+  | 'pcb-isolation'
   | 'thread-mill'
   | 'custom-gcode';
 
@@ -57,6 +58,9 @@ export type Cam25dInput = {
   readonly threadPasses?: number | undefined;
   readonly threadCenterXMm?: number | undefined;
   readonly threadCenterYMm?: number | undefined;
+  readonly pcbTraceWidthMm?: number | undefined;
+  readonly pcbIsolationPasses?: number | undefined;
+  readonly pcbIsolationClearanceMm?: number | undefined;
   readonly customGcode?: string | undefined;
 };
 
@@ -92,7 +96,7 @@ export function orientRing(ring: readonly Vec2Mm[], ccw: boolean): readonly Vec2
 }
 
 export function buildZPasses(topZ: number, bottomZ: number, stepdownMm: number): number[] {
-  const step = Math.max(0.1, stepdownMm);
+  const step = Math.max(0.05, stepdownMm);
   const out: number[] = [];
   let z = topZ;
   while (z > bottomZ + 1e-4) {
@@ -137,41 +141,95 @@ export function offsetRegionPaths(
   return { outerLoops, holeLoops };
 }
 
+type ArcTabInterval = { readonly start: number; readonly end: number };
+
+function buildArcTabIntervals(
+  perimeterMm: number,
+  tabCount: number,
+  tabWidthMm: number,
+): ArcTabInterval[] {
+  if (tabCount <= 0 || perimeterMm < 2) return [];
+  const n = Math.max(1, Math.min(16, Math.round(tabCount)));
+  const w = Math.max(0.5, Math.min(tabWidthMm, perimeterMm / (n * 2.2)));
+  const out: ArcTabInterval[] = [];
+  for (let k = 0; k < n; k += 1) {
+    const center = ((k + 0.5) * perimeterMm) / n;
+    out.push({ start: center - w / 2, end: center + w / 2 });
+  }
+  return out;
+}
+
+function isArcInsideTabs(s: number, tabs: readonly ArcTabInterval[]): boolean {
+  for (const t of tabs) {
+    if (s >= t.start && s <= t.end) return true;
+  }
+  return false;
+}
+
 function appendTabBridgedLoop(
   segments: CamToolpathSegment[],
   ring: readonly Vec2Mm[],
   z: number,
   tabZ: number,
-  tabIndices: ReadonlySet<number>,
+  tabCount: number,
+  tabWidthMm: number,
 ): Vec3Mm {
   const firstPt = ring[0];
-  if (!firstPt) return { x: 0, y: 0, z };
+  if (!firstPt || ring.length < 2) return { x: 0, y: 0, z };
+  const needTabs = tabCount > 0 && z < tabZ - 1e-4;
+  let perimeterMm = 0;
+  const edgeLens: number[] = [];
+  for (let i = 0; i < ring.length; i += 1) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const len = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0;
+    edgeLens.push(len);
+    perimeterMm += len;
+  }
+  const tabs = needTabs ? buildArcTabIntervals(perimeterMm, tabCount, tabWidthMm) : [];
+
   let prev: Vec3Mm = { x: firstPt.x, y: firstPt.y, z };
-  for (let i = 1; i <= ring.length; i += 1) {
-    const pt = ring[i % ring.length];
-    if (!pt) continue;
-    const idx = i % ring.length;
-    const targetZ = tabIndices.has(idx) ? tabZ : z;
-    if (Math.abs(targetZ - prev.z) > 1e-4) {
-      const lift: Vec3Mm = { x: prev.x, y: prev.y, z: targetZ };
-      segments.push({ start: prev, end: lift, kind: 'feed' });
-      prev = lift;
+  let arcSoFar = 0;
+  for (let i = 0; i < ring.length; i += 1) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const len = edgeLens[i] ?? 0;
+    if (!a || !b || len < 1e-6) continue;
+    const edgeEndArc = arcSoFar + len;
+    const splits: number[] = [arcSoFar, edgeEndArc];
+    for (const tab of tabs) {
+      if (tab.start > arcSoFar + 1e-4 && tab.start < edgeEndArc - 1e-4) splits.push(tab.start);
+      if (tab.end > arcSoFar + 1e-4 && tab.end < edgeEndArc - 1e-4) splits.push(tab.end);
     }
-    const next: Vec3Mm = { x: pt.x, y: pt.y, z: targetZ };
-    segments.push({ start: prev, end: next, kind: 'feed' });
-    prev = next;
+    splits.sort((u, v) => u - v);
+    for (let sIdx = 0; sIdx + 1 < splits.length; sIdx += 1) {
+      const s0 = splits[sIdx] ?? arcSoFar;
+      const s1 = splits[sIdx + 1] ?? edgeEndArc;
+      if (s1 - s0 < 1e-5) continue;
+      const midArc = (s0 + s1) / 2;
+      const targetZ = tabs.length > 0 && isArcInsideTabs(midArc, tabs) ? tabZ : z;
+      if (Math.abs(targetZ - prev.z) > 1e-4) {
+        const lift: Vec3Mm = { x: prev.x, y: prev.y, z: targetZ };
+        segments.push({ start: prev, end: lift, kind: 'feed' });
+        prev = lift;
+      }
+      const u1 = (s1 - arcSoFar) / len;
+      const next: Vec3Mm = {
+        x: Number((a.x + (b.x - a.x) * u1).toFixed(4)),
+        y: Number((a.y + (b.y - a.y) * u1).toFixed(4)),
+        z: targetZ,
+      };
+      segments.push({ start: prev, end: next, kind: 'feed' });
+      prev = next;
+    }
+    arcSoFar = edgeEndArc;
+  }
+  if (Math.abs(z - prev.z) > 1e-4) {
+    const drop: Vec3Mm = { x: prev.x, y: prev.y, z };
+    segments.push({ start: prev, end: drop, kind: 'feed' });
+    prev = drop;
   }
   return prev;
-}
-
-function pickTabVertexIndices(ring: readonly Vec2Mm[], count: number): ReadonlySet<number> {
-  const set = new Set<number>();
-  if (count <= 0 || ring.length < 4) return set;
-  const n = Math.min(count, Math.floor(ring.length / 2));
-  for (let k = 0; k < n; k += 1) {
-    set.add(Math.floor(((k + 0.5) * ring.length) / n) % ring.length);
-  }
-  return set;
 }
 
 /** Generates zigzag stock-top Facing toolpaths. */
@@ -223,16 +281,18 @@ export function generateFacing25d(input: Cam25dInput, hooks?: CamEngineHooks): C
 
 /** Generates 2.5D Contour toolpaths (Inside/Outside/On, climb/conventional, lead-in, ramp, tabs). */
 export function generateContour25d(input: Cam25dInput, hooks?: CamEngineHooks): CamToolpathResult {
-  const r = Math.max(0.1, input.tool.diameterMm / 2) + (input.stockToLeaveMm ?? 0);
+  const r = Math.max(0.05, input.tool.diameterMm / 2) + (input.stockToLeaveMm ?? 0);
   const side = input.side ?? 'outside';
   const delta = side === 'outside' ? r : side === 'inside' ? -r : 0;
   const climb = input.climb !== false;
   const topZ = input.startZMm ?? input.stock.max.z;
-  const bottomZ = topZ - Math.max(0.1, input.cutDepthMm);
+  const bottomZ = topZ - Math.max(0.05, input.cutDepthMm);
   const safeZ = input.stock.max.z + 5;
   const zPasses = buildZPasses(topZ, bottomZ, input.stepdownMm);
   const leadLen = Math.max(0, input.leadInArcMm ?? 0);
-  const tabHeight = Math.max(0.5, input.tabHeightMm ?? 2);
+  const tabHeight = Math.max(0.2, input.tabHeightMm ?? 2);
+  const tabWidth = Math.max(0.5, input.tabWidthMm ?? 4);
+  const tabCount = input.tabsEnabled ? Math.max(0, input.tabCount ?? 4) : 0;
   const tabZ = Math.min(topZ, bottomZ + tabHeight);
 
   const orderedLoops: (readonly Vec2Mm[])[] = [];
@@ -260,15 +320,10 @@ export function generateContour25d(input: Cam25dInput, hooks?: CamEngineHooks): 
     const hover: Vec3Mm = { x: leadPt.x, y: leadPt.y, z: safeZ };
     segments.push({ start: pos, end: hover, kind: 'rapid' });
     pos = hover;
-    const tabs =
-      input.tabsEnabled && (input.tabCount ?? 4) > 0
-        ? pickTabVertexIndices(ring, input.tabCount ?? 4)
-        : new Set<number>();
 
     for (let zIdx = 0; zIdx < zPasses.length; zIdx += 1) {
       const z = zPasses[zIdx];
       if (z === undefined) continue;
-      const isLast = zIdx === zPasses.length - 1;
       const entryEnd: Vec3Mm = { x: p0.x, y: p0.y, z };
       if ((input.rampAngleDeg ?? 0) > 0 && ring.length >= 2) {
         const prevPassZ = zIdx === 0 ? topZ : (zPasses[zIdx - 1] ?? topZ);
@@ -280,7 +335,7 @@ export function generateContour25d(input: Cam25dInput, hooks?: CamEngineHooks): 
         segments.push({ start: pos, end: plungePt, kind: 'plunge' });
         if (leadLen > 0) segments.push({ start: plungePt, end: entryEnd, kind: 'feed' });
       }
-      pos = appendTabBridgedLoop(segments, ring, z, tabZ, isLast ? tabs : new Set<number>());
+      pos = appendTabBridgedLoop(segments, ring, z, tabZ, tabCount, tabWidth);
     }
     const retract: Vec3Mm = { x: pos.x, y: pos.y, z: safeZ };
     segments.push({ start: pos, end: retract, kind: 'rapid' });
