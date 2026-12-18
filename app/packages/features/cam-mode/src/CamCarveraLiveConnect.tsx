@@ -1,0 +1,249 @@
+import type { ReactElement } from 'react';
+import type { CarveraHandshakeStepId, CarveraLinkSnapshot, CarveraStepState } from './carveraLink';
+import type { CarveraWireMode, MachineTransportKind } from './carveraTransport';
+import './camMode.css';
+
+export type CarveraConnectForm = {
+  readonly transport: MachineTransportKind;
+  readonly useMock: boolean;
+  readonly boost: boolean;
+  readonly wireMode: 'auto' | CarveraWireMode;
+};
+
+export const DEFAULT_CONNECT_FORM: CarveraConnectForm = {
+  transport: 'web-serial',
+  useMock: false,
+  boost: false,
+  wireMode: 'auto',
+};
+
+const STEP_LABELS: ReadonlyArray<readonly [CarveraHandshakeStepId, string]> = [
+  ['port', 'Port open, 115200 8N1, no flow control'],
+  ['dtr', 'DTR low, wait 0.5 s, flush, DTR high, send newline'],
+  ['protocol', 'Protocol probe: echo echo (3 tries), then makera or smoothie'],
+  ['identity', 'Read model + version, start ? status polling'],
+];
+
+function mark(state: CarveraStepState): string {
+  if (state === 'done') return '[x]';
+  return state === 'active' ? '[>]' : '[ ]';
+}
+
+function ConnectionSteps(props: { readonly snap: CarveraLinkSnapshot }): ReactElement {
+  return (
+    <div className="cam-laser-box" data-testid="cam-v4-steps">
+      <strong>Connection steps</strong>
+      {STEP_LABELS.map(([id, label]) => (
+        <div key={id} className="cam-step" data-step-state={props.snap.steps[id]}>
+          <code>{mark(props.snap.steps[id])}</code> {label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PollingInfo(props: {
+  readonly snap: CarveraLinkSnapshot;
+  readonly nowMs: number;
+}): ReactElement {
+  const last = props.snap.lastReplyAt;
+  const age = last === null ? null : Math.max(0, props.nowMs - last);
+  return (
+    <div className="cam-laser-box" data-testid="cam-v4-poll-info">
+      <strong>Status polling (?)</strong>
+      <div>
+        Rate: 5 per second · Last reply: {age === null ? 'none yet' : `${String(age)} ms ago`}
+      </div>
+      <div>
+        Tolerant parser for firmware 2.2.0c and 2.3.0c status lines. Never auto-starts a job.
+      </div>
+    </div>
+  );
+}
+
+function ConnectOptions(props: {
+  readonly form: CarveraConnectForm;
+  readonly locked: boolean;
+  readonly onForm: (patch: Partial<CarveraConnectForm>) => void;
+}): ReactElement {
+  const { form } = props;
+  return (
+    <>
+      <label className="cam-laser-safety-row">
+        <input
+          type="checkbox"
+          data-testid="cam-v4-boost-chk"
+          checked={form.boost}
+          disabled={props.locked}
+          onChange={(e) => {
+            props.onForm({ boost: e.target.checked });
+          }}
+        />
+        <span>Boost to 1.5 Mbaud after connect (firmware 2.1.0c or newer)</span>
+      </label>
+      <div className="dlg-row">
+        <span className="dlg-row__label">Wire mode</span>
+        <select
+          className="cam-sel"
+          data-testid="cam-v4-wire-mode"
+          value={form.wireMode}
+          disabled={props.locked}
+          onChange={(e) => {
+            props.onForm({ wireMode: e.target.value as CarveraConnectForm['wireMode'] });
+          }}
+        >
+          <option value="auto">Autodetect (echo echo)</option>
+          <option value="makera">Makera Framed 0x8668 (M485.2)</option>
+          <option value="smoothie">Smoothie Text (M485.1)</option>
+        </select>
+      </div>
+      <label className="cam-laser-safety-row">
+        <input
+          type="checkbox"
+          data-testid="cam-v4-mock-chk"
+          checked={form.useMock}
+          disabled={props.locked}
+          onChange={(e) => {
+            props.onForm({ useMock: e.target.checked });
+          }}
+        />
+        <span>Mock Carvera (CI and offline demo, no hardware)</span>
+      </label>
+    </>
+  );
+}
+
+type ConnectTabProps = {
+  readonly snap: CarveraLinkSnapshot;
+  readonly nowMs: number;
+  readonly portLabel: string | null;
+  readonly notice: string | null;
+  readonly form: CarveraConnectForm;
+  readonly hasNc: boolean;
+  readonly onForm: (patch: Partial<CarveraConnectForm>) => void;
+  readonly onConnect: () => void;
+  readonly onDisconnect: () => void;
+  readonly onChoosePort: () => void;
+  readonly onDownloadNc: () => void;
+};
+
+function TransportBox(props: ConnectTabProps): ReactElement {
+  const { snap, form } = props;
+  const live = snap.state === 'connected' || snap.state === 'connecting';
+  const retry = snap.state === 'lost' || snap.state === 'error';
+  return (
+    <div className="cam-laser-box">
+      <div className="dlg-row">
+        <span className="dlg-row__label">Transport</span>
+        <select
+          className="cam-sel"
+          data-testid="cam-v4-transport-select"
+          value={form.transport}
+          disabled={live}
+          onChange={(e) => {
+            props.onForm({ transport: e.target.value as MachineTransportKind });
+          }}
+        >
+          <option value="web-serial">USB Web Serial (FT232R 115200)</option>
+          <option value="web-usb-ftdi">WebUSB-FTDI Fallback</option>
+          <option value="ws-bridge">Wi-Fi WS Relay (:2222 / UDP :3333)</option>
+        </select>
+      </div>
+      <div className="cam-summary" data-testid="cam-v4-port-label">
+        Port:{' '}
+        {form.useMock
+          ? 'Mock Carvera'
+          : (props.portLabel ?? 'not chosen yet (the browser asks on Connect)')}
+      </div>
+      <div className="cam-estop-row">
+        <button
+          type="button"
+          className="dlg-btn cam-btn--sec"
+          data-testid="cam-v4-choose-port-btn"
+          disabled={live || form.useMock}
+          onClick={props.onChoosePort}
+        >
+          Choose USB port...
+        </button>
+        <button
+          type="button"
+          className="dlg-btn cam-btn--sec"
+          data-testid="cam-v4-disconnect-btn"
+          disabled={!live && snap.state !== 'lost'}
+          onClick={props.onDisconnect}
+        >
+          Disconnect
+        </button>
+        <button
+          type="button"
+          className="dlg-btn dlg-btn--ok"
+          data-testid="cam-v4-connect-btn"
+          disabled={snap.state === 'connecting' || snap.state === 'connected'}
+          onClick={props.onConnect}
+        >
+          {retry ? 'Reconnect' : 'Connect'}
+        </button>
+      </div>
+      <ConnectOptions form={form} locked={live} onForm={props.onForm} />
+    </div>
+  );
+}
+
+function SdPlaceholder(props: {
+  readonly hasNc: boolean;
+  readonly onDownloadNc: () => void;
+}): ReactElement {
+  return (
+    <div className="cam-laser-box">
+      <strong>SD Jobs (/sd/gcodes/): arrives in a later phase</strong>
+      <div className="cam-estop-row">
+        <button
+          type="button"
+          className="dlg-btn cam-btn--sec"
+          disabled
+          data-testid="cam-v4-upload-btn"
+        >
+          Upload
+        </button>
+        <button
+          type="button"
+          className="dlg-btn cam-btn--sec"
+          disabled
+          data-testid="cam-v4-play-btn"
+        >
+          Play SD
+        </button>
+        <button
+          type="button"
+          className="dlg-btn dlg-btn--ok"
+          data-testid="cam-v4-download-nc-btn"
+          disabled={!props.hasNc}
+          onClick={props.onDownloadNc}
+        >
+          Save .nc
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function LiveConnectTab(props: ConnectTabProps): ReactElement {
+  const { snap } = props;
+  const problem = snap.error ?? props.notice;
+  return (
+    <div data-testid="cam-v4-connect-tab">
+      <TransportBox {...props} />
+      {problem ? (
+        <div className="cam-warn-bar" data-testid="cam-v4-link-error">
+          {problem}
+        </div>
+      ) : null}
+      {snap.state === 'connected' ? (
+        <PollingInfo snap={snap} nowMs={props.nowMs} />
+      ) : (
+        <ConnectionSteps snap={snap} />
+      )}
+      <SdPlaceholder hasNc={props.hasNc} onDownloadNc={props.onDownloadNc} />
+    </div>
+  );
+}

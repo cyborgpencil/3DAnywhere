@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactElement } from 'react';
+import { isFeatureEnabled } from '@3da/core';
 import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import {
   CARVERA_DEFAULT_BAUD,
@@ -12,6 +13,7 @@ import {
   type MachineTransportKind,
 } from './carveraTransport';
 import { CarveraJogSpindleTab, CarveraProbeSettingsTab } from './CamCarveraControlTabs';
+import { CamCarveraLivePanel } from './CamCarveraLivePanel';
 import './camMode.css';
 
 export type CarveraControllerTab = 'connect' | 'jog' | 'probe';
@@ -326,8 +328,7 @@ function computeMotionGates(
   return { motionOk, playOk };
 }
 
-/** CAM v4 Carvera Air machine connection & clean-room controller panel (`camV4Connect`). */
-export function CamCarveraControllerPanel(props: {
+function CamCarveraSimulatedPanel(props: {
   readonly hasNc: boolean;
   readonly onDownloadNc: () => void;
   readonly onClose: () => void;
@@ -399,5 +400,18 @@ export function CamCarveraControllerPanel(props: {
       />
       <ControllerFooter directAllowed={directAllowed} feedback={feedback} onClose={props.onClose} />
     </div>
+  );
+}
+
+/** CAM v4 Carvera Air controller: live link behind `carveraLink`, simulated panel otherwise. */
+export function CamCarveraControllerPanel(props: {
+  readonly hasNc: boolean;
+  readonly onDownloadNc: () => void;
+  readonly onClose: () => void;
+}): ReactElement {
+  return isFeatureEnabled('carveraLink') ? (
+    <CamCarveraLivePanel {...props} />
+  ) : (
+    <CamCarveraSimulatedPanel {...props} />
   );
 }

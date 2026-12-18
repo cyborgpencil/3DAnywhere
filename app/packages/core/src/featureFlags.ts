@@ -18,7 +18,8 @@ export type FeatureFlagKey =
   | 'paramTTrack'
   | 'paramBearingsGears'
   | 'measureMode'
-  | 'photoTrace';
+  | 'photoTrace'
+  | 'carveraLink';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -122,6 +123,12 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     expiresOn: '2027-03-31',
     reason: 'Measure Mode Phase 1 & 2 enabled by default (?flag-measureMode=0 opt-out).',
   },
+  carveraLink: {
+    defaultEnabled: false,
+    expiresOn: '2027-03-31',
+    reason:
+      'Carvera Air Controller live link (real Web Serial or mock transport, status polling DRO, diagnose, M119, Hold/STOP); read-only until camDirectSend is verified on hardware.',
+  },
   photoTrace: {
     defaultEnabled: true,
     expiresOn: '2027-03-31',
@@ -150,6 +157,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   paramBearingsGears: FEATURE_FLAG_METADATA.paramBearingsGears.defaultEnabled,
   measureMode: FEATURE_FLAG_METADATA.measureMode.defaultEnabled,
   photoTrace: FEATURE_FLAG_METADATA.photoTrace.defaultEnabled,
+  carveraLink: FEATURE_FLAG_METADATA.carveraLink.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

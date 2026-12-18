@@ -347,6 +347,22 @@ export {
   type MachineTransportKind,
 } from './carveraTransport';
 export { CarveraJogSpindleTab, CarveraProbeSettingsTab } from './CamCarveraControlTabs';
+export {
+  CarveraLink,
+  type CarveraLinkSnapshot,
+  type CarveraLinkState,
+  type CarveraLinkTransport,
+} from './carveraLink';
+export {
+  describeCarveraHaltReasons,
+  parseCarveraDiagnose,
+  type CarveraDiagnoseReport,
+} from './carveraDiagnose';
+export { createMockCarvera, type MockCarvera } from './carveraMockTransport';
+export {
+  createWebSerialCarveraTransport,
+  type CarveraSerialTransport,
+} from './carveraWebSerialTransport';
 export { CamCarveraControllerPanel, type CarveraControllerTab } from './CamCarveraControllerPanel';
 export {
   ISO_THREAD_DEPTH_FACTOR,

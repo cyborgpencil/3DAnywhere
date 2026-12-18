@@ -20,6 +20,132 @@
   top: 52px;
   width: 306px;
 }
+.cam-card--link {
+  width: 340px;
+}
+.cam-link-pill {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line, #30363d);
+  background: var(--bg-1, #15181b);
+  color: var(--text-1, #eef2f6);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+}
+.cam-link-pill--alarm {
+  border: 2px solid #ff8a3d;
+  color: #ffb47d;
+}
+.cam-dro__state {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-2, #9ca6b0);
+}
+.cam-dro {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 4px;
+}
+.cam-dro__cell {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 2px solid var(--line, #30363d);
+  background: var(--bg-1, #15181b);
+  min-width: 0;
+}
+.cam-dro__cell--off {
+  border-style: dashed;
+  border-width: 1px;
+  opacity: 0.7;
+}
+.cam-dro__axis {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2, #9ca6b0);
+}
+.cam-dro__w {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-1, #eef2f6);
+  font-variant-numeric: tabular-nums;
+}
+.cam-dro__m {
+  font-size: 10.5px;
+  color: var(--text-2, #9ca6b0);
+  font-variant-numeric: tabular-nums;
+}
+.cam-dro__info {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-2, #9ca6b0);
+}
+.cam-dro--stale {
+  opacity: 0.5;
+}
+.cam-estop-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cam-btn--attn {
+  border: 2px solid var(--accent, #2ec4c6);
+  font-weight: 700;
+}
+.cam-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 4px 0 6px;
+}
+.cam-chip {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line, #30363d);
+  background: var(--bg-1, #15181b);
+  font-size: 11px;
+  min-width: 0;
+}
+.cam-chip--hit {
+  border: 2px solid #ff8a3d;
+}
+.cam-chip--hit .cam-chip__value {
+  font-weight: 700;
+  color: #ffb47d;
+}
+.cam-chip__label {
+  font-weight: 700;
+  color: var(--text-2, #9ca6b0);
+}
+.cam-console {
+  margin-top: 6px;
+  min-height: 44px;
+  max-height: 96px;
+  overflow: auto;
+  padding: 6px;
+  border-radius: 6px;
+  background: #0f1215;
+  border: 1px solid var(--line, #30363d);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #b7c4d0;
+  white-space: pre-wrap;
+}
+.cam-step {
+  margin-top: 3px;
+  font-size: 11px;
+}
+.cam-step[data-step-state='active'] {
+  font-weight: 700;
+}
 .cam-btn--sec {
   background: var(--color-panel-2, #2f3439);
   color: var(--color-text, #d9dde1);
