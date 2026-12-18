@@ -28,6 +28,7 @@ import {
 import { useCamV3Handlers } from './camV3Runners';
 import { useCamLaserHandlers } from './camLaserRunners';
 import { useCamFlowlineState } from './useCamFlowlineState';
+import { useCamSavedSetupsHandlers } from './useCamSavedSetupsHandlers';
 
 export type CamSessionDeps = {
   readonly runtime: AppRuntime;
@@ -36,6 +37,28 @@ export type CamSessionDeps = {
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
+
+function pickSavedSetupProps(saved: ReturnType<typeof useCamSavedSetupsHandlers>) {
+  return {
+    savedSetups: saved.savedSetups,
+    activeSetupId: saved.activeSetupId,
+    setupMeta: saved.setupMeta,
+    onChangeSetupMeta: saved.onChangeSetupMeta,
+    onSelectSavedSetup: saved.onSelectSavedSetup,
+    onSaveSetup: saved.onSaveSetup,
+    onSaveSetupAs: saved.onSaveSetupAs,
+    onDuplicateSetup: saved.onDuplicateSetup,
+    onRenameSetup: saved.onRenameSetup,
+    onDeleteSetup: saved.onDeleteSetup,
+    hydrateSavedSetups: (
+      curDoc: ProjectDocument,
+      camData: Parameters<typeof saved.hydrateSavedSetups>[1],
+    ) => {
+      const mod = getLoadedCamFeature();
+      return mod ? saved.hydrateSavedSetups(curDoc, camData, mod) : camData.setup;
+    },
+  };
+}
 
 function useCamRunnerState(deps: CamSessionDeps): {
   readonly state: CamRunnerStateSlice;
@@ -67,17 +90,41 @@ function useCamRunnerState(deps: CamSessionDeps): {
     setFinishingDraft: d.setFinishingDraft,
     hasResultSegments: (d.result?.segments.length ?? 0) > 0,
   });
+  const clearPreviews = useCallback(() => {
+    d.setResult(null);
+    d.setSimResult(null);
+    d.setNcText(null);
+  }, [d]);
+  const saved = useCamSavedSetupsHandlers({
+    runtime: deps.runtime,
+    doc: deps.doc,
+    setupDraft: d.setupDraft,
+    setSetupDraft: d.setSetupDraft,
+    ensureLoaded: saves.ensureLoaded,
+    clearPreviews,
+    showToast: deps.showToast,
+  });
+  const onApplySetup = useCallback(() => {
+    if (!d.setupDraft) return;
+    const draft = d.setupDraft;
+    saves.onApplySetup();
+    void saves.ensureLoaded().then((mod) => {
+      saved.syncActiveOnApply(mod, draft);
+    });
+  }, [d.setupDraft, saved, saves]);
 
   return {
     setFeature: d.setFeature,
     state: {
       ...d,
       ...saves,
+      onApplySetup,
       ...opMgmt,
       ...runs,
       ...v3,
       ...laser,
       ...flow,
+      ...pickSavedSetupProps(saved),
       featureLoaded: d.feature !== null,
       ensureLoaded: async () => {
         await saves.ensureLoaded();
@@ -116,13 +163,16 @@ function useCamSessionBridge(
         const mod = await loadCamFeature();
         setFeature(mod);
         const camData = mod.resolveCamProject(curDoc);
-        curState.setSetupDraft(camData.setup);
+        const activeSetup = curState.hydrateSavedSetups
+          ? curState.hydrateSavedSetups(curDoc, camData)
+          : camData.setup;
+        curState.setSetupDraft(activeSetup);
         curState.setFinishingDraft((cur) => mod.resolveFinishingDraft(mod, camData, cur));
         curState.setRoughingDraft((cur) => cur ?? mod.defaultRoughingDraft(mod));
         curState.setDrillingDraft((cur) => cur ?? mod.defaultDrillingDraft(mod));
         curState.setDraft25d((cur) => cur ?? mod.default25dDraft(mod));
-        curState.setDraft4Axis((cur) => cur ?? mod.default4AxisDraft(mod, camData.setup));
-        curState.setLaserDraft((cur) => cur ?? mod.defaultLaserDraft(camData.setup));
+        curState.setDraft4Axis((cur) => cur ?? mod.default4AxisDraft(mod, activeSetup));
+        curState.setLaserDraft((cur) => cur ?? mod.defaultLaserDraft(activeSetup));
       },
       runStockSimAt: async (args) => {
         const mod = await loadCamFeature();

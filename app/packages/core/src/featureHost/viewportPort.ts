@@ -1,4 +1,8 @@
-import type { CamToolpathSegment } from '../document/camTypes';
+import type {
+  CamFixturePresetId,
+  CamPlateGridKind,
+  CamToolpathSegment,
+} from '../document/camTypes';
 import type { BasePlaneName, CameraState, Vec3, Vec3Mm } from '../document/types';
 import type { BodyStyle } from '../document/materialTypes';
 import type { ScanBoundsMm, ScanCropBoxMm } from '../document/scanTypes';
@@ -202,6 +206,9 @@ export type CamMachineVisual = {
   readonly toolTipMm: Vec3Mm;
   readonly showStockBlock?: boolean | undefined;
   readonly rotaryFixture?: boolean | undefined;
+  readonly fixturePreset?: CamFixturePresetId | undefined;
+  readonly showPlateGrid?: boolean | undefined;
+  readonly plateGridKind?: CamPlateGridKind | undefined;
 };
 
 export type CamGuideCurveVisual = {

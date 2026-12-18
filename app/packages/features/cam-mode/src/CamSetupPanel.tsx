@@ -2,7 +2,9 @@ import { useRef, useState, type ReactElement } from 'react';
 import {
   type CamFixturePresetId,
   type CamOperation,
+  type CamPlateGridKind,
   type CamPostFlavor,
+  type CamSetupRecord,
   type CamStockBox,
   type CamStockSetup,
   type CamTool,
@@ -16,6 +18,13 @@ import {
 } from '@3da/ui';
 import { CAM_MACHINE_PROFILE_LIST } from './machineProfiles';
 import { CAM_10_POINT_ORIGINS, CAM_WCS_CODES, createFlipSetupRecord } from './wcsOrigins';
+import { CamSavedSetupsBar } from './CamSavedSetupsBar';
+import {
+  CamSetupMetaFields,
+  CamSetupSmwPlateFields,
+  CamSetupTravelInfoBanner,
+  DraftNumberInput,
+} from './CamSetupExtraFields';
 import { CamSetupSheetModal } from './CamSetupSheetModal';
 import './camMode.css';
 
@@ -51,17 +60,13 @@ function SetupNumInput(props: {
   return (
     <div className="dlg-row">
       <span className="dlg-row__label">{props.label}</span>
-      <input
-        type="number"
+      <DraftNumberInput
+        className="cam-inp"
+        testId={props.testId}
+        value={props.value}
         min={props.min}
         step={props.step}
-        className="cam-inp"
-        data-testid={props.testId}
-        value={props.value}
-        onChange={(e) => {
-          const v = Number(e.target.value);
-          if (Number.isFinite(v) && v >= props.min) props.onChange(v);
-        }}
+        onChange={props.onChange}
       />
     </div>
   );
@@ -190,18 +195,15 @@ function SetupV1ExtraControls(props: {
           {(['x', 'y', 'z'] as const).map((axis) => (
             <label key={axis} className="cam-fixed-cell">
               <span>{axis.toUpperCase()} mm</span>
-              <input
-                type="number"
+              <DraftNumberInput
+                className="cam-inp cam-inp--sm"
+                testId={`cam-setup-fixed-${axis}`}
+                ariaLabel={`Stock ${axis.toUpperCase()} mm`}
+                value={fixed[axis]}
                 min={1}
                 step={1}
-                className="cam-inp cam-inp--sm"
-                data-testid={`cam-setup-fixed-${axis}`}
-                value={fixed[axis]}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v) && v >= 1) {
-                    props.onChange({ fixedSizeMm: { ...fixed, [axis]: v } });
-                  }
+                onChange={(v) => {
+                  props.onChange({ fixedSizeMm: { ...fixed, [axis]: v } });
                 }}
               />
             </label>
@@ -294,25 +296,172 @@ function SetupPanelFooter(props: {
   );
 }
 
-/** Stock, Machine, Fixtures, and WCS Setup dialog (`C18`, `cam-mode-01` / `cam-mode-06` / `cam-mode-07`). */
-export function CamSetupPanel(props: {
+export type CamSetupMetaPatch = {
+  readonly materialId?: string | undefined;
+  readonly fixturePreset?: CamFixturePresetId | undefined;
+  readonly flipAxis?: 'off' | 'x' | 'y' | undefined;
+  readonly showPlateGrid?: boolean | undefined;
+  readonly plateGridKind?: CamPlateGridKind | undefined;
+  readonly clamps?: string | undefined;
+  readonly notes?: string | undefined;
+};
+
+export type CamSetupPanelProps = {
   readonly setup: CamStockSetup;
   readonly stockPreview: CamStockBox;
   readonly projectName?: string | undefined;
   readonly tools?: readonly CamTool[] | undefined;
   readonly operations?: readonly CamOperation[] | undefined;
+  readonly savedSetups?: readonly CamSetupRecord[] | undefined;
+  readonly activeSetupId?: string | undefined;
+  readonly materialId?: string | undefined;
+  readonly fixturePreset?: CamFixturePresetId | undefined;
+  readonly flipAxis?: 'off' | 'x' | 'y' | undefined;
+  readonly showPlateGrid?: boolean | undefined;
+  readonly plateGridKind?: CamPlateGridKind | undefined;
+  readonly clamps?: string | undefined;
+  readonly notes?: string | undefined;
+  readonly onSelectSavedSetup?: ((id: string) => void) | undefined;
+  readonly onSaveSetup?: (() => void) | undefined;
+  readonly onSaveSetupAs?: ((name: string) => void) | undefined;
+  readonly onDuplicateSetup?: ((id: string) => void) | undefined;
+  readonly onRenameSetup?: ((id: string, name: string) => void) | undefined;
+  readonly onDeleteSetup?: ((id: string) => void) | undefined;
+  readonly onChangeMeta?: ((patch: CamSetupMetaPatch) => void) | undefined;
   readonly onChange: (patch: Partial<CamStockSetup>) => void;
   readonly onApply: () => void;
   readonly onCancel: () => void;
+};
+
+function useCamSetupPanelMeta(props: CamSetupPanelProps) {
+  const [local, setLocal] = useState({
+    fixturePreset: 'smw-and-vise' as CamFixturePresetId,
+    flipAxis: 'off' as 'off' | 'x' | 'y',
+    materialId: 'plywood',
+    showPlateGrid: false,
+    plateGridKind: 'inch-quarter-20' as CamPlateGridKind,
+    clamps: '',
+    notes: '',
+  });
+  const merged = {
+    fixturePreset: props.fixturePreset ?? local.fixturePreset,
+    flipAxis: props.flipAxis ?? local.flipAxis,
+    materialId: props.materialId ?? local.materialId,
+    showPlateGrid: props.showPlateGrid ?? local.showPlateGrid,
+    plateGridKind: props.plateGridKind ?? local.plateGridKind,
+    clamps: props.clamps ?? local.clamps,
+    notes: props.notes ?? local.notes,
+  };
+  const updateMeta = (patch: CamSetupMetaPatch) => {
+    setLocal((cur) => ({
+      fixturePreset: patch.fixturePreset ?? cur.fixturePreset,
+      flipAxis: patch.flipAxis ?? cur.flipAxis,
+      materialId: patch.materialId ?? cur.materialId,
+      showPlateGrid: patch.showPlateGrid ?? cur.showPlateGrid,
+      plateGridKind: patch.plateGridKind ?? cur.plateGridKind,
+      clamps: patch.clamps ?? cur.clamps,
+      notes: patch.notes ?? cur.notes,
+    }));
+    props.onChangeMeta?.(patch);
+  };
+  return { ...merged, updateMeta };
+}
+
+function renderSavedSetupsSection(props: CamSetupPanelProps): ReactElement | null {
+  if (!props.savedSetups || props.savedSetups.length === 0 || !props.activeSetupId) return null;
+  return (
+    <CamSavedSetupsBar
+      setups={props.savedSetups}
+      activeSetupId={props.activeSetupId}
+      onSelect={(id) => {
+        props.onSelectSavedSetup?.(id);
+      }}
+      onSave={() => {
+        props.onSaveSetup?.();
+      }}
+      onSaveAs={(name) => {
+        props.onSaveSetupAs?.(name);
+      }}
+      onDuplicate={(id) => {
+        props.onDuplicateSetup?.(id);
+      }}
+      onRename={(id, name) => {
+        props.onRenameSetup?.(id, name);
+      }}
+      onDelete={(id) => {
+        props.onDeleteSetup?.(id);
+      }}
+    />
+  );
+}
+
+function CamSetupDialogSections(props: {
+  readonly panelProps: CamSetupPanelProps;
+  readonly meta: ReturnType<typeof useCamSetupPanelMeta>;
+  readonly onFlip: (axis: 'off' | 'x' | 'y') => void;
+  readonly onOpenSheet: () => void;
 }): ReactElement {
+  const { panelProps: p, meta } = props;
+  return (
+    <>
+      {renderSavedSetupsSection(p)}
+      <SetupV1ExtraControls
+        setup={p.setup}
+        fixturePreset={meta.fixturePreset}
+        flipAxis={meta.flipAxis}
+        onChange={p.onChange}
+        onChangeFixture={(preset) => {
+          meta.updateMeta({ fixturePreset: preset });
+        }}
+        onChangeFlip={props.onFlip}
+      />
+      <CamSetupTravelInfoBanner stockPreview={p.stockPreview} machine={p.setup.machine} />
+      <CamSetupSmwPlateFields
+        fixturePreset={meta.fixturePreset}
+        showPlateGrid={meta.showPlateGrid}
+        plateGridKind={meta.plateGridKind}
+        onChangeShowPlateGrid={(show) => {
+          meta.updateMeta({ showPlateGrid: show });
+        }}
+        onChangePlateGridKind={(kind) => {
+          meta.updateMeta({ plateGridKind: kind });
+        }}
+      />
+      <SetupMarginInputs setup={p.setup} onChange={p.onChange} />
+      <CamSetupMetaFields
+        materialId={meta.materialId}
+        clamps={meta.clamps}
+        notes={meta.notes}
+        onChangeMaterial={(id) => {
+          meta.updateMeta({ materialId: id });
+        }}
+        onChangeClamps={(text) => {
+          meta.updateMeta({ clamps: text });
+        }}
+        onChangeNotes={(text) => {
+          meta.updateMeta({ notes: text });
+        }}
+      />
+      <SetupPanelFooter
+        stockPreview={p.stockPreview}
+        wcsCode={p.setup.wcsCode}
+        onOpenSheet={props.onOpenSheet}
+        onCancel={p.onCancel}
+        onApply={p.onApply}
+      />
+    </>
+  );
+}
+
+/** Stock, Machine, Fixtures, Saved Setups, and WCS Setup dialog (`C18`, `cam-mode-01` / `cam-mode-06` / `cam-mode-07` / `cam-saved-setups-01..06`). */
+export function CamSetupPanel(props: CamSetupPanelProps): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(ref, { onEscape: props.onCancel });
-  const [fixturePreset, setFixturePreset] = useState<CamFixturePresetId>('smw-and-vise');
-  const [flipAxis, setFlipAxis] = useState<'off' | 'x' | 'y'>('off');
+  const meta = useCamSetupPanelMeta(props);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const handleFlip = (axis: 'off' | 'x' | 'y') => {
-    setFlipAxis(axis);
+    meta.updateMeta({ flipAxis: axis });
     if (axis !== 'off') {
       const flipped = createFlipSetupRecord(props.setup, axis);
       props.onChange({ wcsCode: flipped.setup.wcsCode, wcsOrigin: flipped.setup.wcsOrigin });
@@ -332,23 +481,13 @@ export function CamSetupPanel(props: {
           handleDialogContainerKeyDown(e, false, props.onApply);
         }}
       >
-        <SetupV1ExtraControls
-          setup={props.setup}
-          fixturePreset={fixturePreset}
-          flipAxis={flipAxis}
-          onChange={props.onChange}
-          onChangeFixture={setFixturePreset}
-          onChangeFlip={handleFlip}
-        />
-        <SetupMarginInputs setup={props.setup} onChange={props.onChange} />
-        <SetupPanelFooter
-          stockPreview={props.stockPreview}
-          wcsCode={props.setup.wcsCode}
+        <CamSetupDialogSections
+          panelProps={props}
+          meta={meta}
+          onFlip={handleFlip}
           onOpenSheet={() => {
             setSheetOpen(true);
           }}
-          onCancel={props.onCancel}
-          onApply={props.onApply}
         />
       </div>
       {sheetOpen ? (
@@ -356,8 +495,8 @@ export function CamSetupPanel(props: {
           projectName={props.projectName ?? 'Project CAM'}
           setup={props.setup}
           stock={props.stockPreview}
-          fixturePreset={fixturePreset}
-          flipAxis={flipAxis}
+          fixturePreset={meta.fixturePreset}
+          flipAxis={meta.flipAxis}
           tools={props.tools ?? []}
           operations={props.operations ?? []}
           onClose={() => {

@@ -174,6 +174,28 @@ export {
   type SetupSheetInput,
 } from '../../../features/cam-mode/src/setupSheet';
 export { CamSetupSheetModal } from '../../../features/cam-mode/src/CamSetupSheetModal';
+export {
+  CAM_SAVED_SETUPS_STORAGE_PREFIX,
+  CURRENT_PRESERVED_SETUP_ID,
+  SMW_FIXTURE_PLATE_DEFAULT_STOCK_Z_MM,
+  SMW_FIXTURE_PLATE_PRESET,
+  SMW_FIXTURE_PLATE_REF_TEXT,
+  SMW_FIXTURE_PLATE_SETUP_ID,
+  buildAutoPreservedCurrentSetup,
+  deleteSetup,
+  duplicateSetup,
+  ensureSavedSetupsInitialized,
+  getStockTravelInfo,
+  persistSavedSetups,
+  renameSetup,
+  saveActiveSetup,
+  saveSetupAs,
+  switchActiveSetup,
+  type CamSavedSetupMutationResult,
+  type CamSavedSetupsState,
+  type CamSetupSnapshot,
+  type CamStockTravelInfo,
+} from '../../../features/cam-mode/src/camSavedSetups';
 export { CamCarveraControllerPanel } from '../../../features/cam-mode/src/CamCarveraControllerPanel';
 export {
   extractFlowlineOptions,

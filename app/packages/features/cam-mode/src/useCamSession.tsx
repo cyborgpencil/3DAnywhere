@@ -126,6 +126,13 @@ function buildCamPrimaryChromeHandlers(
       s.setSetupDraft((c) => (c ? { ...c, ...p } : c));
     },
     onApplySetup: s.onApplySetup,
+    onSelectSavedSetup: s.onSelectSavedSetup,
+    onSaveSetup: s.onSaveSetup,
+    onSaveSetupAs: s.onSaveSetupAs,
+    onDuplicateSetup: s.onDuplicateSetup,
+    onRenameSetup: s.onRenameSetup,
+    onDeleteSetup: s.onDeleteSetup,
+    onChangeSetupMeta: s.onChangeSetupMeta,
     onSelectTool: (id: string) => {
       s.setFinishingDraft((c) => (c ? { ...c, toolId: id } : c));
     },
@@ -232,6 +239,15 @@ function buildCamChromeProps(
       s.featureLoaded && s.panel === 'roughing' ? bridge.analyzeCamMeshIntake(meshes) : null,
     projectName: doc.name,
     setupDraft: s.setupDraft,
+    savedSetups: s.savedSetups,
+    activeSetupId: s.activeSetupId,
+    materialId: s.setupMeta?.materialId,
+    fixturePreset: s.setupMeta?.fixturePreset,
+    flipAxis: s.setupMeta?.flipAxis,
+    showPlateGrid: s.setupMeta?.showPlateGrid,
+    plateGridKind: s.setupMeta?.plateGridKind,
+    clamps: s.setupMeta?.clamps,
+    notes: s.setupMeta?.notes,
     stockPreview,
     tools,
     sketches,
@@ -318,6 +334,13 @@ function sampleRotaryAngleAt(
   return prevA + (endA - prevA) * frac;
 }
 
+function resolveOverlayToolId(s: CamRunnerStateSlice, panel: CamPanelKind): string {
+  if (panel === 'roughing') return s.roughingDraft?.toolId ?? s.activeToolId;
+  if (panel === 'drilling') return s.drillingDraft?.toolId ?? s.activeToolId;
+  if (panel === 'rotary') return s.draft4Axis?.toolId ?? s.activeToolId;
+  return s.finishingDraft?.toolId ?? s.activeToolId;
+}
+
 function useCamOverlayAndRail(
   deps: CamFeatureSessionDeps,
   simProgress01: number,
@@ -330,14 +353,7 @@ function useCamOverlayAndRail(
   const { active, featureLoaded, panel } = s;
   const overlay = useMemo<CamOverlaySpec | null>(() => {
     if (!active || !featureLoaded || !stockPreview) return null;
-    const toolId =
-      panel === 'roughing'
-        ? (s.roughingDraft?.toolId ?? s.activeToolId)
-        : panel === 'drilling'
-          ? (s.drillingDraft?.toolId ?? s.activeToolId)
-          : panel === 'rotary'
-            ? (s.draft4Axis?.toolId ?? s.activeToolId)
-            : (s.finishingDraft?.toolId ?? s.activeToolId);
+    const toolId = resolveOverlayToolId(s, panel);
     const segments = s.result?.segments ?? [];
     const hasRotary = segments.some((seg) => seg.aDeg !== undefined);
     const stockMesh =
@@ -375,6 +391,9 @@ function useCamOverlayAndRail(
         simProgress01: activeProgress,
         hasSimMesh: Boolean(stockMesh),
         tools,
+        fixturePreset: s.setupMeta?.fixturePreset,
+        showPlateGrid: s.setupMeta?.showPlateGrid,
+        plateGridKind: s.setupMeta?.plateGridKind,
       }),
     };
   }, [active, bridge, cylProgress01, featureLoaded, panel, s, simProgress01, stockPreview, tools]);

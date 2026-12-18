@@ -1,5 +1,11 @@
 import type { NodeId } from '../document/ids';
-import type { CamOperation, CamProjectData, CamStockSetup, CamTool } from '../document/camTypes';
+import type {
+  CamOperation,
+  CamProjectData,
+  CamSetupRecord,
+  CamStockSetup,
+  CamTool,
+} from '../document/camTypes';
 import { createCommand } from './createCommand';
 import { castDraft, type Draft } from './immer';
 import type { Command } from './types';
@@ -26,6 +32,23 @@ export function setCamSetupCommand(setup: CamStockSetup): Command {
   return createCommand('cam.setSetup', 'Update CAM Setup', (draft) => {
     const cam = ensureCam(draft);
     cam.setup = castDraft(setup);
+  });
+}
+
+export function setCamSavedSetupsCommand(args: {
+  readonly setup: CamStockSetup;
+  readonly setups: readonly CamSetupRecord[];
+  readonly activeSetupId: NodeId;
+  readonly operations?: readonly CamOperation[] | undefined;
+}): Command {
+  return createCommand('cam.setSavedSetups', 'Update CAM Saved Setups', (draft) => {
+    const cam = ensureCam(draft);
+    cam.setup = castDraft(args.setup);
+    cam.setups = castDraft([...args.setups]);
+    cam.activeSetupId = args.activeSetupId;
+    if (args.operations !== undefined) {
+      cam.operations = castDraft([...args.operations]);
+    }
   });
 }
 

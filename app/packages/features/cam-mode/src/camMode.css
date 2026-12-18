@@ -616,7 +616,120 @@
   font-size: 11px;
   opacity: 0.85;
 }
+.cam-saved-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line, #30363d);
+}
+.cam-saved-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cam-saved-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #30363d);
+  background: var(--bg-1, #15181b);
+  color: var(--text-2, #9ca6b0);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.cam-saved-badge--builtin {
+  border-color: var(--accent, #2ec4c6);
+  color: #7ee8e9;
+}
+.cam-saved-badge--preserved {
+  border-color: rgba(255, 193, 7, 0.7);
+  color: #ffe08a;
+}
+.cam-saved-select {
+  width: 100%;
+  min-width: 0;
+}
+.cam-saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cam-saved-inline-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cam-saved-name-inp {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.cam-info-bar {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(46, 196, 198, 0.55);
+  background: rgba(46, 196, 198, 0.12);
+  color: #c8f5f6;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.cam-smw-ref {
+  margin: 4px 0 6px;
+  font-size: 11px;
+  color: var(--text-2, #9ca6b0);
+  line-height: 1.35;
+}
+.cam-delete-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cam-delete-modal {
+  width: min(360px, calc(100vw - 32px));
+  padding: 14px;
+  z-index: 61;
+}
+.cam-delete-modal__title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.cam-delete-modal__body {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-2, #9ca6b0);
+  margin: 0 0 12px;
+}
+.cam-delete-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 @media (max-width: 999px), (pointer: coarse) {
+  .cam-delete-backdrop {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+  .cam-delete-modal {
+    position: fixed;
+    left: 384px;
+    right: 8px;
+    top: 96px;
+    width: auto;
+    max-width: 360px;
+    margin: 0;
+  }
+  .cam-delete-modal button {
+    min-height: 44px;
+    min-width: 44px;
+  }
   .cam-laser-safety-row {
     min-height: 44px;
   }

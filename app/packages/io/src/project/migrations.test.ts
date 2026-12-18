@@ -278,6 +278,70 @@ describe('project file schema versions (golden per version)', () => {
     expect(() =>
       unpackProjectArchive(zipSync({ 'project.json': strToU8(JSON.stringify(manifest)) })),
     ).toThrow(/Invalid CAM material category/);
+
+    // Extended saved setup record fields (clamps, notes, showPlateGrid, plateGridKind, builtIn, autoPreserved, operations).
+    const baseSetup = {
+      mode: 'bbox-margin' as const,
+      marginXyMm: 2,
+      marginZTopMm: 1,
+      marginZBottomMm: 0,
+      wcsOrigin: 'stock-top-center' as const,
+      wcsCode: 'G54' as const,
+      machine: 'carvera-air' as const,
+      safeZMm: 5,
+    };
+    const extDoc = {
+      ...createDocument({ name: 'CAM saved setups' }),
+      cam: {
+        setup: baseSetup,
+        tools: [],
+        operations: [],
+        setups: [
+          {
+            id: 'preset-smw',
+            name: 'SMW Fixture Plate',
+            builtIn: true,
+            autoPreserved: false,
+            showPlateGrid: true,
+            plateGridKind: 'metric-m6' as const,
+            clamps: '4 edge clamps',
+            notes: 'Plate ref 17.8 mm',
+            setup: {
+              ...baseSetup,
+              mode: 'fixed' as const,
+              fixedSizeMm: { x: 306, y: 222, z: 18 },
+            },
+            operationIds: [],
+            operations: [],
+          },
+        ],
+        activeSetupId: 'preset-smw',
+      },
+    };
+    const extPacked = packProjectArchive({ document: extDoc, savedAt: 1 });
+    expect(unpackProjectArchive(extPacked).document.cam?.setups?.[0]?.plateGridKind).toBe(
+      'metric-m6',
+    );
+    const badGridDoc = {
+      ...extDoc,
+      cam: {
+        ...extDoc.cam,
+        setups: [{ ...extDoc.cam.setups[0], plateGridKind: 'bad-grid' }],
+      },
+    };
+    expect(() =>
+      unpackProjectArchive(
+        zipSync({
+          'project.json': strToU8(
+            JSON.stringify({
+              format: '3da',
+              schemaVersion: CURRENT_SCHEMA_VERSION,
+              document: badGridDoc,
+            }),
+          ),
+        }),
+      ),
+    ).toThrow(/Invalid CAM plateGridKind/);
   });
 
   it('refuses a file from a newer schema and an invalid one', () => {

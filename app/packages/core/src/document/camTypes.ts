@@ -216,6 +216,8 @@ export type CamMaterialRecord = {
 
 export type CamFixturePresetId = 'none' | 'smw-plate' | 'hobby-mod-vise' | 'smw-and-vise';
 
+export type CamPlateGridKind = 'inch-quarter-20' | 'metric-m6';
+
 export type CamSetupRecord = {
   readonly id: NodeId;
   readonly name: string;
@@ -225,6 +227,15 @@ export type CamSetupRecord = {
   readonly flipped?: boolean | undefined;
   readonly flipAxis?: 'x' | 'y' | undefined;
   readonly operationIds: readonly NodeId[];
+  readonly operations?: readonly CamOperation[] | undefined;
+  readonly clamps?: string | undefined;
+  readonly notes?: string | undefined;
+  readonly workOffsetMm?: Vec3Mm | undefined;
+  readonly showPlateGrid?: boolean | undefined;
+  readonly plateGridKind?: CamPlateGridKind | undefined;
+  readonly builtIn?: boolean | undefined;
+  readonly autoPreserved?: boolean | undefined;
+  readonly updatedAtIso?: string | undefined;
 };
 
 export type CamStockBox = {

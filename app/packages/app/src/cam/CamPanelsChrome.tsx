@@ -1,12 +1,16 @@
 import type { ReactElement } from 'react';
 import type {
+  CamFixturePresetId,
   CamOperation,
+  CamPlateGridKind,
   CamPostFlavor,
   CamProbeMacroKind,
+  CamSetupRecord,
   CamStockBox,
   CamStockSetup,
   CamTool,
 } from '@3da/core';
+import type { CamSetupMetaPatch } from '../../../features/cam-mode/src/CamSetupPanel';
 import type {
   Cam25dDraft,
   Cam4AxisDraft,
@@ -78,6 +82,22 @@ export type CamPanelsChromeProps = {
   readonly simResult: StockSimulationResult | null;
   readonly onChangeSetup: (patch: Partial<CamStockSetup>) => void;
   readonly onApplySetup: () => void;
+  readonly savedSetups?: readonly CamSetupRecord[] | undefined;
+  readonly activeSetupId?: string | undefined;
+  readonly materialId?: string | undefined;
+  readonly fixturePreset?: CamFixturePresetId | undefined;
+  readonly flipAxis?: 'off' | 'x' | 'y' | undefined;
+  readonly showPlateGrid?: boolean | undefined;
+  readonly plateGridKind?: CamPlateGridKind | undefined;
+  readonly clamps?: string | undefined;
+  readonly notes?: string | undefined;
+  readonly onSelectSavedSetup?: ((id: string) => void) | undefined;
+  readonly onSaveSetup?: (() => void) | undefined;
+  readonly onSaveSetupAs?: ((name: string) => void) | undefined;
+  readonly onDuplicateSetup?: ((id: string) => void) | undefined;
+  readonly onRenameSetup?: ((id: string, name: string) => void) | undefined;
+  readonly onDeleteSetup?: ((id: string) => void) | undefined;
+  readonly onChangeSetupMeta?: ((patch: CamSetupMetaPatch) => void) | undefined;
   readonly onSelectTool: (toolId: string) => void;
   readonly onSaveTool: (tool: CamTool) => void;
   readonly onImportTools: (tools: readonly CamTool[]) => void;
@@ -301,26 +321,44 @@ function renderSimOpsAndPostPanels(
   return renderRotaryAndPostPanels(mod, p);
 }
 
+function renderSetupPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactElement | null {
+  if (!p.setupDraft || !p.stockPreview) return null;
+  const { CamSetupPanel } = mod;
+  return (
+    <CamSetupPanel
+      setup={p.setupDraft}
+      stockPreview={p.stockPreview}
+      projectName={p.projectName}
+      tools={p.tools}
+      operations={p.operations}
+      savedSetups={p.savedSetups}
+      activeSetupId={p.activeSetupId}
+      materialId={p.materialId}
+      fixturePreset={p.fixturePreset}
+      flipAxis={p.flipAxis}
+      showPlateGrid={p.showPlateGrid}
+      plateGridKind={p.plateGridKind}
+      clamps={p.clamps}
+      notes={p.notes}
+      onSelectSavedSetup={p.onSelectSavedSetup}
+      onSaveSetup={p.onSaveSetup}
+      onSaveSetupAs={p.onSaveSetupAs}
+      onDuplicateSetup={p.onDuplicateSetup}
+      onRenameSetup={p.onRenameSetup}
+      onDeleteSetup={p.onDeleteSetup}
+      onChangeMeta={p.onChangeSetupMeta}
+      onChange={p.onChangeSetup}
+      onApply={p.onApplySetup}
+      onCancel={p.onClosePanel}
+    />
+  );
+}
+
 /** Renders whichever CAM Mode dialog is open using the already-loaded lazy chunk. */
 export function CamPanelsChrome(props: CamPanelsChromeProps): ReactElement | null {
   const mod = getLoadedCamFeature();
   if (!props.active || !mod || props.panel === 'none') return null;
-
-  if (props.panel === 'setup' && props.setupDraft && props.stockPreview) {
-    const { CamSetupPanel } = mod;
-    return (
-      <CamSetupPanel
-        setup={props.setupDraft}
-        stockPreview={props.stockPreview}
-        projectName={props.projectName}
-        tools={props.tools}
-        operations={props.operations}
-        onChange={props.onChangeSetup}
-        onApply={props.onApplySetup}
-        onCancel={props.onClosePanel}
-      />
-    );
-  }
+  if (props.panel === 'setup') return renderSetupPanel(mod, props);
   if (props.panel === 'tools') {
     const { CamToolLibraryPanel } = mod;
     return (

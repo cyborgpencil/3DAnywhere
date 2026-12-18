@@ -67,6 +67,7 @@ const OP_KINDS = new Set([
 ]);
 const MATERIAL_CATS = new Set(['wood', 'plastic', 'aluminum', 'steel']);
 const FIXTURE_PRESETS = new Set(['none', 'smw-plate', 'hobby-mod-vise', 'smw-and-vise']);
+const PLATE_GRID_KINDS = new Set(['inch-quarter-20', 'metric-m6']);
 const CONTOUR_SIDES = new Set(['inside', 'outside', 'on']);
 const POCKET_STRATEGIES = new Set(['offset-in', 'offset-out', 'raster']);
 const DRILL_CYCLES = new Set(['G81', 'G82', 'G83', 'G73']);
@@ -208,6 +209,41 @@ function validateOperation(raw: unknown): void {
   }
 }
 
+function validateOptionalVec3(raw: unknown, label: string): void {
+  if (raw === undefined) return;
+  if (!raw || typeof raw !== 'object') fail(`CAM ${label} must be an object.`);
+  const v = raw as Record<string, unknown>;
+  for (const axis of ['x', 'y', 'z'] as const) {
+    if (typeof v[axis] !== 'number' || !Number.isFinite(v[axis])) {
+      fail(`CAM ${label}.${axis} must be a finite number.`);
+    }
+  }
+}
+
+function validateSetupRecordExtras(rec: Record<string, unknown>): void {
+  if (rec.operations !== undefined) {
+    if (!Array.isArray(rec.operations)) fail('CAM setup record operations must be an array.');
+    for (const op of rec.operations) validateOperation(op);
+  }
+  for (const key of ['clamps', 'notes', 'updatedAtIso'] as const) {
+    if (rec[key] !== undefined && typeof rec[key] !== 'string') {
+      fail(`CAM setup record ${key} must be a string.`);
+    }
+  }
+  for (const key of ['showPlateGrid', 'builtIn', 'autoPreserved'] as const) {
+    if (rec[key] !== undefined && typeof rec[key] !== 'boolean') {
+      fail(`CAM setup record ${key} must be a boolean.`);
+    }
+  }
+  if (
+    rec.plateGridKind !== undefined &&
+    (typeof rec.plateGridKind !== 'string' || !PLATE_GRID_KINDS.has(rec.plateGridKind))
+  ) {
+    fail('Invalid CAM plateGridKind.');
+  }
+  validateOptionalVec3(rec.workOffsetMm, 'workOffsetMm');
+}
+
 function validateSetupRecord(raw: unknown): void {
   if (!raw || typeof raw !== 'object') fail('CAM setup record must be an object.');
   const rec = raw as Record<string, unknown>;
@@ -224,6 +260,7 @@ function validateSetupRecord(raw: unknown): void {
   if (rec.flipAxis !== undefined && rec.flipAxis !== 'x' && rec.flipAxis !== 'y') {
     fail('Invalid CAM flip axis.');
   }
+  validateSetupRecordExtras(rec);
 }
 
 function validateMaterialRecord(raw: unknown): void {

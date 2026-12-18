@@ -1,4 +1,9 @@
-import { type CamStockBox, type Vec3Mm } from '@3da/core';
+import {
+  type CamFixturePresetId,
+  type CamPlateGridKind,
+  type CamStockBox,
+  type Vec3Mm,
+} from '@3da/core';
 import type { CamOverlaySpec, CamToolpathSegment } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
 import type { CamPanelKind } from './CamPanelsChrome';
@@ -168,6 +173,9 @@ export function buildCamMachineVisual(args: {
   readonly simProgress01: number;
   readonly hasSimMesh: boolean;
   readonly tools: ReturnType<CamFeatureModule['resolveCamProject']>['tools'];
+  readonly fixturePreset?: CamFixturePresetId | undefined;
+  readonly showPlateGrid?: boolean | undefined;
+  readonly plateGridKind?: CamPlateGridKind | undefined;
 }): CamOverlaySpec['machine'] {
   const activeTool = args.tools.find((t) => t.id === args.toolId) ?? args.tools[0];
   const toolDiameterMm = activeTool?.diameterMm ?? 3.175;
@@ -192,5 +200,8 @@ export function buildCamMachineVisual(args: {
     toolTipMm,
     rotaryFixture: hasRotary,
     showStockBlock: !(args.hasSimMesh && (args.panel === 'simulate' || hasRotary)),
+    fixturePreset: args.fixturePreset,
+    showPlateGrid: args.showPlateGrid,
+    plateGridKind: args.plateGridKind,
   };
 }

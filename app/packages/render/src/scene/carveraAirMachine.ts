@@ -1,4 +1,14 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import {
+  BoxGeometry,
+  BufferGeometry,
+  CylinderGeometry,
+  Float32BufferAttribute,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshStandardMaterial,
+} from 'three';
 import type { CamMachineVisual, CamStockBoxVisual } from './camToolpathLayer';
 
 /** Makera Carvera Air + SMW fixture setup dimensions in millimetres (X left-right, Y front-back, Z up). */
@@ -236,6 +246,65 @@ function addRotaryChuckAndTailstock(group: Group, stock: CamStockBoxVisual): voi
   group.add(rotary);
 }
 
+function addSmwPlateGridOverlay(
+  group: Group,
+  cx: number,
+  cy: number,
+  plateTopZ: number,
+  plateGridKind: 'inch-quarter-20' | 'metric-m6',
+): void {
+  const { width, depth } = CARVERA_AIR_DIMENSIONS_MM.plateMm;
+  const hw = width * 0.5;
+  const hd = depth * 0.5;
+  const z = plateTopZ + 0.08;
+  const pitch = plateGridKind === 'metric-m6' ? 20 : 19.05;
+  const pts: number[] = [
+    // Plate perimeter outline
+    cx - hw,
+    cy - hd,
+    z,
+    cx + hw,
+    cy - hd,
+    z,
+    cx + hw,
+    cy - hd,
+    z,
+    cx + hw,
+    cy + hd,
+    z,
+    cx + hw,
+    cy + hd,
+    z,
+    cx - hw,
+    cy + hd,
+    z,
+    cx - hw,
+    cy + hd,
+    z,
+    cx - hw,
+    cy - hd,
+    z,
+  ];
+  const r = 1.6;
+  const cols = Math.floor((width - 20) / pitch);
+  const rows = Math.floor((depth - 20) / pitch);
+  const startX = cx - cols * pitch * 0.5;
+  const startY = cy - rows * pitch * 0.5;
+  for (let ix = 0; ix <= cols; ix += 1) {
+    const x = startX + ix * pitch;
+    for (let iy = 0; iy <= rows; iy += 1) {
+      const y = startY + iy * pitch;
+      pts.push(x - r, y, z, x + r, y, z, x, y - r, z, x, y + r, z);
+    }
+  }
+  const geom = new BufferGeometry();
+  geom.setAttribute('position', new Float32BufferAttribute(pts, 3));
+  const mat = new LineBasicMaterial({ color: 0x2ec4c6, transparent: true, opacity: 0.65 });
+  const lines = new LineSegments(geom, mat);
+  lines.name = 'cam-machine-plate-grid';
+  group.add(lines);
+}
+
 /** Builds simple Carvera Air + SMW plate/vise/stock/spindle primitives. */
 export function addCarveraAirMachineShapes(
   group: Group,
@@ -247,13 +316,24 @@ export function addCarveraAirMachineShapes(
   const dz = Math.max(2, stock.max.z - stock.min.z);
   const cx = (stock.min.x + stock.max.x) * 0.5;
   const cy = (stock.min.y + stock.max.y) * 0.5;
-  const plateTopZ = stock.min.z - CARVERA_AIR_DIMENSIONS_MM.viseMm.parallelHeightAbovePlate;
+  const preset = machine.fixturePreset;
+  const plateOnly = preset === 'smw-plate';
+  const showFixtures = preset !== 'none';
+  const plateTopZ =
+    plateOnly || !showFixtures
+      ? stock.min.z
+      : stock.min.z - CARVERA_AIR_DIMENSIONS_MM.viseMm.parallelHeightAbovePlate;
 
-  addBedPlateAndSetter(group, cx, cy, plateTopZ);
-  if (machine.rotaryFixture) {
-    addRotaryChuckAndTailstock(group, stock);
-  } else {
-    addSmwHobbyVise(group, cx, stock, plateTopZ);
+  if (showFixtures) {
+    addBedPlateAndSetter(group, cx, cy, plateTopZ);
+    if (machine.rotaryFixture) {
+      addRotaryChuckAndTailstock(group, stock);
+    } else if (!plateOnly) {
+      addSmwHobbyVise(group, cx, stock, plateTopZ);
+    }
+    if (machine.showPlateGrid) {
+      addSmwPlateGridOverlay(group, cx, cy, plateTopZ, machine.plateGridKind ?? 'inch-quarter-20');
+    }
   }
 
   if (machine.showStockBlock !== false) {

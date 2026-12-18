@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react';
 import type {
+  CamFixturePresetId,
   CamGuideCurveVisual,
   CamOperation,
   CamOverlaySpec,
+  CamPlateGridKind,
   CamPostFlavor,
   CamProbeMacroKind,
+  CamProjectData,
+  CamSetupRecord,
   CamStockBox,
   CamStockSetup,
   CamTool,
@@ -13,6 +17,7 @@ import type {
   HostBodyMeshView,
   ProjectDocument,
 } from '@3da/core';
+import type { CamSetupMetaPatch } from './CamSetupPanel';
 import type { LeftRailPartAction } from '@3da/ui';
 import type { Cam25dDraft } from './Cam25dPanel';
 import type { Cam4AxisDraft } from './Cam4AxisPanel';
@@ -104,6 +109,28 @@ export type CamRunnerStateSlice = {
   readonly ensureLoaded: () => Promise<void>;
   readonly openPanel: (panel: Exclude<CamPanelKind, 'none'>) => Promise<void>;
   readonly onApplySetup: () => void;
+  readonly savedSetups?: readonly CamSetupRecord[] | undefined;
+  readonly activeSetupId?: string | undefined;
+  readonly setupMeta?:
+    | {
+        readonly materialId: string;
+        readonly fixturePreset: CamFixturePresetId;
+        readonly flipAxis: 'off' | 'x' | 'y';
+        readonly showPlateGrid: boolean;
+        readonly plateGridKind: CamPlateGridKind;
+        readonly clamps: string;
+        readonly notes: string;
+      }
+    | undefined;
+  readonly onChangeSetupMeta?: ((patch: CamSetupMetaPatch) => void) | undefined;
+  readonly onSelectSavedSetup?: ((id: string) => void) | undefined;
+  readonly onSaveSetup?: (() => void) | undefined;
+  readonly onSaveSetupAs?: ((name: string) => void) | undefined;
+  readonly onDuplicateSetup?: ((id: string) => void) | undefined;
+  readonly onRenameSetup?: ((id: string, name: string) => void) | undefined;
+  readonly onDeleteSetup?: ((id: string) => void) | undefined;
+  readonly hydrateSavedSetups?:
+    ((doc: ProjectDocument, camData: CamProjectData) => CamStockSetup) | undefined;
   readonly onSaveTool: (tool: CamTool) => void;
   readonly onImportTools: (tools: readonly CamTool[]) => void;
   readonly onGenerate25d: () => Promise<void>;
@@ -170,6 +197,22 @@ export type CamChromeRenderProps = {
   readonly simResult: StockSimulationResult | null;
   readonly onChangeSetup: (patch: Partial<CamStockSetup>) => void;
   readonly onApplySetup: () => void;
+  readonly savedSetups?: readonly CamSetupRecord[] | undefined;
+  readonly activeSetupId?: string | undefined;
+  readonly materialId?: string | undefined;
+  readonly fixturePreset?: CamFixturePresetId | undefined;
+  readonly flipAxis?: 'off' | 'x' | 'y' | undefined;
+  readonly showPlateGrid?: boolean | undefined;
+  readonly plateGridKind?: CamPlateGridKind | undefined;
+  readonly clamps?: string | undefined;
+  readonly notes?: string | undefined;
+  readonly onSelectSavedSetup?: ((id: string) => void) | undefined;
+  readonly onSaveSetup?: (() => void) | undefined;
+  readonly onSaveSetupAs?: ((name: string) => void) | undefined;
+  readonly onDuplicateSetup?: ((id: string) => void) | undefined;
+  readonly onRenameSetup?: ((id: string, name: string) => void) | undefined;
+  readonly onDeleteSetup?: ((id: string) => void) | undefined;
+  readonly onChangeSetupMeta?: ((patch: CamSetupMetaPatch) => void) | undefined;
   readonly onSelectTool: (toolId: string) => void;
   readonly onSaveTool: (tool: CamTool) => void;
   readonly onImportTools: (tools: readonly CamTool[]) => void;
@@ -229,6 +272,9 @@ export type CamFeatureSessionBridge = {
     readonly simProgress01: number;
     readonly hasSimMesh: boolean;
     readonly tools: readonly CamTool[];
+    readonly fixturePreset?: CamFixturePresetId | undefined;
+    readonly showPlateGrid?: boolean | undefined;
+    readonly plateGridKind?: CamPlateGridKind | undefined;
   }) => CamOverlaySpec['machine'];
   readonly buildCamRailActions: (args: {
     readonly panel: CamPanelKind;

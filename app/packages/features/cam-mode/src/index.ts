@@ -217,6 +217,7 @@ export {
 } from './wcsOrigins';
 export { generateSetupSheetHtml, type SetupSheetInput } from './setupSheet';
 export { CamSetupSheetModal } from './CamSetupSheetModal';
+export * from './camSavedSetups';
 export {
   classifyTriangleSlopeDeg,
   computeScallopStepoverMm,
