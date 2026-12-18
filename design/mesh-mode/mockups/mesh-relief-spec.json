@@ -1,0 +1,485 @@
+{
+  "chunk": "mesh-relief",
+  "feature": "Mesh Mode 3D Relief from Color Image & Depth Maps to CAM Wood Milling",
+  "guesses": [
+    "Mesh LeftRail adds a 'Relief' entry on by default alongside Add/Extrude/Subdiv/Merge/Delete/Bool, opening a guided 4-step panel (Image -> Depth Map -> 3D Relief -> Send to CAM).",
+    "Color-to-depth weighting supports Luminance (BT.709) plus Red/Green/Blue single-channel or custom RGB weights, brightness, contrast, gamma, invert, separable Gaussian blur, Unsharp/Sobel detail boost, and Export Depth PNG.",
+    "Depth-to-3D relief generates a single watertight solid PolygonMesh stored via MeshBinaryStore with configurable X/Y mm size, carve Z mm, solid base mm, grid resolution (capped at 512x512 under the 500k tri warn cap), smoothing passes, optional flat border or raised frame, and vertical side walls down to a flat Z = 0 bottom.",
+    "Send to CAM Mode transfers the generated relief mesh into CAM Mode (Alt+6) with stock automatically sized to the plaque X/Y and total height (base + reliefZ + 1 mm) on a Softwood / Pine or Hardwood / Walnut material preset.",
+    "Inner screen (752 x 835) docks the Relief panel strictly left of the x = 376 crease with >= 44 px touch targets."
+  ],
+  "frames": [
+    {
+      "name": "mesh-relief-01-import-desktop",
+      "layout": "desktop",
+      "title": "Mesh 3D Relief - Import Color Image (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Mesh Mode (Alt+3) LeftRail with Relief active. Step 1 Import Color Image (PNG / JPG / WebP) showing preview box, pixel readout, and 4-step Relief pipeline.",
+      "chrome": {
+        "subtitle": "Mesh Mode (Alt+3) | 3D Relief | Step 1: Color Image Import",
+        "right_label": "B&W mockup: Mesh Relief",
+        "mode": "Mesh",
+        "left_tools": ["Add", "Extrude", "Subdiv", "Merge", "Delete", "Bool", "Relief"],
+        "active_left": "Relief"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 220,
+          "y": 135,
+          "w": 360,
+          "h": 270,
+          "fill": "#f4f4f4",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 400,
+          "y": 265,
+          "txt": "Imported Color Image Stage (PNG / JPG / WebP)",
+          "size": 13,
+          "bold": true,
+          "anchor": "middle"
+        },
+        {
+          "type": "callout",
+          "x": 140,
+          "y": 430,
+          "w": 640,
+          "h": 210,
+          "title": "1. Color Image Import Workflow",
+          "lines": [
+            "- Accepts local PNG, JPG, and WebP images (decoded off-main-thread / canvas).",
+            "- Displays natural pixel dimensions, aspect lock for plaque X/Y mm, and alpha check.",
+            "- Stored in working relief session state; zero network upload, offline-first.",
+            "- Automatically advances preview to Step 2 Depth Map once loaded."
+          ]
+        },
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "3D Relief Builder",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 90,
+          "w": 400,
+          "h": 30,
+          "options": ["1. Image", "2. Depth", "3. Mesh", "4. CAM"],
+          "active": "1. Image",
+          "size": 11
+        },
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 134,
+          "w": 400,
+          "title": "Source Image (PNG / JPG / WebP)",
+          "rows": [
+            { "kind": "field", "label": "File", "value": "emblem-plaque.png (840 x 859 px)" },
+            { "kind": "field", "label": "Color mode", "value": "RGBA (white/opaque background)" },
+            { "kind": "field", "label": "Aspect fit", "value": "[x] Lock X/Y ratio to source" }
+          ],
+          "buttons": []
+        },
+        { "type": "button", "x": 852, "y": 300, "w": 194, "h": 36, "label": "Choose Image...", "active": true, "size": 12 },
+        { "type": "button", "x": 1058, "y": 300, "w": 194, "h": 36, "label": "Next: Depth Map ->", "size": 12 }
+      ]
+    },
+    {
+      "name": "mesh-relief-02-depth-map-desktop",
+      "layout": "desktop",
+      "title": "Mesh 3D Relief - Image to Depth Map (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Step 2 Depth Map controls: channel weights (Luminance/R/G/B/Custom), brightness, contrast, gamma, invert, Gaussian blur, edge/detail boost, live grayscale preview, and Export Depth PNG.",
+      "chrome": {
+        "subtitle": "Mesh Mode (Alt+3) | 3D Relief | Step 2: Depth Map Adjustments",
+        "right_label": "B&W mockup: Depth Map",
+        "mode": "Mesh",
+        "left_tools": ["Add", "Extrude", "Subdiv", "Merge", "Delete", "Bool", "Relief"],
+        "active_left": "Relief"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 220,
+          "y": 135,
+          "w": 360,
+          "h": 270,
+          "fill": "#dcdcdc",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 400,
+          "y": 265,
+          "txt": "Live Grayscale Depth Preview (0=Low, 255=High)",
+          "size": 12.5,
+          "bold": true,
+          "anchor": "middle"
+        },
+        {
+          "type": "callout",
+          "x": 140,
+          "y": 430,
+          "w": 640,
+          "h": 210,
+          "title": "2. Image to Depth Map Processing",
+          "lines": [
+            "- Channel mixer: BT.709 Luminance, Red, Green, Blue, or custom RGB weights.",
+            "- Tone curve: Brightness (-100..+100), Contrast (-100..+100), Gamma (0.2..3.0), Invert.",
+            "- Spatial filters: Gaussian blur radius (0..8 px) + high-pass Edge / Detail boost.",
+            "- Histogram min/max readout & one-click Export Depth Map (.png) download."
+          ]
+        },
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "3D Relief Builder",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 90,
+          "w": 400,
+          "h": 30,
+          "options": ["1. Image", "2. Depth", "3. Mesh", "4. CAM"],
+          "active": "2. Depth",
+          "size": 11
+        },
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 130,
+          "w": 400,
+          "h": 28,
+          "options": ["Luma", "Red", "Green", "Blue", "Custom"],
+          "active": "Luma",
+          "size": 11
+        },
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 168,
+          "w": 400,
+          "title": "Depth Tone & Detail",
+          "rows": [
+            { "kind": "field", "label": "Brightness / Contrast", "value": "Bright: +8   Contrast: +28" },
+            { "kind": "field", "label": "Gamma / Invert", "value": "Gamma: 1.15   [x] Invert height" },
+            { "kind": "field", "label": "Gaussian Blur", "value": "1.2 px smooth noise" },
+            { "kind": "field", "label": "Edge / Detail Boost", "value": "45 % crisp emblem outline" }
+          ],
+          "buttons": []
+        },
+        { "type": "badge", "x": 852, "y": 366, "w": 400, "h": 24, "label": "Depth Range: 0..255 (raised dark foreground)" },
+        { "type": "button", "x": 852, "y": 404, "w": 194, "h": 36, "label": "Export Depth PNG", "size": 12 },
+        { "type": "button", "x": 1058, "y": 404, "w": 194, "h": 36, "label": "Next: 3D Mesh ->", "active": true, "size": 12 }
+      ]
+    },
+    {
+      "name": "mesh-relief-03-builder-desktop",
+      "layout": "desktop",
+      "title": "Mesh 3D Relief - Solid Relief Builder (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Step 3 Depth-to-3D solid builder: X/Y mm size, relief Z mm, base thickness mm, grid resolution, smoothing, flat border/frame, watertight sides + flat bottom preview, Build Relief Mesh & Send to CAM.",
+      "chrome": {
+        "subtitle": "Mesh Mode (Alt+3) | 3D Relief | Step 3: Watertight 3D Relief Mesh",
+        "right_label": "B&W mockup: 3D Relief Mesh",
+        "mode": "Mesh",
+        "left_tools": ["Add", "Extrude", "Subdiv", "Merge", "Delete", "Bool", "Relief"],
+        "active_left": "Relief"
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 180,
+          "y": 135,
+          "w": 360,
+          "h": 150,
+          "label": "Watertight 3D Relief Plaque (150 x 100 x 17 mm)"
+        },
+        {
+          "type": "callout",
+          "x": 140,
+          "y": 345,
+          "w": 640,
+          "h": 265,
+          "title": "3. Watertight Relief Solid Generation",
+          "lines": [
+            "- Displaces top grid Z(x, y) = baseMm + reliefZ * depth[u, v].",
+            "- Optional Border / Frame keeps outer margin flat or raised to base + rim.",
+            "- Stitches vertical perimeter side walls down to flat bottom Z = 0.00 mm.",
+            "- Validates manifold watertight triangle count (<= 500k warn / 2M hard cap).",
+            "- Commits normal PolygonMesh body via MeshBinaryStore + Send to CAM button."
+          ]
+        },
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "3D Relief Builder",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 852,
+          "y": 90,
+          "w": 400,
+          "h": 30,
+          "options": ["1. Image", "2. Depth", "3. Mesh", "4. CAM"],
+          "active": "3. Mesh",
+          "size": 11
+        },
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 134,
+          "w": 400,
+          "title": "Plaque Geometry & Solid Base",
+          "rows": [
+            { "kind": "field", "label": "Size X / Y (mm)", "value": "Width X: 150   Height Y: 100" },
+            { "kind": "field", "label": "Relief Z / Base", "value": "Carve Z: 7.0   Base: 10.0 mm" },
+            { "kind": "field", "label": "Grid / Smooth", "value": "200 x 134 grid   Smooth: 1 pass" },
+            { "kind": "field", "label": "Border / Frame", "value": "[x] Flat border 6 mm   0 mm rim" }
+          ],
+          "buttons": []
+        },
+        { "type": "badge", "x": 852, "y": 334, "w": 400, "h": 24, "label": "Watertight Solid: 54,936 tris | Z in [0, 17.0 mm]" },
+        { "type": "button", "x": 852, "y": 372, "w": 194, "h": 36, "label": "Build Relief Mesh", "size": 12 },
+        { "type": "button", "x": 1058, "y": 372, "w": 194, "h": 36, "label": "Send to CAM Mode", "active": true, "size": 12 }
+      ]
+    },
+    {
+      "name": "mesh-relief-04-send-cam-desktop",
+      "layout": "desktop",
+      "title": "Mesh 3D Relief - Send to CAM Wood Milling (Desktop 1280x720)",
+      "caption": "1280x720 desktop. After clicking Send to CAM Mode: CAM Mode (Alt+6) receives the watertight relief mesh with wood stock defaults (150 x 100 x 18 mm, Softwood / Pine or Hardwood / Walnut) ready for 3.175mm Rough + Ball/V-Bit Finish.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Workpiece from Mesh Relief | Wood Stock Defaults",
+        "right_label": "B&W mockup: Send to CAM",
+        "mode": "CAM",
+        "left_tools": ["Setup", "Tools", "2.5D", "Roughing", "Finishing", "Drilling", "4-Axis", "Simulate", "Ops", "Laser", "Air Ctrl", "Post .nc"],
+        "active_left": "Finishing"
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 180,
+          "y": 135,
+          "w": 360,
+          "h": 150,
+          "label": "CAM Wood Stock + Relief Toolpaths"
+        },
+        {
+          "type": "callout",
+          "x": 140,
+          "y": 345,
+          "w": 640,
+          "h": 240,
+          "title": "4. Send to CAM Mode Handoff",
+          "lines": [
+            "- Dispatches wood stock setup (150 x 100 x 18 mm, G54 stock-top-center).",
+            "- Selects Wood preset in CAM and routes BodyNode (geometry: 'mesh') to meshes.",
+            "- Ready for T11 (3.175 mm 1-Flute) 3D Roughing + V-Bit / Ball 3D Finishing.",
+            "- Posts Carvera Air .nc cleanly with offline Download & slow 3D Stock Sim."
+          ]
+        },
+        {
+          "type": "rect",
+          "x": 840,
+          "y": 54,
+          "w": 424,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 852,
+          "y": 76,
+          "txt": "CAM Wood Relief Intake",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "panel",
+          "x": 852,
+          "y": 98,
+          "w": 400,
+          "title": "Wood Stock & Milling Defaults",
+          "rows": [
+            { "kind": "field", "label": "Workpiece", "value": "Relief Plaque 1 (54,936 tris OK)" },
+            { "kind": "field", "label": "Stock Box", "value": "Fixed 150 x 100 x 18 mm (Ztop 0)" },
+            { "kind": "field", "label": "Material", "value": "Softwood / Pine (wood-soft / wood-hard)" },
+            { "kind": "field", "label": "Ops Ready", "value": "T11 3.175mm Rough -> Ball/V Finish" }
+          ],
+          "buttons": []
+        },
+        { "type": "button", "x": 852, "y": 300, "w": 194, "h": 36, "label": "Roughing (T11)", "size": 12 },
+        { "type": "button", "x": 1058, "y": 300, "w": 194, "h": 36, "label": "3D Finish & Sim", "active": true, "size": 12 }
+      ]
+    },
+    {
+      "name": "mesh-relief-05-inner-depth",
+      "layout": "inner",
+      "title": "Mesh 3D Relief - Depth Map (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Crease-safe Image to Depth Map panel docked left of x = 376 fold with >= 44 px touch targets and right-pane preview summary.",
+      "chrome": {
+        "status_pill": "Inner Screen: Depth Map",
+        "mode": "Mesh",
+        "left_tools": ["Add", "Extrude", "Subdiv", "Merge", "Delete", "Bool", "Relief"],
+        "active_left": "Relief",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "h": 750,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        { "type": "text", "x": 98, "y": 86, "txt": "3D Relief - Depth Map", "size": 14, "bold": true },
+        { "type": "pill_row", "x": 98, "y": 100, "w": 256, "h": 44, "options": ["Img", "Depth", "Mesh", "CAM"], "active": "Depth", "size": 11 },
+        { "type": "pill_row", "x": 98, "y": 152, "w": 256, "h": 44, "options": ["Luma", "R", "G", "B", "Mix"], "active": "Luma", "size": 11 },
+        {
+          "type": "panel",
+          "x": 98,
+          "y": 206,
+          "w": 256,
+          "title": "Adjustments",
+          "rows": [
+            { "kind": "field", "label": "Bright/Con", "value": "+8 / +28" },
+            { "kind": "field", "label": "Gamma/Inv", "value": "1.15 / Inv" },
+            { "kind": "field", "label": "Blur/Edge", "value": "1.2px / 45%" }
+          ],
+          "buttons": []
+        },
+        { "type": "button", "x": 98, "y": 388, "w": 256, "h": 44, "label": "Export Depth PNG", "size": 12 },
+        { "type": "button", "x": 98, "y": 442, "w": 256, "h": 44, "label": "Next: 3D Mesh ->", "active": true, "size": 12 },
+        {
+          "type": "callout",
+          "x": 392,
+          "y": 150,
+          "w": 264,
+          "h": 240,
+          "title": "Grayscale Preview",
+          "lines": [
+            "- Left pane <= 364 px clear of",
+            "  x = 376 fold crease.",
+            "- Live 2D depth canvas shows",
+            "  brightness/contrast/invert.",
+            "- All touch buttons >= 44 px."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mesh-relief-06-inner-builder",
+      "layout": "inner",
+      "title": "Mesh 3D Relief - Builder & CAM (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Crease-safe 3D Relief Mesh Builder & Send to CAM panel docked left of x = 376 fold with >= 44 px buttons.",
+      "chrome": {
+        "status_pill": "Inner Screen: 3D Builder",
+        "mode": "Mesh",
+        "left_tools": ["Add", "Extrude", "Subdiv", "Merge", "Delete", "Bool", "Relief"],
+        "active_left": "Relief",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 66,
+          "w": 276,
+          "h": 750,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        { "type": "text", "x": 98, "y": 86, "txt": "3D Relief - Builder", "size": 14, "bold": true },
+        { "type": "pill_row", "x": 98, "y": 100, "w": 256, "h": 44, "options": ["Img", "Depth", "Mesh", "CAM"], "active": "Mesh", "size": 11 },
+        {
+          "type": "panel",
+          "x": 98,
+          "y": 154,
+          "w": 256,
+          "title": "Plaque Size & Border",
+          "rows": [
+            { "kind": "field", "label": "X / Y (mm)", "value": "150 x 100 mm" },
+            { "kind": "field", "label": "Relief Z / Base", "value": "7.0 / 10.0 mm" },
+            { "kind": "field", "label": "Grid / Border", "value": "200x134 / 6 mm flat" }
+          ],
+          "buttons": []
+        },
+        { "type": "badge", "x": 98, "y": 318, "w": 256, "h": 24, "label": "Watertight Solid (54.9k tris)" },
+        { "type": "button", "x": 98, "y": 356, "w": 256, "h": 44, "label": "Build Relief Mesh", "size": 12 },
+        { "type": "button", "x": 98, "y": 410, "w": 256, "h": 44, "label": "Send to CAM Mode", "active": true, "size": 12 },
+        {
+          "type": "callout",
+          "x": 392,
+          "y": 150,
+          "w": 264,
+          "h": 240,
+          "title": "3D Plaque & CAM Handoff",
+          "lines": [
+            "- Solid sides down to Z = 0.",
+            "- Stores via MeshBinaryStore.",
+            "- Send to CAM configures",
+            "  wood stock 150x100x18 mm.",
+            "- Crease-clear <= 364 px."
+          ]
+        }
+      ]
+    }
+  ]
+}
