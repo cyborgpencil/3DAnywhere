@@ -23,6 +23,7 @@ import type {
 } from './camFeature';
 import type { CamFeatureModule } from './camLoader';
 import { buildFlowlineJobFields } from './useCamFlowlineState';
+import { orderMultiOpEntries } from './camOperationOrder';
 
 import {
   default25dDraft,
@@ -82,7 +83,7 @@ export function buildMultiOpGcodeForDoc(args: {
     projectName: doc.name,
     setup,
     stock,
-    operations: entries,
+    operations: orderMultiOpEntries(entries),
   });
 }
 

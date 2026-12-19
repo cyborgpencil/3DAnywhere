@@ -333,19 +333,24 @@ function useHydrateAndSync(deps: {
   );
   const hydrateSavedSetups = useCallback(
     (curDoc: ProjectDocument, camData: CamProjectData, mod: CamFeatureModule): CamStockSetup => {
-      const init = mod.ensureSavedSetupsInitialized({ projectId: curDoc.id, cam: camData });
+      const persistedOps = curDoc.cam?.operations ?? [];
+      const init = mod.ensureSavedSetupsInitialized({
+        projectId: curDoc.id,
+        cam: { ...camData, operations: persistedOps },
+      });
       setSavedSetups(init.setups);
       setActiveSetupId(init.activeSetupId);
       const activeRec = init.setups.find((s) => s.id === init.activeSetupId) ?? init.setups[0];
       if (!activeRec) return camData.setup;
       setSetupMeta(metaFromRecord(activeRec));
       if (init.migrated) {
+        const nextOps = activeRec.operations ?? persistedOps;
         runtime.store.dispatch(
           setCamSavedSetupsCommand({
             setup: activeRec.setup,
             setups: init.setups,
             activeSetupId: init.activeSetupId,
-            operations: activeRec.operations ?? camData.operations,
+            ...(nextOps.length > 0 ? { operations: nextOps } : {}),
           }),
         );
       }

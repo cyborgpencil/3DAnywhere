@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createDocument, createDocumentStore, type CamOperation } from '@3da/core';
+import {
+  addCamOperationCommand,
+  createDocument,
+  createDocumentStore,
+  type CamOperation,
+} from '@3da/core';
 import { createJobManager, type ComputeWorkerLike, type ComputeWorkerResponse } from '@3da/compute';
 import type { AppRuntime } from '../runtime';
 import * as camFeature from './camFeature';
-import { runFinishingJob, runRoughingJob } from './camJobRunners';
+import { buildMultiOpGcodeForDoc, runFinishingJob, runRoughingJob } from './camJobRunners';
 import type { CamToolpathResult } from './camFeature';
 
 const SAMPLE_SEG: CamToolpathResult = {
@@ -144,5 +149,75 @@ describe('multi-op roughing + finishing persistence', () => {
     } finally {
       Object.defineProperty(globalThis, 'Worker', { value: prevWorker, configurable: true });
     }
+  });
+
+  it('orders roughing -> 3D relief semi-finish -> finishing in multi-op .nc regardless of doc order', () => {
+    const runtime = makeStubRuntime();
+    const baseOp = {
+      suppressed: false,
+      targetBodyIds: [],
+      stepoverMm: 1,
+      stepdownMm: 2,
+      stockToLeaveMm: 0,
+      climb: true,
+      rampLeadIn: false,
+    };
+    runtime.store.dispatch(
+      addCamOperationCommand({
+        ...baseOp,
+        id: 'op-finishing-1',
+        name: '3D parallel-finishing Finishing',
+        kind: 'parallel-finishing',
+        toolId: 'tool-vbit-30-02',
+      }),
+    );
+    runtime.store.dispatch(
+      addCamOperationCommand({
+        ...baseOp,
+        id: 'op-roughing-1',
+        name: '3D Z-Level Roughing',
+        kind: 'pocket-roughing',
+        toolId: 'tool-flat-3175',
+      }),
+    );
+    runtime.store.dispatch(
+      addCamOperationCommand({
+        ...baseOp,
+        id: 'op-3d-relief-1',
+        name: '3D Relief',
+        kind: '3d-relief',
+        toolId: 'tool-ball-3',
+      }),
+    );
+    const mesh = {
+      handleId: 'mesh:relief-1',
+      featureId: null,
+      mesh: {
+        handleId: 'mesh:relief-1',
+        positionsMm: new Float32Array([0, 0, 0, 20, 0, 0, 0, 20, 0, 0, 0, 10]),
+        indices: new Uint32Array([0, 1, 2, 0, 1, 3]),
+        triangleCount: 2,
+        normals: new Float32Array(12),
+        edges: new Float32Array(0),
+        boundingBoxMm: { min: { x: 0, y: 0, z: 0 }, max: { x: 20, y: 20, z: 10 } },
+      },
+    };
+    const nc = buildMultiOpGcodeForDoc({
+      mod: camFeature,
+      runtime,
+      meshes: [mesh],
+      setupDraft: null,
+      opResults: {
+        'op-finishing-1': SAMPLE_SEG,
+        'op-roughing-1': SAMPLE_SEG,
+        'op-3d-relief-1': SAMPLE_SEG,
+      },
+    });
+    const idxT11 = nc.search(/T11 M6|M6 T11/);
+    const idxT2 = nc.search(/T2 M6|M6 T2/);
+    const idxT12 = nc.search(/T12 M6|M6 T12/);
+    expect(idxT11).toBeGreaterThanOrEqual(0);
+    expect(idxT2).toBeGreaterThan(idxT11);
+    expect(idxT12).toBeGreaterThan(idxT2);
   });
 });
