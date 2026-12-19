@@ -1,0 +1,1767 @@
+{
+  "chunk": "render-mode",
+  "feature": "Render Mode - Studio Lighting, Material Finish, Clean View & Snapshot",
+  "guesses": [
+    "Register Render as a top-level mode in MODE_REGISTRY (default Alt+0, free alongside Alt+1..Alt+9) with a one-click Return button in the left rail that switches back to whichever working mode the user came from (e.g. CAM, Part, Mesh, or Draw).",
+    "Render Mode is strictly non-destructive display-only visualization: all scene bodies, assemblies, reliefs, and active carved CAM stock stay visible, and zero geometry, toolpath, simulation, undo, or autosave state is mutated.",
+    "Provide four studio lighting presets (Raking Relief default, Studio Soft, High-Contrast Inspection, Daylight) plus direct sliders for key-light azimuth (0-360 deg), elevation (5-85 deg, low raking vs default 59 deg overhead), key intensity, ambient/fill strength, soft shadows toggle, and ambient occlusion / crevice darkening toggle + strength.",
+    "Provide a Material & Finish selector (Scene Materials, Hardwood, Walnut, Maple, Brushed Aluminium, Steel, Matte Plastic, Clay / Inspection) with optional procedural wood-grain and slope-contrast shading toggles so shallow carved relief features read clearly instead of flat height-only tinting.",
+    "Include Clean View (hiding rails, view cube, and bottom bar with Esc/pill exit), Turntable orbit playback (0.25x / 0.5x / 1x), and full-frame PNG Snapshot export (1x / 2x) inside Render Mode.",
+    "On inner screens (752 x 835), dock Render Mode lighting and material cards strictly left of the x = 376 fold crease with >= 44 px touch targets while keeping the carved relief or 3D part preview unobstructed right of the crease."
+  ],
+  "frames": [
+    {
+      "name": "render-mode-01-desktop-entry-exit",
+      "layout": "desktop",
+      "hatch": true,
+      "title": "Render Mode Entry & Exit (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Mode switcher dropdown open showing Render (Alt+0) active, Render left rail with one-click Return to CAM, and carved relief plaque + 3D bracket visible non-destructively.",
+      "chrome": {
+        "subtitle": "Render Mode (Alt+0) | Entry & Exit | Mode Switcher",
+        "right_label": "B&W mockup: Render Mode 1/6",
+        "mode": "Render",
+        "left_tools": [
+          "Return",
+          "Lighting",
+          "Material",
+          "Stage",
+          "Turntable",
+          "Clean View",
+          "Snapshot"
+        ],
+        "active_left": "Lighting",
+        "show_right_rail": false,
+        "show_view_cube": true,
+        "timeline_items": [
+          "CAM Stock (260x136)",
+          "Body: Bracket",
+          "Non-destructive Preview",
+          "Raking Relief"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 100,
+          "y": 54,
+          "w": 1164,
+          "h": 612,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.55
+        },
+        {
+          "type": "rect",
+          "x": 8,
+          "y": 80,
+          "w": 196,
+          "h": 318,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 20,
+          "y": 102,
+          "txt": "Mode Switcher",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 16,
+          "y1": 110,
+          "x2": 196,
+          "y2": 110,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 132,
+          "txt": "Draw              Alt+1",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 160,
+          "txt": "Part              Alt+2",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 188,
+          "txt": "Mesh              Alt+3",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 216,
+          "txt": "Scan              Alt+5",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 244,
+          "txt": "CAM (prev)        Alt+6",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 272,
+          "txt": "Motion            Alt+7",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 300,
+          "txt": "Materials         Alt+8",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 328,
+          "txt": "Measure           Alt+9",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 14,
+          "y": 342,
+          "w": 184,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 24,
+          "y": 363,
+          "txt": "> Render          Alt+0",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 236,
+          "y": 78,
+          "w": 410,
+          "h": 30,
+          "label": "1. One-click exit returns to previous mode (CAM Alt+6)",
+          "bold": false,
+          "size": 12
+        },
+        {
+          "type": "arrow",
+          "x1": 232,
+          "y1": 93,
+          "x2": 208,
+          "y2": 100,
+          "sw": 1.6
+        },
+        {
+          "type": "badge",
+          "x": 236,
+          "y": 118,
+          "w": 410,
+          "h": 30,
+          "label": "2. Non-destructive: geometry, toolpaths & sim untouched",
+          "bold": false,
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 300,
+          "y": 200,
+          "w": 520,
+          "h": 270,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 10
+        },
+        {
+          "type": "rect",
+          "x": 318,
+          "y": 218,
+          "w": 484,
+          "h": 234,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 334,
+          "y": 242,
+          "txt": "Carved Relief Plaque (active CAM stock visible)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 334,
+          "y": 258,
+          "w": 170,
+          "h": 112,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 419,
+          "cy": 314,
+          "txt": "Star Field",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [522, 274],
+            [578, 266],
+            [636, 282],
+            [694, 268],
+            [784, 280]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [522, 306],
+            [578, 298],
+            [636, 314],
+            [694, 300],
+            [784, 312]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [522, 338],
+            [578, 330],
+            [636, 346],
+            [694, 332],
+            [784, 344]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [334, 396],
+            [450, 384],
+            [570, 404],
+            [680, 388],
+            [784, 400]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [334, 426],
+            [450, 414],
+            [570, 434],
+            [680, 418],
+            [784, 430]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "closed": false
+        },
+        {
+          "type": "oblique_box",
+          "x": 910,
+          "y": 290,
+          "w": 160,
+          "h": 110,
+          "dx": 38,
+          "dy": -30,
+          "label": null,
+          "sw": 1.8
+        },
+        {
+          "type": "oblique_cylinder",
+          "cx": 990,
+          "y_top": 252,
+          "rx": 28,
+          "ry": 12,
+          "height": 34,
+          "label": null,
+          "sw": 1.6
+        },
+        {
+          "type": "text",
+          "x": 910,
+          "y": 432,
+          "txt": "Standard 3D Part / Assembly",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 236,
+          "y": 510,
+          "w": 860,
+          "h": 42,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 8
+        },
+        {
+          "type": "centered_text",
+          "cx": 666,
+          "cy": 531,
+          "txt": "Render Mode keeps scene bodies + carved CAM stock visible. Return restores exact prior tool & camera.",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "toast",
+          "cx": 666,
+          "y": 566,
+          "text": "Esc leaves Clean View first  |  Alt+0 toggles Render Mode  |  <- Return button exits to CAM",
+          "h": 28
+        }
+      ]
+    },
+    {
+      "name": "render-mode-02-desktop-lighting-panel",
+      "layout": "desktop",
+      "hatch": true,
+      "title": "Render Mode Studio Lighting Panel (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Lighting panel with 4 presets (Raking Relief active), key-light azimuth/elevation/intensity, ambient/fill strength, soft shadows, crevice AO strength, and raking key diagram over carved relief.",
+      "chrome": {
+        "subtitle": "Render Mode (Alt+0) | Studio Lighting Rig",
+        "right_label": "B&W mockup: Render Mode 2/6",
+        "mode": "Render",
+        "left_tools": [
+          "Return",
+          "Lighting",
+          "Material",
+          "Stage",
+          "Turntable",
+          "Clean View",
+          "Snapshot"
+        ],
+        "active_left": "Lighting",
+        "show_right_rail": false,
+        "show_view_cube": true,
+        "timeline_items": [
+          "Preset: Raking Relief",
+          "Key: 18 deg / 35 deg",
+          "Fill: 22%",
+          "Shadows: ON",
+          "AO: 65%"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 470,
+          "y": 54,
+          "w": 794,
+          "h": 612,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.55
+        },
+        {
+          "type": "panel",
+          "x": 100,
+          "y": 60,
+          "w": 356,
+          "title": "Studio Lighting",
+          "rows": [
+            { "kind": "note", "text": "Preset", "bold": true },
+            {
+              "kind": "pills",
+              "options": ["Raking Relief", "Studio Soft"],
+              "active": "Raking Relief"
+            },
+            {
+              "kind": "pills",
+              "options": ["High-Contrast", "Daylight"],
+              "active": "Raking Relief"
+            },
+            { "kind": "spacer", "h": 6 },
+            {
+              "kind": "field",
+              "label": "Key Azimuth",
+              "value": "35 deg  (0-360)"
+            },
+            {
+              "kind": "field",
+              "label": "Key Elevation",
+              "value": "18 deg  (5-85 low raking)"
+            },
+            { "kind": "field", "label": "Key Intensity", "value": "1.60" },
+            {
+              "kind": "field",
+              "label": "Ambient / Fill",
+              "value": "22%  (0-100%)"
+            },
+            { "kind": "spacer", "h": 4 },
+            {
+              "kind": "checkbox",
+              "label": "Soft shadows (shadow map)",
+              "checked": true
+            },
+            {
+              "kind": "checkbox",
+              "label": "Ambient occlusion / crevices",
+              "checked": true
+            },
+            {
+              "kind": "field",
+              "label": "Crevice AO",
+              "value": "65%  (0-100%)"
+            },
+            { "kind": "spacer", "h": 4 },
+            {
+              "kind": "badge",
+              "label": "vs default 59 deg overhead studio light"
+            }
+          ],
+          "buttons": ["Reset Preset", "Copy Settings"],
+          "active_button": "Reset Preset"
+        },
+        {
+          "type": "text",
+          "x": 506,
+          "y": 104,
+          "txt": "Low raking key light (18 deg elevation, 35 deg azimuth)",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "circle",
+          "cx": 546,
+          "cy": 168,
+          "r": 22,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "centered_text",
+          "cx": 546,
+          "cy": 168,
+          "txt": "KEY",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "arrow",
+          "x1": 572,
+          "y1": 182,
+          "x2": 726,
+          "y2": 266,
+          "sw": 2.4
+        },
+        {
+          "type": "line",
+          "x1": 546,
+          "y1": 270,
+          "x2": 726,
+          "y2": 270,
+          "sw": 1.1,
+          "dash": "4,4"
+        },
+        {
+          "type": "text",
+          "x": 568,
+          "y": 258,
+          "txt": "18 deg raking angle",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 556,
+          "y": 292,
+          "w": 576,
+          "h": 224,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 8
+        },
+        {
+          "type": "rect",
+          "x": 576,
+          "y": 312,
+          "w": 186,
+          "h": 118,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6
+        },
+        {
+          "type": "rect",
+          "x": 584,
+          "y": 320,
+          "w": 170,
+          "h": 102,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 0.8
+        },
+        {
+          "type": "rect",
+          "x": 604,
+          "y": 352,
+          "w": 130,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 669,
+          "cy": 369,
+          "txt": "Star Relief + AO",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [784, 332],
+            [860, 322],
+            [938, 342],
+            [1018, 324],
+            [1108, 336]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [784, 340],
+            [860, 330],
+            [938, 350],
+            [1018, 332],
+            [1108, 344]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "dash": "3,2",
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [784, 382],
+            [860, 372],
+            [938, 392],
+            [1018, 374],
+            [1108, 386]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [784, 390],
+            [860, 380],
+            [938, 400],
+            [1018, 382],
+            [1108, 394]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "dash": "3,2",
+          "closed": false
+        },
+        {
+          "type": "circle",
+          "cx": 1030,
+          "cy": 462,
+          "r": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 1030,
+          "cy": 462,
+          "txt": "CROSS",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 576,
+          "y": 472,
+          "txt": "Shadow ridges + darkened crevices prevent washout",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 556,
+          "y": 546,
+          "w": 576,
+          "h": 54,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 574,
+          "y": 569,
+          "txt": "Presets: Raking Relief (18 deg, fill 22%)  |  Studio Soft (48 deg, fill 55%)",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 574,
+          "y": 589,
+          "txt": "High-Contrast Inspection (12 deg, fill 10%)  |  Daylight (55 deg, fill 65%)",
+          "size": 11.5
+        }
+      ]
+    },
+    {
+      "name": "render-mode-03-desktop-material-stage",
+      "layout": "desktop",
+      "hatch": true,
+      "title": "Render Mode Material, Finish & Capture Controls (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Material & Finish selector (Hardwood active among 8 options), slope-contrast & wood-grain toggles, and Clean View / Turntable / Snapshot controls.",
+      "chrome": {
+        "subtitle": "Render Mode (Alt+0) | Material, Finish & Capture",
+        "right_label": "B&W mockup: Render Mode 3/6",
+        "mode": "Render",
+        "left_tools": [
+          "Return",
+          "Lighting",
+          "Material",
+          "Stage",
+          "Turntable",
+          "Clean View",
+          "Snapshot"
+        ],
+        "active_left": "Material",
+        "show_right_rail": false,
+        "show_view_cube": true,
+        "timeline_items": [
+          "Finish: Hardwood",
+          "Slope Contrast: ON",
+          "Wood Grain: ON",
+          "Turntable: 0.5x"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 470,
+          "y": 54,
+          "w": 794,
+          "h": 612,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.55
+        },
+        {
+          "type": "panel",
+          "x": 100,
+          "y": 60,
+          "w": 356,
+          "title": "Material, Finish & Capture",
+          "rows": [
+            { "kind": "note", "text": "Finish Preset", "bold": true },
+            {
+              "kind": "pills",
+              "options": ["Scene", "Hardwood"],
+              "active": "Hardwood"
+            },
+            {
+              "kind": "pills",
+              "options": ["Walnut", "Maple"],
+              "active": "Hardwood"
+            },
+            {
+              "kind": "pills",
+              "options": ["Brushed Alu", "Steel"],
+              "active": "Hardwood"
+            },
+            {
+              "kind": "pills",
+              "options": ["Matte Plastic", "Clay"],
+              "active": "Hardwood"
+            },
+            { "kind": "spacer", "h": 6 },
+            { "kind": "note", "text": "Relief Shading", "bold": true },
+            {
+              "kind": "checkbox",
+              "label": "Slope-contrast shading (wall clarity)",
+              "checked": true
+            },
+            {
+              "kind": "checkbox",
+              "label": "Procedural wood grain",
+              "checked": true
+            },
+            { "kind": "spacer", "h": 6 },
+            { "kind": "note", "text": "Stage & Capture", "bold": true },
+            {
+              "kind": "pills",
+              "options": ["0.25x", "0.5x", "1x"],
+              "active": "0.5x",
+              "label": "Turntable"
+            },
+            {
+              "kind": "pills",
+              "options": ["1x PNG", "2x PNG"],
+              "active": "2x PNG",
+              "label": "Snapshot"
+            },
+            {
+              "kind": "checkbox",
+              "label": "Hide grid & axes in Clean View",
+              "checked": true
+            }
+          ],
+          "buttons": ["Clean View", "Turntable", "Snapshot"],
+          "active_button": "Clean View"
+        },
+        {
+          "type": "rect",
+          "x": 512,
+          "y": 116,
+          "w": 420,
+          "h": 212,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 8
+        },
+        {
+          "type": "line",
+          "x1": 528,
+          "y1": 146,
+          "x2": 916,
+          "y2": 146,
+          "sw": 0.9,
+          "dash": "8,4"
+        },
+        {
+          "type": "line",
+          "x1": 528,
+          "y1": 176,
+          "x2": 916,
+          "y2": 176,
+          "sw": 0.9,
+          "dash": "12,5"
+        },
+        {
+          "type": "line",
+          "x1": 528,
+          "y1": 292,
+          "x2": 916,
+          "y2": 292,
+          "sw": 0.9,
+          "dash": "10,4"
+        },
+        {
+          "type": "text",
+          "x": 532,
+          "y": 138,
+          "txt": "Hardwood + Grain + Slope Contrast",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 546,
+          "y": 196,
+          "w": 120,
+          "h": 76,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 1.6
+        },
+        {
+          "type": "rect",
+          "x": 698,
+          "y": 196,
+          "w": 200,
+          "h": 24,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 698,
+          "y": 248,
+          "w": 200,
+          "h": 24,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 1.4
+        },
+        {
+          "type": "oblique_box",
+          "x": 980,
+          "y": 212,
+          "w": 130,
+          "h": 110,
+          "dx": 32,
+          "dy": -26,
+          "label": null,
+          "sw": 1.8
+        },
+        {
+          "type": "text",
+          "x": 980,
+          "y": 356,
+          "txt": "Clay / Metal Ready",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 512,
+          "y": 362,
+          "w": 436,
+          "h": 30,
+          "label": "Slope-contrast darkens vertical carved walls (vs flat height tint)",
+          "bold": false,
+          "size": 11.5
+        },
+        {
+          "type": "arrow",
+          "x1": 606,
+          "y1": 360,
+          "x2": 606,
+          "y2": 276,
+          "sw": 1.6
+        },
+        {
+          "type": "badge",
+          "x": 512,
+          "y": 404,
+          "w": 436,
+          "h": 30,
+          "label": "Wood grain toggle applies directional grain only on wood presets",
+          "bold": false,
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 512,
+          "y": 462,
+          "w": 632,
+          "h": 92,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 530,
+          "y": 488,
+          "txt": "Preview override is non-destructive:",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 530,
+          "y": 512,
+          "txt": "- Selecting Hardwood / Walnut / Maple / Alu / Steel / Plastic / Clay never edits part materials.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 530,
+          "y": 534,
+          "txt": "- Returning to previous mode or choosing Scene restores original part & stock materials.",
+          "size": 11.5
+        }
+      ]
+    },
+    {
+      "name": "render-mode-04-desktop-clean-view-snapshot",
+      "layout": "desktop",
+      "hatch": true,
+      "title": "Render Mode Clean View & Full-Frame Snapshot (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Full unobstructed Clean View with all rails, view cube, and bottom timeline bar hidden; carved relief fills canvas with minimal corner pill and snapshot confirmation toast.",
+      "chrome": {
+        "enabled": false
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 86,
+          "y": 64,
+          "w": 1108,
+          "h": 584,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.6,
+          "rx": 12
+        },
+        {
+          "type": "rect",
+          "x": 112,
+          "y": 90,
+          "w": 1056,
+          "h": 532,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 8
+        },
+        {
+          "type": "rect",
+          "x": 144,
+          "y": 120,
+          "w": 360,
+          "h": 244,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 200,
+          "y": 206,
+          "w": 248,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 6
+        },
+        {
+          "type": "centered_text",
+          "cx": 324,
+          "cy": 242,
+          "txt": "Crisp Stars (Raking + AO)",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [544, 156],
+            [680, 140],
+            [820, 168],
+            [970, 144],
+            [1132, 162]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [544, 212],
+            [680, 196],
+            [820, 224],
+            [970, 200],
+            [1132, 218]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [544, 268],
+            [680, 252],
+            [820, 280],
+            [970, 256],
+            [1132, 274]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [544, 324],
+            [680, 308],
+            [820, 336],
+            [970, 312],
+            [1132, 330]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [144, 424],
+            [360, 404],
+            [590, 434],
+            [840, 408],
+            [1132, 426]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [144, 488],
+            [360, 468],
+            [590, 498],
+            [840, 472],
+            [1132, 490]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [144, 552],
+            [360, 532],
+            [590, 562],
+            [840, 536],
+            [1132, 554]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "closed": false
+        },
+        {
+          "type": "circle",
+          "cx": 968,
+          "cy": 506,
+          "r": 58,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "centered_text",
+          "cx": 968,
+          "cy": 506,
+          "txt": "Maltese Cross",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 890,
+          "y": 14,
+          "w": 374,
+          "h": 38,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 19
+        },
+        {
+          "type": "text",
+          "x": 910,
+          "y": 38,
+          "txt": "Exit Clean View (Esc)  |  Turntable  |  Snapshot",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 16,
+          "y": 16,
+          "w": 354,
+          "h": 28,
+          "label": "B&W mockup 4/6: Clean View (rails, cube, bars hidden)"
+        },
+        {
+          "type": "toast",
+          "cx": 640,
+          "y": 664,
+          "text": "Snapshot saved: render-snapshot-2x.png  (full frame, UI hidden)",
+          "h": 32
+        }
+      ]
+    },
+    {
+      "name": "render-mode-05-inner-lighting-entry",
+      "layout": "inner",
+      "hatch": true,
+      "title": "Render Mode Lighting & Return (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Crease-safe layout: Return button and Studio Lighting card docked strictly left of fold x=376 with >= 44 px touch targets; carved plaque unobstructed right of fold.",
+      "chrome": {
+        "status_pill": "Render Mode (Alt+0) - Lighting (Inner Screen 752x835)",
+        "mode": "Render",
+        "left_tools": ["Return", "Light", "Mat.", "Stage", "Clean", "Snap"],
+        "active_left": "Light",
+        "right_tools": ["Select", "Move", "Rotate", "Scale", "Undo", "Redo"]
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 68,
+          "w": 274,
+          "h": 690,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 84,
+          "w": 246,
+          "h": 46,
+          "label": "<- Return to CAM (Alt+6)",
+          "active": false,
+          "rx": 8,
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 156,
+          "txt": "Studio Lighting Presets",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 168,
+          "w": 118,
+          "h": 46,
+          "label": "Raking Relief",
+          "active": true,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 234,
+          "y": 168,
+          "w": 118,
+          "h": 46,
+          "label": "Studio Soft",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 224,
+          "w": 118,
+          "h": 46,
+          "label": "High-Contrast",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 234,
+          "y": 224,
+          "w": 118,
+          "h": 46,
+          "label": "Daylight",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 302,
+          "txt": "Key Azimuth",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 312,
+          "w": 246,
+          "h": 46,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 340,
+          "txt": "35 deg   (0-360 slider)",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 386,
+          "txt": "Key Elevation",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 396,
+          "w": 246,
+          "h": 46,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 424,
+          "txt": "18 deg   (low raking)",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 470,
+          "txt": "Ambient / Fill Strength",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 480,
+          "w": 246,
+          "h": 46,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 508,
+          "txt": "22%   (0-100%)",
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 544,
+          "w": 246,
+          "h": 46,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 7
+        },
+        {
+          "type": "checkbox",
+          "x": 118,
+          "y": 559,
+          "label": "Soft shadows ON",
+          "checked": true,
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 602,
+          "w": 246,
+          "h": 46,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 7
+        },
+        {
+          "type": "checkbox",
+          "x": 118,
+          "y": 617,
+          "label": "Crevice AO (65%)",
+          "checked": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 672,
+          "w": 246,
+          "h": 46,
+          "label": "Reset Preset",
+          "active": false,
+          "rx": 8,
+          "size": 12
+        },
+        {
+          "type": "badge",
+          "x": 388,
+          "y": 80,
+          "w": 270,
+          "h": 28,
+          "label": "Preview clear of fold x=376"
+        },
+        {
+          "type": "arrow",
+          "x1": 402,
+          "y1": 168,
+          "x2": 484,
+          "y2": 222,
+          "sw": 2.2
+        },
+        {
+          "type": "text",
+          "x": 398,
+          "y": 152,
+          "txt": "KEY 18 deg raking",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 392,
+          "y": 236,
+          "w": 262,
+          "h": 260,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 8
+        },
+        {
+          "type": "rect",
+          "x": 408,
+          "y": 254,
+          "w": 112,
+          "h": 110,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 1.4
+        },
+        {
+          "type": "centered_text",
+          "cx": 464,
+          "cy": 309,
+          "txt": "Stars",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [534, 276],
+            [584, 266],
+            [638, 280]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [534, 324],
+            [584, 314],
+            [638, 328]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [408, 408],
+            [492, 394],
+            [576, 412],
+            [638, 398]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "closed": false
+        },
+        {
+          "type": "circle",
+          "cx": 584,
+          "cy": 448,
+          "r": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "centered_text",
+          "cx": 584,
+          "cy": 448,
+          "txt": "CROSS",
+          "size": 10,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 392,
+          "y": 532,
+          "txt": "Targets >= 44 px, left of crease",
+          "size": 11.5,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "name": "render-mode-06-inner-material-clean",
+      "layout": "inner",
+      "hatch": true,
+      "title": "Render Mode Material & Capture (Inner Screen 752x835)",
+      "caption": "752x835 inner screen. Material & Finish selector (Hardwood active), slope-contrast & wood-grain toggles, and Clean View / Turntable / Snapshot buttons docked left of fold x=376 with >= 44 px targets.",
+      "chrome": {
+        "status_pill": "Render Mode (Alt+0) - Material & Capture (752x835)",
+        "mode": "Render",
+        "left_tools": ["Return", "Light", "Mat.", "Stage", "Clean", "Snap"],
+        "active_left": "Mat.",
+        "right_tools": ["Select", "Move", "Rotate", "Scale", "Undo", "Redo"]
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 68,
+          "w": 274,
+          "h": 690,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 96,
+          "txt": "Material & Finish",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 110,
+          "w": 118,
+          "h": 46,
+          "label": "Scene",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 234,
+          "y": 110,
+          "w": 118,
+          "h": 46,
+          "label": "Hardwood",
+          "active": true,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 166,
+          "w": 118,
+          "h": 46,
+          "label": "Walnut",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 234,
+          "y": 166,
+          "w": 118,
+          "h": 46,
+          "label": "Maple",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 222,
+          "w": 118,
+          "h": 46,
+          "label": "Brushed Alu",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 234,
+          "y": 222,
+          "w": 118,
+          "h": 46,
+          "label": "Steel",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 278,
+          "w": 118,
+          "h": 46,
+          "label": "Matte Plastic",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 234,
+          "y": 278,
+          "w": 118,
+          "h": 46,
+          "label": "Clay",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 350,
+          "w": 246,
+          "h": 46,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 7
+        },
+        {
+          "type": "checkbox",
+          "x": 118,
+          "y": 365,
+          "label": "Slope-contrast shading",
+          "checked": true,
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 408,
+          "w": 246,
+          "h": 46,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 7
+        },
+        {
+          "type": "checkbox",
+          "x": 118,
+          "y": 423,
+          "label": "Wood grain ON",
+          "checked": true,
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 490,
+          "txt": "Stage & Capture",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 506,
+          "w": 246,
+          "h": 46,
+          "label": "Clean View (hide UI)",
+          "active": true,
+          "rx": 8,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 564,
+          "w": 246,
+          "h": 46,
+          "label": "Turntable (0.5x)",
+          "active": false,
+          "rx": 8,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 106,
+          "y": 622,
+          "w": 246,
+          "h": 46,
+          "label": "Snapshot PNG (2x)",
+          "active": false,
+          "rx": 8,
+          "size": 12
+        },
+        {
+          "type": "badge",
+          "x": 388,
+          "y": 80,
+          "w": 270,
+          "h": 28,
+          "label": "Preview clear of fold x=376"
+        },
+        {
+          "type": "oblique_box",
+          "x": 438,
+          "y": 230,
+          "w": 130,
+          "h": 112,
+          "dx": 36,
+          "dy": -28,
+          "label": null,
+          "sw": 2.0
+        },
+        {
+          "type": "oblique_cylinder",
+          "cx": 504,
+          "y_top": 194,
+          "rx": 24,
+          "ry": 11,
+          "height": 30,
+          "label": null,
+          "sw": 1.6
+        },
+        {
+          "type": "rect",
+          "x": 400,
+          "y": 404,
+          "w": 244,
+          "h": 132,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 8
+        },
+        {
+          "type": "rect",
+          "x": 416,
+          "y": 420,
+          "w": 92,
+          "h": 58,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 1.4
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [522, 434],
+            [572, 424],
+            [628, 438]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [416, 502],
+            [506, 490],
+            [628, 506]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "closed": false
+        },
+        {
+          "type": "text",
+          "x": 400,
+          "y": 572,
+          "txt": "3D part + carved relief preview",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 400,
+          "y": 592,
+          "txt": "Non-destructive finish override",
+          "size": 11
+        }
+      ]
+    }
+  ]
+}
