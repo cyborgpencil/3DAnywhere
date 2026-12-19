@@ -1,0 +1,2211 @@
+{
+  "chunk": "export-share-drive",
+  "feature": "Export Share to Google Drive (Android Share Sheet)",
+  "guesses": [
+    "EXPORT-SHARE-DRIVE-G1: Export Share uses the Web Share API with files (navigator.canShare and navigator.share) so Android Chrome or the installed PWA shows the native Share sheet (including Save to Drive when Google Drive is installed), because web apps cannot probe installed Android packages or pass binary Blobs via intent URIs.",
+    "EXPORT-SHARE-DRIVE-G2: When navigator.canShare({ files: [rawFile] }) rejects a raw CAD extension (for example .stl, .step, .obj, .glb, or .nc), Export Share wraps the file in a .zip archive (application/zip) and shows a brief status toast so Save to Drive remains reliable offline with no OAuth.",
+    "EXPORT-SHARE-DRIVE-G3: On browsers without file Share support, Export Share buttons render disabled (dashed outline) with a concise note pointing to Download while leaving every Download action enabled.",
+    "EXPORT-SHARE-DRIVE-G4: Download behavior and default-ON Lay flat orientation for STL/3MF remain unchanged; the existing Settings > Share link sheet (Messages, Email, Copy, More) stays separate from Export file Share.",
+    "EXPORT-SHARE-DRIVE-G5: Inner-screen (752 x 835) Export cards dock strictly clear of the x = 376 fold crease with >= 44 px touch-target heights."
+  ],
+  "frames": [
+    {
+      "name": "export-share-drive-01-desktop-supported",
+      "layout": "desktop",
+      "title": "Export Share - Android Share Sheet Supported (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Files Export menu showing Download and Share... side-by-side across .3da, STL, 3MF, STEP, OBJ, GLB, SVG, and G-code (.nc), with Android / Google Drive hint and Lay flat ON.",
+      "chrome": {
+        "subtitle": "Files Export & Share | Android Share Sheet (Google Drive)",
+        "right_label": "B&W mockup: Export Share",
+        "mode": "Part",
+        "show_right_rail": true,
+        "timeline_items": [
+          "Sketch 1",
+          "Extrude 1",
+          "Fillet 1",
+          "Files",
+          "Settings"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 106,
+          "y": 68,
+          "w": 624,
+          "h": 248,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.6
+        },
+        {
+          "type": "oblique_box",
+          "x": 272,
+          "y": 134,
+          "w": 210,
+          "h": 112,
+          "dx": 56,
+          "dy": -36,
+          "label": "bracket.3da (ready to export)"
+        },
+        {
+          "type": "callout",
+          "x": 106,
+          "y": 338,
+          "w": 624,
+          "h": 292,
+          "title": "Export > Share (Google Drive if installed)",
+          "lines": [
+            "- Uses Web Share API with files (navigator.canShare + navigator.share).",
+            "- On Android, tapping Share... opens the native OS Share sheet.",
+            "- Google Drive (Save to Drive) appears whenever installed.",
+            "- Offline-first: no OAuth, no cloud account, no package probing.",
+            "- Formats covered: .3da, STL, 3MF, STEP, OBJ, GLB, SVG, G-code .nc.",
+            "- Lay flat (default ON) applies identically to STL/3MF Share & Download.",
+            "- Download saves the file locally exactly as today.",
+            "- Settings > Share... link sheet stays separate (Messages/Email/Copy/More).",
+            "- Canceling the OS Share sheet (AbortError) closes silently."
+          ]
+        },
+        {
+          "type": "rect",
+          "x": 756,
+          "y": 66,
+          "w": 424,
+          "h": 584,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 12
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 96,
+          "txt": "Files - Export & Share",
+          "size": 16,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1162,
+          "y": 96,
+          "txt": "[X]",
+          "size": 13,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 774,
+          "y": 108,
+          "w": 388,
+          "h": 32,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 786,
+          "y": 128,
+          "txt": "Android: Share... > Save to Drive (if installed)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "checkbox",
+          "x": 774,
+          "y": 152,
+          "label": "Lay flat for 3D print (STL / 3MF)",
+          "checked": true,
+          "size": 12.5
+        },
+        {
+          "type": "line",
+          "x1": 774,
+          "y1": 178,
+          "x2": 1162,
+          "y2": 178,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 196,
+          "txt": "Format",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 938,
+          "y": 196,
+          "txt": "Local save",
+          "size": 11.5,
+          "bold": true,
+          "anchor": "middle"
+        },
+        {
+          "type": "text",
+          "x": 1092,
+          "y": 196,
+          "txt": "OS Share sheet",
+          "size": 11.5,
+          "bold": true,
+          "anchor": "middle"
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 230,
+          "txt": ".3da project",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 208,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 208,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "active": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 274,
+          "txt": "STL mesh",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 252,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 252,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 318,
+          "txt": "3MF print",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 296,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 296,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 362,
+          "txt": "STEP solid",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 340,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 340,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 406,
+          "txt": "OBJ mesh",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 384,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 384,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 450,
+          "txt": "GLB scene",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 428,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 428,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 494,
+          "txt": "SVG sketch",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 472,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 472,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 538,
+          "txt": "G-code (.nc)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 516,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 516,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "line",
+          "x1": 774,
+          "y1": 564,
+          "x2": 1162,
+          "y2": 564,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 586,
+          "txt": "Also available inside Export SVG and CAM Post Export dialogs.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 606,
+          "txt": "Offline-first: no OAuth sign-in required.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 626,
+          "txt": "Settings > Share... link sheet stays separate.",
+          "size": 11.5
+        }
+      ]
+    },
+    {
+      "name": "export-share-drive-02-desktop-zip-fallback",
+      "layout": "desktop",
+      "title": "Export Share - Android Allowlist .zip Fallback (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Raw CAD extension rejected by navigator.canShare({ files }), automatically wrapped in .zip (application/zip) with inline note, toast, and Android Share sheet preview.",
+      "chrome": {
+        "subtitle": "Files Export & Share | .zip Allowlist Fallback",
+        "right_label": "B&W mockup: .zip fallback",
+        "mode": "Part",
+        "show_right_rail": true,
+        "timeline_items": [
+          "Sketch 1",
+          "Extrude 1",
+          "Fillet 1",
+          "Files",
+          "Settings"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 106,
+          "y": 68,
+          "w": 624,
+          "h": 212,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.6
+        },
+        {
+          "type": "oblique_box",
+          "x": 272,
+          "y": 118,
+          "w": 190,
+          "h": 98,
+          "dx": 52,
+          "dy": -34,
+          "label": "bracket.stl (raw blocked -> .zip)"
+        },
+        {
+          "type": "toast",
+          "cx": 418,
+          "y": 292,
+          "text": "Wrapped bracket.stl as .zip for Android Share",
+          "w": 420,
+          "h": 34
+        },
+
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 350,
+          "w": 300,
+          "h": 280,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 14
+        },
+        {
+          "type": "text",
+          "x": 124,
+          "y": 380,
+          "txt": "Android Share Sheet",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 124,
+          "y": 402,
+          "txt": "bracket.stl.zip  (application/zip)",
+          "size": 12
+        },
+        {
+          "type": "line",
+          "x1": 124,
+          "y1": 414,
+          "x2": 388,
+          "y2": 414,
+          "sw": 1.0
+        },
+        {
+          "type": "button",
+          "x": 124,
+          "y": 428,
+          "w": 264,
+          "h": 40,
+          "label": "Save to Drive (Google Drive)",
+          "active": true,
+          "size": 12.5
+        },
+        {
+          "type": "button",
+          "x": 124,
+          "y": 478,
+          "w": 264,
+          "h": 36,
+          "label": "Files / Nearby Share",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 124,
+          "y": 524,
+          "w": 264,
+          "h": 36,
+          "label": "Email / Messages",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 124,
+          "y": 592,
+          "txt": "Shown by OS when Google Drive",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 124,
+          "y": 608,
+          "txt": "is installed on the device.",
+          "size": 11.5
+        },
+
+        {
+          "type": "callout",
+          "x": 426,
+          "y": 350,
+          "w": 304,
+          "h": 280,
+          "title": "Allowlist Fallback Flow",
+          "lines": [
+            "1. Try navigator.canShare({",
+            "     files: [rawFile] }).",
+            "2. If raw CAD ext rejected",
+            "   (.stl/.step/.obj/.glb/.nc),",
+            "   wrap bytes in .zip with",
+            "   type application/zip.",
+            "3. Re-check canShare with",
+            "   bracket.stl.zip.",
+            "4. Show toast & open Share."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 756,
+          "y": 66,
+          "w": 424,
+          "h": 584,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 12
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 96,
+          "txt": "Files - Export & Share",
+          "size": 16,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1162,
+          "y": 96,
+          "txt": "[X]",
+          "size": 13,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 774,
+          "y": 108,
+          "w": 388,
+          "h": 52,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 786,
+          "y": 129,
+          "txt": "NOTE: Raw .stl rejected by browser Share allowlist.",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 786,
+          "y": 148,
+          "txt": "Wrapped as bracket.stl.zip (application/zip) for Share.",
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 774,
+          "y": 172,
+          "label": "Lay flat for 3D print (STL / 3MF)",
+          "checked": true,
+          "size": 12.5
+        },
+        {
+          "type": "line",
+          "x1": 774,
+          "y1": 198,
+          "x2": 1162,
+          "y2": 198,
+          "sw": 1.0
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 232,
+          "txt": ".3da project",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 210,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 210,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 276,
+          "txt": "STL mesh",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 254,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 254,
+          "w": 150,
+          "h": 32,
+          "label": "Share (.zip)",
+          "active": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 320,
+          "txt": "3MF print",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 298,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 298,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 364,
+          "txt": "STEP solid",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 342,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 342,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 408,
+          "txt": "OBJ mesh",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 386,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 386,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 452,
+          "txt": "GLB scene",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 430,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 430,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 496,
+          "txt": "SVG sketch",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 474,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 474,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 540,
+          "txt": "G-code (.nc)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 518,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 518,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "line",
+          "x1": 774,
+          "y1": 566,
+          "x2": 1162,
+          "y2": 566,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 588,
+          "txt": "Download always saves the raw file (e.g. bracket.stl).",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 608,
+          "txt": "If .zip is also rejected, falls back to Download + toast.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 628,
+          "txt": "Settings > Share... link sheet stays separate.",
+          "size": 11.5
+        }
+      ]
+    },
+    {
+      "name": "export-share-drive-03-desktop-unsupported",
+      "layout": "desktop",
+      "title": "Export Share - Unsupported Browser Graceful State (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Browsers without navigator.canShare({ files }) show dashed disabled Share... buttons with an inline note pointing to Download while all Download actions stay active.",
+      "chrome": {
+        "subtitle": "Files Export & Share | Unsupported Browser State",
+        "right_label": "B&W mockup: unsupported",
+        "mode": "Part",
+        "show_right_rail": true,
+        "timeline_items": [
+          "Sketch 1",
+          "Extrude 1",
+          "Fillet 1",
+          "Files",
+          "Settings"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 106,
+          "y": 68,
+          "w": 624,
+          "h": 248,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.6
+        },
+        {
+          "type": "oblique_box",
+          "x": 272,
+          "y": 134,
+          "w": 210,
+          "h": 112,
+          "dx": 56,
+          "dy": -36,
+          "label": "bracket.3da"
+        },
+        {
+          "type": "callout",
+          "x": 106,
+          "y": 338,
+          "w": 624,
+          "h": 292,
+          "title": "Unsupported Browser Behavior",
+          "lines": [
+            "- Detected when navigator.share or navigator.canShare is missing",
+            "  or rejects both raw and .zip test payloads.",
+            "- Share... buttons stay visibly disabled (dashed outline) with",
+            "  a short inline note pointing users to Download.",
+            "- All Download actions remain fully enabled and unchanged.",
+            "- Tooltip on disabled Share... explains why it is unavailable:",
+            "  'File sharing unavailable in this browser - use Download.'",
+            "- Settings > Share... link sheet (Messages/Email/Copy) still",
+            "  opens separately as before (More hides if no Web Share)."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 756,
+          "y": 66,
+          "w": 424,
+          "h": 584,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 12
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 96,
+          "txt": "Files - Export & Share",
+          "size": 16,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1162,
+          "y": 96,
+          "txt": "[X]",
+          "size": 13,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 774,
+          "y": 108,
+          "w": 388,
+          "h": 42,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 786,
+          "y": 126,
+          "txt": "File Share unavailable in this browser.",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 786,
+          "y": 143,
+          "txt": "Use Download to save files locally.",
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 774,
+          "y": 164,
+          "label": "Lay flat for 3D print (STL / 3MF)",
+          "checked": true,
+          "size": 12.5
+        },
+        {
+          "type": "line",
+          "x1": 774,
+          "y1": 190,
+          "x2": 1162,
+          "y2": 190,
+          "sw": 1.0
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 224,
+          "txt": ".3da project",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 202,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 202,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 268,
+          "txt": "STL mesh",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 246,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 246,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 312,
+          "txt": "3MF print",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 290,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 290,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 356,
+          "txt": "STEP solid",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 334,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 334,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 400,
+          "txt": "OBJ mesh",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 378,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 378,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 444,
+          "txt": "GLB scene",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 422,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 422,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 488,
+          "txt": "SVG sketch",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 466,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 466,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "text",
+          "x": 774,
+          "y": 532,
+          "txt": "G-code (.nc)",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 882,
+          "y": 510,
+          "w": 118,
+          "h": 32,
+          "label": "Download",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 1012,
+          "y": 510,
+          "w": 150,
+          "h": 32,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "line",
+          "x1": 774,
+          "y1": 560,
+          "x2": 1162,
+          "y2": 560,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 584,
+          "txt": "No dead button: disabled state explains fallback.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 774,
+          "y": 606,
+          "txt": "Settings > Share... link sheet remains separate.",
+          "size": 11.5
+        }
+      ]
+    },
+    {
+      "name": "export-share-drive-04-inner-supported",
+      "layout": "inner",
+      "title": "Export Share - Android Supported (Inner Screen 752x835)",
+      "caption": "752x835 crease-safe inner screen. Export & Share card docked strictly right of fold x=376 (x=388..660) with >= 44 px touch targets and Google Drive hint.",
+      "chrome": {
+        "mode": "Part",
+        "status_pill": "Export & Share · Android supported"
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 96,
+          "y": 78,
+          "w": 266,
+          "h": 240,
+          "step": 36,
+          "dash": "2,6",
+          "sw": 0.6
+        },
+        {
+          "type": "oblique_box",
+          "x": 134,
+          "y": 146,
+          "w": 144,
+          "h": 92,
+          "dx": 42,
+          "dy": -28,
+          "label": "bracket.3da"
+        },
+        {
+          "type": "callout",
+          "x": 96,
+          "y": 352,
+          "w": 266,
+          "h": 236,
+          "title": "Crease-Safe Touch",
+          "lines": [
+            "- Card strictly right of",
+            "  fold x = 376 (gap 12 px).",
+            "- All buttons h = 44 px.",
+            "- Opens Android Share:",
+            "  Save to Drive if installed.",
+            "- Offline-first, no OAuth.",
+            "- Settings > Share... stays",
+            "  a separate link sheet."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 68,
+          "w": 272,
+          "h": 714,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 12
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 96,
+          "txt": "Export & Share",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 646,
+          "y": 96,
+          "txt": "[X]",
+          "size": 13,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 402,
+          "y": 106,
+          "w": 244,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 412,
+          "y": 127,
+          "txt": "Share > Google Drive (if installed)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "checkbox",
+          "x": 402,
+          "y": 150,
+          "label": "Lay flat (STL / 3MF)",
+          "checked": true,
+          "size": 11.5
+        },
+        {
+          "type": "line",
+          "x1": 402,
+          "y1": 176,
+          "x2": 646,
+          "y2": 176,
+          "sw": 1.0
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 186,
+          "w": 134,
+          "h": 44,
+          "label": ".3da DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 186,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "active": true,
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 240,
+          "w": 134,
+          "h": 44,
+          "label": "STL DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 240,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 294,
+          "w": 134,
+          "h": 44,
+          "label": "3MF DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 294,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 348,
+          "w": 134,
+          "h": 44,
+          "label": "STEP DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 348,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 402,
+          "w": 134,
+          "h": 44,
+          "label": "OBJ DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 402,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 456,
+          "w": 134,
+          "h": 44,
+          "label": "GLB DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 456,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 510,
+          "w": 134,
+          "h": 44,
+          "label": "SVG DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 510,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 564,
+          "w": 134,
+          "h": 44,
+          "label": "G-code DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 564,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "line",
+          "x1": 402,
+          "y1": 626,
+          "x2": 646,
+          "y2": 626,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 650,
+          "txt": "Download saves raw file as today.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 672,
+          "txt": "All targets >= 44 px tall.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 694,
+          "txt": "Clears fold x=376 and right rail.",
+          "size": 11.5
+        }
+      ]
+    },
+    {
+      "name": "export-share-drive-05-inner-zip-fallback",
+      "layout": "inner",
+      "title": "Export Share - .zip Fallback (Inner Screen 752x835)",
+      "caption": "752x835 crease-safe inner screen. Left half shows Android Share sheet with bracket.stl.zip and Save to Drive; right half shows Export card with .zip allowlist fallback note and >= 44 px targets.",
+      "chrome": {
+        "mode": "Part",
+        "status_pill": "Export & Share · .zip fallback"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 96,
+          "y": 78,
+          "w": 268,
+          "h": 310,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 14
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 108,
+          "txt": "Android Share Sheet",
+          "size": 14.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 130,
+          "txt": "bracket.stl.zip",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 148,
+          "txt": "type: application/zip",
+          "size": 11.5
+        },
+        {
+          "type": "line",
+          "x1": 112,
+          "y1": 160,
+          "x2": 348,
+          "y2": 160,
+          "sw": 1.0
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 176,
+          "w": 236,
+          "h": 46,
+          "label": "Save to Drive",
+          "active": true,
+          "size": 13
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 234,
+          "w": 236,
+          "h": 44,
+          "label": "Files / Nearby Share",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 112,
+          "y": 290,
+          "w": 236,
+          "h": 44,
+          "label": "Email / Messages",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 362,
+          "txt": "Drive appears when installed.",
+          "size": 11.5
+        },
+
+        {
+          "type": "toast",
+          "cx": 230,
+          "y": 416,
+          "text": "Wrapped .stl as .zip for Share",
+          "w": 260,
+          "h": 34
+        },
+        {
+          "type": "callout",
+          "x": 96,
+          "y": 476,
+          "w": 268,
+          "h": 174,
+          "title": "Why .zip Fallback?",
+          "lines": [
+            "- Android Chrome allowlist",
+            "  rejects some raw CAD files.",
+            "- App wraps bytes in .zip",
+            "  and re-checks canShare.",
+            "- Raw Download unchanged."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 68,
+          "w": 272,
+          "h": 714,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 12
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 96,
+          "txt": "Export & Share",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 646,
+          "y": 96,
+          "txt": "[X]",
+          "size": 13,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 402,
+          "y": 106,
+          "w": 244,
+          "h": 54,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 412,
+          "y": 126,
+          "txt": "Raw .stl rejected by allowlist.",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 412,
+          "y": 146,
+          "txt": "Sharing bracket.stl.zip instead.",
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 402,
+          "y": 172,
+          "label": "Lay flat (STL / 3MF)",
+          "checked": true,
+          "size": 11.5
+        },
+        {
+          "type": "line",
+          "x1": 402,
+          "y1": 198,
+          "x2": 646,
+          "y2": 198,
+          "sw": 1.0
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 210,
+          "w": 134,
+          "h": 44,
+          "label": ".3da DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 210,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 264,
+          "w": 134,
+          "h": 44,
+          "label": "STL DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 264,
+          "w": 102,
+          "h": 44,
+          "label": "Share .zip",
+          "active": true,
+          "size": 11.5
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 318,
+          "w": 134,
+          "h": 44,
+          "label": "3MF DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 318,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 372,
+          "w": 134,
+          "h": 44,
+          "label": "STEP DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 372,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 426,
+          "w": 134,
+          "h": 44,
+          "label": "OBJ DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 426,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 480,
+          "w": 134,
+          "h": 44,
+          "label": "GLB DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 480,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 534,
+          "w": 134,
+          "h": 44,
+          "label": "SVG DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 534,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 588,
+          "w": 134,
+          "h": 44,
+          "label": "G-code DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 588,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "size": 12
+        },
+
+        {
+          "type": "line",
+          "x1": 402,
+          "y1": 648,
+          "x2": 646,
+          "y2": 648,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 672,
+          "txt": "Download saves raw .stl file.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 694,
+          "txt": "Fallback to DL if .zip blocked.",
+          "size": 11.5
+        }
+      ]
+    },
+    {
+      "name": "export-share-drive-06-inner-unsupported",
+      "layout": "inner",
+      "title": "Export Share - Unsupported Browser (Inner Screen 752x835)",
+      "caption": "752x835 crease-safe inner screen. Disabled dashed Share... buttons with inline note pointing to Download; all Download actions stay enabled and >= 44 px tall.",
+      "chrome": {
+        "mode": "Part",
+        "status_pill": "Export & Share · Unsupported browser"
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 96,
+          "y": 78,
+          "w": 266,
+          "h": 240,
+          "step": 36,
+          "dash": "2,6",
+          "sw": 0.6
+        },
+        {
+          "type": "oblique_box",
+          "x": 134,
+          "y": 146,
+          "w": 144,
+          "h": 92,
+          "dx": 42,
+          "dy": -28,
+          "label": "bracket.3da"
+        },
+        {
+          "type": "callout",
+          "x": 96,
+          "y": 352,
+          "w": 266,
+          "h": 216,
+          "title": "Graceful Fallback",
+          "lines": [
+            "- File Share API missing or",
+            "  blocked in this browser.",
+            "- Share... buttons disabled",
+            "  with note pointing to DL.",
+            "- Download stays enabled.",
+            "- Settings > Share... link",
+            "  sheet stays separate."
+          ]
+        },
+
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 68,
+          "w": 272,
+          "h": 714,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 12
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 96,
+          "txt": "Export & Share",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 646,
+          "y": 96,
+          "txt": "[X]",
+          "size": 13,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 402,
+          "y": 106,
+          "w": 244,
+          "h": 48,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 412,
+          "y": 126,
+          "txt": "File Share unavailable here.",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 412,
+          "y": 144,
+          "txt": "Use Download to save files.",
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 402,
+          "y": 166,
+          "label": "Lay flat (STL / 3MF)",
+          "checked": true,
+          "size": 11.5
+        },
+        {
+          "type": "line",
+          "x1": 402,
+          "y1": 192,
+          "x2": 646,
+          "y2": 192,
+          "sw": 1.0
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 204,
+          "w": 134,
+          "h": 44,
+          "label": ".3da DL",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 204,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 258,
+          "w": 134,
+          "h": 44,
+          "label": "STL DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 258,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 312,
+          "w": 134,
+          "h": 44,
+          "label": "3MF DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 312,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 366,
+          "w": 134,
+          "h": 44,
+          "label": "STEP DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 366,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 420,
+          "w": 134,
+          "h": 44,
+          "label": "OBJ DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 420,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 474,
+          "w": 134,
+          "h": 44,
+          "label": "GLB DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 474,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 528,
+          "w": 134,
+          "h": 44,
+          "label": "SVG DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 528,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "button",
+          "x": 402,
+          "y": 582,
+          "w": 134,
+          "h": 44,
+          "label": "G-code DL",
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 544,
+          "y": 582,
+          "w": 102,
+          "h": 44,
+          "label": "Share...",
+          "disabled": true,
+          "size": 12
+        },
+
+        {
+          "type": "line",
+          "x1": 402,
+          "y1": 642,
+          "x2": 646,
+          "y2": 642,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 666,
+          "txt": "All Download buttons active.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 688,
+          "txt": "All targets >= 44 px tall.",
+          "size": 11.5
+        }
+      ]
+    }
+  ]
+}
