@@ -46,6 +46,27 @@ type CamSimStateDeps = {
   readonly setSimResult: (r: StockSimulationResult | null) => void;
 };
 
+function useCleanViewChromeEscape(
+  cleanStockView: boolean,
+  setCleanStockView: (next: boolean) => void,
+): void {
+  useEffect(() => {
+    if (!cleanStockView || typeof document === 'undefined') return undefined;
+    document.body.dataset.camCleanView = 'true';
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setCleanStockView(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      delete document.body.dataset.camCleanView;
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [cleanStockView, setCleanStockView]);
+}
+
 function useCamSimState(deps: CamSimStateDeps) {
   const { simSpeed, speedRef, onChangeSimSpeed } = useSimSpeed();
   const { showMillHeadAndHolder, onToggleShowMillHead } = useShowMillHead();
@@ -62,12 +83,11 @@ function useCamSimState(deps: CamSimStateDeps) {
   const { setPlaying: setCylPlaying } = cyl;
   const runSimAt = useStockSimRunner(deps);
   const { panel } = deps;
-
   useEffect(() => {
     if (panel !== 'simulate' && !cleanStockView) setSimPlaying(false);
     if (panel !== 'none') setCleanStockView(false);
   }, [cleanStockView, panel, setSimPlaying]);
-
+  useCleanViewChromeEscape(cleanStockView, setCleanStockView);
   useSimPlaybackLoop({
     enabled: deps.active && (panel === 'simulate' || cleanStockView) && stock.playing,
     speedRef,
@@ -78,12 +98,10 @@ function useCamSimState(deps: CamSimStateDeps) {
     },
     run: (p01) => runSimAt(p01, simNcActive && deps.ncText ? deps.ncText : undefined),
   });
-
   const stopPlayback = useCallback(() => {
     setSimPlaying(false);
     setCylPlaying(false);
   }, [setCylPlaying, setSimPlaying]);
-
   const onScrubSim = useCallback(
     (p01: number) => {
       setSimProgress01(p01);

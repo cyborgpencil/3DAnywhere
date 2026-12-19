@@ -95,7 +95,17 @@ async function checkSimMillHeadToggle(page: Page): Promise<void> {
     window.localStorage.getItem('3da.cam.showMillHeadAndHolder.v1'),
   );
   expect(persisted).toBe('0');
-  await page.getByTestId('cam-sim-close').click();
+  await page.getByTestId('cam-sim-run-btn').click();
+  await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-cam-sim-mesh', 'true', {
+    timeout: 30_000,
+  });
+  await page.getByTestId('cam-sim-clean-view').click();
+  await expect(page.locator('body')).toHaveAttribute('data-cam-clean-view', 'true');
+  await expect(page.getByTestId('status-pill')).toBeHidden();
+  await expect(page.getByTestId('bottom-files')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).not.toHaveAttribute('data-cam-clean-view', 'true');
+  await expect(page.getByTestId('status-pill')).toBeVisible();
 }
 
 test.describe('Carvera Community tools, CNC tool type editing & CAM sim mill head toggle', () => {

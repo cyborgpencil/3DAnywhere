@@ -168,7 +168,7 @@ export async function runStockSimJob(args: {
     tools: data.tools,
     segments: args.segments,
     progress01: args.progress01,
-    gridSize: 240,
+    gridSize: 360,
     fixturePreset: data.setups?.[0]?.fixturePreset,
     gcodeText: args.gcodeText,
   };

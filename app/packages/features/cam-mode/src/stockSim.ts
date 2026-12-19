@@ -13,9 +13,16 @@ import { buildDropTriangles } from './dropCutter';
 import { checkToolpathFixtureCollisions, computeFixtureKeepOuts } from './fixtures';
 import { parseCamGcodeToSegments } from './gcodeParser';
 import { getCachedDropBvh, getCachedPartEnvelope } from './partEnvelopeCache';
-import { isVerticalUpwardRetract, pushRapidWarning, resolveExactGougeEnvZ } from './stockSimGuards';
+import {
+  CAM_SIM_MAX_CELLS,
+  computeSimGridDims,
+  isVerticalUpwardRetract,
+  pushRapidWarning,
+  resolveExactGougeEnvZ,
+  type SimGridDims,
+} from './stockSimGuards';
 
-export const CAM_SIM_MAX_CELLS = 16_000_000;
+export { CAM_SIM_MAX_CELLS, computeSimGridDims, type SimGridDims };
 
 export type CamSimWarningKind =
   'gouge' | 'rapid-collision' | 'fixture-collision' | 'stickout-exceeded';
@@ -74,51 +81,9 @@ export type StockSimulationResult = {
   readonly downsampled: boolean;
   readonly cellSizeMm: number;
   readonly simBackend?: CamSimBackend | undefined;
+  readonly activeToolId?: string | undefined;
+  readonly activeToolTipMm?: Vec3Mm | undefined;
 };
-
-export type SimGridDims = {
-  readonly nx: number;
-  readonly ny: number;
-  readonly dx: number;
-  readonly dy: number;
-  readonly totalCells: number;
-  readonly downsampled: boolean;
-  readonly cellSizeMm: number;
-};
-
-/** Computes Z-map grid dimensions capped at `CAM_SIM_MAX_CELLS` (16M cells). */
-export function computeSimGridDims(
-  stock: CamStockBox,
-  requestedGridSize?: number,
-  requestedCellSizeMm?: number,
-): SimGridDims {
-  const spanX = Math.max(1, stock.max.x - stock.min.x);
-  const spanY = Math.max(1, stock.max.y - stock.min.y);
-  let nx = Math.max(16, requestedGridSize ?? 48);
-  let ny = nx;
-  if (requestedCellSizeMm && requestedCellSizeMm > 0) {
-    nx = Math.max(16, Math.ceil(spanX / requestedCellSizeMm) + 1);
-    ny = Math.max(16, Math.ceil(spanY / requestedCellSizeMm) + 1);
-  }
-  let downsampled = false;
-  if (nx * ny > CAM_SIM_MAX_CELLS) {
-    const scale = Math.sqrt(CAM_SIM_MAX_CELLS / (nx * ny));
-    nx = Math.max(16, Math.floor(nx * scale));
-    ny = Math.max(16, Math.floor(ny * scale));
-    downsampled = true;
-  }
-  const dx = Math.max(0.05, spanX / (nx - 1));
-  const dy = Math.max(0.05, spanY / (ny - 1));
-  return {
-    nx,
-    ny,
-    dx,
-    dy,
-    totalCells: nx * ny,
-    downsampled,
-    cellSizeMm: Math.max(dx, dy),
-  };
-}
 
 export function toolZOffsetAtDist(d: number, tool: CamTool): number {
   if (tool.kind === 'flat' || tool.kind === 'drill' || tool.kind === 'thread') return 0;
@@ -416,6 +381,49 @@ function stepCpuToolEnvelope(
   };
 }
 
+function buildCpuStockSimResult(args: {
+  readonly segs: readonly CamToolpathSegment[];
+  readonly limit: number;
+  readonly dims: SimGridDims;
+  readonly input: StockSimulationInput;
+  readonly grid: Float32Array;
+  readonly gougeMask: Uint8Array;
+  readonly dirty: DirtyTracker;
+  readonly warnings: CamSimWarning[];
+  readonly counts: { rapid: number; gouges: number; stickout: number };
+  readonly activeToolId: string;
+}): StockSimulationResult {
+  const { segs, limit, dims, input, grid, gougeMask, dirty, warnings, counts, activeToolId } = args;
+  const fixtureCollisions = appendFixtureWarnings(segs.slice(0, limit), input, warnings);
+  const dirtyRect = dirty.touched
+    ? { minX: dirty.minX, minY: dirty.minY, maxX: dirty.maxX, maxY: dirty.maxY }
+    : null;
+  return {
+    stockMesh: buildHeightfieldMesh(grid, dims.nx, dims.ny, input.stock, dims.dx, dims.dy),
+    removedPct: computeRemovedPct(grid, input.stock),
+    rapidCollisions: counts.rapid,
+    gouges: counts.gouges,
+    fixtureCollisions,
+    stickoutWarnings: counts.stickout,
+    stepsSimulated: limit,
+    warnings,
+    heightfield: {
+      nx: dims.nx,
+      ny: dims.ny,
+      dx: dims.dx,
+      dy: dims.dy,
+      heights: grid,
+      gougeMask,
+      dirtyRect,
+    },
+    downsampled: dims.downsampled,
+    cellSizeMm: dims.cellSizeMm,
+    simBackend: 'cpu-worker',
+    activeToolId,
+    activeToolTipMm: limit > 0 ? segs[limit - 1]?.end : undefined,
+  };
+}
+
 /** Runs 3D Z-map heightfield stock removal, gouge/rapid/fixture/stick-out warnings, and surface meshing. */
 export function simulateStockRemoval(input: StockSimulationInput): StockSimulationResult {
   const parsed =
@@ -447,53 +455,39 @@ export function simulateStockRemoval(input: StockSimulationInput): StockSimulati
   const counts = { rapid: 0, gouges: 0, stickout: 0 };
   const stickoutChecked = { warned: false };
   const tcCursor = { idx: 0 };
-
   for (let s = 0; s < limit; s += 1) {
     const resolved = stepCpuToolEnvelope(s, toolChanges, tcCursor, input, dims, activeTool, env);
     activeTool = resolved.activeTool;
     env = resolved.env;
     const seg = segs[s];
-    if (!seg) continue;
-    checkSegmentPhysics(
-      seg,
-      s,
-      grid,
-      env,
-      bvh,
-      gougeMask,
-      dims,
-      input,
-      activeTool,
-      dirty,
-      warnings,
-      counts,
-      stickoutChecked,
-    );
+    if (seg) {
+      checkSegmentPhysics(
+        seg,
+        s,
+        grid,
+        env,
+        bvh,
+        gougeMask,
+        dims,
+        input,
+        activeTool,
+        dirty,
+        warnings,
+        counts,
+        stickoutChecked,
+      );
+    }
   }
-  const fixtureCollisions = appendFixtureWarnings(segs.slice(0, limit), input, warnings);
-  const removedPct = computeRemovedPct(grid, input.stock);
-  return {
-    stockMesh: buildHeightfieldMesh(grid, dims.nx, dims.ny, input.stock, dims.dx, dims.dy),
-    removedPct,
-    rapidCollisions: counts.rapid,
-    gouges: counts.gouges,
-    fixtureCollisions,
-    stickoutWarnings: counts.stickout,
-    stepsSimulated: limit,
+  return buildCpuStockSimResult({
+    segs,
+    limit,
+    dims,
+    input,
+    grid,
+    gougeMask,
+    dirty,
     warnings,
-    heightfield: {
-      nx: dims.nx,
-      ny: dims.ny,
-      dx: dims.dx,
-      dy: dims.dy,
-      heights: grid,
-      gougeMask,
-      dirtyRect: dirty.touched
-        ? { minX: dirty.minX, minY: dirty.minY, maxX: dirty.maxX, maxY: dirty.maxY }
-        : null,
-    },
-    downsampled: dims.downsampled,
-    cellSizeMm: dims.cellSizeMm,
-    simBackend: 'cpu-worker',
-  };
+    counts,
+    activeToolId: activeTool.id,
+  });
 }

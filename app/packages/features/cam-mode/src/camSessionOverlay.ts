@@ -87,7 +87,10 @@ export function buildCamOverlaySpec(args: {
     machine: bridge.buildCamMachineVisual({
       stockPreview,
       panel,
-      toolId: resolveOverlayToolId(s, panel),
+      toolId:
+        (panel === 'simulate' || cleanStockView) && s.simResult?.activeToolId
+          ? s.simResult.activeToolId
+          : resolveOverlayToolId(s, panel),
       segments,
       simProgress01: activeProgress,
       hasSimMesh: Boolean(stockMesh),
@@ -97,6 +100,8 @@ export function buildCamOverlaySpec(args: {
       plateGridKind: s.setupMeta?.plateGridKind,
       showMillHeadAndHolder,
       showInCleanView: cleanStockView && (simPlaying || (simProgress01 > 0 && simProgress01 < 1)),
+      simToolTipMm:
+        panel === 'simulate' || cleanStockView ? s.simResult?.activeToolTipMm : undefined,
     }),
   };
 }

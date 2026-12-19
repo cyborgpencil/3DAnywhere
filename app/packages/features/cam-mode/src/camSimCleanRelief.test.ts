@@ -151,4 +151,39 @@ describe('CAM simulation clean relief guards', () => {
     };
     expect(simulateStockRemoval(input).gouges).toBeGreaterThan(0);
   });
+
+  it('tracks activeToolId and activeToolTipMm across M6 tool changes in multi-op gcodeText', () => {
+    const multiGcode = [
+      'G21 G90 G17',
+      'T11 M6',
+      'G0 Z5.000',
+      'G1 X0.000 Y0.000 Z-1.000 F400',
+      'T12 M6',
+      'G1 X4.000 Y2.000 Z-2.000 F300',
+    ].join('\n');
+    const mid = simulateStockRemoval({
+      stock,
+      meshes: [makeReliefBlock(12, 12, 8)],
+      tool: roughTool,
+      tools: [roughTool, vbit],
+      gridSize: 24,
+      progress01: 0.4,
+      segments: [],
+      gcodeText: multiGcode,
+    });
+    const end = simulateStockRemoval({
+      stock,
+      meshes: [makeReliefBlock(12, 12, 8)],
+      tool: roughTool,
+      tools: [roughTool, vbit],
+      gridSize: 24,
+      progress01: 1,
+      segments: [],
+      gcodeText: multiGcode,
+    });
+    expect(mid.activeToolId).toBe(roughTool.id);
+    expect(end.activeToolId).toBe(vbit.id);
+    expect(end.activeToolTipMm?.x).toBeCloseTo(4, 3);
+    expect(end.activeToolTipMm?.y).toBeCloseTo(2, 3);
+  });
 });

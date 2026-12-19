@@ -185,6 +185,7 @@ export function buildCamMachineVisual(args: {
   readonly plateGridKind?: CamPlateGridKind | undefined;
   readonly showMillHeadAndHolder?: boolean | undefined;
   readonly showInCleanView?: boolean | undefined;
+  readonly simToolTipMm?: Vec3Mm | undefined;
 }): CamOverlaySpec['machine'] {
   const activeTool = args.tools.find((t) => t.id === args.toolId) ?? args.tools[0];
   const toolDiameterMm = activeTool?.diameterMm ?? 3.175;
@@ -196,9 +197,12 @@ export function buildCamMachineVisual(args: {
   };
   const hasRotary = args.panel === 'rotary' || args.segments.some((s) => s.aDeg !== undefined);
   const rawTip =
-    (args.panel === 'simulate' || args.panel === 'rotary') && args.segments.length > 0
-      ? sampleToolpathTip(args.segments, args.simProgress01, homeMm)
-      : homeMm;
+    args.simToolTipMm && (args.panel === 'simulate' || args.showInCleanView)
+      ? args.simToolTipMm
+      : (args.panel === 'simulate' || args.panel === 'rotary' || args.showInCleanView) &&
+          args.segments.length > 0
+        ? sampleToolpathTip(args.segments, args.simProgress01, homeMm)
+        : homeMm;
   const toolTipMm: Vec3Mm =
     hasRotary && args.panel === 'rotary' && args.segments.length > 0
       ? { x: rawTip.x, y: 0, z: Math.max(0, Math.hypot(rawTip.y, rawTip.z)) }

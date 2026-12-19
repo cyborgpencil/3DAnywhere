@@ -16,6 +16,7 @@ import type {
   FeatureHostContext,
   HostBodyMeshView,
   ProjectDocument,
+  Vec3Mm,
 } from '@3da/core';
 import type { CamSetupMetaPatch } from './CamSetupPanel';
 import type { LeftRailPartAction } from '@3da/ui';
@@ -284,6 +285,7 @@ export type CamFeatureSessionBridge = {
     readonly plateGridKind?: CamPlateGridKind | undefined;
     readonly showMillHeadAndHolder?: boolean | undefined;
     readonly showInCleanView?: boolean | undefined;
+    readonly simToolTipMm?: Vec3Mm | undefined;
   }) => CamOverlaySpec['machine'];
   readonly buildCamRailActions: (args: {
     readonly panel: CamPanelKind;

@@ -789,3 +789,7 @@
     min-width: 44px;
   }
 }
+
+body[data-cam-clean-view='true'] .app-shell > :not(.app-shell__canvas) {
+  display: none !important;
+}

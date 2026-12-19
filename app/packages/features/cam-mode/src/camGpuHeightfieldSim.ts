@@ -168,8 +168,20 @@ function buildGpuResult(args: {
   readonly gougeMask: Uint8Array;
   readonly warnings: CamSimWarning[];
   readonly counts: { rapid: number; gouges: number; stickout: number };
+  readonly activeToolId: string;
 }): StockSimulationResult {
-  const { segs, limit, dims, input, heights, dirtyRect, gougeMask, warnings, counts } = args;
+  const {
+    segs,
+    limit,
+    dims,
+    input,
+    heights,
+    dirtyRect,
+    gougeMask,
+    warnings,
+    counts,
+    activeToolId,
+  } = args;
   const fixtureCollisions = appendFixtureWarnings(segs.slice(0, limit), input, warnings);
   const initH = Math.max(0.1, input.stock.max.z - input.stock.min.z);
   let remainSum = 0;
@@ -198,6 +210,8 @@ function buildGpuResult(args: {
     downsampled: dims.downsampled,
     cellSizeMm: dims.cellSizeMm,
     simBackend: 'webgl2-worker',
+    activeToolId,
+    activeToolTipMm: limit > 0 ? segs[limit - 1]?.end : undefined,
   };
 }
 
@@ -405,6 +419,7 @@ function runGpuSimulationPass(
     gougeMask,
     warnings,
     counts,
+    activeToolId: activeTool.id,
   });
 }
 
