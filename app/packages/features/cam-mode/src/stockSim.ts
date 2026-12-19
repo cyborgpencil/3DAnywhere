@@ -6,12 +6,14 @@ import type {
   CamToolpathSegment,
   Vec3Mm,
 } from '@3da/core';
+import type { FlatBvhDropCutter } from './bvhDropCutter';
 import { buildBvhDropCutter, queryBvhDropCutterZ } from './bvhDropCutter';
 import type { IndexedMeshData } from './camDefaults';
 import { buildDropTriangles } from './dropCutter';
 import { checkToolpathFixtureCollisions, computeFixtureKeepOuts } from './fixtures';
 import { parseCamGcodeToSegments } from './gcodeParser';
-import { getCachedPartEnvelope } from './partEnvelopeCache';
+import { getCachedDropBvh, getCachedPartEnvelope } from './partEnvelopeCache';
+import { isVerticalUpwardRetract, pushRapidWarning, resolveExactGougeEnvZ } from './stockSimGuards';
 
 export const CAM_SIM_MAX_CELLS = 16_000_000;
 
@@ -241,6 +243,7 @@ function checkSegmentPhysics(
   segIdx: number,
   grid: Float32Array,
   env: Float32Array,
+  bvh: FlatBvhDropCutter | null,
   gougeMask: Uint8Array,
   dims: SimGridDims,
   input: StockSimulationInput,
@@ -270,21 +273,17 @@ function checkSegmentPhysics(
     const iy = Math.max(0, Math.min(dims.ny - 1, Math.round((py - stock.min.y) / dims.dy)));
     const cellIdx = iy * dims.nx + ix;
     if (seg.kind === 'rapid') {
+      if (isVerticalUpwardRetract(seg)) return;
       if (!rapidHit && pz < (grid[cellIdx] ?? stock.max.z) - 0.15) {
         counts.rapid += 1;
         rapidHit = true;
-        warnings.push({
-          kind: 'rapid-collision',
-          severity: 'warning',
-          segmentIndex: segIdx,
-          position: { x: px, y: py, z: pz },
-          message: `Rapid move below uncut stock at seg ${String(segIdx)} (${px.toFixed(1)}, ${py.toFixed(1)}, ${pz.toFixed(1)})`,
-        });
+        pushRapidWarning(warnings, segIdx, px, py, pz);
       }
       continue;
     }
     const envZ = env[cellIdx] ?? stock.min.z;
-    if (input.meshes.length > 0 && pz < envZ - 0.25) {
+    const exactEnvZ = resolveExactGougeEnvZ(bvh, px, py, pz, envZ, tool, stock.min.z);
+    if (input.meshes.length > 0 && pz < exactEnvZ - 0.25) {
       gougeMask[cellIdx] = 1;
       counts.gouges += 1;
       if (!gougeHit) {
@@ -294,8 +293,8 @@ function checkSegmentPhysics(
           severity: 'error',
           segmentIndex: segIdx,
           position: { x: px, y: py, z: pz },
-          depthMm: envZ - pz,
-          message: `Gouge ${(envZ - pz).toFixed(2)} mm below target at seg ${String(segIdx)}`,
+          depthMm: exactEnvZ - pz,
+          message: `Gouge ${(exactEnvZ - pz).toFixed(2)} mm below target at seg ${String(segIdx)}`,
         });
       }
     }
@@ -402,6 +401,7 @@ export function simulateStockRemoval(input: StockSimulationInput): StockSimulati
   const grid = new Float32Array(dims.totalCells).fill(input.stock.max.z);
   const gougeMask = new Uint8Array(dims.totalCells);
   let activeTool = input.tool;
+  const bvh = input.meshes.length > 0 ? getCachedDropBvh(input.meshes) : null;
   let env = getCachedPartEnvelope(
     input.meshes,
     input.stock,
@@ -432,6 +432,7 @@ export function simulateStockRemoval(input: StockSimulationInput): StockSimulati
       s,
       grid,
       env,
+      bvh,
       gougeMask,
       dims,
       input,

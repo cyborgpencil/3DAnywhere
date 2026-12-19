@@ -48,11 +48,13 @@ function SimActionsRow(props: {
   readonly playing: boolean;
   readonly hasToolpath: boolean;
   readonly hasNc: boolean;
+  readonly hasSimResult: boolean;
   readonly busy: boolean;
   readonly onClose: () => void;
   readonly onTogglePlay: () => void;
   readonly onRunSim: () => void;
   readonly onRunSimNc?: (() => void) | undefined;
+  readonly onCleanView?: (() => void) | undefined;
 }): ReactElement {
   return (
     <div className="dlg-btns">
@@ -79,6 +81,20 @@ function SimActionsRow(props: {
       >
         {props.playing ? 'Pause' : 'Play'}
       </button>
+      {props.onCleanView ? (
+        <button
+          type="button"
+          className="dlg-btn cam-btn--sec"
+          data-testid="cam-sim-clean-view"
+          disabled={!props.hasSimResult}
+          onPointerDown={(e) => {
+            e.preventDefault();
+          }}
+          onClick={props.onCleanView}
+        >
+          Clean View
+        </button>
+      ) : null}
       {props.onRunSimNc ? (
         <button
           type="button"
@@ -121,6 +137,7 @@ export function CamSimulationPanel(props: {
   readonly onTogglePlay: () => void;
   readonly onRunSim: () => void;
   readonly onRunSimNc?: (() => void) | undefined;
+  readonly onCleanView?: (() => void) | undefined;
   readonly speed?: number | undefined;
   readonly onChangeSpeed?: ((speed: number) => void) | undefined;
   readonly onClose: () => void;
@@ -168,11 +185,13 @@ export function CamSimulationPanel(props: {
         playing={props.playing}
         hasToolpath={props.hasToolpath}
         hasNc={Boolean(props.hasNc)}
+        hasSimResult={Boolean(props.simResult)}
         busy={props.busy}
         onClose={props.onClose}
         onTogglePlay={props.onTogglePlay}
         onRunSim={props.onRunSim}
         onRunSimNc={props.onRunSimNc}
+        onCleanView={props.onCleanView}
       />
     </div>
   );

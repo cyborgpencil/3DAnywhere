@@ -294,7 +294,7 @@ export function generateParallelFinishing(
   const vy = ux;
   const halfSpan = Math.hypot(max.x - min.x, max.y - min.y) / 2;
   const step = Math.max(0.25, input.stepoverMm);
-  const alongStep = Math.max(0.5, Math.min(2, step * 1.25));
+  const alongStep = Math.max(0.35, Math.min(1.25, step));
   const safeZ = max.z + input.safeZMm;
   const rows = Math.max(1, Math.ceil((2 * halfSpan) / step));
   const segments: CamToolpathSegment[] = [];
@@ -312,6 +312,25 @@ export function generateParallelFinishing(
       const y = cy + uCoord * uy + vCoord * vy;
       if (x < min.x || x > max.x || y < min.y || y > max.y) continue;
       const z = queryBvhDropCutterZ(bvh, x, y, input.tool, min.z, input.stockToLeaveMm);
+      const prev = rowPts[rowPts.length - 1];
+      if (prev && Math.abs(z - prev.z) > 0.35 && Math.hypot(x - prev.x, y - prev.y) > 0.25) {
+        const mx = (prev.x + x) * 0.5;
+        const my = (prev.y + y) * 0.5;
+        const mz = queryBvhDropCutterZ(bvh, mx, my, input.tool, min.z, input.stockToLeaveMm);
+        const peakZ = Math.max(prev.z, z, mz);
+        if (z > prev.z + 0.35) {
+          // Climb steep walls cleanly without diagonal chord cuts through the upper shoulder.
+          rowPts.push({ x: prev.x, y: prev.y, z: peakZ });
+          if (peakZ > z + 0.05) rowPts.push({ x, y, z: peakZ });
+        } else if (peakZ > prev.z + 0.05) {
+          // Step over any intervening peak before descending into the lower valley.
+          rowPts.push({ x: prev.x, y: prev.y, z: peakZ });
+          rowPts.push({ x, y, z: peakZ });
+        } else {
+          // Clear steep upper shoulders horizontally before descending into lower valleys.
+          rowPts.push({ x, y, z: prev.z });
+        }
+      }
       rowPts.push({ x, y, z });
     }
     if (rowPts.length >= 2) pushPolylineWithRapid(segments, rowPts, safeZ, cursor);

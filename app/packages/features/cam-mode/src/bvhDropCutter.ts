@@ -194,6 +194,77 @@ function evalTriCutterContact(
   return best;
 }
 
+type BvhBuildCtx = {
+  readonly triangles: readonly BvhTriangle[];
+  readonly triOrder: Uint32Array;
+  readonly cx: Float32Array;
+  readonly cy: Float32Array;
+  readonly nodeBounds: Float32Array;
+  readonly nodeMeta: Int32Array;
+  nodeCount: number;
+};
+
+function buildBvhNode(ctx: BvhBuildCtx, start: number, end: number): number {
+  const { triangles, triOrder, cx, cy, nodeBounds, nodeMeta } = ctx;
+  const nodeIdx = ctx.nodeCount;
+  ctx.nodeCount += 1;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  let cMinX = Infinity;
+  let cMaxX = -Infinity;
+  let cMinY = Infinity;
+  let cMaxY = -Infinity;
+  for (let i = start; i < end; i += 1) {
+    const ti = triOrder[i] as number;
+    const t = triangles[ti] as BvhTriangle;
+    if (t.minX < minX) minX = t.minX;
+    if (t.maxX > maxX) maxX = t.maxX;
+    if (t.minY < minY) minY = t.minY;
+    if (t.maxY > maxY) maxY = t.maxY;
+    if (t.maxZ > maxZ) maxZ = t.maxZ;
+    const triCx = cx[ti] as number;
+    const triCy = cy[ti] as number;
+    if (triCx < cMinX) cMinX = triCx;
+    if (triCx > cMaxX) cMaxX = triCx;
+    if (triCy < cMinY) cMinY = triCy;
+    if (triCy > cMaxY) cMaxY = triCy;
+  }
+  const base = nodeIdx * 6;
+  nodeBounds[base] = minX;
+  nodeBounds[base + 1] = minY;
+  nodeBounds[base + 2] = 0;
+  nodeBounds[base + 3] = maxX;
+  nodeBounds[base + 4] = maxY;
+  nodeBounds[base + 5] = maxZ;
+
+  const count = end - start;
+  if (count <= LEAF_MAX_TRIS) {
+    nodeMeta[nodeIdx * 2] = ~start;
+    nodeMeta[nodeIdx * 2 + 1] = count;
+    return nodeIdx;
+  }
+  const useX = cMaxX - cMinX >= cMaxY - cMinY;
+  const midCoord = useX ? (cMinX + cMaxX) * 0.5 : (cMinY + cMaxY) * 0.5;
+  let mid = start;
+  for (let i = start; i < end; i += 1) {
+    const ti = triOrder[i] as number;
+    const c = useX ? (cx[ti] as number) : (cy[ti] as number);
+    if (c <= midCoord) {
+      const tmp = triOrder[mid] as number;
+      triOrder[mid] = ti;
+      triOrder[i] = tmp;
+      mid += 1;
+    }
+  }
+  if (mid === start || mid === end) mid = (start + end) >> 1;
+  nodeMeta[nodeIdx * 2] = buildBvhNode(ctx, start, mid);
+  nodeMeta[nodeIdx * 2 + 1] = buildBvhNode(ctx, mid, end);
+  return nodeIdx;
+}
+
 /** Builds a flat typed-array AABB BVH for pure-TS worker drop-cutter queries. */
 export function buildBvhDropCutter(triangles: readonly BvhTriangle[]): FlatBvhDropCutter {
   const n = triangles.length;
@@ -207,64 +278,23 @@ export function buildBvhDropCutter(triangles: readonly BvhTriangle[]): FlatBvhDr
     cy[i] = (t.minY + t.maxY) * 0.5;
   }
   const maxNodes = Math.max(1, 2 * n);
-  const nodeBounds = new Float32Array(maxNodes * 6);
-  const nodeMeta = new Int32Array(maxNodes * 2);
-  let nodeCount = 0;
-
-  const buildNode = (start: number, end: number): number => {
-    const nodeIdx = nodeCount;
-    nodeCount += 1;
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    let maxZ = -Infinity;
-    for (let i = start; i < end; i += 1) {
-      const t = triangles[triOrder[i] as number] as BvhTriangle;
-      if (t.minX < minX) minX = t.minX;
-      if (t.maxX > maxX) maxX = t.maxX;
-      if (t.minY < minY) minY = t.minY;
-      if (t.maxY > maxY) maxY = t.maxY;
-      if (t.maxZ > maxZ) maxZ = t.maxZ;
-    }
-    const base = nodeIdx * 6;
-    nodeBounds[base] = minX;
-    nodeBounds[base + 1] = minY;
-    nodeBounds[base + 2] = 0;
-    nodeBounds[base + 3] = maxX;
-    nodeBounds[base + 4] = maxY;
-    nodeBounds[base + 5] = maxZ;
-
-    const count = end - start;
-    if (count <= LEAF_MAX_TRIS) {
-      nodeMeta[nodeIdx * 2] = ~start;
-      nodeMeta[nodeIdx * 2 + 1] = count;
-      return nodeIdx;
-    }
-
-    const useX = maxX - minX >= maxY - minY;
-    const midCoord = useX ? (minX + maxX) * 0.5 : (minY + maxY) * 0.5;
-    let mid = start;
-    for (let i = start; i < end; i += 1) {
-      const ti = triOrder[i] as number;
-      const c = useX ? (cx[ti] as number) : (cy[ti] as number);
-      if (c <= midCoord) {
-        const tmp = triOrder[mid] as number;
-        triOrder[mid] = ti;
-        triOrder[i] = tmp;
-        mid += 1;
-      }
-    }
-    if (mid === start || mid === end) mid = (start + end) >> 1;
-    const left = buildNode(start, mid);
-    const right = buildNode(mid, end);
-    nodeMeta[nodeIdx * 2] = left;
-    nodeMeta[nodeIdx * 2 + 1] = right;
-    return nodeIdx;
+  const ctx: BvhBuildCtx = {
+    triangles,
+    triOrder,
+    cx,
+    cy,
+    nodeBounds: new Float32Array(maxNodes * 6),
+    nodeMeta: new Int32Array(maxNodes * 2),
+    nodeCount: 0,
   };
-
-  if (n > 0) buildNode(0, n);
-  return { triangles, triOrder, nodeBounds, nodeMeta, nodeCount };
+  if (n > 0) buildBvhNode(ctx, 0, n);
+  return {
+    triangles,
+    triOrder,
+    nodeBounds: ctx.nodeBounds,
+    nodeMeta: ctx.nodeMeta,
+    nodeCount: ctx.nodeCount,
+  };
 }
 
 /** Evaluates highest collision-free cutter tip Z at XY using flat typed-array BVH traversal. */
@@ -283,7 +313,7 @@ export function queryBvhDropCutterZ(
   const qMinY = y - r;
   const qMaxY = y + r;
   let bestZ = floorZ;
-  const stack = new Int32Array(64);
+  let stack = new Int32Array(128);
   let sp = 0;
   stack[sp] = 0;
   sp += 1;
@@ -311,7 +341,12 @@ export function queryBvhDropCutterZ(
         if (qMaxX < tri.minX || qMinX > tri.maxX || qMaxY < tri.minY || qMinY > tri.maxY) continue;
         bestZ = evalTriCutterContact(x, y, r, tri, tool, bestZ);
       }
-    } else if (sp + 2 < stack.length) {
+    } else {
+      if (sp + 2 > stack.length) {
+        const grown = new Int32Array(stack.length * 2);
+        grown.set(stack);
+        stack = grown;
+      }
       stack[sp] = metaA;
       stack[sp + 1] = metaB;
       sp += 2;

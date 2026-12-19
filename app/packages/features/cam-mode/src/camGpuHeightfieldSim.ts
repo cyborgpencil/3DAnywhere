@@ -1,4 +1,5 @@
 import type { CamStockBox, CamTool, CamToolpathSegment } from '@3da/core';
+import type { FlatBvhDropCutter } from './bvhDropCutter';
 import {
   applyGpuToolUniforms,
   createGpuHeightfieldResources,
@@ -12,7 +13,7 @@ import {
   type OffscreenScopeLike,
 } from './camGpuHeightfieldGl';
 import { parseCamGcodeToSegments } from './gcodeParser';
-import { getCachedPartEnvelope } from './partEnvelopeCache';
+import { getCachedDropBvh, getCachedPartEnvelope } from './partEnvelopeCache';
 import {
   appendFixtureWarnings,
   buildHeightfieldMesh,
@@ -22,6 +23,7 @@ import {
   type StockSimulationInput,
   type StockSimulationResult,
 } from './stockSim';
+import { isVerticalUpwardRetract, resolveExactGougeEnvZ } from './stockSimGuards';
 
 export { decodeRgbaHeightsToGrid, encodeNormalizedDepth24 };
 
@@ -101,6 +103,7 @@ function sampleCutSegmentAndQueueStamps(
   segIdx: number,
   steps: number,
   env: Float32Array,
+  bvh: FlatBvhDropCutter | null,
   gougeMask: Uint8Array,
   dims: SimGridDims,
   input: StockSimulationInput,
@@ -122,7 +125,8 @@ function sampleCutSegmentAndQueueStamps(
     const iy = Math.max(0, Math.min(dims.ny - 1, Math.round((py - stock.min.y) / dims.dy)));
     const cellIdx = iy * dims.nx + ix;
     const envZ = env[cellIdx] ?? stock.min.z;
-    if (input.meshes.length > 0 && pz < envZ - 0.25) {
+    const exactEnvZ = resolveExactGougeEnvZ(bvh, px, py, pz, envZ, tool, stock.min.z);
+    if (input.meshes.length > 0 && pz < exactEnvZ - 0.25) {
       gougeMask[cellIdx] = 1;
       counts.gouges += 1;
       if (!gougeHit) {
@@ -132,8 +136,8 @@ function sampleCutSegmentAndQueueStamps(
           severity: 'error',
           segmentIndex: segIdx,
           position: { x: px, y: py, z: pz },
-          depthMm: envZ - pz,
-          message: `Gouge ${(envZ - pz).toFixed(2)} mm below target at seg ${String(segIdx)}`,
+          depthMm: exactEnvZ - pz,
+          message: `Gouge ${(exactEnvZ - pz).toFixed(2)} mm below target at seg ${String(segIdx)}`,
         });
       }
     }
@@ -245,6 +249,7 @@ function stepGpuSimulationSegment(args: {
   readonly input: StockSimulationInput;
   readonly activeTool: CamTool;
   readonly env: Float32Array;
+  readonly bvh: FlatBvhDropCutter | null;
   readonly gougeMask: Uint8Array;
   readonly stamps: number[];
   readonly warnings: CamSimWarning[];
@@ -260,6 +265,7 @@ function stepGpuSimulationSegment(args: {
   );
   const steps = Math.max(1, Math.ceil(dist / Math.max(0.5, activeTool.diameterMm * 0.4)));
   if (seg.kind === 'rapid') {
+    if (isVerticalUpwardRetract(seg)) return;
     if (Math.min(seg.start.z, seg.end.z) >= input.stock.max.z - 0.15) return;
     if (stamps.length > 0 || cachedGrid.grid === null) {
       flushGpuStamps(res, stamps);
@@ -274,6 +280,7 @@ function stepGpuSimulationSegment(args: {
     segIdx,
     steps,
     args.env,
+    args.bvh,
     args.gougeMask,
     dims,
     input,
@@ -331,6 +338,7 @@ function runGpuSimulationPass(
   let activeTool = input.tool;
   prepareGpuPass(res, input.stock, dims, activeTool);
   const gougeMask = new Uint8Array(dims.totalCells);
+  const bvh = input.meshes.length > 0 ? getCachedDropBvh(input.meshes) : null;
   let env = getCachedPartEnvelope(
     input.meshes,
     input.stock,
@@ -375,6 +383,7 @@ function runGpuSimulationPass(
       input,
       activeTool,
       env,
+      bvh,
       gougeMask,
       stamps,
       warnings,

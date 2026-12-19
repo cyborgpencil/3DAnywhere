@@ -181,4 +181,84 @@ describe('CAM-3D-A pure-TS BVH drop-cutter, mesh intake, relief & islands', () =
     });
     expect(result.segments.length).toBeGreaterThan(4);
   });
+
+  it('keeps balanced depth and zero drop-cutter misses on watertight bottom-fan relief meshes', () => {
+    const cols = 130;
+    const rows = 68;
+    const widthMm = 260;
+    const heightMm = 136;
+    const topVertCount = cols * rows;
+    const perimeter: number[] = [];
+    for (let r = 0; r < rows - 1; r += 1) perimeter.push(r * cols);
+    for (let c = 0; c < cols - 1; c += 1) perimeter.push((rows - 1) * cols + c);
+    for (let r = rows - 1; r > 0; r -= 1) perimeter.push(r * cols + (cols - 1));
+    for (let c = cols - 1; c > 0; c -= 1) perimeter.push(c);
+    const pLen = perimeter.length;
+    const positions = new Float32Array((topVertCount + pLen + 1) * 3);
+    for (let r = 0; r < rows; r += 1) {
+      const y = (0.5 - r / (rows - 1)) * heightMm;
+      for (let c = 0; c < cols; c += 1) {
+        const idx = r * cols + c;
+        positions[idx * 3] = (c / (cols - 1) - 0.5) * widthMm;
+        positions[idx * 3 + 1] = y;
+        positions[idx * 3 + 2] = 10 + 8 * (c / (cols - 1));
+      }
+    }
+    for (let i = 0; i < pLen; i += 1) {
+      const tp = (perimeter[i] as number) * 3;
+      const dst = (topVertCount + i) * 3;
+      positions[dst] = positions[tp] as number;
+      positions[dst + 1] = positions[tp + 1] as number;
+      positions[dst + 2] = 0;
+    }
+    const indicesArr: number[] = [];
+    for (let r = 0; r < rows - 1; r += 1) {
+      for (let c = 0; c < cols - 1; c += 1) {
+        const tl = r * cols + c;
+        const bl = (r + 1) * cols + c;
+        indicesArr.push(tl, bl, bl + 1, tl, bl + 1, tl + 1);
+      }
+    }
+    const botCenter = topVertCount + pLen;
+    for (let i = 0; i < pLen; i += 1) {
+      const next = (i + 1) % pLen;
+      const p0 = perimeter[i] as number;
+      const p1 = perimeter[next] as number;
+      indicesArr.push(
+        p1,
+        p0,
+        topVertCount + i,
+        p1,
+        topVertCount + i,
+        topVertCount + next,
+        botCenter,
+        topVertCount + next,
+        topVertCount + i,
+      );
+    }
+    const bvh = buildBvhDropCutter(
+      buildDropTriangles([{ positions, indices: new Uint32Array(indicesArr) }]),
+    );
+    let maxDepth = 0;
+    const walk = (nodeIdx: number, depth: number): void => {
+      if (depth > maxDepth) maxDepth = depth;
+      const left = bvh.nodeMeta[nodeIdx * 2] as number;
+      const right = bvh.nodeMeta[nodeIdx * 2 + 1] as number;
+      if (left >= 0) {
+        walk(left, depth + 1);
+        walk(right, depth + 1);
+      }
+    };
+    walk(0, 1);
+    expect(maxDepth).toBeLessThanOrEqual(32);
+
+    const vbit02 = DEFAULT_CAM_TOOLS.find((t) => t.id === 'tool-vbit-30-02');
+    if (!vbit02) throw new Error('Missing tool-vbit-30-02');
+    const misses: number[] = [];
+    for (let x = -128; x <= 128; x += 2) {
+      const z = queryBvhDropCutterZ(bvh, x, 0, vbit02, 0, 0);
+      if (z < 10) misses.push(x);
+    }
+    expect(misses).toEqual([]);
+  });
 });

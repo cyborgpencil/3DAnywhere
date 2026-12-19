@@ -230,6 +230,7 @@ export type CamHeightfieldVisualInput = {
   readonly heights: Float32Array;
   readonly gougeMask?: Uint8Array | undefined;
   readonly dirtyRect?: CamHeightfieldDirtyRect | null | undefined;
+  readonly materialTone?: 'metal' | 'wood' | undefined;
 };
 
 export type CamOverlaySpec = {
@@ -241,6 +242,7 @@ export type CamOverlaySpec = {
   readonly guideCurves?: readonly CamGuideCurveVisual[] | undefined;
   readonly machine?: CamMachineVisual | null | undefined;
   readonly rotaryAngleDeg?: number | undefined;
+  readonly cleanStockView?: boolean | undefined;
 };
 
 /** Host port for camera, viewport sizing, workspace mode, and external tool preview overlays. */

@@ -1,9 +1,10 @@
 import type { CamStockBox, CamTool } from '@3da/core';
-import { buildBvhDropCutter, queryBvhDropCutterZ } from './bvhDropCutter';
+import { buildBvhDropCutter, queryBvhDropCutterZ, type FlatBvhDropCutter } from './bvhDropCutter';
 import type { IndexedMeshData } from './camDefaults';
 import { buildDropTriangles } from './dropCutter';
 
 const MAX_ENVELOPE_ENTRIES = 8;
+const bvhCache = new Map<string, FlatBvhDropCutter>();
 const envelopeCache = new Map<string, Float32Array>();
 
 function fnv1aFloat(hash: number, v: number): number {
@@ -54,6 +55,25 @@ function buildEnvelopeKey(
   return `${fingerprintMeshes(meshes)}|${bounds}|${String(nx)}x${String(ny)}|${geom}`;
 }
 
+/** Returns a cached flat drop-cutter BVH for `meshes` (bounded LRU). */
+export function getCachedDropBvh(meshes: readonly IndexedMeshData[]): FlatBvhDropCutter | null {
+  if (meshes.length === 0) return null;
+  const key = fingerprintMeshes(meshes);
+  const cached = bvhCache.get(key);
+  if (cached) {
+    bvhCache.delete(key);
+    bvhCache.set(key, cached);
+    return cached;
+  }
+  const bvh = buildBvhDropCutter(buildDropTriangles(meshes));
+  bvhCache.set(key, bvh);
+  if (bvhCache.size > MAX_ENVELOPE_ENTRIES) {
+    const oldest = bvhCache.keys().next().value;
+    if (oldest !== undefined) bvhCache.delete(oldest);
+  }
+  return bvh;
+}
+
 /** Computes `computePartEnvelope` with a bounded LRU cache across playback ticks and M6 tools. */
 export function getCachedPartEnvelope(
   meshes: readonly IndexedMeshData[],
@@ -73,11 +93,20 @@ export function getCachedPartEnvelope(
     return cached;
   }
   const env = new Float32Array(nx * ny).fill(stock.min.z);
-  const bvh = buildBvhDropCutter(buildDropTriangles(meshes));
-  for (let iy = 0; iy < ny; iy += 1) {
-    const y = stock.min.y + iy * dy;
-    for (let ix = 0; ix < nx; ix += 1) {
-      env[iy * nx + ix] = queryBvhDropCutterZ(bvh, stock.min.x + ix * dx, y, tool, stock.min.z, 0);
+  const bvh = getCachedDropBvh(meshes);
+  if (bvh) {
+    for (let iy = 0; iy < ny; iy += 1) {
+      const y = stock.min.y + iy * dy;
+      for (let ix = 0; ix < nx; ix += 1) {
+        env[iy * nx + ix] = queryBvhDropCutterZ(
+          bvh,
+          stock.min.x + ix * dx,
+          y,
+          tool,
+          stock.min.z,
+          0,
+        );
+      }
     }
   }
   envelopeCache.set(key, env);
@@ -89,5 +118,6 @@ export function getCachedPartEnvelope(
 }
 
 export function clearPartEnvelopeCache(): void {
+  bvhCache.clear();
   envelopeCache.clear();
 }

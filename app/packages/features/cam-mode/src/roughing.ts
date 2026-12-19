@@ -24,6 +24,7 @@ function appendCutRun(
   segments: CamToolpathSegment[],
   pts: readonly Vec3Mm[],
   safeZ: number,
+  stockMaxZ: number,
   rampLeadIn: boolean,
   cursor: { pos: Vec3Mm | null },
 ): void {
@@ -40,7 +41,11 @@ function appendCutRun(
   }
   if (rampLeadIn && pts.length >= 2) {
     const second = pts[1] as Vec3Mm;
-    const rampTop: Vec3Mm = { x: first.x, y: first.y, z: Math.min(safeZ, first.z + 2) };
+    const rampTop: Vec3Mm = {
+      x: first.x,
+      y: first.y,
+      z: Math.min(safeZ, Math.max(stockMaxZ + 0.5, first.z + 2)),
+    };
     segments.push({ start: topStart, end: rampTop, kind: 'rapid' });
     segments.push({ start: rampTop, end: second, kind: 'plunge' });
     for (let i = 2; i < pts.length; i += 1) {
@@ -96,13 +101,13 @@ export function generatePocketRoughing(
         if (prevZ > partZ + 0.02) {
           run.push({ x, y, z: Math.max(sliceZ, partZ) });
         } else if (run.length >= 2) {
-          appendCutRun(segments, run, safeZ, input.rampLeadIn, cursor);
+          appendCutRun(segments, run, safeZ, max.z, input.rampLeadIn, cursor);
           run = [];
         } else {
           run = [];
         }
       }
-      if (run.length >= 2) appendCutRun(segments, run, safeZ, input.rampLeadIn, cursor);
+      if (run.length >= 2) appendCutRun(segments, run, safeZ, max.z, input.rampLeadIn, cursor);
     }
     hooks?.onProgress?.(lv, levels);
   }
@@ -139,7 +144,7 @@ export function generateContour3d(
       const partZ = queryBvhDropCutterZ(bvh, x, y, input.tool, min.z, input.stockToLeaveMm);
       return { x, y, z: Math.max(zSlice, partZ) };
     });
-    appendCutRun(segments, loopPts, safeZ, input.rampLeadIn, cursor);
+    appendCutRun(segments, loopPts, safeZ, max.z, input.rampLeadIn, cursor);
     hooks?.onProgress?.(lv, levels);
   }
   if (cursor.pos) {

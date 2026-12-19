@@ -20,6 +20,7 @@ import {
   useSimSpeed,
   useStockSimRunner,
 } from './useCamSimPlayback';
+import { buildCamOverlaySpec } from './camSessionOverlay';
 import type { CamToolpathResult, StockSimulationResult } from './index';
 
 export type {
@@ -30,7 +31,7 @@ export type {
   CamRunnerStateSlice,
 } from './camSessionBridge';
 
-function useCamSimState(deps: {
+type CamSimStateDeps = {
   readonly active: boolean;
   readonly panel: CamPanelKind;
   readonly meshes: readonly HostBodyMeshView[];
@@ -42,11 +43,14 @@ function useCamSimState(deps: {
   readonly runCylinderSimAt: (p01: number) => Promise<void>;
   readonly setBusy: (v: boolean) => void;
   readonly setSimResult: (r: StockSimulationResult | null) => void;
-}) {
+};
+
+function useCamSimState(deps: CamSimStateDeps) {
   const { simSpeed, speedRef, onChangeSimSpeed } = useSimSpeed();
   const stock = useSimProgress();
   const { setPlaying: setSimPlaying, setProgress01: setSimProgress01 } = stock;
   const [simNcActive, setSimNcActive] = useState(false);
+  const [cleanStockView, setCleanStockView] = useState(false);
   const cyl = useCylSimPlayback({
     active: deps.active,
     panel: deps.panel,
@@ -59,6 +63,7 @@ function useCamSimState(deps: {
 
   useEffect(() => {
     if (panel !== 'simulate') setSimPlaying(false);
+    if (panel !== 'none') setCleanStockView(false);
   }, [panel, setSimPlaying]);
 
   useSimPlaybackLoop({
@@ -89,7 +94,6 @@ function useCamSimState(deps: {
   const onTogglePlaySim = useCallback(() => {
     setSimPlaying((p) => !p);
   }, [setSimPlaying]);
-
   const runSimNc = useCallback(() => {
     if (!deps.ncText) return;
     setSimNcActive(true);
@@ -97,7 +101,6 @@ function useCamSimState(deps: {
     setSimPlaying(false);
     void runSimAt(1, deps.ncText);
   }, [deps.ncText, runSimAt, setSimPlaying, setSimProgress01]);
-
   return {
     simProgress01: stock.progress01,
     simPlaying: stock.playing,
@@ -112,6 +115,8 @@ function useCamSimState(deps: {
     runSimAt,
     setSimNcActive,
     runSimNc,
+    cleanStockView,
+    setCleanStockView,
     onScrubSim,
     onTogglePlaySim,
   };
@@ -206,6 +211,11 @@ function buildCamSecondaryChromeHandlers(
       void sim.runSimAt(sim.simProgress01);
     },
     onRunSimNc: sim.runSimNc,
+    onCleanStockView: () => {
+      sim.setCleanStockView(true);
+      s.setPanel('none');
+      sim.stopPlayback();
+    },
     onExportNc: s.onExportNc,
     onShareNc: s.onShareNc,
     onOpenPost: () => {
@@ -293,19 +303,25 @@ function buildCamChromeProps(
   };
 }
 
-function useCamLifecycle(deps: CamFeatureSessionDeps, stopPlayback: () => void) {
+function useCamLifecycle(
+  deps: CamFeatureSessionDeps,
+  stopPlayback: () => void,
+  clearCleanView: () => void,
+) {
   const { host, state: s, bridge } = deps;
   const enter = useCallback(async () => {
+    clearCleanView();
     s.setActive(true);
     await bridge.initDraftsOnEnter(host.document.getDocument(), s);
-  }, [bridge, host.document, s]);
+  }, [bridge, clearCleanView, host.document, s]);
 
   const exit = useCallback(() => {
     s.setActive(false);
     s.setPanel('none');
     s.setBusy(false);
+    clearCleanView();
     stopPlayback();
-  }, [s, stopPlayback]);
+  }, [clearCleanView, s, stopPlayback]);
 
   useEffect(
     () =>
@@ -320,84 +336,44 @@ function useCamLifecycle(deps: CamFeatureSessionDeps, stopPlayback: () => void) 
   return { enter, exit };
 }
 
-function sampleRotaryAngleAt(
-  segments: readonly NonNullable<CamOverlaySpec['segments']>[number][],
-  progress01: number,
-): number {
-  if (segments.length === 0) return 0;
-  const clamped = Math.max(0, Math.min(1, progress01));
-  const scaled = clamped * segments.length;
-  const idx = Math.min(segments.length - 1, Math.floor(scaled));
-  const prevA = idx > 0 ? (segments[idx - 1]?.aDeg ?? 0) : (segments[0]?.aDeg ?? 0);
-  const seg = segments[idx];
-  const endA = seg?.aDeg ?? prevA;
-  const frac = clamped >= 1 ? 1 : scaled - idx;
-  return prevA + (endA - prevA) * frac;
-}
-
-function resolveOverlayToolId(s: CamRunnerStateSlice, panel: CamPanelKind): string {
-  if (panel === 'roughing') return s.roughingDraft?.toolId ?? s.activeToolId;
-  if (panel === 'drilling') return s.drillingDraft?.toolId ?? s.activeToolId;
-  if (panel === 'rotary') return s.draft4Axis?.toolId ?? s.activeToolId;
-  return s.finishingDraft?.toolId ?? s.activeToolId;
-}
-
 function useCamOverlayAndRail(
   deps: CamFeatureSessionDeps,
   simProgress01: number,
   cylProgress01: number,
+  cleanStockView: boolean,
   stockPreview: CamStockBox | null,
   tools: ReturnType<CamFeatureSessionBridge['resolveCamProject']>['tools'],
   opsCount: number,
 ) {
   const { state: s, bridge } = deps;
   const { active, featureLoaded, panel } = s;
-  const overlay = useMemo<CamOverlaySpec | null>(() => {
-    if (!active || !featureLoaded || !stockPreview) return null;
-    const toolId = resolveOverlayToolId(s, panel);
-    const segments = s.result?.segments ?? [];
-    const hasRotary = segments.some((seg) => seg.aDeg !== undefined);
-    const stockMesh =
-      panel === 'simulate'
-        ? (s.simResult?.stockMesh ?? s.cylSimResult?.stockMesh)
-        : (s.cylSimResult?.stockMesh ?? undefined);
-    const rotaryAngleDeg =
-      panel === 'rotary' && hasRotary && cylProgress01 > 0 && cylProgress01 < 1
-        ? sampleRotaryAngleAt(segments, cylProgress01)
-        : undefined;
-    const activeProgress = panel === 'rotary' ? cylProgress01 : simProgress01;
-    return {
-      stock: stockPreview,
-      segments,
-      stockMesh,
-      heightfield:
-        panel === 'simulate' && s.simResult
-          ? {
-              stock: stockPreview,
-              nx: s.simResult.heightfield.nx,
-              ny: s.simResult.heightfield.ny,
-              heights: s.simResult.heightfield.heights,
-              gougeMask: s.simResult.heightfield.gougeMask,
-              dirtyRect: s.simResult.heightfield.dirtyRect,
-            }
-          : null,
-      simBackend: panel === 'simulate' ? s.simResult?.simBackend : undefined,
-      guideCurves: s.flowlineGuideCurves.length > 0 ? s.flowlineGuideCurves : undefined,
-      rotaryAngleDeg,
-      machine: bridge.buildCamMachineVisual({
-        stockPreview,
-        panel,
-        toolId,
-        segments,
-        simProgress01: activeProgress,
-        hasSimMesh: Boolean(stockMesh),
-        tools,
-        fixturePreset: s.setupMeta?.fixturePreset,
-        showPlateGrid: s.setupMeta?.showPlateGrid,
-        plateGridKind: s.setupMeta?.plateGridKind,
-      }),
-    };
-  }, [active, bridge, cylProgress01, featureLoaded, panel, s, simProgress01, stockPreview, tools]);
+  const overlay = useMemo<CamOverlaySpec | null>(
+    () =>
+      active && featureLoaded && stockPreview
+        ? buildCamOverlaySpec({
+            s,
+            bridge,
+            panel,
+            stockPreview,
+            tools,
+            simProgress01,
+            cylProgress01,
+            cleanStockView,
+          })
+        : null,
+    [
+      active,
+      bridge,
+      cleanStockView,
+      cylProgress01,
+      featureLoaded,
+      panel,
+      s,
+      simProgress01,
+      stockPreview,
+      tools,
+    ],
+  );
 
   const railActions = useMemo(
     () =>
@@ -436,7 +412,10 @@ export function useCamSession(deps: CamFeatureSessionDeps) {
     setBusy: s.setBusy,
     setSimResult: s.setSimResult,
   });
-  const { enter, exit } = useCamLifecycle(deps, sim.stopPlayback);
+  const clearCleanView = useCallback(() => {
+    sim.setCleanStockView(false);
+  }, [sim]);
+  const { enter, exit } = useCamLifecycle(deps, sim.stopPlayback, clearCleanView);
 
   const camProject = useMemo(
     () => (featureLoaded ? bridge.resolveCamProject(doc) : null),
@@ -453,6 +432,7 @@ export function useCamSession(deps: CamFeatureSessionDeps) {
     deps,
     sim.simProgress01,
     sim.cylProgress01,
+    sim.cleanStockView,
     stockPreview,
     camProject?.tools ?? [],
     camProject?.operations.length ?? 0,

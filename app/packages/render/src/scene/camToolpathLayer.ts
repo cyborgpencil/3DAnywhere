@@ -205,6 +205,11 @@ export function addCamOverlay(parent: Object3D, spec: CamOverlaySpec | null | un
   if (!hasStock && segs.length === 0 && guides.length === 0 && !spec.stockMesh) return;
   const group = new Group();
   group.name = 'cam-overlay';
+  if (spec.cleanStockView) {
+    if (spec.stockMesh && !spec.heightfield) addSimulatedStockMesh(group, spec.stockMesh);
+    parent.add(group);
+    return;
+  }
   if (spec.stock && spec.machine) {
     addCarveraAirMachineShapes(group, spec.stock, {
       ...spec.machine,

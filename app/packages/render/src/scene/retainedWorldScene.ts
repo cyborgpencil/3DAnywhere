@@ -18,7 +18,11 @@ import { addArtboards } from './artboardLayer';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
 import type { DisplayScene, DisplaySceneApplyStats } from './displayScene';
 import { disposeObject } from './disposeObject';
-import { createRetainedCamHeightfieldLayer } from './camHeightfieldLayer';
+import {
+  createRetainedCamHeightfieldLayer,
+  setCleanCamVisibility,
+  shouldSuppressCamOutline,
+} from './camHeightfieldLayer';
 import { addCamOverlay } from './camToolpathLayer';
 import { addPreviewPlanes } from './planePreview';
 import { addPrintabilityOverlay } from './printabilityOverlay';
@@ -441,6 +445,7 @@ export function createRetainedWorldScene(
       }
     }
     syncWorldDisplay(input, plan, applyDisplay);
+    setCleanCamVisibility(groups, input.camOverlay);
     const marks = groups.get('marks');
     if (marks && plan.viewportChanged && !plan.rebuild.includes('marks')) {
       resizeSelectionMarks(marks, input.viewport);
@@ -456,6 +461,9 @@ export function createRetainedWorldScene(
         : { rebuild: [], cameraChanged: false, viewportChanged: false, redraw: false },
     applyDisplayScene: applyDisplay,
     getSelectionOutlineData: () => {
+      if (shouldSuppressCamOutline(last?.camOverlay)) {
+        return { occluders: [], targets: [], xray: false };
+      }
       const solidData = solidsLayer?.getOutlineMeshes?.() ?? { occluders: [], selected: [] };
       const imageTargets = imagesLayer?.getOutlineMeshes?.() ?? [];
       return {

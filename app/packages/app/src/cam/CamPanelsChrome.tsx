@@ -126,6 +126,7 @@ export type CamPanelsChromeProps = {
   readonly onTogglePlaySim: () => void;
   readonly onRunSim: () => void;
   readonly onRunSimNc?: (() => void) | undefined;
+  readonly onCleanStockView?: (() => void) | undefined;
   readonly onExportNc: () => void;
   readonly onShareNc?: (() => void) | undefined;
   readonly onOpenPost: () => void;
@@ -297,6 +298,7 @@ function renderSimOpsAndPostPanels(
         onChangeSpeed={p.onChangeSimSpeed}
         onRunSim={p.onRunSim}
         onRunSimNc={p.camV2Enabled ? p.onRunSimNc : undefined}
+        onCleanView={p.onCleanStockView}
         onClose={p.onClosePanel}
       />
     );

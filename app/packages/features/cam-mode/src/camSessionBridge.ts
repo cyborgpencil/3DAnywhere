@@ -242,6 +242,7 @@ export type CamChromeRenderProps = {
   readonly onTogglePlaySim: () => void;
   readonly onRunSim: () => void;
   readonly onRunSimNc: () => void;
+  readonly onCleanStockView?: (() => void) | undefined;
   readonly onExportNc: () => void;
   readonly onShareNc?: (() => void) | undefined;
   readonly onOpenPost: () => void;

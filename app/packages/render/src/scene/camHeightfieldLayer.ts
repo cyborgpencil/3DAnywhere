@@ -11,6 +11,7 @@ import {
 import type {
   CamHeightfieldDirtyRect,
   CamHeightfieldVisualInput,
+  CamOverlaySpec,
   CamStockBoxVisual,
 } from '@3da/core';
 import { disposeObject } from './disposeObject';
@@ -27,10 +28,16 @@ export type RetainedCamHeightfieldLayer = {
   readonly dispose: () => void;
 };
 
-function stockKey(s: CamStockBoxVisual, nx: number, ny: number): string {
+function stockKey(
+  s: CamStockBoxVisual,
+  nx: number,
+  ny: number,
+  materialTone: 'metal' | 'wood',
+): string {
   return [
     String(nx),
     String(ny),
+    materialTone,
     s.min.x.toFixed(3),
     s.min.y.toFixed(3),
     s.min.z.toFixed(3),
@@ -82,6 +89,41 @@ function buildGridTopology(
   return { positions, uvs, indices };
 }
 
+function paintCellColor(
+  texels: Uint8Array,
+  p4: number,
+  z: number,
+  stock: CamStockBoxVisual,
+  hSpan: number,
+  gouged: boolean,
+  isWood: boolean,
+  ix: number,
+  iy: number,
+): void {
+  if (gouged) {
+    texels[p4] = 229;
+    texels[p4 + 1] = 83;
+    texels[p4 + 2] = 75;
+    texels[p4 + 3] = isWood ? 255 : 240;
+    return;
+  }
+  const ratio = Math.max(0, Math.min(1, (z - stock.min.z) / hSpan));
+  const carved = stock.max.z - z > 0.02;
+  if (isWood) {
+    const grain =
+      Math.sin(iy * 0.42 + Math.sin(ix * 0.09) * 1.6) * 8 + Math.sin(iy * 1.15 + ix * 0.03) * 3;
+    texels[p4] = Math.max(0, Math.min(255, Math.round(108 + ratio * 106 + grain)));
+    texels[p4 + 1] = Math.max(0, Math.min(255, Math.round(68 + ratio * 102 + grain * 0.72)));
+    texels[p4 + 2] = Math.max(0, Math.min(255, Math.round(36 + ratio * 84 + grain * 0.48)));
+    texels[p4 + 3] = 255;
+    return;
+  }
+  texels[p4] = carved ? Math.round(46 + ratio * 65) : 138;
+  texels[p4 + 1] = carved ? Math.round(170 + ratio * 26) : 148;
+  texels[p4 + 2] = carved ? Math.round(180 + ratio * 22) : 164;
+  texels[p4 + 3] = 220;
+}
+
 function paintDirtyCells(
   input: CamHeightfieldVisualInput,
   positions: Float32Array,
@@ -89,6 +131,7 @@ function paintDirtyCells(
   forceFull: boolean,
 ): number {
   const { nx, ny, heights, gougeMask, stock } = input;
+  const isWood = input.materialTone === 'wood';
   const r = forceFull || !input.dirtyRect ? null : input.dirtyRect;
   const x0 = r ? Math.max(0, Math.min(nx - 1, r.minX)) : 0;
   const x1 = r ? Math.max(x0, Math.min(nx - 1, r.maxX)) : nx - 1;
@@ -102,20 +145,7 @@ function paintDirtyCells(
       const i = iy * nx + ix;
       const z = heights[i] ?? stock.max.z;
       positions[i * 3 + 2] = z;
-      const p4 = i * 4;
-      if ((gougeMask?.[i] ?? 0) > 0) {
-        texels[p4] = 229;
-        texels[p4 + 1] = 83;
-        texels[p4 + 2] = 75;
-        texels[p4 + 3] = 240;
-      } else {
-        const ratio = Math.max(0, Math.min(1, (z - stock.min.z) / hSpan));
-        const carved = stock.max.z - z > 0.02;
-        texels[p4] = carved ? Math.round(46 + ratio * 65) : 138;
-        texels[p4 + 1] = carved ? Math.round(170 + ratio * 26) : 148;
-        texels[p4 + 2] = carved ? Math.round(180 + ratio * 22) : 164;
-        texels[p4 + 3] = 220;
-      }
+      paintCellColor(texels, i * 4, z, stock, hSpan, (gougeMask?.[i] ?? 0) > 0, isWood, ix, iy);
       updated += 1;
     }
   }
@@ -147,7 +177,9 @@ export function createRetainedCamHeightfieldLayer(parent: Object3D): RetainedCam
       clear();
       return { rebuiltGeometry: false, dirtyTexelsUpdated: 0 };
     }
-    const key = stockKey(input.stock, input.nx, input.ny);
+    const tone: 'metal' | 'wood' = input.materialTone === 'wood' ? 'wood' : 'metal';
+    const isWood = tone === 'wood';
+    const key = stockKey(input.stock, input.nx, input.ny, tone);
     let rebuilt = false;
     if (!mesh || !texels || !texture || !posAttr || key !== activeKey) {
       clear();
@@ -162,10 +194,10 @@ export function createRetainedCamHeightfieldLayer(parent: Object3D): RetainedCam
       texture.needsUpdate = true;
       const mat = new MeshStandardMaterial({
         map: texture,
-        roughness: 0.52,
-        metalness: 0.14,
-        transparent: true,
-        opacity: 0.88,
+        roughness: isWood ? 0.72 : 0.52,
+        metalness: isWood ? 0.03 : 0.14,
+        transparent: !isWood,
+        opacity: isWood ? 1 : 0.88,
       });
       mesh = new Mesh(geom, mat);
       mesh.name = 'cam-sim-heightfield';
@@ -183,4 +215,35 @@ export function createRetainedCamHeightfieldLayer(parent: Object3D): RetainedCam
   };
 
   return { update, dispose: clear };
+}
+
+/** Applies layer visibility rules when a CAM simulation heightfield or clean stock view is active. */
+export function setCleanCamVisibility(
+  groups: ReadonlyMap<string, Object3D>,
+  camOverlay: CamOverlaySpec | null | undefined,
+): void {
+  const hasSimHeightfield = Boolean(camOverlay?.heightfield);
+  const cleanMode = Boolean(
+    camOverlay?.cleanStockView && (camOverlay.heightfield || camOverlay.stockMesh),
+  );
+  const hideUncarvedBodies = hasSimHeightfield || cleanMode;
+  const solidsGroup = groups.get('solids');
+  if (solidsGroup) {
+    // Keep world-solids (and its world-solids-rig light group) visible so PBR wood/metal shading stays lit.
+    solidsGroup.visible = true;
+    for (const child of solidsGroup.children) {
+      if (child.name !== 'world-solids-rig') {
+        child.visible = !hideUncarvedBodies;
+      }
+    }
+  }
+  for (const layerName of ['grid', 'sketch', 'marks'] as const) {
+    const layerGroup = groups.get(layerName);
+    if (layerGroup) layerGroup.visible = !cleanMode;
+  }
+}
+
+/** Returns true when orange selection outlines should be hidden behind CAM stock simulation. */
+export function shouldSuppressCamOutline(camOverlay: CamOverlaySpec | null | undefined): boolean {
+  return Boolean(camOverlay?.heightfield || (camOverlay?.cleanStockView && camOverlay.stockMesh));
 }
