@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { isFeatureEnabled, type CameraState, type ModeId, type ProjectDocument } from '@3da/core';
 import type { BodyMeshView } from '../model/rebuildController';
 import { useCamSession } from './useCamSession';
@@ -8,6 +8,7 @@ import { meshHandleId } from '../meshMode/meshHandleIds';
 import { useMeshModeSession } from '../meshMode/useMeshModeSession';
 import { useMeasureModeSession } from '../measure/useMeasureModeSession';
 import { useMotionModeSession } from '../motion/useMotionModeSession';
+import { useRenderModeSession } from '../renderMode/useRenderModeSession';
 import { useScanModeSession } from '../scanMode/useScanModeSession';
 import { useSvgModeSession } from '../svgMode/useSvgModeSession';
 import type { AppRuntime } from '../runtime';
@@ -28,8 +29,19 @@ function createModeEnterHandler(deps: {
   readonly scanMode: ReturnType<typeof useScanModeSession>;
   readonly motionMode: ReturnType<typeof useMotionModeSession>;
   readonly measureMode: ReturnType<typeof useMeasureModeSession>;
+  readonly renderMode: ReturnType<typeof useRenderModeSession>;
+  readonly getLastNonRenderMode: () => ModeId;
+  readonly recordNonRenderMode: (mode: ModeId) => void;
 }) {
   return (id: ModeId) => {
+    if (id === 'render') {
+      const fromMode = deps.getLastNonRenderMode();
+      activatePartMode(deps.runtime);
+      deps.modelUi.setAppMode('model');
+      void deps.renderMode.enter(fromMode, Boolean(deps.cam.carvedStockVisual));
+      return;
+    }
+    deps.recordNonRenderMode(id);
     if (id === 'svg') {
       void deps.svgMode.enter();
       return;
@@ -121,8 +133,58 @@ function createReliefCamSendHandler(
   };
 }
 
-/** Hosts lazy CAM, Materials, Mesh, SVG, Scan, and Motion mode sessions and connects Mode dropdown transitions. */
-export function useCamAndMaterialsController(deps: {
+function resolveActiveNonRenderMode(args: {
+  readonly cam: ReturnType<typeof useCamSession>;
+  readonly materials: ReturnType<typeof useMaterialsSession>;
+  readonly meshMode: ReturnType<typeof useMeshModeSession>;
+  readonly svgMode: ReturnType<typeof useSvgModeSession>;
+  readonly scanMode: ReturnType<typeof useScanModeSession>;
+  readonly motionMode: ReturnType<typeof useMotionModeSession>;
+  readonly measureMode: ReturnType<typeof useMeasureModeSession>;
+  readonly uiMode: string;
+}): ModeId {
+  if (args.cam.active) return 'cam';
+  if (args.materials.active) return 'materials';
+  if (args.meshMode.active) return 'mesh';
+  if (args.svgMode.active) return 'svg';
+  if (args.scanMode.active) return 'scan';
+  if (args.motionMode.active) return 'motion';
+  if (args.measureMode.active) return 'measure';
+  return args.uiMode === 'sketch' ? (isFeatureEnabled('drawMode') ? 'draw' : 'sketch') : 'part';
+}
+
+function createReturnToModeHandler(deps: {
+  readonly runtime: AppRuntime;
+  readonly modelUi: ReturnType<
+    typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>
+  >['modelUi'];
+  readonly cam: ReturnType<typeof useCamSession>;
+  readonly materials: ReturnType<typeof useMaterialsSession>;
+  readonly meshMode: ReturnType<typeof useMeshModeSession>;
+  readonly svgMode: ReturnType<typeof useSvgModeSession>;
+  readonly scanMode: ReturnType<typeof useScanModeSession>;
+  readonly motionMode: ReturnType<typeof useMotionModeSession>;
+  readonly measureMode: ReturnType<typeof useMeasureModeSession>;
+}) {
+  return (targetMode: ModeId) => {
+    deps.runtime.modeHost.cancelActive(targetMode);
+    if (targetMode === 'sketch' || targetMode === 'draw') {
+      deps.modelUi.setAppMode('sketch');
+      return;
+    }
+    activatePartMode(deps.runtime);
+    deps.modelUi.setAppMode('model');
+    if (targetMode === 'cam') void deps.cam.enter();
+    else if (targetMode === 'materials') void deps.materials.enter();
+    else if (targetMode === 'mesh') void deps.meshMode.enter();
+    else if (targetMode === 'svg') void deps.svgMode.enter();
+    else if (targetMode === 'scan') void deps.scanMode.enter();
+    else if (targetMode === 'motion') void deps.motionMode.enter();
+    else if (targetMode === 'measure') void deps.measureMode.enter();
+  };
+}
+
+function useCoreModeSessions(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
   readonly camera: CameraState;
@@ -184,21 +246,62 @@ export function useCamAndMaterialsController(deps: {
       else void svgMode.enter();
     },
   });
-  const modeHandlers = useControllerModeHandlers({
+  return {
     runtime,
-    ...ws,
-    ui,
+    modelUi: ws.modelUi,
+    cam,
+    materials,
+    meshMode,
+    svgMode,
+    scanMode,
+    motionMode,
+    measureMode,
+  };
+}
+
+/** Hosts lazy CAM, Materials, Mesh, SVG, Scan, Motion, Measure, and Render mode sessions. */
+export function useCamAndMaterialsController(deps: {
+  readonly runtime: AppRuntime;
+  readonly doc: ProjectDocument;
+  readonly camera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly ws: ReturnType<typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>>;
+  readonly ui: Parameters<typeof useControllerModeHandlers>[0]['ui'];
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+}) {
+  const shared = useCoreModeSessions(deps);
+  const lastNonRenderModeRef = useRef<ModeId>('part');
+  const renderMode = useRenderModeSession({
+    runtime: deps.runtime,
+    showToast: deps.showToast,
+    onReturnToMode: createReturnToModeHandler(shared),
+  });
+  const modeHandlers = useControllerModeHandlers({
+    runtime: deps.runtime,
+    ...deps.ws,
+    ui: deps.ui,
     onEnterMode: createModeEnterHandler({
-      runtime,
-      modelUi: ws.modelUi,
-      cam,
-      materials,
-      meshMode,
-      svgMode,
-      scanMode,
-      motionMode,
-      measureMode,
+      ...shared,
+      renderMode,
+      getLastNonRenderMode: () => {
+        const cur = resolveActiveNonRenderMode({ ...shared, uiMode: deps.ws.uiMode });
+        lastNonRenderModeRef.current = cur;
+        return cur;
+      },
+      recordNonRenderMode: (mode) => {
+        if (mode !== 'render') lastNonRenderModeRef.current = mode;
+      },
     }),
   });
-  return { cam, materials, meshMode, svgMode, scanMode, motionMode, measureMode, modeHandlers };
+  return {
+    cam: shared.cam,
+    materials: shared.materials,
+    meshMode: shared.meshMode,
+    svgMode: shared.svgMode,
+    scanMode: shared.scanMode,
+    motionMode: shared.motionMode,
+    measureMode: shared.measureMode,
+    renderMode,
+    modeHandlers,
+  };
 }

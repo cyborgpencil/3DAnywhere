@@ -30,6 +30,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       { id: 'cam', label: 'CAM', shortcut: 'Alt+6', digit: 'Digit6' },
       { id: 'motion', label: 'Motion', shortcut: 'Alt+7', digit: 'Digit7' },
       { id: 'measure', label: 'Measure', shortcut: 'Alt+9', digit: 'Digit9' },
+      { id: 'render', label: 'Render', shortcut: 'Alt+0', digit: 'Digit0' },
     ]);
     expect(options.every((o) => o.disabledReason === undefined)).toBe(true);
     expect(getModeManifest('part')?.ownObjectTypes).toEqual(['body']);
@@ -100,6 +101,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       'scan',
       'cam',
       'measure',
+      'render',
     ]);
 
     const cache = new Map<ModeId, Promise<ModeModule>>();
@@ -135,6 +137,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
         'cam',
         'motion',
         'measure',
+        'render',
       ]);
       const cache = new Map<ModeId, Promise<ModeModule>>();
       expect(await loadModeModule('draw', MODE_REGISTRY, cache)).toBeNull();
@@ -163,6 +166,29 @@ describe('Measure mode (measureMode flag)', () => {
       setFeatureFlagOverride('measureMode', false);
       expect(enabledModeOptions().some((o) => o.id === 'measure')).toBe(false);
       expect(await loadModeModule('measure')).toBeNull();
+    } finally {
+      resetFeatureFlags();
+    }
+  });
+});
+
+describe('Render mode (renderMode flag)', () => {
+  it('is enabled by default as Alt+0 and can be opted out via ?flag-renderMode=0', async () => {
+    const render = enabledModeOptions().find((o) => o.id === 'render');
+    expect(render).toEqual({
+      id: 'render',
+      label: 'Render',
+      shortcut: 'Alt+0',
+      digit: 'Digit0',
+    });
+    const loaded = await loadModeModule('render', MODE_REGISTRY, new Map());
+    expect(loaded?.id).toBe('render');
+    expect(getModeManifest('render')?.ownObjectTypes).toEqual([]);
+    expect(getModeManifest('render')?.ghostableObjectTypes).toEqual(['body', 'cam']);
+    try {
+      setFeatureFlagOverride('renderMode', false);
+      expect(enabledModeOptions().some((o) => o.id === 'render')).toBe(false);
+      expect(await loadModeModule('render')).toBeNull();
     } finally {
       resetFeatureFlags();
     }

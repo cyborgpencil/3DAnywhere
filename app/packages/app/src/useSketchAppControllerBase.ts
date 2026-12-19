@@ -6,6 +6,7 @@ import type { MaterialsSession } from './materials/useMaterialsSession';
 import type { MeshModeSession } from './meshMode/useMeshModeSession';
 import type { MotionModeSession } from './motion/useMotionModeSession';
 import type { MeasureModeSession } from './measure/useMeasureModeSession';
+import type { RenderModeSession } from './renderMode/useRenderModeSession';
 import type { AppRuntime } from './runtime';
 import type { ScanModeSession } from './scanMode/useScanModeSession';
 import type { SelectOtherWiring } from './selectOther/useSelectOther';
@@ -54,6 +55,7 @@ export type BaseScreenPropsDeps<TWs> = {
   readonly scanMode: ScanModeSession;
   readonly motionMode: MotionModeSession;
   readonly measureMode: MeasureModeSession;
+  readonly renderMode: RenderModeSession;
   readonly sketch3d: Sketch3DSession;
   readonly sendSketch: ReturnType<typeof useSendSketchSession>;
 };

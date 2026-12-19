@@ -13,8 +13,11 @@ import type {
   CamHeightfieldVisualInput,
   CamOverlaySpec,
   CamStockBoxVisual,
+  RenderLookSpec,
 } from '@3da/core';
+import { paintRenderModeHeightfieldCells } from './camHeightfieldRenderShading';
 import { disposeObject } from './disposeObject';
+import { renderLookSignature, resolveRenderFinishProfile } from './renderModeLook';
 
 export type { CamHeightfieldDirtyRect, CamHeightfieldVisualInput };
 
@@ -24,7 +27,10 @@ export type CamHeightfieldLayerStats = {
 };
 
 export type RetainedCamHeightfieldLayer = {
-  readonly update: (input: CamHeightfieldVisualInput | null) => CamHeightfieldLayerStats;
+  readonly update: (
+    input: CamHeightfieldVisualInput | null,
+    renderLook?: RenderLookSpec | null,
+  ) => CamHeightfieldLayerStats;
   readonly dispose: () => void;
 };
 
@@ -152,14 +158,64 @@ function paintDirtyCells(
   return updated;
 }
 
+function syncHeightfieldMaterialAndShadows(
+  mesh: Mesh,
+  isWood: boolean,
+  renderLook: RenderLookSpec | null | undefined,
+  needsUpdate: boolean,
+): void {
+  const useRender = Boolean(renderLook?.active);
+  const mat = mesh.material;
+  if (mat instanceof MeshStandardMaterial) {
+    if (useRender && renderLook) {
+      const effFinish =
+        renderLook.finish === 'scene'
+          ? isWood
+            ? 'hardwood'
+            : 'brushed-aluminium'
+          : renderLook.finish;
+      const profile = resolveRenderFinishProfile(effFinish);
+      mat.roughness = profile.roughness;
+      mat.metalness = profile.metalness;
+      mat.transparent = false;
+      mat.opacity = 1;
+    } else {
+      mat.roughness = isWood ? 0.72 : 0.52;
+      mat.metalness = isWood ? 0.03 : 0.14;
+      mat.transparent = !isWood;
+      mat.opacity = isWood ? 1 : 0.88;
+    }
+    if (needsUpdate) mat.needsUpdate = true;
+  }
+  const useShadows = Boolean(useRender && renderLook?.softShadows);
+  mesh.castShadow = useShadows;
+  mesh.receiveShadow = useShadows;
+}
+
+function createHeightfieldResources(input: CamHeightfieldVisualInput) {
+  const topo = buildGridTopology(input.nx, input.ny, input.stock);
+  const geom = new BufferGeometry();
+  const posAttr = new BufferAttribute(topo.positions, 3);
+  geom.setAttribute('position', posAttr);
+  geom.setAttribute('uv', new BufferAttribute(topo.uvs, 2));
+  geom.setIndex(new BufferAttribute(topo.indices, 1));
+  const texels = new Uint8Array(input.nx * input.ny * 4);
+  const texture = new DataTexture(texels, input.nx, input.ny, RGBAFormat, UnsignedByteType);
+  texture.needsUpdate = true;
+  const mesh = new Mesh(geom, new MeshStandardMaterial({ map: texture }));
+  mesh.name = 'cam-sim-heightfield';
+  mesh.renderOrder = 3;
+  return { mesh, texels, texture, posAttr };
+}
+
 /** Retained heightfield mesh + RGBA DataTexture with dirty-rectangle in-place updates. */
 export function createRetainedCamHeightfieldLayer(parent: Object3D): RetainedCamHeightfieldLayer {
   let activeKey = '';
+  let activeRenderSig = 'off';
   let mesh: Mesh | null = null;
   let texels: Uint8Array | null = null;
   let texture: DataTexture | null = null;
   let posAttr: BufferAttribute | null = null;
-
   const clear = (): void => {
     if (mesh) {
       parent.remove(mesh);
@@ -170,62 +226,53 @@ export function createRetainedCamHeightfieldLayer(parent: Object3D): RetainedCam
     texture = null;
     posAttr = null;
     activeKey = '';
+    activeRenderSig = 'off';
   };
-
-  const update = (input: CamHeightfieldVisualInput | null): CamHeightfieldLayerStats => {
+  const update = (
+    input: CamHeightfieldVisualInput | null,
+    renderLook?: RenderLookSpec | null,
+  ): CamHeightfieldLayerStats => {
     if (!input || input.nx < 2 || input.ny < 2) {
       clear();
       return { rebuiltGeometry: false, dirtyTexelsUpdated: 0 };
     }
     const tone: 'metal' | 'wood' = input.materialTone === 'wood' ? 'wood' : 'metal';
-    const isWood = tone === 'wood';
     const key = stockKey(input.stock, input.nx, input.ny, tone);
+    const nextRenderSig = renderLookSignature(renderLook);
+    const renderChanged = nextRenderSig !== activeRenderSig;
     let rebuilt = false;
     if (!mesh || !texels || !texture || !posAttr || key !== activeKey) {
       clear();
-      const topo = buildGridTopology(input.nx, input.ny, input.stock);
-      const geom = new BufferGeometry();
-      posAttr = new BufferAttribute(topo.positions, 3);
-      geom.setAttribute('position', posAttr);
-      geom.setAttribute('uv', new BufferAttribute(topo.uvs, 2));
-      geom.setIndex(new BufferAttribute(topo.indices, 1));
-      texels = new Uint8Array(input.nx * input.ny * 4);
-      texture = new DataTexture(texels, input.nx, input.ny, RGBAFormat, UnsignedByteType);
-      texture.needsUpdate = true;
-      const mat = new MeshStandardMaterial({
-        map: texture,
-        roughness: isWood ? 0.72 : 0.52,
-        metalness: isWood ? 0.03 : 0.14,
-        transparent: !isWood,
-        opacity: isWood ? 1 : 0.88,
-      });
-      mesh = new Mesh(geom, mat);
-      mesh.name = 'cam-sim-heightfield';
-      mesh.renderOrder = 3;
+      const res = createHeightfieldResources(input);
+      ({ mesh, texels, texture, posAttr } = res);
       parent.add(mesh);
       activeKey = key;
       rebuilt = true;
     }
-
-    const updated = paintDirtyCells(input, posAttr.array as Float32Array, texels, rebuilt);
+    const updated = renderLook?.active
+      ? paintRenderModeHeightfieldCells(input, posAttr.array as Float32Array, texels, renderLook)
+      : paintDirtyCells(input, posAttr.array as Float32Array, texels, rebuilt || renderChanged);
+    syncHeightfieldMaterialAndShadows(mesh, tone === 'wood', renderLook, rebuilt || renderChanged);
+    activeRenderSig = nextRenderSig;
     posAttr.needsUpdate = true;
     mesh.geometry.computeVertexNormals();
     texture.needsUpdate = true;
     return { rebuiltGeometry: rebuilt, dirtyTexelsUpdated: updated };
   };
-
   return { update, dispose: clear };
 }
 
-/** Applies layer visibility rules when a CAM simulation heightfield or clean stock view is active. */
+/** Applies layer visibility rules when a CAM simulation heightfield, clean stock view, or Render Mode is active. */
 export function setCleanCamVisibility(
   groups: ReadonlyMap<string, Object3D>,
   camOverlay: CamOverlaySpec | null | undefined,
+  renderLook?: RenderLookSpec | null,
 ): void {
   const hasSimHeightfield = Boolean(camOverlay?.heightfield);
   const cleanMode = Boolean(
     camOverlay?.cleanStockView && (camOverlay.heightfield || camOverlay.stockMesh),
   );
+  const renderActive = Boolean(renderLook?.active);
   const hideUncarvedBodies = hasSimHeightfield || cleanMode;
   const solidsGroup = groups.get('solids');
   if (solidsGroup) {
@@ -237,13 +284,22 @@ export function setCleanCamVisibility(
       }
     }
   }
+  const hideHelpers =
+    cleanMode || Boolean(renderActive && (renderLook?.hideGrid || renderLook?.cleanView));
   for (const layerName of ['grid', 'sketch', 'marks'] as const) {
     const layerGroup = groups.get(layerName);
-    if (layerGroup) layerGroup.visible = !cleanMode;
+    if (layerGroup) layerGroup.visible = !hideHelpers;
   }
 }
 
-/** Returns true when orange selection outlines should be hidden behind CAM stock simulation. */
-export function shouldSuppressCamOutline(camOverlay: CamOverlaySpec | null | undefined): boolean {
-  return Boolean(camOverlay?.heightfield || (camOverlay?.cleanStockView && camOverlay.stockMesh));
+/** Returns true when orange selection outlines should be hidden behind CAM stock simulation or Render Mode. */
+export function shouldSuppressCamOutline(
+  camOverlay: CamOverlaySpec | null | undefined,
+  renderLook?: RenderLookSpec | null,
+): boolean {
+  return Boolean(
+    renderLook?.active ||
+    camOverlay?.heightfield ||
+    (camOverlay?.cleanStockView && camOverlay.stockMesh),
+  );
 }

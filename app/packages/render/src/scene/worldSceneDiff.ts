@@ -1,4 +1,5 @@
-import type { CameraState, Vec3 } from '@3da/core';
+import type { CameraState, RenderLookSpec, Vec3 } from '@3da/core';
+import { renderLookSignature } from './renderModeLook';
 import type { WorldArtboardSpec } from './artboardLayer';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
 import type { CamOverlaySpec } from './camToolpathLayer';
@@ -52,6 +53,7 @@ export type WorldSceneInput = {
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly renderLook?: RenderLookSpec | null | undefined;
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
@@ -371,7 +373,9 @@ export function planWorldSceneUpdate(
   const viewportChanged =
     prev.viewport.width !== next.viewport.width || prev.viewport.height !== next.viewport.height;
   const rebuild: WorldSceneLayer[] = [];
-  if (!gridEq(prev, next)) rebuild.push('grid');
+  const renderLookChanged =
+    renderLookSignature(prev.renderLook) !== renderLookSignature(next.renderLook);
+  if (!gridEq(prev, next) || renderLookChanged) rebuild.push('grid');
   if (!listEq(prev.images ?? EMPTY_IMAGES, next.images ?? EMPTY_IMAGES, imageEq)) {
     rebuild.push('images');
   }
@@ -380,12 +384,13 @@ export function planWorldSceneUpdate(
   }
   if (!sketchEq(prev, next)) rebuild.push('sketch');
   const solidsChanged = !solidsEq(prev, next);
-  if (solidsChanged) rebuild.push('solids');
+  if (solidsChanged || renderLookChanged) rebuild.push('solids');
   if (solidsChanged || !marksEq(prev, next)) rebuild.push('marks');
   const toolPreviewChanged =
     !toolPreviewEq(prev.toolPreview, next.toolPreview) ||
     !previewPlanesEq(prev.previewPlanes, next.previewPlanes) ||
     prev.camOverlay !== next.camOverlay ||
+    renderLookChanged ||
     (prev.printabilityOverlay?.revision ?? null) !== (next.printabilityOverlay?.revision ?? null);
   const hasOverlay = Boolean(prev.moveGizmo) || Boolean(next.moveGizmo);
   const gizmoNeedsRebuild =

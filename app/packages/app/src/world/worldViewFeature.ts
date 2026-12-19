@@ -1,6 +1,7 @@
 export {
   WorldViewCanvas,
   boxSelectWorldSolids,
+  captureActiveWorldSnapshot,
   circleSelectWorldSolids,
   computeGizmoDragDelta,
   computeGizmoHandleStartHit,

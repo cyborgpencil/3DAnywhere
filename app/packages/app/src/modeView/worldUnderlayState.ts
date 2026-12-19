@@ -22,7 +22,7 @@ import type {
 } from '../worldSketchBuilder';
 
 type UnderlayDeps = {
-  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | undefined;
+  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | 'render' | undefined;
   readonly viewMode: 'sketch' | '3d-view';
   readonly doc?: ProjectDocument | undefined;
   readonly editingParamInstanceId?: NodeId | null | undefined;

@@ -15,6 +15,7 @@ import { MEASURE_MODE_MANIFEST, loadMeasureModeModule } from './measureMode';
 import { MESH_MODE_MANIFEST, loadMeshModeModule } from './meshMode';
 import { MOTION_MODE_MANIFEST, loadMotionModeModule } from './motionMode';
 import { PART_MODE_MANIFEST, loadPartModeModule } from './partMode';
+import { RENDER_MODE_MANIFEST, loadRenderModeModule } from './renderMode';
 import { SCAN_MODE_MANIFEST, loadScanModeModule } from './scanMode';
 import { SKETCH_MODE_MANIFEST, loadSketchModeModule } from './sketchMode';
 import { SVG_MODE_MANIFEST, loadSvgModeModule } from './svgMode';
@@ -39,12 +40,14 @@ export const MODE_REGISTRY: readonly RegisteredModeEntry[] = [
   { manifest: CAM_MODE_MANIFEST, loadModule: loadCamModeModule },
   { manifest: MOTION_MODE_MANIFEST, loadModule: loadMotionModeModule },
   { manifest: MEASURE_MODE_MANIFEST, loadModule: loadMeasureModeModule },
+  { manifest: RENDER_MODE_MANIFEST, loadModule: loadRenderModeModule },
 ];
 
 const moduleCache = new Map<ModeId, Promise<ModeModule>>();
 
 function isManifestEnabledNow(manifest: ModeManifest, usingDefaultRegistry: boolean): boolean {
   if (manifest.id === 'measure') return isFeatureEnabled('measureMode');
+  if (manifest.id === 'render') return isFeatureEnabled('renderMode');
   if (!usingDefaultRegistry) return manifest.enabled;
   if (isFeatureEnabled('drawMode')) {
     if (manifest.id === 'draw') return true;

@@ -106,6 +106,7 @@ function useBaseScreenProps(deps: ControllerBaseDeps) {
         scanMode: deps.scanMode,
         meshMode: deps.meshMode,
         motionMode: deps.motionMode,
+        renderMode: deps.renderMode,
         solids: modelUi.solids,
       }),
       printabilityOverlay: ws.files.printabilityOverlay,

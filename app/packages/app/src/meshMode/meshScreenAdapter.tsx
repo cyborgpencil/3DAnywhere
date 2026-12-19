@@ -10,6 +10,8 @@ import { withMaterialsScreenProps, type MaterialsSession } from '../materials/us
 import type { MotionModeSession } from '../motion/useMotionModeSession';
 import { withMotionModeScreenProps } from '../motion/withMotionModeScreenProps';
 import { withMeasureModeScreenProps } from '../measure/withMeasureModeScreenProps';
+import { withRenderModeScreenProps } from '../renderMode/withRenderModeScreenProps';
+import type { RenderModeSession } from '../renderMode/useRenderModeSession';
 import type { MeasureModeSession } from '../measure/useMeasureModeSession';
 import { withScanModeScreenProps, type ScanModeSession } from '../scanMode/useScanModeSession';
 import { withSvgModeScreenProps, type SvgModeSession } from '../svgMode/useSvgModeSession';
@@ -165,20 +167,31 @@ export function buildControllerRailChromeInputs(deps: {
   readonly scanMode: ScanModeSession;
   readonly meshMode: MeshModeSession;
   readonly motionMode: MotionModeSession;
+  readonly renderMode: RenderModeSession;
   readonly solids: readonly WorldSolidMesh[];
 }) {
   const chromeMode = resolveControllerChromeMode(deps.uiMode, deps);
+  const renderOverlay =
+    deps.renderMode.active && deps.renderMode.showCarvedStock && deps.cam.carvedStockVisual
+      ? {
+          stock: deps.cam.carvedStockVisual.stock,
+          segments: [],
+          heightfield: deps.cam.carvedStockVisual,
+          cleanStockView: false,
+        }
+      : deps.cam.overlay;
   return {
-    uiMode: chromeMode.uiMode,
+    uiMode: deps.renderMode.active ? ('render' as const) : chromeMode.uiMode,
     solidsOverride: chromeMode.solidsOverride,
     toolPreviewOverride: deps.meshMode.toolPreview ?? undefined,
-    camOverlay: deps.cam.overlay,
+    camOverlay: renderOverlay,
+    renderLook: deps.renderMode.active ? deps.renderMode.renderLook : null,
     scanClouds: deps.scanMode.worldClouds,
     motionDisplay: deps.motionMode.motionDisplay,
   };
 }
 
-/** Applies active mode wrappers (CAM, Materials, SVG, Scan, Motion, Mesh) to controller screen props. */
+/** Applies active mode wrappers (CAM, Materials, SVG, Scan, Motion, Measure, Render, Mesh) to controller screen props. */
 export function applyControllerModeOverlays<
   T extends Parameters<typeof withCamScreenProps>[0] &
     Parameters<typeof withMaterialsScreenProps>[0] &
@@ -187,6 +200,7 @@ export function applyControllerModeOverlays<
     Parameters<typeof withScanModeScreenProps>[0] &
     Parameters<typeof withMotionModeScreenProps>[0] &
     Parameters<typeof withMeasureModeScreenProps>[0] &
+    Parameters<typeof withRenderModeScreenProps>[0] &
     MeshAdaptableScreen,
 >(
   baseScreen: T,
@@ -197,26 +211,33 @@ export function applyControllerModeOverlays<
     readonly scanMode: ScanModeSession;
     readonly motionMode: MotionModeSession;
     readonly measureMode: MeasureModeSession;
+    readonly renderMode: RenderModeSession;
     readonly meshMode: MeshModeSession;
   },
   meshDeps: MeshScreenDeps,
 ): T {
   return withMeshModeScreenProps(
-    withMeasureModeScreenProps(
-      withMotionModeScreenProps(
-        withScanModeScreenProps(
-          withDrawModeScreenProps(
-            withSvgModeScreenProps(
-              withMaterialsScreenProps(withCamScreenProps(baseScreen, modes.cam), modes.materials),
+    withRenderModeScreenProps(
+      withMeasureModeScreenProps(
+        withMotionModeScreenProps(
+          withScanModeScreenProps(
+            withDrawModeScreenProps(
+              withSvgModeScreenProps(
+                withMaterialsScreenProps(
+                  withCamScreenProps(baseScreen, modes.cam),
+                  modes.materials,
+                ),
+                modes.svgMode,
+              ),
               modes.svgMode,
             ),
-            modes.svgMode,
+            modes.scanMode,
           ),
-          modes.scanMode,
+          modes.motionMode,
         ),
-        modes.motionMode,
+        modes.measureMode,
       ),
-      modes.measureMode,
+      modes.renderMode,
     ),
     modes.meshMode,
     meshDeps,

@@ -76,3 +76,11 @@ export {
   type FeatureHostStats,
   type FeatureSessionDescriptor,
 } from './hostRegistry';
+
+export type {
+  RenderFinishId,
+  RenderLightingPresetId,
+  RenderLookSpec,
+  RenderSnapshotScale,
+  RenderTurntableSpeed,
+} from './renderLookTypes';

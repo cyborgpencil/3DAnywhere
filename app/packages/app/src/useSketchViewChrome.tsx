@@ -7,6 +7,7 @@ import {
   type CameraState,
   type NodeId,
   type ProjectDocument,
+  type RenderLookSpec,
   type SketchBasePlaneChoice,
 } from '@3da/core';
 import type {
@@ -232,7 +233,7 @@ export type SketchViewChromeDeps = {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly gridSizeMm: number;
   readonly viewMode: 'sketch' | '3d-view';
-  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | undefined;
+  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | 'render' | undefined;
   readonly newSketchOpen: boolean;
   readonly changePlaneOpen?: boolean | undefined;
   readonly selectedFace?: SelectedFaceOption | undefined;
@@ -303,6 +304,7 @@ export type SketchViewChromeDeps = {
   readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly renderLook?: RenderLookSpec | null | undefined;
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly motionDisplay?: MotionDisplayProps | undefined;
@@ -335,6 +337,15 @@ function buildViewChromeForDeps(
   );
 }
 
+function resolveModeSceneKey(
+  uiMode: SketchViewChromeDeps['uiMode'],
+): 'sketch' | 'part' | undefined {
+  if (uiMode === 'cam' || uiMode === 'scan' || uiMode === 'mesh' || uiMode === 'render') {
+    return 'part';
+  }
+  return uiMode;
+}
+
 export function useSketchViewChrome(deps: SketchViewChromeDeps): {
   readonly canvasUnderlay: ReactNode;
   readonly viewChrome: ReactNode;
@@ -360,10 +371,7 @@ export function useSketchViewChrome(deps: SketchViewChromeDeps): {
     () => collectSelectedSketchIds(deps.selectedSolids),
     [deps.selectedSolids],
   );
-  const modeSceneKey =
-    deps.uiMode === 'cam' || deps.uiMode === 'scan' || deps.uiMode === 'mesh'
-      ? 'part'
-      : deps.uiMode;
+  const modeSceneKey = resolveModeSceneKey(deps.uiMode);
   const { solids, ghostSketches } = useModeScene(
     runtime,
     doc,
@@ -440,6 +448,7 @@ function renderWorldUnderlay(
         preloadNow={
           deps.uiMode === 'part' ||
           deps.uiMode === 'scan' ||
+          deps.uiMode === 'render' ||
           (deps.scanClouds?.length ?? 0) > 0 ||
           Boolean(deps.sketch3dHudChrome) ||
           Boolean(deps.changePlaneOpen) ||
@@ -462,6 +471,7 @@ function renderWorldUnderlay(
         onTimeCursorTick={deps.motionDisplay?.onTimeCursorTick}
         toolPreview={deps.toolPreview}
         camOverlay={deps.camOverlay}
+        renderLook={deps.renderLook}
         printabilityOverlay={deps.printabilityOverlay}
         previewPlanes={u.previewPlanes}
         selectedSolids={u.selectedSolids}

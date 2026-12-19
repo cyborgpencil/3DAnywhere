@@ -27,6 +27,23 @@ function resolveOverlayToolId(s: CamRunnerStateSlice, panel: CamPanelKind): stri
   return s.finishingDraft?.toolId ?? s.activeToolId;
 }
 
+export function buildCarvedStockVisual(
+  s: CamRunnerStateSlice,
+  stockPreview: CamStockBox | null,
+): CamOverlaySpec['heightfield'] | null {
+  if (!s.simResult || !stockPreview) return null;
+  const isWood = /^(wood|plywood|mdf)/i.test(s.setupMeta?.materialId ?? '');
+  return {
+    stock: stockPreview,
+    nx: s.simResult.heightfield.nx,
+    ny: s.simResult.heightfield.ny,
+    heights: s.simResult.heightfield.heights,
+    gougeMask: s.simResult.heightfield.gougeMask,
+    dirtyRect: s.simResult.heightfield.dirtyRect,
+    materialTone: isWood ? 'wood' : 'metal',
+  };
+}
+
 export function buildCamOverlaySpec(args: {
   readonly s: CamRunnerStateSlice;
   readonly bridge: CamFeatureSessionBridge;

@@ -180,7 +180,9 @@ function pillPrefix(
               ? 'Scan 1'
               : uiMode === 'mesh'
                 ? 'Mesh 1'
-                : uiMode;
+                : uiMode === 'render'
+                  ? 'Render'
+                  : uiMode;
   const contextText = contextName.trim() || fallbackContext;
   return shorten(`${projectText} · ${contextText}`, max);
 }

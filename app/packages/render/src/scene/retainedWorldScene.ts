@@ -12,7 +12,7 @@ import {
   type Object3D,
   type Scene,
 } from 'three';
-import { type CameraState, type Vec3 } from '@3da/core';
+import { type CameraState, type RenderLookSpec, type Vec3 } from '@3da/core';
 import type { GhostEmphasis } from './WorldViewCanvas';
 import { addArtboards } from './artboardLayer';
 import { addMoveGhostSolids, addMoveGizmoToScene } from '../gizmo/moveGizmoThree';
@@ -274,6 +274,8 @@ export const DEFAULT_WORLD_LAYER_BUILDERS: WorldLayerBuilders = {
           selected: input.selectedSolids ?? [],
           hovered: input.hoveredSolids ?? [],
           xray: Boolean(input.xray),
+          renderLook: input.renderLook,
+          extraBounds: input.camOverlay?.heightfield?.stock ?? null,
         });
       },
       applyDisplayScene: solids.applyDisplayScene,
@@ -342,6 +344,7 @@ function syncCamHeightfieldLayer(
   scene: Scene,
   state: CamHeightfieldState,
   heightfield: CamHeightfieldInput,
+  renderLook?: RenderLookSpec | null,
 ): void {
   if (!heightfield) {
     state.layer?.update(null);
@@ -354,7 +357,7 @@ function syncCamHeightfieldLayer(
     state.layer = createRetainedCamHeightfieldLayer(state.group);
   }
   if (state.group.parent !== scene) scene.add(state.group);
-  state.layer.update(heightfield);
+  state.layer.update(heightfield, renderLook);
 }
 
 function disposeCamHeightfieldLayer(scene: Scene, state: CamHeightfieldState): void {
@@ -440,12 +443,13 @@ export function createRetainedWorldScene(
             scene,
             camHeightfieldState,
             input.camOverlay?.heightfield ?? null,
+            input.renderLook,
           );
         }
       }
     }
     syncWorldDisplay(input, plan, applyDisplay);
-    setCleanCamVisibility(groups, input.camOverlay);
+    setCleanCamVisibility(groups, input.camOverlay, input.renderLook);
     const marks = groups.get('marks');
     if (marks && plan.viewportChanged && !plan.rebuild.includes('marks')) {
       resizeSelectionMarks(marks, input.viewport);
@@ -461,7 +465,7 @@ export function createRetainedWorldScene(
         : { rebuild: [], cameraChanged: false, viewportChanged: false, redraw: false },
     applyDisplayScene: applyDisplay,
     getSelectionOutlineData: () => {
-      if (shouldSuppressCamOutline(last?.camOverlay)) {
+      if (shouldSuppressCamOutline(last?.camOverlay, last?.renderLook)) {
         return { occluders: [], targets: [], xray: false };
       }
       const solidData = solidsLayer?.getOutlineMeshes?.() ?? { occluders: [], selected: [] };

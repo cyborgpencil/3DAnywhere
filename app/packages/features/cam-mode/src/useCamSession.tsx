@@ -21,7 +21,7 @@ import {
   useSimSpeed,
   useStockSimRunner,
 } from './useCamSimPlayback';
-import { buildCamOverlaySpec } from './camSessionOverlay';
+import { buildCamOverlaySpec, buildCarvedStockVisual } from './camSessionOverlay';
 import type { CamToolpathResult, StockSimulationResult } from './index';
 
 export type {
@@ -454,10 +454,14 @@ export function useCamSession(deps: CamFeatureSessionDeps) {
   );
   const stockPreview = useMemo(
     () =>
-      active && featureLoaded && camProject
+      featureLoaded && camProject
         ? bridge.computeStockBox(meshes, setupDraft ?? camProject.setup)
         : null,
-    [active, bridge, camProject, featureLoaded, meshes, setupDraft],
+    [bridge, camProject, featureLoaded, meshes, setupDraft],
+  );
+  const carvedStockVisual = useMemo(
+    () => buildCarvedStockVisual(s, stockPreview),
+    [s, stockPreview],
   );
   const { overlay, railActions } = useCamOverlayAndRail(
     deps,
@@ -485,5 +489,6 @@ export function useCamSession(deps: CamFeatureSessionDeps) {
     railActions,
     panelChrome,
     ncText: s.ncText,
+    carvedStockVisual,
   };
 }

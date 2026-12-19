@@ -7,6 +7,7 @@ import {
   type CameraState,
   type GhostEmphasis,
   type ImperativeCameraHost,
+  type RenderLookSpec,
   type TimeCursorStore,
   type Vec3,
   type WorldLineSeg,
@@ -72,6 +73,7 @@ export type WorldViewCanvasProps = {
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly renderLook?: RenderLookSpec | null | undefined;
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
   readonly ghostOutlines?: readonly WorldSolidMesh[] | undefined;
@@ -356,6 +358,16 @@ function useInteractionAdaptiveQuality(
   }, [visible, subscribeInteraction, storeRef]);
 }
 
+function syncRendererShadowMap(
+  store: WorldRendererStore,
+  renderLook?: RenderLookSpec | null,
+): void {
+  const wantShadows = Boolean(renderLook?.active && renderLook.softShadows);
+  if (store.renderer.shadowMap.enabled === wantShadows) return;
+  store.renderer.shadowMap.enabled = wantShadows;
+  store.renderer.shadowMap.needsUpdate = true;
+}
+
 /**
  * Three.js world view of the active sketch plane, grid, sketched entities and solids.
  * Retained: the scene is kept between renders, only layers whose inputs changed are
@@ -403,6 +415,7 @@ export function WorldViewCanvas(props: WorldViewCanvasProps): ReactElement {
       false,
       store.qualityProfile.maxPixelRatio,
     );
+    syncRendererShadowMap(store, props.renderLook);
     const plan = store.world.update({ ...props, camera: liveCamera, pixelRatio: restingDpr });
     if (!plan.redraw) return;
     if (plan.viewportChanged) {

@@ -1,6 +1,6 @@
 import { type RefObject } from 'react';
 import { isFeatureEnabled, type CameraState, type ImperativeCameraHost } from '@3da/core';
-import { Scene, WebGLRenderer, type Camera } from 'three';
+import { PCFShadowMap, Scene, WebGLRenderer, type Camera } from 'three';
 import { createMatchedThreeCamera } from '../camera/syncThreeCamera';
 import {
   ADAPTIVE_RESTORE_DELAY_MS,
@@ -28,6 +28,7 @@ import {
 } from './renderBackend';
 import { createRetainedWorldScene, type RetainedWorldScene } from './retainedWorldScene';
 import { createSelectionOutlinePass, type SelectionOutlinePass } from './selectionOutlinePass';
+import { refreshRenderModeTextures } from './renderModeLook';
 import {
   configureWorldRenderer,
   refreshWorldLookTextures,
@@ -57,6 +58,7 @@ export type WorldCanvasRenderStats = FrameSchedulerStats & {
 
 export type WorldCanvasElement = HTMLCanvasElement & {
   renderStats?: WorldCanvasRenderStats | undefined;
+  captureRenderSnapshot?: ((scale?: 1 | 2) => string | null) | undefined;
 };
 
 export type WorldRendererStore = {
@@ -235,6 +237,7 @@ function attachCanvasContextListeners(args: {
     if (!active) return;
     active.contextLost = false;
     refreshWorldLookTextures();
+    refreshRenderModeTextures();
     const { needsQualityRemount } = gpuController.recordContextRestored(active.qualityProfile.mode);
     if (needsQualityRemount) {
       requestRemount();
@@ -321,7 +324,9 @@ function buildWorldStore(args: {
   readonly storeRef: RefObject<WorldRendererStore | null>;
 }): WorldRendererStore {
   configureWorldRenderer(args.renderer, readWindowDpr(), args.qualityProfile.maxPixelRatio);
+  args.renderer.shadowMap.type = PCFShadowMap;
   refreshWorldLookTextures();
+  refreshRenderModeTextures();
   const scene = new Scene();
   scene.background = studioBackground();
   const camera = createMatchedThreeCamera(args.initialCamera);
@@ -357,6 +362,42 @@ function buildWorldStore(args: {
     },
     lastCoarsePointer: false,
     contextLost: false,
+  };
+}
+
+let activeWorldCanvasRef: WorldCanvasElement | null = null;
+
+/** Captures a PNG data URL from the active mounted world canvas without DOM querying. */
+export function captureActiveWorldSnapshot(scale: 1 | 2 = 1): string | null {
+  const canvas = activeWorldCanvasRef;
+  if (!canvas || typeof canvas.captureRenderSnapshot !== 'function') return null;
+  canvas.dispatchEvent(new CustomEvent('3da:prepare-capture'));
+  return canvas.captureRenderSnapshot(scale);
+}
+
+function attachSnapshotCapture(
+  canvas: WorldCanvasElement,
+  storeRef: RefObject<WorldRendererStore | null>,
+): void {
+  activeWorldCanvasRef = canvas;
+  canvas.captureRenderSnapshot = (scale: 1 | 2 = 1): string | null => {
+    const active = storeRef.current;
+    if (!active || active.contextLost) return null;
+    const prevDpr = active.renderer.getPixelRatio();
+    const targetDpr = Math.min(3, Math.max(prevDpr, scale));
+    if (Math.abs(targetDpr - prevDpr) > 1e-3) active.renderer.setPixelRatio(targetDpr);
+    active.renderer.render(active.scene, active.camera);
+    let dataUrl: string | null;
+    try {
+      dataUrl = canvas.toDataURL('image/png');
+    } catch {
+      dataUrl = null;
+    }
+    if (Math.abs(targetDpr - prevDpr) > 1e-3) {
+      active.renderer.setPixelRatio(prevDpr);
+      scheduleWorldDraw(active);
+    }
+    return dataUrl;
   };
 }
 
@@ -399,6 +440,7 @@ export function mountWorldCanvas(args: {
   });
   storeRef.current = store;
   attachCanvasStats(canvas, store, gpuController, imperativeCamera);
+  attachSnapshotCapture(canvas, storeRef);
   let disposing = false;
   const removeListeners = attachCanvasContextListeners({
     canvas,
@@ -415,6 +457,8 @@ export function mountWorldCanvas(args: {
     store.adaptiveQuality.dispose();
     store.scheduler.dispose();
     delete canvas.renderStats;
+    delete canvas.captureRenderSnapshot;
+    if (activeWorldCanvasRef === canvas) activeWorldCanvasRef = null;
     store.outlinePass.dispose();
     store.world.dispose();
     store.renderer.dispose();

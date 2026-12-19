@@ -20,7 +20,8 @@ export type FeatureFlagKey =
   | 'measureMode'
   | 'photoTrace'
   | 'carveraLink'
-  | 'carveraWifiBridge';
+  | 'carveraWifiBridge'
+  | 'renderMode';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -142,6 +143,12 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason:
       'Carvera Air Controller Phase 4 Wi-Fi LAN bridge (WebSocket relay to TCP 2222, UDP 3333 discovery, 10 s keepalive); OFF by default until hardware-verified.',
   },
+  renderMode: {
+    defaultEnabled: true,
+    expiresOn: '2027-03-31',
+    reason:
+      'Top-level non-destructive Render Mode (Alt+0) enabled by default (?flag-renderMode=0 opt-out).',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -166,6 +173,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   photoTrace: FEATURE_FLAG_METADATA.photoTrace.defaultEnabled,
   carveraLink: FEATURE_FLAG_METADATA.carveraLink.defaultEnabled,
   carveraWifiBridge: FEATURE_FLAG_METADATA.carveraWifiBridge.defaultEnabled,
+  renderMode: FEATURE_FLAG_METADATA.renderMode.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

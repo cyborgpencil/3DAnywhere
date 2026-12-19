@@ -9,6 +9,7 @@ import {
   type CameraState,
   type NodeId,
   type ProjectDocument,
+  type RenderLookSpec,
   type SketchBasePlaneChoice,
 } from '@3da/core';
 import type {
@@ -89,7 +90,7 @@ export type RailAndViewChromeDeps = {
   };
   readonly openMenu: OpenMenuKind;
   readonly setOpenMenu: (fn: OpenMenuKind | ((c: OpenMenuKind) => OpenMenuKind)) => void;
-  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | undefined;
+  readonly uiMode?: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | 'render' | undefined;
   readonly railCallbacks: {
     readonly onCreateSketchOnPlane: (plane: SketchBasePlaneChoice) => void;
   };
@@ -146,6 +147,7 @@ export type RailAndViewChromeDeps = {
   readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly renderLook?: RenderLookSpec | null | undefined;
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly motionDisplay?: MotionDisplayProps | undefined;
@@ -256,6 +258,7 @@ function useSketchChromeForRail(
     outlinerSelectedNodeIds: deps.outlinerSelectedNodeIds,
     activeFeatureSketchIds: deps.activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
+    renderLook: deps.renderLook,
     printabilityOverlay: deps.printabilityOverlay,
     scanClouds: deps.scanClouds,
     motionDisplay: deps.motionDisplay,

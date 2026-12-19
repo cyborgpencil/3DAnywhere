@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { type NodeId } from '@3da/core';
+import { type NodeId, type RenderLookSpec } from '@3da/core';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import type {
   CamOverlaySpec,
@@ -73,10 +73,11 @@ type RailChromeDeps = {
   };
   readonly modelUi: ModelWorkspace;
   readonly outliner: ReturnType<typeof useOutliner>;
-  readonly uiMode: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh';
+  readonly uiMode: 'sketch' | 'part' | 'cam' | 'scan' | 'mesh' | 'render';
   readonly solidsOverride?: readonly WorldSolidMesh[] | undefined;
   readonly toolPreviewOverride?: ToolPreviewSpec | null | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly renderLook?: RenderLookSpec | null | undefined;
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
   readonly motionDisplay?: MotionDisplayProps | undefined;
@@ -148,6 +149,7 @@ function buildWorldChromeArgs(
     outlinerSelectedNodeIds: outliner.selectedNodeIds,
     activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
+    renderLook: deps.renderLook,
     printabilityOverlay: deps.printabilityOverlay,
     scanClouds: deps.scanClouds,
     motionDisplay: deps.motionDisplay,

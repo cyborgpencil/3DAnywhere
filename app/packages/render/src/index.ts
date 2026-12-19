@@ -214,3 +214,17 @@ export {
   screenRayAt,
 } from './gizmo/moveGizmoMath';
 export { pickTransformOriginPoint, type TransformOriginPickResult } from './gizmo/originPick';
+export {
+  RENDER_FINISH_PROFILES,
+  addRenderModeRig,
+  applyRenderFinishToSolid,
+  computeSphericalLightDir,
+  refreshRenderModeTextures,
+  renderLookSignature,
+  renderRigSignature,
+  resolveRenderFinishProfile,
+  type RenderAabb,
+  type RenderFinishProfile,
+} from './scene/renderModeLook';
+export { captureActiveWorldSnapshot } from './scene/worldCanvasMount';
+export { paintRenderModeHeightfieldCells } from './scene/camHeightfieldRenderShading';

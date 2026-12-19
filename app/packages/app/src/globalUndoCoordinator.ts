@@ -32,6 +32,7 @@ export const MODE_DISPLAY_LABELS: Readonly<Record<ModeId, string>> = {
   cam: 'CAM',
   motion: 'Motion',
   measure: 'Measure',
+  render: 'Render',
 };
 
 export type ActiveModeFlags = {
