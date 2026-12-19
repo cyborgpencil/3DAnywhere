@@ -14,13 +14,14 @@ import {
 } from '../frame-check/scenarios/scenarioHelpers';
 import { pickSelectModeIfShown } from '../drivers/selectOptions';
 
-type ShareMode = 'share' | 'zip-only' | 'abort' | 'unsupported' | 'permission-denied';
+type ShareMode = 'share' | 'chromium-allowlist' | 'abort' | 'unsupported' | 'permission-denied';
 
 type RecordedShareCall = {
   readonly mode: ShareMode;
   readonly name: string;
   readonly type: string;
   readonly size: number;
+  readonly hasUrl: boolean;
   readonly textSnippet: string;
   readonly stlZSpan: number | null;
   readonly hasZipHeader: boolean;
@@ -65,10 +66,21 @@ async function installShareMock(page: Page): Promise<void> {
         if (state.mode === 'unsupported') return false;
         const files = data?.files;
         if (!Array.isArray(files) || files.length === 0) return false;
-        if (state.mode === 'zip-only') {
-          return files.every(
-            (f) => f.type === 'application/zip' && f.name.toLowerCase().endsWith('.zip'),
-          );
+        if (state.mode === 'chromium-allowlist') {
+          const allowed: Record<string, string> = {
+            '.txt': 'text/plain',
+            '.text': 'text/plain',
+            '.csv': 'text/csv',
+            '.pdf': 'application/pdf',
+            '.svg': 'image/svg+xml',
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+          };
+          return files.every((f) => {
+            const lower = f.name.toLowerCase();
+            const dot = lower.lastIndexOf('.');
+            return dot >= 0 && allowed[lower.slice(dot)] === f.type;
+          });
         }
         return true;
       },
@@ -81,9 +93,14 @@ async function installShareMock(page: Page): Promise<void> {
         if (!file) throw new TypeError('Expected a File in share payload');
         const buf = await file.arrayBuffer();
         const bytes = new Uint8Array(buf);
-        const isStl = file.name.toLowerCase().endsWith('.stl');
+        const lower = file.name.toLowerCase();
+        const isStl = lower.endsWith('.stl') || lower.endsWith('.stl.txt');
         const isText =
-          file.type.includes('svg') || file.type.includes('step') || file.type.includes('obj');
+          file.type.includes('svg') ||
+          file.type.includes('step') ||
+          file.type.includes('obj') ||
+          lower.endsWith('.step.txt') ||
+          lower.endsWith('.obj.txt');
         const textSnippet = isText ? new TextDecoder().decode(buf.slice(0, 512)) : '';
         const hasZipHeader =
           bytes.byteLength >= 4 &&
@@ -98,6 +115,7 @@ async function installShareMock(page: Page): Promise<void> {
           name: file.name,
           type: file.type,
           size: file.size,
+          hasUrl: Boolean(data.url),
           textSnippet,
           stlZSpan: isStl ? parseBinaryStlZSpan(buf) : null,
           hasZipHeader,
@@ -188,6 +206,21 @@ async function verifySketchSvgShareFlows(page: Page, isInner: boolean): Promise<
   expect(dialogSvg?.type).toBe('image/svg+xml');
   expect(dialogSvg?.textSnippet).toContain('<svg');
   await expect(page.getByTestId('toast-bar')).toContainText('Shared ');
+
+  // Settings > Export sketch as SVG > Share… routes directly to native file share (never share-sheet-dialog).
+  await page.getByTestId('rail-settings').click();
+  await expect(page.getByTestId('settings-menu')).toBeVisible();
+  const settingsSvgShare = page.getByTestId('settings-share-svg');
+  await settingsSvgShare.scrollIntoViewIfNeeded();
+  await settingsSvgShare.click();
+  await expect(page.getByTestId('share-sheet-dialog')).toHaveCount(0);
+  await expect.poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 }).toBe(3);
+  const settingsSvgCall = (await readShareCalls(page))[2];
+  expect(settingsSvgCall?.name).toMatch(/\.svg$/);
+  expect(settingsSvgCall?.type).toBe('image/svg+xml');
+  expect(settingsSvgCall?.hasUrl).toBe(false);
+  expect(settingsSvgCall?.textSnippet).toContain('<svg');
+  await expect(page.getByTestId('toast-bar')).toContainText('.svg');
 }
 
 test.describe('export Share… across all formats', () => {
@@ -239,7 +272,7 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-3da').click();
       await expect
         .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
-        .toBe(3);
+        .toBe(4);
       const call3da = (await readShareCalls(page)).at(-1);
       expect(call3da?.name).toMatch(/\.3da$/);
       expect(call3da?.type).toBe('application/zip');
@@ -255,7 +288,7 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-stl').click();
       await expect
         .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
-        .toBe(4);
+        .toBe(5);
       const callStlFlat = (await readShareCalls(page)).at(-1);
       expect(callStlFlat?.type).toBe('model/stl');
       expect(callStlFlat?.stlZSpan ?? 999).toBeLessThanOrEqual(45);
@@ -271,7 +304,7 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-stl').click();
       await expect
         .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
-        .toBe(5);
+        .toBe(6);
       const callStlUpright = (await readShareCalls(page)).at(-1);
       expect(callStlUpright?.stlZSpan ?? 0).toBeGreaterThanOrEqual(95);
       await expect(page.getByTestId('toast-bar')).not.toContainText('(laid flat)');
@@ -282,7 +315,7 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-3mf').click();
       await expect
         .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
-        .toBe(6);
+        .toBe(7);
       const call3mf = (await readShareCalls(page)).at(-1);
       expect(call3mf?.name).toMatch(/\.3mf$/);
       expect(call3mf?.type).toBe('model/3mf');
@@ -292,7 +325,7 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-step').click();
       await expect
         .poll(async () => (await readShareCalls(page)).length, { timeout: 20_000 })
-        .toBe(7);
+        .toBe(8);
       const callStep = (await readShareCalls(page)).at(-1);
       expect(callStep?.name).toMatch(/\.step$/);
       expect(callStep?.type).toBe('model/step');
@@ -301,47 +334,73 @@ test.describe('export Share… across all formats', () => {
 
       await closeFilesIfOpen(page);
 
-      // Silent cancel (AbortError) in Settings menu opens Share sheet -> More -> produces no new toast or error.
+      // Silent cancel (AbortError) in Settings menu export Share calls native share directly (never opens share-sheet-dialog).
       const prevToast = (await page.getByTestId('toast-bar').textContent()) ?? '';
       await setShareMode(page, 'abort');
       await page.getByTestId('rail-settings').click();
       await expect(page.getByTestId('settings-menu')).toBeVisible();
+      await expect(page.getByTestId('settings-share-hint')).toBeVisible();
       await page.getByTestId('settings-share-3da').click();
       await expect(page.getByTestId('settings-menu')).toHaveCount(0);
-      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
-      await page.getByTestId('share-sheet-more').click();
       await expect(page.getByTestId('share-sheet-dialog')).toHaveCount(0);
       await expect
         .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
-        .toBe(8);
+        .toBe(9);
       if (await page.getByTestId('toast-bar').isVisible()) {
         expect(await page.getByTestId('toast-bar').textContent()).toBe(prevToast);
       }
 
-      // Unsupported fallback triggers browser download + non-blocking toast.
+      // Unsupported browser disables Settings > Export > Share buttons with note while keeping Settings > Share link sheet active.
       await setShareMode(page, 'unsupported');
       await page.getByTestId('rail-settings').click();
+      await expect(page.getByTestId('settings-share-unsupported-note')).toBeVisible();
       await page.getByTestId('settings-share-stl').scrollIntoViewIfNeeded();
-      await page.getByTestId('settings-share-stl').click();
-      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
-      const downloadPromise = page.waitForEvent('download');
-      await page.getByTestId('share-sheet-more').click();
-      const download = await downloadPromise;
-      expect(download.suggestedFilename()).toMatch(/\.stl$/);
-      await expect(page.getByTestId('toast-bar')).toContainText('Share unsupported — downloaded');
+      await expect(page.getByTestId('settings-share-stl')).toBeDisabled();
+      await expect(page.getByTestId('settings-export-stl')).toBeEnabled();
+      await page.keyboard.press('Escape');
 
-      // Permission denied (NotAllowedError) from Settings > Share falls back cleanly to download.
+      // Permission denied (NotAllowedError) from Settings > Export > Share falls back cleanly to download.
       await setShareMode(page, 'permission-denied');
       await page.getByTestId('rail-settings').click();
       await page.getByTestId('settings-share-stl').scrollIntoViewIfNeeded();
-      await page.getByTestId('settings-share-stl').click();
-      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
       const deniedDownloadPromise = page.waitForEvent('download');
-      await page.getByTestId('share-sheet-more').click();
+      await page.getByTestId('settings-share-stl').click();
+      await expect(page.getByTestId('share-sheet-dialog')).toHaveCount(0);
       const deniedDownload = await deniedDownloadPromise;
       expect(deniedDownload.suggestedFilename()).toMatch(/\.stl$/);
       await expect(page.getByTestId('toast-bar')).toContainText('Share unsupported — downloaded');
       await expect(page.getByTestId('toast-bar')).not.toContainText(/permission denied/i);
+
+      // Every Settings > Export > Share button routes to native file share with .txt fallback under Chromium allowlist.
+      await setShareMode(page, 'chromium-allowlist');
+      const settingsStart = (await readShareCalls(page)).length;
+      const settingsFormats: readonly ('3da' | 'stl' | '3mf' | 'step' | 'obj' | 'glb')[] = [
+        '3da',
+        'stl',
+        '3mf',
+        'step',
+        'obj',
+        'glb',
+      ];
+      for (let i = 0; i < settingsFormats.length; i += 1) {
+        const key = settingsFormats[i];
+        if (!key) continue;
+        await page.getByTestId('rail-settings').click();
+        await expect(page.getByTestId('settings-menu')).toBeVisible();
+        const btn = page.getByTestId(`settings-share-${key}`);
+        await btn.scrollIntoViewIfNeeded();
+        await btn.click();
+        await expect(page.getByTestId('share-sheet-dialog')).toHaveCount(0);
+        await expect
+          .poll(async () => (await readShareCalls(page)).length, { timeout: 20_000 })
+          .toBe(settingsStart + i + 1);
+        const call = (await readShareCalls(page)).at(-1);
+        expect(call?.hasUrl).toBe(false);
+        expect(call?.name.toLowerCase()).not.toMatch(/\.zip$/);
+        expect(call?.name).toMatch(new RegExp(`\\.${key}\\.txt$`));
+        expect(call?.type).toBe('text/plain');
+        await expect(page.getByTestId('toast-bar')).toContainText('as .txt');
+      }
 
       const shotDir = process.env.EXPORT_SHARE_SHOT_DIR;
       if (shotDir) {
@@ -669,7 +728,7 @@ test.describe('export Share… across all formats', () => {
     }
   });
 
-  test('shares OBJ, GLB, G-code and wraps rejected raw CAD extensions as .zip under zip-only allowlist', async ({
+  test('shares OBJ, GLB, G-code and wraps rejected raw CAD extensions as .txt under Chromium allowlist', async ({
     page,
   }, testInfo) => {
     const isInner = testInfo.project.name === 'inner-screen-touch';
@@ -684,7 +743,8 @@ test.describe('export Share… across all formats', () => {
       await resetSketchScene(harness);
       await drawCenteredRect(page, driver);
 
-      // Machine G-code export Share (sketch-level).
+      // Machine G-code export Share (sketch-level) under Chromium allowlist.
+      await setShareMode(page, 'chromium-allowlist');
       await ensureFilesOpen(page);
       await expect(page.getByTestId('files-share-hint')).toBeVisible();
       const machineBtn = page.getByTestId('files-export-machine');
@@ -698,14 +758,17 @@ test.describe('export Share… across all formats', () => {
           await expect
             .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
             .toBe(1);
-          expect((await readShareCalls(page)).at(-1)?.name).toMatch(/\.(gcode|nc|dxf|hpgl)$/i);
+          const mCall = (await readShareCalls(page)).at(-1);
+          expect(mCall?.name).toMatch(/\.(gcode|nc|dxf|hpgl)\.txt$/i);
+          expect(mCall?.type).toBe('text/plain');
+          expect(mCall?.hasUrl).toBe(false);
         }
         await page.getByTestId('machine-export-cancel').click();
       } else {
         await closeFilesIfOpen(page);
       }
 
-      // Build a solid for OBJ/GLB/STL export & zip fallback checks.
+      // Build a solid for OBJ/GLB/STL export & .txt fallback checks.
       await switchToPartAndWaitKernel(page, harness);
       await page.getByTestId('rail-part-extrude').click();
       await setExtrudeDepth(page, 40, driver.kind);
@@ -717,6 +780,7 @@ test.describe('export Share… across all formats', () => {
         })
         .toBe(true);
 
+      await setShareMode(page, 'share');
       const startCount = (await readShareCalls(page)).length;
       await ensureFilesOpen(page);
       await page.getByTestId('files-share-obj').scrollIntoViewIfNeeded();
@@ -740,8 +804,8 @@ test.describe('export Share… across all formats', () => {
       expect(glbCall?.type).toBe('model/gltf-binary');
       expect(glbCall?.glbMagicOk).toBe(true);
 
-      // Android Chrome strict allowlist: reject raw CAD extensions, accept application/zip only.
-      await setShareMode(page, 'zip-only');
+      // Android Chrome strict allowlist: reject .zip and raw CAD extensions, accept text/plain only.
+      await setShareMode(page, 'chromium-allowlist');
       for (const [idx, fmt] of (['stl', 'obj', 'glb'] as const).entries()) {
         await ensureFilesOpen(page);
         const btn = page.getByTestId(`files-share-${fmt}`);
@@ -754,11 +818,11 @@ test.describe('export Share… across all formats', () => {
           .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
           .toBe(startCount + 3 + idx);
         const wrapped = (await readShareCalls(page)).at(-1);
-        expect(wrapped?.name).toMatch(new RegExp(`\\.${fmt}\\.zip$`));
-        expect(wrapped?.type).toBe('application/zip');
-        expect(wrapped?.hasZipHeader).toBe(true);
-        await expect(page.getByTestId('toast-bar')).toContainText('Wrapped ');
-        await expect(page.getByTestId('toast-bar')).toContainText('.zip for Share');
+        expect(wrapped?.name).toMatch(new RegExp(`\\.${fmt}\\.txt$`));
+        expect(wrapped?.name.toLowerCase()).not.toMatch(/\.zip$/);
+        expect(wrapped?.type).toBe('text/plain');
+        expect(wrapped?.hasUrl).toBe(false);
+        await expect(page.getByTestId('toast-bar')).toContainText('as .txt');
       }
     } finally {
       await driver.dispose();

@@ -5,7 +5,30 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppRuntime } from '../runtime';
 import { buildFileMenu } from './fileMenuBuilder';
 import { loadFileTransfer } from './fileTransferLoader';
-import { exportMeshFile, exportProjectArchive, exportStepFile } from './fileTransfer';
+import {
+  clearStepExportCacheForTests,
+  exportMeshFile,
+  exportProjectArchive,
+  exportStepFile,
+  prewarmStepExport,
+  shareProjectOrLink,
+} from './fileTransfer';
+
+function chromiumCanShare(data?: ShareData): boolean {
+  const files = data?.files;
+  if (!Array.isArray(files) || files.length === 0) return false;
+  const allowed: Record<string, string> = {
+    '.txt': 'text/plain',
+    '.svg': 'image/svg+xml',
+    '.csv': 'text/csv',
+    '.pdf': 'application/pdf',
+  };
+  return files.every((f) => {
+    const lower = f.name.toLowerCase();
+    const dot = lower.lastIndexOf('.');
+    return dot >= 0 && allowed[lower.slice(dot)] === f.type;
+  });
+}
 
 function makeBoxMesh(x1: number, y1: number, z1: number) {
   const positionsMm = new Float32Array([
@@ -57,6 +80,11 @@ function makeStubRuntime() {
   const markExported = vi.fn(() => Promise.resolve());
   const dismissNotice = vi.fn();
   const box = makeBoxMesh(20, 20, 60);
+  const exportStepSpy = vi.fn(() =>
+    Promise.resolve({
+      bytes: new TextEncoder().encode('ISO-10303-21;\nEND-ISO-10303-21;'),
+    }),
+  );
   const runtime = {
     store,
     storage: { markExported },
@@ -72,18 +100,15 @@ function makeStubRuntime() {
         init: () => Promise.resolve(),
         getStatus: () => 'ready',
         kernel: {
-          exportStep: () =>
-            Promise.resolve({
-              bytes: new TextEncoder().encode('ISO-10303-21;\nEND-ISO-10303-21;'),
-            }),
+          exportStep: exportStepSpy,
         },
       },
     },
   } as unknown as AppRuntime;
-  return { runtime, markExported, dismissNotice };
+  return { runtime, markExported, dismissNotice, exportStepSpy };
 }
 
-describe('fileTransfer Share integration', () => {
+describe('fileTransfer Share integration (Chromium allowlist)', () => {
   const originalCanShare = Object.getOwnPropertyDescriptor(navigator, 'canShare');
   const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share');
   const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
@@ -93,6 +118,7 @@ describe('fileTransfer Share integration', () => {
     .mockImplementation(() => undefined);
 
   afterEach(() => {
+    clearStepExportCacheForTests();
     clickSpy.mockClear();
     const restore = (target: object, key: string, desc: PropertyDescriptor | undefined): void => {
       if (desc) Object.defineProperty(target, key, desc);
@@ -106,12 +132,12 @@ describe('fileTransfer Share integration', () => {
 
   function installShareMock(
     impl: (data?: ShareData) => Promise<void>,
-    canShareValue = true,
+    canShareImpl: (data?: ShareData) => boolean = chromiumCanShare,
   ): ReturnType<typeof vi.fn<(data?: ShareData) => Promise<void>>> {
     const shareFn = vi.fn(impl);
     Object.defineProperty(navigator, 'canShare', {
       configurable: true,
-      value: vi.fn(() => canShareValue),
+      value: vi.fn(canShareImpl),
     });
     Object.defineProperty(navigator, 'share', {
       configurable: true,
@@ -128,67 +154,86 @@ describe('fileTransfer Share integration', () => {
     return shareFn;
   }
 
-  it('shares STL with Lay flat ON and OFF matching Download geometry and reports toast', async () => {
+  it('shares STL as .stl.txt preserving Lay flat ON and OFF unchanged bytes', async () => {
     const { runtime } = makeStubRuntime();
     const showToast = vi.fn();
     const shareFn = installShareMock(() => Promise.resolve());
 
     await exportMeshFile(runtime, showToast, 'stl', { layFlat: true, share: true });
     const flatFile = shareFn.mock.calls[0]?.[0]?.files?.[0];
-    if (!flatFile) throw new Error('Expected flat STL File');
-    expect(flatFile.name).toMatch(/\.stl$/);
-    expect(flatFile.type).toBe('model/stl');
+    if (!flatFile) throw new Error('Expected flat STL .txt File');
+    expect(flatFile.name).toMatch(/\.stl\.txt$/);
+    expect(flatFile.type).toBe('text/plain');
+    expect(shareFn.mock.calls[0]?.[0]).not.toHaveProperty('url');
     const flatStl = parseStl(new Uint8Array(await flatFile.arrayBuffer()));
     const flatExtents = zExtents(flatStl.positionsMm);
     expect(flatExtents.minZ).toBeCloseTo(0, 2);
     expect(flatExtents.spanZ).toBeCloseTo(20, 2);
     expect(showToast).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^Shared .*\.stl \(laid flat\)$/),
+      expect.stringMatching(/^Shared .*\.stl as \.txt \(laid flat\) — rename after saving/),
     );
 
     await exportMeshFile(runtime, showToast, 'stl', { layFlat: false, share: true });
     const uprightFile = shareFn.mock.calls[1]?.[0]?.files?.[0];
-    if (!uprightFile) throw new Error('Expected upright STL File');
-    expect(uprightFile.type).toBe('model/stl');
+    if (!uprightFile) throw new Error('Expected upright STL .txt File');
+    expect(uprightFile.name).toMatch(/\.stl\.txt$/);
+    expect(uprightFile.type).toBe('text/plain');
     const uprightStl = parseStl(new Uint8Array(await uprightFile.arrayBuffer()));
     expect(zExtents(uprightStl.positionsMm).spanZ).toBeCloseTo(60, 2);
-    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^Shared .*\.stl$/));
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Shared .*\.stl as \.txt — rename after saving/),
+    );
   });
 
-  it('shares 3MF preserving Lay flat orientation and shares STEP with solid payload', async () => {
-    const { runtime } = makeStubRuntime();
+  it('shares 3MF and STEP as .txt and preserves tap gesture synchronously when STEP is prewarmed', async () => {
+    const { runtime, exportStepSpy } = makeStubRuntime();
     const showToast = vi.fn();
     const shareFn = installShareMock(() => Promise.resolve());
 
     await exportMeshFile(runtime, showToast, '3mf', { layFlat: true, share: true });
     const mfFile = shareFn.mock.calls[0]?.[0]?.files?.[0];
-    if (!mfFile) throw new Error('Expected 3MF File');
-    expect(mfFile.name).toMatch(/\.3mf$/);
-    expect(mfFile.type).toBe('model/3mf');
+    if (!mfFile) throw new Error('Expected 3MF .txt File');
+    expect(mfFile.name).toMatch(/\.3mf\.txt$/);
+    expect(mfFile.type).toBe('text/plain');
     const parsed3mf = parseThreeMf(new Uint8Array(await mfFile.arrayBuffer()));
     expect(zExtents(parsed3mf.positionsMm).spanZ).toBeCloseTo(20, 2);
     expect(showToast).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^Shared .*\.3mf \(laid flat\)$/),
+      expect.stringMatching(/^Shared .*\.3mf as \.txt \(laid flat\)/),
     );
 
-    await exportStepFile(runtime, showToast, { share: true });
+    // Prewarm STEP export, then confirm exportStepFile(..., { share: true }) invokes navigator.share synchronously.
+    prewarmStepExport(runtime);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(exportStepSpy).toHaveBeenCalledTimes(1);
+
+    const stepPromise = exportStepFile(runtime, showToast, { share: true });
+    expect(shareFn).toHaveBeenCalledTimes(2);
+    await stepPromise;
+
     const stepFile = shareFn.mock.calls[1]?.[0]?.files?.[0];
-    if (!stepFile) throw new Error('Expected STEP File');
-    expect(stepFile.name).toMatch(/\.step$/);
-    expect(stepFile.type).toBe('model/step');
+    if (!stepFile) throw new Error('Expected STEP .txt File');
+    expect(stepFile.name).toMatch(/\.step\.txt$/);
+    expect(stepFile.type).toBe('text/plain');
     expect(await stepFile.text()).toContain('ISO-10303-21');
-    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^Shared .*\.step$/));
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Shared .*\.step as \.txt — rename after saving/),
+    );
   });
 
-  it('handles .3da share, silent AbortError cancel, and unsupported fallback download', async () => {
+  it('handles .3da share as .3da.txt, silent AbortError cancel, and unsupported fallback download', async () => {
     const { runtime, markExported, dismissNotice } = makeStubRuntime();
     const showToast = vi.fn();
-    installShareMock(() => Promise.resolve());
+    const shareFn = installShareMock(() => Promise.resolve());
 
     await exportProjectArchive(runtime, showToast, true);
+    expect(shareFn.mock.calls[0]?.[0]?.files?.[0]?.name).toMatch(/\.3da\.txt$/);
+    expect(shareFn.mock.calls[0]?.[0]?.files?.[0]?.type).toBe('text/plain');
     expect(markExported).toHaveBeenCalledTimes(1);
     expect(dismissNotice).toHaveBeenCalledTimes(1);
-    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^Shared .*\.3da$/));
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Shared .*\.3da as \.txt — rename after saving/),
+    );
 
     markExported.mockClear();
     showToast.mockClear();
@@ -198,7 +243,10 @@ describe('fileTransfer Share integration', () => {
     expect(showToast).not.toHaveBeenCalled();
     expect(clickSpy).not.toHaveBeenCalled();
 
-    installShareMock(() => Promise.resolve(), false);
+    installShareMock(
+      () => Promise.resolve(),
+      () => false,
+    );
     await exportProjectArchive(runtime, showToast, true);
     expect(markExported).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
@@ -244,44 +292,47 @@ describe('fileTransfer Share integration', () => {
     });
     menu.onShareStl?.();
     expect(syncShareFn).toHaveBeenCalledTimes(1);
+    expect(syncShareFn.mock.calls[0]?.[0]?.files?.[0]?.name).toMatch(/\.stl\.txt$/);
     expect(shareFn).toHaveBeenCalledTimes(1);
     expect(markExported).not.toHaveBeenCalled();
   });
 
-  it('shares OBJ and GLB exports and wraps rejected raw STL as .zip for Share', async () => {
+  it('shares OBJ and GLB as .txt and routes shareProjectOrLink to .3da.txt file share under Chromium allowlist', async () => {
     const { runtime } = makeStubRuntime();
     const showToast = vi.fn();
     const shareFn = installShareMock(() => Promise.resolve());
 
     await exportMeshFile(runtime, showToast, 'obj', { share: true });
     const objFile = shareFn.mock.calls[0]?.[0]?.files?.[0];
-    if (!objFile) throw new Error('Expected OBJ File');
-    expect(objFile.name).toMatch(/\.obj$/);
-    expect(objFile.type).toBe('model/obj');
+    if (!objFile) throw new Error('Expected OBJ .txt File');
+    expect(objFile.name).toMatch(/\.obj\.txt$/);
+    expect(objFile.type).toBe('text/plain');
     expect(await objFile.text()).toContain('v ');
-    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^Shared .*\.obj$/));
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^Shared .*\.obj as \.txt/));
 
     await exportMeshFile(runtime, showToast, 'glb', { share: true });
     const glbFile = shareFn.mock.calls[1]?.[0]?.files?.[0];
-    if (!glbFile) throw new Error('Expected GLB File');
-    expect(glbFile.name).toMatch(/\.glb$/);
-    expect(glbFile.type).toBe('model/gltf-binary');
+    if (!glbFile) throw new Error('Expected GLB .txt File');
+    expect(glbFile.name).toMatch(/\.glb\.txt$/);
+    expect(glbFile.type).toBe('text/plain');
     expect(new DataView(await glbFile.arrayBuffer()).getUint32(0, true)).toBe(0x46546c67);
-    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^Shared .*\.glb$/));
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^Shared .*\.glb as \.txt/));
 
-    const zipOnlyShare = vi.fn<(data?: ShareData) => Promise<void>>(() => Promise.resolve());
-    Object.defineProperty(navigator, 'canShare', {
-      configurable: true,
-      value: (data?: ShareData) => data?.files?.[0]?.type === 'application/zip',
-    });
-    Object.defineProperty(navigator, 'share', { configurable: true, value: zipOnlyShare });
-    await exportMeshFile(runtime, showToast, 'stl', { layFlat: true, share: true });
-    const wrapped = zipOnlyShare.mock.calls[0]?.[0]?.files?.[0];
-    if (!wrapped) throw new Error('Expected wrapped .zip File');
-    expect(wrapped.name).toMatch(/\.stl\.zip$/);
-    expect(wrapped.type).toBe('application/zip');
-    expect(showToast).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^Wrapped .*\.stl as \.zip for Share \(laid flat\)$/),
+    // shareProjectOrLink uses isFileShareSupported -> shares .3da.txt with files, never url.
+    await shareProjectOrLink(runtime, showToast);
+    const projectPayload = shareFn.mock.calls[2]?.[0];
+    expect(projectPayload).not.toHaveProperty('url');
+    expect(projectPayload?.files?.[0]?.name).toMatch(/\.3da\.txt$/);
+    expect(projectPayload?.files?.[0]?.type).toBe('text/plain');
+    expect(projectPayload?.files?.[0]?.name.toLowerCase()).not.toMatch(/\.zip$/);
+
+    // When file share is unsupported, falls back to link share.
+    const linkShare = installShareMock(
+      () => Promise.resolve(),
+      () => false,
     );
+    await shareProjectOrLink(runtime, showToast, { url: 'https://3danywhere.vercel.app' });
+    expect(linkShare.mock.calls[0]?.[0]).toMatchObject({ url: 'https://3danywhere.vercel.app' });
+    expect(linkShare.mock.calls[0]?.[0]?.files).toBeUndefined();
   });
 });

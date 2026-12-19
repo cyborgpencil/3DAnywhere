@@ -221,7 +221,7 @@ export {
   isFileShareSupported,
   shareExportFile,
   shareOrDownloadFile,
-  wrapFileInZip,
+  wrapFileAsTextPlain,
   type ShareExportResult,
   type ShareOrDownloadResult,
 } from './project/share';

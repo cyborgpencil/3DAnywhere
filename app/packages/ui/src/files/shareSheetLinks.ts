@@ -92,7 +92,7 @@ export function hasWebShareApi(nav?: Navigator | null): boolean {
 
 /**
  * Returns true when the browser exposes `navigator.share` + `navigator.canShare`
- * and accepts at least a `.zip` or `.txt` test file payload.
+ * and accepts a `.txt` (`text/plain`) test file payload (matching Android Chrome's allowlist).
  */
 export function hasFileShareSupport(nav?: Navigator | null): boolean {
   const candidate = (nav ?? (typeof navigator !== 'undefined' ? navigator : undefined)) as
@@ -107,14 +107,6 @@ export function hasFileShareSupport(nav?: Navigator | null): boolean {
     typeof candidate.canShare !== 'function'
   ) {
     return false;
-  }
-  try {
-    const probeZip = new File([new Uint8Array([0x50, 0x4b, 0x05, 0x06])], 'probe.zip', {
-      type: 'application/zip',
-    });
-    if (candidate.canShare({ files: [probeZip] })) return true;
-  } catch {
-    // Ignore probe errors and try text fallback.
   }
   try {
     const probeTxt = new File(['probe'], 'probe.txt', { type: 'text/plain' });

@@ -460,6 +460,7 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
 
     const settingsEl = renderIntoRoot(
       <SettingsMenu
+        fileShareSupported
         onClose={onClose}
         onCommandSearch={vi.fn()}
         onAbout={vi.fn()}
@@ -473,6 +474,7 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
         {...shareCallbacks}
       />,
     );
+    expect(findByTestId(settingsEl, 'settings-share-hint')).not.toBeNull();
     for (const key of ['3da', 'stl', '3mf', 'step', 'obj', 'glb', 'svg'] as const) {
       expect(findByTestId(settingsEl, `settings-export-${key}`)).not.toBeNull();
       const shareBtn = findByTestId(settingsEl, `settings-share-${key}`) as HTMLButtonElement;
@@ -481,6 +483,13 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
         shareBtn.click();
       });
     }
+    expect(shareCallbacks.onShareProject).toHaveBeenCalledTimes(2);
+    expect(shareCallbacks.onShareStl).toHaveBeenCalledTimes(2);
+    expect(shareCallbacks.onShare3mf).toHaveBeenCalledTimes(2);
+    expect(shareCallbacks.onShareStep).toHaveBeenCalledTimes(2);
+    expect(shareCallbacks.onShareObj).toHaveBeenCalledTimes(2);
+    expect(shareCallbacks.onShareGlb).toHaveBeenCalledTimes(2);
+    expect(shareCallbacks.onShareSvg).toHaveBeenCalledTimes(2);
     expect(countByTestId(settingsEl, 'settings-share-3da')).toBe(1);
     expect(settingsEl.textContent).not.toContain('Share .3da');
     expect(onClose).toHaveBeenCalledTimes(7);
@@ -521,9 +530,10 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(onShareDialog).toHaveBeenCalledTimes(1);
   });
 
-  it('disables Files and SVG Export Share buttons with note when file Share is unsupported while keeping Download and Settings Share active', () => {
+  it('disables Files and Settings Export Share buttons with note when file Share is unsupported while keeping Download and Settings Share sheet active', () => {
     const onExportStl = vi.fn();
     const onSettingsShare = vi.fn();
+    const onOpenShareSheet = vi.fn();
     const filesEl = renderIntoRoot(
       <FilesMenu
         projectName="Alpha Plate"
@@ -564,16 +574,24 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
         fileShareSupported={false}
         onCommandSearch={vi.fn()}
         onAbout={vi.fn()}
+        onOpenShareSheet={onOpenShareSheet}
         onExportStl={vi.fn()}
         onShareStl={onSettingsShare}
       />,
     );
+    expect(findByTestId(settingsEl, 'settings-share-unsupported-note')).not.toBeNull();
     const settingsShareStl = findByTestId(settingsEl, 'settings-share-stl') as HTMLButtonElement;
-    expect(settingsShareStl.disabled).toBe(false);
+    expect(settingsShareStl.disabled).toBe(true);
+    expect((findByTestId(settingsEl, 'settings-export-stl') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+    const settingsShareSheetBtn = findByTestId(settingsEl, 'settings-share') as HTMLButtonElement;
+    expect(settingsShareSheetBtn.disabled).toBe(false);
     act(() => {
-      settingsShareStl.click();
+      settingsShareSheetBtn.click();
     });
-    expect(onSettingsShare).toHaveBeenCalledTimes(1);
+    expect(onOpenShareSheet).toHaveBeenCalledWith('project');
+    expect(onSettingsShare).not.toHaveBeenCalled();
     unmount();
 
     const dlgEl = renderIntoRoot(
@@ -641,7 +659,7 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(onCopyErrorReport).toHaveBeenCalledTimes(1);
   });
 
-  it('opens in-app Share sheet from Settings > Share… and format Share buttons while keeping Export direct', () => {
+  it('opens in-app Share sheet from Settings > Share… while format Share buttons call native share directly', () => {
     const onClose = vi.fn();
     const onOpenShareSheet = vi.fn();
     const onExportProject = vi.fn();
@@ -650,6 +668,7 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     const onShareStl = vi.fn();
     const el = renderIntoRoot(
       <SettingsMenu
+        fileShareSupported
         onClose={onClose}
         onCommandSearch={vi.fn()}
         onAbout={vi.fn()}
@@ -673,8 +692,8 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     act(() => {
       (findByTestId(el, 'settings-share-stl') as HTMLButtonElement).click();
     });
-    expect(onOpenShareSheet).toHaveBeenCalledWith('stl');
-    expect(onShareStl).not.toHaveBeenCalled();
+    expect(onShareStl).toHaveBeenCalledTimes(1);
+    expect(onOpenShareSheet).toHaveBeenCalledTimes(1);
 
     act(() => {
       (findByTestId(el, 'settings-export-3da') as HTMLButtonElement).click();
@@ -682,6 +701,6 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     });
     expect(onExportProject).toHaveBeenCalledTimes(1);
     expect(onExportStl).toHaveBeenCalledTimes(1);
-    expect(onOpenShareSheet).toHaveBeenCalledTimes(2);
+    expect(onOpenShareSheet).toHaveBeenCalledTimes(1);
   });
 });

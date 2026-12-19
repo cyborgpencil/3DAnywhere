@@ -13,6 +13,7 @@ import {
   fileNameWithExtension,
   formatShareExportToast,
   isAbortError,
+  isFileShareSupported,
   layFlatForPrint,
   meshFromTessellation,
   packProjectArchive,
@@ -232,23 +233,15 @@ export async function shareProjectOrLink(
   },
 ): Promise<void> {
   const doc = runtime.store.getDocument();
-  const file = buildProjectArchive(runtime);
   const nav = navigator as Navigator & {
     readonly canShare?: ((data: ShareData) => boolean) | undefined;
     readonly share?: ((data: ShareData) => Promise<void>) | undefined;
   };
-  let canShareFiles = false;
-  if (typeof nav.canShare === 'function') {
-    try {
-      canShareFiles = nav.canShare({ files: [file] });
-    } catch {
-      canShareFiles = false;
-    }
-  }
-  if (canShareFiles && typeof nav.share === 'function') {
+  if (isFileShareSupported(nav) && typeof nav.share === 'function') {
     await exportProjectArchive(runtime, showToast, true);
     return;
   }
+  const file = buildProjectArchive(runtime);
   if (typeof nav.share === 'function') {
     const shareUrl = options?.url ?? getFallbackShareUrl();
     try {
@@ -377,23 +370,63 @@ export async function exportMeshFile(
   showToast(layFlat ? `Exported ${file.name} (laid flat)` : `Exported ${file.name}`);
 }
 
-/** Builds a STEP File from all kernel solids in the active project. */
-export async function buildStepExport(runtime: AppRuntime): Promise<File | null> {
-  const handle = runtime.model.kernelHandle;
-  await handle.init();
-  const handleIds = [
+let cachedStepExport: { readonly key: string; readonly file: File } | null = null;
+let stepPrewarmInFlight: string | null = null;
+
+function collectStepHandleIds(runtime: AppRuntime): string[] {
+  return [
     ...runtime.model.rebuild.getMeshes().map((view) => view.handleId),
     ...getImportedBodies()
       .map((record) => record.kernelHandleId)
       .filter((id): id is string => id !== undefined),
   ];
+}
+
+function stepExportCacheKey(runtime: AppRuntime, handleIds: readonly string[]): string {
+  const doc = runtime.store.getDocument();
+  const versions = runtime.model.rebuild
+    .getMeshes()
+    .map((view) => view.mesh.meshVersion ?? view.handleId);
+  return `${doc.id}|${doc.name}|${handleIds.join(',')}|${versions.join(',')}`;
+}
+
+/** Clears the cached STEP export used to preserve tap gestures on Share. */
+export function clearStepExportCacheForTests(): void {
+  cachedStepExport = null;
+  stepPrewarmInFlight = null;
+}
+
+/** Builds a STEP File from all kernel solids in the active project and refreshes the share cache. */
+export async function buildStepExport(runtime: AppRuntime): Promise<File | null> {
+  const handle = runtime.model.kernelHandle;
+  await handle.init();
+  const handleIds = collectStepHandleIds(runtime);
   if (handleIds.length === 0 || handle.getStatus() !== 'ready') return null;
+  const key = stepExportCacheKey(runtime, handleIds);
   const result = await handle.kernel.exportStep({ handleIds }, { lane: 'job' });
   const copy = new Uint8Array(result.bytes.byteLength);
   copy.set(result.bytes);
-  return new File([copy], fileNameWithExtension(runtime.store.getDocument().name, '.step'), {
+  const file = new File([copy], fileNameWithExtension(runtime.store.getDocument().name, '.step'), {
     type: 'model/step',
   });
+  cachedStepExport = { key, file };
+  return file;
+}
+
+/** Pre-builds the active project's STEP file in the background so Share stays inside the tap gesture. */
+export function prewarmStepExport(runtime: AppRuntime): void {
+  const handle = runtime.model.kernelHandle;
+  if (handle.getStatus() !== 'ready') return;
+  const handleIds = collectStepHandleIds(runtime);
+  if (handleIds.length === 0) return;
+  const key = stepExportCacheKey(runtime, handleIds);
+  if (cachedStepExport?.key === key || stepPrewarmInFlight === key) return;
+  stepPrewarmInFlight = key;
+  void buildStepExport(runtime)
+    .catch(() => undefined)
+    .finally(() => {
+      if (stepPrewarmInFlight === key) stepPrewarmInFlight = null;
+    });
 }
 
 /** Exports or shares all kernel solids in the active project as a STEP file. */
@@ -402,6 +435,16 @@ export async function exportStepFile(
   showToast: ShowToast,
   options?: { readonly share?: boolean | undefined },
 ): Promise<void> {
+  if (options?.share) {
+    const handleIds = collectStepHandleIds(runtime);
+    const key = stepExportCacheKey(runtime, handleIds);
+    if (handleIds.length > 0 && cachedStepExport?.key === key) {
+      const result = await shareExportFile(cachedStepExport.file);
+      const toast = formatShareExportToast(cachedStepExport.file.name, result);
+      if (toast) showToast(toast);
+      return;
+    }
+  }
   const file = await buildStepExport(runtime);
   if (!file) {
     const hasMesh = getMeshBodies(runtime.store.getDocument()).length > 0;

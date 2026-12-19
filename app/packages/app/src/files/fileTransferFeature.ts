@@ -3,11 +3,13 @@ export {
   buildMeshExport,
   buildProjectArchive,
   buildStepExport,
+  clearStepExportCacheForTests,
   exportMeshFile,
   exportProjectArchive,
   exportStepFile,
   importBytes,
   import3dModelBytes,
+  prewarmStepExport,
   reloadMeshAttachments,
   shareProjectOrLink,
 } from './fileTransfer';

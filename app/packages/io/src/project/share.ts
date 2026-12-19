@@ -1,10 +1,8 @@
-import { zipSync } from 'fflate';
-
-/** Downloads a file, or shares it via the Web Share API with .zip allowlist fallback. */
+/** Downloads a file, or shares it via the Web Share API with .txt allowlist fallback. */
 
 export type ShareOrDownloadResult = 'share' | 'download';
 
-export type ShareExportResult = 'shared' | 'shared-zip' | 'aborted' | 'fallback-download';
+export type ShareExportResult = 'shared' | 'shared-txt' | 'aborted' | 'fallback-download';
 
 type ShareNavigator = Navigator & {
   readonly canShare?: ((data: ShareData) => boolean) | undefined;
@@ -22,7 +20,7 @@ export function isAbortError(error: unknown): boolean {
 
 /**
  * Returns true when the browser exposes `navigator.share` + `navigator.canShare`
- * and accepts at least a `.zip` or `.txt` test file payload.
+ * and accepts a `.txt` (`text/plain`) test file payload (matching Android Chrome's allowlist).
  */
 export function isFileShareSupported(nav?: Navigator | null): boolean {
   const candidate = (nav ?? (typeof navigator !== 'undefined' ? navigator : undefined)) as
@@ -35,14 +33,6 @@ export function isFileShareSupported(nav?: Navigator | null): boolean {
     return false;
   }
   try {
-    const probeZip = new File([new Uint8Array([0x50, 0x4b, 0x05, 0x06])], 'probe.zip', {
-      type: 'application/zip',
-    });
-    if (candidate.canShare({ files: [probeZip] })) return true;
-  } catch {
-    // Ignore probe errors and try text fallback.
-  }
-  try {
     const probeTxt = new File(['probe'], 'probe.txt', { type: 'text/plain' });
     return candidate.canShare({ files: [probeTxt] });
   } catch {
@@ -50,13 +40,14 @@ export function isFileShareSupported(nav?: Navigator | null): boolean {
   }
 }
 
-/** Wraps an export file in a single-entry `.zip` archive (`application/zip`). */
-export async function wrapFileInZip(file: File): Promise<File> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const zipped = zipSync({ [file.name]: [bytes, { level: 1 }] });
-  const copy = new Uint8Array(zipped.byteLength);
-  copy.set(zipped);
-  return new File([copy], `${file.name}.zip`, { type: 'application/zip' });
+/**
+ * Synchronously wraps an export file's unchanged bytes as `ORIGINAL_FILENAME.txt`
+ * (`text/plain`) so Android Chrome's Web Share allowlist accepts it without losing
+ * the user tap gesture.
+ */
+export function wrapFileAsTextPlain(file: File): File {
+  const name = file.name.toLowerCase().endsWith('.txt') ? file.name : `${file.name}.txt`;
+  return new File([file], name, { type: 'text/plain', lastModified: file.lastModified });
 }
 
 /** Triggers a browser download for the given file. */
@@ -78,8 +69,8 @@ function tryCanShareFile(nav: ShareNavigator, file: File): boolean {
   }
 }
 
-function isZipFile(file: File): boolean {
-  return file.name.toLowerCase().endsWith('.zip') && file.type === 'application/zip';
+function isTextPlainFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith('.txt') && file.type === 'text/plain';
 }
 
 async function tryShareFile(
@@ -98,11 +89,13 @@ async function tryShareFile(
 }
 
 /**
- * Shares `file` using `navigator.canShare({ files: [file] })` + `navigator.share`.
- * When raw CAD extensions are rejected by `canShare`, wraps the bytes in a `.zip`
- * archive (`application/zip`) and retries `canShare` so Share > Save to Drive works
- * on strict browser allowlists. Silently handles `AbortError` and falls back to
- * browser download when sharing is unavailable or rejected.
+ * Shares `file` using `navigator.canShare({ files: [file] })` + `navigator.share`
+ * (always passing `files`, never `url`). When an export's extension or MIME type is
+ * rejected by Android Chrome's allowlist (e.g. `.stl`, `.3mf`, `.step`, `.obj`, `.glb`,
+ * `.3da`, `.nc`, `.zip`), synchronously wraps the unchanged bytes as
+ * `ORIGINAL_FILENAME.txt` (`text/plain`) so the Android share sheet opens with Save to Drive.
+ * Silently handles `AbortError` and falls back to browser download when sharing is
+ * unavailable or rejected.
  */
 export async function shareExportFile(
   file: File,
@@ -112,6 +105,8 @@ export async function shareExportFile(
   },
 ): Promise<ShareExportResult> {
   const nav = navigator as ShareNavigator;
+  const isTxt = isTextPlainFile(file);
+
   if (tryCanShareFile(nav, file) && typeof nav.share === 'function') {
     const rawStatus = await tryShareFile(
       nav,
@@ -121,21 +116,34 @@ export async function shareExportFile(
     );
     if (rawStatus === 'ok') return 'shared';
     if (rawStatus === 'aborted') return 'aborted';
+    if (!isTxt) {
+      const txtFile = wrapFileAsTextPlain(file);
+      if (tryCanShareFile(nav, txtFile)) {
+        const txtStatus = await tryShareFile(
+          nav,
+          txtFile,
+          options?.title ?? txtFile.name,
+          options?.text ?? `Exported from 3DAnywhere (${file.name} shared as .txt)`,
+        );
+        if (txtStatus === 'ok') return 'shared-txt';
+        if (txtStatus === 'aborted') return 'aborted';
+      }
+    }
     downloadFile(file);
     return 'fallback-download';
   }
 
-  if (typeof nav.canShare === 'function' && typeof nav.share === 'function' && !isZipFile(file)) {
-    const zipFile = await wrapFileInZip(file);
-    if (tryCanShareFile(nav, zipFile)) {
-      const zipStatus = await tryShareFile(
+  if (typeof nav.canShare === 'function' && typeof nav.share === 'function' && !isTxt) {
+    const txtFile = wrapFileAsTextPlain(file);
+    if (tryCanShareFile(nav, txtFile)) {
+      const txtStatus = await tryShareFile(
         nav,
-        zipFile,
-        options?.title ?? zipFile.name,
-        options?.text ?? `Exported from 3DAnywhere (${file.name} wrapped as .zip)`,
+        txtFile,
+        options?.title ?? txtFile.name,
+        options?.text ?? `Exported from 3DAnywhere (${file.name} shared as .txt)`,
       );
-      if (zipStatus === 'ok') return 'shared-zip';
-      if (zipStatus === 'aborted') return 'aborted';
+      if (txtStatus === 'ok') return 'shared-txt';
+      if (txtStatus === 'aborted') return 'aborted';
       downloadFile(file);
       return 'fallback-download';
     }
@@ -156,8 +164,8 @@ export function formatShareExportToast(
   if (result === 'shared') {
     return `Shared ${fileName}${suffix}`;
   }
-  if (result === 'shared-zip') {
-    return `Wrapped ${fileName} as .zip for Share${suffix}`;
+  if (result === 'shared-txt') {
+    return `Shared ${fileName} as .txt${suffix} — rename after saving if needed`;
   }
   return `Share unsupported — downloaded ${fileName}${suffix}`;
 }
@@ -165,7 +173,7 @@ export function formatShareExportToast(
 /** Shares a file when possible, otherwise falls back to a download. */
 export async function shareOrDownloadFile(file: File): Promise<ShareOrDownloadResult> {
   const result = await shareExportFile(file);
-  return result === 'shared' || result === 'shared-zip' || result === 'aborted'
+  return result === 'shared' || result === 'shared-txt' || result === 'aborted'
     ? 'share'
     : 'download';
 }

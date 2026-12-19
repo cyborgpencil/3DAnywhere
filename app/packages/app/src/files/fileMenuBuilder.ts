@@ -136,7 +136,11 @@ export function buildFileMenu(draft: FileMenuDraft): FileActionsMenuProps {
     onSaveProject: draft.onSaveProject,
     onSaveAsProject: draft.onSaveAsProject,
     onMenuOpen: () => {
-      void loadFileTransfer().catch(() => undefined);
+      void loadFileTransfer()
+        .then((mod) => {
+          mod.prewarmStepExport(runtime);
+        })
+        .catch(() => undefined);
       void loadSvgFeature().catch(() => undefined);
       draft.onMenuOpen?.();
     },

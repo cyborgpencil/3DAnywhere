@@ -29,7 +29,21 @@ async function installShareAndClipboardMock(page: Page, withWebShare: boolean): 
     if (enableWebShare) {
       Object.defineProperty(navigator, 'canShare', {
         configurable: true,
-        value: (data?: ShareData): boolean => Boolean(data?.files?.length || data?.url),
+        value: (data?: ShareData): boolean => {
+          const files = data?.files;
+          if (!Array.isArray(files) || files.length === 0) return false;
+          const allowed: Record<string, string> = {
+            '.txt': 'text/plain',
+            '.svg': 'image/svg+xml',
+            '.csv': 'text/csv',
+            '.pdf': 'application/pdf',
+          };
+          return files.every((f) => {
+            const lower = f.name.toLowerCase();
+            const dot = lower.lastIndexOf('.');
+            return dot >= 0 && allowed[lower.slice(dot)] === f.type;
+          });
+        },
       });
       Object.defineProperty(navigator, 'share', {
         configurable: true,
@@ -149,6 +163,16 @@ test.describe('Settings > Share in-app share sheet', () => {
         { timeout: 10_000 },
       )
       .toBe(1);
+    const sharedPayloads = await page.evaluate(
+      () =>
+        (
+          window as {
+            __sharedPayloads?: Array<{ url?: string; fileNames: string[] }>;
+          }
+        ).__sharedPayloads ?? [],
+    );
+    expect(sharedPayloads[0]?.url).toBeUndefined();
+    expect(sharedPayloads[0]?.fileNames[0]).toMatch(/\.3da\.txt$/);
   });
 
   test('hides More when Web Share API is missing and keeps Settings > Export as a plain download', async ({
