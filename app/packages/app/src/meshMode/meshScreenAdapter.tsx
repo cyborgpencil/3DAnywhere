@@ -171,15 +171,16 @@ export function buildControllerRailChromeInputs(deps: {
   readonly solids: readonly WorldSolidMesh[];
 }) {
   const chromeMode = resolveControllerChromeMode(deps.uiMode, deps);
-  const renderOverlay =
-    deps.renderMode.active && deps.renderMode.showCarvedStock && deps.cam.carvedStockVisual
+  const renderOverlay = deps.renderMode.active
+    ? deps.renderMode.showCarvedStock && deps.cam.carvedStockVisual
       ? {
           stock: deps.cam.carvedStockVisual.stock,
           segments: [],
           heightfield: deps.cam.carvedStockVisual,
-          cleanStockView: false,
+          cleanStockView: true,
         }
-      : deps.cam.overlay;
+      : null
+    : deps.cam.overlay;
   return {
     uiMode: deps.renderMode.active ? ('render' as const) : chromeMode.uiMode,
     solidsOverride: chromeMode.solidsOverride,
