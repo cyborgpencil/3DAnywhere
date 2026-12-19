@@ -31,7 +31,13 @@ function toolProfileOffset(d: number, r: number, tool: CamTool): number {
   if (tool.kind === 'flat' || tool.kind === 'drill') return 0;
   if (tool.kind === 'ball') return r - Math.sqrt(Math.max(0, r * r - d * d));
   if (tool.kind === 'bull') {
-    const cornerR = Math.min(r * 0.25, 0.8);
+    const cornerR = Math.min(
+      r,
+      Math.max(
+        0,
+        tool.cornerRadiusMm !== undefined ? tool.cornerRadiusMm : Math.min(r * 0.25, 0.8),
+      ),
+    );
     const flatR = Math.max(0, r - cornerR);
     if (d <= flatR) return 0;
     const dd = Math.min(cornerR, d - flatR);
@@ -44,7 +50,15 @@ function toolProfileOffset(d: number, r: number, tool: CamTool): number {
   const tanHalf = Math.max(0.05, Math.tan(halfAngle));
   const tipR =
     tool.kind === 'tapered'
-      ? Math.min(r * 0.35, 0.25)
+      ? Math.min(
+          r,
+          Math.max(
+            0,
+            tool.tipDiameterMm !== undefined && tool.tipDiameterMm > 0
+              ? tool.tipDiameterMm / 2
+              : Math.min(r * 0.35, 0.25),
+          ),
+        )
       : tool.kind === 'vbit'
         ? Math.min(r, Math.max(0, (tool.tipDiameterMm ?? 0) / 2))
         : 0;

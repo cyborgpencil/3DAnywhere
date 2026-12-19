@@ -1,4 +1,5 @@
 import type { ComputeWorkerJobContext } from '@3da/compute';
+import type { CncToolSpec } from '@3da/core';
 import { analyzeCncGcodeAsync, type CncSimulationAnalysis } from './cncSimulation';
 import type { CncStockBounds } from './types';
 
@@ -8,6 +9,7 @@ export type CncSimComputeInput = {
   readonly gcode: string;
   readonly stock: CncStockBounds;
   readonly depthSlackMm: number;
+  readonly toolSpecs?: readonly CncToolSpec[] | undefined;
 };
 
 /** Compute-worker handler for 2.5D CNC simulation via @3da/compute. */
@@ -18,6 +20,7 @@ export async function runCncSimComputeJob(
 ): Promise<CncSimulationAnalysis> {
   const analysis = await analyzeCncGcodeAsync(input.gcode, input.stock, {
     depthSlackMm: input.depthSlackMm,
+    toolSpecs: input.toolSpecs,
     chunkSize: options?.chunkSize,
     cellSizeOverrideMm: options?.cellSizeOverrideMm,
     isCancelled: context.isCancelled,
@@ -38,6 +41,7 @@ export type CncSimWorkerRequest =
       readonly gcode: string;
       readonly stock: CncStockBounds;
       readonly depthSlackMm: number;
+      readonly toolSpecs?: readonly CncToolSpec[] | undefined;
     }
   | {
       readonly kind: 'cancel';
@@ -92,6 +96,7 @@ export function createCncSimJobRunner(
     try {
       const analysis = await analyzeCncGcodeAsync(request.gcode, request.stock, {
         depthSlackMm: request.depthSlackMm,
+        toolSpecs: request.toolSpecs,
         chunkSize: options?.chunkSize,
         cellSizeOverrideMm: options?.cellSizeOverrideMm,
         isCancelled: () => cancelled.has(id),

@@ -712,7 +712,29 @@
   justify-content: flex-end;
   gap: 8px;
 }
+.cam-seg--wrap {
+  flex-wrap: wrap;
+}
+.cam-sim-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.cam-sim-bit-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(46, 196, 198, 0.5);
+  color: var(--accent, #2ec4c6);
+}
 @media (max-width: 999px), (pointer: coarse) {
+  .cam-sim-toggle-row {
+    min-height: 44px;
+  }
   .cam-delete-backdrop {
     align-items: flex-start;
     justify-content: flex-start;

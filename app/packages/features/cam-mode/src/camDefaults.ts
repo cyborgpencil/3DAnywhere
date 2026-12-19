@@ -7,6 +7,7 @@ import type {
   ProjectDocument,
   Vec3Mm,
 } from '@3da/core';
+import { mergeCamToolLibrary } from './camToolLibraryStore';
 import { resolveWcsOriginPoint } from './wcsOrigins';
 
 export type Bounds3D = {
@@ -181,39 +182,18 @@ export const DEFAULT_FINISHING_OP: CamOperation = {
   angleDeg: 0,
 };
 
-function mergeCamToolsWithDefaults(saved: readonly CamTool[]): readonly CamTool[] {
-  if (saved.length === 0) return DEFAULT_CAM_TOOLS;
-  const byId = new Map(saved.map((t) => [t.id, t] as const));
-  const byNum = new Map(saved.map((t) => [t.toolNumber, t] as const));
-  const usedIds = new Set<string>();
-  const merged: CamTool[] = [];
-  for (const def of DEFAULT_CAM_TOOLS) {
-    const override = byId.get(def.id) ?? byNum.get(def.toolNumber);
-    if (override) {
-      usedIds.add(override.id);
-      merged.push(override);
-    } else {
-      merged.push(def);
-    }
-  }
-  for (const extra of saved) {
-    if (!usedIds.has(extra.id)) merged.push(extra);
-  }
-  return merged;
-}
-
 /** Returns stored CAM data or initialized Carvera Air defaults. */
 export function resolveCamProject(doc: ProjectDocument): CamProjectData {
   if (!doc.cam) {
     return {
       setup: DEFAULT_CAM_SETUP,
-      tools: DEFAULT_CAM_TOOLS,
+      tools: mergeCamToolLibrary(DEFAULT_CAM_TOOLS, []),
       operations: [DEFAULT_FINISHING_OP],
     };
   }
   return {
     setup: doc.cam.setup,
-    tools: mergeCamToolsWithDefaults(doc.cam.tools),
+    tools: mergeCamToolLibrary(DEFAULT_CAM_TOOLS, doc.cam.tools),
     operations: doc.cam.operations.length > 0 ? doc.cam.operations : [DEFAULT_FINISHING_OP],
   };
 }

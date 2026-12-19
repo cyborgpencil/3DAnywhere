@@ -6,6 +6,8 @@ Technical reference for published and measured dimensions of the Makera Carvera 
 
 **Beginner projects:** see [carvera-air-beginner-projects.md](carvera-air-beginner-projects.md) (the beginner projects that ship with the Air, minus the laser one, with stock, tools and the similar own projects used as CAM night tests).
 
+**Community tool library:** see [carvera-air-community-tools.md](carvera-air-community-tools.md) (verified 129-entry tool list from `Carvera-Community/Carvera_Community_Profiles` commit `215b6388`, post-number convention, and mapping to app starter kit tools `T11`–`T13`).
+
 ## Key facts
 
 | Item            | Value                                                                                                    | Confidence                |

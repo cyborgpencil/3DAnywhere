@@ -6,6 +6,7 @@ import {
   machineFileExtension,
   reconcileCncSettings,
   swapMachineFileExtension,
+  type CamTool,
   type DragKnifeFormat,
   type LaserFormat,
   type MachineController,
@@ -27,6 +28,7 @@ export type ExportMachineDialogProps = {
   readonly layers: readonly SketchLayer[];
   readonly settings: MachineExportSettings;
   readonly plan: MachineExportPlan;
+  readonly camTools?: readonly CamTool[] | undefined;
   readonly onChange: (next: MachineExportSettings) => void;
   readonly onCancel: () => void;
   readonly onSimulate?: (() => void) | undefined;
@@ -445,6 +447,7 @@ export function ExportMachineDialog(props: ExportMachineDialogProps): ReactEleme
           layers={layers}
           settings={settings}
           cncPlan={plan.cnc}
+          camTools={props.camTools}
           fallbackFile={defaultExportFileName(undefined, ext)}
           onChange={onChange}
         />

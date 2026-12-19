@@ -125,6 +125,32 @@ function SimActionsRow(props: {
   );
 }
 
+function SimMillHeadToggleRow(props: {
+  readonly showHead: boolean;
+  readonly onToggle: (show: boolean) => void;
+}): ReactElement {
+  return (
+    <label className="dlg-row cam-sim-toggle-row">
+      <span className="cam-check">
+        <input
+          type="checkbox"
+          data-testid="cam-sim-show-mill-head"
+          checked={props.showHead}
+          onChange={(e) => {
+            props.onToggle(e.target.checked);
+          }}
+        />
+        <span>Show mill head &amp; holder</span>
+      </span>
+      {!props.showHead ? (
+        <span className="cam-sim-bit-badge" data-testid="cam-sim-bit-only-badge">
+          Bit only
+        </span>
+      ) : null}
+    </label>
+  );
+}
+
 /** 3D Material-Removal Stock Simulation Player (`C21`, `cam-mode-05`, `cam-v2-01`). */
 export function CamSimulationPanel(props: {
   readonly progress01: number;
@@ -140,11 +166,14 @@ export function CamSimulationPanel(props: {
   readonly onCleanView?: (() => void) | undefined;
   readonly speed?: number | undefined;
   readonly onChangeSpeed?: ((speed: number) => void) | undefined;
+  readonly showMillHeadAndHolder?: boolean | undefined;
+  readonly onToggleShowMillHead?: ((show: boolean) => void) | undefined;
   readonly onClose: () => void;
 }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(ref, { onEscape: props.onClose });
   const pct = Math.round(props.progress01 * 100);
+  const showHead = props.showMillHeadAndHolder !== false;
   return (
     <div
       ref={ref}
@@ -178,6 +207,9 @@ export function CamSimulationPanel(props: {
           onChange={props.onChangeSpeed}
           testIdPrefix="cam-sim"
         />
+      ) : null}
+      {props.onToggleShowMillHead ? (
+        <SimMillHeadToggleRow showHead={showHead} onToggle={props.onToggleShowMillHead} />
       ) : null}
       <SimStatsSummary hasToolpath={props.hasToolpath} simResult={props.simResult} />
       <SimWarningsList warnings={props.simResult?.warnings ?? []} />

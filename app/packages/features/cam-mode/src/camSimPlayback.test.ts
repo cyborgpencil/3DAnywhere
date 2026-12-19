@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CAM_SHOW_MILL_HEAD_STORAGE_KEY,
   SIM_SPEED_MAX,
   SIM_SPEED_MIN,
   SIM_SPEED_PRESETS,
@@ -10,9 +11,11 @@ import {
   formatSimSpeed,
   fullPlayDurationMs,
   loadSimSpeed,
+  readShowMillHeadPref,
   saveSimSpeed,
   simSliderToSpeed,
   simSpeedToSlider,
+  writeShowMillHeadPref,
 } from './camSimPlayback';
 
 function memoryStore(): {
@@ -86,5 +89,16 @@ describe('camSimPlayback', () => {
     store.setItem('3da.cam.simSpeed', 'banana');
     expect(loadSimSpeed(store)).toBe(1);
     expect(loadSimSpeed(null)).toBe(1);
+  });
+
+  it('defaults show mill head and holder preference to true and persists false', () => {
+    const store = memoryStore();
+    expect(CAM_SHOW_MILL_HEAD_STORAGE_KEY).toBe('3da.cam.showMillHeadAndHolder.v1');
+    expect(readShowMillHeadPref(store)).toBe(true);
+    writeShowMillHeadPref(false, store);
+    expect(readShowMillHeadPref(store)).toBe(false);
+    writeShowMillHeadPref(true, store);
+    expect(readShowMillHeadPref(store)).toBe(true);
+    expect(readShowMillHeadPref(null)).toBe(true);
   });
 });

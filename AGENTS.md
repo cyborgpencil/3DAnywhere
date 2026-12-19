@@ -4,7 +4,7 @@ description: App rules, scope, build order, desktop, performance, and privacy st
 
 # AGENTS.md - 3DAnywhere
 
-Last updated: 2026-12-17
+Last updated: 2026-12-19
 
 Rules for 3DAnywhere, written to keep changes on task and on the design. App rules and decisions live here. The specs stay in their own files (table below). When a rule changes, replace the old line; do not add a second one. Keep this file under 24,000 bytes (Antigravity truncates larger rule files and combines every `AGENTS.md` it finds; `app/AGENTS.md` is only a pointer). The maintainers' dev process is kept outside this repo.
 

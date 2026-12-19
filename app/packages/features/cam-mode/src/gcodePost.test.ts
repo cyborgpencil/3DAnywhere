@@ -368,4 +368,27 @@ describe('cam-post-safety: dialects, drill expansion, headers, and linter', () =
     expect(badLint.ok).toBe(false);
     expect(badLint.issues.some((i) => i.code === 'MISSING_MODAL_AFTER_M6')).toBe(true);
   });
+
+  it('emits taper angle and corner radius in ;@MKR|TOOL header for tapered ball tools', () => {
+    const tapered: CamTool = {
+      ...(DEFAULT_CAM_TOOLS[0] as CamTool),
+      id: 'cc-taper-test',
+      name: 'Tapered Ball R0.25',
+      kind: 'tapered',
+      toolNumber: 105,
+      diameterMm: 3.175,
+      tipDiameterMm: 0.5,
+      taperAngleDeg: 5.4,
+    };
+    const nc = generateCamGcode({
+      setup: DEFAULT_CAM_SETUP,
+      tool: tapered,
+      operation: DEFAULT_FINISHING_OP,
+      stock: TEST_STOCK,
+      segments: [{ start: { x: 0, y: 0, z: 12 }, end: { x: 10, y: 0, z: 10 }, kind: 'feed' }],
+    });
+    expect(nc).toContain('type=tapered ball nose');
+    expect(nc).toContain('angle=5.400');
+    expect(nc).toContain('cornerradius=0.250');
+  });
 });

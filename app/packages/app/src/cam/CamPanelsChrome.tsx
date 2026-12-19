@@ -75,6 +75,8 @@ export type CamPanelsChromeProps = {
   readonly simPlaying: boolean;
   readonly simSpeed?: number | undefined;
   readonly onChangeSimSpeed?: ((speed: number) => void) | undefined;
+  readonly showMillHeadAndHolder?: boolean | undefined;
+  readonly onToggleShowMillHead?: ((show: boolean) => void) | undefined;
   readonly cylProgress01?: number | undefined;
   readonly cylPlaying?: boolean | undefined;
   readonly onScrubCylSim?: ((p01: number) => void) | undefined;
@@ -100,6 +102,7 @@ export type CamPanelsChromeProps = {
   readonly onChangeSetupMeta?: ((patch: CamSetupMetaPatch) => void) | undefined;
   readonly onSelectTool: (toolId: string) => void;
   readonly onSaveTool: (tool: CamTool) => void;
+  readonly onDeleteTool?: ((toolId: string) => void) | undefined;
   readonly onImportTools: (tools: readonly CamTool[]) => void;
   readonly onChange25d: (patch: Partial<Cam25dDraft>) => void;
   readonly onGenerate25d: () => void;
@@ -296,6 +299,8 @@ function renderSimOpsAndPostPanels(
         onTogglePlay={p.onTogglePlaySim}
         speed={p.simSpeed}
         onChangeSpeed={p.onChangeSimSpeed}
+        showMillHeadAndHolder={p.showMillHeadAndHolder}
+        onToggleShowMillHead={p.onToggleShowMillHead}
         onRunSim={p.onRunSim}
         onRunSimNc={p.camV2Enabled ? p.onRunSimNc : undefined}
         onCleanView={p.onCleanStockView}
@@ -368,9 +373,11 @@ export function CamPanelsChrome(props: CamPanelsChromeProps): ReactElement | nul
     return (
       <CamToolLibraryPanel
         tools={props.tools}
+        operations={props.operations}
         selectedToolId={props.selectedToolId}
         onSelectTool={props.onSelectTool}
         onSaveTool={props.onSaveTool}
+        onDeleteTool={props.onDeleteTool}
         onImportTools={props.onImportTools}
         onClose={props.onClosePanel}
       />

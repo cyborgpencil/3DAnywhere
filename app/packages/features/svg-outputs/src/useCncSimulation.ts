@@ -5,7 +5,7 @@ import {
   type ComputeWorkerLike,
   type JobManager,
 } from '@3da/compute';
-import { CNC_DEPTH_WARNING_SLACK_MM } from '@3da/core';
+import { CNC_DEPTH_WARNING_SLACK_MM, type CncToolSpec } from '@3da/core';
 import {
   createSimPlaybackEngine,
   type CncSimState,
@@ -92,9 +92,38 @@ function getOrCreateSimJobManager(managerRef: RefObject<JobManager | null>): Job
   return manager;
 }
 
+function resetSimStateBeforeSubmit(
+  refs: {
+    readonly engineRef: RefObject<SimPlaybackEngine | null>;
+    readonly currentTimeRef: RefObject<number>;
+  },
+  setters: {
+    readonly setAnalysis: (next: CncSimulationAnalysis | null) => void;
+    readonly setSimState: (next: CncSimState | null) => void;
+    readonly setIsPlaying: (playing: boolean) => void;
+    readonly setProgress: (next: number) => void;
+    readonly setError: (next: string | null) => void;
+  },
+): void {
+  setters.setAnalysis(null);
+  setters.setSimState(null);
+  setters.setIsPlaying(false);
+  setters.setProgress(0);
+  setters.setError(null);
+  refs.engineRef.current = null;
+  refs.currentTimeRef.current = 0;
+}
+
+function formatToolSpecsHash(toolSpecs: readonly CncToolSpec[] | undefined): string {
+  return (toolSpecs ?? [])
+    .map((t) => `${String(t.number)}-${t.kind}-${String(t.diameterMm)}`)
+    .join(',');
+}
+
 function useSimWorkerAnalysis(
   gcode: string,
   stock: CncStockBounds,
+  toolSpecs: readonly CncToolSpec[] | undefined,
   managerRef: RefObject<JobManager | null>,
   engineRef: RefObject<SimPlaybackEngine | null>,
   currentTimeRef: RefObject<number>,
@@ -107,41 +136,29 @@ function useSimWorkerAnalysis(
   useEffect(() => {
     let active = true;
     const manager = getOrCreateSimJobManager(managerRef);
-
-    setAnalysis(null);
-    setSimState(null);
-    setIsPlaying(false);
-    setProgress(0);
-    setError(null);
-    engineRef.current = null;
-    currentTimeRef.current = 0;
-
+    resetSimStateBeforeSubmit(
+      { engineRef, currentTimeRef },
+      { setAnalysis, setSimState, setIsPlaying, setProgress, setError },
+    );
     const handle = manager.submit<CncSimComputeInput, CncSimulationAnalysis>({
       kind: CNC_SIM_JOB_KIND,
       key: 'cnc-sim',
       lane: 'job',
-      input: {
-        gcode,
-        stock,
-        depthSlackMm: CNC_DEPTH_WARNING_SLACK_MM,
-      },
-      inputHash: hashCncSimInput(gcode, stock),
+      input: { gcode, stock, depthSlackMm: CNC_DEPTH_WARNING_SLACK_MM, toolSpecs },
+      inputHash: `${hashCncSimInput(gcode, stock)}:${formatToolSpecsHash(toolSpecs)}`,
       onProgress: (p) => {
-        if (!active) return;
-        setProgress(computeProgressPercent(p.done, p.total));
+        if (active) setProgress(computeProgressPercent(p.done, p.total));
       },
     });
-
     if (handle.getStatus() === 'failed') {
       setError(CNC_SIM_START_ERROR);
       void handle.promise.catch(() => {});
       return undefined;
     }
-
     handle.promise.then(
       (result) => {
         if (!active) return;
-        const engine = createSimPlaybackEngine(result);
+        const engine = createSimPlaybackEngine(result, undefined, toolSpecs);
         engineRef.current = engine;
         currentTimeRef.current = 0;
         setProgress(100);
@@ -149,11 +166,9 @@ function useSimWorkerAnalysis(
         setSimState(engine.stateAt(0));
       },
       (err: unknown) => {
-        if (!active || isComputeJobCancelledError(err)) return;
-        setError(CNC_SIM_START_ERROR);
+        if (active && !isComputeJobCancelledError(err)) setError(CNC_SIM_START_ERROR);
       },
     );
-
     return () => {
       active = false;
       handle.cancel();
@@ -161,6 +176,7 @@ function useSimWorkerAnalysis(
   }, [
     gcode,
     stock,
+    toolSpecs,
     managerRef,
     engineRef,
     currentTimeRef,
@@ -171,12 +187,13 @@ function useSimWorkerAnalysis(
     setError,
   ]);
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       managerRef.current?.dispose();
       managerRef.current = null;
-    };
-  }, [managerRef]);
+    },
+    [managerRef],
+  );
 }
 
 function useSimPlaybackLoop(
@@ -336,9 +353,10 @@ function useSimControls(
 export function useCncSimulation(options: {
   readonly gcode: string;
   readonly stock: CncStockBounds;
+  readonly toolSpecs?: readonly CncToolSpec[] | undefined;
   readonly onBack: () => void;
 }): UseCncSimulationResult {
-  const { gcode, stock, onBack } = options;
+  const { gcode, stock, toolSpecs, onBack } = options;
   const [analysis, setAnalysis] = useState<CncSimulationAnalysis | null>(null);
   const [simState, setSimState] = useState<CncSimState | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -358,6 +376,7 @@ export function useCncSimulation(options: {
   useSimWorkerAnalysis(
     gcode,
     stock,
+    toolSpecs,
     managerRef,
     engineRef,
     currentTimeRef,

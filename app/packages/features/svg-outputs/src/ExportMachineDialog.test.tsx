@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   createDefaultMachineExportSettings,
   createDefaultSketchLayer,
+  type MachineExportSettings,
   type SketchLayer,
 } from '@3da/core';
 import { ExportMachineDialog } from './ExportMachineDialog';
@@ -219,5 +220,60 @@ describe('ExportMachineDialog', () => {
     expect(disabledHtml).toContain(
       'disabled="" aria-disabled="true" data-testid="machine-simulate"',
     );
+    expect(cncHtml).toContain('data-testid="machine-cnc-edit-tool-layer-cut"');
+    expect(cncHtml).toContain('Standard CNC');
+  });
+
+  it('renders CAM Tool Library and Carvera Community optgroups in CNC tool picker', () => {
+    const layers: SketchLayer[] = [
+      { id: 'layer-cut', name: 'Cut', color: '#ff5555', intent: 'cut' },
+    ];
+    const settings: MachineExportSettings = {
+      ...createDefaultMachineExportSettings(layers, 'cnc-router'),
+      machine: 'cnc-router',
+    };
+    const cncHtml = renderToStaticMarkup(
+      <ExportMachineDialog
+        sketchName="Sketch 1"
+        layers={layers}
+        settings={settings}
+        plan={makePlan()}
+        camTools={[
+          {
+            id: 'tool-lib-1',
+            name: 'Lib End Mill',
+            kind: 'flat',
+            toolNumber: 11,
+            diameterMm: 3.175,
+            fluteLengthMm: 12,
+            flutes: 2,
+            group: 'Roughing',
+            spindleRpm: 12000,
+            feedMmMin: 800,
+            plungeMmMin: 300,
+          },
+          {
+            id: 'cc-ball-1',
+            name: 'Community Ball',
+            kind: 'ball',
+            toolNumber: 101,
+            diameterMm: 2,
+            fluteLengthMm: 8,
+            flutes: 2,
+            group: 'Carvera Community',
+            spindleRpm: 12000,
+            feedMmMin: 600,
+            plungeMmMin: 200,
+          },
+        ]}
+        onChange={vi.fn()}
+        onCancel={vi.fn()}
+        onExport={vi.fn()}
+      />,
+    );
+    expect(cncHtml).toContain('label="CAM Tool Library"');
+    expect(cncHtml).toContain('label="Carvera Community"');
+    expect(cncHtml).toContain('T11 · Flat 3.175 mm');
+    expect(cncHtml).toContain('T101 · Ball 2 mm');
   });
 });

@@ -97,3 +97,37 @@ export function saveSimSpeed(speed: number, store: StorageLike | null = sessionS
     // Storage may be blocked; the in-memory speed still applies.
   }
 }
+
+export const CAM_SHOW_MILL_HEAD_STORAGE_KEY = '3da.cam.showMillHeadAndHolder.v1';
+
+function localStore(): StorageLike | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether to show the spindle head, nose, carriage, and tool holder in CAM sim (default true). */
+export function readShowMillHeadPref(store: StorageLike | null = localStore()): boolean {
+  if (!store) return true;
+  try {
+    const raw = store.getItem(CAM_SHOW_MILL_HEAD_STORAGE_KEY);
+    if (raw === '0' || raw === 'false') return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+export function writeShowMillHeadPref(
+  show: boolean,
+  store: StorageLike | null = localStore(),
+): void {
+  if (!store) return;
+  try {
+    store.setItem(CAM_SHOW_MILL_HEAD_STORAGE_KEY, show ? '1' : '0');
+  } catch {
+    // Storage may be blocked; in-memory preference still applies.
+  }
+}

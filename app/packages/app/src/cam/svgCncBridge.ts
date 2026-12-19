@@ -1,5 +1,5 @@
 import {
-  CNC_TOOL_BY_ID,
+  resolveCncLayerTool,
   type CamStockBox,
   type CamTool,
   type CncExportSettings,
@@ -16,17 +16,22 @@ function mapCncOpKind(op: CncLayerOperation['operation']): Cam25dKind | null {
 }
 
 function toCamToolFromCnc(settings: CncExportSettings, layerOp: CncLayerOperation): CamTool {
-  const spec = CNC_TOOL_BY_ID[layerOp.tool];
+  const spec = resolveCncLayerTool(layerOp);
   const diameterMm = Math.max(0.2, spec.diameterMm || 0.2);
+  const kind: CamTool['kind'] =
+    spec.kind === 'v-bit' ? 'vbit' : spec.kind === 'flat-end-mill' ? 'flat' : spec.kind;
   return {
     id: `svg-${spec.id}`,
     name: spec.label,
-    kind: spec.kind === 'v-bit' ? 'vbit' : 'flat',
+    kind,
     toolNumber: spec.number,
     diameterMm,
     fluteLengthMm: 12,
-    tipAngleDeg: spec.angleDeg,
-    flutes: spec.kind === 'v-bit' ? 1 : 2,
+    tipAngleDeg: kind === 'tapered' ? undefined : spec.angleDeg,
+    taperAngleDeg: kind === 'tapered' ? spec.angleDeg : undefined,
+    tipDiameterMm: spec.tipDiameterMm,
+    cornerRadiusMm: spec.cornerRadiusMm,
+    flutes: spec.flutes ?? (kind === 'vbit' ? 1 : 2),
     spindleRpm: Math.min(13_000, Math.max(1_000, Math.round(settings.spindleRpm))),
     feedMmMin: Math.max(50, Math.round(settings.feedMmPerMin)),
     plungeMmMin: Math.max(30, Math.round(settings.plungeMmPerMin)),

@@ -110,6 +110,13 @@ export {
   importToolsFromCsv,
   type CsvImportResult,
 } from './toolLibraryCsv';
+export * from './carveraCommunityTools';
+export * from './camToolLibraryStore';
+export {
+  CAM_SHOW_MILL_HEAD_STORAGE_KEY,
+  readShowMillHeadPref,
+  writeShowMillHeadPref,
+} from './camSimPlayback';
 export {
   extractMeshSilhouetteLoops2d,
   extractSketchLoops2d,

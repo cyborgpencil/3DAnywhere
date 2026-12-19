@@ -12,6 +12,7 @@ import {
   generateZLevelRoughingWithIslands,
   queryBvhDropCutterZ,
 } from './index';
+import { toolZOffsetAtDist } from './stockSim';
 
 const FLAT_TOOL = DEFAULT_CAM_TOOLS[0];
 if (!FLAT_TOOL) throw new Error('Missing default flat tool');
@@ -260,5 +261,28 @@ describe('CAM-3D-A pure-TS BVH drop-cutter, mesh intake, relief & islands', () =
       if (z < 10) misses.push(x);
     }
     expect(misses).toEqual([]);
+  });
+
+  it('computes toolZOffsetAtDist for bull nose and tapered ball tools', () => {
+    const bullTool: CamTool = {
+      ...FLAT_TOOL,
+      id: 'bull-1',
+      kind: 'bull',
+      diameterMm: 6,
+      cornerRadiusMm: 1,
+    };
+    const taperedTool: CamTool = {
+      ...FLAT_TOOL,
+      id: 'taper-1',
+      kind: 'tapered',
+      diameterMm: 3.175,
+      tipDiameterMm: 0.5,
+      taperAngleDeg: 5.4,
+    };
+    expect(toolZOffsetAtDist(1.5, bullTool)).toBe(0);
+    expect(toolZOffsetAtDist(2.8, bullTool)).toBeGreaterThan(0.1);
+    expect(toolZOffsetAtDist(0, taperedTool)).toBeCloseTo(0, 5);
+    expect(toolZOffsetAtDist(0.25, taperedTool)).toBeCloseTo(0.25, 5);
+    expect(toolZOffsetAtDist(1.0, taperedTool)).toBeGreaterThan(1);
   });
 });

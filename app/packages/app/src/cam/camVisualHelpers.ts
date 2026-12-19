@@ -183,6 +183,8 @@ export function buildCamMachineVisual(args: {
   readonly fixturePreset?: CamFixturePresetId | undefined;
   readonly showPlateGrid?: boolean | undefined;
   readonly plateGridKind?: CamPlateGridKind | undefined;
+  readonly showMillHeadAndHolder?: boolean | undefined;
+  readonly showInCleanView?: boolean | undefined;
 }): CamOverlaySpec['machine'] {
   const activeTool = args.tools.find((t) => t.id === args.toolId) ?? args.tools[0];
   const toolDiameterMm = activeTool?.diameterMm ?? 3.175;
@@ -210,5 +212,11 @@ export function buildCamMachineVisual(args: {
     fixturePreset: args.fixturePreset,
     showPlateGrid: args.showPlateGrid,
     plateGridKind: args.plateGridKind,
+    showMillHeadAndHolder: args.showMillHeadAndHolder,
+    showInCleanView: args.showInCleanView,
+    toolKind: activeTool?.kind,
+    tipDiameterMm: activeTool?.tipDiameterMm,
+    tipAngleDeg: activeTool?.tipAngleDeg,
+    taperAngleDeg: activeTool?.taperAngleDeg,
   };
 }

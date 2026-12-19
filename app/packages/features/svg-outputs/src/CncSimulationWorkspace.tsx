@@ -21,9 +21,13 @@ export type CncSimulationWorkspaceProps = {
 
 /** Combines the 2.5D simulation canvas, checks panel, and playback bar inside the lazy chunk. */
 export function CncSimulationWorkspace(props: CncSimulationWorkspaceProps): ReactElement {
+  const toolSpecs = props.cncPlan.toolGroups
+    .map((g) => g.toolSpec)
+    .filter((s): s is NonNullable<typeof s> => Boolean(s));
   const sim = useCncSimulation({
     gcode: props.gcode,
     stock: props.stock,
+    toolSpecs,
     onBack: props.onBack,
   });
 

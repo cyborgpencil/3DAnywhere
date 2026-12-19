@@ -1,3 +1,4 @@
+import type { CncToolSpec } from '@3da/core';
 import {
   CNC_SIM_RAPID_FEED_MM_PER_MIN,
   CNC_SIM_TOOL_CHANGE_SEC,
@@ -10,9 +11,11 @@ import {
 import {
   createSimHeightfield,
   findRapidCollision,
+  findTimelineMoveIndex,
   measureHeightfield,
   resetSimHeightfield,
   stampCutSegment,
+  toToolSpecMap,
   type SimHeightfield,
 } from './cncSimHeightfield';
 import type { CncStockBounds } from './types';
@@ -96,7 +99,7 @@ export function buildSimTimeline(parsed: ParsedGcode): {
     const durationSec = toolChangeSec + motionDurationSec;
     const startTimeSec = cum;
     const motionStartSec = cum + toolChangeSec;
-    const endTimeSec = cum + durationSec;
+    cum = startTimeSec + durationSec;
     timeline.push({
       move,
       lengthMm,
@@ -105,11 +108,9 @@ export function buildSimTimeline(parsed: ParsedGcode): {
       durationSec,
       startTimeSec,
       motionStartSec,
-      endTimeSec,
+      endTimeSec: cum,
     });
-    cum = endTimeSec;
   }
-
   return {
     timeline,
     totalCutTimeSec: cum + parsed.trailingToolChanges * CNC_SIM_TOOL_CHANGE_SEC,
@@ -224,9 +225,10 @@ function createRunner(
   stock: CncStockBounds,
   cellSizeOverrideMm?: number,
   depthSlackMm = DEFAULT_CNC_DEPTH_WARNING_SLACK_MM,
+  toolSpecs?: readonly CncToolSpec[],
 ): AnalysisRunner {
   return {
-    hf: createSimHeightfield(stock, cellSizeOverrideMm),
+    hf: createSimHeightfield(stock, cellSizeOverrideMm, toToolSpecMap(toolSpecs)),
     bottomLimitZ: -stock.thicknessMm - CNC_SIM_BELOW_BOTTOM_EPS_MM,
     depthSlackMm,
     flags: [],
@@ -298,13 +300,14 @@ export function analyzeCncGcode(
   stock: CncStockBounds,
   cellSizeOverrideMm?: number,
   depthSlackMm = DEFAULT_CNC_DEPTH_WARNING_SLACK_MM,
+  toolSpecs?: readonly CncToolSpec[],
 ): CncSimulationAnalysis {
   const parsed = parseGcode(gcode);
   if (parsed.moves.length > CNC_SIM_MAX_MOVES) {
     return emptyTooLongAnalysis(parsed, stock);
   }
   const { timeline, totalCutTimeSec } = buildSimTimeline(parsed);
-  const runner = createRunner(stock, cellSizeOverrideMm, depthSlackMm);
+  const runner = createRunner(stock, cellSizeOverrideMm, depthSlackMm, toolSpecs);
   for (let i = 0; i < parsed.moves.length; i += 1) {
     const move = parsed.moves[i];
     if (move) stepRunnerMove(runner, move, i);
@@ -316,6 +319,7 @@ export type AnalyzeCncGcodeAsyncOptions = {
   readonly depthSlackMm?: number | undefined;
   readonly chunkSize?: number | undefined;
   readonly cellSizeOverrideMm?: number | undefined;
+  readonly toolSpecs?: readonly CncToolSpec[] | undefined;
   readonly isCancelled?: (() => boolean) | undefined;
   readonly onProgress?: ((done: number, total: number) => void) | undefined;
 };
@@ -346,7 +350,12 @@ export async function analyzeCncGcodeAsync(
     if (options?.isCancelled?.()) return null;
   }
 
-  const runner = createRunner(stock, options?.cellSizeOverrideMm, options?.depthSlackMm);
+  const runner = createRunner(
+    stock,
+    options?.cellSizeOverrideMm,
+    options?.depthSlackMm,
+    options?.toolSpecs,
+  );
   const chunkSize = Math.max(1, Math.floor(options?.chunkSize ?? CNC_SIM_CHUNK_SIZE));
 
   for (let idx = 0; idx < total;) {
@@ -367,21 +376,6 @@ export async function analyzeCncGcodeAsync(
   return finalizeAnalysis(parsed, stock, timeline, totalCutTimeSec, runner);
 }
 
-function findTimelineMoveIndex(timeline: readonly SimTimelineMove[], timeSec: number): number {
-  let lo = 0;
-  let hi = timeline.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    const item = timeline[mid];
-    if (item && timeSec >= item.endTimeSec) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
-    }
-  }
-  return lo;
-}
-
 function interpolatePoint(a: GcodePoint3Mm, b: GcodePoint3Mm, fraction: number): GcodePoint3Mm {
   return {
     x: a.x + (b.x - a.x) * fraction,
@@ -391,12 +385,13 @@ function interpolatePoint(a: GcodePoint3Mm, b: GcodePoint3Mm, fraction: number):
 }
 
 function emptySimState(heightfield: SimHeightfield): CncSimState {
+  const zero = { x: 0, y: 0, z: 0 };
   return {
     timeSec: 0,
     moveIndex: 0,
     line: 0,
     tool: 1,
-    toolPos: { x: 0, y: 0, z: 0 },
+    toolPos: zero,
     removedVolumeMm3: 0,
     paintedCells: 0,
     heightfield,
@@ -430,9 +425,11 @@ function moveFractionAtTime(tm: SimTimelineMove, timeSec: number): number {
 export function createSimPlaybackEngine(
   analysis: CncSimulationAnalysis,
   cellSizeOverrideMm?: number,
+  toolSpecs?: readonly CncToolSpec[],
 ): SimPlaybackEngine {
-  const baseHf = createSimHeightfield(analysis.stock, cellSizeOverrideMm);
-  const displayHf = createSimHeightfield(analysis.stock, cellSizeOverrideMm);
+  const toolMap = toToolSpecMap(toolSpecs);
+  const baseHf = createSimHeightfield(analysis.stock, cellSizeOverrideMm, toolMap);
+  const displayHf = createSimHeightfield(analysis.stock, cellSizeOverrideMm, toolMap);
   let appliedMoveCount = 0;
 
   const syncBaseToCompleted = (targetCompleted: number): void => {
@@ -491,19 +488,4 @@ export function createSimPlaybackEngine(
   return { stateAt };
 }
 
-/** Formats total cut duration such as `5 min 58 s` or `42 s`. */
-export function formatCutTimeLabel(totalSec: number): string {
-  const rounded = Math.max(0, Math.round(totalSec));
-  const mins = Math.floor(rounded / 60);
-  const secs = rounded % 60;
-  if (mins === 0) return `${String(secs)} s`;
-  return `${String(mins)} min ${String(secs)} s`;
-}
-
-/** Formats a clock timestamp as `MM:SS` (e.g. `01:53`). */
-export function formatMmSs(seconds: number): string {
-  const rounded = Math.max(0, Math.round(seconds));
-  const mins = Math.floor(rounded / 60);
-  const secs = rounded % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
+export { formatCutTimeLabel, formatMmSs } from './cncSimHeightfield';

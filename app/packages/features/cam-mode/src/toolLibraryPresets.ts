@@ -20,11 +20,13 @@ export const CAM_TOOL_GROUPS: readonly string[] = [
   'Finishing',
   'Engraving',
   'Drilling',
+  'Carvera Community',
 ];
 
 export const CAM_TOOL_KINDS: readonly { readonly id: CamToolKind; readonly label: string }[] = [
   { id: 'flat', label: 'Flat End' },
   { id: 'ball', label: 'Ball Nose' },
+  { id: 'tapered', label: 'Tapered Ball' },
   { id: 'vbit', label: 'V-Bit' },
   { id: 'drill', label: 'Drill' },
   { id: 'engrave', label: 'Engrave' },

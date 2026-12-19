@@ -8,7 +8,7 @@ export type GcodePoint3Mm = {
   readonly z: number;
 };
 
-export type GcodeToolNumber = 1 | 2 | 3;
+export type GcodeToolNumber = number;
 
 export type GcodeMove = {
   readonly line: number;
@@ -94,7 +94,7 @@ function toToolNumber(raw: number | null): GcodeToolNumber | null {
   if (raw === null) return null;
   const rounded = Math.round(raw);
   if (Math.abs(raw - rounded) > 1e-6) return null;
-  if (rounded === 1 || rounded === 2 || rounded === 3) return rounded;
+  if (rounded >= 1 && rounded <= 999) return rounded;
   return null;
 }
 

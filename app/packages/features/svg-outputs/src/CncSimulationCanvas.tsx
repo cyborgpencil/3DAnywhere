@@ -41,7 +41,9 @@ function stockPolygonPoints(stock: CncStockBounds, toScreen: (ptMm: Vec2Mm) => P
   return pts.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
 }
 
-function toolDiameterMm(tool: 1 | 2 | 3): number {
+function toolDiameterMm(tool: number, cncPlan?: CncPlan): number {
+  const spec = cncPlan?.toolGroups.find((g) => g.toolNumber === tool)?.toolSpec;
+  if (spec) return Math.max(0.2, spec.diameterMm || spec.tipDiameterMm || 1);
   if (tool === 1) return CNC_TOOL_BY_ID.t1.diameterMm;
   if (tool === 2) return CNC_TOOL_BY_ID.t2.diameterMm;
   return CNC_TOOL_BY_ID.t3.diameterMm;
@@ -85,12 +87,16 @@ function FlagWarningMarks(props: {
 
 function ToolMarker(props: {
   readonly simState: CncSimState | null;
+  readonly cncPlan: CncPlan;
   readonly pxPerMm: number;
   readonly toScreen: (ptMm: Vec2Mm) => Point2D;
 }): ReactElement | null {
   if (!props.simState) return null;
   const pt = props.toScreen({ x: props.simState.toolPos.x, y: props.simState.toolPos.y });
-  const radiusPx = Math.max(3, toolDiameterMm(props.simState.tool) * props.pxPerMm * 0.5);
+  const radiusPx = Math.max(
+    3,
+    toolDiameterMm(props.simState.tool, props.cncPlan) * props.pxPerMm * 0.5,
+  );
   const arm = radiusPx + 3;
   return (
     <g data-testid="machine-sim-tool">
@@ -164,7 +170,7 @@ function CncSimulationSvgOverlay(props: {
           ))
         : null}
       <FlagWarningMarks listedFlags={listedFlags} toScreen={toScreen} />
-      <ToolMarker simState={simState} pxPerMm={pxPerMm} toScreen={toScreen} />
+      <ToolMarker simState={simState} cncPlan={cncPlan} pxPerMm={pxPerMm} toScreen={toScreen} />
     </svg>
   );
 }

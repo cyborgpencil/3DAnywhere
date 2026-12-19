@@ -209,6 +209,12 @@ export type CamMachineVisual = {
   readonly fixturePreset?: CamFixturePresetId | undefined;
   readonly showPlateGrid?: boolean | undefined;
   readonly plateGridKind?: CamPlateGridKind | undefined;
+  readonly showMillHeadAndHolder?: boolean | undefined;
+  readonly showInCleanView?: boolean | undefined;
+  readonly toolKind?: string | undefined;
+  readonly tipDiameterMm?: number | undefined;
+  readonly tipAngleDeg?: number | undefined;
+  readonly taperAngleDeg?: number | undefined;
 };
 
 export type CamGuideCurveVisual = {

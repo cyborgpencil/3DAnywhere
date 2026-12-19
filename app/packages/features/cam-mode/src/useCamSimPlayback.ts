@@ -6,7 +6,9 @@ import {
   advanceSimProgress,
   clampSimSpeed,
   loadSimSpeed,
+  readShowMillHeadPref,
   saveSimSpeed,
+  writeShowMillHeadPref,
 } from './camSimPlayback';
 import type { CamToolpathResult, StockSimulationResult } from './index';
 
@@ -64,6 +66,16 @@ export function useSimSpeed() {
     saveSimSpeed(next);
   }, []);
   return { simSpeed, speedRef, onChangeSimSpeed };
+}
+
+/** Persisted hide/show toggle for the mill head & tool holder in CAM simulation. */
+export function useShowMillHead() {
+  const [showMillHeadAndHolder, setShowState] = useState<boolean>(() => readShowMillHeadPref());
+  const onToggleShowMillHead = useCallback((show: boolean) => {
+    setShowState(show);
+    writeShowMillHeadPref(show);
+  }, []);
+  return { showMillHeadAndHolder, onToggleShowMillHead };
 }
 
 /** Progress state plus a play flag, with the ref the playback loop reads. */

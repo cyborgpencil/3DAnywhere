@@ -132,6 +132,7 @@ export type CamRunnerStateSlice = {
   readonly hydrateSavedSetups?:
     ((doc: ProjectDocument, camData: CamProjectData) => CamStockSetup) | undefined;
   readonly onSaveTool: (tool: CamTool) => void;
+  readonly onDeleteTool?: ((toolId: string) => void) | undefined;
   readonly onImportTools: (tools: readonly CamTool[]) => void;
   readonly onGenerate25d: () => Promise<void>;
   readonly onGenerate4Axis: () => Promise<void>;
@@ -191,6 +192,8 @@ export type CamChromeRenderProps = {
   readonly simPlaying: boolean;
   readonly simSpeed: number;
   readonly onChangeSimSpeed: (speed: number) => void;
+  readonly showMillHeadAndHolder?: boolean | undefined;
+  readonly onToggleShowMillHead?: ((show: boolean) => void) | undefined;
   readonly cylProgress01: number;
   readonly cylPlaying: boolean;
   readonly onScrubCylSim: (p01: number) => void;
@@ -216,6 +219,7 @@ export type CamChromeRenderProps = {
   readonly onChangeSetupMeta?: ((patch: CamSetupMetaPatch) => void) | undefined;
   readonly onSelectTool: (toolId: string) => void;
   readonly onSaveTool: (tool: CamTool) => void;
+  readonly onDeleteTool?: ((toolId: string) => void) | undefined;
   readonly onImportTools: (tools: readonly CamTool[]) => void;
   readonly onChange25d: (patch: Partial<Cam25dDraft>) => void;
   readonly onGenerate25d: () => void;
@@ -278,6 +282,8 @@ export type CamFeatureSessionBridge = {
     readonly fixturePreset?: CamFixturePresetId | undefined;
     readonly showPlateGrid?: boolean | undefined;
     readonly plateGridKind?: CamPlateGridKind | undefined;
+    readonly showMillHeadAndHolder?: boolean | undefined;
+    readonly showInCleanView?: boolean | undefined;
   }) => CamOverlaySpec['machine'];
   readonly buildCamRailActions: (args: {
     readonly panel: CamPanelKind;

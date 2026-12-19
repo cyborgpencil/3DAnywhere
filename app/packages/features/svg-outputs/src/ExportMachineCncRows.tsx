@@ -1,7 +1,5 @@
 import type { ReactElement } from 'react';
 import {
-  CNC_TOOLS,
-  MAX_CNC_DEPTH_MM,
   MAX_CNC_FEED_MM_PER_MIN,
   MAX_CNC_PLUNGE_MM_PER_MIN,
   MAX_CNC_SAFE_Z_MM,
@@ -10,7 +8,6 @@ import {
   MAX_CNC_STEP_DOWN_MM,
   MAX_CNC_STOCK_MARGIN_MM,
   MAX_CNC_STOCK_Z_MM,
-  MIN_CNC_DEPTH_MM,
   MIN_CNC_FEED_MM_PER_MIN,
   MIN_CNC_PLUNGE_MM_PER_MIN,
   MIN_CNC_SAFE_Z_MM,
@@ -21,15 +18,15 @@ import {
   MIN_CNC_STOCK_Z_MM,
   defaultCncLayerOperationFor,
   reconcileCncSettings,
+  type CamTool,
   type CncExportSettings,
   type CncLayerOperation,
   type CncMachineProfile,
-  type CncOperation,
-  type CncToolId,
   type MachineExportSettings,
   type SketchLayer,
 } from '@3da/core';
 import { DialogSegmentedRow } from '@3da/ui';
+import { ExportMachineCncToolRow } from './ExportMachineCncToolRow';
 import { parseMachineNumber } from './sketchPaths';
 import type { CncPlan } from './types';
 
@@ -117,77 +114,6 @@ function CncProfileAndStockRows(props: {
         </div>
       </div>
     </>
-  );
-}
-
-function CncLayerRow(props: {
-  readonly layer: SketchLayer;
-  readonly layerOp: CncLayerOperation;
-  readonly onPatch: (patch: Partial<CncLayerOperation>) => void;
-}): ReactElement {
-  const { layer, layerOp, onPatch } = props;
-  const isOff = layerOp.operation === 'off';
-  return (
-    <div className="machine-dlg__layer" data-testid={`machine-cnc-layer-row-${layer.id}`}>
-      <span className="machine-dlg__layer-label">
-        <span className="machine-dlg__swatch" style={{ background: layer.color }} />
-        <span>{layer.name}</span>
-      </span>
-      <div className="machine-dlg__layer-fields machine-dlg__layer-fields--cnc">
-        <select
-          aria-label={`${layer.name} operation`}
-          data-testid={`machine-cnc-op-${layer.id}`}
-          className="machine-dlg__select"
-          value={layerOp.operation}
-          onChange={(e) => {
-            onPatch({ operation: e.target.value as CncOperation });
-          }}
-        >
-          <option value="off">Off</option>
-          <option value="profile-outside">Profile outside</option>
-          <option value="profile-inside">Profile inside</option>
-          <option value="pocket">Pocket</option>
-          <option value="engrave">Engrave</option>
-        </select>
-        <input
-          type="number"
-          min={MIN_CNC_DEPTH_MM}
-          max={MAX_CNC_DEPTH_MM}
-          step={0.1}
-          disabled={isOff}
-          aria-label={`${layer.name} depth mm`}
-          data-testid={`machine-cnc-depth-${layer.id}`}
-          className="machine-dlg__num"
-          value={layerOp.depthMm}
-          onChange={(e) => {
-            onPatch({
-              depthMm: parseMachineNumber(
-                e.target.value,
-                layerOp.depthMm,
-                MIN_CNC_DEPTH_MM,
-                MAX_CNC_DEPTH_MM,
-              ),
-            });
-          }}
-        />
-        <select
-          disabled={isOff}
-          aria-label={`${layer.name} tool`}
-          data-testid={`machine-cnc-tool-${layer.id}`}
-          className="machine-dlg__select"
-          value={layerOp.tool}
-          onChange={(e) => {
-            onPatch({ tool: e.target.value as CncToolId });
-          }}
-        >
-          {CNC_TOOLS.map((tool) => (
-            <option key={tool.id} value={tool.id}>
-              {tool.shortLabel}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
   );
 }
 
@@ -337,10 +263,11 @@ export function ExportMachineCncRows(props: {
   readonly layers: readonly SketchLayer[];
   readonly settings: MachineExportSettings;
   readonly cncPlan: CncPlan | undefined;
+  readonly camTools?: readonly CamTool[] | undefined;
   readonly fallbackFile: string;
   readonly onChange: (next: MachineExportSettings) => void;
 }): ReactElement {
-  const { layers, settings, cncPlan, fallbackFile, onChange } = props;
+  const { layers, settings, cncPlan, camTools, fallbackFile, onChange } = props;
   const cnc = reconcileCncSettings(settings.cnc, layers);
   const patchCnc = (patch: Partial<CncExportSettings>): void => {
     onChange({ ...settings, cnc: { ...cnc, ...patch } });
@@ -367,10 +294,11 @@ export function ExportMachineCncRows(props: {
         const layerOp =
           cnc.layers[layer.id] ?? defaultCncLayerOperationFor(layer.intent, cnc.stockZMm);
         return (
-          <CncLayerRow
+          <ExportMachineCncToolRow
             key={layer.id}
             layer={layer}
             layerOp={layerOp}
+            camTools={camTools}
             onPatch={(patch) => {
               patchLayerOp(layer.id, patch);
             }}

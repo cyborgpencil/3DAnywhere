@@ -167,19 +167,70 @@ function addSmwHobbyVise(
   group.add(vise);
 }
 
-function addSpindleAndEndMill(group: Group, machine: CamMachineVisual): void {
-  const { spindleNoseMm, spindleHeadMm, xCarriageMm } = CARVERA_AIR_DIMENSIONS_MM;
+function buildCutterMesh(group: Group, machine: CamMachineVisual): void {
   const toolLen = Math.max(8, machine.toolLengthMm);
   const tip = machine.toolTipMm;
-
+  const rTop = Math.max(0.4, machine.toolDiameterMm * 0.5);
+  const mat = new MeshStandardMaterial({ color: 0xcfd8e3, roughness: 0.35, metalness: 0.2 });
+  const kind = machine.toolKind ?? 'flat';
+  if (kind === 'vbit' || kind === 'engrave' || kind === 'chamfer') {
+    const tipR = Math.min(rTop, Math.max(0.1, (machine.tipDiameterMm ?? 0.2) * 0.5));
+    const coneH = Math.min(toolLen * 0.65, Math.max(2, rTop * 2.2));
+    const cone = new Mesh(new CylinderGeometry(rTop, tipR, coneH, 16), mat);
+    cone.name = 'cam-machine-endmill';
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(tip.x, tip.y, tip.z + coneH * 0.5);
+    group.add(cone);
+    if (toolLen > coneH + 0.5) {
+      addZUpCylinder(
+        group,
+        'cam-machine-endmill-shank',
+        machine.toolDiameterMm,
+        toolLen - coneH,
+        [tip.x, tip.y, tip.z + coneH + (toolLen - coneH) * 0.5],
+        mat,
+      );
+    }
+    return;
+  }
+  if (kind === 'tapered') {
+    const tipR = Math.min(rTop, Math.max(0.15, (machine.tipDiameterMm ?? 0.5) * 0.5));
+    const taperH = Math.min(toolLen * 0.75, Math.max(4, toolLen - 4));
+    const cone = new Mesh(new CylinderGeometry(rTop, tipR, taperH, 16), mat);
+    cone.name = 'cam-machine-endmill';
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(tip.x, tip.y, tip.z + taperH * 0.5);
+    group.add(cone);
+    if (toolLen > taperH + 0.5) {
+      addZUpCylinder(
+        group,
+        'cam-machine-endmill-shank',
+        machine.toolDiameterMm,
+        toolLen - taperH,
+        [tip.x, tip.y, tip.z + taperH + (toolLen - taperH) * 0.5],
+        mat,
+      );
+    }
+    return;
+  }
   addZUpCylinder(
     group,
     'cam-machine-endmill',
     machine.toolDiameterMm,
     toolLen,
     [tip.x, tip.y, tip.z + toolLen * 0.5],
-    new MeshStandardMaterial({ color: 0xcfd8e3, roughness: 0.35, metalness: 0.2 }),
+    mat,
   );
+}
+
+/** Renders the cutting bit, and optionally the spindle nose, head, carriage, and tool holder. */
+export function addSpindleAndEndMill(group: Group, machine: CamMachineVisual): void {
+  const { spindleNoseMm, spindleHeadMm, xCarriageMm } = CARVERA_AIR_DIMENSIONS_MM;
+  const toolLen = Math.max(8, machine.toolLengthMm);
+  const tip = machine.toolTipMm;
+
+  buildCutterMesh(group, machine);
+  if (machine.showMillHeadAndHolder === false) return;
 
   const spindle = new Group();
   spindle.name = 'cam-machine-spindle';

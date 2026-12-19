@@ -1,5 +1,14 @@
+import type { CncToolSpec } from '@3da/core';
 import type { GcodeMove, GcodePoint3Mm, GcodeToolNumber } from './gcodeReader';
 import type { CncStockBounds } from './types';
+
+export type CncToolSpecMap = ReadonlyMap<number, CncToolSpec>;
+
+/** Indexes optional CNC tool specs by tool number for heightfield carving. */
+export function toToolSpecMap(specs?: readonly CncToolSpec[]): CncToolSpecMap | undefined {
+  if (!specs || specs.length === 0) return undefined;
+  return new Map(specs.map((s) => [s.number, s] as const));
+}
 
 export const CNC_SIM_COLLISION_EPS_MM = 0.001;
 export const CNC_SIM_MAX_CELLS = 300_000;
@@ -16,6 +25,7 @@ export type SimHeightfield = {
   readonly cols: number;
   readonly rows: number;
   readonly cells: Float32Array;
+  readonly toolMap?: CncToolSpecMap | undefined;
 };
 
 /** Computes simulation grid cell size in mm: max(0.25, sqrt(stockArea / 300000)). */
@@ -24,15 +34,63 @@ export function computeSimCellSizeMm(widthMm: number, heightMm: number): number 
   return Math.max(CNC_SIM_MIN_CELL_MM, Math.sqrt(area / CNC_SIM_MAX_CELLS));
 }
 
-/** Returns nominal outer radius in mm for tool T1, T2, or T3. */
-export function toolRadiusMm(tool: GcodeToolNumber): number {
+function isVStyleSpec(spec: CncToolSpec): boolean {
+  return (
+    spec.kind === 'v-bit' ||
+    spec.kind === 'vbit' ||
+    spec.kind === 'engrave' ||
+    spec.kind === 'chamfer'
+  );
+}
+
+/** Returns nominal outer radius in mm for a tool number (using `toolMap` if provided). */
+export function toolRadiusMm(tool: GcodeToolNumber, toolMap?: CncToolSpecMap): number {
+  const spec = toolMap?.get(tool);
+  if (spec) {
+    if (isVStyleSpec(spec)) return Math.max(T3_MAX_RADIUS_MM, spec.diameterMm * 0.5);
+    return Math.max(0.1, spec.diameterMm * 0.5);
+  }
   if (tool === 1) return T1_RADIUS_MM;
   if (tool === 2) return T2_RADIUS_MM;
   return T3_MAX_RADIUS_MM;
 }
 
 /** Height above tip at radial distance `d` from the axis. */
-export function toolProfileOffsetMm(tool: GcodeToolNumber, distMm: number): number {
+export function toolProfileOffsetMm(
+  tool: GcodeToolNumber,
+  distMm: number,
+  toolMap?: CncToolSpecMap,
+): number {
+  const spec = toolMap?.get(tool);
+  if (spec) {
+    const r = Math.max(0.05, spec.diameterMm * 0.5);
+    if (
+      spec.kind === 'flat-end-mill' ||
+      spec.kind === 'flat' ||
+      spec.kind === 'drill' ||
+      spec.kind === 'thread'
+    ) {
+      return 0;
+    }
+    if (spec.kind === 'ball') return r - Math.sqrt(Math.max(0, r * r - distMm * distMm));
+    if (spec.kind === 'bull') {
+      const cr = Math.min(r, Math.max(0, spec.cornerRadiusMm ?? Math.min(r * 0.25, 0.8)));
+      const flatR = Math.max(0, r - cr);
+      if (distMm <= flatR) return 0;
+      const dd = Math.min(cr, distMm - flatR);
+      return cr - Math.sqrt(Math.max(0, cr * cr - dd * dd));
+    }
+    if (spec.kind === 'tapered') {
+      const tipR = Math.min(r, Math.max(0, (spec.tipDiameterMm ?? 0.5) * 0.5));
+      const tanHalf = Math.max(0.05, Math.tan(((spec.angleDeg ?? 5.4) * Math.PI) / 180));
+      if (tipR > 0 && distMm <= tipR)
+        return tipR - Math.sqrt(Math.max(0, tipR * tipR - distMm * distMm));
+      return tipR + Math.max(0, distMm - tipR) / tanHalf;
+    }
+    const tipR = Math.max(0, (spec.tipDiameterMm ?? 0) * 0.5);
+    const tanHalf = Math.max(0.05, Math.tan(((spec.angleDeg ?? 60) * Math.PI) / 360));
+    return Math.max(0, distMm - tipR) / tanHalf;
+  }
   if (tool !== 3) return 0;
   return distMm / TAN_30_DEG;
 }
@@ -41,6 +99,7 @@ export function toolProfileOffsetMm(tool: GcodeToolNumber, distMm: number): numb
 export function createSimHeightfield(
   stock: CncStockBounds,
   cellSizeOverrideMm?: number,
+  toolMap?: CncToolSpecMap,
 ): SimHeightfield {
   const cellSizeMm =
     cellSizeOverrideMm !== undefined && cellSizeOverrideMm > 0
@@ -54,6 +113,7 @@ export function createSimHeightfield(
     cols,
     rows,
     cells: new Float32Array(cols * rows),
+    ...(toolMap ? { toolMap } : {}),
   };
 }
 
@@ -62,7 +122,21 @@ export function resetSimHeightfield(hf: SimHeightfield): void {
   hf.cells.fill(0);
 }
 
-function effectiveFootprintRadius(tool: GcodeToolNumber, tipZ: number, epsMm = 0): number {
+function effectiveFootprintRadius(
+  tool: GcodeToolNumber,
+  tipZ: number,
+  epsMm = 0,
+  toolMap?: CncToolSpecMap,
+): number {
+  const spec = toolMap?.get(tool);
+  if (spec) {
+    if (!isVStyleSpec(spec)) return toolRadiusMm(tool, toolMap);
+    const depth = -tipZ - epsMm;
+    if (depth <= 0) return -1;
+    const tipR = Math.max(0, (spec.tipDiameterMm ?? 0) * 0.5);
+    const tanHalf = Math.max(0.05, Math.tan(((spec.angleDeg ?? 60) * Math.PI) / 360));
+    return Math.min(toolRadiusMm(tool, toolMap), tipR + depth * tanHalf);
+  }
   if (tool !== 3) return toolRadiusMm(tool);
   const depth = -tipZ - epsMm;
   if (depth <= 0) return -1;
@@ -97,7 +171,7 @@ export function stampToolPoint(
   tool: GcodeToolNumber,
 ): void {
   if (tipZ >= 0) return;
-  const radius = effectiveFootprintRadius(tool, tipZ, 0);
+  const radius = effectiveFootprintRadius(tool, tipZ, 0, hf.toolMap);
   if (radius < 0) return;
   const radiusSq = radius * radius;
   const { stock, cellSizeMm, cols, cells } = hf;
@@ -116,7 +190,7 @@ export function stampToolPoint(
       const dx = cx - x;
       const distSq = dx * dx + dySq;
       if (distSq > radiusSq) continue;
-      const cutZ = tool === 3 ? tipZ + Math.sqrt(distSq) / TAN_30_DEG : tipZ;
+      const cutZ = tipZ + toolProfileOffsetMm(tool, Math.sqrt(distSq), hf.toolMap);
       const idx = rowOffset + col;
       if (cutZ < (cells[idx] ?? 0)) {
         cells[idx] = cutZ;
@@ -163,7 +237,7 @@ export function collidesToolPoint(
   tool: GcodeToolNumber,
 ): boolean {
   if (tipZ >= -CNC_SIM_COLLISION_EPS_MM) return false;
-  const radius = effectiveFootprintRadius(tool, tipZ, CNC_SIM_COLLISION_EPS_MM);
+  const radius = effectiveFootprintRadius(tool, tipZ, CNC_SIM_COLLISION_EPS_MM, hf.toolMap);
   if (radius < 0) return false;
   const radiusSq = radius * radius;
   const { stock, cellSizeMm, cols, cells } = hf;
@@ -182,7 +256,7 @@ export function collidesToolPoint(
       const dx = cx - x;
       const distSq = dx * dx + dySq;
       if (distSq > radiusSq) continue;
-      const profile = tool === 3 ? Math.sqrt(distSq) / TAN_30_DEG : 0;
+      const profile = toolProfileOffsetMm(tool, Math.sqrt(distSq), hf.toolMap);
       const cellZ = cells[rowOffset + col] ?? 0;
       if (cellZ > tipZ + profile + CNC_SIM_COLLISION_EPS_MM) {
         return true;
@@ -286,4 +360,36 @@ export function renderHeightfieldToRgba(
     }
   }
   return rgba;
+}
+
+/** Binary search helper returning the timeline index covering `timeSec`. */
+export function findTimelineMoveIndex(
+  timeline: readonly { readonly endTimeSec: number }[],
+  timeSec: number,
+): number {
+  let lo = 0;
+  let hi = timeline.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const item = timeline[mid];
+    if (item && timeSec >= item.endTimeSec) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Formats total cut duration such as `5 min 58 s` or `42 s`. */
+export function formatCutTimeLabel(totalSec: number): string {
+  const rounded = Math.max(0, Math.round(totalSec));
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded % 60;
+  return mins === 0 ? `${String(secs)} s` : `${String(mins)} min ${String(secs)} s`;
+}
+
+/** Formats a clock timestamp as `MM:SS` (e.g. `01:53`). */
+export function formatMmSs(seconds: number): string {
+  const rounded = Math.max(0, Math.round(seconds));
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }

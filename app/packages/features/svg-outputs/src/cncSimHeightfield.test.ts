@@ -7,6 +7,8 @@ import {
   renderHeightfieldToRgba,
   stampCutSegment,
   stampToolPoint,
+  toToolSpecMap,
+  toolProfileOffsetMm,
 } from './cncSimHeightfield';
 import type { CncStockBounds } from './types';
 
@@ -106,5 +108,34 @@ describe('cncSimHeightfield', () => {
     expect(rgba[4]).toBeGreaterThan(74);
     expect(rgba[4]).toBeLessThan(201);
     expect([rgba[8], rgba[9], rgba[10], rgba[11]]).toEqual([42, 33, 24, 255]);
+  });
+
+  it('uses custom toolSpecs for bull nose and tapered ball heightfield profiles', () => {
+    const map = toToolSpecMap([
+      {
+        id: 't-bull',
+        number: 10,
+        label: 'T10 Bull',
+        shortLabel: 'T10 Bull',
+        kind: 'bull',
+        diameterMm: 6,
+        cornerRadiusMm: 1,
+      },
+      {
+        id: 't-taper',
+        number: 11,
+        label: 'T11 Taper',
+        shortLabel: 'T11 Taper',
+        kind: 'tapered',
+        diameterMm: 3.175,
+        angleDeg: 5.4,
+        tipDiameterMm: 0.5,
+      },
+    ]);
+    expect(toolProfileOffsetMm(10, 1.5, map)).toBe(0);
+    expect(toolProfileOffsetMm(10, 2.8, map)).toBeGreaterThan(0.1);
+    expect(toolProfileOffsetMm(11, 0, map)).toBeCloseTo(0, 5);
+    expect(toolProfileOffsetMm(11, 0.25, map)).toBeCloseTo(0.25, 5);
+    expect(toolProfileOffsetMm(11, 1, map)).toBeGreaterThan(1);
   });
 });

@@ -13,6 +13,16 @@ export {
   type IndexedMeshData,
 } from '../../../features/cam-mode/src/camDefaults';
 export {
+  CARVERA_COMMUNITY_GROUP,
+  CARVERA_COMMUNITY_TOOLS,
+} from '../../../features/cam-mode/src/carveraCommunityTools';
+export {
+  deletePersistedCamTool,
+  mergeCamToolLibrary,
+  savePersistedCamTool,
+  savePersistedCamToolsBatch,
+} from '../../../features/cam-mode/src/camToolLibraryStore';
+export {
   CAM_25D_JOB_KIND,
   CAM_3D_RELIEF_JOB_KIND,
   CAM_4AXIS_JOB_KIND,

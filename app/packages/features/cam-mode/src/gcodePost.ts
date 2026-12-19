@@ -11,6 +11,7 @@ import {
   appendCustomGcodeLines,
   appendToolpathIrLines,
   FALLBACK_MKR_TOOL,
+  formatMkrToolHeader,
   resolveSafeRetractZMm,
   sanitizeGcodeLine,
 } from './gcodeIrPost';
@@ -61,18 +62,6 @@ export type GenerateGcodeInput = {
   readonly maxSpindleRpm?: number | undefined;
 };
 
-const MKR_TOOL_TYPE: Readonly<Record<string, string>> = {
-  flat: 'flat end',
-  ball: 'ball nose',
-  vbit: 'v-bit',
-  drill: 'drill',
-  bull: 'bull nose',
-  engrave: 'engraving',
-  tapered: 'tapered ball nose',
-  thread: 'thread',
-  chamfer: 'v-bit',
-};
-
 const WCS_INDEX: Readonly<Record<string, number>> = {
   G54: 0,
   G55: 1,
@@ -110,21 +99,13 @@ function validateFeed(feedMmMin: number): number {
 }
 
 function buildMkrPreviewHeaders(setup: CamStockSetup, tool: CamTool, stock: CamStockBox): string[] {
-  const mkrType = MKR_TOOL_TYPE[tool.kind] ?? 'flat end';
-  const safeName = tool.name.replace(/[\r\n|]+/g, ' ').trim();
-  const angle = tool.tipAngleDeg ?? (tool.kind === 'drill' ? 118 : tool.kind === 'vbit' ? 60 : 0);
-  const cornerRadius = tool.cornerRadiusMm ?? (tool.kind === 'ball' ? tool.diameterMm / 2 : 0);
-  const tipDiameter = tool.tipDiameterMm ?? (tool.kind === 'flat' ? tool.diameterMm : 0);
   const stickLength = Math.max(tool.fluteLengthMm + 6, 20);
   const dx = Math.max(0, stock.max.x - stock.min.x);
   const dy = Math.max(0, stock.max.y - stock.min.y);
   const dz = Math.max(0, stock.max.z - stock.min.z);
-  const cx = (stock.min.x + stock.max.x) / 2;
-  const cy = (stock.min.y + stock.max.y) / 2;
-  const cz = (stock.min.z + stock.max.z) / 2;
-  const ox = stock.wcsOriginMm.x - cx;
-  const oy = stock.wcsOriginMm.y - cy;
-  const oz = stock.wcsOriginMm.z - cz;
+  const ox = stock.wcsOriginMm.x - (stock.min.x + stock.max.x) / 2;
+  const oy = stock.wcsOriginMm.y - (stock.min.y + stock.max.y) / 2;
+  const oz = stock.wcsOriginMm.z - (stock.min.z + stock.max.z) / 2;
   const wcsId = WCS_INDEX[setup.wcsCode] ?? 0;
   const originType = ORIGIN_TYPE_NAME[setup.wcsOrigin] ?? 'topCenter';
   const stockLine =
@@ -132,7 +113,7 @@ function buildMkrPreviewHeaders(setup: CamStockSetup, tool: CamTool, stock: CamS
       ? `;@MKR|STOCK|id=cylinder|length=${fmt(setup.cylinderLengthMm ?? dx)}|width=0.000|height=0.000|diameter=${fmt(setup.cylinderDiameterMm ?? dy)}`
       : `;@MKR|STOCK|id=cuboid|length=${fmt(dx)}|width=${fmt(dy)}|height=${fmt(dz)}|diameter=0.000`;
   return [
-    `;@MKR|TOOL|number=${String(tool.toolNumber)}|id=${tool.id}|name=${safeName}|type=${mkrType}|handlediameter=${fmt(tool.diameterMm)}|sticklength=${fmt(stickLength)}|shoulderlength=${fmt(tool.fluteLengthMm)}|flutelength=${fmt(tool.fluteLengthMm)}|diameter=${fmt(tool.diameterMm)}|tipdiameter=${fmt(tipDiameter)}|cornerradius=${fmt(cornerRadius)}|angle=${fmt(angle)}|halfAngle=${fmt(angle / 2)}`,
+    formatMkrToolHeader(tool, stickLength),
     stockLine,
     `;@MKR|ORIGIN|id=${String(wcsId)}|type_name=${originType}|x=${fmt(ox)}|y=${fmt(oy)}|z=${fmt(oz)}`,
   ];
@@ -393,15 +374,13 @@ export function generateCamGcode(input: GenerateGcodeInput): string {
 }
 
 function buildMultiOpMkrToolHeader(tool: CamTool): string {
-  const mkrType = MKR_TOOL_TYPE[tool.kind] ?? 'flat end';
-  const safeName = tool.name.replace(/[\r\n|]+/g, ' ').trim();
-  const angle = tool.tipAngleDeg ?? (tool.kind === 'drill' ? 118 : tool.kind === 'vbit' ? 60 : 0);
-  const cornerRadius = tool.cornerRadiusMm ?? (tool.kind === 'ball' ? tool.diameterMm / 2 : 0);
-  const tipDiameter = tool.tipDiameterMm ?? (tool.kind === 'flat' ? tool.diameterMm : 0);
   const stickLength = tool.stickOutMm ?? Math.max(tool.fluteLengthMm + 6, 20);
-  const taper = tool.taperAngleDeg ?? 0;
   const collet = tool.holder?.colletMm ?? tool.shankDiameterMm ?? tool.diameterMm;
-  return `;@MKR|TOOL|number=${String(tool.toolNumber)}|id=${tool.id}|name=${safeName}|type=${mkrType}|handlediameter=${fmt(tool.diameterMm)}|sticklength=${fmt(stickLength)}|shoulderlength=${fmt(tool.fluteLengthMm)}|flutelength=${fmt(tool.fluteLengthMm)}|diameter=${fmt(tool.diameterMm)}|tipdiameter=${fmt(tipDiameter)}|cornerradius=${fmt(cornerRadius)}|angle=${fmt(angle)}|halfAngle=${fmt(angle / 2)}|taper=${fmt(taper)}|collet=${fmt(collet)}`;
+  return formatMkrToolHeader(
+    tool,
+    stickLength,
+    `|taper=${fmt(tool.taperAngleDeg ?? 0)}|collet=${fmt(collet)}`,
+  );
 }
 
 function appendToolChangeAndModal(

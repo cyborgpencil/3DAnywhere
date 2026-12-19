@@ -307,4 +307,38 @@ describe('CNC toolpaths and Carvera Air G-code', () => {
     expect(plan.stockExceedsWorkArea).toBe(true);
     expect(plan.warnings.some((w) => w.includes('300 × 200 × 130 mm'))).toBe(true);
   });
+
+  it('uses custom CAM tool specs and inline overrides for toolpaths and G-code headers', () => {
+    const ents: Record<string, SketchEntity> = {};
+    addRect(ents, 'sq', 0, 0, 40, 40);
+    const layers = [createDefaultSketchLayer()];
+    const sketch = makeSketch(ents, layers);
+    const layerId = layers[0]?.id ?? 'layer-1';
+    const out = generateCncGcode(
+      sketch,
+      cncSettingsFor(layers, {
+        layers: {
+          [layerId]: {
+            operation: 'profile-outside',
+            depthMm: 2,
+            tool: 'cc-taper-1',
+            toolSpec: {
+              id: 'cc-taper-1',
+              number: 105,
+              label: 'T105 · Tapered 5.4°',
+              shortLabel: 'T105 · Tapered 5.4°',
+              kind: 'tapered',
+              diameterMm: 3.175,
+              angleDeg: 5.4,
+              tipDiameterMm: 0.5,
+            },
+          },
+        },
+      }),
+    );
+    expect(out.content).toContain('M6 T105');
+    expect(out.content).toContain('Tapered');
+    expect(out.plan.cnc?.toolGroups[0]?.toolNumber).toBe(105);
+    expect(out.plan.cnc?.toolGroups[0]?.toolSpec?.kind).toBe('tapered');
+  });
 });

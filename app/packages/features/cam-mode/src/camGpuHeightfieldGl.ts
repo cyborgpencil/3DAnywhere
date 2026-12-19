@@ -103,6 +103,7 @@ uniform float uStockMaxZ;
 uniform float uCoverRadius;
 uniform float uProfileRadius;
 uniform float uTipRadius;
+uniform float uCornerRadius;
 uniform float uTanHalfAngle;
 uniform int uToolKind;
 in vec3 vStamp;
@@ -116,7 +117,19 @@ void main() {
   if (uToolKind == 1) {
     zOff = uProfileRadius - sqrt(max(0.0, uProfileRadius * uProfileRadius - d * d));
   } else if (uToolKind == 2) {
-    zOff = max(0.0, d - uTipRadius) / max(0.1, uTanHalfAngle);
+    zOff = max(0.0, d - uTipRadius) / max(0.05, uTanHalfAngle);
+  } else if (uToolKind == 3) {
+    float flatR = max(0.0, uProfileRadius - uCornerRadius);
+    if (d > flatR) {
+      float dd = min(uCornerRadius, d - flatR);
+      zOff = uCornerRadius - sqrt(max(0.0, uCornerRadius * uCornerRadius - dd * dd));
+    }
+  } else if (uToolKind == 4) {
+    if (uTipRadius > 0.0 && d <= uTipRadius) {
+      zOff = uTipRadius - sqrt(max(0.0, uTipRadius * uTipRadius - d * d));
+    } else {
+      zOff = uTipRadius + max(0.0, d - uTipRadius) / max(0.05, uTanHalfAngle);
+    }
   }
   float cutZ = max(uStockMinZ, vStamp.z + zOff);
   if (cutZ >= uStockMaxZ) discard;
@@ -213,14 +226,44 @@ export function applyGpuToolUniforms(
   const { gl, program } = res;
   const coverR = Math.max(0.2, tool.diameterMm / 2);
   const profileR = Math.max(0.05, tool.diameterMm / 2);
-  const tipR = Math.max(0, (tool.tipDiameterMm ?? 0) / 2);
+  const isTapered = tool.kind === 'tapered';
+  const tipR = isTapered
+    ? Math.min(
+        profileR,
+        Math.max(
+          0,
+          tool.tipDiameterMm !== undefined && tool.tipDiameterMm > 0
+            ? tool.tipDiameterMm / 2
+            : Math.min(profileR * 0.35, 0.25),
+        ),
+      )
+    : Math.max(0, (tool.tipDiameterMm ?? 0) / 2);
+  const cornerR = Math.min(
+    profileR,
+    Math.max(
+      0,
+      tool.cornerRadiusMm !== undefined ? tool.cornerRadiusMm : Math.min(profileR * 0.25, 0.8),
+    ),
+  );
   const pad = Math.max(dims.dx, dims.dy) + 0.05;
-  const toolKind = tool.kind === 'ball' ? 1 : tool.kind === 'flat' || tool.kind === 'drill' ? 0 : 2;
-  const tanHalf = Math.tan(((tool.tipAngleDeg ?? 60) * Math.PI) / 360);
+  const toolKind =
+    tool.kind === 'ball'
+      ? 1
+      : tool.kind === 'flat' || tool.kind === 'drill' || tool.kind === 'thread'
+        ? 0
+        : tool.kind === 'bull'
+          ? 3
+          : isTapered
+            ? 4
+            : 2;
+  const tanHalf = isTapered
+    ? Math.max(0.05, Math.tan(((tool.taperAngleDeg ?? 5.4) * Math.PI) / 180))
+    : Math.max(0.05, Math.tan(((tool.tipAngleDeg ?? 60) * Math.PI) / 360));
   gl.uniform1f(gl.getUniformLocation(program, 'uStampHalfSpan'), coverR + pad);
   gl.uniform1f(gl.getUniformLocation(program, 'uCoverRadius'), coverR);
   gl.uniform1f(gl.getUniformLocation(program, 'uProfileRadius'), profileR);
   gl.uniform1f(gl.getUniformLocation(program, 'uTipRadius'), tipR);
+  gl.uniform1f(gl.getUniformLocation(program, 'uCornerRadius'), cornerR);
   gl.uniform1f(gl.getUniformLocation(program, 'uTanHalfAngle'), tanHalf);
   gl.uniform1i(gl.getUniformLocation(program, 'uToolKind'), toolKind);
 }

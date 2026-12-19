@@ -1,5 +1,6 @@
 import {
   isMachineDxfFormat,
+  type CamTool,
   type MachineExportSettings,
   type SketchNode,
   type Vec2Mm,
@@ -70,9 +71,10 @@ export function generateMachineOutput(
   sketch: SketchNode,
   settings: MachineExportSettings,
   projectName?: string,
+  camTools?: readonly CamTool[],
 ): MachineOutputResult {
   if (settings.machine === 'cnc-router') {
-    return generateCncGcode(sketch, settings, projectName);
+    return generateCncGcode(sketch, settings, projectName, camTools);
   }
   if (isMachineDxfFormat(settings)) {
     return generateMachineDxf(sketch, settings);

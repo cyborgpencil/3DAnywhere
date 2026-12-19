@@ -153,4 +153,48 @@ describe('camToolpathLayer Carvera Air machine shapes', () => {
     expect(overlay?.getObjectByName('cam-machine-stock')).toBeUndefined();
     expect(overlay?.getObjectByName('cam-machine-bed')).toBeInstanceOf(Mesh);
   });
+
+  it('hides spindle head and holder while keeping cutting bit in normal and cleanStockView modes', () => {
+    const normalRoot = new Group();
+    addCamOverlay(normalRoot, {
+      stock: STOCK,
+      segments: [],
+      machine: {
+        toolDiameterMm: 3.175,
+        toolLengthMm: 27,
+        toolTipMm: { x: 2, y: 3, z: 20 },
+        showMillHeadAndHolder: false,
+        toolKind: 'tapered',
+        tipDiameterMm: 0.5,
+        taperAngleDeg: 5.4,
+      },
+    });
+    const normalOverlay = normalRoot.getObjectByName('cam-overlay');
+    expect(normalOverlay?.getObjectByName('cam-machine-spindle')).toBeUndefined();
+    expect(normalOverlay?.getObjectByName('cam-machine-endmill')).toBeInstanceOf(Mesh);
+
+    const cleanRoot = new Group();
+    addCamOverlay(cleanRoot, {
+      stock: STOCK,
+      segments: [],
+      cleanStockView: true,
+      stockMesh: {
+        positions: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
+        indices: new Uint32Array([0, 1, 2]),
+      },
+      machine: {
+        toolDiameterMm: 6,
+        toolLengthMm: 24,
+        toolTipMm: { x: 0, y: 0, z: 10 },
+        showMillHeadAndHolder: false,
+        showInCleanView: true,
+        toolKind: 'vbit',
+        tipAngleDeg: 60,
+      },
+    });
+    const cleanOverlay = cleanRoot.getObjectByName('cam-overlay');
+    expect(cleanOverlay?.getObjectByName('cam-machine-bed')).toBeUndefined();
+    expect(cleanOverlay?.getObjectByName('cam-machine-spindle')).toBeUndefined();
+    expect(cleanOverlay?.getObjectByName('cam-machine-endmill')).toBeInstanceOf(Mesh);
+  });
 });

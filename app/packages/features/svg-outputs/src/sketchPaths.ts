@@ -4,6 +4,7 @@ import {
   isMachineDxfFormat,
   reconcileCncSettings,
   resolveEntityLayer,
+  type CamTool,
   type MachineExportSettings,
   type NodeId,
   type SketchLayer,
@@ -278,27 +279,37 @@ export function parseMachineNumber(
   return Math.max(min, Math.min(max, n));
 }
 
+function planCncMachineExport(
+  sketch: SketchNode,
+  settings: MachineExportSettings,
+  layers: ReturnType<typeof getSketchLayers>,
+  camTools?: readonly CamTool[],
+): MachineExportPlan {
+  const cnc = reconcileCncSettings(settings.cnc, layers);
+  const cncPlan = planCncToolpaths(sketch, { ...settings, cnc }, camTools);
+  const activeLayerCount = layers.filter((l) => {
+    const op = cnc.layers[l.id];
+    return op !== undefined && op.operation !== 'off';
+  }).length;
+  return {
+    paths: [],
+    travels: [],
+    totalPaths: cncPlan.totalPaths,
+    activeLayerCount,
+    collapsedHoleCount: 0,
+    cnc: cncPlan,
+  };
+}
+
 /** Plans ordered cut paths and rapid travel moves for a sketch under the active machine settings. */
 export function planMachineExport(
   sketch: SketchNode,
   settings: MachineExportSettings,
+  camTools?: readonly CamTool[],
 ): MachineExportPlan {
   const layers = getSketchLayers(sketch);
   if (settings.machine === 'cnc-router') {
-    const cnc = reconcileCncSettings(settings.cnc, layers);
-    const cncPlan = planCncToolpaths(sketch, { ...settings, cnc });
-    const activeLayerCount = layers.filter((l) => {
-      const op = cnc.layers[l.id];
-      return op !== undefined && op.operation !== 'off';
-    }).length;
-    return {
-      paths: [],
-      travels: [],
-      totalPaths: cncPlan.totalPaths,
-      activeLayerCount,
-      collapsedHoleCount: 0,
-      cnc: cncPlan,
-    };
+    return planCncMachineExport(sketch, settings, layers, camTools);
   }
   const analysis = detectSketchProfiles(sketch);
   const depths = profileNestingDepths(analysis.profiles);

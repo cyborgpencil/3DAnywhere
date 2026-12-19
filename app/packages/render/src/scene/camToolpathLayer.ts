@@ -20,7 +20,11 @@ import {
   MeshStandardMaterial,
   type Object3D,
 } from 'three';
-import { addCarveraAirMachineShapes, CARVERA_AIR_DIMENSIONS_MM } from './carveraAirMachine';
+import {
+  addCarveraAirMachineShapes,
+  addSpindleAndEndMill,
+  CARVERA_AIR_DIMENSIONS_MM,
+} from './carveraAirMachine';
 
 export { CARVERA_AIR_DIMENSIONS_MM };
 export type {
@@ -207,6 +211,7 @@ export function addCamOverlay(parent: Object3D, spec: CamOverlaySpec | null | un
   group.name = 'cam-overlay';
   if (spec.cleanStockView) {
     if (spec.stockMesh && !spec.heightfield) addSimulatedStockMesh(group, spec.stockMesh);
+    if (spec.machine?.showInCleanView) addSpindleAndEndMill(group, spec.machine);
     parent.add(group);
     return;
   }

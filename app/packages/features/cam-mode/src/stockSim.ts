@@ -120,13 +120,40 @@ export function computeSimGridDims(
   };
 }
 
-function toolZOffsetAtDist(d: number, tool: CamTool): number {
-  if (tool.kind === 'flat' || tool.kind === 'drill') return 0;
+export function toolZOffsetAtDist(d: number, tool: CamTool): number {
+  if (tool.kind === 'flat' || tool.kind === 'drill' || tool.kind === 'thread') return 0;
   const r = Math.max(0.05, tool.diameterMm / 2);
   if (tool.kind === 'ball') return r - Math.sqrt(Math.max(0, r * r - d * d));
+  if (tool.kind === 'bull') {
+    const cornerR = Math.min(
+      r,
+      Math.max(
+        0,
+        tool.cornerRadiusMm !== undefined ? tool.cornerRadiusMm : Math.min(r * 0.25, 0.8),
+      ),
+    );
+    const flatR = Math.max(0, r - cornerR);
+    if (d <= flatR) return 0;
+    const dd = Math.min(cornerR, d - flatR);
+    return cornerR - Math.sqrt(Math.max(0, cornerR * cornerR - dd * dd));
+  }
+  if (tool.kind === 'tapered') {
+    const tipR = Math.min(
+      r,
+      Math.max(
+        0,
+        tool.tipDiameterMm !== undefined && tool.tipDiameterMm > 0
+          ? tool.tipDiameterMm / 2
+          : Math.min(r * 0.35, 0.25),
+      ),
+    );
+    const tanHalf = Math.max(0.05, Math.tan(((tool.taperAngleDeg ?? 5.4) * Math.PI) / 180));
+    if (tipR > 0 && d <= tipR) return tipR - Math.sqrt(Math.max(0, tipR * tipR - d * d));
+    return tipR + Math.max(0, d - tipR) / tanHalf;
+  }
   const tipR = Math.max(0, (tool.tipDiameterMm ?? 0) / 2);
   const halfAngle = ((tool.tipAngleDeg ?? 60) * Math.PI) / 360;
-  return Math.max(0, d - tipR) / Math.max(0.1, Math.tan(halfAngle));
+  return Math.max(0, d - tipR) / Math.max(0.05, Math.tan(halfAngle));
 }
 
 type DirtyTracker = { minX: number; minY: number; maxX: number; maxY: number; touched: boolean };

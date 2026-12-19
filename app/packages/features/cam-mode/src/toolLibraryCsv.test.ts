@@ -6,6 +6,7 @@ import {
   DEFAULT_FINISHING_OP,
   resolveCamProject,
 } from './camDefaults';
+import { CARVERA_COMMUNITY_TOOLS } from './carveraCommunityTools';
 import { exportToolsToCsv, importToolsFromCsv } from './toolLibraryCsv';
 import { calculateFeedsAndSpeeds } from './toolLibraryPresets';
 
@@ -92,7 +93,7 @@ describe('CAM tool library presets & CSV import/export', () => {
       },
     };
     const resolved = resolveCamProject(doc);
-    expect(resolved.tools.length).toBe(DEFAULT_CAM_TOOLS.length);
+    expect(resolved.tools.length).toBe(DEFAULT_CAM_TOOLS.length + CARVERA_COMMUNITY_TOOLS.length);
     expect(resolved.tools.find((t) => t.id === 'tool-vbit-30-02')?.feedMmMin).toBe(
       customFeed.feedXyMmMin,
     );

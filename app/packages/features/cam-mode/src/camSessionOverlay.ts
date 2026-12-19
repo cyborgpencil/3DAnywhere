@@ -36,9 +36,21 @@ export function buildCamOverlaySpec(args: {
   readonly simProgress01: number;
   readonly cylProgress01: number;
   readonly cleanStockView: boolean;
+  readonly showMillHeadAndHolder?: boolean | undefined;
+  readonly simPlaying?: boolean | undefined;
 }): CamOverlaySpec {
-  const { s, bridge, panel, stockPreview, tools, simProgress01, cylProgress01, cleanStockView } =
-    args;
+  const {
+    s,
+    bridge,
+    panel,
+    stockPreview,
+    tools,
+    simProgress01,
+    cylProgress01,
+    cleanStockView,
+    showMillHeadAndHolder,
+    simPlaying,
+  } = args;
   const segments = s.result?.segments ?? [];
   const hasRotary = segments.some((seg) => seg.aDeg !== undefined);
   const showSimStock = Boolean(s.simResult && (panel === 'simulate' || cleanStockView));
@@ -83,6 +95,8 @@ export function buildCamOverlaySpec(args: {
       fixturePreset: s.setupMeta?.fixturePreset,
       showPlateGrid: s.setupMeta?.showPlateGrid,
       plateGridKind: s.setupMeta?.plateGridKind,
+      showMillHeadAndHolder,
+      showInCleanView: cleanStockView && (simPlaying || (simProgress01 > 0 && simProgress01 < 1)),
     }),
   };
 }

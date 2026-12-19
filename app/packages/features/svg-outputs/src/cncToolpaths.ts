@@ -12,13 +12,14 @@ import {
 import {
   CARVERA_AIR_WORK_AREA_MM,
   CNC_DEPTH_WARNING_SLACK_MM,
-  CNC_TOOLS,
-  CNC_TOOL_BY_ID,
   getSketchLayers,
   reconcileCncSettings,
+  resolveCncLayerTool,
+  type CamTool,
   type CncExportSettings,
   type CncLayerOperation,
   type CncToolId,
+  type CncToolSpec,
   type MachineExportSettings,
   type NodeId,
   type SketchLayer,
@@ -81,16 +82,23 @@ function inflateSingleLoop(
   return out;
 }
 
+function effectiveOffsetDiaMm(tool: CncToolSpec): number {
+  if (tool.kind === 'v-bit' || tool.kind === 'vbit' || tool.kind === 'engrave') {
+    return Math.max(0, tool.tipDiameterMm ?? 0);
+  }
+  return Math.max(0, tool.diameterMm);
+}
+
 function planProfileLayer(
   sketch: SketchNode,
   layer: SketchLayer,
   layerProfiles: readonly ClosedProfile[],
   opSetting: CncLayerOperation,
+  tool: CncToolSpec,
   cnc: CncExportSettings,
 ): { readonly ops: CncToolpathOperation[]; readonly droppedCount: number } {
   const mode = opSetting.operation as 'profile-outside' | 'profile-inside';
-  const tool = CNC_TOOL_BY_ID[opSetting.tool];
-  const radiusMm = tool.diameterMm * 0.5;
+  const radiusMm = effectiveOffsetDiaMm(tool) * 0.5;
   const depths = loopNestingDepths(layerProfiles);
   const ops: CncToolpathOperation[] = [];
   let droppedCount = 0;
@@ -113,7 +121,7 @@ function planProfileLayer(
       const oriented = orientLoop(rawLoop, wantCcw);
       const addTabs = cnc.tabsEnabled && mode === 'profile-outside' && !isHole;
       const tabs = addTabs
-        ? buildCncTabs(oriented, cnc.tabCount, cnc.tabWidthMm, tool.diameterMm)
+        ? buildCncTabs(oriented, cnc.tabCount, cnc.tabWidthMm, effectiveOffsetDiaMm(tool))
         : [];
       ops.push({
         id: `${layer.id}-${profile.id}-${String(subIdx)}`,
@@ -158,15 +166,16 @@ function planPocketLayer(
   layer: SketchLayer,
   layerProfiles: readonly ClosedProfile[],
   opSetting: CncLayerOperation,
+  tool: CncToolSpec,
   cnc: CncExportSettings,
 ): { readonly ops: CncToolpathOperation[]; readonly droppedCount: number } {
   const regions = buildProfileRegions(layerProfiles);
-  const tool = CNC_TOOL_BY_ID[opSetting.tool];
-  if (tool.diameterMm <= 1e-4) {
+  const effDia = effectiveOffsetDiaMm(tool);
+  if (effDia <= 1e-4) {
     return { ops: [], droppedCount: regions.length };
   }
-  const radiusMm = tool.diameterMm * 0.5;
-  const stepMm = tool.diameterMm * (cnc.stepoverPercent / 100);
+  const radiusMm = effDia * 0.5;
+  const stepMm = effDia * (cnc.stepoverPercent / 100);
   const ops: CncToolpathOperation[] = [];
   let droppedCount = 0;
 
@@ -316,7 +325,10 @@ function buildCncWarnings(
   return { stockExceedsWorkArea, depthExceedsStockBottom, warnings };
 }
 
-function collectOrderedToolGroups(opsByTool: ReadonlyMap<CncToolId, CncToolpathOperation[]>): {
+function collectOrderedToolGroups(
+  opsByTool: ReadonlyMap<CncToolId, CncToolpathOperation[]>,
+  specByTool: ReadonlyMap<CncToolId, CncToolSpec>,
+): {
   readonly toolGroups: CncToolGroup[];
   readonly allPaths: {
     readonly id: string;
@@ -332,9 +344,15 @@ function collectOrderedToolGroups(opsByTool: ReadonlyMap<CncToolId, CncToolpathO
     readonly pointsMm: readonly Vec2Mm[];
   }[] = [];
   const tabs: CncTabSpan[] = [];
-  for (const tool of CNC_TOOLS) {
-    const ops = opsByTool.get(tool.id) ?? [];
-    if (ops.length === 0) continue;
+  const orderedIds = [...opsByTool.keys()].sort((a, b) => {
+    const na = specByTool.get(a)?.number ?? 999;
+    const nb = specByTool.get(b)?.number ?? 999;
+    return na !== nb ? na - nb : a.localeCompare(b);
+  });
+  for (const toolId of orderedIds) {
+    const ops = opsByTool.get(toolId) ?? [];
+    const tool = specByTool.get(toolId);
+    if (ops.length === 0 || !tool) continue;
     const sorted = [...ops].sort((a, b) => {
       const rankDiff = operationSortRank(a) - operationSortRank(b);
       return rankDiff !== 0 ? rankDiff : b.nestingDepth - a.nestingDepth;
@@ -343,6 +361,7 @@ function collectOrderedToolGroups(opsByTool: ReadonlyMap<CncToolId, CncToolpathO
       toolId: tool.id,
       toolNumber: tool.number,
       toolLabel: tool.label,
+      toolSpec: tool,
       operations: sorted,
     });
     for (const op of sorted) {
@@ -356,7 +375,11 @@ function collectOrderedToolGroups(opsByTool: ReadonlyMap<CncToolId, CncToolpathO
 }
 
 /** Plans CNC router tool-centre paths, stock bounds, tabs, and warnings for a sketch. */
-export function planCncToolpaths(sketch: SketchNode, settings: MachineExportSettings): CncPlan {
+export function planCncToolpaths(
+  sketch: SketchNode,
+  settings: MachineExportSettings,
+  camTools?: readonly CamTool[],
+): CncPlan {
   const layers = getSketchLayers(sketch);
   const cnc = reconcileCncSettings(settings.cnc, layers);
   const analysis = detectSketchProfiles(sketch);
@@ -377,32 +400,33 @@ export function planCncToolpaths(sketch: SketchNode, settings: MachineExportSett
     list.push(profile);
     profilesByLayer.set(layer.id, list);
   }
-  const opsByTool = new Map<CncToolId, CncToolpathOperation[]>([
-    ['t1', []],
-    ['t2', []],
-    ['t3', []],
-  ]);
+  const opsByTool = new Map<CncToolId, CncToolpathOperation[]>();
+  const specByTool = new Map<CncToolId, CncToolSpec>();
   let droppedCount = 0;
   for (const layer of layers) {
     const opSetting = cnc.layers[layer.id];
     if (!opSetting || opSetting.operation === 'off') continue;
+    const tool = resolveCncLayerTool(opSetting, camTools);
+    const groupKey = `${tool.id}#${String(tool.number)}:${tool.kind}:${String(tool.diameterMm)}:${String(tool.angleDeg ?? '')}`;
+    if (!opsByTool.has(groupKey)) opsByTool.set(groupKey, []);
+    specByTool.set(groupKey, tool);
     const layerProfiles = profilesByLayer.get(layer.id) ?? [];
     if (opSetting.operation === 'profile-outside' || opSetting.operation === 'profile-inside') {
-      const res = planProfileLayer(sketch, layer, layerProfiles, opSetting, cnc);
-      opsByTool.get(opSetting.tool)?.push(...res.ops);
+      const res = planProfileLayer(sketch, layer, layerProfiles, opSetting, tool, cnc);
+      opsByTool.get(groupKey)?.push(...res.ops);
       droppedCount += res.droppedCount;
     } else if (opSetting.operation === 'pocket') {
-      const res = planPocketLayer(sketch, layer, layerProfiles, opSetting, cnc);
-      opsByTool.get(opSetting.tool)?.push(...res.ops);
+      const res = planPocketLayer(sketch, layer, layerProfiles, opSetting, tool, cnc);
+      opsByTool.get(groupKey)?.push(...res.ops);
       droppedCount += res.droppedCount;
     } else {
       const openPaths = collectLayerOpenPaths(sketch, layer.id, chains, closedEntityIds);
       opsByTool
-        .get(opSetting.tool)
+        .get(groupKey)
         ?.push(...planEngraveLayer(sketch, layer, layerProfiles, openPaths, opSetting, cnc));
     }
   }
-  const { toolGroups, allPaths, tabs } = collectOrderedToolGroups(opsByTool);
+  const { toolGroups, allPaths, tabs } = collectOrderedToolGroups(opsByTool, specByTool);
   const warnState = buildCncWarnings(stock, cnc, layers, droppedCount);
   return {
     stock,

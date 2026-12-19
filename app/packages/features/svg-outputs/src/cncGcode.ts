@@ -1,6 +1,8 @@
 import {
+  formatCncToolKindLabel,
   getSketchLayers,
   reconcileCncSettings,
+  type CamTool,
   type MachineExportSettings,
   type SketchNode,
   type Vec2Mm,
@@ -195,10 +197,15 @@ export function generateCncGcode(
   sketch: SketchNode,
   settings: MachineExportSettings,
   projectName?: string,
+  camTools?: readonly CamTool[],
 ): MachineOutputResult {
   const layers = getSketchLayers(sketch);
   const cnc = reconcileCncSettings(settings.cnc, layers);
-  const cncPlan: CncPlan = planCncToolpaths(sketch, { ...settings, machine: 'cnc-router', cnc });
+  const cncPlan: CncPlan = planCncToolpaths(
+    sketch,
+    { ...settings, machine: 'cnc-router', cnc },
+    camTools,
+  );
   const em = new NcModalEmitter();
   const projectLabel = (projectName ?? '').trim() || 'Untitled';
 
@@ -212,7 +219,11 @@ export function generateCncGcode(
 
   cncPlan.toolGroups.forEach((group, groupIdx) => {
     if (groupIdx > 0) em.rapidZ(cnc.safeZMm);
-    em.push(`; ${group.toolLabel}`);
+    const spec = group.toolSpec;
+    const specNote = spec
+      ? ` [${formatCncToolKindLabel(spec.kind)} D=${String(spec.diameterMm)}mm${spec.angleDeg !== undefined ? ` A=${String(spec.angleDeg)}deg` : ''}]`
+      : '';
+    em.push(`; ${group.toolLabel}${specNote}`);
     em.push('M5');
     em.push(`M6 T${String(group.toolNumber)}`);
     em.push(`M3 S${String(cnc.spindleRpm)}`);

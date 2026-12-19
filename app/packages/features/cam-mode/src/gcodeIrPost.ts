@@ -29,6 +29,37 @@ export function resolveSafeRetractZMm(setup: CamStockSetup, hasRotary: boolean):
   return Math.max(setup.safeZMm, Number((maxR + setup.safeZMm).toFixed(3)));
 }
 
+const MKR_TOOL_TYPE_MAP: Readonly<Record<string, string>> = {
+  flat: 'flat end',
+  ball: 'ball nose',
+  bull: 'bull nose',
+  vbit: 'v-bit',
+  engrave: 'engraving',
+  drill: 'drill',
+  chamfer: 'v-bit',
+  tapered: 'tapered ball nose',
+  thread: 'thread',
+};
+
+/** Formats the `;@MKR|TOOL|...` preview header line with tapered-ball angle and radius support. */
+export function formatMkrToolHeader(tool: CamTool, stickLength: number, extra = ''): string {
+  const mkrType = MKR_TOOL_TYPE_MAP[tool.kind] ?? 'flat end';
+  const safeName = tool.name.replace(/[\r\n|]+/g, ' ').trim();
+  const angle =
+    tool.kind === 'tapered'
+      ? (tool.taperAngleDeg ?? 5.4)
+      : (tool.tipAngleDeg ?? (tool.kind === 'drill' ? 118 : tool.kind === 'vbit' ? 60 : 0));
+  const cornerRadius =
+    tool.cornerRadiusMm ??
+    (tool.kind === 'ball'
+      ? tool.diameterMm / 2
+      : tool.kind === 'tapered'
+        ? Math.max(0.05, (tool.tipDiameterMm ?? 0.5) / 2)
+        : 0);
+  const tipDiameter = tool.tipDiameterMm ?? (tool.kind === 'flat' ? tool.diameterMm : 0);
+  return `;@MKR|TOOL|number=${String(tool.toolNumber)}|id=${tool.id}|name=${safeName}|type=${mkrType}|handlediameter=${fmt(tool.diameterMm)}|sticklength=${fmt(stickLength)}|shoulderlength=${fmt(tool.fluteLengthMm)}|flutelength=${fmt(tool.fluteLengthMm)}|diameter=${fmt(tool.diameterMm)}|tipdiameter=${fmt(tipDiameter)}|cornerradius=${fmt(cornerRadius)}|angle=${fmt(angle)}|halfAngle=${fmt(angle / 2)}${extra}`;
+}
+
 export const FALLBACK_MKR_TOOL: CamTool = {
   id: 't1',
   name: 'Default',

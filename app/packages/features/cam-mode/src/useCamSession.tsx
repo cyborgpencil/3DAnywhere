@@ -15,6 +15,7 @@ import type {
 } from './camSessionBridge';
 import {
   useCylSimPlayback,
+  useShowMillHead,
   useSimPlaybackLoop,
   useSimProgress,
   useSimSpeed,
@@ -47,6 +48,7 @@ type CamSimStateDeps = {
 
 function useCamSimState(deps: CamSimStateDeps) {
   const { simSpeed, speedRef, onChangeSimSpeed } = useSimSpeed();
+  const { showMillHeadAndHolder, onToggleShowMillHead } = useShowMillHead();
   const stock = useSimProgress();
   const { setPlaying: setSimPlaying, setProgress01: setSimProgress01 } = stock;
   const [simNcActive, setSimNcActive] = useState(false);
@@ -62,12 +64,12 @@ function useCamSimState(deps: CamSimStateDeps) {
   const { panel } = deps;
 
   useEffect(() => {
-    if (panel !== 'simulate') setSimPlaying(false);
+    if (panel !== 'simulate' && !cleanStockView) setSimPlaying(false);
     if (panel !== 'none') setCleanStockView(false);
-  }, [panel, setSimPlaying]);
+  }, [cleanStockView, panel, setSimPlaying]);
 
   useSimPlaybackLoop({
-    enabled: deps.active && panel === 'simulate' && stock.playing,
+    enabled: deps.active && (panel === 'simulate' || cleanStockView) && stock.playing,
     speedRef,
     progressRef: stock.progressRef,
     onProgress: setSimProgress01,
@@ -107,6 +109,8 @@ function useCamSimState(deps: CamSimStateDeps) {
     stopPlayback,
     simSpeed,
     onChangeSimSpeed,
+    showMillHeadAndHolder,
+    onToggleShowMillHead,
     cylProgress01: cyl.progress01,
     cylPlaying: cyl.playing,
     onScrubCylSim: cyl.onScrub,
@@ -142,6 +146,7 @@ function buildCamPrimaryChromeHandlers(
       s.setFinishingDraft((c) => (c ? { ...c, toolId: id } : c));
     },
     onSaveTool: s.onSaveTool,
+    onDeleteTool: s.onDeleteTool,
     onImportTools: s.onImportTools,
     onChange25d: (p: Partial<NonNullable<CamRunnerStateSlice['draft25d']>>) => {
       s.setDraft25d((c) => (c ? { ...c, ...p } : c));
@@ -214,7 +219,7 @@ function buildCamSecondaryChromeHandlers(
     onCleanStockView: () => {
       sim.setCleanStockView(true);
       s.setPanel('none');
-      sim.stopPlayback();
+      if (!sim.simPlaying) sim.stopPlayback();
     },
     onExportNc: s.onExportNc,
     onShareNc: s.onShareNc,
@@ -293,6 +298,8 @@ function buildCamChromeProps(
     simPlaying: sim.simPlaying,
     simSpeed: sim.simSpeed,
     onChangeSimSpeed: sim.onChangeSimSpeed,
+    showMillHeadAndHolder: sim.showMillHeadAndHolder,
+    onToggleShowMillHead: sim.onToggleShowMillHead,
     cylProgress01: sim.cylProgress01,
     cylPlaying: sim.cylPlaying,
     onScrubCylSim: sim.onScrubCylSim,
@@ -341,6 +348,8 @@ function useCamOverlayAndRail(
   simProgress01: number,
   cylProgress01: number,
   cleanStockView: boolean,
+  showMillHeadAndHolder: boolean,
+  simPlaying: boolean,
   stockPreview: CamStockBox | null,
   tools: ReturnType<CamFeatureSessionBridge['resolveCamProject']>['tools'],
   opsCount: number,
@@ -359,6 +368,8 @@ function useCamOverlayAndRail(
             simProgress01,
             cylProgress01,
             cleanStockView,
+            showMillHeadAndHolder,
+            simPlaying,
           })
         : null,
     [
@@ -369,6 +380,8 @@ function useCamOverlayAndRail(
       featureLoaded,
       panel,
       s,
+      showMillHeadAndHolder,
+      simPlaying,
       simProgress01,
       stockPreview,
       tools,
@@ -433,6 +446,8 @@ export function useCamSession(deps: CamFeatureSessionDeps) {
     sim.simProgress01,
     sim.cylProgress01,
     sim.cleanStockView,
+    sim.showMillHeadAndHolder,
+    sim.simPlaying,
     stockPreview,
     camProject?.tools ?? [],
     camProject?.operations.length ?? 0,

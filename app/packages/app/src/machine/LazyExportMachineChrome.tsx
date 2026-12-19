@@ -5,13 +5,16 @@ import {
   reconcileMachineExportSettings,
   setMachineExportSettingsCommand,
   swapMachineFileExtension,
+  type CamTool,
   type CameraState,
+  type CncExportSettings,
   type MachineExportSettings,
   type MachineKind,
   type ProjectDocument,
   type SketchNode,
 } from '@3da/core';
 import type { ViewportRect } from '@3da/ui';
+import { getLoadedCamFeature, loadCamFeature, type CamFeatureModule } from '../cam/camLoader';
 import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import type { ShowToast } from '../files/projectFileActions';
 import { createOverlayProjector } from '../overlayProjector';
@@ -24,6 +27,27 @@ import {
 } from './machineExportLoader';
 
 const LAST_MACHINE_STORAGE_KEY = '3da.ui.lastMachineKind';
+const CNC_EXPORT_STORAGE_KEY = '3da.machineExport.cnc.v1';
+
+function readPersistedCncSettings(): Partial<CncExportSettings> | undefined {
+  try {
+    const raw = window.localStorage.getItem(CNC_EXPORT_STORAGE_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writePersistedCncSettings(cnc: CncExportSettings | undefined): void {
+  if (!cnc) return;
+  try {
+    window.localStorage.setItem(CNC_EXPORT_STORAGE_KEY, JSON.stringify(cnc));
+  } catch {
+    // Ignore storage errors in private/restricted modes.
+  }
+}
 
 function readLastMachineKind(): MachineKind {
   try {
@@ -101,10 +125,32 @@ function useMachineExportModule(
   return mod;
 }
 
+function useCamToolModule(): CamFeatureModule | null {
+  const [camMod, setCamMod] = useState<CamFeatureModule | null>(() => getLoadedCamFeature());
+  useEffect(() => {
+    let alive = true;
+    if (!camMod) {
+      void loadCamFeature().then(
+        (loaded) => {
+          if (alive) setCamMod(loaded);
+        },
+        () => {
+          // Non-fatal: CNC picker still offers standard tools if CAM chunk fails to load.
+        },
+      );
+    }
+    return () => {
+      alive = false;
+    };
+  }, [camMod]);
+  return camMod;
+}
+
 function buildExportHandlers(
   mod: MachineExportModule,
   props: LazyExportMachineChromeProps,
   settings: MachineExportSettings,
+  camTools: readonly CamTool[] | undefined,
   setSimSession: (next: SimSessionState | null) => void,
 ): {
   readonly handleExport: () => void;
@@ -114,9 +160,10 @@ function buildExportHandlers(
   const handleExport = (): void => {
     const fileName = normalizedMachineFileName(settings);
     const saved: MachineExportSettings = { ...settings, fileName };
-    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name);
+    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name, camTools);
     props.runtime.store.dispatch(setMachineExportSettingsCommand(saved));
     writeLastMachineKind(saved.machine);
+    if (saved.machine === 'cnc-router') writePersistedCncSettings(saved.cnc);
     mod.downloadFile(new File([result.content], fileName, { type: 'text/plain;charset=utf-8' }));
     props.showToast(`Exported ${fileName}`);
     props.onClose();
@@ -125,9 +172,10 @@ function buildExportHandlers(
   const handleShare = (): void => {
     const fileName = normalizedMachineFileName(settings);
     const saved: MachineExportSettings = { ...settings, fileName };
-    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name);
+    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name, camTools);
     props.runtime.store.dispatch(setMachineExportSettingsCommand(saved));
     writeLastMachineKind(saved.machine);
+    if (saved.machine === 'cnc-router') writePersistedCncSettings(saved.cnc);
     const file = new File([result.content], fileName, { type: 'text/plain;charset=utf-8' });
     void mod.shareExportFile(file).then(
       (status) => {
@@ -143,7 +191,8 @@ function buildExportHandlers(
   const handleSimulate = (): void => {
     const fileName = normalizedMachineFileName(settings);
     const saved: MachineExportSettings = { ...settings, fileName };
-    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name);
+    if (saved.machine === 'cnc-router') writePersistedCncSettings(saved.cnc);
+    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name, camTools);
     const cncPlan = result.plan.cnc;
     if (!cncPlan?.stock) return;
     setSimSession({ gcode: result.content, fileName, stock: cncPlan.stock, cncPlan });
@@ -152,25 +201,43 @@ function buildExportHandlers(
   return { handleExport, handleShare, handleSimulate };
 }
 
-/** Loads the Export for machine chunk on demand and renders the dialog + canvas order overlay. */
-export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): ReactElement | null {
-  const mod = useMachineExportModule(props.showToast, props.onClose);
-  const layers = useMemo(() => getSketchLayers(props.sketch), [props.sketch]);
-  const [settings, setSettings] = useState<MachineExportSettings>(() =>
-    reconcileMachineExportSettings(
-      props.doc.machineExport,
-      layers,
-      readLastMachineKind(),
-      props.doc.name,
-    ),
-  );
-  const [simSession, setSimSession] = useState<SimSessionState | null>(null);
-
+function useSeededExportSettings(
+  props: LazyExportMachineChromeProps,
+  layers: ReturnType<typeof getSketchLayers>,
+): readonly [MachineExportSettings, (next: MachineExportSettings) => void] {
+  const [settings, setSettings] = useState<MachineExportSettings>(() => {
+    const persistedCnc = readPersistedCncSettings();
+    const base = props.doc.machineExport;
+    const seeded =
+      persistedCnc && !base?.cnc ? ({ ...base, cnc: persistedCnc } as MachineExportSettings) : base;
+    return reconcileMachineExportSettings(seeded, layers, readLastMachineKind(), props.doc.name);
+  });
   useEffect(() => {
     setSettings((prev) =>
       reconcileMachineExportSettings(prev, layers, prev.machine, props.doc.name),
     );
   }, [layers, props.doc.name]);
+  const updateSettings = (next: MachineExportSettings): void => {
+    if (next.machine === 'cnc-router') writePersistedCncSettings(next.cnc);
+    setSettings(next);
+  };
+  return [settings, updateSettings];
+}
+
+/** Loads the Export for machine chunk on demand and renders the dialog + canvas order overlay. */
+export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): ReactElement | null {
+  const mod = useMachineExportModule(props.showToast, props.onClose);
+  const camMod = useCamToolModule();
+  const layers = useMemo(() => getSketchLayers(props.sketch), [props.sketch]);
+  const [settings, updateSettings] = useSeededExportSettings(props, layers);
+  const [simSession, setSimSession] = useState<SimSessionState | null>(null);
+  const camTools = useMemo<readonly CamTool[] | undefined>(
+    () =>
+      camMod
+        ? camMod.mergeCamToolLibrary(camMod.DEFAULT_CAM_TOOLS, props.doc.cam?.tools ?? [])
+        : undefined,
+    [camMod, props.doc.cam?.tools],
+  );
 
   const liveCamera = useLiveOverlayCamera(props.camera);
   const projector = useMemo(
@@ -185,12 +252,13 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
 
   if (!mod) return null;
 
-  const plan = mod.planMachineExport(props.sketch, settings);
+  const plan = mod.planMachineExport(props.sketch, settings, camTools);
   const { CncSimulationWorkspace, ExportMachineDialog, ExportMachineOverlay } = mod;
   const { handleExport, handleShare, handleSimulate } = buildExportHandlers(
     mod,
     props,
     settings,
+    camTools,
     setSimSession,
   );
 
@@ -225,7 +293,8 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
         layers={layers}
         settings={settings}
         plan={plan}
-        onChange={setSettings}
+        camTools={camTools}
+        onChange={updateSettings}
         onCancel={props.onClose}
         onSimulate={handleSimulate}
         onShare={handleShare}

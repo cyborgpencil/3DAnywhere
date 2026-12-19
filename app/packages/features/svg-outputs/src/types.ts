@@ -1,6 +1,7 @@
 import type {
   CncOperation,
   CncToolId,
+  CncToolSpec,
   MachineController,
   MachineFileExtension,
   MachineLayerSetting,
@@ -76,8 +77,9 @@ export type CncToolpathOperation = {
 
 export type CncToolGroup = {
   readonly toolId: CncToolId;
-  readonly toolNumber: 1 | 2 | 3;
+  readonly toolNumber: number;
   readonly toolLabel: string;
+  readonly toolSpec?: CncToolSpec | undefined;
   readonly operations: readonly CncToolpathOperation[];
 };
 
