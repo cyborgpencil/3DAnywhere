@@ -1,4 +1,4 @@
-export type ShareSheetTarget = 'project' | '3da' | 'stl' | '3mf' | 'step' | 'svg';
+export type ShareSheetTarget = 'project' | '3da' | 'stl' | '3mf' | 'step' | 'obj' | 'glb' | 'svg';
 
 export type ShareSheetPayload = {
   readonly itemLabel: string;
@@ -56,6 +56,12 @@ export function buildShareSheetPayload(args: {
   } else if (target === 'step') {
     itemLabel = withExtension(name, '.step');
     formatSuffix = ' (STEP)';
+  } else if (target === 'obj') {
+    itemLabel = withExtension(name, '.obj');
+    formatSuffix = ' (OBJ)';
+  } else if (target === 'glb') {
+    itemLabel = withExtension(name, '.glb');
+    formatSuffix = ' (GLB)';
   } else if (target === 'svg') {
     itemLabel = withExtension(name, '.svg');
     formatSuffix = ' (SVG)';
@@ -82,6 +88,40 @@ export function buildShareSheetPayload(args: {
 export function hasWebShareApi(nav?: Navigator | null): boolean {
   const candidate = nav ?? (typeof navigator !== 'undefined' ? navigator : undefined);
   return typeof candidate?.share === 'function';
+}
+
+/**
+ * Returns true when the browser exposes `navigator.share` + `navigator.canShare`
+ * and accepts at least a `.zip` or `.txt` test file payload.
+ */
+export function hasFileShareSupport(nav?: Navigator | null): boolean {
+  const candidate = (nav ?? (typeof navigator !== 'undefined' ? navigator : undefined)) as
+    | (Navigator & {
+        readonly canShare?: ((data: ShareData) => boolean) | undefined;
+        readonly share?: ((data: ShareData) => Promise<void>) | undefined;
+      })
+    | undefined;
+  if (
+    !candidate ||
+    typeof candidate.share !== 'function' ||
+    typeof candidate.canShare !== 'function'
+  ) {
+    return false;
+  }
+  try {
+    const probeZip = new File([new Uint8Array([0x50, 0x4b, 0x05, 0x06])], 'probe.zip', {
+      type: 'application/zip',
+    });
+    if (candidate.canShare({ files: [probeZip] })) return true;
+  } catch {
+    // Ignore probe errors and try text fallback.
+  }
+  try {
+    const probeTxt = new File(['probe'], 'probe.txt', { type: 'text/plain' });
+    return candidate.canShare({ files: [probeTxt] });
+  } catch {
+    return false;
+  }
 }
 
 /** Copies `text` to the clipboard using the Clipboard API. */

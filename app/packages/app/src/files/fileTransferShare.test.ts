@@ -247,4 +247,41 @@ describe('fileTransfer Share integration', () => {
     expect(shareFn).toHaveBeenCalledTimes(1);
     expect(markExported).not.toHaveBeenCalled();
   });
+
+  it('shares OBJ and GLB exports and wraps rejected raw STL as .zip for Share', async () => {
+    const { runtime } = makeStubRuntime();
+    const showToast = vi.fn();
+    const shareFn = installShareMock(() => Promise.resolve());
+
+    await exportMeshFile(runtime, showToast, 'obj', { share: true });
+    const objFile = shareFn.mock.calls[0]?.[0]?.files?.[0];
+    if (!objFile) throw new Error('Expected OBJ File');
+    expect(objFile.name).toMatch(/\.obj$/);
+    expect(objFile.type).toBe('model/obj');
+    expect(await objFile.text()).toContain('v ');
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^Shared .*\.obj$/));
+
+    await exportMeshFile(runtime, showToast, 'glb', { share: true });
+    const glbFile = shareFn.mock.calls[1]?.[0]?.files?.[0];
+    if (!glbFile) throw new Error('Expected GLB File');
+    expect(glbFile.name).toMatch(/\.glb$/);
+    expect(glbFile.type).toBe('model/gltf-binary');
+    expect(new DataView(await glbFile.arrayBuffer()).getUint32(0, true)).toBe(0x46546c67);
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringMatching(/^Shared .*\.glb$/));
+
+    const zipOnlyShare = vi.fn<(data?: ShareData) => Promise<void>>(() => Promise.resolve());
+    Object.defineProperty(navigator, 'canShare', {
+      configurable: true,
+      value: (data?: ShareData) => data?.files?.[0]?.type === 'application/zip',
+    });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: zipOnlyShare });
+    await exportMeshFile(runtime, showToast, 'stl', { layFlat: true, share: true });
+    const wrapped = zipOnlyShare.mock.calls[0]?.[0]?.files?.[0];
+    if (!wrapped) throw new Error('Expected wrapped .zip File');
+    expect(wrapped.name).toMatch(/\.stl\.zip$/);
+    expect(wrapped.type).toBe('application/zip');
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Wrapped .*\.stl as \.zip for Share \(laid flat\)$/),
+    );
+  });
 });

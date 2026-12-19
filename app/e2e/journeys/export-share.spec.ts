@@ -14,7 +14,7 @@ import {
 } from '../frame-check/scenarios/scenarioHelpers';
 import { pickSelectModeIfShown } from '../drivers/selectOptions';
 
-type ShareMode = 'share' | 'abort' | 'unsupported' | 'permission-denied';
+type ShareMode = 'share' | 'zip-only' | 'abort' | 'unsupported' | 'permission-denied';
 
 type RecordedShareCall = {
   readonly mode: ShareMode;
@@ -23,6 +23,8 @@ type RecordedShareCall = {
   readonly size: number;
   readonly textSnippet: string;
   readonly stlZSpan: number | null;
+  readonly hasZipHeader: boolean;
+  readonly glbMagicOk: boolean;
 };
 
 type ShareMockState = {
@@ -61,7 +63,14 @@ async function installShareMock(page: Page): Promise<void> {
       configurable: true,
       value: (data?: ShareData): boolean => {
         if (state.mode === 'unsupported') return false;
-        return Array.isArray(data?.files) && data.files.length > 0;
+        const files = data?.files;
+        if (!Array.isArray(files) || files.length === 0) return false;
+        if (state.mode === 'zip-only') {
+          return files.every(
+            (f) => f.type === 'application/zip' && f.name.toLowerCase().endsWith('.zip'),
+          );
+        }
+        return true;
       },
     });
 
@@ -71,9 +80,19 @@ async function installShareMock(page: Page): Promise<void> {
         const file = data?.files?.[0];
         if (!file) throw new TypeError('Expected a File in share payload');
         const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
         const isStl = file.name.toLowerCase().endsWith('.stl');
-        const isText = file.type.includes('svg') || file.type.includes('step');
+        const isText =
+          file.type.includes('svg') || file.type.includes('step') || file.type.includes('obj');
         const textSnippet = isText ? new TextDecoder().decode(buf.slice(0, 512)) : '';
+        const hasZipHeader =
+          bytes.byteLength >= 4 &&
+          bytes[0] === 0x50 &&
+          bytes[1] === 0x4b &&
+          bytes[2] === 0x03 &&
+          bytes[3] === 0x04;
+        const glbMagicOk =
+          bytes.byteLength >= 4 && new DataView(buf).getUint32(0, true) === 0x46546c67;
         state.calls.push({
           mode: state.mode,
           name: file.name,
@@ -81,6 +100,8 @@ async function installShareMock(page: Page): Promise<void> {
           size: file.size,
           textSnippet,
           stlZSpan: isStl ? parseBinaryStlZSpan(buf) : null,
+          hasZipHeader,
+          glbMagicOk,
         });
         if (state.mode === 'abort') {
           throw new DOMException('Share canceled', 'AbortError');
@@ -643,6 +664,170 @@ test.describe('export Share… across all formats', () => {
 
       await ensureFilesOpen(page);
       await page.getByTestId('files-export-lay-flat').click();
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('shares OBJ, GLB, G-code and wraps rejected raw CAD extensions as .zip under zip-only allowlist', async ({
+    page,
+  }, testInfo) => {
+    const isInner = testInfo.project.name === 'inner-screen-touch';
+    test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by desktop & touch.');
+
+    await installShareMock(page);
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+
+    try {
+      await resetSketchScene(harness);
+      await drawCenteredRect(page, driver);
+
+      // Machine G-code export Share (sketch-level).
+      await ensureFilesOpen(page);
+      await expect(page.getByTestId('files-share-hint')).toBeVisible();
+      const machineBtn = page.getByTestId('files-export-machine');
+      if (await machineBtn.isVisible()) {
+        await machineBtn.click();
+        await expect(page.getByTestId('export-machine-dialog')).toBeVisible();
+        const mShare = page.getByTestId('machine-export-share');
+        if (await mShare.isVisible()) {
+          await expect(mShare).toBeEnabled();
+          await mShare.click();
+          await expect
+            .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+            .toBe(1);
+          expect((await readShareCalls(page)).at(-1)?.name).toMatch(/\.(gcode|nc|dxf|hpgl)$/i);
+        }
+        await page.getByTestId('machine-export-cancel').click();
+      } else {
+        await closeFilesIfOpen(page);
+      }
+
+      // Build a solid for OBJ/GLB/STL export & zip fallback checks.
+      await switchToPartAndWaitKernel(page, harness);
+      await page.getByTestId('rail-part-extrude').click();
+      await setExtrudeDepth(page, 40, driver.kind);
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expect
+        .poll(async () => ((await harness.readHarnessState()).model?.shapes.length ?? 0) > 0, {
+          timeout: 60_000,
+        })
+        .toBe(true);
+
+      const startCount = (await readShareCalls(page)).length;
+      await ensureFilesOpen(page);
+      await page.getByTestId('files-share-obj').scrollIntoViewIfNeeded();
+      await page.getByTestId('files-share-obj').click();
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+        .toBe(startCount + 1);
+      const objCall = (await readShareCalls(page)).at(-1);
+      expect(objCall?.name).toMatch(/\.obj$/);
+      expect(objCall?.type).toBe('model/obj');
+      expect(objCall?.textSnippet).toContain('v ');
+
+      await ensureFilesOpen(page);
+      await page.getByTestId('files-share-glb').scrollIntoViewIfNeeded();
+      await page.getByTestId('files-share-glb').click();
+      await expect
+        .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+        .toBe(startCount + 2);
+      const glbCall = (await readShareCalls(page)).at(-1);
+      expect(glbCall?.name).toMatch(/\.glb$/);
+      expect(glbCall?.type).toBe('model/gltf-binary');
+      expect(glbCall?.glbMagicOk).toBe(true);
+
+      // Android Chrome strict allowlist: reject raw CAD extensions, accept application/zip only.
+      await setShareMode(page, 'zip-only');
+      for (const [idx, fmt] of (['stl', 'obj', 'glb'] as const).entries()) {
+        await ensureFilesOpen(page);
+        const btn = page.getByTestId(`files-share-${fmt}`);
+        await btn.scrollIntoViewIfNeeded();
+        if (isInner) {
+          await assertClearsFoldAndTouchHeight(btn);
+        }
+        await btn.click();
+        await expect
+          .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
+          .toBe(startCount + 3 + idx);
+        const wrapped = (await readShareCalls(page)).at(-1);
+        expect(wrapped?.name).toMatch(new RegExp(`\\.${fmt}\\.zip$`));
+        expect(wrapped?.type).toBe('application/zip');
+        expect(wrapped?.hasZipHeader).toBe(true);
+        await expect(page.getByTestId('toast-bar')).toContainText('Wrapped ');
+        await expect(page.getByTestId('toast-bar')).toContainText('.zip for Share');
+      }
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('disables Export Share with note when file Share is unsupported while keeping Download and Settings Share sheet active', async ({
+    page,
+  }, testInfo) => {
+    const isInner = testInfo.project.name === 'inner-screen-touch';
+    test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by desktop & touch.');
+
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    });
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+
+    try {
+      await resetSketchScene(harness);
+      await drawCenteredRect(page, driver);
+
+      // Export SVG dialog shows disabled Share… + note while Export stays enabled.
+      await page.getByTestId('rail-settings').click();
+      await expect(page.getByTestId('settings-menu')).toBeVisible();
+      await page.getByTestId('settings-export-svg').click();
+      await expect(page.getByTestId('svg-export-dialog')).toBeVisible();
+      await expect(page.getByTestId('svg-export-share')).toBeDisabled();
+      await expect(page.getByTestId('svg-export-share-note')).toBeVisible();
+      await expect(page.getByTestId('svg-export-apply')).toBeEnabled();
+      await page.getByTestId('svg-export-cancel').click();
+
+      // Settings › Share… link sheet remains separate and unchanged (More hidden).
+      await page.getByTestId('rail-settings').click();
+      await page.getByTestId('settings-share').click();
+      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+      await expect(page.getByTestId('share-sheet-more')).toHaveCount(0);
+      await page.getByTestId('share-sheet-close').click();
+
+      // Build a solid and verify Files menu shows unsupported note, disabled Share…, active Download.
+      await switchToPartAndWaitKernel(page, harness);
+      await page.getByTestId('rail-part-extrude').click();
+      await setExtrudeDepth(page, 25, driver.kind);
+      await page.getByTestId('extrude-apply').click();
+      await expect(page.getByTestId('extrude-panel')).toHaveCount(0);
+      await expect
+        .poll(async () => ((await harness.readHarnessState()).model?.shapes.length ?? 0) > 0, {
+          timeout: 60_000,
+        })
+        .toBe(true);
+
+      await ensureFilesOpen(page);
+      const note = page.getByTestId('files-share-unsupported-note');
+      await expect(note).toBeVisible();
+      if (isInner) {
+        await assertClearsFoldAndTouchHeight(page.getByTestId('files-menu'));
+      }
+      for (const fmt of ['3da', 'stl', '3mf', 'step', 'obj', 'glb'] as const) {
+        const shareBtn = page.getByTestId(`files-share-${fmt}`);
+        await shareBtn.scrollIntoViewIfNeeded();
+        await expect(shareBtn).toBeDisabled();
+        await expect(page.getByTestId(`files-export-${fmt}`)).toBeEnabled();
+      }
+      const dlPromise = page.waitForEvent('download');
+      await page.getByTestId('files-export-stl').click();
+      const dl = await dlPromise;
+      expect(dl.suggestedFilename()).toMatch(/\.stl$/);
     } finally {
       await driver.dispose();
     }

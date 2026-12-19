@@ -15,6 +15,7 @@ export {
   buildAppShareUrl,
   buildShareSheetPayload,
   copyShareLink,
+  hasFileShareSupport,
   hasWebShareApi,
   type ShareSheetPayload,
   type ShareSheetTarget,

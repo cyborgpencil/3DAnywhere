@@ -418,21 +418,27 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
       onShareStl: vi.fn(),
       onShare3mf: vi.fn(),
       onShareStep: vi.fn(),
+      onShareObj: vi.fn(),
+      onShareGlb: vi.fn(),
       onShareSvg: vi.fn(),
     };
     const filesEl = renderIntoRoot(
       <FilesMenu
         projectName="Alpha Plate"
+        fileShareSupported
         onClose={onClose}
         onExportProject={vi.fn()}
         onExportStl={vi.fn()}
         onExport3mf={vi.fn()}
         onExportStep={vi.fn()}
+        onExportObj={vi.fn()}
+        onExportGlb={vi.fn()}
         onExportSvg={vi.fn()}
         {...shareCallbacks}
       />,
     );
-    for (const key of ['3da', 'stl', '3mf', 'step', 'svg'] as const) {
+    expect(findByTestId(filesEl, 'files-share-hint')).not.toBeNull();
+    for (const key of ['3da', 'stl', '3mf', 'step', 'obj', 'glb', 'svg'] as const) {
       expect(findByTestId(filesEl, `files-export-${key}`)).not.toBeNull();
       const shareBtn = findByTestId(filesEl, `files-share-${key}`) as HTMLButtonElement;
       expect(shareBtn.textContent).toBe('Share…');
@@ -447,6 +453,8 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     expect(shareCallbacks.onShareStl).toHaveBeenCalledTimes(1);
     expect(shareCallbacks.onShare3mf).toHaveBeenCalledTimes(1);
     expect(shareCallbacks.onShareStep).toHaveBeenCalledTimes(1);
+    expect(shareCallbacks.onShareObj).toHaveBeenCalledTimes(1);
+    expect(shareCallbacks.onShareGlb).toHaveBeenCalledTimes(1);
     expect(shareCallbacks.onShareSvg).toHaveBeenCalledTimes(1);
     unmount();
 
@@ -459,11 +467,13 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
         onExportStl={vi.fn()}
         onExport3mf={vi.fn()}
         onExportStep={vi.fn()}
+        onExportObj={vi.fn()}
+        onExportGlb={vi.fn()}
         onExportSvg={vi.fn()}
         {...shareCallbacks}
       />,
     );
-    for (const key of ['3da', 'stl', '3mf', 'step', 'svg'] as const) {
+    for (const key of ['3da', 'stl', '3mf', 'step', 'obj', 'glb', 'svg'] as const) {
       expect(findByTestId(settingsEl, `settings-export-${key}`)).not.toBeNull();
       const shareBtn = findByTestId(settingsEl, `settings-share-${key}`) as HTMLButtonElement;
       expect(shareBtn.textContent).toBe('Share…');
@@ -473,7 +483,7 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
     }
     expect(countByTestId(settingsEl, 'settings-share-3da')).toBe(1);
     expect(settingsEl.textContent).not.toContain('Share .3da');
-    expect(onClose).toHaveBeenCalledTimes(5);
+    expect(onClose).toHaveBeenCalledTimes(7);
     unmount();
 
     const onShareDialog = vi.fn();
@@ -489,6 +499,7 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
         construction="dashed"
         layers="per-sketch"
         strokeWidth="0.25"
+        fileShareSupported
         onScope={vi.fn()}
         onFileName={vi.fn()}
         onUnit={vi.fn()}
@@ -508,6 +519,91 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
       dlgShareBtn.click();
     });
     expect(onShareDialog).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables Files and SVG Export Share buttons with note when file Share is unsupported while keeping Download and Settings Share active', () => {
+    const onExportStl = vi.fn();
+    const onSettingsShare = vi.fn();
+    const filesEl = renderIntoRoot(
+      <FilesMenu
+        projectName="Alpha Plate"
+        fileShareSupported={false}
+        onExportProject={vi.fn()}
+        onShareProject={vi.fn()}
+        onExportStl={onExportStl}
+        onShareStl={vi.fn()}
+        onExport3mf={vi.fn()}
+        onShare3mf={vi.fn()}
+        onExportStep={vi.fn()}
+        onShareStep={vi.fn()}
+        onExportObj={vi.fn()}
+        onShareObj={vi.fn()}
+        onExportGlb={vi.fn()}
+        onShareGlb={vi.fn()}
+        onExportSvg={vi.fn()}
+        onShareSvg={vi.fn()}
+      />,
+    );
+    expect(findByTestId(filesEl, 'files-share-unsupported-note')).not.toBeNull();
+    for (const key of ['3da', 'stl', '3mf', 'step', 'obj', 'glb', 'svg'] as const) {
+      expect((findByTestId(filesEl, `files-share-${key}`) as HTMLButtonElement).disabled).toBe(
+        true,
+      );
+      expect((findByTestId(filesEl, `files-export-${key}`) as HTMLButtonElement).disabled).toBe(
+        false,
+      );
+    }
+    act(() => {
+      (findByTestId(filesEl, 'files-export-stl') as HTMLButtonElement).click();
+    });
+    expect(onExportStl).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const settingsEl = renderIntoRoot(
+      <SettingsMenu
+        fileShareSupported={false}
+        onCommandSearch={vi.fn()}
+        onAbout={vi.fn()}
+        onExportStl={vi.fn()}
+        onShareStl={onSettingsShare}
+      />,
+    );
+    const settingsShareStl = findByTestId(settingsEl, 'settings-share-stl') as HTMLButtonElement;
+    expect(settingsShareStl.disabled).toBe(false);
+    act(() => {
+      settingsShareStl.click();
+    });
+    expect(onSettingsShare).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const dlgEl = renderIntoRoot(
+      <SvgExportDialog
+        summary="1 sketch · 4 entities"
+        scopes={[{ value: 'active', label: 'Active sketch', testId: 'svg-export-what-active' }]}
+        scope="active"
+        fileName="sketch.svg"
+        units={[{ value: 'mm', label: 'mm', testId: 'svg-export-mm' }]}
+        unit="mm"
+        curves="native"
+        construction="dashed"
+        layers="per-sketch"
+        strokeWidth="0.25"
+        fileShareSupported={false}
+        onScope={vi.fn()}
+        onFileName={vi.fn()}
+        onUnit={vi.fn()}
+        onCurves={vi.fn()}
+        onConstruction={vi.fn()}
+        onLayers={vi.fn()}
+        onStrokeWidth={vi.fn()}
+        onCancel={vi.fn()}
+        onShare={vi.fn()}
+        onApply={vi.fn()}
+      />,
+    );
+    expect((findByTestId(dlgEl, 'svg-export-share') as HTMLButtonElement).disabled).toBe(true);
+    expect((findByTestId(dlgEl, 'svg-export-apply') as HTMLButtonElement).disabled).toBe(false);
+    expect(findByTestId(dlgEl, 'svg-export-share-note')).not.toBeNull();
   });
 
   it('shows Copy error report in Settings when onCopyErrorReport is provided', () => {

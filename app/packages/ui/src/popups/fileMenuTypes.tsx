@@ -1,6 +1,6 @@
 import type { NodeId } from '@3da/core';
 import type { ReactElement } from 'react';
-import type { ShareSheetTarget } from '../files/shareSheetLinks';
+import { hasFileShareSupport, type ShareSheetTarget } from '../files/shareSheetLinks';
 
 export type FileMenuProject = {
   readonly id: NodeId;
@@ -51,6 +51,11 @@ export type FileActionsMenuProps = {
   readonly onShare3mf?: (() => void) | undefined;
   readonly onExportStep?: (() => void) | undefined;
   readonly onShareStep?: (() => void) | undefined;
+  readonly onExportObj?: (() => void) | undefined;
+  readonly onShareObj?: (() => void) | undefined;
+  readonly onExportGlb?: (() => void) | undefined;
+  readonly onShareGlb?: (() => void) | undefined;
+  readonly fileShareSupported?: boolean | undefined;
   readonly onRenameProject?: (() => void) | undefined;
   readonly onDuplicateProject?: (() => void) | undefined;
   readonly onDeleteProject?: (() => void) | undefined;
@@ -148,10 +153,28 @@ function MenuExportRow(props: {
   readonly shareTestId: string;
   readonly shareTooltip: string;
   readonly tooltip?: string | undefined;
+  readonly shareDisabled?: boolean | undefined;
+  readonly shareUnsupported?: boolean | undefined;
   readonly onExport?: (() => void) | undefined;
   readonly onShare?: (() => void) | undefined;
 }): ReactElement {
-  const shareDisabled = props.onShare === undefined;
+  const isDisabled = Boolean(props.shareDisabled) || props.onShare === undefined;
+  const shareClass = props.shareUnsupported
+    ? 'morem__share-btn morem__share-btn--unsupported'
+    : 'morem__share-btn';
+  const shareButton = (
+    <button
+      type="button"
+      role="menuitem"
+      className={shareClass}
+      data-testid={props.shareTestId}
+      data-tooltip={!isDisabled ? props.shareTooltip : undefined}
+      disabled={isDisabled}
+      onClick={props.onShare}
+    >
+      Share…
+    </button>
+  );
   return (
     <div className="morem__split-row">
       <MenuActionItem
@@ -160,17 +183,13 @@ function MenuExportRow(props: {
         tooltip={props.tooltip}
         onClick={props.onExport}
       />
-      <button
-        type="button"
-        role="menuitem"
-        className="morem__share-btn"
-        data-testid={props.shareTestId}
-        data-tooltip={!shareDisabled ? props.shareTooltip : undefined}
-        disabled={shareDisabled}
-        onClick={props.onShare}
-      >
-        Share…
-      </button>
+      {isDisabled && props.shareUnsupported ? (
+        <span className="btn-tip-slot morem__share-tip-slot" data-tooltip={props.shareTooltip}>
+          {shareButton}
+        </span>
+      ) : (
+        shareButton
+      )}
     </div>
   );
 }
@@ -268,6 +287,80 @@ function resolveSettingsShare(
   return fallbackShare;
 }
 
+const UNSUPPORTED_SHARE_TIP = 'File Share unavailable in this browser — use Download';
+
+function MeshAndSolidExportRows(props: {
+  readonly menu: 'files' | 'settings';
+  readonly actions: FileActionsMenuProps;
+  readonly onClose?: (() => void) | undefined;
+  readonly shareUnsupported: boolean;
+  readonly shareFor: (
+    key: Exclude<ShareSheetTarget, 'project'>,
+    fn: (() => void) | undefined,
+  ) => (() => void) | undefined;
+}): ReactElement {
+  const { menu: p, actions: a, onClose, shareUnsupported, shareFor } = props;
+  const tip = (fallback: string) => (shareUnsupported ? UNSUPPORTED_SHARE_TIP : fallback);
+  return (
+    <>
+      <MenuExportRow
+        testId={`${p}-export-stl`}
+        label="Export STL"
+        shareTestId={`${p}-share-stl`}
+        shareTooltip={tip('Share STL mesh via native share sheet')}
+        shareDisabled={shareUnsupported}
+        shareUnsupported={shareUnsupported}
+        onExport={wrapAction(onClose, a.onExportStl)}
+        onShare={shareFor('stl', a.onShareStl)}
+      />
+      <MenuExportRow
+        testId={`${p}-export-3mf`}
+        label="Export 3MF"
+        shareTestId={`${p}-share-3mf`}
+        shareTooltip={tip('Share 3MF print package via native share sheet')}
+        shareDisabled={shareUnsupported}
+        shareUnsupported={shareUnsupported}
+        onExport={wrapAction(onClose, a.onExport3mf)}
+        onShare={shareFor('3mf', a.onShare3mf)}
+      />
+      <MenuExportRow
+        testId={`${p}-export-step`}
+        label="Export STEP"
+        shareTestId={`${p}-share-step`}
+        shareTooltip={tip('Share STEP solid via native share sheet')}
+        shareDisabled={shareUnsupported}
+        shareUnsupported={shareUnsupported}
+        onExport={wrapAction(onClose, a.onExportStep)}
+        onShare={shareFor('step', a.onShareStep)}
+      />
+      {a.onExportObj || a.onShareObj ? (
+        <MenuExportRow
+          testId={`${p}-export-obj`}
+          label="Export OBJ"
+          shareTestId={`${p}-share-obj`}
+          shareTooltip={tip('Share OBJ mesh via native share sheet')}
+          shareDisabled={shareUnsupported}
+          shareUnsupported={shareUnsupported}
+          onExport={wrapAction(onClose, a.onExportObj)}
+          onShare={shareFor('obj', a.onShareObj)}
+        />
+      ) : null}
+      {a.onExportGlb || a.onShareGlb ? (
+        <MenuExportRow
+          testId={`${p}-export-glb`}
+          label="Export GLB"
+          shareTestId={`${p}-share-glb`}
+          shareTooltip={tip('Share GLB scene via native share sheet')}
+          shareDisabled={shareUnsupported}
+          shareUnsupported={shareUnsupported}
+          onExport={wrapAction(onClose, a.onExportGlb)}
+          onShare={shareFor('glb', a.onShareGlb)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** Shared export + Share rows rendered in both FilesMenu and SettingsMenu. */
 export function ExportActionsSection(props: {
   readonly menu: 'files' | 'settings';
@@ -276,43 +369,43 @@ export function ExportActionsSection(props: {
 }): ReactElement {
   const { menu: p, actions: a, onClose } = props;
   const showSvg = Boolean(a.onImportSvg || a.onExportSvg || a.onShareSvg);
+  const canShareFiles = p === 'files' ? (a.fileShareSupported ?? hasFileShareSupport()) : true;
+  const shareUnsupported = p === 'files' && !canShareFiles;
   const shareFor = (key: Exclude<ShareSheetTarget, 'project'>, fn: (() => void) | undefined) =>
     wrapAction(onClose, resolveSettingsShare(p, key, a.onOpenShareSheet, fn));
   return (
     <>
+      {p === 'files' ? (
+        <div
+          className={
+            canShareFiles ? 'morem__share-note' : 'morem__share-note morem__share-note--unsupported'
+          }
+          role={canShareFiles ? undefined : 'status'}
+          data-testid={canShareFiles ? 'files-share-hint' : 'files-share-unsupported-note'}
+        >
+          {canShareFiles
+            ? 'Android: Share… › Save to Drive (if installed)'
+            : 'File Share unavailable in this browser — use Download.'}
+        </div>
+      ) : null}
       <MenuExportRow
         testId={`${p}-export-3da`}
         label="Export .3da"
         shareTestId={`${p}-share-3da`}
-        shareTooltip="Share .3da project archive"
+        shareTooltip={shareUnsupported ? UNSUPPORTED_SHARE_TIP : 'Share .3da project archive'}
+        shareDisabled={shareUnsupported}
+        shareUnsupported={shareUnsupported}
         onExport={wrapAction(onClose, a.onExportProject)}
         onShare={shareFor('3da', a.onShareProject)}
       />
       <PrintLayoutToggles menu={p} actions={a} />
       <PrintabilitySection menu={p} actions={a} />
-      <MenuExportRow
-        testId={`${p}-export-stl`}
-        label="Export STL"
-        shareTestId={`${p}-share-stl`}
-        shareTooltip="Share STL mesh via native share sheet"
-        onExport={wrapAction(onClose, a.onExportStl)}
-        onShare={shareFor('stl', a.onShareStl)}
-      />
-      <MenuExportRow
-        testId={`${p}-export-3mf`}
-        label="Export 3MF"
-        shareTestId={`${p}-share-3mf`}
-        shareTooltip="Share 3MF print package via native share sheet"
-        onExport={wrapAction(onClose, a.onExport3mf)}
-        onShare={shareFor('3mf', a.onShare3mf)}
-      />
-      <MenuExportRow
-        testId={`${p}-export-step`}
-        label="Export STEP"
-        shareTestId={`${p}-share-step`}
-        shareTooltip="Share STEP solid via native share sheet"
-        onExport={wrapAction(onClose, a.onExportStep)}
-        onShare={shareFor('step', a.onShareStep)}
+      <MeshAndSolidExportRows
+        menu={p}
+        actions={a}
+        onClose={onClose}
+        shareUnsupported={shareUnsupported}
+        shareFor={shareFor}
       />
       {showSvg && a.onImportSvg ? (
         <MenuActionItem
@@ -328,7 +421,11 @@ export function ExportActionsSection(props: {
           testId={`${p}-export-svg`}
           label="Export sketch as SVG…"
           shareTestId={`${p}-share-svg`}
-          shareTooltip="Share sketch SVG via native share sheet"
+          shareTooltip={
+            shareUnsupported ? UNSUPPORTED_SHARE_TIP : 'Share sketch SVG via native share sheet'
+          }
+          shareDisabled={shareUnsupported}
+          shareUnsupported={shareUnsupported}
           tooltip="Export sketch as SVG (Ctrl+Shift+E)"
           onExport={wrapAction(onClose, a.onExportSvg)}
           onShare={shareFor('svg', a.onShareSvg)}

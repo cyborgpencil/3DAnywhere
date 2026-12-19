@@ -207,6 +207,7 @@ function buildCamSecondaryChromeHandlers(
     },
     onRunSimNc: sim.runSimNc,
     onExportNc: s.onExportNc,
+    onShareNc: s.onShareNc,
     onOpenPost: () => {
       void s.openPanel('post');
     },

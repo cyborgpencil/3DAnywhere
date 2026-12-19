@@ -106,7 +106,11 @@ function buildExportHandlers(
   props: LazyExportMachineChromeProps,
   settings: MachineExportSettings,
   setSimSession: (next: SimSessionState | null) => void,
-): { readonly handleExport: () => void; readonly handleSimulate: () => void } {
+): {
+  readonly handleExport: () => void;
+  readonly handleShare: () => void;
+  readonly handleSimulate: () => void;
+} {
   const handleExport = (): void => {
     const fileName = normalizedMachineFileName(settings);
     const saved: MachineExportSettings = { ...settings, fileName };
@@ -118,6 +122,24 @@ function buildExportHandlers(
     props.onClose();
   };
 
+  const handleShare = (): void => {
+    const fileName = normalizedMachineFileName(settings);
+    const saved: MachineExportSettings = { ...settings, fileName };
+    const result = mod.generateMachineOutput(props.sketch, saved, props.doc.name);
+    props.runtime.store.dispatch(setMachineExportSettingsCommand(saved));
+    writeLastMachineKind(saved.machine);
+    const file = new File([result.content], fileName, { type: 'text/plain;charset=utf-8' });
+    void mod.shareExportFile(file).then(
+      (status) => {
+        const toast = mod.formatShareExportToast(fileName, status);
+        if (toast) props.showToast(toast);
+      },
+      () => {
+        props.showToast('Share failed.', 'warn');
+      },
+    );
+  };
+
   const handleSimulate = (): void => {
     const fileName = normalizedMachineFileName(settings);
     const saved: MachineExportSettings = { ...settings, fileName };
@@ -127,7 +149,7 @@ function buildExportHandlers(
     setSimSession({ gcode: result.content, fileName, stock: cncPlan.stock, cncPlan });
   };
 
-  return { handleExport, handleSimulate };
+  return { handleExport, handleShare, handleSimulate };
 }
 
 /** Loads the Export for machine chunk on demand and renders the dialog + canvas order overlay. */
@@ -165,7 +187,12 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
 
   const plan = mod.planMachineExport(props.sketch, settings);
   const { CncSimulationWorkspace, ExportMachineDialog, ExportMachineOverlay } = mod;
-  const { handleExport, handleSimulate } = buildExportHandlers(mod, props, settings, setSimSession);
+  const { handleExport, handleShare, handleSimulate } = buildExportHandlers(
+    mod,
+    props,
+    settings,
+    setSimSession,
+  );
 
   if (simSession) {
     return (
@@ -201,6 +228,7 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
         onChange={setSettings}
         onCancel={props.onClose}
         onSimulate={handleSimulate}
+        onShare={handleShare}
         onExport={handleExport}
       />
     </>

@@ -351,6 +351,7 @@ export {
   buildAppShareUrl,
   buildShareSheetPayload,
   copyShareLink,
+  hasFileShareSupport,
   hasWebShareApi,
   type AboutDialogProps,
   type ConfirmFileDialogProps,

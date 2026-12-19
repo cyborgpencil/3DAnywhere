@@ -4,6 +4,7 @@ import {
   type CamStockBox,
   type Vec3Mm,
 } from '@3da/core';
+import { formatShareExportToast, shareExportFile, type ShareExportResult } from '@3da/io';
 import type { CamOverlaySpec, CamToolpathSegment } from '@3da/render';
 import type { LeftRailPartAction } from '@3da/ui';
 import type { CamPanelKind } from './CamPanelsChrome';
@@ -162,6 +163,12 @@ export function downloadNcText(filename: string, text: string): void {
   setTimeout(() => {
     URL.revokeObjectURL(href);
   }, 1000);
+}
+
+export async function shareNcText(filename: string, text: string): Promise<string | null> {
+  const file = new File([text], filename, { type: 'text/plain;charset=utf-8' });
+  const result: ShareExportResult = await shareExportFile(file);
+  return formatShareExportToast(filename, result);
 }
 
 /** Builds retained Three.js overlay machine visual (spindle, cutter tip, stock visibility). */

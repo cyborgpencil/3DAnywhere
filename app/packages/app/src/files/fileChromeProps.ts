@@ -21,7 +21,10 @@ import {
 /** Creates the synchronous `More` callback for the Settings Share sheet. */
 export function createShareSheetMoreHandler(args: {
   readonly target: ShareSheetTarget | null;
-  readonly fileMenu: Pick<FileActionsMenuProps, 'onShareStl' | 'onShare3mf' | 'onShareStep'>;
+  readonly fileMenu: Pick<
+    FileActionsMenuProps,
+    'onShareStl' | 'onShare3mf' | 'onShareStep' | 'onShareObj' | 'onShareGlb'
+  >;
   readonly onShareSvgRef?: { readonly current: (() => void) | undefined } | undefined;
   readonly runtime: AppRuntime;
   readonly showToast: ShowToast;
@@ -43,6 +46,14 @@ export function createShareSheetMoreHandler(args: {
     }
     if (target === 'step') {
       args.fileMenu.onShareStep?.();
+      return;
+    }
+    if (target === 'obj') {
+      args.fileMenu.onShareObj?.();
+      return;
+    }
+    if (target === 'glb') {
+      args.fileMenu.onShareGlb?.();
       return;
     }
     const loaded = getLoadedFileTransfer();
@@ -225,7 +236,10 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
 /** Builds FileCommandsChrome props including the synchronous Share sheet More handler. */
 export function buildProjectFilesChromeProps(
   state: Omit<FileChromeState, 'onShareSheetMore'> & {
-    readonly fileMenu: Pick<FileActionsMenuProps, 'onShareStl' | 'onShare3mf' | 'onShareStep'>;
+    readonly fileMenu: Pick<
+      FileActionsMenuProps,
+      'onShareStl' | 'onShare3mf' | 'onShareStep' | 'onShareObj' | 'onShareGlb'
+    >;
     readonly onShareSvgRef?: { readonly current: (() => void) | undefined } | undefined;
   },
 ): FileCommandsChromeProps {

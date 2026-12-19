@@ -21,6 +21,8 @@ import {
   shareExportFile,
   unpackProjectArchive,
   writeBinaryStl,
+  writeGlbMesh,
+  writeObjMesh,
   writeThreeMf,
   type LayFlatInput,
 } from '@3da/io';
@@ -270,10 +272,10 @@ export async function shareProjectOrLink(
   if (toast) showToast(toast);
 }
 
-/** Builds a binary STL or 3MF File from all visible solids and imported meshes. */
+/** Builds a binary STL, 3MF, OBJ, or GLB File from all visible solids and imported meshes. */
 export function buildMeshExport(
   runtime: AppRuntime,
-  format: 'stl' | '3mf',
+  format: 'stl' | '3mf' | 'obj' | 'glb',
   options?: {
     readonly layFlat?: boolean | undefined;
     readonly preserveAssembly?: boolean | undefined;
@@ -311,36 +313,54 @@ export function buildMeshExport(
     });
   }
   if (items.length === 0) return null;
-  const layFlat = options?.layFlat ?? true;
+  const supportsLayFlat = format === 'stl' || format === '3mf';
+  const layFlat = supportsLayFlat && (options?.layFlat ?? true);
   const arranged = layFlat
     ? layFlatForPrint(items, { preserveAssembly: options?.preserveAssembly })
     : {
         meshes: items.map((item) => item.mesh),
         colorsHex: items.map((item) => item.colorHex),
       };
-  const name = fileNameWithExtension(doc.name, format === 'stl' ? '.stl' : '.3mf');
+  const ext =
+    format === 'stl' ? '.stl' : format === '3mf' ? '.3mf' : format === 'obj' ? '.obj' : '.glb';
+  const name = fileNameWithExtension(doc.name, ext);
   const bytes =
     format === 'stl'
       ? writeBinaryStl(arranged.meshes, '3danywhere')
-      : writeThreeMf(arranged.meshes, 'Part', arranged.colorsHex);
+      : format === '3mf'
+        ? writeThreeMf(arranged.meshes, 'Part', arranged.colorsHex)
+        : format === 'obj'
+          ? writeObjMesh(
+              arranged.meshes,
+              items.map((item) => item.name ?? 'Part'),
+            )
+          : writeGlbMesh(arranged.meshes, arranged.colorsHex);
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
-  const mimeType = format === 'stl' ? 'model/stl' : 'model/3mf';
+  const mimeType =
+    format === 'stl'
+      ? 'model/stl'
+      : format === '3mf'
+        ? 'model/3mf'
+        : format === 'obj'
+          ? 'model/obj'
+          : 'model/gltf-binary';
   return new File([copy], name, { type: mimeType });
 }
 
-/** Exports or shares all visible solids and imported meshes as STL or 3MF (preserving Lay flat). */
+/** Exports or shares all visible solids and imported meshes as STL, 3MF, OBJ, or GLB. */
 export async function exportMeshFile(
   runtime: AppRuntime,
   showToast: ShowToast,
-  format: 'stl' | '3mf',
+  format: 'stl' | '3mf' | 'obj' | 'glb',
   options?: {
     readonly layFlat?: boolean | undefined;
     readonly preserveAssembly?: boolean | undefined;
     readonly share?: boolean | undefined;
   },
 ): Promise<void> {
-  const layFlat = options?.layFlat ?? true;
+  const supportsLayFlat = format === 'stl' || format === '3mf';
+  const layFlat = supportsLayFlat && (options?.layFlat ?? true);
   const preserveAssembly = options?.preserveAssembly ?? false;
   const file = buildMeshExport(runtime, format, { layFlat, preserveAssembly });
   if (!file) {

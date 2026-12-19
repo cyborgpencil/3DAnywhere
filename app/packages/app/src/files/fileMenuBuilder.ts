@@ -97,6 +97,22 @@ function buildTransferCallbacks(draft: FileMenuDraft) {
       (mod) => mod.exportStepFile(runtime, showToast, { share: true }),
       'STEP share failed.',
     ),
+    onExportObj: transfer(
+      (mod) => mod.exportMeshFile(runtime, showToast, 'obj'),
+      'OBJ export failed.',
+    ),
+    onShareObj: transfer(
+      (mod) => mod.exportMeshFile(runtime, showToast, 'obj', { share: true }),
+      'OBJ share failed.',
+    ),
+    onExportGlb: transfer(
+      (mod) => mod.exportMeshFile(runtime, showToast, 'glb'),
+      'GLB export failed.',
+    ),
+    onShareGlb: transfer(
+      (mod) => mod.exportMeshFile(runtime, showToast, 'glb', { share: true }),
+      'GLB share failed.',
+    ),
   };
 }
 

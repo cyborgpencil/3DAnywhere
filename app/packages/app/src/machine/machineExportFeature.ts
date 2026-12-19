@@ -8,4 +8,4 @@ export {
   generateMachineOutput,
   planMachineExport,
 } from '../../../features/svg-outputs/src/index';
-export { downloadFile } from '@3da/io';
+export { downloadFile, formatShareExportToast, shareExportFile } from '@3da/io';

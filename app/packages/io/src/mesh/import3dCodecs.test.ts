@@ -9,6 +9,8 @@ import {
   parseStl,
   parseThreeMf,
   writeBinaryStl,
+  writeGlbMesh,
+  writeObjMesh,
   writeThreeMf,
 } from '../index';
 
@@ -215,5 +217,37 @@ describe('import3dCodecs (STL, 3MF, OBJ, PLY, glTF/GLB & detection)', () => {
         .kind,
     ).toBe('glb');
     expect(() => inspectImport3dHeader('notes.txt', asciiBytes('hello'))).toThrow(/Unsupported/i);
+  });
+
+  it('round-trips writeObjMesh and writeGlbMesh cleanly', () => {
+    const triA = {
+      positionsMm: new Float32Array([0, 0, 0, 10, 0, 0, 0, 12, 5]),
+      indices: new Uint32Array([0, 1, 2]),
+      triangleCount: 1,
+      unitsAssumed: 'mm' as const,
+    };
+    const triB = {
+      positionsMm: new Float32Array([20, 0, 0, 30, 0, 0, 20, 8, 4]),
+      indices: new Uint32Array([0, 1, 2]),
+      triangleCount: 1,
+      unitsAssumed: 'mm' as const,
+    };
+
+    const objBytes = writeObjMesh([triA, triB], ['Body A', 'Body B']);
+    const objText = new TextDecoder().decode(objBytes);
+    expect(objText).toContain('o Body_A');
+    expect(objText).toContain('o Body_B');
+    const parsedObj = parseObjMesh(objBytes);
+    expect(parsedObj.triangleCount).toBe(2);
+    expect(parsedObj.positionsMm[8]).toBeCloseTo(5, 3);
+    expect(parsedObj.positionsMm[17]).toBeCloseTo(4, 3);
+
+    const glbBytes = writeGlbMesh([triA, triB], ['#ff9f1c', '#2ec4c6']);
+    expect(new DataView(glbBytes.buffer).getUint32(0, true)).toBe(0x46546c67);
+    const parsedGlb = parseGltfMesh(glbBytes);
+    expect(parsedGlb.triangleCount).toBe(2);
+    expect(parsedGlb.positionsMm[3]).toBeCloseTo(10, 4);
+    expect(parsedGlb.positionsMm[7]).toBeCloseTo(12, 4);
+    expect(parsedGlb.positionsMm[8]).toBeCloseTo(5, 4);
   });
 });

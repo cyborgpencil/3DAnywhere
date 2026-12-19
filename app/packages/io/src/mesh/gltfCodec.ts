@@ -288,3 +288,199 @@ export function parseGltfMesh(bytes: Uint8Array, scaleMm = 1): ImportedMesh {
     unitsAssumed: 'mm',
   };
 }
+
+function hexToRgbLinear(hex: string): readonly [number, number, number, number] | null {
+  const cleaned = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(cleaned)) return null;
+  const toLinear = (c: number): number => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const r = toLinear(parseInt(cleaned.slice(0, 2), 16));
+  const g = toLinear(parseInt(cleaned.slice(2, 4), 16));
+  const b = toLinear(parseInt(cleaned.slice(4, 6), 16));
+  return [r, g, b, 1];
+}
+
+function buildGlbContainer(jsonObj: object, binBytes: Uint8Array): Uint8Array {
+  const jsonRaw = new TextEncoder().encode(JSON.stringify(jsonObj));
+  const jsonPad = (4 - (jsonRaw.byteLength % 4)) % 4;
+  const binPad = (4 - (binBytes.byteLength % 4)) % 4;
+  const totalLen = 12 + 8 + jsonRaw.byteLength + jsonPad + 8 + binBytes.byteLength + binPad;
+  const out = new Uint8Array(totalLen);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, GLB_MAGIC, true);
+  view.setUint32(4, 2, true);
+  view.setUint32(8, totalLen, true);
+  let off = 12;
+  view.setUint32(off, jsonRaw.byteLength + jsonPad, true);
+  view.setUint32(off + 4, GLB_JSON_CHUNK, true);
+  off += 8;
+  out.set(jsonRaw, off);
+  for (let i = 0; i < jsonPad; i += 1) out[off + jsonRaw.byteLength + i] = 0x20;
+  off += jsonRaw.byteLength + jsonPad;
+  view.setUint32(off, binBytes.byteLength + binPad, true);
+  view.setUint32(off + 4, GLB_BIN_CHUNK, true);
+  off += 8;
+  out.set(binBytes, off);
+  return out;
+}
+
+type GlbBuilderState = {
+  readonly chunks: Uint8Array[];
+  byteOffset: number;
+  readonly bufferViews: {
+    buffer: number;
+    byteOffset: number;
+    byteLength: number;
+    target: number;
+  }[];
+  readonly accessors: {
+    bufferView: number;
+    componentType: number;
+    count: number;
+    type: string;
+    min?: readonly number[];
+    max?: readonly number[];
+  }[];
+  readonly materials: { pbrMetallicRoughness: { baseColorFactor: readonly number[] } }[];
+  readonly primitives: {
+    attributes: { POSITION: number };
+    indices: number;
+    material?: number;
+  }[];
+};
+
+function convertPositionsCadToGltf(srcPos: Float32Array): {
+  readonly posBytes: Uint8Array;
+  readonly vertCount: number;
+  readonly min: readonly [number, number, number];
+  readonly max: readonly [number, number, number];
+} {
+  const vertCount = Math.floor(srcPos.length / 3);
+  const posF32 = new Float32Array(vertCount * 3);
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let minZ = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  let maxZ = Number.NEGATIVE_INFINITY;
+  for (let v = 0; v < vertCount; v += 1) {
+    const gx = srcPos[v * 3] ?? 0;
+    const gy = srcPos[v * 3 + 2] ?? 0;
+    const gz = -(srcPos[v * 3 + 1] ?? 0);
+    posF32[v * 3] = gx;
+    posF32[v * 3 + 1] = gy;
+    posF32[v * 3 + 2] = gz;
+    if (gx < minX) minX = gx;
+    if (gy < minY) minY = gy;
+    if (gz < minZ) minZ = gz;
+    if (gx > maxX) maxX = gx;
+    if (gy > maxY) maxY = gy;
+    if (gz > maxZ) maxZ = gz;
+  }
+  return {
+    posBytes: new Uint8Array(posF32.buffer),
+    vertCount,
+    min: [minX, minY, minZ],
+    max: [maxX, maxY, maxZ],
+  };
+}
+
+function appendGlbPrimitive(
+  state: GlbBuilderState,
+  mesh: ImportedMesh,
+  colorHex: string | undefined,
+): void {
+  const pos = convertPositionsCadToGltf(mesh.positionsMm);
+  const posViewIdx = state.bufferViews.length;
+  state.bufferViews.push({
+    buffer: 0,
+    byteOffset: state.byteOffset,
+    byteLength: pos.posBytes.byteLength,
+    target: 34962,
+  });
+  state.chunks.push(pos.posBytes);
+  state.byteOffset += pos.posBytes.byteLength;
+  const posAccIdx = state.accessors.length;
+  state.accessors.push({
+    bufferView: posViewIdx,
+    componentType: 5126,
+    count: pos.vertCount,
+    type: 'VEC3',
+    min: pos.min,
+    max: pos.max,
+  });
+
+  const idxU32 = new Uint32Array(mesh.indices);
+  const idxBytes = new Uint8Array(idxU32.buffer);
+  const idxViewIdx = state.bufferViews.length;
+  state.bufferViews.push({
+    buffer: 0,
+    byteOffset: state.byteOffset,
+    byteLength: idxBytes.byteLength,
+    target: 34963,
+  });
+  state.chunks.push(idxBytes);
+  state.byteOffset += idxBytes.byteLength;
+  const idxAccIdx = state.accessors.length;
+  state.accessors.push({
+    bufferView: idxViewIdx,
+    componentType: 5125,
+    count: idxU32.length,
+    type: 'SCALAR',
+  });
+
+  const prim: { attributes: { POSITION: number }; indices: number; material?: number } = {
+    attributes: { POSITION: posAccIdx },
+    indices: idxAccIdx,
+  };
+  const linear = colorHex ? hexToRgbLinear(colorHex) : null;
+  if (linear) {
+    prim.material = state.materials.length;
+    state.materials.push({ pbrMetallicRoughness: { baseColorFactor: linear } });
+  }
+  state.primitives.push(prim);
+}
+
+/**
+ * Writes one or more triangle meshes as a binary glTF 2.0 (`.glb`) container,
+ * converting CAD Z-up `(x, y, z)` millimetres into glTF Y-up `(x, z, -y)` so
+ * `parseGltfMesh(writeGlbMesh(...))` round-trips cleanly.
+ */
+export function writeGlbMesh(
+  meshes: readonly ImportedMesh[],
+  colorsHex?: readonly (string | undefined)[],
+): Uint8Array {
+  const state: GlbBuilderState = {
+    chunks: [],
+    byteOffset: 0,
+    bufferViews: [],
+    accessors: [],
+    materials: [],
+    primitives: [],
+  };
+  for (let i = 0; i < meshes.length; i += 1) {
+    const mesh = meshes[i];
+    if (!mesh || mesh.indices.length < 3 || mesh.positionsMm.length < 9) continue;
+    appendGlbPrimitive(state, mesh, colorsHex?.[i]);
+  }
+  const binBytes = new Uint8Array(state.byteOffset);
+  let cursor = 0;
+  for (const chunk of state.chunks) {
+    binBytes.set(chunk, cursor);
+    cursor += chunk.byteLength;
+  }
+  const gltfDoc: Record<string, unknown> = {
+    asset: { version: '2.0', generator: '3DAnywhere' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: state.primitives }],
+    buffers: [{ byteLength: binBytes.byteLength }],
+    bufferViews: state.bufferViews,
+    accessors: state.accessors,
+  };
+  if (state.materials.length > 0) gltfDoc.materials = state.materials;
+  return buildGlbContainer(gltfDoc, binBytes);
+}

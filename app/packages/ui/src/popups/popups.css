@@ -823,6 +823,33 @@
   cursor: default;
 }
 
+.morem__share-btn--unsupported:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.morem__share-tip-slot {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.morem__share-note {
+  margin: 2px 0 4px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--color-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.morem__share-note--unsupported {
+  border-color: rgba(255, 159, 28, 0.45);
+  color: var(--color-text);
+}
+
 .dlg-btn--share {
   border-color: rgba(46, 196, 198, 0.55);
   background: rgba(46, 196, 198, 0.14);
@@ -831,6 +858,15 @@
 
 .dlg-btn--share:hover:not(:disabled) {
   background: rgba(46, 196, 198, 0.24);
+}
+
+.dlg-btn--share:disabled {
+  border-style: dashed;
+  border-color: var(--color-line);
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0.7;
+  cursor: default;
 }
 
 .cmdsearch {

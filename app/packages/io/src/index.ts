@@ -114,9 +114,9 @@ export {
 } from './print/layFlatLayout';
 
 export { parseThreeMf, writeThreeMf, detectThreeMfUnit } from './threemf/threeMfCodec';
-export { parseObjMesh } from './mesh/objCodec';
+export { parseObjMesh, writeObjMesh } from './mesh/objCodec';
 export { parsePlyMesh } from './mesh/plyCodec';
-export { parseGltfMesh } from './mesh/gltfCodec';
+export { parseGltfMesh, writeGlbMesh } from './mesh/gltfCodec';
 
 export {
   DEFAULT_APP_VERSION,
@@ -218,8 +218,10 @@ export {
   downloadFile,
   formatShareExportToast,
   isAbortError,
+  isFileShareSupported,
   shareExportFile,
   shareOrDownloadFile,
+  wrapFileInZip,
   type ShareExportResult,
   type ShareOrDownloadResult,
 } from './project/share';

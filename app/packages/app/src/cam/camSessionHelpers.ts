@@ -134,7 +134,28 @@ export function useCamOpManagementHandlers(
     else void ensureLoaded().then(finish);
   }, [deps.doc.name, deps.feature, deps.ncText, ensureLoaded, openPanel, showToast]);
 
-  return { onToggleOpSuppressed, onDeleteOp, onChangePostDialect, onExportNc };
+  const onShareNc = useCallback(() => {
+    if (!deps.ncText) {
+      void openPanel('finishing');
+      return;
+    }
+    const base = (deps.doc.name || 'part').replace(/[^a-z0-9_-]+/gi, '_').toLowerCase();
+    const ncText = deps.ncText;
+    const finish = (mod: CamFeatureModule) => {
+      void mod.shareNcText(`${base}-cam.nc`, ncText).then(
+        (toast) => {
+          if (toast) showToast(toast);
+        },
+        () => {
+          showToast('Share failed.', 'warn');
+        },
+      );
+    };
+    if (deps.feature) finish(deps.feature);
+    else void ensureLoaded().then(finish);
+  }, [deps.doc.name, deps.feature, deps.ncText, ensureLoaded, openPanel, showToast]);
+
+  return { onToggleOpSuppressed, onDeleteOp, onChangePostDialect, onExportNc, onShareNc };
 }
 
 export function useCamSaveHandlers(deps: CamOpsDeps) {

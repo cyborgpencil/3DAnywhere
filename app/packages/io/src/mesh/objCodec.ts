@@ -26,3 +26,34 @@ export function parseObjMesh(bytes: Uint8Array, scaleMm = 1): ImportedMesh {
     unitsAssumed: 'mm',
   };
 }
+
+/** Writes one or more triangle meshes as ASCII Wavefront OBJ in millimetres. */
+export function writeObjMesh(
+  meshes: readonly ImportedMesh[],
+  objectNames?: readonly string[],
+): Uint8Array {
+  const lines: string[] = ['# Exported by 3DAnywhere (mm)'];
+  let vertexOffset = 1;
+  for (let m = 0; m < meshes.length; m += 1) {
+    const mesh = meshes[m];
+    if (!mesh) continue;
+    const rawName = (objectNames?.[m] ?? `Part_${String(m + 1)}`).trim().replace(/\s+/g, '_');
+    lines.push(`o ${rawName || `Part_${String(m + 1)}`}`);
+    const pos = mesh.positionsMm;
+    for (let i = 0; i + 2 < pos.length; i += 3) {
+      const x = (pos[i] ?? 0).toFixed(4);
+      const y = (pos[i + 1] ?? 0).toFixed(4);
+      const z = (pos[i + 2] ?? 0).toFixed(4);
+      lines.push(`v ${x} ${y} ${z}`);
+    }
+    const idx = mesh.indices;
+    for (let t = 0; t + 2 < idx.length; t += 3) {
+      const a = (idx[t] ?? 0) + vertexOffset;
+      const b = (idx[t + 1] ?? 0) + vertexOffset;
+      const c = (idx[t + 2] ?? 0) + vertexOffset;
+      lines.push(`f ${String(a)} ${String(b)} ${String(c)}`);
+    }
+    vertexOffset += Math.floor(pos.length / 3);
+  }
+  return new TextEncoder().encode(`${lines.join('\n')}\n`);
+}

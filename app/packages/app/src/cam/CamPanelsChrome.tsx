@@ -127,6 +127,7 @@ export type CamPanelsChromeProps = {
   readonly onRunSim: () => void;
   readonly onRunSimNc?: (() => void) | undefined;
   readonly onExportNc: () => void;
+  readonly onShareNc?: (() => void) | undefined;
   readonly onOpenPost: () => void;
   readonly onOpen25d: () => void;
   readonly onOpenController?: (() => void) | undefined;
@@ -208,6 +209,7 @@ function renderPostPanel(mod: CamFeatureModule, p: CamPanelsChromeProps): ReactE
       onToggleOperation={p.onToggleOpSuppressed}
       onEmitProbeNc={p.onEmitProbeNc}
       onSendToCarvera={p.onOpenController}
+      onShareNc={p.onShareNc}
       onDownloadNc={p.onExportNc}
       onClose={p.onClosePanel}
     />
