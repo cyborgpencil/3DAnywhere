@@ -637,9 +637,9 @@ describe('SettingsMenu Appearance and AppShell --menu-opacity', () => {
         onApply={vi.fn()}
       />,
     );
-    expect((findByTestId(dlgEl, 'svg-export-share') as HTMLButtonElement).disabled).toBe(true);
+    expect((findByTestId(dlgEl, 'svg-export-share') as HTMLButtonElement).disabled).toBe(false);
     expect((findByTestId(dlgEl, 'svg-export-apply') as HTMLButtonElement).disabled).toBe(false);
-    expect(findByTestId(dlgEl, 'svg-export-share-note')).not.toBeNull();
+    expect(findByTestId(dlgEl, 'svg-export-share-note')).toBeNull();
   });
 
   it('shows Copy error report in Settings when onCopyErrorReport is provided', () => {

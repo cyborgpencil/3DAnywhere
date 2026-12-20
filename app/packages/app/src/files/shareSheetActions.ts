@@ -1,15 +1,13 @@
-import {
-  downloadFile,
-  formatShareExportToast,
-  isAbortError,
-  isFileShareSupported,
-  shareExportFile,
-  type ShareExportResult,
-} from '@3da/io';
+import { isAbortError, isFileShareSupported, type ShareExportResult } from '@3da/io';
 import type { FileActionsMenuProps, ShareSheetTarget } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
+import {
+  SHARE_SHEET_UNAVAILABLE_MSG,
+  runUnifiedShareDrive,
+  runUnifiedShareMore,
+  saveCustomFileToDrive,
+} from './exportShareService';
 import { getLoadedFileTransfer, requireFileTransfer } from './fileTransferLoader';
-import { openGoogleDriveTab } from './googleDriveUrl';
 import type { ShowToast } from './projectFileActions';
 import {
   isMeshShareFormat,
@@ -21,14 +19,12 @@ import {
 } from './shareSheetPrep';
 
 export {
+  SHARE_SHEET_UNAVAILABLE_MSG,
   prepareShareSheetPayload,
   type PreparedShareEntry,
   type PreparedShareRef,
   type SvgShareBridge,
 };
-
-export const SHARE_SHEET_UNAVAILABLE_MSG =
-  'Could not open the device share sheet — use Google Drive or Download';
 
 type TransferModule = Awaited<ReturnType<typeof requireFileTransfer>>;
 
@@ -57,11 +53,16 @@ function finishPreparedDriveSave(
   prepared: PreparedShareEntry,
   showToast: ShowToast,
 ): void {
-  downloadFile(prepared.file);
-  openGoogleDriveTab();
-  const suffix = prepared.laidFlat ? ' (laid flat)' : '';
-  showToast(`Saved ${prepared.file.name}${suffix} — upload it in Google Drive`);
-  markProjectExportedIfArchive(runtime, prepared.target);
+  saveCustomFileToDrive(
+    {
+      file: prepared.file,
+      laidFlat: prepared.laidFlat,
+      onAfterExport: () => {
+        markProjectExportedIfArchive(runtime, prepared.target);
+      },
+    },
+    showToast,
+  );
 }
 
 function invokeDriveSaveFallback(args: {
@@ -214,20 +215,20 @@ function runPreparedDriveShare(args: {
   readonly setShareSheetTarget: (next: ShareSheetTarget | null) => void;
 }): void {
   const { runtime, target, prepared, showToast, setShareSheetTarget } = args;
-  void shareExportFile(prepared.file, {
-    prewrappedTxtFile: prepared.txtFile ?? undefined,
-  }).then((result) => {
-    if (result === 'shared' || result === 'shared-txt') {
-      markProjectExportedIfArchive(runtime, target);
-      const msg = formatShareExportToast(prepared.file.name, result, prepared.laidFlat);
-      if (msg) showToast(msg);
+  runUnifiedShareDrive(
+    {
+      file: prepared.file,
+      txtFile: prepared.txtFile,
+      laidFlat: prepared.laidFlat,
+      onAfterExport: () => {
+        markProjectExportedIfArchive(runtime, target);
+      },
+    },
+    showToast,
+    () => {
       setShareSheetTarget(null);
-      return;
-    }
-    if (result === 'aborted') return;
-    finishPreparedDriveSave(runtime, prepared, showToast);
-    setShareSheetTarget(null);
-  });
+    },
+  );
 }
 
 /** Creates the synchronous `More` callback for the Share choices sheet. */
@@ -263,20 +264,20 @@ export function createShareSheetMoreHandler(args: {
       preparedShareRef: args.preparedShareRef,
     });
     if (prepared) {
-      void shareExportFile(prepared.file, {
-        prewrappedTxtFile: prepared.txtFile ?? undefined,
-      }).then((result) => {
-        if (result === 'shared' || result === 'shared-txt') {
-          markProjectExportedIfArchive(args.runtime, target);
-          const msg = formatShareExportToast(prepared.file.name, result, prepared.laidFlat);
-          if (msg) args.showToast(msg);
+      runUnifiedShareMore(
+        {
+          file: prepared.file,
+          txtFile: prepared.txtFile,
+          laidFlat: prepared.laidFlat,
+          onAfterExport: () => {
+            markProjectExportedIfArchive(args.runtime, target);
+          },
+        },
+        args.showToast,
+        () => {
           args.setShareSheetTarget?.(null);
-          return;
-        }
-        if (result === 'unavailable') {
-          args.showToast(SHARE_SHEET_UNAVAILABLE_MSG, 'warn');
-        }
-      });
+        },
+      );
       return;
     }
     void invokeNativeShareForTarget({

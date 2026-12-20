@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { DialogActionButtons, UiIcon, hasFileShareSupport } from '@3da/ui';
+import { DialogActionButtons, UiIcon } from '@3da/ui';
 
 function TipWrap(props: {
   readonly disabled: boolean;
@@ -93,39 +93,23 @@ export function MachineDialogActions(props: {
   readonly fileShareSupported?: boolean | undefined;
   readonly onExport: () => void;
 }): ReactElement {
-  const canShareFiles = props.fileShareSupported ?? hasFileShareSupport();
-  const shareUnavailable = Boolean(props.onShare) && !canShareFiles;
-  const shareTooltip = shareUnavailable
-    ? 'File Share unavailable in this browser — use Export to download'
-    : 'Share via native share sheet';
-  const note = shareUnavailable ? (
-    <p
-      className="morem__share-note morem__share-note--unsupported"
-      data-testid="machine-export-share-note"
-    >
-      File Share unavailable in this browser — use Export to download.
-    </p>
-  ) : null;
+  const shareTooltip = 'Share via Share options (Google Drive, Download, More)';
   if (props.isCnc) {
     return (
-      <>
-        {note}
-        <CncDialogActionButtons
-          simulateDisabled={props.simulateDisabled}
-          exportDisabled={props.exportDisabled}
-          onCancel={props.onCancel}
-          onSimulate={props.onSimulate}
-          onShare={props.onShare}
-          shareDisabled={props.exportDisabled || shareUnavailable}
-          shareTooltip={shareTooltip}
-          onExport={props.onExport}
-        />
-      </>
+      <CncDialogActionButtons
+        simulateDisabled={props.simulateDisabled}
+        exportDisabled={props.exportDisabled}
+        onCancel={props.onCancel}
+        onSimulate={props.onSimulate}
+        onShare={props.onShare}
+        shareDisabled={props.exportDisabled}
+        shareTooltip={shareTooltip}
+        onExport={props.onExport}
+      />
     );
   }
   return (
     <>
-      {note}
       <DialogActionButtons
         cancelLabel="Cancel"
         applyLabel="Export"
@@ -144,7 +128,7 @@ export function MachineDialogActions(props: {
             className="dlg-btn dlg-btn--share"
             data-testid="machine-export-share"
             data-tooltip={shareTooltip}
-            disabled={props.exportDisabled || shareUnavailable}
+            disabled={props.exportDisabled}
             onClick={props.onShare}
           >
             <span>Share…</span>

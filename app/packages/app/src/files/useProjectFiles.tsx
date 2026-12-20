@@ -20,6 +20,11 @@ import {
 } from '../images/imageUiBridge';
 import { loadProjectImagesFeature } from '../images/projectImagesLoader';
 import type { AppRuntime } from '../runtime';
+import {
+  getCustomShareSheet,
+  subscribeCustomShareSheet,
+  type PreparedCustomShareFile,
+} from './exportShareService';
 import { FileCommandsChrome } from './FileCommandsChrome';
 import { buildProjectFilesChromeProps, type SvgShareBridge } from './fileChromeProps';
 import { buildFileMenu } from './fileMenuBuilder';
@@ -343,6 +348,7 @@ function buildFilesWorkspaceProps(args: {
   readonly preserveAssemblyExport: boolean;
   readonly import3dDialog: ReturnType<typeof useImport3dDialog>;
   readonly share: ReturnType<typeof useShareSheetPrep>;
+  readonly customShareEntry: PreparedCustomShareFile | null;
   readonly onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   readonly onImageFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
@@ -389,6 +395,7 @@ function buildFilesWorkspaceProps(args: {
     imageInputRef: args.imageInputRef,
     onImageFileChange: args.onImageFileChange,
     ...modal,
+    customShareEntry: args.customShareEntry,
     fileMenu,
     svgShareBridgeRef: args.svgShareBridgeRef,
     preparedShareRef: args.share.preparedShareRef,
@@ -423,6 +430,7 @@ export function useProjectFiles(
   const showPreserveToggle = isFeatureEnabled('preservePrintAssembly');
   const preserveAssemblyExport = showPreserveToggle ? layFlat.preserveAssemblyExport : false;
   const docId = useSyncExternalStore(runtime.store.subscribe, () => runtime.store.getDocument().id);
+  const customShareEntry = useSyncExternalStore(subscribeCustomShareSheet, getCustomShareSheet);
   const schemaWarning = useSchemaMigrationWarning(runtime, docId);
   const lists = useFileLists(runtime, docId, listVersion);
   const storageUsageTag = useStorageUsageTag(isFeatureEnabled('storageDiagnosticsPanel'));
@@ -457,6 +465,7 @@ export function useProjectFiles(
     preserveAssemblyExport,
     import3dDialog,
     share,
+    customShareEntry,
     onFileChange,
     onImageFileChange,
     svgShareBridgeRef,

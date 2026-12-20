@@ -13,6 +13,7 @@ import {
   type ProjectDocument,
 } from '@3da/core';
 import { isComputeJobCancelledError } from '@3da/compute';
+import { openCustomShareSheet, prepareCustomShareFile } from '../files/exportShareService';
 import type { BodyMeshView } from '../model/rebuildController';
 import type { AppRuntime } from '../runtime';
 import type {
@@ -141,20 +142,16 @@ export function useCamOpManagementHandlers(
       return;
     }
     const base = (deps.doc.name || 'part').replace(/[^a-z0-9_-]+/gi, '_').toLowerCase();
-    const ncText = deps.ncText;
-    const finish = (mod: CamFeatureModule) => {
-      void mod.shareNcText(`${base}-cam.nc`, ncText).then(
-        (toast) => {
-          if (toast) showToast(toast);
-        },
-        () => {
-          showToast('Share failed.', 'warn');
-        },
-      );
-    };
-    if (deps.feature) finish(deps.feature);
-    else void ensureLoaded().then(finish);
-  }, [deps.doc.name, deps.feature, deps.ncText, ensureLoaded, openPanel, showToast]);
+    const filename = `${base}-cam.nc`;
+    const file = new File([deps.ncText], filename, { type: 'text/plain;charset=utf-8' });
+    openCustomShareSheet(
+      prepareCustomShareFile({
+        file,
+        projectName: deps.doc.name || 'Untitled',
+        itemLabel: filename,
+      }),
+    );
+  }, [deps.doc.name, deps.ncText, openPanel]);
 
   return { onToggleOpSuppressed, onDeleteOp, onChangePostDialect, onExportNc, onShareNc };
 }

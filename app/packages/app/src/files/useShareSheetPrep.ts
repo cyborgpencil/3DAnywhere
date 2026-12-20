@@ -6,6 +6,7 @@ import {
   type PreparedShareEntry,
   type SvgShareBridge,
 } from './fileChromeProps';
+import { closeCustomShareSheet } from './exportShareService';
 import { loadFileTransfer } from './fileTransferLoader';
 import { loadSvgFeature } from './svgLoader';
 
@@ -49,6 +50,7 @@ export function useShareSheetPrep(args: {
     };
   }, [runtime, shareSheetTarget, layFlatExport, preserveAssemblyExport, docId, svgShareBridgeRef]);
   const onOpenShareSheet = (target: ShareSheetTarget = 'project'): void => {
+    closeCustomShareSheet();
     void loadFileTransfer()
       .then((mod) => {
         mod.prewarmStepExport(runtime);

@@ -264,9 +264,4 @@ export {
   runLaserGenJob,
   runLaserSimJob,
 } from './camLaserJobRunners';
-export {
-  buildCamMachineVisual,
-  buildCamRailActions,
-  downloadNcText,
-  shareNcText,
-} from './camVisualHelpers';
+export { buildCamMachineVisual, buildCamRailActions, downloadNcText } from './camVisualHelpers';

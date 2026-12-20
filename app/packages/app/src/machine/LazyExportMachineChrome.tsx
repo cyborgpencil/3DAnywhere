@@ -16,6 +16,7 @@ import {
 import type { ViewportRect } from '@3da/ui';
 import { getLoadedCamFeature, loadCamFeature, type CamFeatureModule } from '../cam/camLoader';
 import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { openCustomShareSheet, prepareCustomShareFile } from '../files/exportShareService';
 import type { ShowToast } from '../files/projectFileActions';
 import { createOverlayProjector } from '../overlayProjector';
 import type { AppRuntime } from '../runtime';
@@ -177,14 +178,12 @@ function buildExportHandlers(
     writeLastMachineKind(saved.machine);
     if (saved.machine === 'cnc-router') writePersistedCncSettings(saved.cnc);
     const file = new File([result.content], fileName, { type: 'text/plain;charset=utf-8' });
-    void mod.shareExportFile(file).then(
-      (status) => {
-        const toast = mod.formatShareExportToast(fileName, status);
-        if (toast) props.showToast(toast);
-      },
-      () => {
-        props.showToast('Share failed.', 'warn');
-      },
+    openCustomShareSheet(
+      prepareCustomShareFile({
+        file,
+        projectName: props.doc.name,
+        itemLabel: fileName,
+      }),
     );
   };
 

@@ -7,7 +7,7 @@ import {
   type CamStockSetup,
   type CamTool,
 } from '@3da/core';
-import { handleDialogContainerKeyDown, hasFileShareSupport, useDialogAutoFocus } from '@3da/ui';
+import { handleDialogContainerKeyDown, useDialogAutoFocus } from '@3da/ui';
 import { isCarveraControlAllowed } from './carveraTransport';
 import { CAM_POST_DIALECTS } from './gcodePost';
 import { lintCamGcode, type GcodeLintResult } from './gcodeLinter';
@@ -95,8 +95,6 @@ function PostStatusSection(props: {
 }
 
 function PostShareButton(props: {
-  readonly nc: string;
-  readonly canShareFiles: boolean;
   readonly disabled: boolean;
   readonly onShareNc?: (() => void) | undefined;
 }): ReactElement {
@@ -105,20 +103,10 @@ function PostShareButton(props: {
       type="button"
       className="dlg-btn dlg-btn--share"
       data-testid="cam-post-share-nc"
-      data-tooltip={
-        props.canShareFiles
-          ? 'Share .nc G-code via native share sheet'
-          : 'File Share unavailable in this browser — use Download .nc'
-      }
+      data-tooltip="Share .nc G-code via Share options (Google Drive, Download, More)"
       disabled={props.disabled}
       onClick={() => {
-        if (props.onShareNc) {
-          props.onShareNc();
-          return;
-        }
-        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-          void navigator.share({ title: '3DAnywhere CAM G-code', text: props.nc }).catch(() => {});
-        }
+        props.onShareNc?.();
       }}
     >
       Share…
@@ -126,27 +114,12 @@ function PostShareButton(props: {
   );
 }
 
-function PostStatusBanners(props: {
-  readonly showSendGated: boolean;
-  readonly canShareFiles: boolean;
-}): ReactElement {
+function PostStatusBanners(props: { readonly showSendGated: boolean }): ReactElement | null {
+  if (!props.showSendGated) return null;
   return (
-    <>
-      {props.showSendGated ? (
-        <div className="cam-warn-bar" data-testid="cam-post-send-gated-note">
-          Send to Carvera gated OFF (<code>camDirectSend=false</code>). Offline .nc export stays
-          active.
-        </div>
-      ) : null}
-      {!props.canShareFiles ? (
-        <div
-          className="morem__share-note morem__share-note--unsupported"
-          data-testid="cam-post-share-note"
-        >
-          File Share unavailable in this browser — use Download .nc.
-        </div>
-      ) : null}
-    </>
+    <div className="cam-warn-bar" data-testid="cam-post-send-gated-note">
+      Send to Carvera gated OFF (<code>camDirectSend=false</code>). Offline .nc export stays active.
+    </div>
   );
 }
 
@@ -161,18 +134,16 @@ function PostActionButtons(props: {
   readonly onCopy: () => void;
   readonly onClose: () => void;
 }): ReactElement {
-  const canShareFiles = hasFileShareSupport();
   const sendDisabled =
     props.nc.length === 0 ||
     props.blockedByWarnings ||
     !props.directSendAllowed ||
     !props.onSendToCarvera;
-  const shareDisabled = props.nc.length === 0 || props.blockedByWarnings || !canShareFiles;
+  const shareDisabled = props.nc.length === 0 || props.blockedByWarnings || !props.onShareNc;
   return (
     <>
       <PostStatusBanners
         showSendGated={Boolean(props.onSendToCarvera) && !props.directSendAllowed}
-        canShareFiles={canShareFiles}
       />
       <div className="dlg-btns">
         <button
@@ -192,12 +163,7 @@ function PostActionButtons(props: {
         >
           {props.copied ? 'Copied' : 'Copy G-code'}
         </button>
-        <PostShareButton
-          nc={props.nc}
-          canShareFiles={canShareFiles}
-          disabled={shareDisabled}
-          onShareNc={props.onShareNc}
-        />
+        <PostShareButton disabled={shareDisabled} onShareNc={props.onShareNc} />
         {props.onSendToCarvera ? (
           <button
             type="button"

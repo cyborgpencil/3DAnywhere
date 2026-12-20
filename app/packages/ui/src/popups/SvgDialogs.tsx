@@ -1,6 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { UiIcon } from '../components/Icons';
-import { hasFileShareSupport } from '../files/shareSheetLinks';
 import { DialogSegmentedRow, type DialogSegmentedOption } from './DialogControls';
 import { useDialogAutoFocus } from './dialogHooks';
 import './popups.css';
@@ -409,8 +408,6 @@ function SvgExportOptionRows(props: SvgExportDialogProps): ReactElement {
 
 /** Wider SVG export dialog matching design/svg-wider/mockups/svg-wider-03-export-dialog.html. */
 export function SvgExportDialog(props: SvgExportDialogProps): ReactElement {
-  const canShareFiles = props.fileShareSupported ?? hasFileShareSupport();
-  const shareUnavailable = Boolean(props.onShare) && !canShareFiles;
   return (
     <SvgDialogFrame
       testId="svg-export-dialog"
@@ -425,12 +422,8 @@ export function SvgExportDialog(props: SvgExportDialogProps): ReactElement {
       onCancel={props.onCancel}
       shareLabel="Share…"
       shareTestId="svg-export-share"
-      shareDisabled={shareUnavailable}
-      shareTooltip={
-        shareUnavailable
-          ? 'File Share unavailable in this browser — use Export to download'
-          : 'Share via native share sheet'
-      }
+      shareDisabled={props.error !== undefined}
+      shareTooltip="Share SVG via Share options (Google Drive, Download, More)"
       onShare={props.onShare}
       onApply={props.onApply}
     >
@@ -465,14 +458,6 @@ export function SvgExportDialog(props: SvgExportDialogProps): ReactElement {
           {props.viewBoxLabel ?? 'fit to geometry + 2 mm'}
         </span>
       </div>
-      {shareUnavailable ? (
-        <p
-          className="morem__share-note morem__share-note--unsupported"
-          data-testid="svg-export-share-note"
-        >
-          File Share unavailable in this browser — use Export to download.
-        </p>
-      ) : null}
     </SvgDialogFrame>
   );
 }

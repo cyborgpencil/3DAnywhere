@@ -15,6 +15,7 @@ export type ShareSheetDialogProps = {
   readonly visible: boolean;
   readonly projectName: string;
   readonly target?: ShareSheetTarget | undefined;
+  readonly itemLabel?: string | undefined;
   readonly layFlat?: boolean | undefined;
   readonly shareUrl?: string | undefined;
   readonly hasWebShare?: boolean | undefined;
@@ -304,7 +305,8 @@ function useWindowEscapeClose(active: boolean, onClose: () => void): void {
 
 /** In-app Share choices sheet (Google Drive, Download, Messages, Email, Copy, More). */
 export function ShareSheetDialog(props: ShareSheetDialogProps): ReactElement | null {
-  const { visible, projectName, target = 'project', layFlat = false, shareUrl, onClose } = props;
+  const { visible, projectName, target = 'project', itemLabel, layFlat = false, shareUrl } = props;
+  const { onClose } = props;
   const dialogRef = useRef<HTMLElement>(null);
   const firstButtonRef = useRef<HTMLButtonElement>(null);
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
@@ -319,7 +321,13 @@ export function ShareSheetDialog(props: ShareSheetDialogProps): ReactElement | n
   useWindowEscapeClose(visible, onClose);
   if (!visible) return null;
 
-  const payload = buildShareSheetPayload({ projectName, target, layFlat, href: shareUrl });
+  const payload = buildShareSheetPayload({
+    projectName,
+    target,
+    itemLabel,
+    layFlat,
+    href: shareUrl,
+  });
   const canShareFiles = props.fileShareSupported ?? hasFileShareSupport();
   const showMore = (props.hasWebShare ?? hasWebShareApi()) && Boolean(props.onMore);
   const handleCopy = (): void => {

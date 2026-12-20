@@ -17,6 +17,13 @@ import {
   type ShowToast,
 } from './projectFileActions';
 import {
+  closeCustomShareSheet,
+  runUnifiedShareDownload,
+  runUnifiedShareDrive,
+  runUnifiedShareMore,
+  type PreparedCustomShareFile,
+} from './exportShareService';
+import {
   createShareSheetDownloadHandler,
   createShareSheetDriveHandler,
   createShareSheetMoreHandler,
@@ -62,6 +69,7 @@ export type FileChromeState = {
   readonly aboutOpen: boolean;
   readonly setAboutOpen: (value: boolean) => void;
   readonly shareSheetTarget: ShareSheetTarget | null;
+  readonly customShareEntry?: PreparedCustomShareFile | null | undefined;
   readonly setShareSheetTarget: (value: ShareSheetTarget | null) => void;
   readonly layFlatExport: boolean;
   readonly preserveAssemblyExport?: boolean | undefined;
@@ -184,9 +192,13 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
     onCloseAbout: () => {
       state.setAboutOpen(false);
     },
-    shareSheetTarget: state.shareSheetTarget,
-    shareSheetProjectName: state.runtime.store.getDocument().name,
-    shareSheetLayFlat: state.layFlatExport,
+    shareSheetTarget: state.customShareEntry ? null : state.shareSheetTarget,
+    shareSheetItemLabel: state.customShareEntry?.itemLabel,
+    shareSheetProjectName:
+      state.customShareEntry?.projectName ?? state.runtime.store.getDocument().name,
+    shareSheetLayFlat: state.customShareEntry
+      ? Boolean(state.customShareEntry.laidFlat)
+      : state.layFlatExport,
     onShareLinkCopied: () => {
       state.showToast('Share link copied');
     },
@@ -197,6 +209,7 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
     onShareSheetDownload: state.onShareSheetDownload,
     onShareSheetMore: state.onShareSheetMore,
     onCloseShareSheet: () => {
+      if (state.customShareEntry) closeCustomShareSheet();
       state.setShareSheetTarget(null);
     },
     import3d: state.import3d,
@@ -219,37 +232,50 @@ export function buildProjectFilesChromeProps(
   },
 ): FileCommandsChromeProps {
   const preserveAssemblyExport = state.preserveAssemblyExport ?? false;
-  const onShareSheetGoogleDrive = createShareSheetDriveHandler({
-    target: state.shareSheetTarget,
-    layFlatExport: state.layFlatExport,
-    preserveAssemblyExport,
-    svgShareBridgeRef: state.svgShareBridgeRef,
-    preparedShareRef: state.preparedShareRef,
-    setShareSheetTarget: state.setShareSheetTarget,
-    runtime: state.runtime,
-    showToast: state.showToast,
-  });
-  const onShareSheetDownload = createShareSheetDownloadHandler({
-    target: state.shareSheetTarget,
-    layFlatExport: state.layFlatExport,
-    preserveAssemblyExport,
-    svgShareBridgeRef: state.svgShareBridgeRef,
-    setShareSheetTarget: state.setShareSheetTarget,
-    runtime: state.runtime,
-    showToast: state.showToast,
-  });
-  const onShareSheetMore = createShareSheetMoreHandler({
-    target: state.shareSheetTarget,
-    layFlatExport: state.layFlatExport,
-    preserveAssemblyExport,
-    fileMenu: state.fileMenu,
-    svgShareBridgeRef: state.svgShareBridgeRef,
-    preparedShareRef: state.preparedShareRef,
-    setShareSheetTarget: state.setShareSheetTarget,
-    runtime: state.runtime,
-    showToast: state.showToast,
-    run: state.run,
-  });
+  const custom = state.customShareEntry ?? null;
+  const onShareSheetGoogleDrive = custom
+    ? () => {
+        runUnifiedShareDrive(custom, state.showToast, closeCustomShareSheet);
+      }
+    : createShareSheetDriveHandler({
+        target: state.shareSheetTarget,
+        layFlatExport: state.layFlatExport,
+        preserveAssemblyExport,
+        svgShareBridgeRef: state.svgShareBridgeRef,
+        preparedShareRef: state.preparedShareRef,
+        setShareSheetTarget: state.setShareSheetTarget,
+        runtime: state.runtime,
+        showToast: state.showToast,
+      });
+  const onShareSheetDownload = custom
+    ? () => {
+        runUnifiedShareDownload(custom, state.showToast, closeCustomShareSheet);
+      }
+    : createShareSheetDownloadHandler({
+        target: state.shareSheetTarget,
+        layFlatExport: state.layFlatExport,
+        preserveAssemblyExport,
+        svgShareBridgeRef: state.svgShareBridgeRef,
+        setShareSheetTarget: state.setShareSheetTarget,
+        runtime: state.runtime,
+        showToast: state.showToast,
+      });
+  const onShareSheetMore = custom
+    ? () => {
+        runUnifiedShareMore(custom, state.showToast, closeCustomShareSheet);
+      }
+    : createShareSheetMoreHandler({
+        target: state.shareSheetTarget,
+        layFlatExport: state.layFlatExport,
+        preserveAssemblyExport,
+        fileMenu: state.fileMenu,
+        svgShareBridgeRef: state.svgShareBridgeRef,
+        preparedShareRef: state.preparedShareRef,
+        setShareSheetTarget: state.setShareSheetTarget,
+        runtime: state.runtime,
+        showToast: state.showToast,
+        run: state.run,
+      });
   return buildFileChromeProps({
     ...state,
     onShareSheetGoogleDrive,

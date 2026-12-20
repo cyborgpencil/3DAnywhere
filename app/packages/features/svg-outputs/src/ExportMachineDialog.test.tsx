@@ -276,4 +276,42 @@ describe('ExportMachineDialog', () => {
     expect(cncHtml).toContain('T11 · Flat 3.175 mm');
     expect(cncHtml).toContain('T101 · Ball 2 mm');
   });
+
+  it('keeps Share enabled and omits unsupported note even when fileShareSupported is false', () => {
+    const laserSettings = createDefaultMachineExportSettings(layers, 'laser', 'Bracket');
+    const laserHtml = renderToStaticMarkup(
+      <ExportMachineDialog
+        sketchName="Sketch 1"
+        layers={layers}
+        settings={laserSettings}
+        plan={makePlan()}
+        fileShareSupported={false}
+        onShare={vi.fn()}
+        onChange={vi.fn()}
+        onCancel={vi.fn()}
+        onExport={vi.fn()}
+      />,
+    );
+    expect(laserHtml).toContain('data-testid="machine-export-share"');
+    expect(laserHtml).not.toContain('machine-export-share-note');
+    expect(laserHtml).not.toMatch(/data-testid="machine-export-share"[^>]*disabled/);
+
+    const cncSettings = createDefaultMachineExportSettings(layers, 'cnc-router', 'Bracket');
+    const cncHtml = renderToStaticMarkup(
+      <ExportMachineDialog
+        sketchName="Sketch 1"
+        layers={layers}
+        settings={cncSettings}
+        plan={makePlan()}
+        fileShareSupported={false}
+        onShare={vi.fn()}
+        onChange={vi.fn()}
+        onCancel={vi.fn()}
+        onExport={vi.fn()}
+      />,
+    );
+    expect(cncHtml).toContain('data-testid="machine-export-share"');
+    expect(cncHtml).not.toContain('machine-export-share-note');
+    expect(cncHtml).not.toMatch(/data-testid="machine-export-share"[^>]*disabled/);
+  });
 });

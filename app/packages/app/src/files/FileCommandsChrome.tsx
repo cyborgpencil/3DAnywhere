@@ -41,6 +41,7 @@ export type FileCommandsChromeProps = {
   readonly aboutOpen: boolean;
   readonly onCloseAbout: () => void;
   readonly shareSheetTarget: ShareSheetTarget | null;
+  readonly shareSheetItemLabel?: string | undefined;
   readonly shareSheetProjectName: string;
   readonly shareSheetLayFlat: boolean;
   readonly onShareLinkCopied: () => void;
@@ -91,11 +92,12 @@ function ShareAndAboutDialogsChrome(props: FileCommandsChromeProps): ReactElemen
       {props.aboutOpen ? (
         <LazyAboutDialog visible appVersion={props.appVersion} onClose={props.onCloseAbout} />
       ) : null}
-      {props.shareSheetTarget !== null ? (
+      {props.shareSheetTarget !== null || Boolean(props.shareSheetItemLabel) ? (
         <LazyShareSheetDialog
           visible
           projectName={props.shareSheetProjectName}
-          target={props.shareSheetTarget}
+          target={props.shareSheetTarget ?? undefined}
+          itemLabel={props.shareSheetItemLabel}
           layFlat={props.shareSheetLayFlat}
           onGoogleDrive={props.onShareSheetGoogleDrive}
           onDownload={props.onShareSheetDownload}

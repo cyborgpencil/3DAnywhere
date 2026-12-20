@@ -1,7 +1,6 @@
 import { useSyncExternalStore, type ReactElement } from 'react';
 import { getSketchNode, isFeatureEnabled, type NodeId, type ProjectDocument } from '@3da/core';
 import {
-  formatShareExportToast,
   formatSvgNotReadSummary,
   formatSvgSkippedSummary,
   type SvgConstructionMode,
@@ -16,6 +15,7 @@ import {
 } from '@3da/io';
 import { SvgDropOverlay, SvgExportDialog, SvgImportDialog, SvgImportReport } from '@3da/ui';
 import type { AppRuntime } from '../runtime';
+import { openCustomShareSheet, prepareCustomShareFile } from './exportShareService';
 import type { ShowToast } from './projectFileActions';
 import { resolveUnlockedImportDocument } from './svgDocumentTransfer';
 import {
@@ -26,7 +26,6 @@ import {
   describeImport,
   importTargetLabel,
   saveSvgText,
-  shareSvgText,
   svgUnitChoices,
   type ExportDraft,
   type ImportDraft,
@@ -283,17 +282,13 @@ function triggerSvgExportOrShare(
   }
   props.setExportDraft(null);
   if (share) {
-    void shareSvgText(file.name, file.svg).then(
-      (result) => {
-        const msg = formatShareExportToast(file.name, result);
-        if (msg) {
-          if (result === 'unavailable') props.showToast(msg, 'warn');
-          else props.showToast(msg);
-        }
-      },
-      () => {
-        props.showToast('SVG share failed.', 'warn');
-      },
+    const svgFile = new File([file.svg], file.name, { type: 'image/svg+xml' });
+    openCustomShareSheet(
+      prepareCustomShareFile({
+        file: svgFile,
+        projectName: props.runtime.store.getDocument().name,
+        itemLabel: file.name,
+      }),
     );
     return;
   }

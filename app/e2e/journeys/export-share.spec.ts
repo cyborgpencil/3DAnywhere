@@ -55,6 +55,42 @@ async function clickShareDrive(page: Page): Promise<void> {
   await page.getByTestId('share-sheet-drive').click();
 }
 
+async function saveUnifiedShot(page: Page, name: string): Promise<void> {
+  const dir = process.env.SHARE_UNIFIED_SHOT_DIR;
+  if (!dir) return;
+  const fs = await import('node:fs/promises');
+  const path = await import('node:path');
+  await fs.mkdir(dir, { recursive: true });
+  await page.screenshot({ path: path.join(dir, name) });
+}
+
+async function verifyPermissionDeniedSheet(
+  page: Page,
+  openBtn: Locator,
+  expectedExtRe: RegExp,
+): Promise<void> {
+  let unexpectedDl = 0;
+  const onUnexpected = (): void => {
+    unexpectedDl += 1;
+  };
+  page.on('download', onUnexpected);
+  await setShareMode(page, 'permission-denied');
+  await openBtn.click();
+  await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+  await page.getByTestId('share-sheet-more').click();
+  await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+  await expect(page.getByTestId('toast-bar')).toContainText(
+    'Could not open the device share sheet — use Google Drive or Download',
+  );
+  expect(unexpectedDl).toBe(0);
+  page.off('download', onUnexpected);
+  const driveDlPromise = page.waitForEvent('download');
+  await page.getByTestId('share-sheet-drive').click();
+  const driveDl = await driveDlPromise;
+  expect(driveDl.suggestedFilename()).toMatch(expectedExtRe);
+  await expect(page.getByTestId('share-sheet-dialog')).toHaveCount(0);
+}
+
 async function waitShareCalls(
   page: Page,
   count: number,
@@ -73,6 +109,7 @@ async function verifySketchSvgShareFlows(page: Page, isInner: boolean): Promise<
     await assertClearsFoldAndTouchHeight(svgShareBtn);
   }
   await svgShareBtn.click();
+  if (!isInner) await saveUnifiedShot(page, 'app-share-unified-02-files.png');
   await clickShareDrive(page);
   const quickSvg = await waitShareCalls(page, 1);
   expect(quickSvg?.name).toMatch(/\.svg$/);
@@ -94,6 +131,10 @@ async function verifySketchSvgShareFlows(page: Page, isInner: boolean): Promise<
   }
   await dlgShareBtn.click();
   await expect(svgDialog).toHaveCount(0);
+  await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+  await expect(page.getByTestId('share-sheet-item')).toContainText('.svg');
+  if (!isInner) await saveUnifiedShot(page, 'app-share-unified-05-svg-dialog.png');
+  await clickShareDrive(page);
   const dialogSvg = await waitShareCalls(page, 2);
   expect(dialogSvg?.type).toBe('image/svg+xml');
   expect(dialogSvg?.textSnippet).toContain('<svg');
@@ -220,29 +261,9 @@ test.describe('export Share… across all formats', () => {
       await expect(page.getByTestId('settings-share-stl')).toBeEnabled();
       await expect(page.getByTestId('settings-export-stl')).toBeEnabled();
       await page.keyboard.press('Escape');
-      let unexpectedDownloads = 0;
-      const onDl = (): void => {
-        unexpectedDownloads += 1;
-      };
-      page.on('download', onDl);
-      await setShareMode(page, 'permission-denied');
       await page.getByTestId('rail-settings').click();
       await page.getByTestId('settings-share-stl').scrollIntoViewIfNeeded();
-      await page.getByTestId('settings-share-stl').click();
-      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
-      await page.getByTestId('share-sheet-more').click();
-      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
-      await expect(page.getByTestId('toast-bar')).toContainText(
-        'Could not open the device share sheet — use Google Drive or Download',
-      );
-      await expect(page.getByTestId('toast-bar')).not.toContainText(/permission denied/i);
-      expect(unexpectedDownloads).toBe(0);
-      page.off('download', onDl);
-      const driveDlPromise = page.waitForEvent('download');
-      await page.getByTestId('share-sheet-drive').click();
-      const driveDl = await driveDlPromise;
-      expect(driveDl.suggestedFilename()).toMatch(/\.stl$/);
-      await expect(page.getByTestId('share-sheet-dialog')).toHaveCount(0);
+      await verifyPermissionDeniedSheet(page, page.getByTestId('settings-share-stl'), /\.stl$/);
       await expect(page.locator('.status-pill--warn')).toHaveCount(0);
       await expect(page.getByTestId('toast-bar')).toContainText('Saved ');
       await expect(page.getByTestId('toast-bar')).toContainText('upload it in');
@@ -264,6 +285,9 @@ test.describe('export Share… across all formats', () => {
         const btn = page.getByTestId(`settings-share-${key}`);
         await btn.scrollIntoViewIfNeeded();
         await btn.click();
+        if (key === 'stl' && !isInner) {
+          await saveUnifiedShot(page, 'app-share-unified-01-settings.png');
+        }
         await clickShareDrive(page);
         const call = await waitShareCalls(page, settingsStart + i + 1, 20_000);
         expect(call?.hasUrl).toBe(false);
@@ -618,7 +642,12 @@ test.describe('export Share… across all formats', () => {
         const mShare = page.getByTestId('machine-export-share');
         if (await mShare.isVisible()) {
           await expect(mShare).toBeEnabled();
+          await expect(page.getByTestId('machine-export-share-note')).toHaveCount(0);
           await mShare.click();
+          await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+          await expect(page.getByTestId('share-sheet-item')).toHaveText(/\.(gcode|nc|dxf|hpgl)$/i);
+          if (!isInner) await saveUnifiedShot(page, 'app-share-unified-03-machine.png');
+          await clickShareDrive(page);
           await expect
             .poll(async () => (await readShareCalls(page)).length, { timeout: 10_000 })
             .toBe(1);
@@ -626,6 +655,9 @@ test.describe('export Share… across all formats', () => {
           expect(mCall?.name).toMatch(/\.(gcode|nc|dxf|hpgl)\.txt$/i);
           expect(mCall?.type).toBe('text/plain');
           expect(mCall?.hasUrl).toBe(false);
+
+          await verifyPermissionDeniedSheet(page, mShare, /\.(gcode|nc|dxf|hpgl)$/i);
+          await setShareMode(page, 'chromium-allowlist');
         }
         await page.getByTestId('machine-export-cancel').click();
       } else {
@@ -707,15 +739,21 @@ test.describe('export Share… across all formats', () => {
       await resetSketchScene(harness);
       await drawCenteredRect(page, driver);
 
-      // Export SVG dialog shows disabled Share… + note while Export stays enabled.
+      // Export SVG dialog keeps Share… enabled (no unsupported note) and opens unified choices sheet.
       await page.getByTestId('rail-settings').click();
       await expect(page.getByTestId('settings-menu')).toBeVisible();
       await page.getByTestId('settings-export-svg').click();
       await expect(page.getByTestId('svg-export-dialog')).toBeVisible();
-      await expect(page.getByTestId('svg-export-share')).toBeDisabled();
-      await expect(page.getByTestId('svg-export-share-note')).toBeVisible();
+      await expect(page.getByTestId('svg-export-share')).toBeEnabled();
+      await expect(page.getByTestId('svg-export-share-note')).toHaveCount(0);
       await expect(page.getByTestId('svg-export-apply')).toBeEnabled();
-      await page.getByTestId('svg-export-cancel').click();
+      await page.getByTestId('svg-export-share').click();
+      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+      await expect(page.getByTestId('share-sheet-item')).toContainText('.svg');
+      await expect(page.getByTestId('share-sheet-drive')).toBeVisible();
+      await expect(page.getByTestId('share-sheet-download')).toBeVisible();
+      expect(downloadCount).toBe(0);
+      await page.getByTestId('share-sheet-close').click();
 
       // Settings › Share… opens unified choices sheet with Google Drive & Download (More hidden).
       await page.getByTestId('rail-settings').click();
@@ -764,6 +802,69 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-export-stl').click();
       const dl = await dlPromise;
       expect(dl.suggestedFilename()).toMatch(/\.stl$/);
+    } finally {
+      await driver.dispose();
+    }
+  });
+
+  test('routes CAM Post Export Share… through unified choices sheet with .nc.txt wrapping and fallback', async ({
+    page,
+  }, testInfo) => {
+    const isInner = testInfo.project.name === 'inner-screen-touch';
+    test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by desktop & touch.');
+
+    await installShareMock(page);
+    await gotoApp(page);
+    const harness = createHarnessClient(page);
+    const driver = await createInputDriver(page, testInfo);
+
+    try {
+      await resetSketchScene(harness);
+      await drawCenteredRect(page, driver);
+      await page.keyboard.press('Alt+6');
+      await expect(page.getByTestId('status-pill')).toHaveAttribute('data-mode', 'cam');
+
+      await page.getByTestId('rail-cam-ops25d').click();
+      await expect(page.getByTestId('cam-25d-panel')).toBeVisible();
+      await page.getByTestId('cam-25d-kind-adaptive-2d').click();
+      await page.getByTestId('cam-25d-generate').click();
+      await expect(page.getByTestId('cam-25d-summary')).toBeVisible({ timeout: 25_000 });
+
+      await page.getByTestId('rail-cam-post').click();
+      await expect(page.getByTestId('cam-post-panel')).toBeVisible();
+      const camShareBtn = page.getByTestId('cam-post-share-nc');
+      await expect(camShareBtn).toBeEnabled();
+      await expect(page.getByTestId('cam-post-share-note')).toHaveCount(0);
+
+      // Chromium allowlist: opens unified Share sheet on top of CAM Post and shares -cam.nc.txt once.
+      await setShareMode(page, 'chromium-allowlist');
+      await camShareBtn.click();
+      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+      await expect(page.getByTestId('share-sheet-item')).toContainText('-cam.nc');
+      if (isInner) {
+        await assertClearsFoldAndTouchHeight(page.getByTestId('share-sheet-dialog'), 44);
+        await saveUnifiedShot(page, 'app-share-unified-06-inner.png');
+      } else {
+        await saveUnifiedShot(page, 'app-share-unified-04-cam-post.png');
+      }
+      await clickShareDrive(page);
+      const ncCall = await waitShareCalls(page, 1);
+      expect(ncCall?.name).toMatch(/-cam\.nc\.txt$/);
+      expect(ncCall?.type).toBe('text/plain');
+      expect(ncCall?.hasUrl).toBe(false);
+      await expect(page.getByTestId('toast-bar')).toContainText('as .txt');
+      await verifyPermissionDeniedSheet(page, camShareBtn, /-cam\.nc$/);
+
+      // Unsupported browser: Share… stays enabled and explicit Download works.
+      await setShareMode(page, 'unsupported');
+      await expect(camShareBtn).toBeEnabled();
+      await expect(page.getByTestId('cam-post-share-note')).toHaveCount(0);
+      await camShareBtn.click();
+      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+      const dlPromise = page.waitForEvent('download');
+      await page.getByTestId('share-sheet-download').click();
+      const dl = await dlPromise;
+      expect(dl.suggestedFilename()).toMatch(/-cam\.nc$/);
     } finally {
       await driver.dispose();
     }

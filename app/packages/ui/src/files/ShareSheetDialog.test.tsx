@@ -86,6 +86,22 @@ describe('ShareSheetDialog and shareSheetLinks', () => {
     const mailQuery = new URLSearchParams(payload.mailtoHref.slice('mailto:?'.length));
     expect(mailQuery.get('subject')).toBe('3DAnywhere — Alpha Bracket (STL)');
     expect(mailQuery.get('body')).toContain('https://3danywhere.vercel.app');
+
+    const camPayload = buildShareSheetPayload({
+      projectName: 'Fixture',
+      itemLabel: 'fixture-cam.nc',
+      href: 'https://3danywhere.vercel.app/',
+    });
+    expect(camPayload.itemLabel).toBe('fixture-cam.nc');
+    expect(camPayload.subject).toBe('3DAnywhere — Fixture (NC)');
+
+    const laserPayload = buildShareSheetPayload({
+      projectName: 'Sign',
+      itemLabel: 'sign-laser.gcode',
+      href: 'https://3danywhere.vercel.app/',
+    });
+    expect(laserPayload.itemLabel).toBe('sign-laser.gcode');
+    expect(laserPayload.subject).toBe('3DAnywhere — Sign (G-code)');
   });
 
   it('renders Google Drive, Download, Messages, Email, Copy, and More when Web Share is present and calls handlers', async () => {

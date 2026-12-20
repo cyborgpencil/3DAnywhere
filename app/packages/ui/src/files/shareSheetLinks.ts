@@ -34,20 +34,40 @@ export function buildAppShareUrl(href?: string): string {
   return DEFAULT_SHARE_URL;
 }
 
+function suffixFromItemLabel(itemLabel: string): string {
+  const lower = itemLabel.trim().toLowerCase();
+  if (lower.endsWith('.nc')) return ' (NC)';
+  if (lower.endsWith('.gcode')) return ' (G-code)';
+  if (lower.endsWith('.dxf')) return ' (DXF)';
+  if (lower.endsWith('.hpgl') || lower.endsWith('.plt')) return ' (HPGL)';
+  if (lower.endsWith('.svg')) return ' (SVG)';
+  if (lower.endsWith('.stl')) return ' (STL)';
+  if (lower.endsWith('.3mf')) return ' (3MF)';
+  if (lower.endsWith('.step') || lower.endsWith('.stp')) return ' (STEP)';
+  if (lower.endsWith('.obj')) return ' (OBJ)';
+  if (lower.endsWith('.glb')) return ' (GLB)';
+  return '';
+}
+
 /** Formats item label, message copy, sms:, and mailto: links for the Settings Share sheet. */
 export function buildShareSheetPayload(args: {
   readonly projectName: string;
   readonly target?: ShareSheetTarget | undefined;
+  readonly itemLabel?: string | undefined;
   readonly layFlat?: boolean | undefined;
   readonly href?: string | undefined;
 }): ShareSheetPayload {
   const name = args.projectName.trim() || 'Untitled';
   const target = args.target ?? 'project';
   const url = buildAppShareUrl(args.href);
+  const customLabel = args.itemLabel?.trim();
 
   let itemLabel: string;
   let formatSuffix = '';
-  if (target === 'stl') {
+  if (customLabel) {
+    itemLabel = customLabel;
+    formatSuffix = suffixFromItemLabel(customLabel);
+  } else if (target === 'stl') {
     itemLabel = `${withExtension(name, '.stl')}${args.layFlat ? ' (laid flat)' : ''}`;
     formatSuffix = ' (STL)';
   } else if (target === '3mf') {
