@@ -115,6 +115,7 @@ export {
   effectiveEndAngleDeg,
   readHookDims,
   validateHookDims,
+  type HookEndShape,
 } from './hookPlan';
 export { buildHookSpineContour, buildRoundHookPlan } from './hookRoundPlan';
 export { buildGripCylinderPlan } from './gripCylinderPlan';

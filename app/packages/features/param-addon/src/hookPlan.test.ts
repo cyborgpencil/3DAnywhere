@@ -264,4 +264,179 @@ describe('hookPlan', () => {
     expect(roundTwistedPlan.summaryLines[0]).toContain('twisted');
     expect(roundTwistedPlan.input?.sketches.some((s) => s.space === '3d')).toBe(true);
   });
+
+  it('supports square and rectangle hook ends, mixed ends, legacy Round defaults, and validation guards', () => {
+    const legacyValues = { ...resolveDefinitionValues(HOOK_DEFINITION) };
+    delete legacyValues['endAShape'];
+    delete legacyValues['endBShape'];
+    const legacyDims = readHookDims(legacyValues);
+    expect(legacyDims.endA.shape).toBe('round');
+    expect(legacyDims.endB.shape).toBe('round');
+
+    const sqPreset = HOOK_DEFINITION.presets?.find((p) => p.id === 'square-shelf-s');
+    const rcPreset = HOOK_DEFINITION.presets?.find((p) => p.id === 'rect-frame-c');
+    expect(sqPreset).toBeDefined();
+    expect(rcPreset).toBeDefined();
+
+    const sqValues = resolveDefinitionValues(HOOK_DEFINITION, sqPreset?.values);
+    const sqDims = readHookDims(sqValues);
+    expect(validateHookDims(sqDims)).toEqual([]);
+    const sqContour = buildHookContour(sqDims);
+    expect(contourSignedArea(sqContour)).toBeGreaterThan(200);
+    expect(maxArcSpanDeg(sqContour)).toBeLessThanOrEqual(90.5);
+    const sqPlan = buildHookPlan(sqValues, {
+      instanceId: createId(),
+      definitionId: HOOK_DEFINITION.id,
+      name: HOOK_DEFINITION.name,
+      componentId: createId(),
+      values: sqValues,
+      idGen: createId,
+    });
+    expect(sqPlan.valid).toBe(true);
+    expect(sqPlan.summaryLines[0]).toContain('S-style');
+    expect(sqPlan.summaryLines[1]).toContain('Square');
+
+    const rcValues = resolveDefinitionValues(HOOK_DEFINITION, rcPreset?.values);
+    const rcDims = readHookDims(rcValues);
+    expect(validateHookDims(rcDims)).toEqual([]);
+    const rcContour = buildHookContour(rcDims);
+    expect(contourSignedArea(rcContour)).toBeGreaterThan(200);
+    expect(maxArcSpanDeg(rcContour)).toBeLessThanOrEqual(90.5);
+    const rcPlan = buildHookPlan(rcValues, {
+      instanceId: createId(),
+      definitionId: HOOK_DEFINITION.id,
+      name: HOOK_DEFINITION.name,
+      componentId: createId(),
+      values: rcValues,
+      idGen: createId,
+    });
+    expect(rcPlan.valid).toBe(true);
+    expect(rcPlan.summaryLines[0]).toContain('C-style');
+    expect(rcPlan.summaryLines[1]).toContain('Rect');
+
+    // Crisp cornerRadius=0, max cornerRadius=W/2, flared opening > W, pinched opening < W
+    for (const ov of [
+      { endAShape: 'square', endAInnerSize: 22, endACornerRadius: 0, endAOpening: 22 },
+      { endAShape: 'square', endAInnerSize: 22, endACornerRadius: 11, endAOpening: 22 },
+      { endAShape: 'rectangle', endAInnerWidth: 30, endAInnerDepth: 18, endAOpening: 40 },
+      { endAShape: 'rectangle', endAInnerWidth: 30, endAInnerDepth: 18, endAOpening: 18 },
+      {
+        endAShape: 'round',
+        endBShape: 'rectangle',
+        endBInnerWidth: 28,
+        endBInnerDepth: 16,
+        endBOpening: 28,
+        endBAngleDeg: 90,
+      },
+    ]) {
+      const vals = resolveDefinitionValues(HOOK_DEFINITION, ov);
+      const plan = buildHookPlan(vals, {
+        instanceId: createId(),
+        definitionId: HOOK_DEFINITION.id,
+        name: HOOK_DEFINITION.name,
+        componentId: createId(),
+        values: vals,
+        idGen: createId,
+      });
+      expect(plan.valid).toBe(true);
+    }
+
+    // Round wire mixed + twisted 3D spine
+    const roundMixedVals = resolveDefinitionValues(HOOK_DEFINITION, {
+      stockShape: 'round',
+      endAShape: 'round',
+      endBShape: 'rectangle',
+      endBInnerWidth: 28,
+      endBInnerDepth: 16,
+      endBCornerRadius: 2,
+      endBOpening: 28,
+      endBTipLength: 6,
+      endAAngleDeg: 35,
+      endBAngleDeg: 125,
+      endBDirection: 'left',
+    });
+    const roundMixedPlan = buildHookPlan(roundMixedVals, {
+      instanceId: createId(),
+      definitionId: HOOK_DEFINITION.id,
+      name: HOOK_DEFINITION.name,
+      componentId: createId(),
+      values: roundMixedVals,
+      idGen: createId,
+    });
+    expect(roundMixedPlan.valid).toBe(true);
+    expect(roundMixedPlan.input?.sketches.some((s) => s.space === '3d')).toBe(true);
+
+    // Explicitly verify 90-deg twisted round-wire rectangle spine retains Z-axis top bridge segment
+    const wire90Vals = resolveDefinitionValues(HOOK_DEFINITION, {
+      stockShape: 'round',
+      stockThickness: 6,
+      endAShape: 'round',
+      endBShape: 'rectangle',
+      endBInnerWidth: 28,
+      endBInnerDepth: 16,
+      endBCornerRadius: 2,
+      endBOpening: 28,
+      endBTipStyle: 'round',
+      endBTipLength: 6,
+      endAAngleDeg: 0,
+      endBAngleDeg: 90,
+      endBDirection: 'left',
+    });
+    const wire90Spine = buildHookSpineContour(readHookDims(wire90Vals));
+    const hasZBridge = wire90Spine.segments.some((s, i) => {
+      const prev = i === 0 ? wire90Spine.start : (wire90Spine.segments[i - 1]?.to ?? s.to);
+      return (
+        s.kind === 'line' &&
+        Math.abs(s.to.x - prev.x) < 1e-3 &&
+        Math.abs(s.to.y - prev.y) < 1e-3 &&
+        Math.abs((s.to.z ?? 0) - (prev.z ?? 0)) > 10
+      );
+    });
+    expect(hasZBridge).toBe(true);
+
+    // Validation guards: oversized corner radius, spine collision, same-side C-hook collision, extreme mouth
+    const badRadius = validateHookDims(
+      readHookDims(
+        resolveDefinitionValues(HOOK_DEFINITION, {
+          endAShape: 'rectangle',
+          endAInnerWidth: 30,
+          endAInnerDepth: 16,
+          endACornerRadius: 10,
+          endAOpening: 30,
+        }),
+      ),
+    );
+    expect(badRadius.some((m) => m.includes('corner radius'))).toBe(true);
+
+    const badSpine = validateHookDims(
+      readHookDims(
+        resolveDefinitionValues(HOOK_DEFINITION, {
+          endAShape: 'square',
+          endAInnerSize: 22,
+          endAOpening: 3,
+          endATipLength: 10,
+        }),
+      ),
+    );
+    expect(badSpine.length).toBeGreaterThan(0);
+
+    const badCollide = validateHookDims(
+      readHookDims(
+        resolveDefinitionValues(HOOK_DEFINITION, {
+          centerLength: 24,
+          endAShape: 'square',
+          endAInnerSize: 20,
+          endAOpening: 20,
+          endATipLength: 16,
+          endADirection: 'left',
+          endBShape: 'square',
+          endBInnerSize: 20,
+          endBOpening: 20,
+          endBTipLength: 16,
+          endBDirection: 'left',
+        }),
+      ),
+    );
+    expect(badCollide.some((m) => m.includes('collide'))).toBe(true);
+  });
 });

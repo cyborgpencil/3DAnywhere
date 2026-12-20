@@ -54,8 +54,60 @@ const choiceField = (
   helpText: string,
 ): ParamFieldSpec => ({ key, label, section, kind: 'choice', defaultValue, options, helpText });
 
-function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string): ParamFieldSpec[] {
+function buildEndShapeFields(
+  prefix: 'endA' | 'endB',
+  section: string,
+  label: string,
+): ParamFieldSpec[] {
+  const shapeKey = `${prefix}Shape`;
+  const gatedLen = (
+    suffix: string,
+    title: string,
+    min: number,
+    max: number,
+    def: number,
+    help: string,
+    shapes: readonly string[],
+    step?: number,
+  ): ParamFieldSpec => ({
+    ...lenField(`${prefix}${suffix}`, `${label} ${title}`, section, min, max, def, help),
+    ...(step ? { step } : {}),
+    showWhen: { key: shapeKey, in: shapes },
+  });
   return [
+    choiceField(
+      shapeKey,
+      `${label} shape`,
+      section,
+      'round',
+      [
+        { value: 'round', label: 'Round (arc)' },
+        { value: 'square', label: 'Square' },
+        { value: 'rectangle', label: 'Rectangle' },
+      ],
+      `${label} bend profile shape (Round arc, Square, or Rectangle).`,
+    ),
+    gatedLen('Radius', 'inner radius', 3, 80, 12, `${label} bend radius.`, ['round', '']),
+    gatedLen('InnerSize', 'inner size', 4, 150, 22, `${label} equal W and D.`, ['square']),
+    gatedLen('InnerWidth', 'inner width', 4, 150, 32, `${label} inner width.`, ['rectangle']),
+    gatedLen('InnerDepth', 'inner depth', 4, 150, 18, `${label} inner depth.`, ['rectangle']),
+    gatedLen(
+      'CornerRadius',
+      'inside corner radius',
+      0,
+      75,
+      2,
+      `${label} inside corner fillet (0..half smaller side).`,
+      ['square', 'rectangle'],
+      0.5,
+    ),
+  ];
+}
+
+function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string): ParamFieldSpec[] {
+  const [shapeField, ...sizeFields] = buildEndShapeFields(prefix, section, label);
+  return [
+    ...(shapeField ? [shapeField] : []),
     choiceField(
       `${prefix}Direction`,
       `${label} arc direction`,
@@ -77,33 +129,28 @@ function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string)
       `${label} rotation around spine.`,
       true,
     ),
-    lenField(
-      `${prefix}Radius`,
-      `${label} inner radius`,
-      section,
-      3,
-      80,
-      12,
-      `${label} bend radius.`,
-    ),
+    ...sizeFields,
     lenField(
       `${prefix}Opening`,
       `${label} mouth opening`,
       section,
       2,
-      80,
+      150,
       10,
       `${label} mouth gap.`,
     ),
-    intField(
-      `${prefix}SweepDeg`,
-      `${label} sweep angle`,
-      section,
-      20,
-      270,
-      180,
-      `${label} arc sweep (deg).`,
-    ),
+    {
+      ...intField(
+        `${prefix}SweepDeg`,
+        `${label} sweep angle`,
+        section,
+        20,
+        270,
+        180,
+        `${label} arc sweep (deg).`,
+      ),
+      showWhen: { key: `${prefix}Shape`, in: ['round', ''] },
+    },
     choiceField(
       `${prefix}TipStyle`,
       `${label} tip style`,
@@ -122,7 +169,7 @@ function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string)
       0,
       40,
       4,
-      `${label} tip length.`,
+      `${label} tip length (return lip).`,
     ),
   ];
 }
@@ -133,16 +180,26 @@ const HOOK_BASE = {
   stockWidth: 12,
   centerLength: 80,
   edgeFillet: 1,
+  endAShape: 'round',
   endADirection: 'left',
   endAAngleDeg: 0,
   endARadius: 12,
+  endAInnerSize: 22,
+  endAInnerWidth: 32,
+  endAInnerDepth: 18,
+  endACornerRadius: 2,
   endAOpening: 10,
   endASweepDeg: 180,
   endATipStyle: 'round',
   endATipLength: 4,
+  endBShape: 'round',
   endBDirection: 'right',
   endBAngleDeg: 0,
   endBRadius: 12,
+  endBInnerSize: 22,
+  endBInnerWidth: 32,
+  endBInnerDepth: 18,
+  endBCornerRadius: 2,
   endBOpening: 10,
   endBSweepDeg: 180,
   endBTipStyle: 'round',
@@ -190,6 +247,42 @@ export const HOOK_DEFINITION: ParametricObjectDefinition = {
       endBTipLength: 6,
     }),
     hookPreset('round-s-hook', 'Round Wire S-Hook', { stockShape: 'round', edgeFillet: 0 }),
+    hookPreset('square-shelf-s', 'Square-over-bar / Shelf S-Hook', {
+      stockWidth: 14,
+      endAShape: 'square',
+      endAInnerSize: 22,
+      endACornerRadius: 2,
+      endAOpening: 22,
+      endATipStyle: 'flat',
+      endATipLength: 8,
+      endADirection: 'left',
+      endBShape: 'square',
+      endBInnerSize: 22,
+      endBCornerRadius: 2,
+      endBOpening: 22,
+      endBTipStyle: 'flat',
+      endBTipLength: 8,
+      endBDirection: 'right',
+    }),
+    hookPreset('rect-frame-c', 'Rectangular-frame C-Hook', {
+      stockWidth: 14,
+      endAShape: 'rectangle',
+      endAInnerWidth: 32,
+      endAInnerDepth: 18,
+      endACornerRadius: 2,
+      endAOpening: 32,
+      endATipStyle: 'flat',
+      endATipLength: 8,
+      endADirection: 'left',
+      endBShape: 'rectangle',
+      endBInnerWidth: 32,
+      endBInnerDepth: 18,
+      endBCornerRadius: 2,
+      endBOpening: 32,
+      endBTipStyle: 'flat',
+      endBTipLength: 8,
+      endBDirection: 'left',
+    }),
   ],
   fields: [
     choiceField(

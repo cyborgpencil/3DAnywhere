@@ -16,12 +16,17 @@ import {
   pushLine,
   resolveEndKinematics,
   type HookDims,
+  type HookEndSpec,
+  type PointTransform,
   type ResolvedEndKinematics,
 } from './hookPlan';
+import {
+  pushSquareRectBend,
+  resolveSquareRectWireKinematics,
+  type SquareRectWireKinematics,
+} from './hookRectEnd';
 import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
-
-type PointTransform = (pt: ParametricContourPoint) => ParametricContourPoint;
 
 const HEMISPHERE_STEPS = [
   { t: -0.25, u: -0.35 },
@@ -52,27 +57,57 @@ function rotateDirAroundY(du: number, dv: number, angleDeg: number, flipY: boole
   return { x: du * c, y: flipY ? -dv : dv, z: -du * s };
 }
 
-function resolveCenterlineEnd(k: ResolvedEndKinematics, halfT: number, xf: PointTransform) {
+type CenterlineEnd = {
+  readonly spineJoin: ParametricContourPoint;
+  readonly tipPt: ParametricContourPoint;
+  readonly ux: number;
+  readonly uy: number;
+  readonly round?: { readonly k: ResolvedEndKinematics; readonly rMid: number };
+  readonly rect?: SquareRectWireKinematics;
+};
+
+function resolveCenterlineEnd(
+  end: HookEndSpec,
+  halfH: number,
+  halfT: number,
+  xf: PointTransform,
+): CenterlineEnd {
+  if (end.shape !== 'round') {
+    const wk = resolveSquareRectWireKinematics(end, halfH, halfT);
+    return {
+      spineJoin: xf(wk.spineJoin),
+      tipPt: xf(wk.tipPt),
+      ux: wk.ux,
+      uy: wk.uy,
+      rect: wk,
+    };
+  }
+  const k = resolveEndKinematics(end, halfH, halfT);
   const rMid = k.rIn + halfT;
   const spineJoin = xf({ x: 0, y: k.cy });
-  const arcEnd = xf(circlePt(k.c2x, k.cy, rMid, k.alphaRad));
   const rawTip = {
     x: k.c2x + rMid * k.nxOut + k.ux * k.tipLen,
     y: k.cy + rMid * k.nyOut + k.uy * k.tipLen,
   };
-  return { rMid, spineJoin, arcEnd, tipPt: xf(rawTip) };
+  return { spineJoin, tipPt: xf(rawTip), ux: k.ux, uy: k.uy, round: { k, rMid } };
 }
 
 function pushRoundBend(
   segs: ParametricContourSegment[],
   startHead: ParametricContourPoint,
-  k: ResolvedEndKinematics,
-  rMid: number,
+  end: CenterlineEnd,
   xf: PointTransform,
   reverse: boolean,
 ): ParametricContourPoint {
+  if (end.rect) {
+    return pushSquareRectBend(segs, startHead, end.rect, xf, reverse);
+  }
+  const round = end.round;
+  if (!round) return startHead;
+  const { k, rMid } = round;
   let head = startHead;
   if (reverse) {
+    head = pushLine(segs, head, xf(circlePt(k.c2x, k.cy, rMid, k.alphaRad)), idPt);
     if (k.flatBridge > 1e-4) {
       head = pushArcRange(segs, head, k.c2x, k.cy, rMid, k.alphaRad, Math.PI / 2, xf);
       head = pushLine(segs, head, { x: k.c1x, y: k.cy + rMid }, xf);
@@ -100,17 +135,14 @@ export function buildHookSpineContour(d: HookDims): ParametricContourBuildSpec {
   const zCenter = coplanar ? undefined : halfT;
   const xfA = makeEndXf(effA, false, zCenter);
   const xfB = makeEndXf(effB, true, zCenter);
-  const kA = resolveEndKinematics(d.endA, halfH, halfT);
-  const kB = resolveEndKinematics(d.endB, halfH, halfT);
-  const endA = resolveCenterlineEnd(kA, halfT, xfA);
-  const endB = resolveCenterlineEnd(kB, halfT, xfB);
+  const endA = resolveCenterlineEnd(d.endA, halfH, halfT, xfA);
+  const endB = resolveCenterlineEnd(d.endB, halfH, halfT, xfB);
   const segs: ParametricContourSegment[] = [];
 
-  let head = pushLine(segs, endB.tipPt, endB.arcEnd, idPt);
-  head = pushRoundBend(segs, head, kB, endB.rMid, xfB, true);
+  let head = pushRoundBend(segs, endB.tipPt, endB, xfB, true);
   head = pushLine(segs, head, endB.spineJoin, idPt);
   head = pushLine(segs, head, endA.spineJoin, idPt);
-  head = pushRoundBend(segs, head, kA, endA.rMid, xfA, false);
+  head = pushRoundBend(segs, head, endA, xfA, false);
   pushLine(segs, head, endA.tipPt, idPt);
   return { start: endB.tipPt, segments: segs, open: true };
 }
@@ -196,14 +228,12 @@ function addRoundHookSweep(
   idGen: PlanMeta['idGen'],
   pathSketchId: NodeId,
   rWire: number,
-  endA: ReturnType<typeof resolveCenterlineEnd>,
-  endB: ReturnType<typeof resolveCenterlineEnd>,
-  kA: ResolvedEndKinematics,
-  kB: ResolvedEndKinematics,
+  endA: CenterlineEnd,
+  endB: CenterlineEnd,
   effA: number,
   effB: number,
 ): void {
-  const endBOut = rotateDirAroundY(kB.ux, kB.uy, effB, true);
+  const endBOut = rotateDirAroundY(endB.ux, endB.uy, effB, true);
   const profSketchId = addCircleOnFrame(
     b,
     idGen,
@@ -225,7 +255,7 @@ function addRoundHookSweep(
     distanceMm: 0,
   });
   if (d.endA.tipStyle === 'round') {
-    const endAOut = rotateDirAroundY(kA.ux, kA.uy, effA, false);
+    const endAOut = rotateDirAroundY(endA.ux, endA.uy, effA, false);
     addHemisphereCap(b, idGen, 'End A', endA.tipPt, rWire, endAOut, rWire, sweepFeatureId);
   }
   if (d.endB.tipStyle === 'round') {
@@ -245,10 +275,8 @@ export function buildRoundHookPlan(
   const effB = effectiveEndAngleDeg(d.endB);
   const coplanar = effA % 180 === 0 && effB % 180 === 0;
   const zCenter = coplanar ? undefined : rWire;
-  const kA = resolveEndKinematics(d.endA, halfH, rWire);
-  const kB = resolveEndKinematics(d.endB, halfH, rWire);
-  const endA = resolveCenterlineEnd(kA, rWire, makeEndXf(effA, false, zCenter));
-  const endB = resolveCenterlineEnd(kB, rWire, makeEndXf(effB, true, zCenter));
+  const endA = resolveCenterlineEnd(d.endA, halfH, rWire, makeEndXf(effA, false, zCenter));
+  const endB = resolveCenterlineEnd(d.endB, halfH, rWire, makeEndXf(effB, true, zCenter));
 
   const b = new RuggedPlanBuilder(meta.idGen);
   const pathPlaneId = b.plane('XY', coplanar ? rWire : 0, 'Wire Centerline Plane');
@@ -262,7 +290,7 @@ export function buildRoundHookPlan(
     rects: [],
     contours: [buildHookSpineContour(d)],
   });
-  addRoundHookSweep(b, d, meta.idGen, pathSketchId, rWire, endA, endB, kA, kB, effA, effB);
+  addRoundHookSweep(b, d, meta.idGen, pathSketchId, rWire, endA, endB, effA, effB);
 
   return buildHookPlanResult(d, meta, b, displayUnit);
 }

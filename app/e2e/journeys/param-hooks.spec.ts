@@ -87,6 +87,37 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await expect(page.getByTestId('param-addon-preset-j-hook')).toBeVisible();
     await expect(page.getByTestId('param-addon-preset-double-j')).toBeVisible();
     await expect(page.getByTestId('param-addon-preset-round-s-hook')).toBeVisible();
+    await expect(page.getByTestId('param-addon-preset-square-shelf-s')).toBeVisible();
+    await expect(page.getByTestId('param-addon-preset-rect-frame-c')).toBeVisible();
+
+    // Test Square-over-bar / Shelf S-Hook and Rectangular-frame C-Hook presets + conditional fields
+    await page.getByTestId('param-addon-preset-square-shelf-s').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Square');
+    await expect(page.getByTestId('param-addon-field-endAShape')).toHaveValue('square');
+    await expect(page.getByTestId('param-addon-field-endAInnerSize')).toBeVisible();
+    await expect(page.getByTestId('param-addon-field-endACornerRadius')).toBeVisible();
+    await expect(page.getByTestId('param-addon-field-endARadius')).toHaveCount(0);
+    await expect(page.getByTestId('param-addon-ghost-badge')).toBeVisible();
+
+    // Invalid oversized corner radius shows inline validation error while keeping form active
+    await page.getByTestId('param-addon-field-endACornerRadius').fill('15');
+    await page.getByTestId('param-addon-field-endACornerRadius').blur();
+    await expect(page.getByTestId('param-addon-validation-error')).toContainText('corner radius');
+    await page.getByTestId('param-addon-field-endACornerRadius').fill('2');
+    await page.getByTestId('param-addon-field-endACornerRadius').blur();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Square');
+
+    await page.getByTestId('param-addon-preset-rect-frame-c').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('C-style');
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Rect');
+    await expect(page.getByTestId('param-addon-field-endAInnerWidth')).toBeVisible();
+    await expect(page.getByTestId('param-addon-field-endAInnerDepth')).toBeVisible();
+
+    // Mixed Round + Rectangle end generation
+    await page.getByTestId('param-addon-field-endAShape').selectOption('round');
+    await expect(page.getByTestId('param-addon-field-endARadius')).toBeVisible();
+    await expect(page.getByTestId('param-addon-field-endAInnerWidth')).toHaveCount(0);
+    await expect(page.getByTestId('param-addon-field-endBShape')).toHaveValue('rectangle');
 
     // Test C-Hook preset and Double J-Hook preset
     await page.getByTestId('param-addon-preset-c-hook').click();
@@ -158,6 +189,13 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await expect(page.getByTestId('param-addon-summary')).toContainText('C-style');
     await page.getByTestId('param-addon-field-endBAngleDeg').fill('90');
     await expect(page.getByTestId('param-addon-summary')).toContainText('twisted');
+
+    await page.getByTestId('param-addon-preset-square-shelf-s').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Square');
+    await expect(page.getByTestId('param-addon-field-endAInnerSize')).toBeVisible();
+    await page.getByTestId('param-addon-preset-rect-frame-c').click();
+    await expect(page.getByTestId('param-addon-summary')).toContainText('Rect');
+    await expect(page.getByTestId('param-addon-field-endAInnerWidth')).toBeVisible();
 
     const panel = page.getByTestId('param-addon-panel');
     await expect(panel).toBeVisible();

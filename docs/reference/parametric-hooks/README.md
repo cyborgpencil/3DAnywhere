@@ -1,6 +1,6 @@
 # Parametric Hooks Reference (Phase 1A + Phase 1B + Phase 2)
 
-Status: Phase 1A + Phase 1B + Phase 2 built and default-ON (`paramHooks: true`, `?flag-paramHooks=0` opt-out); Square & Rectangle hook ends designed (B&W mockups `param-hooks-sq-rect-01..06`, planned).
+Status: Phase 1A + Phase 1B + Phase 2 + Square & Rectangle hook ends built and default-ON (`paramHooks: true`, `?flag-paramHooks=0` opt-out; B&W mockups `param-hooks-sq-rect-01..06`).
 
 ## 1. Sources & Design Basis
 
@@ -19,7 +19,7 @@ Status: Phase 1A + Phase 1B + Phase 2 built and default-ON (`paramHooks: true`, 
   - `endADirection` / `endBDirection` (`'left'` / `'right'`, defaults `'left'` on End A and `'right'` on End B): bend direction in the unrotated `XY` plane (`Left (-X)` vs `Right (+X)`). Opposite directions produce an `S-Hook`; matching directions produce a `C-Hook`.
   - `endAAngleDeg` / `endBAngleDeg` (`0 deg`, range `0..360 deg`, step `5 deg`, synced slider + numeric input): independent rotation of that end's bend plane around the central spine axis (`+Y`).
   - `endARadius` / `endBRadius` (`12 mm`, range `3..80 mm`): inner bend radius (`2x radius` throat diameter).
-  - `endAOpening` / `endBOpening` (`10 mm`, range `2..80 mm`): target mouth opening; widens smoothly via a tangent apex span when `opening > 2 * radius * (1 - cos(sweep)) / 2`, or gently closes inward (capped safely) when tighter.
+  - `endAOpening` / `endBOpening` (`10 mm`, range `2..150 mm`): target mouth opening; widens smoothly via a tangent apex span when `opening > 2 * radius * (1 - cos(sweep)) / 2`, or gently closes inward (capped safely) when tighter.
   - `endASweepDeg` / `endBSweepDeg` (`180 deg`, range `20..270 deg`, step `5 deg`): nominal arc sweep (`180 deg` semicircle loop, `135 deg` deep J, `90 deg` open foot, `270 deg` tight closed loop).
   - `endATipStyle` / `endBTipStyle` (`'round' | 'flat'`): rounded semicircular/hemispherical cap vs flat end tip.
   - `endATipLength` / `endBTipLength` (`4 mm`, range `0..40 mm`): tangent extension beyond the bend before the tip cap.
@@ -40,16 +40,16 @@ Status: Phase 1A + Phase 1B + Phase 2 built and default-ON (`paramHooks: true`, 
   - Live ghost preview (`parametricGhostSweep.ts`) uses 3D 3-point arc sampling and parallel-transport ring framing along 3D curves so twisted round-wire hooks preview accurately without invoking OCCT.
 - Verified watertight in real OCCT (`0` open boundary edges), `Lay flat for 3D print`, binary STL export, and 3MF export across `C-Hook`, `Double J`, `0/90 deg`, oblique `30/75 deg`, `270/20 deg` sweeps, and twisted 3D round-wire variants.
 
-## 4. Square & Rectangle Hook Ends (Planned Spec)
+## 4. Square & Rectangle Hook Ends (Built)
 
 - **Design & mockups:** `design/param-addon/mockups/param-hooks-square-rect-spec.json` (`param-hooks-sq-rect-01..06`, B&W sketch kit, desktop `1280 × 720` and crease-safe inner screen `752 × 835`).
-- **Independent per-end shape:** `End A (Top Loop)` and `End B (Bottom Loop)` each gain an `End shape` selector (`endAShape` / `endBShape`): `'round'` (existing arc, default), `'square'` (equal inner width and inner depth via one `Inner size` field), and `'rectangle'` (independent `Inner width` and `Inner depth` fields).
-- **Geometry & corner fillet (`HOOK-SQ-RECT-G1`):** Square and Rectangle ends form three straight inner sides joined by inside corner fillets (`default 2 mm`, range `0..min(innerWidth, innerDepth)/2`) so corners can be crisp (`0 mm`) or smoothly rounded.
-- **Retained controls & stock parity (`HOOK-SQ-RECT-G2`, `HOOK-SQ-RECT-G3`):** Mouth opening, return lip (`tip length`), tip style (`round` / `flat` cap), bend direction (`left` / `right`; opposite = S-Hook, same = C-Hook), and out-of-plane angle (`0..360 deg`) keep working on Square and Rectangle ends. Both flat rectangular bar and round wire stock support Round, Square, and Rectangle ends, including mixed ends and twisted out-of-plane angles.
+- **Independent per-end shape (`hookDefinition.ts`, `hookPlan.ts`, `hookRectEnd.ts`):** `End A (Top Loop)` and `End B (Bottom Loop)` each expose `endAShape` / `endBShape`: `'round'` (existing arc, default), `'square'` (`endAInnerSize` / `endBInnerSize`, `4..150 mm`, default `22 mm`), and `'rectangle'` (`endAInnerWidth` / `endBInnerWidth` default `32 mm` and `endAInnerDepth` / `endBInnerDepth` default `18 mm`, `4..150 mm`). Conditional `showWhen` hides Round-only (`Radius`, `SweepDeg`) vs Square/Rectangle (`InnerSize`, `InnerWidth`, `InnerDepth`, `CornerRadius`) fields cleanly.
+- **Geometry & corner fillet (`HOOK-SQ-RECT-G1`):** Square and Rectangle ends form three straight inner sides joined by inside corner fillets (`endACornerRadius` / `endBCornerRadius`, default `2 mm`, range `0..min(innerWidth, innerDepth)/2`) so corners can be crisp (`0 mm`, exact miter outer vertex) or smoothly rounded (concentric inner/outer arcs).
+- **Retained controls & stock parity (`HOOK-SQ-RECT-G2`, `HOOK-SQ-RECT-G3`):** Mouth opening (`2..150 mm`), return lip (`tip length`), tip style (`round` / `flat` cap with optional flat tip fillet), bend direction (`left` / `right`; opposite = S-Hook, same = C-Hook), and out-of-plane angle (`0..360 deg`) work on Square and Rectangle ends. Both flat rectangular bar (coplanar CCW contour & twisted shank loft + tilted end extrusions) and round wire stock (2D/3D G1-smooth centerline bends with clamped fillet radii >= `rWire + 0.25 mm` and oriented hemispherical caps) support Round, Square, and Rectangle ends, including mixed ends.
 - **Backward compatibility (`HOOK-SQ-RECT-G4`):** Saved hooks and existing presets with no stored `endAShape` / `endBShape` default to `'round'`, preserving existing behavior unchanged.
-- **Planned presets (`HOOK-SQ-RECT-G5`):** Add `Square-over-bar / Shelf S-Hook` and `Rectangular-frame C-Hook` beside `S-Hook`, `C-Hook`, `J-Hook`, `Double J-Hook`, and `Round Wire S-Hook`.
-- **Live ghost & validation (`HOOK-SQ-RECT-G6`):** Every edit (shape, size, corner radius, opening, return lip, tip style, direction, angle, stock) refreshes the live cyan ghost preview immediately; self-intersecting inputs (e.g., corner radius `> min(W, D)/2`, lip exceeding side clearance, or pinched mouth) emit a clear inline validation error while retaining the last valid ghost.
+- **Built-in presets (`HOOK-SQ-RECT-G5`):** Added `square-shelf-s` (`Square-over-bar / Shelf S-Hook`) and `rect-frame-c` (`Rectangular-frame C-Hook`) beside `s-hook`, `c-hook`, `j-hook`, `double-j`, and `round-s-hook`.
+- **Live ghost & validation (`HOOK-SQ-RECT-G6`):** Every edit (shape, size, corner radius, opening, return lip, tip style, direction, angle, stock) refreshes the live cyan ghost preview immediately (`parametricGhostAllDefs.test.ts`); `validateSquareRectEnd` and same-side C-hook collision checks guard oversized corner radii, extreme mouth angles (`30..150 deg`), center-spine intersections (`>= 0.6 mm` clearance), and colliding return lips with clear inline validation errors while retaining the last valid ghost.
 
 ## 5. Planned Follow-ups
 
-- Implement Square & Rectangle hook ends across flat-bar, round-wire, and twisted-end builders with unit and e2e coverage; later add wall/pegboard mounting plates & counterbored holes.
+- Add wall/pegboard mounting plates & counterbored holes for Parametric Hooks.

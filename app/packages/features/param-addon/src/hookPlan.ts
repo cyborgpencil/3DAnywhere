@@ -6,8 +6,10 @@ import type {
   ParametricValues,
 } from '@3da/core';
 import type { ParametricPlanResult } from './buildParametricPlan';
+import { appendSquareRectHookEnd, resolveSquareRectDims, type HookEndShape } from './hookRectEnd';
 import { buildRoundHookPlan } from './hookRoundPlan';
 import { buildTwistedFlatHookPlan } from './hookTwistPlan';
+import { appendTipCapFromFrame, validateHookDims } from './hookValidation';
 import { formatParamLength } from './paramUnits';
 import { RuggedPlanBuilder, type PlanMeta } from './ruggedBoxBuilder';
 import { r3 } from './ruggedBoxDims';
@@ -15,11 +17,18 @@ import { r3 } from './ruggedBoxDims';
 export type HookStockShape = 'flat' | 'round';
 export type HookTipStyle = 'round' | 'flat';
 export type HookEndDirection = 'left' | 'right';
+export type { HookEndShape };
+export { validateHookDims };
 
 export type HookEndSpec = {
+  readonly shape: HookEndShape;
   readonly direction: HookEndDirection;
   readonly angleDeg: number;
   readonly radius: number;
+  readonly innerSize: number;
+  readonly rectWidth: number;
+  readonly rectDepth: number;
+  readonly cornerRadius: number;
   readonly opening: number;
   readonly sweepDeg: number;
   readonly tipStyle: HookTipStyle;
@@ -36,7 +45,17 @@ export type HookDims = {
   readonly endB: HookEndSpec;
 };
 
-type PointTransform = (pt: ParametricContourPoint) => ParametricContourPoint;
+export type PointTransform = (pt: ParametricContourPoint) => ParametricContourPoint;
+
+export type TipFrameKinematics = {
+  readonly tipStyle: HookTipStyle;
+  readonly ux: number;
+  readonly uy: number;
+  readonly nxOut: number;
+  readonly nyOut: number;
+  readonly tipLen: number;
+  readonly pArc: ParametricContourPoint;
+};
 
 const MIN_SHANK_CLEARANCE_MM = 0.6;
 const MAX_SUB_ARC_RAD = Math.PI / 2 - 1e-4;
@@ -47,12 +66,21 @@ function num(v: ParametricValues, key: string, dflt: number): number {
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : dflt;
 }
 
+function readEndShape(raw: unknown): HookEndShape {
+  return raw === 'square' || raw === 'rectangle' ? raw : 'round';
+}
+
 function readEnd(v: ParametricValues, p: 'endA' | 'endB', dfltDir: HookEndDirection): HookEndSpec {
   const dir = v[`${p}Direction`];
   return {
+    shape: readEndShape(v[`${p}Shape`]),
     direction: dir === 'left' || dir === 'right' ? dir : dfltDir,
     angleDeg: num(v, `${p}AngleDeg`, 0),
     radius: num(v, `${p}Radius`, 12),
+    innerSize: num(v, `${p}InnerSize`, 22),
+    rectWidth: num(v, `${p}InnerWidth`, 32),
+    rectDepth: num(v, `${p}InnerDepth`, 18),
+    cornerRadius: num(v, `${p}CornerRadius`, 2),
     opening: num(v, `${p}Opening`, 10),
     sweepDeg: num(v, `${p}SweepDeg`, 180),
     tipStyle: v[`${p}TipStyle`] === 'flat' ? 'flat' : 'round',
@@ -79,38 +107,8 @@ export function effectiveEndAngleDeg(end: HookEndSpec): number {
   return ((raw % 360) + 360) % 360;
 }
 
-function checkMin(val: number, min: number, msg: string, errs: string[]): void {
-  if (!Number.isFinite(val) || val < min) errs.push(msg);
-}
-
-function validateEndSpec(end: HookEndSpec, label: string, errs: string[]): void {
-  if (!Number.isFinite(end.angleDeg) || end.angleDeg < 0 || end.angleDeg > 360) {
-    errs.push(`${label} angle must be 0..360 deg.`);
-  }
-  checkMin(end.radius, 3, `${label} radius >= 3 mm.`, errs);
-  checkMin(end.opening, 2, `${label} opening >= 2 mm.`, errs);
-  if (!Number.isFinite(end.sweepDeg) || end.sweepDeg < 20 || end.sweepDeg > 270) {
-    errs.push(`${label} sweep must be 20..270 deg.`);
-  }
-  checkMin(end.tipLength, 0, `${label} tip length >= 0.`, errs);
-}
-
-/** Validates hook dimensions for printable, non-self-intersecting geometry. */
-export function validateHookDims(d: HookDims): string[] {
-  const errs: string[] = [];
-  checkMin(d.stockThickness, 2, 'Stock thickness/dia >= 2 mm.', errs);
-  if (d.stockShape === 'flat') {
-    checkMin(d.stockWidth, 3, 'Bar width >= 3 mm.', errs);
-    checkMin(d.edgeFillet, 0, 'Tip fillet >= 0.', errs);
-  }
-  checkMin(d.centerLength, 20, 'Spine length >= 20 mm.', errs);
-  validateEndSpec(d.endA, 'End A', errs);
-  validateEndSpec(d.endB, 'End B', errs);
-  return errs;
-}
-
-function ptDist(a: ParametricContourPoint, b: ParametricContourPoint): number {
-  return Math.hypot(b.x - a.x, b.y - a.y);
+export function ptDist(a: ParametricContourPoint, b: ParametricContourPoint): number {
+  return Math.hypot(b.x - a.x, b.y - a.y, (b.z ?? 0) - (a.z ?? 0));
 }
 
 export function circlePt(cx: number, cy: number, r: number, a: number): ParametricContourPoint {
@@ -245,46 +243,25 @@ function appendTipCap(
   edgeFillet: number,
   xf: PointTransform,
 ): ParametricContourPoint {
-  let head = cur;
-  const pArc = {
-    x: k.c2x + (k.rIn + halfT) * k.nxOut,
-    y: k.cy + (k.rIn + halfT) * k.nyOut,
-  };
-  const pTip = { x: pArc.x + k.tipLen * k.ux, y: pArc.y + k.tipLen * k.uy };
-
-  if (k.tipStyle === 'round') {
-    const oTip = { x: pTip.x + halfT * k.nxOut, y: pTip.y + halfT * k.nyOut };
-    head = pushLine(segs, head, oTip, xf);
-    const capA0 = Math.atan2(k.nyOut, k.nxOut);
-    return pushArcRange(segs, head, pTip.x, pTip.y, halfT, capA0, capA0 + Math.PI, xf);
-  }
-
-  const rFillet = edgeFillet > 0.15 ? Math.min(edgeFillet, halfT * 0.85, k.tipLen * 0.85) : 0;
-  const oTip = { x: pTip.x + halfT * k.nxOut, y: pTip.y + halfT * k.nyOut };
-  const iTip = { x: pTip.x - halfT * k.nxOut, y: pTip.y - halfT * k.nyOut };
-  if (rFillet <= 0.1) {
-    head = pushLine(segs, head, oTip, xf);
-    return pushLine(segs, head, iTip, xf);
-  }
-
-  const oFilletStart = { x: oTip.x - rFillet * k.ux, y: oTip.y - rFillet * k.uy };
-  const cOut = { x: oFilletStart.x - rFillet * k.nxOut, y: oFilletStart.y - rFillet * k.nyOut };
-  const cIn = {
-    x: cOut.x - 2 * (halfT - rFillet) * k.nxOut,
-    y: cOut.y - 2 * (halfT - rFillet) * k.nyOut,
-  };
-  const iFilletEnd = {
-    x: iTip.x - rFillet * k.ux,
-    y: iTip.y - rFillet * k.uy,
-  };
-  const baseA = Math.atan2(k.nyOut, k.nxOut);
-  const tipDirA = baseA + Math.PI / 2;
-
-  head = pushLine(segs, head, oFilletStart, xf);
-  head = pushArcRange(segs, head, cOut.x, cOut.y, rFillet, baseA, tipDirA, xf);
-  head = pushLine(segs, head, { x: iTip.x + rFillet * k.nxOut, y: iTip.y + rFillet * k.nyOut }, xf);
-  head = pushArcRange(segs, head, cIn.x, cIn.y, rFillet, tipDirA, baseA + Math.PI, xf);
-  return pushLine(segs, head, iFilletEnd, xf);
+  return appendTipCapFromFrame(
+    segs,
+    cur,
+    {
+      tipStyle: k.tipStyle,
+      ux: k.ux,
+      uy: k.uy,
+      nxOut: k.nxOut,
+      nyOut: k.nyOut,
+      tipLen: k.tipLen,
+      pArc: {
+        x: k.c2x + (k.rIn + halfT) * k.nxOut,
+        y: k.cy + (k.rIn + halfT) * k.nyOut,
+      },
+    },
+    halfT,
+    edgeFillet,
+    xf,
+  );
 }
 
 export function appendHookEnd(
@@ -296,6 +273,9 @@ export function appendHookEnd(
   edgeFillet: number,
   xf: PointTransform,
 ): ParametricContourPoint {
+  if (end.shape !== 'round') {
+    return appendSquareRectHookEnd(segs, startRaw, end, halfH, halfT, edgeFillet, xf);
+  }
   const k = resolveEndKinematics(end, halfH, halfT);
   let head = xf(startRaw);
   const splitRad = Math.min(k.alphaRad, Math.PI / 2);
@@ -408,13 +388,27 @@ export function describeHookStyle(d: HookDims): string {
     return 'twisted';
   }
   const sameSide = Math.abs(((effA - effB + 540) % 360) - 180) < 1;
-  if (d.endA.sweepDeg <= 150 && d.endB.sweepDeg <= 150) return 'Double J-style';
-  if (d.endB.sweepDeg <= 105 || d.endA.sweepDeg <= 105) return 'J-style';
+  const bothRound = d.endA.shape === 'round' && d.endB.shape === 'round';
+  if (bothRound && d.endA.sweepDeg <= 150 && d.endB.sweepDeg <= 150) return 'Double J-style';
+  if (
+    (d.endB.shape === 'round' && d.endB.sweepDeg <= 105) ||
+    (d.endA.shape === 'round' && d.endA.sweepDeg <= 105)
+  ) {
+    return 'J-style';
+  }
   return sameSide ? 'C-style' : 'S-style';
 }
 
 function formatEndSummary(end: HookEndSpec, f: (mm: number) => string): string {
   const rot = end.angleDeg !== 0 ? ` @ ${String(end.angleDeg)} deg` : '';
+  if (end.shape === 'square') {
+    const sq = resolveSquareRectDims(end);
+    return `Square ${f(sq.width)} R${f(sq.cornerRadius)} (${end.direction}${rot})`;
+  }
+  if (end.shape === 'rectangle') {
+    const rc = resolveSquareRectDims(end);
+    return `Rect ${f(rc.width)} x ${f(rc.depth)} R${f(rc.cornerRadius)} (${end.direction}${rot})`;
+  }
   return `${f(end.radius)} / ${String(end.sweepDeg)} deg (${end.direction}${rot})`;
 }
 
