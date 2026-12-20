@@ -26,6 +26,7 @@ import {
   writeObjMesh,
   writeThreeMf,
   type LayFlatInput,
+  type ShareExportResult,
 } from '@3da/io';
 import { clearImageRegistry, getLiveImageAttachments } from '../images/imageRegistry';
 import { importImageBytes, reloadProjectImages } from '../images/imageTransfer';
@@ -41,6 +42,14 @@ import { getImportedBodies, setImportedBodies, type ImportedBodyRecord } from '.
 import type { ShowToast } from './projectFileActions';
 
 const APP_VERSION = DEFAULT_APP_VERSION;
+
+export const GOOGLE_DRIVE_UPLOAD_URL = 'https://drive.google.com/drive/my-drive';
+
+/** Opens Google Drive in a new tab so desktop users can upload the saved file. */
+export function openGoogleDriveTab(): Window | null {
+  if (typeof window === 'undefined' || typeof window.open !== 'function') return null;
+  return window.open(GOOGLE_DRIVE_UPLOAD_URL, '_blank', 'noopener,noreferrer');
+}
 
 export { import3dModelBytes };
 
@@ -183,12 +192,26 @@ export function buildProjectArchive(runtime: AppRuntime): File {
   return new File([copy], fileNameWithExtension(doc.name, '.3da'), { type: 'application/zip' });
 }
 
+function emitShareResultToast(
+  showToast: ShowToast,
+  fileName: string,
+  result: ShareExportResult,
+  laidFlat = false,
+): ShareExportResult {
+  const toast = formatShareExportToast(fileName, result, laidFlat);
+  if (toast) {
+    if (result === 'unavailable') showToast(toast, 'warn');
+    else showToast(toast);
+  }
+  return result;
+}
+
 /** Exports or shares the active project as a `.3da` archive and marks it exported. */
 export async function exportProjectArchive(
   runtime: AppRuntime,
   showToast: ShowToast,
   shared: boolean,
-): Promise<void> {
+): Promise<ShareExportResult | 'exported'> {
   const file = buildProjectArchive(runtime);
   const docId = runtime.store.getDocument().id;
   if (!shared) {
@@ -196,33 +219,46 @@ export async function exportProjectArchive(
     await runtime.storage.markExported(docId);
     runtime.workspace.dismissSchemaMigrationNotice(docId);
     showToast(`Exported ${file.name}`);
-    return;
+    return 'exported';
   }
   const result = await shareExportFile(file);
-  if (result !== 'aborted') {
+  if (result === 'shared' || result === 'shared-txt') {
     await runtime.storage.markExported(docId);
     runtime.workspace.dismissSchemaMigrationNotice(docId);
   }
-  const toast = formatShareExportToast(file.name, result);
-  if (toast) showToast(toast);
+  return emitShareResultToast(showToast, file.name, result);
+}
+
+function finishDriveSave(file: File, showToast: ShowToast, laidFlat = false): true {
+  downloadFile(file);
+  openGoogleDriveTab();
+  showToast(`Saved ${file.name}${laidFlat ? ' (laid flat)' : ''} — upload it in Google Drive`);
+  return true;
+}
+
+/** Saves the `.3da` archive locally and opens Google Drive in a new tab for desktop upload. */
+export async function saveProjectToGoogleDrive(r: AppRuntime, t: ShowToast): Promise<boolean> {
+  const file = buildProjectArchive(r);
+  const docId = r.store.getDocument().id;
+  finishDriveSave(file, t);
+  await r.storage.markExported(docId);
+  r.workspace.dismissSchemaMigrationNotice(docId);
+  return true;
 }
 
 function getFallbackShareUrl(): string {
-  if (typeof window !== 'undefined') {
-    try {
-      const parsed = new URL(window.location.href);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        const cleanPath = parsed.pathname === '/' ? '' : parsed.pathname;
-        return `${parsed.origin}${cleanPath}`;
-      }
-    } catch {
-      // Ignore invalid URL and use production URL.
+  try {
+    const p = new URL(window.location.href);
+    if (p.protocol === 'http:' || p.protocol === 'https:') {
+      return `${p.origin}${p.pathname === '/' ? '' : p.pathname}`;
     }
+  } catch {
+    // Fallback to production URL.
   }
   return 'https://3danywhere.vercel.app';
 }
 
-/** Shares the `.3da` archive via Web Share when file-share is supported, else shares URL or downloads. */
+/** Shares the `.3da` archive via Web Share when file-share is supported, else shares URL (never downloads). */
 export async function shareProjectOrLink(
   runtime: AppRuntime,
   showToast: ShowToast,
@@ -231,17 +267,16 @@ export async function shareProjectOrLink(
     readonly text?: string | undefined;
     readonly url?: string | undefined;
   },
-): Promise<void> {
+): Promise<ShareExportResult> {
   const doc = runtime.store.getDocument();
   const nav = navigator as Navigator & {
     readonly canShare?: ((data: ShareData) => boolean) | undefined;
     readonly share?: ((data: ShareData) => Promise<void>) | undefined;
   };
   if (isFileShareSupported(nav) && typeof nav.share === 'function') {
-    await exportProjectArchive(runtime, showToast, true);
-    return;
+    const result = await exportProjectArchive(runtime, showToast, true);
+    return result === 'exported' ? 'unavailable' : result;
   }
-  const file = buildProjectArchive(runtime);
   if (typeof nav.share === 'function') {
     const shareUrl = options?.url ?? getFallbackShareUrl();
     try {
@@ -251,18 +286,15 @@ export async function shareProjectOrLink(
         url: shareUrl,
       });
       showToast(`Shared ${doc.name}`);
-      return;
+      return 'shared';
     } catch (error) {
       if (isAbortError(error)) {
-        return;
+        return 'aborted';
       }
     }
   }
-  downloadFile(file);
-  await runtime.storage.markExported(doc.id);
-  runtime.workspace.dismissSchemaMigrationNotice(doc.id);
-  const toast = formatShareExportToast(file.name, 'fallback-download');
-  if (toast) showToast(toast);
+  showToast('Native file share unavailable — choose Google Drive or Download', 'warn');
+  return 'unavailable';
 }
 
 /** Builds a binary STL, 3MF, OBJ, or GLB File from all visible solids and imported meshes. */
@@ -351,23 +383,43 @@ export async function exportMeshFile(
     readonly preserveAssembly?: boolean | undefined;
     readonly share?: boolean | undefined;
   },
-): Promise<void> {
+): Promise<ShareExportResult | 'exported' | 'empty'> {
   const supportsLayFlat = format === 'stl' || format === '3mf';
   const layFlat = supportsLayFlat && (options?.layFlat ?? true);
   const preserveAssembly = options?.preserveAssembly ?? false;
   const file = buildMeshExport(runtime, format, { layFlat, preserveAssembly });
   if (!file) {
     showToast('Nothing to export. Import or extrude a solid first.', 'warn');
-    return;
+    return 'empty';
   }
   if (options?.share) {
-    const result = await shareExportFile(file);
-    const toast = formatShareExportToast(file.name, result, layFlat);
-    if (toast) showToast(toast);
-    return;
+    return emitShareResultToast(showToast, file.name, await shareExportFile(file), layFlat);
   }
   downloadFile(file);
   showToast(layFlat ? `Exported ${file.name} (laid flat)` : `Exported ${file.name}`);
+  return 'exported';
+}
+
+/** Saves an STL, 3MF, OBJ, or GLB file locally and opens Google Drive for desktop upload. */
+export function saveMeshToGoogleDrive(
+  runtime: AppRuntime,
+  showToast: ShowToast,
+  format: 'stl' | '3mf' | 'obj' | 'glb',
+  options?: {
+    readonly layFlat?: boolean | undefined;
+    readonly preserveAssembly?: boolean | undefined;
+  },
+): boolean {
+  const layFlat = (format === 'stl' || format === '3mf') && (options?.layFlat ?? true);
+  const file = buildMeshExport(runtime, format, {
+    layFlat,
+    preserveAssembly: options?.preserveAssembly ?? false,
+  });
+  if (!file) {
+    showToast('Nothing to export. Import or extrude a solid first.', 'warn');
+    return false;
+  }
+  return finishDriveSave(file, showToast, layFlat);
 }
 
 let cachedStepExport: { readonly key: string; readonly file: File } | null = null;
@@ -429,39 +481,57 @@ export function prewarmStepExport(runtime: AppRuntime): void {
     });
 }
 
+function showStepMissingToast(runtime: AppRuntime, showToast: ShowToast): void {
+  const hasMesh = getMeshBodies(runtime.store.getDocument()).length > 0;
+  showToast(
+    hasMesh
+      ? 'STEP export only supports solid bodies (mesh bodies export as STL or 3MF).'
+      : 'STEP export needs a solid body (Extrude, imported STEP, or IGES).',
+    'warn',
+  );
+}
+
 /** Exports or shares all kernel solids in the active project as a STEP file. */
 export async function exportStepFile(
   runtime: AppRuntime,
   showToast: ShowToast,
   options?: { readonly share?: boolean | undefined },
-): Promise<void> {
+): Promise<ShareExportResult | 'exported' | 'empty'> {
   if (options?.share) {
     const handleIds = collectStepHandleIds(runtime);
     const key = stepExportCacheKey(runtime, handleIds);
     if (handleIds.length > 0 && cachedStepExport?.key === key) {
-      const result = await shareExportFile(cachedStepExport.file);
-      const toast = formatShareExportToast(cachedStepExport.file.name, result);
-      if (toast) showToast(toast);
-      return;
+      const f = cachedStepExport.file;
+      return emitShareResultToast(showToast, f.name, await shareExportFile(f));
     }
   }
   const file = await buildStepExport(runtime);
   if (!file) {
-    const hasMesh = getMeshBodies(runtime.store.getDocument()).length > 0;
-    showToast(
-      hasMesh
-        ? 'STEP export only supports solid bodies (mesh bodies export as STL or 3MF).'
-        : 'STEP export needs a solid body (Extrude, imported STEP, or IGES).',
-      'warn',
-    );
-    return;
+    showStepMissingToast(runtime, showToast);
+    return 'empty';
   }
   if (options?.share) {
-    const result = await shareExportFile(file);
-    const toast = formatShareExportToast(file.name, result);
-    if (toast) showToast(toast);
-    return;
+    return emitShareResultToast(showToast, file.name, await shareExportFile(file));
   }
   downloadFile(file);
   showToast(`Exported ${file.name}`);
+  return 'exported';
+}
+
+/** Saves the STEP export locally and opens Google Drive in a new tab for desktop upload. */
+export async function saveStepToGoogleDrive(
+  runtime: AppRuntime,
+  showToast: ShowToast,
+): Promise<boolean> {
+  const handleIds = collectStepHandleIds(runtime);
+  const key = stepExportCacheKey(runtime, handleIds);
+  if (handleIds.length > 0 && cachedStepExport?.key === key) {
+    return finishDriveSave(cachedStepExport.file, showToast);
+  }
+  const file = await buildStepExport(runtime);
+  if (!file) {
+    showStepMissingToast(runtime, showToast);
+    return false;
+  }
+  return finishDriveSave(file, showToast);
 }

@@ -92,7 +92,7 @@ function ProjectMenuItems(
         <MenuActionItem
           testId="settings-share"
           label="Share…"
-          tooltip="Open share sheet (Messages, Email, Copy, More)"
+          tooltip="Share project (Google Drive, Download, Messages, Email, Copy)"
           onClick={closeThen(c, () => {
             props.onOpenShareSheet?.('project');
           })}

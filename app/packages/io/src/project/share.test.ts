@@ -126,10 +126,10 @@ describe('shareExportFile & formatShareExportToast', () => {
     expect(formatShareExportToast('sketch.svg', 'aborted')).toBeNull();
   });
 
-  it('falls back to browser download with unsupported toast when canShare rejects even .txt', async () => {
+  it('returns unavailable without downloading when canShare rejects even .txt', async () => {
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false });
     Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn() });
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fallback');
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fallback');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
@@ -138,19 +138,20 @@ describe('shareExportFile & formatShareExportToast', () => {
     const file = new File([new Uint8Array([9, 8])], 'part.3mf', { type: 'model/3mf' });
     const result = await shareExportFile(file);
 
-    expect(result).toBe('fallback-download');
-    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(result).toBe('unavailable');
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(clickSpy).not.toHaveBeenCalled();
     expect(formatShareExportToast('part.3mf', result, true)).toBe(
-      'Share unsupported — downloaded part.3mf (laid flat)',
+      'Native file share unavailable — choose Google Drive or Download',
     );
   });
 
-  it('retries as .txt when navigator.share rejects raw file, then downloads if .txt also fails', async () => {
+  it('retries as .txt when navigator.share rejects raw file, then returns unavailable without downloading if .txt also fails', async () => {
     const deniedErr = new DOMException('Permission denied', 'NotAllowedError');
     const share = vi.fn<(data?: ShareData) => Promise<void>>(() => Promise.reject(deniedErr));
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
     Object.defineProperty(navigator, 'share', { configurable: true, value: share });
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:denied');
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:denied');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
@@ -159,16 +160,17 @@ describe('shareExportFile & formatShareExportToast', () => {
     const file = new File([new Uint8Array([1, 2])], 'bracket.stl', { type: 'model/stl' });
     const result = await shareExportFile(file);
 
-    expect(result).toBe('fallback-download');
+    expect(result).toBe('unavailable');
     expect(share).toHaveBeenCalledTimes(2);
     expect(share.mock.calls[1]?.[0]?.files?.[0]?.name).toBe('bracket.stl.txt');
-    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(clickSpy).not.toHaveBeenCalled();
     const toast = formatShareExportToast('bracket.stl', result, true);
-    expect(toast).toBe('Share unsupported — downloaded bracket.stl (laid flat)');
+    expect(toast).toBe('Native file share unavailable — choose Google Drive or Download');
     expect(toast?.toLowerCase()).not.toContain('permission denied');
   });
 
-  it('falls back to browser download when navigator.canShare throws', async () => {
+  it('returns unavailable without downloading when navigator.canShare throws', async () => {
     Object.defineProperty(navigator, 'canShare', {
       configurable: true,
       value: () => {
@@ -177,7 +179,7 @@ describe('shareExportFile & formatShareExportToast', () => {
     });
     const share = vi.fn();
     Object.defineProperty(navigator, 'share', { configurable: true, value: share });
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:throw');
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:throw');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const clickSpy = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
@@ -186,12 +188,13 @@ describe('shareExportFile & formatShareExportToast', () => {
     const file = new File([new Uint8Array([4, 5])], 'part.3da', { type: 'application/zip' });
     const result = await shareExportFile(file);
 
-    expect(result).toBe('fallback-download');
+    expect(result).toBe('unavailable');
     expect(share).not.toHaveBeenCalled();
-    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(clickSpy).not.toHaveBeenCalled();
   });
 
-  it('maps shared-txt to share and rejected share to download in shareOrDownloadFile', async () => {
+  it('maps shared-txt to share and unavailable to explicit download in shareOrDownloadFile', async () => {
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: chromiumCanShare });
     Object.defineProperty(navigator, 'share', {
       configurable: true,
@@ -199,13 +202,17 @@ describe('shareExportFile & formatShareExportToast', () => {
     });
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:dl');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
 
     const file = new File([new Uint8Array([7, 8])], 'bracket.obj', { type: 'model/obj' });
     expect(await shareOrDownloadFile(file)).toBe('share');
+    expect(clickSpy).not.toHaveBeenCalled();
 
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false });
     expect(await shareOrDownloadFile(file)).toBe('download');
+    expect(clickSpy).toHaveBeenCalledTimes(1);
   });
 
   it('detects file Share support using text/plain probe (never application/zip)', () => {

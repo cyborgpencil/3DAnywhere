@@ -100,7 +100,7 @@ function FilesPrimaryActions(props: FilesMenuProps): ReactElement {
         onClick={props.onDuplicateProject}
       />
       <MenuActionItem testId="files-delete" label="Delete…" onClick={props.onDeleteProject} />
-      <ExportActionsSection menu="files" actions={props} />
+      <ExportActionsSection menu="files" actions={props} onShareClose={props.onClose} />
       {props.onExportMachine ? (
         <MenuActionItem
           testId="files-export-machine"

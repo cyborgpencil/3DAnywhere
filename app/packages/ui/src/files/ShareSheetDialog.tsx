@@ -5,6 +5,7 @@ import '../popups/popups.css';
 import {
   buildShareSheetPayload,
   copyShareLink,
+  hasFileShareSupport,
   hasWebShareApi,
   type ShareSheetPayload,
   type ShareSheetTarget,
@@ -17,11 +18,54 @@ export type ShareSheetDialogProps = {
   readonly layFlat?: boolean | undefined;
   readonly shareUrl?: string | undefined;
   readonly hasWebShare?: boolean | undefined;
+  readonly fileShareSupported?: boolean | undefined;
+  readonly onGoogleDrive?: (() => void) | undefined;
+  readonly onDownload?: (() => void) | undefined;
   readonly onCopied: (url: string) => void;
   readonly onCopyError?: (() => void) | undefined;
   readonly onMore?: (() => void) | undefined;
   readonly onClose: () => void;
 };
+
+function DriveIcon(): ReactElement {
+  return (
+    <svg
+      width={22}
+      height={22}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 4h6l6 10h-6z" />
+      <path d="M3 14l6-10 3 5-6 10z" />
+      <path d="M6 19h12l3-5H9z" />
+    </svg>
+  );
+}
+
+function DownloadIcon(): ReactElement {
+  return (
+    <svg
+      width={22}
+      height={22}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 4v11" />
+      <path d="M7.5 10.5L12 15l4.5-4.5" />
+      <path d="M4 19h16" />
+    </svg>
+  );
+}
 
 function MessagesIcon(): ReactElement {
   return (
@@ -115,17 +159,81 @@ function ShareSheetHeader(props: {
   );
 }
 
+function ShareSheetFileButtons(props: {
+  readonly firstButtonRef: RefObject<HTMLButtonElement | null>;
+  readonly itemLabel: string;
+  readonly canShareFiles: boolean;
+  readonly showDrive: boolean;
+  readonly showDownload: boolean;
+  readonly onGoogleDrive?: (() => void) | undefined;
+  readonly onDownload?: (() => void) | undefined;
+}): ReactElement {
+  const driveTooltip = props.canShareFiles
+    ? 'Share file to Google Drive via device share sheet'
+    : 'Save file and open Google Drive to upload';
+  return (
+    <>
+      {props.showDrive ? (
+        <button
+          ref={props.firstButtonRef}
+          type="button"
+          className="share-sheet__action"
+          data-testid="share-sheet-drive"
+          data-tooltip={driveTooltip}
+          onClick={props.onGoogleDrive}
+        >
+          <span className="share-sheet__circle">
+            <DriveIcon />
+          </span>
+          <span className="share-sheet__label">Google Drive</span>
+        </button>
+      ) : null}
+      {props.showDownload ? (
+        <button
+          ref={!props.showDrive ? props.firstButtonRef : undefined}
+          type="button"
+          className="share-sheet__action"
+          data-testid="share-sheet-download"
+          data-tooltip={`Download ${props.itemLabel}`}
+          onClick={props.onDownload}
+        >
+          <span className="share-sheet__circle">
+            <DownloadIcon />
+          </span>
+          <span className="share-sheet__label">Download</span>
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 function ShareSheetActionsRow(props: {
-  readonly firstActionRef: RefObject<HTMLAnchorElement | null>;
+  readonly firstButtonRef: RefObject<HTMLButtonElement | null>;
+  readonly firstLinkRef: RefObject<HTMLAnchorElement | null>;
   readonly payload: ShareSheetPayload;
+  readonly canShareFiles: boolean;
+  readonly showDrive: boolean;
+  readonly showDownload: boolean;
   readonly showMore: boolean;
+  readonly onGoogleDrive?: (() => void) | undefined;
+  readonly onDownload?: (() => void) | undefined;
   readonly onCopy: () => void;
   readonly onMoreClick: () => void;
 }): ReactElement {
+  const hasLeadingButton = props.showDrive || props.showDownload;
   return (
     <div className="share-sheet__row" data-testid="share-sheet-actions">
+      <ShareSheetFileButtons
+        firstButtonRef={props.firstButtonRef}
+        itemLabel={props.payload.itemLabel}
+        canShareFiles={props.canShareFiles}
+        showDrive={props.showDrive}
+        showDownload={props.showDownload}
+        onGoogleDrive={props.onGoogleDrive}
+        onDownload={props.onDownload}
+      />
       <a
-        ref={props.firstActionRef}
+        ref={!hasLeadingButton ? props.firstLinkRef : undefined}
         className="share-sheet__action"
         href={props.payload.smsHref}
         data-testid="share-sheet-messages"
@@ -194,57 +302,39 @@ function useWindowEscapeClose(active: boolean, onClose: () => void): void {
   }, [active, onClose]);
 }
 
-/** In-app Settings Share sheet with round outlined actions (Messages, Email, Copy, More). */
-export function ShareSheetDialog({
-  visible,
-  projectName,
-  target = 'project',
-  layFlat = false,
-  shareUrl,
-  hasWebShare,
-  onCopied,
-  onCopyError,
-  onMore,
-  onClose,
-}: ShareSheetDialogProps): ReactElement | null {
+/** In-app Share choices sheet (Google Drive, Download, Messages, Email, Copy, More). */
+export function ShareSheetDialog(props: ShareSheetDialogProps): ReactElement | null {
+  const { visible, projectName, target = 'project', layFlat = false, shareUrl, onClose } = props;
   const dialogRef = useRef<HTMLElement>(null);
-  const firstActionRef = useRef<HTMLAnchorElement>(null);
+  const firstButtonRef = useRef<HTMLButtonElement>(null);
+  const firstLinkRef = useRef<HTMLAnchorElement>(null);
+  const showDrive = Boolean(props.onGoogleDrive);
+  const showDownload = Boolean(props.onDownload);
   useDialogAutoFocus(dialogRef, {
     active: visible,
-    initialFocusRef: firstActionRef,
+    initialFocusRef: showDrive || showDownload ? firstButtonRef : firstLinkRef,
     trapFocus: true,
     onEscape: onClose,
   });
   useWindowEscapeClose(visible, onClose);
-
-  if (!visible) {
-    return null;
-  }
+  if (!visible) return null;
 
   const payload = buildShareSheetPayload({ projectName, target, layFlat, href: shareUrl });
-  const showMore = (hasWebShare ?? hasWebShareApi()) && Boolean(onMore);
+  const canShareFiles = props.fileShareSupported ?? hasFileShareSupport();
+  const showMore = (props.hasWebShare ?? hasWebShareApi()) && Boolean(props.onMore);
   const handleCopy = (): void => {
     void copyShareLink(payload.url).then((ok) => {
       if (ok) {
         onClose();
-        onCopied(payload.url);
-      } else {
-        onCopyError?.();
-      }
+        props.onCopied(payload.url);
+      } else props.onCopyError?.();
     });
   };
-  const handleMore = (): void => {
-    onClose();
-    onMore?.();
-  };
-
   return (
     <div
       className="share-sheet-backdrop"
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       <section
@@ -258,12 +348,25 @@ export function ShareSheetDialog({
       >
         <ShareSheetHeader itemLabel={payload.itemLabel} onClose={onClose} />
         <ShareSheetActionsRow
-          firstActionRef={firstActionRef}
+          firstButtonRef={firstButtonRef}
+          firstLinkRef={firstLinkRef}
           payload={payload}
+          canShareFiles={canShareFiles}
+          showDrive={showDrive}
+          showDownload={showDownload}
           showMore={showMore}
+          onGoogleDrive={props.onGoogleDrive}
+          onDownload={props.onDownload}
           onCopy={handleCopy}
-          onMoreClick={handleMore}
+          onMoreClick={() => {
+            props.onMore?.();
+          }}
         />
+        <p className="share-sheet__hint" data-testid="share-sheet-hint">
+          {canShareFiles
+            ? 'Google Drive opens your device share sheet — choose Save to Drive.'
+            : 'Google Drive saves the file and opens Drive in a new tab to upload.'}
+        </p>
         <div className="share-sheet__link" data-testid="share-sheet-link" title={payload.url}>
           {payload.url}
         </div>

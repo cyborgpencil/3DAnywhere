@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import type { NodeId } from '@3da/core';
+import type { ShareExportResult } from '@3da/io';
 import type { AppRuntime } from '../runtime';
 import { LazySvgTransferChrome } from './LazySvgTransferChrome';
 import type { ShowToast } from './projectFileActions';
@@ -152,6 +153,22 @@ function renderSvgChrome(params: {
   );
 }
 
+function runSvgModuleAction<T>(
+  showToast: ShowToast,
+  fallback: T,
+  work: (mod: NonNullable<ReturnType<typeof getLoadedSvgFeature>>) => T | Promise<T>,
+): Promise<T> {
+  const loaded = getLoadedSvgFeature();
+  if (loaded) return Promise.resolve(work(loaded));
+  return loadSvgFeature().then(
+    (mod) => work(mod),
+    () => {
+      showToast('SVG tools could not be loaded.', 'warn');
+      return fallback;
+    },
+  );
+}
+
 function useSvgActionTriggers(
   runtime: AppRuntime,
   showToast: ShowToast,
@@ -168,38 +185,42 @@ function useSvgActionTriggers(
   }, [acceptFile, inputRef]);
   const beginExport = useCallback(
     (forcedDocId?: string) => {
-      void loadSvgFeature().then(
-        (mod) => {
-          const draft = mod.exportSketchNow(runtime, selectedRef.current, forcedDocId);
-          if (!draft) {
-            showToast('Open a sketch before exporting SVG.', 'warn');
-            return;
-          }
-          setExportDraft(draft);
-        },
-        () => {
-          showToast('SVG tools could not be loaded.', 'warn');
-        },
-      );
+      void runSvgModuleAction(showToast, undefined, (mod) => {
+        const draft = mod.exportSketchNow(runtime, selectedRef.current, forcedDocId);
+        if (!draft) showToast('Open a sketch before exporting SVG.', 'warn');
+        else setExportDraft(draft);
+      });
     },
     [runtime, selectedRef, setExportDraft, showToast],
   );
-  const beginShareSvg = useCallback(() => {
-    const loaded = getLoadedSvgFeature();
-    if (loaded) {
-      void loaded.shareQuickSketchSvg(runtime, selectedRef.current, showToast);
-      return;
-    }
-    void loadSvgFeature().then(
-      (mod) => {
-        void mod.shareQuickSketchSvg(runtime, selectedRef.current, showToast);
-      },
-      () => {
-        showToast('SVG tools could not be loaded.', 'warn');
-      },
-    );
-  }, [runtime, selectedRef, showToast]);
-  return { beginPicker, beginExport, beginShareSvg };
+  const beginShareSvg = useCallback(
+    (): Promise<ShareExportResult | 'empty'> =>
+      runSvgModuleAction(showToast, 'unavailable' as const, (mod) =>
+        mod.shareQuickSketchSvg(runtime, selectedRef.current, showToast),
+      ),
+    [runtime, selectedRef, showToast],
+  );
+  const beginDownloadQuickSvg = useCallback(
+    (): Promise<boolean> =>
+      runSvgModuleAction(showToast, false, (mod) =>
+        mod.downloadQuickSketchSvg(runtime, selectedRef.current, showToast),
+      ),
+    [runtime, selectedRef, showToast],
+  );
+  const beginSaveQuickSvgToDrive = useCallback(
+    (): Promise<boolean> =>
+      runSvgModuleAction(showToast, false, (mod) =>
+        mod.saveQuickSketchSvgToGoogleDrive(runtime, selectedRef.current, showToast),
+      ),
+    [runtime, selectedRef, showToast],
+  );
+  return {
+    beginPicker,
+    beginExport,
+    beginShareSvg,
+    beginDownloadQuickSvg,
+    beginSaveQuickSvgToDrive,
+  };
 }
 
 /** Desktop SVG import/drop triggers + cross-screen SVG export & Share dialog chrome. */
@@ -214,7 +235,9 @@ export function useSvgTransfer(
   readonly chrome: ReactElement | null;
   readonly beginPicker: () => void;
   readonly beginExport: () => void;
-  readonly beginShareSvg: () => void;
+  readonly beginShareSvg: () => Promise<ShareExportResult | 'empty'>;
+  readonly beginDownloadQuickSvg: () => Promise<boolean>;
+  readonly beginSaveQuickSvgToDrive: () => Promise<boolean>;
 } {
   const inputRef = useRef<HTMLInputElement>(null);
   const modeRef = useRef(mode);
@@ -224,14 +247,13 @@ export function useSvgTransfer(
   const drafts = useSvgDrafts(runtime, showToast, modeRef);
   const { acceptFile, setExportDraft, setImportDraft, setImportReport } = drafts;
   const hoverName = useSyncExternalStore(subscribeSvgHover, getSvgHover);
-  const { beginPicker, beginExport, beginShareSvg } = useSvgActionTriggers(
-    runtime,
-    showToast,
-    inputRef,
-    selectedRef,
-    acceptFile,
-    setExportDraft,
-  );
+  const {
+    beginPicker,
+    beginExport,
+    beginShareSvg,
+    beginDownloadQuickSvg,
+    beginSaveQuickSvgToDrive,
+  } = useSvgActionTriggers(runtime, showToast, inputRef, selectedRef, acceptFile, setExportDraft);
 
   const exportDefault = useCallback(() => {
     beginExport();
@@ -255,6 +277,8 @@ export function useSvgTransfer(
     beginPicker,
     beginExport: exportDefault,
     beginShareSvg,
+    beginDownloadQuickSvg,
+    beginSaveQuickSvgToDrive,
     chrome: renderSvgChrome({
       inputRef,
       acceptFile,

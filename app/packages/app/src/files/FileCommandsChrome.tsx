@@ -45,6 +45,8 @@ export type FileCommandsChromeProps = {
   readonly shareSheetLayFlat: boolean;
   readonly onShareLinkCopied: () => void;
   readonly onShareLinkCopyError: () => void;
+  readonly onShareSheetGoogleDrive: () => void;
+  readonly onShareSheetDownload: () => void;
   readonly onShareSheetMore: () => void;
   readonly onCloseShareSheet: () => void;
   readonly import3d: Omit<Import3dDialogProps, 'visible'> & { readonly open: boolean };
@@ -95,6 +97,8 @@ function ShareAndAboutDialogsChrome(props: FileCommandsChromeProps): ReactElemen
           projectName={props.shareSheetProjectName}
           target={props.shareSheetTarget}
           layFlat={props.shareSheetLayFlat}
+          onGoogleDrive={props.onShareSheetGoogleDrive}
+          onDownload={props.onShareSheetDownload}
           onCopied={props.onShareLinkCopied}
           onCopyError={props.onShareLinkCopyError}
           onMore={props.onShareSheetMore}

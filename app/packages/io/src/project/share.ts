@@ -2,7 +2,7 @@
 
 export type ShareOrDownloadResult = 'share' | 'download';
 
-export type ShareExportResult = 'shared' | 'shared-txt' | 'aborted' | 'fallback-download';
+export type ShareExportResult = 'shared' | 'shared-txt' | 'aborted' | 'unavailable';
 
 type ShareNavigator = Navigator & {
   readonly canShare?: ((data: ShareData) => boolean) | undefined;
@@ -94,8 +94,8 @@ async function tryShareFile(
  * rejected by Android Chrome's allowlist (e.g. `.stl`, `.3mf`, `.step`, `.obj`, `.glb`,
  * `.3da`, `.nc`, `.zip`), synchronously wraps the unchanged bytes as
  * `ORIGINAL_FILENAME.txt` (`text/plain`) so the Android share sheet opens with Save to Drive.
- * Silently handles `AbortError` and falls back to browser download when sharing is
- * unavailable or rejected.
+ * Silently handles `AbortError` and returns `'unavailable'` (never downloading silently)
+ * when native file share is unavailable or rejected.
  */
 export async function shareExportFile(
   file: File,
@@ -129,8 +129,7 @@ export async function shareExportFile(
         if (txtStatus === 'aborted') return 'aborted';
       }
     }
-    downloadFile(file);
-    return 'fallback-download';
+    return 'unavailable';
   }
 
   if (typeof nav.canShare === 'function' && typeof nav.share === 'function' && !isTxt) {
@@ -144,13 +143,11 @@ export async function shareExportFile(
       );
       if (txtStatus === 'ok') return 'shared-txt';
       if (txtStatus === 'aborted') return 'aborted';
-      downloadFile(file);
-      return 'fallback-download';
+      return 'unavailable';
     }
   }
 
-  downloadFile(file);
-  return 'fallback-download';
+  return 'unavailable';
 }
 
 /** Formats the non-blocking toast copy for a Share attempt (`null` on user cancel). */
@@ -167,13 +164,15 @@ export function formatShareExportToast(
   if (result === 'shared-txt') {
     return `Shared ${fileName} as .txt${suffix} — rename after saving if needed`;
   }
-  return `Share unsupported — downloaded ${fileName}${suffix}`;
+  return 'Native file share unavailable — choose Google Drive or Download';
 }
 
-/** Shares a file when possible, otherwise falls back to a download. */
+/** Shares a file when possible, otherwise explicitly falls back to a download. */
 export async function shareOrDownloadFile(file: File): Promise<ShareOrDownloadResult> {
   const result = await shareExportFile(file);
-  return result === 'shared' || result === 'shared-txt' || result === 'aborted'
-    ? 'share'
-    : 'download';
+  if (result === 'unavailable') {
+    downloadFile(file);
+    return 'download';
+  }
+  return 'share';
 }

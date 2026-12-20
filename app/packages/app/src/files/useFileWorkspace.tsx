@@ -5,6 +5,7 @@ import { flushRuntimeAutosave } from '../errors/crashLogService';
 import { PanelErrorBoundary } from '../errors/PanelErrorBoundary';
 import type { AppRuntime } from '../runtime';
 import type { ShowToast } from './projectFileActions';
+import type { SvgShareBridge } from './fileChromeProps';
 import { syncSvgContext } from './svgSession';
 import { usePrintabilityCheck } from './usePrintabilityCheck';
 import { useProjectFiles, type ProjectFilesWorkspace } from './useProjectFiles';
@@ -23,13 +24,17 @@ export function useFileWorkspace(
   solids?: readonly WorldSolidMesh[],
   onEnterPartMode?: () => void,
 ): ProjectFilesWorkspace {
-  const shareSvgRef = useRef<(() => void) | undefined>(undefined);
-  const files = useProjectFiles(runtime, showToast, clearToast, onEnterPartMode, shareSvgRef);
+  const svgBridgeRef = useRef<SvgShareBridge | undefined>(undefined);
+  const files = useProjectFiles(runtime, showToast, clearToast, onEnterPartMode, svgBridgeRef);
   const printability = usePrintabilityCheck(solids ?? EMPTY_SOLIDS);
   const canvas = useSyncExternalStore(runtime.subscribeCanvasSize, runtime.getCanvasSize);
   const desktop = canvas.width >= 1000;
   const svg = useSvgTransfer(runtime, showToast, desktop, mode, selectedNodeId, onExtrudeSvgSketch);
-  shareSvgRef.current = svg.beginShareSvg;
+  svgBridgeRef.current = {
+    shareQuickSvg: svg.beginShareSvg,
+    downloadQuickSvg: svg.beginDownloadQuickSvg,
+    saveQuickSvgToDrive: svg.beginSaveQuickSvgToDrive,
+  };
   useEffect(() => {
     syncSvgContext({ partMode: mode === 'part', selectedNodeId, desktop });
   }, [desktop, mode, selectedNodeId]);
@@ -37,7 +42,9 @@ export function useFileWorkspace(
     ...files.fileMenu,
     ...(desktop ? { onImportSvg: svg.beginPicker } : {}),
     onExportSvg: svg.beginExport,
-    onShareSvg: svg.beginShareSvg,
+    onShareSvg: () => {
+      void svg.beginShareSvg();
+    },
     ...(printability.onToggle
       ? {
           printabilityCheckEnabled: printability.enabled,

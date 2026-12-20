@@ -454,9 +454,27 @@ export async function saveSvgText(
   return 'download';
 }
 
-/** Shares an exported SVG File via Web Share API, falling back to browser download. */
+/** Shares an exported SVG File via Web Share API (never downloads silently). */
 export async function shareSvgText(name: string, svg: string): Promise<ShareExportResult> {
   return shareExportFile(new File([svg], name, { type: 'image/svg+xml' }));
+}
+
+function buildQuickSketchSvgFile(
+  runtime: AppRuntime,
+  selectedNodeId: string | null,
+  showToast: ShowToast,
+): { readonly name: string; readonly svg: string } | null {
+  const draft = exportSketchNow(runtime, selectedNodeId);
+  if (!draft) {
+    showToast('Open a sketch before exporting SVG.', 'warn');
+    return null;
+  }
+  const file = commitSvgExport(runtime, draft);
+  if (!file) {
+    showToast('Open a sketch before exporting SVG.', 'warn');
+    return null;
+  }
+  return file;
 }
 
 /** Immediately exports and shares the current sketch/visible sketches as an SVG file. */
@@ -464,18 +482,43 @@ export async function shareQuickSketchSvg(
   runtime: AppRuntime,
   selectedNodeId: string | null,
   showToast: ShowToast,
-): Promise<void> {
-  const draft = exportSketchNow(runtime, selectedNodeId);
-  if (!draft) {
-    showToast('Open a sketch before exporting SVG.', 'warn');
-    return;
-  }
-  const file = commitSvgExport(runtime, draft);
-  if (!file) {
-    showToast('Open a sketch before exporting SVG.', 'warn');
-    return;
-  }
+): Promise<ShareExportResult | 'empty'> {
+  const file = buildQuickSketchSvgFile(runtime, selectedNodeId, showToast);
+  if (!file) return 'empty';
   const result = await shareSvgText(file.name, file.svg);
   const toast = formatShareExportToast(file.name, result);
-  if (toast) showToast(toast);
+  if (toast) {
+    if (result === 'unavailable') showToast(toast, 'warn');
+    else showToast(toast);
+  }
+  return result;
+}
+
+/** Immediately downloads the current sketch/visible sketches as an SVG file. */
+export function downloadQuickSketchSvg(
+  runtime: AppRuntime,
+  selectedNodeId: string | null,
+  showToast: ShowToast,
+): boolean {
+  const file = buildQuickSketchSvgFile(runtime, selectedNodeId, showToast);
+  if (!file) return false;
+  downloadFile(new File([file.svg], file.name, { type: 'image/svg+xml' }));
+  showToast(`Exported ${file.name}`);
+  return true;
+}
+
+/** Downloads the current sketch/visible sketches as SVG and opens Google Drive for upload. */
+export function saveQuickSketchSvgToGoogleDrive(
+  runtime: AppRuntime,
+  selectedNodeId: string | null,
+  showToast: ShowToast,
+): boolean {
+  const file = buildQuickSketchSvgFile(runtime, selectedNodeId, showToast);
+  if (!file) return false;
+  downloadFile(new File([file.svg], file.name, { type: 'image/svg+xml' }));
+  if (typeof window !== 'undefined' && typeof window.open === 'function') {
+    window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
+  }
+  showToast(`Saved ${file.name} — upload it in Google Drive`);
+  return true;
 }

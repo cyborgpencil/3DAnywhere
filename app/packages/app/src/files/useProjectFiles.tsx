@@ -37,10 +37,11 @@ import {
   setLayFlatExportPref,
   setPreserveAssemblyExportPref,
 } from './exportPrefs';
-import { buildProjectFilesChromeProps } from './fileChromeProps';
+import { buildProjectFilesChromeProps, type SvgShareBridge } from './fileChromeProps';
 import { buildFileMenu } from './fileMenuBuilder';
 import { useImport3dDialog } from './import3d/useImport3dDialog';
 import { loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
+import { loadSvgFeature } from './svgLoader';
 import {
   canSaveOpenProjectDirectly,
   listSavedProjectsForSaveAs,
@@ -401,20 +402,34 @@ function toImport3dChromeProps(dialog: ReturnType<typeof useImport3dDialog>) {
   };
 }
 
+function makeOpenShareSheetHandler(
+  runtime: AppRuntime,
+  setShareSheetTarget: (target: ShareSheetTarget | null) => void,
+) {
+  return (target: ShareSheetTarget = 'project'): void => {
+    void loadFileTransfer()
+      .then((mod) => {
+        mod.prewarmStepExport(runtime);
+      })
+      .catch(() => undefined);
+    void loadSvgFeature().catch(() => undefined);
+    setShareSheetTarget(target);
+  };
+}
+
 /** Owns the Settings/Files menu file commands, hidden file input, and confirm dialogs. */
 export function useProjectFiles(
   runtime: AppRuntime,
   showToast: ShowToast,
   clearToast?: () => void,
   onEnterPartMode?: () => void,
-  onShareSvgRef?: { readonly current: (() => void) | undefined },
+  svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined },
 ): ProjectFilesWorkspace {
   const inputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const modal = useProjectModalState();
   const [listVersion, setListVersion] = useState(0);
-  const crashContainmentEnabled = true;
-  const errorReportCount = useCrashErrorReportCount(crashContainmentEnabled, listVersion);
+  const errorReportCount = useCrashErrorReportCount(true, listVersion);
   const bumpListVersion = (): void => {
     setListVersion((v) => v + 1);
   };
@@ -449,12 +464,9 @@ export function useProjectFiles(
       run,
     }),
     onMenuOpen: bumpListVersion,
-    onOpenShareSheet: (target: ShareSheetTarget = 'project') => {
-      void loadFileTransfer().catch(() => undefined);
-      modal.setShareSheetTarget(target);
-    },
+    onOpenShareSheet: makeOpenShareSheetHandler(runtime, modal.setShareSheetTarget),
     onDiagnostics: openDiagnosticsModal,
-    ...buildErrorReportMenuProps(runtime, crashContainmentEnabled, errorReportCount, showToast),
+    ...buildErrorReportMenuProps(runtime, true, errorReportCount, showToast),
     onStorageDiagnostics: openStorageDiagnosticsModal,
     storageUsageTag,
     schemaWarning,
@@ -472,8 +484,9 @@ export function useProjectFiles(
     onImageFileChange,
     ...modal,
     fileMenu,
-    onShareSvgRef,
+    svgShareBridgeRef,
     layFlatExport: layFlat.layFlatExport,
+    preserveAssemblyExport: showPreserveToggle ? layFlat.preserveAssemblyExport : false,
     onProjectsChanged: bumpListVersion,
     runtime,
     showToast,

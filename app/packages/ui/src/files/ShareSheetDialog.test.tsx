@@ -88,7 +88,7 @@ describe('ShareSheetDialog and shareSheetLinks', () => {
     expect(mailQuery.get('body')).toContain('https://3danywhere.vercel.app');
   });
 
-  it('renders Messages, Email, Copy, and More when Web Share is present and calls handlers', async () => {
+  it('renders Google Drive, Download, Messages, Email, Copy, and More when Web Share is present and calls handlers', async () => {
     Object.defineProperty(navigator, 'share', {
       configurable: true,
       value: vi.fn(() => Promise.resolve()),
@@ -99,24 +99,49 @@ describe('ShareSheetDialog and shareSheetLinks', () => {
       value: { writeText },
     });
 
+    const onGoogleDrive = vi.fn();
+    const onDownload = vi.fn();
     const onCopied = vi.fn();
     const onMore = vi.fn();
     const onClose = vi.fn();
-    const el = renderDialog({ onCopied, onMore, onClose });
+    const el = renderDialog({
+      fileShareSupported: true,
+      onGoogleDrive,
+      onDownload,
+      onCopied,
+      onMore,
+      onClose,
+    });
 
     expect(findByTestId(el, 'share-sheet-dialog')).not.toBeNull();
     expect(findByTestId(el, 'share-sheet-item')?.textContent).toBe('Alpha Bracket.3da');
 
+    const driveBtn = findByTestId(el, 'share-sheet-drive') as HTMLButtonElement;
+    const downloadBtn = findByTestId(el, 'share-sheet-download') as HTMLButtonElement;
     const messages = findByTestId(el, 'share-sheet-messages') as HTMLAnchorElement;
     const email = findByTestId(el, 'share-sheet-email') as HTMLAnchorElement;
     const copyBtn = findByTestId(el, 'share-sheet-copy') as HTMLButtonElement;
     const moreBtn = findByTestId(el, 'share-sheet-more') as HTMLButtonElement;
+    expect(driveBtn.textContent).toContain('Google Drive');
+    expect(downloadBtn.textContent).toContain('Download');
     expect(messages.getAttribute('href')?.startsWith('sms:?body=')).toBe(true);
     expect(email.getAttribute('href')?.startsWith('mailto:?subject=')).toBe(true);
     expect(messages.textContent).toContain('Messages');
     expect(email.textContent).toContain('Email');
     expect(copyBtn.textContent).toContain('Copy');
     expect(moreBtn.textContent).toContain('More');
+    expect(findByTestId(el, 'share-sheet-hint')?.textContent).toContain('Save to Drive');
+
+    act(() => {
+      driveBtn.click();
+    });
+    expect(onGoogleDrive).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      downloadBtn.click();
+    });
+    expect(onDownload).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       copyBtn.click();
@@ -129,11 +154,11 @@ describe('ShareSheetDialog and shareSheetLinks', () => {
     act(() => {
       moreBtn.click();
     });
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(onMore).toHaveBeenCalledTimes(1);
   });
 
-  it('hides More when Web Share API is missing and reports copy error cleanly on clipboard failure', async () => {
+  it('hides More when Web Share API is missing, shows desktop Drive hint, and reports copy error cleanly', async () => {
     Object.defineProperty(navigator, 'share', {
       configurable: true,
       value: undefined,
@@ -146,9 +171,19 @@ describe('ShareSheetDialog and shareSheetLinks', () => {
     const onCopied = vi.fn();
     const onCopyError = vi.fn();
     const onClose = vi.fn();
-    const el = renderDialog({ onCopied, onCopyError, onClose });
+    const el = renderDialog({
+      fileShareSupported: false,
+      onGoogleDrive: vi.fn(),
+      onDownload: vi.fn(),
+      onCopied,
+      onCopyError,
+      onClose,
+    });
 
     expect(findByTestId(el, 'share-sheet-more')).toBeNull();
+    expect(findByTestId(el, 'share-sheet-drive')).not.toBeNull();
+    expect(findByTestId(el, 'share-sheet-download')).not.toBeNull();
+    expect(findByTestId(el, 'share-sheet-hint')?.textContent).toContain('new tab');
     const copyBtn = findByTestId(el, 'share-sheet-copy') as HTMLButtonElement;
     await act(async () => {
       copyBtn.click();

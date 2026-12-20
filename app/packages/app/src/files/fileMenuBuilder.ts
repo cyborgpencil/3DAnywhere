@@ -47,13 +47,15 @@ function buildTransferCallbacks(draft: FileMenuDraft) {
   const layFlat = draft.layFlatExport ?? true;
   const preserveAssembly = draft.preserveAssemblyExport ?? false;
   const transfer = (
-    work: (mod: Awaited<ReturnType<typeof requireFileTransfer>>) => Promise<void>,
+    work: (mod: Awaited<ReturnType<typeof requireFileTransfer>>) => Promise<unknown>,
     fallback: string,
   ) => {
     return () => {
       const loaded = getLoadedFileTransfer();
       if (loaded) {
-        run(() => work(loaded), fallback);
+        run(async () => {
+          await work(loaded);
+        }, fallback);
         return;
       }
       run(async () => {

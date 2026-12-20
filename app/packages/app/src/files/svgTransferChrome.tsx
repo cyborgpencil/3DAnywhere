@@ -286,7 +286,10 @@ function triggerSvgExportOrShare(
     void shareSvgText(file.name, file.svg).then(
       (result) => {
         const msg = formatShareExportToast(file.name, result);
-        if (msg) props.showToast(msg);
+        if (msg) {
+          if (result === 'unavailable') props.showToast(msg, 'warn');
+          else props.showToast(msg);
+        }
       },
       () => {
         props.showToast('SVG share failed.', 'warn');

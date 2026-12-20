@@ -1,5 +1,6 @@
 export { analyzeMeshesPrintability, inspectImport3dHeader } from '@3da/io';
 export {
+  GOOGLE_DRIVE_UPLOAD_URL,
   buildMeshExport,
   buildProjectArchive,
   buildStepExport,
@@ -9,7 +10,11 @@ export {
   exportStepFile,
   importBytes,
   import3dModelBytes,
+  openGoogleDriveTab,
   prewarmStepExport,
   reloadMeshAttachments,
+  saveMeshToGoogleDrive,
+  saveProjectToGoogleDrive,
+  saveStepToGoogleDrive,
   shareProjectOrLink,
 } from './fileTransfer';

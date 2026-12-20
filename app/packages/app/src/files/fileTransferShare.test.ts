@@ -6,11 +6,15 @@ import type { AppRuntime } from '../runtime';
 import { buildFileMenu } from './fileMenuBuilder';
 import { loadFileTransfer } from './fileTransferLoader';
 import {
+  GOOGLE_DRIVE_UPLOAD_URL,
   clearStepExportCacheForTests,
   exportMeshFile,
   exportProjectArchive,
   exportStepFile,
   prewarmStepExport,
+  saveMeshToGoogleDrive,
+  saveProjectToGoogleDrive,
+  saveStepToGoogleDrive,
   shareProjectOrLink,
 } from './fileTransfer';
 
@@ -221,12 +225,12 @@ describe('fileTransfer Share integration (Chromium allowlist)', () => {
     );
   });
 
-  it('handles .3da share as .3da.txt, silent AbortError cancel, and unsupported fallback download', async () => {
+  it('handles .3da share as .3da.txt, silent AbortError cancel, and unavailable without downloading', async () => {
     const { runtime, markExported, dismissNotice } = makeStubRuntime();
     const showToast = vi.fn();
     const shareFn = installShareMock(() => Promise.resolve());
 
-    await exportProjectArchive(runtime, showToast, true);
+    expect(await exportProjectArchive(runtime, showToast, true)).toBe('shared-txt');
     expect(shareFn.mock.calls[0]?.[0]?.files?.[0]?.name).toMatch(/\.3da\.txt$/);
     expect(shareFn.mock.calls[0]?.[0]?.files?.[0]?.type).toBe('text/plain');
     expect(markExported).toHaveBeenCalledTimes(1);
@@ -238,7 +242,7 @@ describe('fileTransfer Share integration (Chromium allowlist)', () => {
     markExported.mockClear();
     showToast.mockClear();
     installShareMock(() => Promise.reject(new DOMException('Cancelled', 'AbortError')));
-    await exportProjectArchive(runtime, showToast, true);
+    expect(await exportProjectArchive(runtime, showToast, true)).toBe('aborted');
     expect(markExported).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
     expect(clickSpy).not.toHaveBeenCalled();
@@ -247,25 +251,29 @@ describe('fileTransfer Share integration (Chromium allowlist)', () => {
       () => Promise.resolve(),
       () => false,
     );
-    await exportProjectArchive(runtime, showToast, true);
-    expect(markExported).toHaveBeenCalledTimes(1);
-    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(await exportProjectArchive(runtime, showToast, true)).toBe('unavailable');
+    expect(markExported).not.toHaveBeenCalled();
+    expect(clickSpy).not.toHaveBeenCalled();
     expect(showToast).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^Share unsupported — downloaded .*\.3da$/),
+      'Native file share unavailable — choose Google Drive or Download',
+      'warn',
     );
   });
 
-  it('falls back cleanly without permission-denied toast and calls navigator.share synchronously when preloaded', async () => {
+  it('returns unavailable without downloading on permission-denied and calls navigator.share synchronously when preloaded', async () => {
     const { runtime, markExported } = makeStubRuntime();
     const showToast = vi.fn();
     const shareFn = installShareMock(() =>
       Promise.reject(new DOMException('Permission denied', 'NotAllowedError')),
     );
 
-    await exportMeshFile(runtime, showToast, 'stl', { layFlat: true, share: true });
-    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(await exportMeshFile(runtime, showToast, 'stl', { layFlat: true, share: true })).toBe(
+      'unavailable',
+    );
+    expect(clickSpy).not.toHaveBeenCalled();
     expect(showToast).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^Share unsupported — downloaded .*\.stl \(laid flat\)$/),
+      'Native file share unavailable — choose Google Drive or Download',
+      'warn',
     );
     expect(String(showToast.mock.calls.at(-1)?.[0] ?? '').toLowerCase()).not.toContain(
       'permission denied',
@@ -295,6 +303,38 @@ describe('fileTransfer Share integration (Chromium allowlist)', () => {
     expect(syncShareFn.mock.calls[0]?.[0]?.files?.[0]?.name).toMatch(/\.stl\.txt$/);
     expect(shareFn).toHaveBeenCalledTimes(1);
     expect(markExported).not.toHaveBeenCalled();
+  });
+
+  it('saves locally and opens Google Drive tab for desktop Drive helpers', async () => {
+    const { runtime, markExported, dismissNotice } = makeStubRuntime();
+    const showToast = vi.fn();
+    installShareMock(
+      () => Promise.resolve(),
+      () => false,
+    );
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+
+    expect(await saveProjectToGoogleDrive(runtime, showToast)).toBe(true);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith(GOOGLE_DRIVE_UPLOAD_URL, '_blank', 'noopener,noreferrer');
+    expect(markExported).toHaveBeenCalledTimes(1);
+    expect(dismissNotice).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Saved .*\.3da — upload it in Google Drive$/),
+    );
+
+    expect(saveMeshToGoogleDrive(runtime, showToast, 'stl', { layFlat: true })).toBe(true);
+    expect(clickSpy).toHaveBeenCalledTimes(2);
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Saved .*\.stl \(laid flat\) — upload it in Google Drive$/),
+    );
+
+    expect(await saveStepToGoogleDrive(runtime, showToast)).toBe(true);
+    expect(clickSpy).toHaveBeenCalledTimes(3);
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Saved .*\.step — upload it in Google Drive$/),
+    );
+    openSpy.mockRestore();
   });
 
   it('shares OBJ and GLB as .txt and routes shareProjectOrLink to .3da.txt file share under Chromium allowlist', async () => {
