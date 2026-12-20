@@ -50,6 +50,71 @@ Status: Phase 1A + Phase 1B + Phase 2 + Square & Rectangle hook ends built and d
 - **Built-in presets (`HOOK-SQ-RECT-G5`):** Added `square-shelf-s` (`Square-over-bar / Shelf S-Hook`) and `rect-frame-c` (`Rectangular-frame C-Hook`) beside `s-hook`, `c-hook`, `j-hook`, `double-j`, and `round-s-hook`.
 - **Live ghost & validation (`HOOK-SQ-RECT-G6`):** Every edit (shape, size, corner radius, opening, return lip, tip style, direction, angle, stock) refreshes the live cyan ghost preview immediately (`parametricGhostAllDefs.test.ts`); `validateSquareRectEnd` and same-side C-hook collision checks guard oversized corner radii, extreme mouth angles (`30..150 deg`), center-spine intersections (`>= 0.6 mm` clearance), and colliding return lips with clear inline validation errors while retaining the last valid ghost.
 
-## 5. Planned Follow-ups
+## 5. Callouts & Plain-Language Tooltips (Planned — Mockups Built)
+
+- **Design & mockups:** `design/param-addon/mockups/param-hooks-callouts-tooltips-spec.json` (`param-hooks-callouts-01..06`, B&W sketch kit, desktop `1280 × 720` and crease-safe inner screen `752 × 835`, panel left of `fold x = 376` with `>= 44 px` touch targets, callouts clamped to `x = 392..660`).
+- **Implementation boundary:** Strictly inside `app/packages/features/param-addon/` (`hookDefinition.ts`, `ParamAddonFields.tsx`, `ParamAddonForm.tsx`, `ParamAddonPanel.tsx`, planned `HookGhostCalloutOverlay.tsx`), reusing `ParamAddonPanel`'s existing `viewport` / `projectWorldToScreen` projection pipeline (`LBracketGhostOverlay.tsx` + imperative camera tracking) and `Hole` spacing dimension line/badge styling. Zero `@3da/core`, document schema, or shared architecture changes.
+- **Open questions & stated guesses (`HOOK-CALLOUT-G1..G6`):**
+  - `HOOK-CALLOUT-G1`: 3D viewport callouts render on the live ghost preview with short leader lines and live imperative camera re-projection.
+  - `HOOK-CALLOUT-G2`: Callouts adapt dynamically to stock profile (`flat` vs `round`) and per-end shape (`round`, `square`, `rectangle`, or mixed) and update live with edits and `mm / in` units.
+  - `HOOK-CALLOUT-G3`: Ephemeral `Show callouts` checkbox defaults to `ON` while configuring, toggles callouts immediately, is never persisted to the document, and leaves zero callouts on the generated solid after `Generate` or `Update & Regenerate`.
+  - `HOOK-CALLOUT-G4`: Hovering, keyboard-focusing, or tapping a hook field highlights its matching viewport callout badge and leader line (staying highlighted while that field's `?` help popover is open).
+  - `HOOK-CALLOUT-G5`: Every hook field, stock control, and all 7 built-in presets receive plain-language tooltip and `?` help copy, keeping the `?` badge, `~400 ms` desktop hover tooltip, keyboard focus, `~450 ms` touch long-press / tap `OptionHelpPopover`, disabled-field reason prefix, and live `mm / in` conversion.
+  - `HOOK-CALLOUT-G6`: A 2D screen-space de-overlap pass clamps callout badges clear of the Configure panel, right rail, and inner-screen fold crease (`x >= 384`) so badges stay readable and never cover the hook ghost.
+
+### Viewport Callout Anatomy Table
+
+| Callout Label             | Parameter Key(s)                        | Anchor Feature on Ghost                                      | Shown When                               |
+| ------------------------- | --------------------------------------- | ------------------------------------------------------------ | ---------------------------------------- |
+| `Center spine: <len>`     | `centerLength`                          | Straight central shank midpoint along `+Y` (with span ticks) | Always                                   |
+| `Thickness: <t>`          | `stockThickness`                        | Outer wall thickness on spine                                | `stockShape === 'flat'`                  |
+| `Wire dia: <d>`           | `stockThickness`                        | Cross-section diameter on wire shank                         | `stockShape === 'round'`                 |
+| `Bar width: <w>`          | `stockWidth`                            | Oblique depth edge along `+Z` on spine                       | `stockShape === 'flat'`                  |
+| `End A/B inner R: <r>`    | `endARadius` / `endBRadius`             | Inner circular bend arc apex                                 | End shape is `'round'`                   |
+| `End A/B sweep: <deg>°`   | `endASweepDeg` / `endBSweepDeg`         | Outer curved arc near sweep endpoint                         | End shape is `'round'`                   |
+| `End A/B inner size: <s>` | `endAInnerSize` / `endBInnerSize`       | Square inner opening span                                    | End shape is `'square'`                  |
+| `End A/B inner W: <w>`    | `endAInnerWidth` / `endBInnerWidth`     | Rectangle inner width span                                   | End shape is `'rectangle'`               |
+| `End A/B inner D: <d>`    | `endAInnerDepth` / `endBInnerDepth`     | Rectangle inner depth span                                   | End shape is `'rectangle'`               |
+| `End A/B corner R: <cr>`  | `endACornerRadius` / `endBCornerRadius` | Inside bend corner fillet vertex                             | End shape is `'square'` or `'rectangle'` |
+| `End A/B mouth: <gap>`    | `endAOpening` / `endBOpening`           | Double-arrow span between hook tip and spine                 | Always                                   |
+| `End A/B tip len: <len>`  | `endATipLength` / `endBTipLength`       | Straight return lip past the bend                            | Always                                   |
+| `End A/B tip: Round/Flat` | `endATipStyle` / `endBTipStyle`         | End cap surface of the return lip                            | Always                                   |
+
+### Plain-Language Tooltip Copy Table (Fields & Presets)
+
+| Key / Preset ID                         | Plain-Language Copy (mm values auto-convert when `in` mode is active)                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stockShape`                            | Choose between a flat rectangular bar (strongest printed flat on the bed) and a round circular wire profile.                                                       |
+| `stockThickness`                        | Thickness of the flat bar in the hook plane, or the diameter of the round wire. Thicker stock increases load strength.                                             |
+| `stockWidth`                            | Depth of the flat bar perpendicular to the hook curve (print-bed height along +Z). Disabled when Round wire is selected because wire has a circular cross-section. |
+| `centerLength`                          | Straight shank length connecting the inner bends of End A and End B. Increase this to span farther between rails or hanging points.                                |
+| `edgeFillet`                            | Small rounding radius applied to sharp flat-bar tip corners so edges feel smoother and snag less. Disabled when Round wire is selected.                            |
+| `endAShape` / `endBShape`               | Profile shape for this loop: Round arc for rods and rings, Square for equal-sided bars or shelves, or Rectangle for wider flat frames.                             |
+| `endADirection` / `endBDirection`       | Side this end bends toward at 0° rotation (Left `-X` or Right `+X`). Opposite directions make an S-hook; matching directions make a C-hook.                        |
+| `endAAngleDeg` / `endBAngleDeg`         | Rotates this end loop around the center spine (0–360°) so the two hooks can face perpendicular or skewed directions for twisted hangers.                           |
+| `endARadius` / `endBRadius`             | Inside bend radius of the round loop (throat diameter is 2× this value). Match or slightly exceed the rod or ring diameter it hangs over.                          |
+| `endAInnerSize` / `endBInnerSize`       | Inside opening width and depth of the square loop (equal on all three inner sides). Add clearance so the hook slips over a square bar or shelf edge.               |
+| `endAInnerWidth` / `endBInnerWidth`     | Inside width across the flat bottom/top of the rectangular loop, parallel to the open mouth.                                                                       |
+| `endAInnerDepth` / `endBInnerDepth`     | Inside throat depth of the rectangular loop from the bend wall down toward the return lip.                                                                         |
+| `endACornerRadius` / `endBCornerRadius` | Rounding radius inside the square or rectangle bend corners. Set to 0 for crisp square corners or raise it for smoother stress-relieved bends.                     |
+| `endAOpening` / `endBOpening`           | Open gap between the hook tip and center spine that a bar, rod, or strap slips through. Widens or closes automatically around the bend.                            |
+| `endASweepDeg` / `endBSweepDeg`         | How far the round arc wraps around (180° is a standard half-circle, 135° is an open J-hook, 90° is a shallow foot, and 270° is a tight closed loop).               |
+| `endATipStyle` / `endBTipStyle`         | End cap shape on the tip of the hook: Round cap adds a smooth semicircle/hemisphere, while Flat cap leaves a crisp squared end.                                    |
+| `endATipLength` / `endBTipLength`       | Straight return lip extending past the bend before the tip cap. Longer lips help keep the hook from slipping off a bar.                                            |
+| Preset: `s-hook`                        | Standard flat-bar S-hook with matching 12 mm round bends facing opposite sides (180° sweep, 10 mm mouth opening, 4 mm rounded tips).                               |
+| Preset: `c-hook`                        | Flat-bar C-hook with matching 12 mm round bends facing the same side (180° sweep, 10 mm mouth opening, 4 mm rounded tips).                                         |
+| Preset: `j-hook`                        | Deep single-ended J-hook: wide 14 mm round hanging loop at End A and a compact 90° flat-tipped bottom foot at End B (85 mm spine).                                 |
+| Preset: `double-j`                      | Symmetric open Double J-hook with opposing 135° bends, 12 mm openings, and 6 mm rounded tips for quick hang-and-lift clearance.                                    |
+| Preset: `round-s-hook`                  | Round-wire S-hook swept from 6 mm circular stock with opposing 12 mm round loops and smooth hemispherical end caps.                                                |
+| Preset: `square-shelf-s`                | Flat-bar S-hook with 22 mm square loops on both ends to hang flat over shelves, brackets, or square tubing (8 mm flat return lips).                                |
+| Preset: `rect-frame-c`                  | Flat-bar C-hook with matching 32 × 18 mm rectangular loops facing the same side to slip around flat frames or wide rails (8 mm flat lips).                         |
+
+### Interaction Rules
+
+- **Desktop:** Hovering (~400 ms) or keyboard-focusing a field or preset chip shows the plain-language tooltip and highlights the matching callout on the live ghost; clicking `?` toggles `OptionHelpPopover` anchored cleanly without obscuring the hook.
+- **Inner screen (`752 × 835`):** Configure panel and `OptionHelpPopover` stay strictly left of `fold x = 376` with `>= 44 px` touch targets; tapping `?` or long-pressing a field row (~450 ms) opens `OptionHelpPopover` with live `mm / in` conversion and keeps the matching callout highlighted in the right pane (`x = 392..660`).
+- **Disabled fields:** Keep the disabled reason prefix first, followed by the plain-language description (`Not used for round wire. · …`).
+
+## 6. Planned Follow-ups
 
 - Add wall/pegboard mounting plates & counterbored holes for Parametric Hooks.

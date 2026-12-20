@@ -1,0 +1,2269 @@
+{
+  "chunk": "param-hooks-callouts-tooltips",
+  "feature": "Parametric Hook Callouts and Plain-Language Tooltips",
+  "guesses": [
+    "HOOK-CALLOUT-G1: 3D viewport callouts render on the live ghost preview inside ParamAddonPanel (following LBracketGhostOverlay projection and Hole spacing dimension line/badge styling), using short leader lines to the measured hook features with live imperative camera re-projection.",
+    "HOOK-CALLOUT-G2: Viewport callouts adapt dynamically to stock profile and end shapes — Center spine, Thickness (flat bar) or Wire dia (round wire), Bar width (flat bar only), and per-end Inner R + Sweep (Round), Inner size (Square), Inner W + Inner D (Rectangle), Corner R (Square/Rectangle), Mouth, Tip len, and Tip style — updating live as values, stock, or mm/in units change.",
+    "HOOK-CALLOUT-G3: An ephemeral Show callouts toggle in the Hook Configure form defaults to ON while configuring, hides/shows viewport callouts immediately, is not persisted in the document schema, and callouts are never left on the generated solid after Generate or Update & Regenerate.",
+    "HOOK-CALLOUT-G4: Hovering, focusing (keyboard), or tapping any hook field highlights its matching viewport callout badge and leader line (and keeps the highlight active while that field's ? help popover is open).",
+    "HOOK-CALLOUT-G5: Replace terse hook field help copy and generic preset chip tooltips ('Apply preset values') with plain-language explanations for every stock control, end parameter, and all 7 built-in hook presets, keeping the ? badge, ~400 ms desktop hover tooltip, keyboard focus, ~450 ms touch long-press / tap OptionHelpPopover, disabled-field reason text, and live mm/in conversion.",
+    "HOOK-CALLOUT-G6: Callout badges run a 2D screen-space de-overlap pass clamped clear of the Configure panel, right rail, and the 752 x 835 inner-screen fold crease (x >= 384) so labels stay readable and never cover the hook ghost."
+  ],
+  "frames": [
+    {
+      "name": "param-hooks-callouts-01-desktop-round",
+      "layout": "desktop",
+      "title": "Parametric Hook — Round S-Hook Callouts (Desktop)",
+      "caption": "1280x720 desktop Parametric Hook Configure panel with Show callouts ON, End A inner radius active/focused, and short-leader dimension & anatomy callouts on the live Round S-Hook ghost.",
+      "chrome": {
+        "subtitle": "Part — Parametric Hook (Live Callouts)",
+        "right_label": "B&W sketch: Round S-Hook callouts",
+        "mode": "Part",
+        "active_left": "More",
+        "outliner_items": [
+          "Component 1",
+          "Parametric Hook",
+          "Body 1 (Flat bar)"
+        ],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Hook Spine", "End A (Round)", "End B (Round)"]
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 96,
+          "y": 52,
+          "w": 350,
+          "title": "Parametric Hook [Live ghost]",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Preset:",
+              "options": ["S-Hook", "C-Hook", "J-Hook", "Shelf S"],
+              "active": "S-Hook"
+            },
+            {
+              "kind": "checkbox",
+              "label": "Show callouts (ghost only, default ON)",
+              "checked": true
+            },
+            {
+              "kind": "pills",
+              "label": "Stock:",
+              "options": ["Flat bar", "Round wire"],
+              "active": "Flat bar"
+            },
+            { "kind": "field", "label": "Thick / dia", "value": "6.0 mm  [?]" },
+            { "kind": "field", "label": "Bar width", "value": "12.0 mm  [?]" },
+            {
+              "kind": "field",
+              "label": "Center spine",
+              "value": "80.0 mm  [?]"
+            },
+            {
+              "kind": "note",
+              "text": "End A (Top Loop) — Round",
+              "bold": true
+            },
+            {
+              "kind": "field",
+              "label": "Inner radius *",
+              "value": "12.0 mm  [?]"
+            },
+            { "kind": "field", "label": "Mouth gap", "value": "10.0 mm  [?]" },
+            { "kind": "field", "label": "Arc sweep", "value": "180 deg  [?]" },
+            { "kind": "field", "label": "Tip length", "value": "4.0 mm  [?]" },
+            {
+              "kind": "pills",
+              "label": "Tip:",
+              "options": ["Round cap", "Flat cap"],
+              "active": "Round cap"
+            },
+            {
+              "kind": "note",
+              "text": "End B: Round · R12 · 180 deg · Right (+X)",
+              "bold": false
+            }
+          ],
+          "buttons": ["Save def", "Generate"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 283,
+          "w": 330,
+          "h": 28,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 4
+        },
+        {
+          "type": "badge",
+          "x": 626,
+          "y": 54,
+          "w": 248,
+          "h": 26,
+          "label": "Ghost callouts: ON (not on solid)",
+          "size": 11.5
+        },
+        {
+          "type": "circle",
+          "cx": 692,
+          "cy": 242,
+          "r": 57,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 692,
+          "cy": 242,
+          "r": 39,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 630,
+          "y": 242,
+          "w": 124,
+          "h": 64,
+          "fill": "#ffffff",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "circle",
+          "cx": 788,
+          "cy": 438,
+          "r": 57,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 788,
+          "cy": 438,
+          "r": 39,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 726,
+          "y": 374,
+          "w": 124,
+          "h": 64,
+          "fill": "#ffffff",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "rect",
+          "x": 731,
+          "y": 242,
+          "w": 18,
+          "h": 196,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 732,
+          "y1": 242,
+          "x2": 748,
+          "y2": 242,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "line",
+          "x1": 732,
+          "y1": 438,
+          "x2": 748,
+          "y2": 438,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "rect",
+          "x": 635,
+          "y": 242,
+          "w": 18,
+          "h": 30,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.9
+        },
+        {
+          "type": "line",
+          "x1": 636,
+          "y1": 242,
+          "x2": 652,
+          "y2": 242,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "circle",
+          "cx": 644,
+          "cy": 272,
+          "r": 9,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 636,
+          "y1": 272,
+          "x2": 652,
+          "y2": 272,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "rect",
+          "x": 827,
+          "y": 408,
+          "w": 18,
+          "h": 30,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.9
+        },
+        {
+          "type": "line",
+          "x1": 828,
+          "y1": 438,
+          "x2": 844,
+          "y2": 438,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "circle",
+          "cx": 836,
+          "cy": 408,
+          "r": 9,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 828,
+          "y1": 408,
+          "x2": 844,
+          "y2": 408,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "line",
+          "x1": 749,
+          "y1": 242,
+          "x2": 761,
+          "y2": 234,
+          "sw": 1.0,
+          "dash": "3,3"
+        },
+        {
+          "type": "line",
+          "x1": 761,
+          "y1": 234,
+          "x2": 761,
+          "y2": 374,
+          "sw": 1.0,
+          "dash": "3,3"
+        },
+        {
+          "type": "line",
+          "x1": 749,
+          "y1": 374,
+          "x2": 761,
+          "y2": 374,
+          "sw": 1.0,
+          "dash": "3,3"
+        },
+        {
+          "type": "rect",
+          "x": 462,
+          "y": 116,
+          "w": 188,
+          "h": 30,
+          "fill": "#e6e6e6",
+          "stroke": "#000000",
+          "sw": 2.8,
+          "rx": 12
+        },
+        {
+          "type": "centered_text",
+          "cx": 556,
+          "cy": 131,
+          "txt": "* End A inner R: 12 mm",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 622,
+          "y1": 146,
+          "x2": 669,
+          "y2": 212,
+          "sw": 2.4
+        },
+        {
+          "type": "circle",
+          "cx": 669,
+          "cy": 212,
+          "r": 4,
+          "fill": "#000000",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "badge",
+          "x": 760,
+          "y": 120,
+          "w": 134,
+          "h": 24,
+          "label": "Sweep: 180 deg",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 760,
+          "y1": 136,
+          "x2": 722,
+          "y2": 196,
+          "sw": 1.2
+        },
+        {
+          "type": "circle",
+          "cx": 722,
+          "cy": 196,
+          "r": 3,
+          "fill": "#000000",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "arrow",
+          "x1": 656,
+          "y1": 258,
+          "x2": 728,
+          "y2": 258,
+          "sw": 1.2,
+          "head_len": 7,
+          "head_w": 5
+        },
+        {
+          "type": "arrow",
+          "x1": 728,
+          "y1": 258,
+          "x2": 656,
+          "y2": 258,
+          "sw": 1.2,
+          "head_len": 7,
+          "head_w": 5
+        },
+        {
+          "type": "badge",
+          "x": 462,
+          "y": 214,
+          "w": 128,
+          "h": 24,
+          "label": "Mouth: 10 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 590,
+          "y1": 226,
+          "x2": 635,
+          "y2": 226,
+          "sw": 1.0,
+          "dash": "2,2"
+        },
+        {
+          "type": "line",
+          "x1": 590,
+          "y1": 226,
+          "x2": 674,
+          "y2": 258,
+          "sw": 1.1
+        },
+        {
+          "type": "badge",
+          "x": 462,
+          "y": 262,
+          "w": 124,
+          "h": 24,
+          "label": "Tip len: 4 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 586,
+          "y1": 274,
+          "x2": 636,
+          "y2": 262,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 462,
+          "y": 300,
+          "w": 136,
+          "h": 24,
+          "label": "Tip: Round cap",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 598,
+          "y1": 312,
+          "x2": 640,
+          "y2": 280,
+          "sw": 1.2
+        },
+        {
+          "type": "line",
+          "x1": 716,
+          "y1": 242,
+          "x2": 716,
+          "y2": 438,
+          "sw": 1.2
+        },
+        {
+          "type": "line",
+          "x1": 711,
+          "y1": 242,
+          "x2": 721,
+          "y2": 242,
+          "sw": 1.2
+        },
+        {
+          "type": "line",
+          "x1": 711,
+          "y1": 438,
+          "x2": 721,
+          "y2": 438,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 466,
+          "y": 366,
+          "w": 168,
+          "h": 26,
+          "label": "Center spine: 80 mm",
+          "size": 11.5,
+          "sw": 1.5
+        },
+        {
+          "type": "line",
+          "x1": 634,
+          "y1": 379,
+          "x2": 716,
+          "y2": 379,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 858,
+          "y": 248,
+          "w": 152,
+          "h": 24,
+          "label": "Thickness: 6 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 858,
+          "y1": 260,
+          "x2": 749,
+          "y2": 280,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 858,
+          "y": 286,
+          "w": 152,
+          "h": 24,
+          "label": "Bar width: 12 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 858,
+          "y1": 298,
+          "x2": 761,
+          "y2": 318,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 866,
+          "y": 364,
+          "w": 134,
+          "h": 24,
+          "label": "Mouth: 10 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 866,
+          "y1": 376,
+          "x2": 796,
+          "y2": 420,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 866,
+          "y": 402,
+          "w": 152,
+          "h": 24,
+          "label": "Tip: 4 mm Round",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 866,
+          "y1": 414,
+          "x2": 844,
+          "y2": 410,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 584,
+          "y": 514,
+          "w": 168,
+          "h": 24,
+          "label": "End B sweep: 180 deg",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 698,
+          "y1": 514,
+          "x2": 756,
+          "y2": 476,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 814,
+          "y": 514,
+          "w": 176,
+          "h": 24,
+          "label": "End B inner R: 12 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 850,
+          "y1": 514,
+          "x2": 814,
+          "y2": 468,
+          "sw": 1.2
+        },
+        {
+          "type": "callout",
+          "x": 468,
+          "y": 566,
+          "w": 546,
+          "h": 88,
+          "title": "Active-field highlight & live update",
+          "lines": [
+            "Hovering, focusing, or tapping any field bolds its matching callout",
+            "(* End A inner R shown active). Labels re-project live on orbit."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-callouts-02-desktop-square",
+      "layout": "desktop",
+      "title": "Parametric Hook — Square Shelf S-Hook Callouts (Desktop)",
+      "caption": "1280x720 desktop Parametric Hook with Square-over-bar / Shelf S-Hook preset active, dynamic Square callouts (Inner size, Corner R, Mouth, Tip len, Flat cap), and End A inner size highlighted.",
+      "chrome": {
+        "subtitle": "Part — Parametric Hook (Square End Callouts)",
+        "right_label": "B&W sketch: Square Shelf S-Hook",
+        "mode": "Part",
+        "active_left": "More",
+        "outliner_items": [
+          "Component 1",
+          "Parametric Hook",
+          "Body 1 (Flat bar)"
+        ],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Hook Spine", "End A (Square)", "End B (Square)"]
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 96,
+          "y": 52,
+          "w": 350,
+          "title": "Parametric Hook [Live ghost]",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Preset:",
+              "options": ["S-Hook", "C-Hook", "Shelf S", "Rect C"],
+              "active": "Shelf S"
+            },
+            {
+              "kind": "checkbox",
+              "label": "Show callouts (ghost only, default ON)",
+              "checked": true
+            },
+            {
+              "kind": "pills",
+              "label": "Stock:",
+              "options": ["Flat bar", "Round wire"],
+              "active": "Flat bar"
+            },
+            { "kind": "field", "label": "Thick / dia", "value": "6.0 mm  [?]" },
+            { "kind": "field", "label": "Bar width", "value": "14.0 mm  [?]" },
+            {
+              "kind": "field",
+              "label": "Center spine",
+              "value": "80.0 mm  [?]"
+            },
+            {
+              "kind": "note",
+              "text": "End A (Top Loop) — Square",
+              "bold": true
+            },
+            {
+              "kind": "pills",
+              "label": "Shape:",
+              "options": ["Round", "Square", "Rect"],
+              "active": "Square"
+            },
+            {
+              "kind": "field",
+              "label": "Inner size *",
+              "value": "22.0 mm  [?]"
+            },
+            { "kind": "field", "label": "Corner R", "value": "2.0 mm  [?]" },
+            { "kind": "field", "label": "Mouth gap", "value": "22.0 mm  [?]" },
+            { "kind": "field", "label": "Tip length", "value": "8.0 mm  [?]" },
+            {
+              "kind": "pills",
+              "label": "Tip:",
+              "options": ["Round cap", "Flat cap"],
+              "active": "Flat cap"
+            }
+          ],
+          "buttons": ["Save def", "Generate"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 311,
+          "w": 330,
+          "h": 28,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 4
+        },
+        {
+          "type": "badge",
+          "x": 626,
+          "y": 54,
+          "w": 250,
+          "h": 26,
+          "label": "Square ends: Sweep hidden",
+          "size": 11.5
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [634, 260],
+            [634, 158],
+            [752, 158],
+            [752, 474],
+            [838, 474],
+            [838, 398],
+            [856, 398],
+            [856, 492],
+            [734, 492],
+            [734, 176],
+            [652, 176],
+            [652, 260]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 656,
+          "y1": 216,
+          "x2": 730,
+          "y2": 216,
+          "sw": 1.6,
+          "dash": "3,3"
+        },
+        {
+          "type": "line",
+          "x1": 693,
+          "y1": 180,
+          "x2": 693,
+          "y2": 252,
+          "sw": 1.0,
+          "dash": "3,3"
+        },
+        {
+          "type": "rect",
+          "x": 462,
+          "y": 112,
+          "w": 196,
+          "h": 30,
+          "fill": "#e6e6e6",
+          "stroke": "#000000",
+          "sw": 2.8,
+          "rx": 12
+        },
+        {
+          "type": "centered_text",
+          "cx": 560,
+          "cy": 127,
+          "txt": "* End A inner size: 22 mm",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 626,
+          "y1": 142,
+          "x2": 672,
+          "y2": 180,
+          "sw": 2.4
+        },
+        {
+          "type": "circle",
+          "cx": 672,
+          "cy": 180,
+          "r": 4,
+          "fill": "#000000",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "badge",
+          "x": 768,
+          "y": 116,
+          "w": 144,
+          "h": 24,
+          "label": "Corner R: 2 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 768,
+          "y1": 132,
+          "x2": 731,
+          "y2": 179,
+          "sw": 1.2
+        },
+        {
+          "type": "circle",
+          "cx": 731,
+          "cy": 179,
+          "r": 3,
+          "fill": "#000000",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "badge",
+          "x": 462,
+          "y": 210,
+          "w": 132,
+          "h": 24,
+          "label": "Mouth: 22 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 594,
+          "y1": 222,
+          "x2": 664,
+          "y2": 248,
+          "sw": 1.1
+        },
+        {
+          "type": "badge",
+          "x": 462,
+          "y": 254,
+          "w": 132,
+          "h": 24,
+          "label": "Tip len: 8 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 594,
+          "y1": 266,
+          "x2": 636,
+          "y2": 250,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 462,
+          "y": 296,
+          "w": 136,
+          "h": 24,
+          "label": "Tip: Flat cap",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 598,
+          "y1": 308,
+          "x2": 643,
+          "y2": 260,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 464,
+          "y": 366,
+          "w": 170,
+          "h": 26,
+          "label": "Center spine: 80 mm",
+          "size": 11.5,
+          "sw": 1.5
+        },
+        {
+          "type": "line",
+          "x1": 634,
+          "y1": 379,
+          "x2": 734,
+          "y2": 379,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 858,
+          "y": 224,
+          "w": 152,
+          "h": 24,
+          "label": "Thickness: 6 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 858,
+          "y1": 236,
+          "x2": 752,
+          "y2": 252,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 858,
+          "y": 264,
+          "w": 152,
+          "h": 24,
+          "label": "Bar width: 14 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 858,
+          "y1": 276,
+          "x2": 752,
+          "y2": 292,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 872,
+          "y": 342,
+          "w": 134,
+          "h": 24,
+          "label": "Mouth: 22 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 872,
+          "y1": 354,
+          "x2": 798,
+          "y2": 408,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 872,
+          "y": 380,
+          "w": 144,
+          "h": 24,
+          "label": "Tip: 8 mm Flat",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 872,
+          "y1": 392,
+          "x2": 850,
+          "y2": 398,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 584,
+          "y": 518,
+          "w": 138,
+          "h": 24,
+          "label": "Corner R: 2 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 706,
+          "y1": 518,
+          "x2": 752,
+          "y2": 474,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 776,
+          "y": 518,
+          "w": 196,
+          "h": 24,
+          "label": "End B inner size: 22 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 830,
+          "y1": 518,
+          "x2": 795,
+          "y2": 474,
+          "sw": 1.2
+        },
+        {
+          "type": "callout",
+          "x": 468,
+          "y": 566,
+          "w": 546,
+          "h": 88,
+          "title": "Shape-aware callouts",
+          "lines": [
+            "Switching End shape swaps Round (Inner R + Sweep) to Square",
+            "(Inner size + Corner R) automatically with no manual toggle."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-callouts-03-desktop-rect-mixed",
+      "layout": "desktop",
+      "title": "Parametric Hook — Mixed Round + Rect & Round Wire Inset (Desktop)",
+      "caption": "1280x720 desktop Parametric Hook with End A Round + End B Rectangle callouts (Inner W, Inner D, Corner R, Mouth, Tip), Round wire stock inset showing Wire dia (Bar width hidden), and Show callouts OFF / post-Generate clean solid note.",
+      "chrome": {
+        "subtitle": "Part — Parametric Hook (Mixed Ends & Wire)",
+        "right_label": "B&W sketch: Mixed + Round wire",
+        "mode": "Part",
+        "active_left": "More",
+        "outliner_items": ["Component 1", "Parametric Hook", "Body 1 (Mixed)"],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Hook Spine", "End A (Round)", "End B (Rect)"]
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 96,
+          "y": 52,
+          "w": 350,
+          "title": "Parametric Hook [Live ghost]",
+          "rows": [
+            {
+              "kind": "checkbox",
+              "label": "Show callouts (ghost only, default ON)",
+              "checked": true
+            },
+            {
+              "kind": "pills",
+              "label": "Stock:",
+              "options": ["Flat bar", "Round wire"],
+              "active": "Flat bar"
+            },
+            {
+              "kind": "note",
+              "text": "End A: Round · R12 · 180 deg · Left",
+              "bold": false
+            },
+            {
+              "kind": "note",
+              "text": "End B (Bottom Loop) — Rectangle",
+              "bold": true
+            },
+            {
+              "kind": "pills",
+              "label": "Shape:",
+              "options": ["Round", "Square", "Rect"],
+              "active": "Rect"
+            },
+            { "kind": "field", "label": "Inner W", "value": "32.0 mm  [?]" },
+            { "kind": "field", "label": "Inner D", "value": "18.0 mm  [?]" },
+            { "kind": "field", "label": "Corner R", "value": "2.0 mm  [?]" },
+            { "kind": "field", "label": "Mouth gap", "value": "32.0 mm  [?]" },
+            { "kind": "field", "label": "Tip length", "value": "8.0 mm  [?]" },
+            {
+              "kind": "pills",
+              "label": "Tip:",
+              "options": ["Round cap", "Flat cap"],
+              "active": "Flat cap"
+            }
+          ],
+          "buttons": ["Save def", "Generate"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "circle",
+          "cx": 686,
+          "cy": 212,
+          "r": 50,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 686,
+          "cy": 212,
+          "r": 32,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 632,
+          "y": 212,
+          "w": 110,
+          "h": 54,
+          "fill": "#ffffff",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [718, 212],
+            [718, 434],
+            [864, 434],
+            [864, 344],
+            [846, 344],
+            [846, 416],
+            [736, 416],
+            [736, 212]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 719,
+          "y1": 212,
+          "x2": 735,
+          "y2": 212,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "badge",
+          "x": 468,
+          "y": 118,
+          "w": 182,
+          "h": 24,
+          "label": "End A inner R: 12 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 620,
+          "y1": 142,
+          "x2": 666,
+          "y2": 188,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 766,
+          "y": 118,
+          "w": 144,
+          "h": 24,
+          "label": "Sweep: 180 deg",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 766,
+          "y1": 134,
+          "x2": 712,
+          "y2": 176,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 468,
+          "y": 216,
+          "w": 132,
+          "h": 24,
+          "label": "Mouth: 10 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 600,
+          "y1": 228,
+          "x2": 686,
+          "y2": 228,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 468,
+          "y": 298,
+          "w": 170,
+          "h": 24,
+          "label": "Center spine: 80 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 638,
+          "y1": 310,
+          "x2": 718,
+          "y2": 310,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 808,
+          "y": 236,
+          "w": 196,
+          "h": 24,
+          "label": "Thick: 6 · Width: 12 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 808,
+          "y1": 248,
+          "x2": 736,
+          "y2": 266,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 878,
+          "y": 324,
+          "w": 144,
+          "h": 24,
+          "label": "Tip: 8 mm Flat",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 878,
+          "y1": 336,
+          "x2": 858,
+          "y2": 344,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 878,
+          "y": 362,
+          "w": 144,
+          "h": 24,
+          "label": "Inner D: 18 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 878,
+          "y1": 374,
+          "x2": 846,
+          "y2": 384,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 878,
+          "y": 400,
+          "w": 144,
+          "h": 24,
+          "label": "Mouth: 32 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 878,
+          "y1": 412,
+          "x2": 798,
+          "y2": 372,
+          "sw": 1.1,
+          "dash": "2,2"
+        },
+        {
+          "type": "badge",
+          "x": 698,
+          "y": 456,
+          "w": 144,
+          "h": 24,
+          "label": "Inner W: 32 mm",
+          "size": 11,
+          "sw": 1.6
+        },
+        {
+          "type": "line",
+          "x1": 770,
+          "y1": 456,
+          "x2": 790,
+          "y2": 416,
+          "sw": 1.2
+        },
+        {
+          "type": "badge",
+          "x": 864,
+          "y": 456,
+          "w": 140,
+          "h": 24,
+          "label": "Corner R: 2 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 890,
+          "y1": 456,
+          "x2": 848,
+          "y2": 418,
+          "sw": 1.2
+        },
+        {
+          "type": "rect",
+          "x": 468,
+          "y": 506,
+          "w": 266,
+          "h": 146,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 484,
+          "y": 530,
+          "txt": "Inset: Round wire stock",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "circle",
+          "cx": 526,
+          "cy": 586,
+          "r": 24,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 502,
+          "y1": 586,
+          "x2": 550,
+          "y2": 586,
+          "sw": 1.2,
+          "dash": "3,2"
+        },
+        {
+          "type": "badge",
+          "x": 574,
+          "y": 556,
+          "w": 144,
+          "h": 24,
+          "label": "Wire dia: 6 mm",
+          "size": 11,
+          "sw": 1.5
+        },
+        {
+          "type": "line",
+          "x1": 574,
+          "y1": 568,
+          "x2": 546,
+          "y2": 576,
+          "sw": 1.2
+        },
+        {
+          "type": "text",
+          "x": 574,
+          "y": 604,
+          "txt": "Bar width hidden",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 574,
+          "y": 624,
+          "txt": "Tip fillet disabled",
+          "size": 11.5
+        },
+        {
+          "type": "callout",
+          "x": 754,
+          "y": 506,
+          "w": 266,
+          "h": 146,
+          "title": "Clean solid on Generate",
+          "lines": [
+            "Show callouts OFF hides all",
+            "badges immediately. Generate",
+            "or Update leaves zero callout",
+            "lines on the final solid."
+          ],
+          "dashed": true
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-callouts-04-desktop-tooltips",
+      "layout": "desktop",
+      "title": "Parametric Hook — Plain-Language Tooltips & Help (Desktop)",
+      "caption": "1280x720 desktop Parametric Hook showing plain-language preset hover tooltip (~400 ms / focus), open OptionHelpPopover from the ? badge with mm/in conversion, disabled-field reason tooltip example, and matching callout highlighted.",
+      "chrome": {
+        "subtitle": "Part — Parametric Hook (Tooltips & Help Copy)",
+        "right_label": "B&W sketch: Desktop tooltips",
+        "mode": "Part",
+        "active_left": "More",
+        "outliner_items": [
+          "Component 1",
+          "Parametric Hook",
+          "Body 1 (Flat bar)"
+        ],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Hook Spine", "End A (Round)", "End B (Round)"]
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 96,
+          "y": 52,
+          "w": 360,
+          "title": "Parametric Hook [Live ghost]",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Preset:",
+              "options": ["S-Hook", "C-Hook", "Shelf S", "Rect C"],
+              "active": "Shelf S"
+            },
+            {
+              "kind": "checkbox",
+              "label": "Show callouts (ghost only, default ON)",
+              "checked": true
+            },
+            {
+              "kind": "pills",
+              "label": "Stock:",
+              "options": ["Flat bar", "Round wire"],
+              "active": "Flat bar"
+            },
+            { "kind": "field", "label": "Bar width", "value": "12.0 mm  [?]" },
+            { "kind": "note", "text": "End A (Top Loop)", "bold": true },
+            {
+              "kind": "field",
+              "label": "Mouth gap *",
+              "value": "10.0 mm  [?]"
+            },
+            { "kind": "field", "label": "Tip length", "value": "4.0 mm  [?]" }
+          ],
+          "buttons": ["Save def", "Generate"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "rect",
+          "x": 106,
+          "y": 227,
+          "w": 340,
+          "h": 28,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 4
+        },
+        {
+          "type": "rect",
+          "x": 484,
+          "y": 58,
+          "w": 524,
+          "h": 92,
+          "fill": "#f5f5f5",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 500,
+          "y": 82,
+          "txt": "Preset tooltip (~400 ms hover or keyboard focus) — Shelf S:",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 500,
+          "y": 106,
+          "txt": "\"Flat-bar S-hook with 22 mm square loops on both ends to hang",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 500,
+          "y": 126,
+          "txt": "flat over shelves, brackets, or square tubing (8 mm flat return lips).\"",
+          "size": 12
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [484, 72],
+            [308, 72],
+            [308, 89]
+          ],
+          "closed": false,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "dash": "4,3"
+        },
+        {
+          "type": "rect",
+          "x": 96,
+          "y": 388,
+          "w": 360,
+          "h": 134,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 414,
+          "txt": "OptionHelpPopover (? badge) — End A mouth opening",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 438,
+          "txt": "Open gap between the hook tip and center spine that",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 458,
+          "txt": "a bar, rod, or strap slips through. Widens or closes",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 478,
+          "txt": "automatically around the bend.",
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 112,
+          "y": 502,
+          "txt": "Units: mm (in) · Range: 2–150 mm (0.08–5.91 in)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "callout",
+          "x": 96,
+          "y": 544,
+          "w": 360,
+          "h": 108,
+          "title": "Disabled-field tooltip (Round wire)",
+          "lines": [
+            "Bar width: \"Not used for round wire. · Depth",
+            "of the flat bar perpendicular to the hook curve",
+            "(print-bed height along +Z).\""
+          ],
+          "dashed": true
+        },
+        {
+          "type": "circle",
+          "cx": 740,
+          "cy": 318,
+          "r": 54,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 740,
+          "cy": 318,
+          "r": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 680,
+          "y": 318,
+          "w": 120,
+          "h": 60,
+          "fill": "#ffffff",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "rect",
+          "x": 776,
+          "y": 318,
+          "w": 18,
+          "h": 152,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 777,
+          "y1": 318,
+          "x2": 793,
+          "y2": 318,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "rect",
+          "x": 686,
+          "y": 318,
+          "w": 18,
+          "h": 28,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.9
+        },
+        {
+          "type": "line",
+          "x1": 687,
+          "y1": 318,
+          "x2": 703,
+          "y2": 318,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "rect",
+          "x": 514,
+          "y": 292,
+          "w": 168,
+          "h": 30,
+          "fill": "#e6e6e6",
+          "stroke": "#000000",
+          "sw": 2.8,
+          "rx": 12
+        },
+        {
+          "type": "centered_text",
+          "cx": 598,
+          "cy": 307,
+          "txt": "* Mouth: 10 mm",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 658,
+          "y1": 322,
+          "x2": 726,
+          "y2": 334,
+          "sw": 2.4
+        },
+        {
+          "type": "arrow",
+          "x1": 706,
+          "y1": 334,
+          "x2": 774,
+          "y2": 334,
+          "sw": 1.4,
+          "head_len": 7,
+          "head_w": 5
+        },
+        {
+          "type": "arrow",
+          "x1": 774,
+          "y1": 334,
+          "x2": 706,
+          "y2": 334,
+          "sw": 1.4,
+          "head_len": 7,
+          "head_w": 5
+        },
+        {
+          "type": "badge",
+          "x": 830,
+          "y": 388,
+          "w": 168,
+          "h": 24,
+          "label": "Center spine: 80 mm",
+          "size": 11,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 830,
+          "y1": 400,
+          "x2": 794,
+          "y2": 400,
+          "sw": 1.2
+        },
+        {
+          "type": "callout",
+          "x": 496,
+          "y": 506,
+          "w": 512,
+          "h": 146,
+          "title": "Coverage across all 7 built-in hook presets",
+          "lines": [
+            "Every preset chip replaces 'Apply preset values' with what it",
+            "makes (S-Hook, C-Hook, J-Hook, Double J-Hook, Round Wire",
+            "S-Hook, Square-over-bar Shelf S-Hook, Rectangular-frame",
+            "C-Hook). Help popover keeps its matching callout highlighted."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-callouts-05-inner-callouts",
+      "layout": "inner",
+      "title": "Parametric Hook — Inner Screen Callouts",
+      "caption": "752x835 Fold inner-screen B&W sketch keeping the Hook Configure panel strictly left of fold x=376 with >=44 px touch targets, Show callouts ON, and non-overlapping Rectangle end callouts in the right pane clear of the right rail.",
+      "chrome": {
+        "mode": "Part",
+        "active_left": "More",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 92,
+          "y": 66,
+          "w": 274,
+          "row_h": 44,
+          "title": "Hook — Callouts (>=44px)",
+          "rows": [
+            {
+              "kind": "checkbox",
+              "label": "Show callouts (default ON)",
+              "checked": true
+            },
+            {
+              "kind": "pills",
+              "label": "End A:",
+              "options": ["Round", "Sq", "Rect"],
+              "active": "Rect"
+            },
+            {
+              "kind": "field",
+              "label": "Inner W *",
+              "value": "32 mm [?]"
+            },
+            { "kind": "field", "label": "Inner D", "value": "18 mm [?]" },
+            { "kind": "field", "label": "Corner R", "value": "2 mm [?]" },
+            { "kind": "field", "label": "Mouth", "value": "32 mm [?]" },
+            { "kind": "field", "label": "Tip len", "value": "8 mm [?]" },
+            {
+              "kind": "pills",
+              "label": "Tip:",
+              "options": ["Round", "Flat"],
+              "active": "Flat"
+            },
+            { "kind": "field", "label": "Spine", "value": "80 mm [?]" },
+            { "kind": "field", "label": "Thick", "value": "6 mm [?]" }
+          ],
+          "buttons": ["Generate", "Cancel"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "rect",
+          "x": 100,
+          "y": 192,
+          "w": 258,
+          "h": 34,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 5
+        },
+        {
+          "type": "badge",
+          "x": 396,
+          "y": 72,
+          "w": 248,
+          "h": 26,
+          "label": "Live ghost callouts (x >= 384)",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 396,
+          "y": 110,
+          "w": 164,
+          "h": 28,
+          "fill": "#e6e6e6",
+          "stroke": "#000000",
+          "sw": 2.8,
+          "rx": 12
+        },
+        {
+          "type": "centered_text",
+          "cx": 478,
+          "cy": 124,
+          "txt": "* Inner W: 32 mm",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 474,
+          "y1": 138,
+          "x2": 474,
+          "y2": 184,
+          "sw": 2.4
+        },
+        {
+          "type": "badge",
+          "x": 524,
+          "y": 148,
+          "w": 128,
+          "h": 22,
+          "label": "Corner R: 2 mm",
+          "size": 10.5,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 540,
+          "y1": 170,
+          "x2": 540,
+          "y2": 184,
+          "sw": 1.1
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [408, 242],
+            [408, 184],
+            [548, 184],
+            [548, 418],
+            [622, 418],
+            [622, 366],
+            [638, 366],
+            [638, 434],
+            [532, 434],
+            [532, 200],
+            [424, 200],
+            [424, 242]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 522,
+          "y1": 202,
+          "x2": 522,
+          "y2": 240,
+          "sw": 1.0,
+          "dash": "2,2"
+        },
+        {
+          "type": "badge",
+          "x": 554,
+          "y": 212,
+          "w": 106,
+          "h": 22,
+          "label": "Inner D: 18 mm",
+          "size": 10,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 554,
+          "y1": 223,
+          "x2": 522,
+          "y2": 223,
+          "sw": 1.0,
+          "dash": "2,2"
+        },
+        {
+          "type": "badge",
+          "x": 396,
+          "y": 268,
+          "w": 116,
+          "h": 22,
+          "label": "Tip: 8 mm Flat",
+          "size": 10.5,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 416,
+          "y1": 268,
+          "x2": 416,
+          "y2": 242,
+          "sw": 1.1
+        },
+        {
+          "type": "badge",
+          "x": 396,
+          "y": 302,
+          "w": 122,
+          "h": 22,
+          "label": "Mouth: 32 mm",
+          "size": 10.5,
+          "sw": 1.4
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [518, 313],
+            [525, 313],
+            [525, 232],
+            [478, 232]
+          ],
+          "closed": false,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "dash": "2,2"
+        },
+        {
+          "type": "badge",
+          "x": 396,
+          "y": 344,
+          "w": 122,
+          "h": 22,
+          "label": "Spine: 80 mm",
+          "size": 10.5,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 518,
+          "y1": 355,
+          "x2": 532,
+          "y2": 355,
+          "sw": 1.1
+        },
+        {
+          "type": "badge",
+          "x": 396,
+          "y": 456,
+          "w": 176,
+          "h": 22,
+          "label": "Thick: 6 · Width: 12 mm",
+          "size": 10.5,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 540,
+          "y1": 456,
+          "x2": 540,
+          "y2": 434,
+          "sw": 1.1
+        },
+        {
+          "type": "callout",
+          "x": 392,
+          "y": 516,
+          "w": 264,
+          "h": 136,
+          "title": "Crease-safe callout rules",
+          "lines": [
+            "Panel stays left of fold x=376.",
+            "Callouts clamp to x=392..660,",
+            "never cross crease or right rail.",
+            "2D pass prevents badge overlap."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-callouts-06-inner-help-popover",
+      "layout": "inner",
+      "title": "Parametric Hook — Inner Screen Help Popover",
+      "caption": "752x835 Fold inner-screen B&W sketch showing tap or 450 ms long-press opening the plain-language OptionHelpPopover cleanly inside the left pane (x=92..366) with live inch conversion and matching callout highlighted.",
+      "chrome": {
+        "mode": "Part",
+        "active_left": "More",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 66,
+          "w": 274,
+          "h": 168,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 90,
+          "txt": "End A mouth opening (in)  [x]",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 116,
+          "txt": "Open gap between the hook tip and",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 136,
+          "txt": "center spine that a bar or rod slips",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 156,
+          "txt": "through. Widens or closes smoothly",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 176,
+          "txt": "around the bend.",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 106,
+          "y": 204,
+          "txt": "Range: 0.08–5.91 in  (tap / 450ms)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "panel",
+          "x": 92,
+          "y": 246,
+          "w": 274,
+          "row_h": 44,
+          "title": "Hook — Round (in mode)",
+          "rows": [
+            {
+              "kind": "checkbox",
+              "label": "Show callouts (default ON)",
+              "checked": true
+            },
+            { "kind": "field", "label": "Inner R", "value": "0.47 in [?]" },
+            { "kind": "field", "label": "Mouth *", "value": "0.39 in [?]" },
+            { "kind": "field", "label": "Tip len", "value": "0.16 in [?]" },
+            { "kind": "field", "label": "Sweep", "value": "180 deg [?]" },
+            { "kind": "field", "label": "Spine", "value": "3.15 in [?]" },
+            {
+              "kind": "note",
+              "text": "End B: Round · 0.47 in · Right",
+              "bold": false
+            }
+          ],
+          "buttons": ["Generate", "Cancel"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "rect",
+          "x": 100,
+          "y": 366,
+          "w": 258,
+          "h": 34,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 5
+        },
+        {
+          "type": "badge",
+          "x": 396,
+          "y": 66,
+          "w": 242,
+          "h": 26,
+          "label": "Units: in (live synced)",
+          "size": 11
+        },
+        {
+          "type": "badge",
+          "x": 422,
+          "y": 114,
+          "w": 144,
+          "h": 22,
+          "label": "Inner R: 0.47 in",
+          "size": 10.5,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 498,
+          "y1": 136,
+          "x2": 498,
+          "y2": 198,
+          "sw": 1.1,
+          "dash": "2,2"
+        },
+        {
+          "type": "circle",
+          "cx": 498,
+          "cy": 250,
+          "r": 54,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 498,
+          "cy": 250,
+          "r": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 438,
+          "y": 250,
+          "w": 120,
+          "h": 60,
+          "fill": "#ffffff",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "rect",
+          "x": 534,
+          "y": 250,
+          "w": 18,
+          "h": 170,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 535,
+          "y1": 250,
+          "x2": 551,
+          "y2": 250,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "rect",
+          "x": 444,
+          "y": 250,
+          "w": 18,
+          "h": 28,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.9
+        },
+        {
+          "type": "line",
+          "x1": 445,
+          "y1": 250,
+          "x2": 461,
+          "y2": 250,
+          "sw": 2.4,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "rect",
+          "x": 398,
+          "y": 304,
+          "w": 164,
+          "h": 28,
+          "fill": "#e6e6e6",
+          "stroke": "#000000",
+          "sw": 2.8,
+          "rx": 12
+        },
+        {
+          "type": "centered_text",
+          "cx": 480,
+          "cy": 318,
+          "txt": "* Mouth: 0.39 in",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 498,
+          "y1": 304,
+          "x2": 498,
+          "y2": 266,
+          "sw": 2.0,
+          "dash": "3,2"
+        },
+        {
+          "type": "arrow",
+          "x1": 466,
+          "y1": 266,
+          "x2": 532,
+          "y2": 266,
+          "sw": 1.3,
+          "head_len": 7,
+          "head_w": 5
+        },
+        {
+          "type": "arrow",
+          "x1": 532,
+          "y1": 266,
+          "x2": 466,
+          "y2": 266,
+          "sw": 1.3,
+          "head_len": 7,
+          "head_w": 5
+        },
+        {
+          "type": "badge",
+          "x": 398,
+          "y": 350,
+          "w": 120,
+          "h": 22,
+          "label": "Tip: 0.16 in",
+          "size": 10.5,
+          "sw": 1.4
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [418, 350],
+            [418, 272],
+            [444, 272]
+          ],
+          "closed": false,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "badge",
+          "x": 398,
+          "y": 392,
+          "w": 122,
+          "h": 22,
+          "label": "Spine: 3.15 in",
+          "size": 10.5,
+          "sw": 1.4
+        },
+        {
+          "type": "line",
+          "x1": 520,
+          "y1": 403,
+          "x2": 534,
+          "y2": 403,
+          "sw": 1.1
+        },
+        {
+          "type": "callout",
+          "x": 392,
+          "y": 516,
+          "w": 264,
+          "h": 136,
+          "title": "Touch help interaction",
+          "lines": [
+            "Tap [?] badge (>=44 px) or",
+            "long-press row (~450 ms) to",
+            "open popover left of crease.",
+            "Matching callout stays bold."
+          ]
+        }
+      ]
+    }
+  ]
+}
