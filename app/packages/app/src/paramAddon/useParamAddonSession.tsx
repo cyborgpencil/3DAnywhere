@@ -1,11 +1,10 @@
-import { Suspense, useCallback, useSyncExternalStore, type ReactElement } from 'react';
-import type { CameraState, MotionProjectData, ProjectDocument, Vec3 } from '@3da/core';
+import { Suspense, useCallback, type ReactElement } from 'react';
+import type { CameraState, MotionProjectData, ProjectDocument } from '@3da/core';
 import type { WorldToScreenProjector } from '../../../features/param-addon/src/LBracketGhostOverlay';
 import { useParamAddonSession as useFeatureParamAddonSession } from '../../../features/param-addon/src/useParamAddonSession';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector, ViewportOverlayPortal } from '../camera/ViewportOverlayLayer';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { AppRuntime } from '../runtime';
-import { getLoadedWorldView, subscribeWorldViewLoaded } from '../world/worldViewLoader';
 import { LazyParamAddonPanel, paramAddonLoader } from './paramAddonLoader';
 
 function ParamAddonLiveOverlayHost(props: {
@@ -13,14 +12,9 @@ function ParamAddonLiveOverlayHost(props: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly render: (projectWorldToScreen: WorldToScreenProjector) => ReactElement | null;
 }): ReactElement | null {
-  const liveCamera = useLiveOverlayCamera(props.fallbackCamera, true);
-  const worldView = useSyncExternalStore(subscribeWorldViewLoaded, getLoadedWorldView);
-  const projectWorldToScreen = useCallback(
-    (worldMm: Vec3) =>
-      worldView ? worldView.projectWorldToScreen(worldMm, liveCamera, props.viewport) : null,
-    [worldView, liveCamera, props.viewport],
-  );
-  return props.render(projectWorldToScreen);
+  const { projectWorldToScreen } = useViewportProjector(props.fallbackCamera, props.viewport, true);
+  const content = props.render(projectWorldToScreen);
+  return content ? <ViewportOverlayPortal>{content}</ViewportOverlayPortal> : null;
 }
 
 /** App wrapper hosting the lazily loaded feature-owned Parametric Objects Addon session. */

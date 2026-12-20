@@ -32,7 +32,7 @@ import {
   type PlaneFrame,
 } from '../../../features/view-cube/src/index';
 import type { BodyMeshView } from '../model/rebuildController';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import { LazySketchFaceChrome } from '../panels/LazyPanels';
 import type { AppRuntime } from '../runtime';
 import { finishActiveSketch, lookAtActiveSketch } from '../sketchViewCubeHandlers';
@@ -338,7 +338,7 @@ function LiveSketchFaceChrome(props: {
   readonly onPickPlane?: (() => void) | undefined;
   readonly onCreate3DSketch?: (() => void) | undefined;
 }): ReactElement | null {
-  const camera = useLiveOverlayCamera(props.deps.camera);
+  const { camera } = useViewportProjector(props.deps.camera, props.deps.viewport);
   const activeFaceChrome = computeActiveFaceChrome({ ...props.deps, camera });
   if (!activeFaceChrome) return null;
   const updatedChip = computeUpdatedChip({

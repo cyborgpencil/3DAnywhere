@@ -1,6 +1,6 @@
 import { createElement, Fragment, useEffect, type ReactNode } from 'react';
 import type { CameraState, ProjectDocument } from '@3da/core';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import { routeMoveStart } from '../move/moveWiring';
 import type { MoveSession } from '../move/useMoveSession';
@@ -14,7 +14,6 @@ import {
 } from '../sketchControllerHelpers';
 import type { useNumberPadControls } from '../useSketchNumberPad';
 import type { useStep2Controller } from '../useStep2Controller';
-import { getLoadedWorldView } from '../world/worldViewLoader';
 import { useAlignSession, type AlignSession } from './useAlignSession';
 
 export type { AlignSession } from './useAlignSession';
@@ -61,12 +60,9 @@ function LiveAlignOverlayLayer(props: {
   readonly camera: CameraState;
   readonly viewport: { readonly width: number; readonly height: number };
 }): ReactNode {
-  const liveCamera = useLiveOverlayCamera(props.camera);
-  const worldView = getLoadedWorldView();
+  const { projectWorldToScreen } = useViewportProjector(props.camera, props.viewport);
   const projectPoint = (pt: { readonly x: number; readonly y: number; readonly z: number }) =>
-    worldView
-      ? worldView.projectWorldToScreen(pt, liveCamera, props.viewport)
-      : { x: 0, y: 0, visible: false };
+    projectWorldToScreen(pt) ?? { x: 0, y: 0, visible: false };
   return createElement(props.mod.AlignOverlayLayer, {
     open: props.open,
     result: props.result,

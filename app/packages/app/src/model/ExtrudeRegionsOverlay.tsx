@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import type { CameraState, Vec2Mm } from '@3da/core';
 import type { ProfileRegion } from '@3da/sketch';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import { projectSketchToCanvas } from '../sketchProjection';
 import type { ExtrudeRegionPickBinding } from './extrudeRegionPick';
 import type { GhostAxisPickBinding } from './ghostAxisPick';
@@ -111,7 +111,7 @@ export function ExtrudeRegionsOverlay(props: {
   readonly viewport: { readonly width: number; readonly height: number };
 }): ReactElement | null {
   const { binding, viewport } = props;
-  const camera = useLiveOverlayCamera(props.camera);
+  const { camera, projectSketchToScreen } = useViewportProjector(props.camera, props.viewport);
   const showRegions =
     !binding.suppressOwnRegionsOverlay &&
     binding.pickFilter !== 'curves' &&
@@ -134,7 +134,7 @@ export function ExtrudeRegionsOverlay(props: {
   const pickedSet = new Set(binding.pickedIds);
   const pickedCurveSet = new Set(binding.pickedCurveIds ?? []);
   const orderedRegions = showRegions ? [...binding.regions].sort((a, b) => a.depth - b.depth) : [];
-  const project = (pt: Vec2Mm) => projectSketchToCanvas(pt, viewport, camera, binding.frame);
+  const project = (pt: Vec2Mm) => projectSketchToScreen(pt, binding.frame);
   return (
     <svg
       data-testid="extrude-regions-overlay"

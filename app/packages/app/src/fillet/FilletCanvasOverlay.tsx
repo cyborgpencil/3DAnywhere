@@ -1,9 +1,8 @@
 import type { ReactElement } from 'react';
 import type { CameraState, DisplayUnit } from '@3da/core';
 import type { FilletDraft } from '../../../features/fillet/src/types';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import type { BodyMeshView } from '../model/rebuildController';
-import { getLoadedWorldView } from '../world/worldViewLoader';
 import { filletLabelText, pickedEdgeSegments } from './filletOverlayGeometry';
 
 type Viewport = { readonly width: number; readonly height: number };
@@ -21,16 +20,17 @@ const LABEL_BG = '#f29a38';
 function projectEdges(
   draft: FilletDraft,
   meshes: readonly BodyMeshView[],
-  camera: CameraState,
-  viewport: Viewport,
+  projectWorldToScreen: (pt: { readonly x: number; readonly y: number; readonly z: number }) => {
+    readonly x: number;
+    readonly y: number;
+    readonly visible: boolean;
+  } | null,
 ): ScreenSeg[][] {
-  const worldView = getLoadedWorldView();
-  if (!worldView) return [];
   return pickedEdgeSegments(draft.edges, meshes).map((segs) =>
     segs.flatMap((seg) => {
-      const a = worldView.projectWorldToScreen(seg.a, camera, viewport);
-      const b = worldView.projectWorldToScreen(seg.b, camera, viewport);
-      return a.visible && b.visible ? [{ x1: a.x, y1: a.y, x2: b.x, y2: b.y }] : [];
+      const a = projectWorldToScreen(seg.a);
+      const b = projectWorldToScreen(seg.b);
+      return a && b && a.visible && b.visible ? [{ x1: a.x, y1: a.y, x2: b.x, y2: b.y }] : [];
     }),
   );
 }
@@ -58,8 +58,8 @@ export function FilletCanvasOverlay(props: {
   readonly displayPrecision: number;
 }): ReactElement | null {
   const { viewport } = props;
-  const camera = useLiveOverlayCamera(props.camera);
-  const edges = projectEdges(props.draft, props.meshes, camera, viewport);
+  const { projectWorldToScreen } = useViewportProjector(props.camera, viewport);
+  const edges = projectEdges(props.draft, props.meshes, projectWorldToScreen);
   const segs = edges.flat();
   if (segs.length === 0) return null;
   const anchor = labelAnchor(edges);

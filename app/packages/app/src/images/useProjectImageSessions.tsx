@@ -43,7 +43,7 @@ import {
   type PlaceImageDraft,
   type ScaleImageDraft,
 } from './imageSessionHelpers';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import { registerImageSessionHandlers } from './imageUiBridge';
 import {
   getLoadedProjectImagesFeature,
@@ -258,7 +258,7 @@ function buildProjectImageSessionsResult(args: {
 }
 
 function LiveImageCanvasOverlay(props: Parameters<typeof renderProjectImageCanvasOverlay>[0]) {
-  const camera = useLiveOverlayCamera(props.camera);
+  const { camera } = useViewportProjector(props.camera, props.viewport);
   return renderProjectImageCanvasOverlay({ ...props, camera });
 }
 

@@ -6,7 +6,7 @@ import {
   type DisplayUnit,
   type Vec2Mm,
 } from '@3da/core';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import {
   computeReferenceMeasureSegment,
   face2DToWorldPoint,
@@ -428,7 +428,7 @@ function OverlayBadgesLayer({
 /** SVG overlay for placed Hole rims, drag handles, ref highlights/offset lines, hover preview & non-overlapping callouts. */
 export function HoleCanvasOverlay(props: HoleCanvasOverlayProps): ReactElement | null {
   const { draft, hover, viewport, displayUnit, displayPrecision, ghostCount, onDragPoint } = props;
-  const camera = useLiveOverlayCamera(props.camera);
+  const { camera } = useViewportProjector(props.camera, viewport);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const overlay = computeOverlayBadges({ draft, hover, camera, viewport });
   const activePlane = draft.facePlane ?? hover?.plane ?? null;

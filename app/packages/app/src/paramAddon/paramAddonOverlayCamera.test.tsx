@@ -6,6 +6,7 @@ import { resetFeatureFlags, setFeatureFlagOverride, type CameraState, type Vec3 
 import { createMemoryProjectStorage } from '@3da/io';
 import { createAppRuntime } from '../runtime';
 import { ImperativeCameraProvider } from '../camera/useCameraSelectors';
+import { ViewportOverlayLayer } from '../camera/ViewportOverlayLayer';
 import { paramAddonLoader } from './paramAddonLoader';
 import { useParamAddonSession } from './useParamAddonSession';
 
@@ -116,7 +117,12 @@ describe('ParamAddon overlay live camera sync inside ImperativeCameraProvider', 
       };
       return (
         <ImperativeCameraProvider host={runtime.imperativeCamera}>
-          {session.panelChrome}
+          <ViewportOverlayLayer
+            fallbackCamera={initialCamera}
+            viewport={{ width: 1280, height: 720 }}
+          >
+            {session.panelChrome}
+          </ViewportOverlayLayer>
         </ImperativeCameraProvider>
       );
     }
@@ -144,7 +150,9 @@ describe('ParamAddon overlay live camera sync inside ImperativeCameraProvider', 
   it('tracks pan, zoom, and Top-locked Ortho moves on Parametric Hook callouts with 0 parent re-renders', async () => {
     await paramAddonLoader.load();
     const h = mountWithProviderBelowSession('hook');
-    await waitForTestId(h.rootEl, 'hook-ghost-callout-overlay');
+    const overlay = await waitForTestId(h.rootEl, 'hook-ghost-callout-overlay');
+    const layer = queryByTestId(h.rootEl, 'viewport-overlay-layer');
+    expect(layer.contains(overlay)).toBe(true);
 
     h.resetParentRenders();
     const initialSpine = readAnchor(h.rootEl, 'hook-callout-spine');
@@ -205,7 +213,9 @@ describe('ParamAddon overlay live camera sync inside ImperativeCameraProvider', 
   it('tracks pan, zoom, and Top-locked Ortho moves on L-Bracket ghost badges with 0 parent re-renders', async () => {
     await paramAddonLoader.load();
     const h = mountWithProviderBelowSession('l-bracket');
-    await waitForTestId(h.rootEl, 'lbracket-ghost-overlay');
+    const overlay = await waitForTestId(h.rootEl, 'lbracket-ghost-overlay');
+    const layer = queryByTestId(h.rootEl, 'viewport-overlay-layer');
+    expect(layer.contains(overlay)).toBe(true);
 
     h.resetParentRenders();
     const initialA = readAnchor(h.rootEl, 'lbracket-ghost-badge-a');

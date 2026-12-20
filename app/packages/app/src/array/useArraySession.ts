@@ -11,9 +11,9 @@ import {
 } from '../../../features/pattern/src/useArraySession';
 import { createAppFeatureHost } from '../featureHost/createAppFeatureHost';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import type { AppRuntime } from '../runtime';
-import { getActivePlaneFrame, projectSketchToCanvas } from '../sketchProjection';
+import { getActivePlaneFrame } from '../sketchProjection';
 import { ArrayPanel } from './ArrayPanel';
 import { buildArrayPreviewPolylines } from './arrayPreview';
 
@@ -54,8 +54,8 @@ function ArrayPreviewSvg(props: {
   readonly viewport: { readonly width: number; readonly height: number };
   readonly state: SketchArrayState;
 }): ReactNode {
-  const { doc, viewport, state } = props;
-  const camera = useLiveOverlayCamera(props.camera);
+  const { doc, state } = props;
+  const { projectSketchToScreen } = useViewportProjector(props.camera, props.viewport);
   const sketch = doc.activeSketchId !== null ? doc.nodes[doc.activeSketchId] : undefined;
   const frame = getActivePlaneFrame(doc);
   const polylines = buildArrayPreviewPolylines(
@@ -71,7 +71,7 @@ function ArrayPreviewSvg(props: {
         key: index,
         points: poly
           .map((p) => {
-            const px = projectSketchToCanvas(p, viewport, camera, frame);
+            const px = projectSketchToScreen(p, frame);
             return `${px.x.toFixed(1)},${px.y.toFixed(1)}`;
           })
           .join(' '),

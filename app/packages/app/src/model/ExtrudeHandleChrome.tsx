@@ -1,9 +1,8 @@
 import { useRef, type ReactElement } from 'react';
 import type { CameraState, DisplayUnit } from '@3da/core';
 import type { ExtrudeDraft } from '../../../features/extrude/src/index';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import { LazyExtrudeDepthHandle } from '../panels/LazyPanels';
-import { getLoadedWorldView } from '../world/worldViewLoader';
 import {
   depthFromReach,
   formatHandleValue,
@@ -28,17 +27,16 @@ export function ExtrudeHandleChrome(props: {
   readonly viewport: { readonly width: number; readonly height: number };
 }): ReactElement | null {
   const offsetRef = useRef(0);
-  const camera = useLiveOverlayCamera(props.camera);
-  const mod = getLoadedWorldView();
+  const {
+    camera,
+    worldView: mod,
+    projectWorldToScreen,
+  } = useViewportProjector(props.camera, props.viewport);
   if (!mod) return null;
   const { axis, distanceMm, direction } = props.binding;
-  const base = mod.projectWorldToScreen(axis.baseMm, camera, props.viewport);
-  const tip = mod.projectWorldToScreen(
-    handleTipMm(axis, distanceMm, direction),
-    camera,
-    props.viewport,
-  );
-  if (!base.visible || !tip.visible) return null;
+  const base = projectWorldToScreen(axis.baseMm);
+  const tip = projectWorldToScreen(handleTipMm(axis, distanceMm, direction));
+  if (!base || !tip || !base.visible || !tip.visible) return null;
   const reachAt = (point: { x: number; y: number }): number | null =>
     mod.projectRayOntoAxis(mod.screenRayAt(point, camera, props.viewport), axis.baseMm, axis.dir);
   return (

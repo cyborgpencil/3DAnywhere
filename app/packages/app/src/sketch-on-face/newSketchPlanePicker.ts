@@ -17,7 +17,7 @@ import {
   pickPlanePreviewQuad,
   type PickablePlaneQuad,
 } from '../../../features/sketch-on-face/src/index';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useImperativeHostCamera } from '../camera/useCameraSelectors';
 import type { BodyMeshView } from '../model/rebuildController';
 import { filtersForMode } from '../model/selectionFilters';
 import type { AppRuntime } from '../runtime';
@@ -270,7 +270,11 @@ export function useNewSketchPicker(deps: NewSketchPickerDeps) {
     deps.setOpenMenu('none');
   }, [deps]);
 
-  const liveCamera = useLiveOverlayCamera(deps.camera, newSketchOpen);
+  const liveCamera = useImperativeHostCamera(
+    deps.runtime.imperativeCamera,
+    deps.camera,
+    newSketchOpen,
+  );
   const canvasHandlers = useNewSketchCanvasHandlers(deps, newSketchOpen, setHoveredQuad);
   const planePreviews = useMemo(
     () =>

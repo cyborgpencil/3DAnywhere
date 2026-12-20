@@ -1,9 +1,8 @@
 import type { CSSProperties, ReactElement } from 'react';
 import type { CameraState } from '@3da/core';
 import type { RevolveDraft } from '../../../features/revolve/src/index';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import type { BodyMeshView } from '../model/rebuildController';
-import { getLoadedWorldView } from '../world/worldViewLoader';
 import {
   revolveAngleText,
   revolveAxisSegment,
@@ -40,22 +39,23 @@ function clampPt(p: ScreenPt, viewport: Viewport): ScreenPt {
 function project(
   draft: RevolveDraft,
   meshes: readonly BodyMeshView[],
-  camera: CameraState,
-  viewport: Viewport,
+  projectWorldToScreen: (pt: { readonly x: number; readonly y: number; readonly z: number }) => {
+    readonly x: number;
+    readonly y: number;
+    readonly visible: boolean;
+  } | null,
 ): { seg: { x1: number; y1: number; x2: number; y2: number } | null; anchor: ScreenPt } | null {
-  const worldView = getLoadedWorldView();
-  if (!worldView) return null;
   const world = revolveAxisSegment(draft, meshes);
   if (world) {
-    const a = worldView.projectWorldToScreen(world.a, camera, viewport);
-    const b = worldView.projectWorldToScreen(world.b, camera, viewport);
-    if (a.visible && b.visible) {
+    const a = projectWorldToScreen(world.a);
+    const b = projectWorldToScreen(world.b);
+    if (a && b && a.visible && b.visible) {
       const top = a.y < b.y ? a : b;
       return { seg: { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, anchor: { x: top.x, y: top.y } };
     }
   }
-  const p = worldView.projectWorldToScreen(revolveFallbackAnchor(meshes), camera, viewport);
-  return p.visible ? { seg: null, anchor: { x: p.x, y: p.y - 40 } } : null;
+  const p = projectWorldToScreen(revolveFallbackAnchor(meshes));
+  return p && p.visible ? { seg: null, anchor: { x: p.x, y: p.y - 40 } } : null;
 }
 
 /** Orange revolve axis line, `Axis ·` label and angle pill on the canvas (frame `solid-10`). */
@@ -65,9 +65,9 @@ export function RevolveCanvasOverlay(props: {
   readonly camera: CameraState;
   readonly viewport: Viewport;
 }): ReactElement | null {
-  const camera = useLiveOverlayCamera(props.camera);
+  const { projectWorldToScreen } = useViewportProjector(props.camera, props.viewport);
   const axisText = revolveAxisText(props.draft);
-  const placed = axisText ? project(props.draft, props.meshes, camera, props.viewport) : null;
+  const placed = axisText ? project(props.draft, props.meshes, projectWorldToScreen) : null;
   if (!axisText || !placed) return null;
   const at = clampPt({ x: placed.anchor.x + 10, y: placed.anchor.y - 12 }, props.viewport);
   return (

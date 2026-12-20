@@ -87,12 +87,29 @@ export function useLegacyOrImperativeCamera(runtime: AppRuntime): CameraState {
   return imperative ? runtime.store.getCamera() : legacyCamera;
 }
 
-/**
- * Subscribes a mounted active-tool overlay leaf to per-frame camera updates outside React root.
- * When `active` is false or `imperativeCameraOverlays` is disabled, holds zero camera listeners.
- */
-export function useLiveOverlayCamera(fallbackCamera: CameraState, active = true): CameraState {
-  const host = useContext(ImperativeCameraContext);
+/** Returns true in Vite dev or Vitest test environments where provider errors must fail fast. */
+export function isDevOrTestEnv(): boolean {
+  return import.meta.env.DEV || import.meta.env.MODE === 'test';
+}
+
+/** Throws in dev/test when a provider-scoped overlay hook/layer renders outside ImperativeCameraProvider. */
+export function assertInsideImperativeCameraProvider(
+  host: ImperativeCameraHost | null,
+  callerName: string,
+): void {
+  if (!host && isDevOrTestEnv()) {
+    throw new Error(
+      `${callerName} must be called inside <ImperativeCameraProvider>; move overlay hooks into a leaf component under ViewportOverlayLayer.`,
+    );
+  }
+}
+
+/** Subscribes to per-frame camera updates from an explicit `ImperativeCameraHost`. */
+export function useImperativeHostCamera(
+  host: ImperativeCameraHost | null,
+  fallbackCamera: CameraState,
+  active = true,
+): CameraState {
   const imperativeActive = Boolean(active && host && isFeatureEnabled('imperativeCameraOverlays'));
   const [liveCamera, setLiveCamera] = useState<CameraState>(() =>
     imperativeActive && host ? host.getCamera() : fallbackCamera,
@@ -107,4 +124,15 @@ export function useLiveOverlayCamera(fallbackCamera: CameraState, active = true)
   }, [imperativeActive, host]);
 
   return imperativeActive ? liveCamera : fallbackCamera;
+}
+
+/**
+ * Subscribes a mounted active-tool overlay leaf to per-frame camera updates outside React root.
+ * Throws in dev/test when rendered outside `<ImperativeCameraProvider>` instead of silently using a stale camera.
+ * When `active` is false or `imperativeCameraOverlays` is disabled, holds zero camera listeners.
+ */
+export function useLiveOverlayCamera(fallbackCamera: CameraState, active = true): CameraState {
+  const host = useContext(ImperativeCameraContext);
+  assertInsideImperativeCameraProvider(host, 'useLiveOverlayCamera');
+  return useImperativeHostCamera(host, fallbackCamera, active);
 }

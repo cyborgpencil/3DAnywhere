@@ -15,7 +15,7 @@ import {
 } from '@3da/core';
 import type { ViewportRect } from '@3da/ui';
 import { getLoadedCamFeature, loadCamFeature, type CamFeatureModule } from '../cam/camLoader';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import { openCustomShareSheet, prepareCustomShareFile } from '../files/exportShareService';
 import type { ShowToast } from '../files/projectFileActions';
 import { createOverlayProjector } from '../overlayProjector';
@@ -238,7 +238,7 @@ export function LazyExportMachineChrome(props: LazyExportMachineChromeProps): Re
     [camMod, props.doc.cam?.tools],
   );
 
-  const liveCamera = useLiveOverlayCamera(props.camera);
+  const { camera: liveCamera } = useViewportProjector(props.camera, props.viewport);
   const projector = useMemo(
     () =>
       createOverlayProjector({

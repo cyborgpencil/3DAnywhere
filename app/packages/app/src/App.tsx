@@ -52,6 +52,7 @@ import {
 } from './settings/settingsBus';
 import type { PwaUpdateController } from './pwaUpdate';
 import { ImperativeCameraProvider } from './camera/useCameraSelectors';
+import { ViewportOverlayLayer } from './camera/ViewportOverlayLayer';
 import { createAppRuntime, type AppRuntime } from './runtime';
 import { useSketchAppController } from './useSketchAppController';
 
@@ -335,6 +336,30 @@ function renderAppExtraChildren(args: {
   );
 }
 
+function useAppLifecycle(controller: PwaUpdateController, activeRuntime: AppRuntime): void {
+  useEffect(() => {
+    controller.start();
+  }, [controller]);
+  useAppPreloads();
+
+  useEffect(() => {
+    activeRuntime.launch.connect();
+    return () => {
+      activeRuntime.launch.disconnect();
+    };
+  }, [activeRuntime]);
+
+  useEffect(() => {
+    registerCrashAutosaveHandler(() => flushRuntimeAutosave(activeRuntime));
+    registerModeResetHandler((modeId) => {
+      activeRuntime.modeHost.resetMode(
+        modeId as Parameters<typeof activeRuntime.modeHost.resetMode>[0],
+      );
+    });
+    return attachGlobalCrashListeners();
+  }, [activeRuntime]);
+}
+
 export function App({ controller, runtime, enableTestHarness }: AppProps): ReactElement {
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -359,65 +384,49 @@ export function App({ controller, runtime, enableTestHarness }: AppProps): React
     if (sketchUiProps.openMenu !== 'features') sketchUiProps.onToggleFeaturesPanel();
   };
 
-  useEffect(() => {
-    controller.start();
-  }, [controller]);
-  useAppPreloads();
-
-  useEffect(() => {
-    activeRuntime.launch.connect();
-    return () => {
-      activeRuntime.launch.disconnect();
-    };
-  }, [activeRuntime]);
-
-  useEffect(() => {
-    registerCrashAutosaveHandler(() => flushRuntimeAutosave(activeRuntime));
-    registerModeResetHandler((modeId) => {
-      activeRuntime.modeHost.resetMode(
-        modeId as Parameters<typeof activeRuntime.modeHost.resetMode>[0],
-      );
-    });
-    return attachGlobalCrashListeners();
-  }, [activeRuntime]);
-
+  useAppLifecycle(controller, activeRuntime);
   useCanvasWiring(canvasRef, activeRuntime, longPressHandlers);
 
   const flushAutosave = () => flushRuntimeAutosave(activeRuntime);
 
   return (
     <ImperativeCameraProvider host={activeRuntime.imperativeCamera}>
-      <SketchScreen
-        {...sketchUiProps}
-        longPressFeedback={longPressFeedback}
-        canvasRef={canvasRef}
-        storageFullBanner={buildStorageFullProps(
-          activeRuntime,
-          launchState.storageFull?.message ?? null,
-          errorsUi.simulatedStorageFull,
-          sketchUiProps.fileMenu?.onExportProject,
-          openSnapshotsMenu,
-        )}
-        recoveryPrompt={buildRecoveryPromptProps(activeRuntime)}
-        updatePrompt={buildUpdatePromptProps(
-          controller,
-          state,
-          settingsUi.simulatedUpdateAvailable,
-        )}
-        panelOverlays={<SketchScreenPanels {...sketchUiProps} onFlushAutosave={flushAutosave} />}
-        extraChildren={renderAppExtraChildren({
-          viewChrome,
-          activeRuntime,
-          fileMenu: sketchUiProps.fileMenu,
-          canvasRef,
-          openSnapshotsMenu,
-          openFeaturesPanel,
-          onFocusDraw: sketchUiProps.onSelectModeSketch,
-          isDrawMode: sketchUiProps.uiMode === 'draw',
-          flushAutosave,
-          enableTestHarness,
-        })}
-      />
+      <ViewportOverlayLayer
+        fallbackCamera={activeRuntime.store.getCamera()}
+        viewport={sketchUiProps.viewport}
+      >
+        <SketchScreen
+          {...sketchUiProps}
+          longPressFeedback={longPressFeedback}
+          canvasRef={canvasRef}
+          storageFullBanner={buildStorageFullProps(
+            activeRuntime,
+            launchState.storageFull?.message ?? null,
+            errorsUi.simulatedStorageFull,
+            sketchUiProps.fileMenu?.onExportProject,
+            openSnapshotsMenu,
+          )}
+          recoveryPrompt={buildRecoveryPromptProps(activeRuntime)}
+          updatePrompt={buildUpdatePromptProps(
+            controller,
+            state,
+            settingsUi.simulatedUpdateAvailable,
+          )}
+          panelOverlays={<SketchScreenPanels {...sketchUiProps} onFlushAutosave={flushAutosave} />}
+          extraChildren={renderAppExtraChildren({
+            viewChrome,
+            activeRuntime,
+            fileMenu: sketchUiProps.fileMenu,
+            canvasRef,
+            openSnapshotsMenu,
+            openFeaturesPanel,
+            onFocusDraw: sketchUiProps.onSelectModeSketch,
+            isDrawMode: sketchUiProps.uiMode === 'draw',
+            flushAutosave,
+            enableTestHarness,
+          })}
+        />
+      </ViewportOverlayLayer>
     </ImperativeCameraProvider>
   );
 }

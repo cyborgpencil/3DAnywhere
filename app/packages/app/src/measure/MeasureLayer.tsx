@@ -2,11 +2,9 @@ import { useSyncExternalStore, type ReactElement } from 'react';
 import type { CameraState, UnitSettings } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import { MeasureOverlay } from '@3da/ui';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
 import type { AppRuntime } from '../runtime';
 import type { PlaneFrame } from '../../../features/view-cube/src/index';
-import { projectSketchToCanvas } from '../sketchProjection';
-import { getLoadedWorldView, subscribeWorldViewLoaded } from '../world/worldViewLoader';
 import { buildPartMeasureOverlayModel } from './measureElements';
 import { buildSketchMeasureOverlay, type MeasureView } from './measureGeometry';
 import type { PartMeasureSnapshot, PartMeasureStore } from './useMeasureElements';
@@ -42,9 +40,9 @@ export function MeasureLayer(props: MeasureLayerProps): ReactElement | null {
     props.partStore ? props.partStore.subscribe : subscribeNever,
     props.partStore ? props.partStore.getSnapshot : getEmptyPartSnapshot,
   );
-  const worldView = useSyncExternalStore(subscribeWorldViewLoaded, getLoadedWorldView);
-  const camera = useLiveOverlayCamera(
+  const projector = useViewportProjector(
     props.camera,
+    props.viewport,
     Boolean(props.view) || Boolean(partSnap.hovered || partSnap.measured),
   );
 
@@ -52,18 +50,18 @@ export function MeasureLayer(props: MeasureLayerProps): ReactElement | null {
     const model = buildSketchMeasureOverlay(
       props.view,
       counts.lastHoverMm,
-      (p) => projectSketchToCanvas(p, props.viewport, camera, props.frame),
+      (p) => projector.projectSketchToScreen(p, props.frame),
       props.units,
     );
     return model ? <MeasureOverlay model={model} /> : null;
   }
 
-  if (props.partStore && props.solids && worldView) {
+  if (props.partStore && props.solids && projector.worldView) {
     const elementModel = buildPartMeasureOverlayModel({
       solids: props.solids,
       hovered: partSnap.hovered,
       measured: partSnap.measured,
-      project: (p) => worldView.projectWorldToScreen(p, camera, props.viewport),
+      project: (p) => projector.projectWorldToScreen(p) ?? { x: 0, y: 0, visible: false },
       units: props.units,
     });
     return elementModel ? <MeasureOverlay model={elementModel} /> : null;

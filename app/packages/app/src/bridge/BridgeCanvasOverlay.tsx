@@ -2,8 +2,8 @@ import type { CSSProperties, ReactElement } from 'react';
 import { formatLength, type CameraState, type DisplayUnit } from '@3da/core';
 import type { BridgeRayHitInfo, BridgeSelfIntersectionInfo } from '@3da/kernel';
 import type { BridgeDraft } from '../../../features/bridge-tool/src/index';
-import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
-import { getLoadedWorldView, type WorldViewModule } from '../world/worldViewLoader';
+import { useViewportProjector } from '../camera/ViewportOverlayLayer';
+import { type WorldViewModule } from '../world/worldViewLoader';
 import type { ResolvedBridgeNode } from './bridgePick';
 import { supportDirectionLabel } from './bridgeSupportHelpers';
 
@@ -126,13 +126,15 @@ function BridgeOverlaySvg(props: {
 /** Draws pickable sketch nodes, dashed connector/support ray, self-intersection zone, and length chip. */
 export function BridgeCanvasOverlay(props: BridgeCanvasOverlayProps): ReactElement | null {
   const { bridge } = props;
-  const camera = useLiveOverlayCamera(props.camera);
-  const worldView = getLoadedWorldView();
+  const { camera, worldView, projectWorldToScreen } = useViewportProjector(
+    props.camera,
+    props.viewport,
+  );
   if (!bridge.draft || !worldView || props.viewport.width <= 0 || props.viewport.height <= 0) {
     return null;
   }
   const projectPt = (pt: { readonly x: number; readonly y: number; readonly z: number } | null) =>
-    pt ? worldView.projectWorldToScreen(pt, camera, props.viewport) : null;
+    pt ? projectWorldToScreen(pt) : null;
   const isSupport = Boolean(bridge.bridgeSupportEnabled && bridge.draft.mode === 'support');
   const scrA = projectPt(bridge.resolvedA?.worldMm ?? null);
   const targetB = isSupport
