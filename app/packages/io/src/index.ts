@@ -218,6 +218,7 @@ export {
   downloadFile,
   formatShareExportToast,
   isAbortError,
+  isChromiumWebSharePermittedFile,
   isFileShareSupported,
   shareExportFile,
   shareOrDownloadFile,

@@ -477,15 +477,31 @@ function buildQuickSketchSvgFile(
   return file;
 }
 
+/** Builds the current sketch/visible sketches SVG File without showing any toast. */
+export function buildQuickSketchSvgFileSilent(
+  runtime: AppRuntime,
+  selectedNodeId: string | null,
+): File | null {
+  const draft = exportSketchNow(runtime, selectedNodeId);
+  if (!draft) return null;
+  const file = commitSvgExport(runtime, draft);
+  if (!file) return null;
+  return new File([file.svg], file.name, { type: 'image/svg+xml' });
+}
+
 /** Immediately exports and shares the current sketch/visible sketches as an SVG file. */
 export async function shareQuickSketchSvg(
   runtime: AppRuntime,
   selectedNodeId: string | null,
   showToast: ShowToast,
+  options?: { readonly suppressUnavailableToast?: boolean | undefined },
 ): Promise<ShareExportResult | 'empty'> {
   const file = buildQuickSketchSvgFile(runtime, selectedNodeId, showToast);
   if (!file) return 'empty';
   const result = await shareSvgText(file.name, file.svg);
+  if (result === 'unavailable' && options?.suppressUnavailableToast) {
+    return result;
+  }
   const toast = formatShareExportToast(file.name, result);
   if (toast) {
     if (result === 'unavailable') showToast(toast, 'warn');

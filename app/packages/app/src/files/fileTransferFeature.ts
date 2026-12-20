@@ -8,6 +8,7 @@ export {
   exportMeshFile,
   exportProjectArchive,
   exportStepFile,
+  getCachedStepExport,
   importBytes,
   import3dModelBytes,
   openGoogleDriveTab,

@@ -1,4 +1,5 @@
 export {
+  buildQuickSketchSvgFileSilent,
   copySvgImportReport,
   defaultSvgPlace,
   detectedImportUnit,

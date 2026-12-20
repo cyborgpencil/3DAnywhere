@@ -6,6 +6,13 @@ import type { AppRuntime } from '../runtime';
 import { buildFileMenu } from './fileMenuBuilder';
 import { loadFileTransfer } from './fileTransferLoader';
 import {
+  SHARE_SHEET_UNAVAILABLE_MSG,
+  createShareSheetDriveHandler,
+  createShareSheetMoreHandler,
+  prepareShareSheetPayload,
+  type PreparedShareEntry,
+} from './shareSheetActions';
+import {
   GOOGLE_DRIVE_UPLOAD_URL,
   clearStepExportCacheForTests,
   exportMeshFile,
@@ -18,20 +25,22 @@ import {
   shareProjectOrLink,
 } from './fileTransfer';
 
+const CHROMIUM_ALLOWED_MIMES: Record<string, string> = {
+  '.txt': 'text/plain',
+  '.svg': 'image/svg+xml',
+  '.csv': 'text/csv',
+  '.pdf': 'application/pdf',
+};
+
 function chromiumCanShare(data?: ShareData): boolean {
-  const files = data?.files;
-  if (!Array.isArray(files) || files.length === 0) return false;
-  const allowed: Record<string, string> = {
-    '.txt': 'text/plain',
-    '.svg': 'image/svg+xml',
-    '.csv': 'text/csv',
-    '.pdf': 'application/pdf',
-  };
-  return files.every((f) => {
-    const lower = f.name.toLowerCase();
-    const dot = lower.lastIndexOf('.');
-    return dot >= 0 && allowed[lower.slice(dot)] === f.type;
-  });
+  // Real Chromium returns true for any non-empty file array, even disallowed CAD types.
+  return Array.isArray(data?.files) && data.files.length > 0;
+}
+
+function isAllowlistedByChromium(file: File): boolean {
+  const lower = file.name.toLowerCase();
+  const dot = lower.lastIndexOf('.');
+  return dot >= 0 && CHROMIUM_ALLOWED_MIMES[lower.slice(dot)] === file.type;
 }
 
 function makeBoxMesh(x1: number, y1: number, z1: number) {
@@ -254,10 +263,7 @@ describe('fileTransfer Share integration (Chromium allowlist)', () => {
     expect(await exportProjectArchive(runtime, showToast, true)).toBe('unavailable');
     expect(markExported).not.toHaveBeenCalled();
     expect(clickSpy).not.toHaveBeenCalled();
-    expect(showToast).toHaveBeenLastCalledWith(
-      'Native file share unavailable — choose Google Drive or Download',
-      'warn',
-    );
+    expect(showToast).toHaveBeenLastCalledWith(SHARE_SHEET_UNAVAILABLE_MSG, 'warn');
   });
 
   it('returns unavailable without downloading on permission-denied and calls navigator.share synchronously when preloaded', async () => {
@@ -271,10 +277,7 @@ describe('fileTransfer Share integration (Chromium allowlist)', () => {
       'unavailable',
     );
     expect(clickSpy).not.toHaveBeenCalled();
-    expect(showToast).toHaveBeenLastCalledWith(
-      'Native file share unavailable — choose Google Drive or Download',
-      'warn',
-    );
+    expect(showToast).toHaveBeenLastCalledWith(SHARE_SHEET_UNAVAILABLE_MSG, 'warn');
     expect(String(showToast.mock.calls.at(-1)?.[0] ?? '').toLowerCase()).not.toContain(
       'permission denied',
     );
@@ -374,5 +377,108 @@ describe('fileTransfer Share integration (Chromium allowlist)', () => {
     await shareProjectOrLink(runtime, showToast, { url: 'https://3danywhere.vercel.app' });
     expect(linkShare.mock.calls[0]?.[0]).toMatchObject({ url: 'https://3danywhere.vercel.app' });
     expect(linkShare.mock.calls[0]?.[0]?.files).toBeUndefined();
+  });
+
+  it('pre-builds Share sheet payloads and handles Drive fallback + non-circular More errors synchronously', async () => {
+    const { runtime } = makeStubRuntime();
+    const showToast = vi.fn();
+    const setShareSheetTarget = vi.fn();
+    const preparedShareRef: { current: PreparedShareEntry | null } = { current: null };
+
+    await prepareShareSheetPayload({
+      runtime,
+      target: 'stl',
+      layFlatExport: true,
+      preserveAssemblyExport: false,
+      preparedShareRef,
+    });
+    expect(preparedShareRef.current?.file.name).toMatch(/\.stl$/);
+    expect(preparedShareRef.current?.txtFile?.name).toMatch(/\.stl\.txt$/);
+    expect(preparedShareRef.current?.txtFile?.type).toBe('text/plain');
+
+    // Allowlisted Chromium share succeeds synchronously with .stl.txt on the first and only call.
+    let tapConsumed = false;
+    const allowShare = installShareMock((data) => {
+      if (tapConsumed) {
+        return Promise.reject(
+          new DOMException('Must be handling a user gesture', 'NotAllowedError'),
+        );
+      }
+      tapConsumed = true;
+      const files = data?.files ?? [];
+      if (!files.every(isAllowlistedByChromium)) {
+        return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+      }
+      return Promise.resolve();
+    });
+
+    const onDriveOk = createShareSheetDriveHandler({
+      target: 'stl',
+      layFlatExport: true,
+      preserveAssemblyExport: false,
+      preparedShareRef,
+      setShareSheetTarget,
+      runtime,
+      showToast,
+    });
+    onDriveOk();
+    expect(allowShare).toHaveBeenCalledTimes(1);
+    expect(allowShare.mock.calls[0]?.[0]?.files?.[0]?.name).toMatch(/\.stl\.txt$/);
+    const flush = async (): Promise<void> => {
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    };
+    await flush();
+    expect(setShareSheetTarget).toHaveBeenCalledWith(null);
+    expect(clickSpy).not.toHaveBeenCalled();
+
+    // When NotAllowedError rejects Google Drive share, save locally + open Drive tab (no orange warning).
+    setShareSheetTarget.mockClear();
+    showToast.mockClear();
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    const deniedShare = installShareMock(() =>
+      Promise.reject(new DOMException('Permission denied', 'NotAllowedError')),
+    );
+    onDriveOk();
+    expect(deniedShare).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith(GOOGLE_DRIVE_UPLOAD_URL, '_blank', 'noopener,noreferrer');
+    expect(setShareSheetTarget).toHaveBeenCalledWith(null);
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Saved .*\.stl \(laid flat\) — upload it in Google Drive$/),
+    );
+    openSpy.mockRestore();
+
+    // When NotAllowedError rejects More, keep sheet open, do not download, and show non-circular warning.
+    setShareSheetTarget.mockClear();
+    showToast.mockClear();
+    clickSpy.mockClear();
+    const onMore = createShareSheetMoreHandler({
+      target: 'stl',
+      layFlatExport: true,
+      preserveAssemblyExport: false,
+      preparedShareRef,
+      setShareSheetTarget,
+      runtime,
+      showToast,
+      run: (work) => {
+        void work();
+      },
+    });
+    onMore();
+    expect(deniedShare).toHaveBeenCalledTimes(2);
+    await flush();
+    expect(clickSpy).not.toHaveBeenCalled();
+    expect(setShareSheetTarget).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenLastCalledWith(SHARE_SHEET_UNAVAILABLE_MSG, 'warn');
+
+    // AbortError stays quiet on both More and Google Drive and leaves sheet open.
+    showToast.mockClear();
+    installShareMock(() => Promise.reject(new DOMException('Canceled', 'AbortError')));
+    onMore();
+    await flush();
+    expect(showToast).not.toHaveBeenCalled();
+    expect(clickSpy).not.toHaveBeenCalled();
+    expect(setShareSheetTarget).not.toHaveBeenCalled();
   });
 });

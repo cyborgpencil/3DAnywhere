@@ -4,6 +4,35 @@ export type ShareOrDownloadResult = 'share' | 'download';
 
 export type ShareExportResult = 'shared' | 'shared-txt' | 'aborted' | 'unavailable';
 
+const CHROMIUM_WEB_SHARE_ALLOWLIST: Readonly<Record<string, readonly string[]>> = {
+  '.txt': ['text/plain'],
+  '.text': ['text/plain'],
+  '.csv': ['text/csv'],
+  '.pdf': ['application/pdf'],
+  '.svg': ['image/svg+xml'],
+  '.png': ['image/png'],
+  '.jpg': ['image/jpeg'],
+  '.jpeg': ['image/jpeg'],
+  '.webp': ['image/webp'],
+  '.gif': ['image/gif'],
+};
+
+/**
+ * Returns true only when both the file extension and normalized MIME type are on
+ * Chromium's Web Share permitted file list. `navigator.canShare` does not enforce
+ * this allowlist on Android Chrome, so callers decide before calling `navigator.share`.
+ */
+export function isChromiumWebSharePermittedFile(file: File): boolean {
+  const lowerName = file.name.toLowerCase();
+  const dot = lowerName.lastIndexOf('.');
+  if (dot < 0) return false;
+  const ext = lowerName.slice(dot);
+  const allowedMimes = CHROMIUM_WEB_SHARE_ALLOWLIST[ext];
+  if (!allowedMimes) return false;
+  const baseMime = (file.type.split(';')[0] ?? '').trim().toLowerCase();
+  return allowedMimes.includes(baseMime);
+}
+
 type ShareNavigator = Navigator & {
   readonly canShare?: ((data: ShareData) => boolean) | undefined;
   readonly share?: ((data: ShareData) => Promise<void>) | undefined;
@@ -69,10 +98,6 @@ function tryCanShareFile(nav: ShareNavigator, file: File): boolean {
   }
 }
 
-function isTextPlainFile(file: File): boolean {
-  return file.name.toLowerCase().endsWith('.txt') && file.type === 'text/plain';
-}
-
 async function tryShareFile(
   nav: ShareNavigator,
   file: File,
@@ -89,64 +114,42 @@ async function tryShareFile(
 }
 
 /**
- * Shares `file` using `navigator.canShare({ files: [file] })` + `navigator.share`
- * (always passing `files`, never `url`). When an export's extension or MIME type is
- * rejected by Android Chrome's allowlist (e.g. `.stl`, `.3mf`, `.step`, `.obj`, `.glb`,
- * `.3da`, `.nc`, `.zip`), synchronously wraps the unchanged bytes as
- * `ORIGINAL_FILENAME.txt` (`text/plain`) so the Android share sheet opens with Save to Drive.
- * Silently handles `AbortError` and returns `'unavailable'` (never downloading silently)
- * when native file share is unavailable or rejected.
+ * Shares `file` using `navigator.share` (always passing `files`, never `url`).
+ * Decides against `CHROMIUM_WEB_SHARE_ALLOWLIST` before calling `navigator.share`
+ * because Chromium's `canShare` returns `true` for disallowed CAD/archive types while
+ * `navigator.share` rejects them and consumes the tap gesture. Non-permitted files are
+ * wrapped synchronously as `ORIGINAL_FILENAME.txt` (`text/plain`) and shared on the
+ * first and only `navigator.share` call of the tap — never retrying after an await.
  */
 export async function shareExportFile(
   file: File,
   options?: {
     readonly title?: string | undefined;
     readonly text?: string | undefined;
+    readonly prewrappedTxtFile?: File | undefined;
   },
 ): Promise<ShareExportResult> {
   const nav = navigator as ShareNavigator;
-  const isTxt = isTextPlainFile(file);
-
-  if (tryCanShareFile(nav, file) && typeof nav.share === 'function') {
-    const rawStatus = await tryShareFile(
-      nav,
-      file,
-      options?.title ?? file.name,
-      options?.text ?? 'Exported from 3DAnywhere',
-    );
-    if (rawStatus === 'ok') return 'shared';
-    if (rawStatus === 'aborted') return 'aborted';
-    if (!isTxt) {
-      const txtFile = wrapFileAsTextPlain(file);
-      if (tryCanShareFile(nav, txtFile)) {
-        const txtStatus = await tryShareFile(
-          nav,
-          txtFile,
-          options?.title ?? txtFile.name,
-          options?.text ?? `Exported from 3DAnywhere (${file.name} shared as .txt)`,
-        );
-        if (txtStatus === 'ok') return 'shared-txt';
-        if (txtStatus === 'aborted') return 'aborted';
-      }
-    }
+  if (typeof nav.share !== 'function' || typeof nav.canShare !== 'function') {
     return 'unavailable';
   }
-
-  if (typeof nav.canShare === 'function' && typeof nav.share === 'function' && !isTxt) {
-    const txtFile = wrapFileAsTextPlain(file);
-    if (tryCanShareFile(nav, txtFile)) {
-      const txtStatus = await tryShareFile(
-        nav,
-        txtFile,
-        options?.title ?? txtFile.name,
-        options?.text ?? `Exported from 3DAnywhere (${file.name} shared as .txt)`,
-      );
-      if (txtStatus === 'ok') return 'shared-txt';
-      if (txtStatus === 'aborted') return 'aborted';
-      return 'unavailable';
-    }
+  const permitted = isChromiumWebSharePermittedFile(file);
+  const payloadFile = permitted ? file : (options?.prewrappedTxtFile ?? wrapFileAsTextPlain(file));
+  const wrapped = !permitted;
+  if (!tryCanShareFile(nav, payloadFile)) {
+    return 'unavailable';
   }
-
+  const defaultText = wrapped
+    ? `Exported from 3DAnywhere (${file.name} shared as .txt)`
+    : 'Exported from 3DAnywhere';
+  const status = await tryShareFile(
+    nav,
+    payloadFile,
+    options?.title ?? payloadFile.name,
+    options?.text ?? defaultText,
+  );
+  if (status === 'ok') return wrapped ? 'shared-txt' : 'shared';
+  if (status === 'aborted') return 'aborted';
   return 'unavailable';
 }
 
@@ -164,7 +167,7 @@ export function formatShareExportToast(
   if (result === 'shared-txt') {
     return `Shared ${fileName} as .txt${suffix} — rename after saving if needed`;
   }
-  return 'Native file share unavailable — choose Google Drive or Download';
+  return 'Could not open the device share sheet — use Google Drive or Download';
 }
 
 /** Shares a file when possible, otherwise explicitly falls back to a download. */

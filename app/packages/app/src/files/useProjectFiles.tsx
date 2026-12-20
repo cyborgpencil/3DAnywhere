@@ -7,19 +7,9 @@ import {
   type ReactElement,
 } from 'react';
 import { CURRENT_SCHEMA_VERSION, isFeatureEnabled } from '@3da/core';
-import type {
-  FileActionsMenuProps,
-  FileMenuProject,
-  FileMenuSnapshot,
-  ShareSheetTarget,
-} from '@3da/ui';
+import type { FileActionsMenuProps, FileMenuProject, ShareSheetTarget } from '@3da/ui';
 import type { PrintabilityOverlayVisual } from '@3da/render';
-import {
-  getAppCrashLog,
-  getAppDiagnosticsLogger,
-  type ProjectIndexEntry,
-  type SnapshotMeta,
-} from '@3da/io';
+import { getAppCrashLog, getAppDiagnosticsLogger } from '@3da/io';
 import { copyCrashErrorReport } from '../errors/crashLogService';
 import { openDiagnosticsModal, reportCorruptFileError } from '../errors/errorsBus';
 import { openStorageDiagnosticsModal } from '../settings/settingsBus';
@@ -31,17 +21,12 @@ import {
 import { loadProjectImagesFeature } from '../images/projectImagesLoader';
 import type { AppRuntime } from '../runtime';
 import { FileCommandsChrome } from './FileCommandsChrome';
-import {
-  getLayFlatExportPref,
-  getPreserveAssemblyExportPref,
-  setLayFlatExportPref,
-  setPreserveAssemblyExportPref,
-} from './exportPrefs';
 import { buildProjectFilesChromeProps, type SvgShareBridge } from './fileChromeProps';
 import { buildFileMenu } from './fileMenuBuilder';
 import { useImport3dDialog } from './import3d/useImport3dDialog';
 import { loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
-import { loadSvgFeature } from './svgLoader';
+import { useFileLists, useLayFlatExport } from './useProjectFileHooks';
+import { useShareSheetPrep } from './useShareSheetPrep';
 import {
   canSaveOpenProjectDirectly,
   listSavedProjectsForSaveAs,
@@ -55,54 +40,11 @@ export type ProjectFilesWorkspace = {
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
 };
 
-function formatSnapshotLabel(meta: SnapshotMeta): string {
-  const time = new Date(meta.createdAt).toLocaleString();
-  return meta.label ?? `Snapshot ${String(meta.sequence)} · ${time}`;
-}
-
 function asErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
   return 'The file operation failed.';
-}
-
-function useFileLists(runtime: AppRuntime, projectId: string, refreshTick: number) {
-  const [recent, setRecent] = useState<readonly FileMenuProject[]>([]);
-  const [snapshots, setSnapshots] = useState<readonly FileMenuSnapshot[]>([]);
-  const prevProjectIdRef = useRef(projectId);
-  useEffect(() => {
-    if (prevProjectIdRef.current !== projectId) {
-      prevProjectIdRef.current = projectId;
-      setSnapshots([]);
-    }
-    let cancelled = false;
-    void Promise.all([
-      runtime.storage.listProjects(),
-      runtime.storage.listSnapshots(projectId),
-    ]).then(([projects, snap]) => {
-      if (cancelled) return;
-      setRecent(
-        [...projects]
-          .sort((a: ProjectIndexEntry, b: ProjectIndexEntry) => b.lastOpenedAt - a.lastOpenedAt)
-          .slice(0, 5)
-          .map((entry) => ({ id: entry.id, name: entry.name })),
-      );
-      setSnapshots(
-        [...snap]
-          .reverse()
-          .slice(0, 10)
-          .map((meta) => ({
-            id: meta.id,
-            label: formatSnapshotLabel(meta),
-          })),
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [runtime, projectId, refreshTick]);
-  return { recent, snapshots };
 }
 
 function importPickedImage(
@@ -208,33 +150,6 @@ function useStorageUsageTag(enabled: boolean): string | undefined {
     };
   }, [enabled]);
   return tag;
-}
-
-function useLayFlatExport() {
-  const [layFlatExport, setLayFlatExport] = useState(() => getLayFlatExportPref());
-  const [preserveAssemblyExport, setPreserveAssemblyExport] = useState(() =>
-    getPreserveAssemblyExportPref(),
-  );
-  const onToggleLayFlatExport = () => {
-    setLayFlatExport((prev) => {
-      const next = !prev;
-      setLayFlatExportPref(next);
-      return next;
-    });
-  };
-  const onTogglePreserveAssemblyExport = () => {
-    setPreserveAssemblyExport((prev) => {
-      const next = !prev;
-      setPreserveAssemblyExportPref(next);
-      return next;
-    });
-  };
-  return {
-    layFlatExport,
-    onToggleLayFlatExport,
-    preserveAssemblyExport,
-    onTogglePreserveAssemblyExport,
-  };
 }
 
 function useProjectModalState() {
@@ -402,19 +317,90 @@ function toImport3dChromeProps(dialog: ReturnType<typeof useImport3dDialog>) {
   };
 }
 
-function makeOpenShareSheetHandler(
-  runtime: AppRuntime,
-  setShareSheetTarget: (target: ShareSheetTarget | null) => void,
-) {
-  return (target: ShareSheetTarget = 'project'): void => {
-    void loadFileTransfer()
-      .then((mod) => {
-        mod.prewarmStepExport(runtime);
-      })
-      .catch(() => undefined);
-    void loadSvgFeature().catch(() => undefined);
-    setShareSheetTarget(target);
+function useRunToast(showToast: ShowToast) {
+  return (work: () => Promise<void>, fallback: string): void => {
+    void work().catch((error: unknown) => {
+      showToast(asErrorMessage(error) || fallback, 'warn');
+    });
   };
+}
+
+function buildFilesWorkspaceProps(args: {
+  readonly runtime: AppRuntime;
+  readonly showToast: ShowToast;
+  readonly clearToast?: (() => void) | undefined;
+  readonly run: (work: () => Promise<void>, fallback: string) => void;
+  readonly bumpListVersion: () => void;
+  readonly inputRef: { readonly current: HTMLInputElement | null };
+  readonly imageInputRef: { readonly current: HTMLInputElement | null };
+  readonly modal: ReturnType<typeof useProjectModalState>;
+  readonly lists: ReturnType<typeof useFileLists>;
+  readonly errorReportCount: number;
+  readonly storageUsageTag?: string | undefined;
+  readonly schemaWarning?: string | undefined;
+  readonly layFlat: ReturnType<typeof useLayFlatExport>;
+  readonly showPreserveToggle: boolean;
+  readonly preserveAssemblyExport: boolean;
+  readonly import3dDialog: ReturnType<typeof useImport3dDialog>;
+  readonly share: ReturnType<typeof useShareSheetPrep>;
+  readonly onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly onImageFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
+}): ProjectFilesWorkspace {
+  const { runtime, showToast, run, modal, layFlat, preserveAssemblyExport } = args;
+  const fileMenu = buildFileMenu({
+    runtime,
+    showToast,
+    clearToast: args.clearToast,
+    run,
+    recent: args.lists.recent,
+    snapshots: args.lists.snapshots,
+    onOpenImport3d: args.import3dDialog.openDialog,
+    ...buildMenuPickerHandlers({
+      runtime,
+      inputRef: args.inputRef,
+      imageInputRef: args.imageInputRef,
+      ...modal,
+    }),
+    ...buildSaveProjectHandlers({
+      runtime,
+      showToast,
+      bumpListVersion: args.bumpListVersion,
+      openSaveAs: modal.openSaveAs,
+      run,
+    }),
+    onMenuOpen: args.bumpListVersion,
+    onOpenShareSheet: args.share.onOpenShareSheet,
+    onDiagnostics: openDiagnosticsModal,
+    ...buildErrorReportMenuProps(runtime, true, args.errorReportCount, showToast),
+    onStorageDiagnostics: openStorageDiagnosticsModal,
+    storageUsageTag: args.storageUsageTag,
+    schemaWarning: args.schemaWarning,
+    layFlatExport: layFlat.layFlatExport,
+    onToggleLayFlatExport: layFlat.onToggleLayFlatExport,
+    preserveAssemblyExport,
+    onTogglePreserveAssemblyExport: args.showPreserveToggle
+      ? layFlat.onTogglePreserveAssemblyExport
+      : undefined,
+  });
+  const chromeProps = buildProjectFilesChromeProps({
+    inputRef: args.inputRef,
+    onFileChange: args.onFileChange,
+    imageInputRef: args.imageInputRef,
+    onImageFileChange: args.onImageFileChange,
+    ...modal,
+    fileMenu,
+    svgShareBridgeRef: args.svgShareBridgeRef,
+    preparedShareRef: args.share.preparedShareRef,
+    layFlatExport: layFlat.layFlatExport,
+    preserveAssemblyExport,
+    onProjectsChanged: args.bumpListVersion,
+    runtime,
+    showToast,
+    run,
+    import3d: toImport3dChromeProps(args.import3dDialog),
+  });
+  return { fileMenu, chrome: <FileCommandsChrome {...chromeProps} /> };
 }
 
 /** Owns the Settings/Files menu file commands, hidden file input, and confirm dialogs. */
@@ -435,63 +421,44 @@ export function useProjectFiles(
   };
   const layFlat = useLayFlatExport();
   const showPreserveToggle = isFeatureEnabled('preservePrintAssembly');
+  const preserveAssemblyExport = showPreserveToggle ? layFlat.preserveAssemblyExport : false;
   const docId = useSyncExternalStore(runtime.store.subscribe, () => runtime.store.getDocument().id);
   const schemaWarning = useSchemaMigrationWarning(runtime, docId);
   const lists = useFileLists(runtime, docId, listVersion);
   const storageUsageTag = useStorageUsageTag(isFeatureEnabled('storageDiagnosticsPanel'));
-  const run = (work: () => Promise<void>, fallback: string): void => {
-    void work().catch((error: unknown) => {
-      showToast(asErrorMessage(error) || fallback, 'warn');
-    });
-  };
+  const share = useShareSheetPrep({
+    runtime,
+    shareSheetTarget: modal.shareSheetTarget,
+    setShareSheetTarget: modal.setShareSheetTarget,
+    layFlatExport: layFlat.layFlatExport,
+    preserveAssemblyExport,
+    docId,
+    svgShareBridgeRef,
+  });
+  const run = useRunToast(showToast);
   const onImageFileChange = useImagePickerBridge(runtime, imageInputRef, showToast, run);
   const onFileChange = useProjectImportHandler(runtime, showToast);
   const import3dDialog = useImport3dDialog(runtime, showToast, onEnterPartMode);
-  const fileMenu = buildFileMenu({
+  return buildFilesWorkspaceProps({
     runtime,
     showToast,
     clearToast,
     run,
-    recent: lists.recent,
-    snapshots: lists.snapshots,
-    onOpenImport3d: import3dDialog.openDialog,
-    ...buildMenuPickerHandlers({ runtime, inputRef, imageInputRef, ...modal }),
-    ...buildSaveProjectHandlers({
-      runtime,
-      showToast,
-      bumpListVersion,
-      openSaveAs: modal.openSaveAs,
-      run,
-    }),
-    onMenuOpen: bumpListVersion,
-    onOpenShareSheet: makeOpenShareSheetHandler(runtime, modal.setShareSheetTarget),
-    onDiagnostics: openDiagnosticsModal,
-    ...buildErrorReportMenuProps(runtime, true, errorReportCount, showToast),
-    onStorageDiagnostics: openStorageDiagnosticsModal,
+    bumpListVersion,
+    inputRef,
+    imageInputRef,
+    modal,
+    lists,
+    errorReportCount,
     storageUsageTag,
     schemaWarning,
-    layFlatExport: layFlat.layFlatExport,
-    onToggleLayFlatExport: layFlat.onToggleLayFlatExport,
-    preserveAssemblyExport: showPreserveToggle ? layFlat.preserveAssemblyExport : false,
-    onTogglePreserveAssemblyExport: showPreserveToggle
-      ? layFlat.onTogglePreserveAssemblyExport
-      : undefined,
-  });
-  const chromeProps = buildProjectFilesChromeProps({
-    inputRef,
+    layFlat,
+    showPreserveToggle,
+    preserveAssemblyExport,
+    import3dDialog,
+    share,
     onFileChange,
-    imageInputRef,
     onImageFileChange,
-    ...modal,
-    fileMenu,
     svgShareBridgeRef,
-    layFlatExport: layFlat.layFlatExport,
-    preserveAssemblyExport: showPreserveToggle ? layFlat.preserveAssemblyExport : false,
-    onProjectsChanged: bumpListVersion,
-    runtime,
-    showToast,
-    run,
-    import3d: toImport3dChromeProps(import3dDialog),
   });
-  return { fileMenu, chrome: <FileCommandsChrome {...chromeProps} /> };
 }

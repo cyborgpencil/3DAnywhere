@@ -34,6 +34,7 @@ export function useFileWorkspace(
     shareQuickSvg: svg.beginShareSvg,
     downloadQuickSvg: svg.beginDownloadQuickSvg,
     saveQuickSvgToDrive: svg.beginSaveQuickSvgToDrive,
+    prepareQuickSvgFile: svg.prepareQuickSvgFile,
   };
   useEffect(() => {
     syncSvgContext({ partMode: mode === 'part', selectedNodeId, desktop });

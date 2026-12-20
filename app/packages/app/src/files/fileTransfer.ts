@@ -39,17 +39,20 @@ import { clearMeshRegistry, getMeshStore, reloadProjectMeshes } from '../meshMod
 import type { AppRuntime } from '../runtime';
 import { import3dModelBytes } from './import3d/import3dService';
 import { getImportedBodies, setImportedBodies, type ImportedBodyRecord } from './importRegistry';
+import { openGoogleDriveTab } from './googleDriveUrl';
 import type { ShowToast } from './projectFileActions';
+import {
+  buildStepExport,
+  clearStepExportCacheForTests,
+  getCachedStepExport,
+  prewarmStepExport,
+  showStepMissingToast,
+} from './stepExport';
 
 const APP_VERSION = DEFAULT_APP_VERSION;
 
-export const GOOGLE_DRIVE_UPLOAD_URL = 'https://drive.google.com/drive/my-drive';
-
-/** Opens Google Drive in a new tab so desktop users can upload the saved file. */
-export function openGoogleDriveTab(): Window | null {
-  if (typeof window === 'undefined' || typeof window.open !== 'function') return null;
-  return window.open(GOOGLE_DRIVE_UPLOAD_URL, '_blank', 'noopener,noreferrer');
-}
+export { GOOGLE_DRIVE_UPLOAD_URL, openGoogleDriveTab } from './googleDriveUrl';
+export { buildStepExport, clearStepExportCacheForTests, getCachedStepExport, prewarmStepExport };
 
 export { import3dModelBytes };
 
@@ -197,7 +200,9 @@ function emitShareResultToast(
   fileName: string,
   result: ShareExportResult,
   laidFlat = false,
+  suppressUnavailableToast = false,
 ): ShareExportResult {
+  if (result === 'unavailable' && suppressUnavailableToast) return result;
   const toast = formatShareExportToast(fileName, result, laidFlat);
   if (toast) {
     if (result === 'unavailable') showToast(toast, 'warn');
@@ -211,6 +216,7 @@ export async function exportProjectArchive(
   runtime: AppRuntime,
   showToast: ShowToast,
   shared: boolean,
+  options?: { readonly suppressUnavailableToast?: boolean | undefined },
 ): Promise<ShareExportResult | 'exported'> {
   const file = buildProjectArchive(runtime);
   const docId = runtime.store.getDocument().id;
@@ -226,7 +232,13 @@ export async function exportProjectArchive(
     await runtime.storage.markExported(docId);
     runtime.workspace.dismissSchemaMigrationNotice(docId);
   }
-  return emitShareResultToast(showToast, file.name, result);
+  return emitShareResultToast(
+    showToast,
+    file.name,
+    result,
+    false,
+    options?.suppressUnavailableToast,
+  );
 }
 
 function finishDriveSave(file: File, showToast: ShowToast, laidFlat = false): true {
@@ -293,7 +305,7 @@ export async function shareProjectOrLink(
       }
     }
   }
-  showToast('Native file share unavailable — choose Google Drive or Download', 'warn');
+  showToast('Could not open the device share sheet — use Google Drive or Download', 'warn');
   return 'unavailable';
 }
 
@@ -382,6 +394,7 @@ export async function exportMeshFile(
     readonly layFlat?: boolean | undefined;
     readonly preserveAssembly?: boolean | undefined;
     readonly share?: boolean | undefined;
+    readonly suppressUnavailableToast?: boolean | undefined;
   },
 ): Promise<ShareExportResult | 'exported' | 'empty'> {
   const supportsLayFlat = format === 'stl' || format === '3mf';
@@ -393,7 +406,13 @@ export async function exportMeshFile(
     return 'empty';
   }
   if (options?.share) {
-    return emitShareResultToast(showToast, file.name, await shareExportFile(file), layFlat);
+    return emitShareResultToast(
+      showToast,
+      file.name,
+      await shareExportFile(file),
+      layFlat,
+      options.suppressUnavailableToast,
+    );
   }
   downloadFile(file);
   showToast(layFlat ? `Exported ${file.name} (laid flat)` : `Exported ${file.name}`);
@@ -422,87 +441,25 @@ export function saveMeshToGoogleDrive(
   return finishDriveSave(file, showToast, layFlat);
 }
 
-let cachedStepExport: { readonly key: string; readonly file: File } | null = null;
-let stepPrewarmInFlight: string | null = null;
-
-function collectStepHandleIds(runtime: AppRuntime): string[] {
-  return [
-    ...runtime.model.rebuild.getMeshes().map((view) => view.handleId),
-    ...getImportedBodies()
-      .map((record) => record.kernelHandleId)
-      .filter((id): id is string => id !== undefined),
-  ];
-}
-
-function stepExportCacheKey(runtime: AppRuntime, handleIds: readonly string[]): string {
-  const doc = runtime.store.getDocument();
-  const versions = runtime.model.rebuild
-    .getMeshes()
-    .map((view) => view.mesh.meshVersion ?? view.handleId);
-  return `${doc.id}|${doc.name}|${handleIds.join(',')}|${versions.join(',')}`;
-}
-
-/** Clears the cached STEP export used to preserve tap gestures on Share. */
-export function clearStepExportCacheForTests(): void {
-  cachedStepExport = null;
-  stepPrewarmInFlight = null;
-}
-
-/** Builds a STEP File from all kernel solids in the active project and refreshes the share cache. */
-export async function buildStepExport(runtime: AppRuntime): Promise<File | null> {
-  const handle = runtime.model.kernelHandle;
-  await handle.init();
-  const handleIds = collectStepHandleIds(runtime);
-  if (handleIds.length === 0 || handle.getStatus() !== 'ready') return null;
-  const key = stepExportCacheKey(runtime, handleIds);
-  const result = await handle.kernel.exportStep({ handleIds }, { lane: 'job' });
-  const copy = new Uint8Array(result.bytes.byteLength);
-  copy.set(result.bytes);
-  const file = new File([copy], fileNameWithExtension(runtime.store.getDocument().name, '.step'), {
-    type: 'model/step',
-  });
-  cachedStepExport = { key, file };
-  return file;
-}
-
-/** Pre-builds the active project's STEP file in the background so Share stays inside the tap gesture. */
-export function prewarmStepExport(runtime: AppRuntime): void {
-  const handle = runtime.model.kernelHandle;
-  if (handle.getStatus() !== 'ready') return;
-  const handleIds = collectStepHandleIds(runtime);
-  if (handleIds.length === 0) return;
-  const key = stepExportCacheKey(runtime, handleIds);
-  if (cachedStepExport?.key === key || stepPrewarmInFlight === key) return;
-  stepPrewarmInFlight = key;
-  void buildStepExport(runtime)
-    .catch(() => undefined)
-    .finally(() => {
-      if (stepPrewarmInFlight === key) stepPrewarmInFlight = null;
-    });
-}
-
-function showStepMissingToast(runtime: AppRuntime, showToast: ShowToast): void {
-  const hasMesh = getMeshBodies(runtime.store.getDocument()).length > 0;
-  showToast(
-    hasMesh
-      ? 'STEP export only supports solid bodies (mesh bodies export as STL or 3MF).'
-      : 'STEP export needs a solid body (Extrude, imported STEP, or IGES).',
-    'warn',
-  );
-}
-
 /** Exports or shares all kernel solids in the active project as a STEP file. */
 export async function exportStepFile(
   runtime: AppRuntime,
   showToast: ShowToast,
-  options?: { readonly share?: boolean | undefined },
+  options?: {
+    readonly share?: boolean | undefined;
+    readonly suppressUnavailableToast?: boolean | undefined;
+  },
 ): Promise<ShareExportResult | 'exported' | 'empty'> {
   if (options?.share) {
-    const handleIds = collectStepHandleIds(runtime);
-    const key = stepExportCacheKey(runtime, handleIds);
-    if (handleIds.length > 0 && cachedStepExport?.key === key) {
-      const f = cachedStepExport.file;
-      return emitShareResultToast(showToast, f.name, await shareExportFile(f));
+    const cached = getCachedStepExport(runtime);
+    if (cached) {
+      return emitShareResultToast(
+        showToast,
+        cached.name,
+        await shareExportFile(cached),
+        false,
+        options.suppressUnavailableToast,
+      );
     }
   }
   const file = await buildStepExport(runtime);
@@ -511,7 +468,13 @@ export async function exportStepFile(
     return 'empty';
   }
   if (options?.share) {
-    return emitShareResultToast(showToast, file.name, await shareExportFile(file));
+    return emitShareResultToast(
+      showToast,
+      file.name,
+      await shareExportFile(file),
+      false,
+      options.suppressUnavailableToast,
+    );
   }
   downloadFile(file);
   showToast(`Exported ${file.name}`);
@@ -523,10 +486,9 @@ export async function saveStepToGoogleDrive(
   runtime: AppRuntime,
   showToast: ShowToast,
 ): Promise<boolean> {
-  const handleIds = collectStepHandleIds(runtime);
-  const key = stepExportCacheKey(runtime, handleIds);
-  if (handleIds.length > 0 && cachedStepExport?.key === key) {
-    return finishDriveSave(cachedStepExport.file, showToast);
+  const cached = getCachedStepExport(runtime);
+  if (cached) {
+    return finishDriveSave(cached, showToast);
   }
   const file = await buildStepExport(runtime);
   if (!file) {

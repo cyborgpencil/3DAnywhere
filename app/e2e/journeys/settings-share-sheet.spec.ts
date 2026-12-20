@@ -4,7 +4,7 @@ import { createHarnessClient, gotoApp } from '../drivers';
 const FOLD_CREASE_X = 376;
 const FOLD_GAP_PX = 8;
 
-type ShareMockMode = 'chromium-allowlist' | 'permission-denied' | 'off';
+type ShareMockMode = 'chromium-allowlist' | 'permission-denied' | 'abort' | 'off';
 
 async function installShareAndClipboardMock(page: Page, initialMode: ShareMockMode): Promise<void> {
   await page.addInitScript((startMode: ShareMockMode) => {
@@ -21,11 +21,17 @@ async function installShareAndClipboardMock(page: Page, initialMode: ShareMockMo
       fileNames: string[];
       fileTypes: string[];
     }> = [];
-    const state = { mode: startMode };
+    const state = { mode: startMode, tapConsumed: false };
     Object.defineProperty(window, '__shareSheetMode', { value: state, writable: true });
     Object.defineProperty(window, '__copiedLinks', { value: copied, writable: true });
     Object.defineProperty(window, '__sharedPayloads', { value: shared, writable: true });
     Object.defineProperty(window, '__openedUrls', { value: openedUrls, writable: true });
+
+    const resetTap = (): void => {
+      state.tapConsumed = false;
+    };
+    window.addEventListener('pointerdown', resetTap, true);
+    window.addEventListener('click', resetTap, true);
 
     window.open = (url?: string | URL, target?: string, features?: string): Window | null => {
       openedUrls.push({ url: String(url ?? ''), target, features });
@@ -42,39 +48,54 @@ async function installShareAndClipboardMock(page: Page, initialMode: ShareMockMo
       },
     });
 
+    const allowed: Record<string, string> = {
+      '.txt': 'text/plain',
+      '.text': 'text/plain',
+      '.svg': 'image/svg+xml',
+      '.csv': 'text/csv',
+      '.pdf': 'application/pdf',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+    };
+
     if (startMode !== 'off') {
       Object.defineProperty(navigator, 'canShare', {
         configurable: true,
+        // Mirrors real Chromium: returns true for any non-empty files array, even disallowed CAD types.
         value: (data?: ShareData): boolean => {
           const files = data?.files;
-          if (!Array.isArray(files) || files.length === 0) return false;
-          const allowed: Record<string, string> = {
-            '.txt': 'text/plain',
-            '.text': 'text/plain',
-            '.svg': 'image/svg+xml',
-            '.csv': 'text/csv',
-            '.pdf': 'application/pdf',
-            '.png': 'image/png',
-            '.jpg': 'image/jpeg',
-          };
-          return files.every((f) => {
-            const lower = f.name.toLowerCase();
-            const dot = lower.lastIndexOf('.');
-            return dot >= 0 && allowed[lower.slice(dot)] === f.type;
-          });
+          return Array.isArray(files) && files.length > 0;
         },
       });
       Object.defineProperty(navigator, 'share', {
         configurable: true,
         value: (data?: ShareData): Promise<void> => {
+          const files = data?.files ?? [];
           shared.push({
             title: data?.title,
             text: data?.text,
             url: data?.url,
-            fileNames: (data?.files ?? []).map((f) => f.name),
-            fileTypes: (data?.files ?? []).map((f) => f.type),
+            fileNames: files.map((f) => f.name),
+            fileTypes: files.map((f) => f.type),
           });
+          if (state.tapConsumed) {
+            return Promise.reject(
+              new DOMException('Must be handling a user gesture', 'NotAllowedError'),
+            );
+          }
+          state.tapConsumed = true;
+          if (state.mode === 'abort') {
+            return Promise.reject(new DOMException('Share canceled', 'AbortError'));
+          }
           if (state.mode === 'permission-denied') {
+            return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+          }
+          const permitted = files.every((f) => {
+            const lower = f.name.toLowerCase();
+            const dot = lower.lastIndexOf('.');
+            return dot >= 0 && allowed[lower.slice(dot)] === f.type;
+          });
+          if (!permitted) {
             return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
           }
           return Promise.resolve();
@@ -211,8 +232,25 @@ test.describe('Settings > Share unified choices sheet', () => {
     expect(drivePayload?.fileNames[0]).toMatch(/\.3da\.txt$/);
     expect(drivePayload?.fileTypes[0]).toBe('text/plain');
     expect(downloadCount).toBe(0);
+    await expect(page.locator('.status-pill--warn')).toHaveCount(0);
+    await expect(page.getByTestId('toast-bar')).toContainText('as .txt');
 
-    // More also reaches navigator.share with .3da.txt.
+    const fixShotDir = process.env.SHARE_SHEET_FOLD_FIX_SHOT_DIR;
+    if (fixShotDir) {
+      const fs = await import('node:fs/promises');
+      const path = await import('node:path');
+      await fs.mkdir(fixShotDir, { recursive: true });
+      await page.screenshot({
+        path: path.join(
+          fixShotDir,
+          isInner
+            ? 'app-settings-file-share-fold-fix-drive-inner.png'
+            : 'app-settings-file-share-fold-fix-drive-desktop.png',
+        ),
+      });
+    }
+
+    // More also reaches navigator.share with .3da.txt and zero orange warning toast.
     await page.getByTestId('rail-settings').click();
     await page.getByTestId('settings-share').click();
     await expect(sheet).toBeVisible();
@@ -228,6 +266,22 @@ test.describe('Settings > Share unified choices sheet', () => {
       .toBe(2);
     await expect(sheet).toHaveCount(0);
     expect(downloadCount).toBe(0);
+    await expect(page.locator('.status-pill--warn')).toHaveCount(0);
+    await expect(page.getByTestId('toast-bar')).toContainText('as .txt');
+
+    if (fixShotDir) {
+      const fs = await import('node:fs/promises');
+      const path = await import('node:path');
+      await fs.mkdir(fixShotDir, { recursive: true });
+      await page.screenshot({
+        path: path.join(
+          fixShotDir,
+          isInner
+            ? 'app-settings-file-share-fold-fix-more-inner.png'
+            : 'app-settings-file-share-fold-fix-more-desktop.png',
+        ),
+      });
+    }
 
     // Explicit Download choice downloads the .3da archive.
     await page.getByTestId('rail-settings').click();
@@ -324,9 +378,10 @@ test.describe('Settings > Share unified choices sheet', () => {
     await expect(page.getByTestId('toast-bar')).toContainText('Exported ');
   });
 
-  test('returns to choices sheet without downloading when native share rejects', async ({
+  test('falls back to save + Google Drive tab on Drive rejection, keeps sheet open on More rejection, and stays quiet on abort', async ({
     page,
   }, testInfo) => {
+    const isInner = testInfo.project.name === 'inner-screen-touch';
     test.skip(testInfo.project.name === 'inner-screen-pen', 'Covered by desktop & touch.');
 
     let downloadCount = 0;
@@ -343,7 +398,9 @@ test.describe('Settings > Share unified choices sheet', () => {
     await page.getByTestId('settings-share-3da').click();
     const sheet = page.getByTestId('share-sheet-dialog');
     await expect(sheet).toBeVisible();
-    await page.getByTestId('share-sheet-drive').click();
+
+    // More: NotAllowedError keeps sheet open, zero downloads, non-circular warning copy.
+    await page.getByTestId('share-sheet-more').click();
     await expect
       .poll(
         async () =>
@@ -352,12 +409,82 @@ test.describe('Settings > Share unified choices sheet', () => {
           ),
         { timeout: 10_000 },
       )
-      .toBeGreaterThanOrEqual(1);
+      .toBe(1);
     await expect(sheet).toBeVisible();
     await expect(page.getByTestId('toast-bar')).toContainText(
-      'Native file share unavailable — choose Google Drive or Download',
+      'Could not open the device share sheet — use Google Drive or Download',
     );
     await expect(page.getByTestId('toast-bar')).not.toContainText(/permission denied/i);
+    await expect(page.getByTestId('toast-bar')).not.toContainText(/native file share unavailable/i);
     expect(downloadCount).toBe(0);
+
+    const fixShotDir = process.env.SHARE_SHEET_FOLD_FIX_SHOT_DIR;
+
+    // AbortError on More stays quiet and leaves sheet open with zero downloads.
+    await page.evaluate(() => {
+      const m = (window as { __shareSheetMode?: { mode: ShareMockMode } }).__shareSheetMode;
+      if (m) m.mode = 'abort';
+    });
+    const toastBeforeAbort = (await page.getByTestId('toast-bar').textContent()) ?? '';
+    await page.getByTestId('share-sheet-more').click();
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(
+            () => (window as { __sharedPayloads?: unknown[] }).__sharedPayloads?.length ?? 0,
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(2);
+    await expect(sheet).toBeVisible();
+    if (await page.getByTestId('toast-bar').isVisible()) {
+      expect(await page.getByTestId('toast-bar').textContent()).toBe(toastBeforeAbort);
+    }
+    expect(downloadCount).toBe(0);
+
+    // Google Drive: NotAllowedError falls back to save + Google Drive tab (no orange warning toast).
+    await page.evaluate(() => {
+      const m = (window as { __shareSheetMode?: { mode: ShareMockMode } }).__shareSheetMode;
+      if (m) m.mode = 'permission-denied';
+    });
+    const driveDlPromise = page.waitForEvent('download');
+    await page.getByTestId('share-sheet-drive').click();
+    const driveDl = await driveDlPromise;
+    expect(driveDl.suggestedFilename()).toMatch(/\.3da$/);
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator('.status-pill--warn')).toHaveCount(0);
+    await expect(page.getByTestId('toast-bar')).toContainText('upload it in Google Drive');
+    await expect(page.getByTestId('toast-bar')).not.toContainText(/native file share unavailable/i);
+    const openedUrls = await page.evaluate(
+      () =>
+        (window as { __openedUrls?: Array<{ url: string; target?: string }> }).__openedUrls ?? [],
+    );
+    expect(openedUrls).toHaveLength(1);
+    expect(openedUrls[0]?.url).toBe('https://drive.google.com/drive/my-drive');
+
+    const sharedPayloads = await page.evaluate(
+      () =>
+        (window as { __sharedPayloads?: Array<{ fileNames: string[]; fileTypes: string[] }> })
+          .__sharedPayloads ?? [],
+    );
+    expect(sharedPayloads).toHaveLength(3);
+    for (const p of sharedPayloads) {
+      expect(p.fileNames[0]).toMatch(/\.3da\.txt$/);
+      expect(p.fileTypes[0]).toBe('text/plain');
+    }
+
+    if (fixShotDir) {
+      const fs = await import('node:fs/promises');
+      const path = await import('node:path');
+      await fs.mkdir(fixShotDir, { recursive: true });
+      await page.screenshot({
+        path: path.join(
+          fixShotDir,
+          isInner
+            ? 'app-settings-file-share-fold-fix-drive-fallback-inner.png'
+            : 'app-settings-file-share-fold-fix-drive-fallback-desktop.png',
+        ),
+      });
+    }
   });
 });

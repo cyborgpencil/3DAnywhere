@@ -194,11 +194,18 @@ function useSvgActionTriggers(
     [runtime, selectedRef, setExportDraft, showToast],
   );
   const beginShareSvg = useCallback(
-    (): Promise<ShareExportResult | 'empty'> =>
+    (options?: {
+      readonly suppressUnavailableToast?: boolean | undefined;
+    }): Promise<ShareExportResult | 'empty'> =>
       runSvgModuleAction(showToast, 'unavailable' as const, (mod) =>
-        mod.shareQuickSketchSvg(runtime, selectedRef.current, showToast),
+        mod.shareQuickSketchSvg(runtime, selectedRef.current, showToast, options),
       ),
     [runtime, selectedRef, showToast],
+  );
+  const prepareQuickSvgFile = useCallback(
+    (): File | null =>
+      getLoadedSvgFeature()?.buildQuickSketchSvgFileSilent(runtime, selectedRef.current) ?? null,
+    [runtime, selectedRef],
   );
   const beginDownloadQuickSvg = useCallback(
     (): Promise<boolean> =>
@@ -220,6 +227,7 @@ function useSvgActionTriggers(
     beginShareSvg,
     beginDownloadQuickSvg,
     beginSaveQuickSvgToDrive,
+    prepareQuickSvgFile,
   };
 }
 
@@ -235,9 +243,12 @@ export function useSvgTransfer(
   readonly chrome: ReactElement | null;
   readonly beginPicker: () => void;
   readonly beginExport: () => void;
-  readonly beginShareSvg: () => Promise<ShareExportResult | 'empty'>;
+  readonly beginShareSvg: (options?: {
+    readonly suppressUnavailableToast?: boolean | undefined;
+  }) => Promise<ShareExportResult | 'empty'>;
   readonly beginDownloadQuickSvg: () => Promise<boolean>;
   readonly beginSaveQuickSvgToDrive: () => Promise<boolean>;
+  readonly prepareQuickSvgFile: () => File | null;
 } {
   const inputRef = useRef<HTMLInputElement>(null);
   const modeRef = useRef(mode);
@@ -253,6 +264,7 @@ export function useSvgTransfer(
     beginShareSvg,
     beginDownloadQuickSvg,
     beginSaveQuickSvgToDrive,
+    prepareQuickSvgFile,
   } = useSvgActionTriggers(runtime, showToast, inputRef, selectedRef, acceptFile, setExportDraft);
 
   const exportDefault = useCallback(() => {
@@ -279,6 +291,7 @@ export function useSvgTransfer(
     beginShareSvg,
     beginDownloadQuickSvg,
     beginSaveQuickSvgToDrive,
+    prepareQuickSvgFile,
     chrome: renderSvgChrome({
       inputRef,
       acceptFile,

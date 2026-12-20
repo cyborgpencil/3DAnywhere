@@ -1,5 +1,4 @@
 import type { ChangeEvent, RefObject } from 'react';
-import { isFileShareSupported, type ShareExportResult } from '@3da/io';
 import type {
   FileActionsMenuProps,
   FileMenuProject,
@@ -9,7 +8,6 @@ import type {
 import type { FileCommandsChromeProps } from './FileCommandsChrome';
 import { APP_VERSION_LABEL } from '../appVersion';
 import type { AppRuntime } from '../runtime';
-import { getLoadedFileTransfer, requireFileTransfer } from './fileTransferLoader';
 import {
   deleteOpenProject,
   renameOpenProject,
@@ -18,231 +16,23 @@ import {
   saveOpenProjectOverwrite,
   type ShowToast,
 } from './projectFileActions';
+import {
+  createShareSheetDownloadHandler,
+  createShareSheetDriveHandler,
+  createShareSheetMoreHandler,
+  type PreparedShareRef,
+  type SvgShareBridge,
+} from './shareSheetActions';
 
-export type SvgShareBridge = {
-  readonly shareQuickSvg: () => Promise<ShareExportResult | 'empty'>;
-  readonly downloadQuickSvg: () => Promise<boolean>;
-  readonly saveQuickSvgToDrive: () => Promise<boolean>;
-};
-
-type TransferModule = Awaited<ReturnType<typeof requireFileTransfer>>;
-
-function invokeTransferSyncOrAsync<T>(
-  work: (mod: TransferModule) => Promise<T>,
-  fallback: string,
-  showToast: ShowToast,
-): Promise<T | undefined> {
-  const loaded = getLoadedFileTransfer();
-  const promise = loaded ? work(loaded) : requireFileTransfer().then(work);
-  return promise.catch((error: unknown) => {
-    showToast(error instanceof Error ? error.message : fallback, 'warn');
-    return undefined;
-  });
-}
-
-function invokeNativeShareForTarget(args: {
-  readonly target: ShareSheetTarget;
-  readonly layFlatExport: boolean;
-  readonly preserveAssemblyExport: boolean;
-  readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
-  readonly runtime: AppRuntime;
-  readonly showToast: ShowToast;
-  readonly preferProjectLinkFallback: boolean;
-}): Promise<ShareExportResult | 'empty' | undefined> {
-  const { target, runtime, showToast, layFlatExport, preserveAssemblyExport } = args;
-  if (target === 'svg') {
-    const bridge = args.svgShareBridgeRef?.current;
-    if (!bridge) {
-      showToast('Open a sketch before exporting SVG.', 'warn');
-      return Promise.resolve('empty');
-    }
-    return bridge.shareQuickSvg();
-  }
-  if (target === 'stl' || target === '3mf' || target === 'obj' || target === 'glb') {
-    return invokeTransferSyncOrAsync(
-      (mod) =>
-        mod.exportMeshFile(runtime, showToast, target, {
-          layFlat: layFlatExport,
-          preserveAssembly: preserveAssemblyExport,
-          share: true,
-        }),
-      `${target.toUpperCase()} share failed.`,
-      showToast,
-    ).then((res) => (res === 'exported' ? 'unavailable' : res));
-  }
-  if (target === 'step') {
-    return invokeTransferSyncOrAsync(
-      (mod) => mod.exportStepFile(runtime, showToast, { share: true }),
-      'STEP share failed.',
-      showToast,
-    ).then((res) => (res === 'exported' ? 'unavailable' : res));
-  }
-  if (target === '3da' || !args.preferProjectLinkFallback) {
-    return invokeTransferSyncOrAsync(
-      (mod) => mod.exportProjectArchive(runtime, showToast, true),
-      'Share failed.',
-      showToast,
-    ).then((res) => (res === 'exported' ? 'unavailable' : res));
-  }
-  return invokeTransferSyncOrAsync(
-    (mod) => mod.shareProjectOrLink(runtime, showToast),
-    'Share failed.',
-    showToast,
-  );
-}
-
-/** Creates the synchronous `More` callback for the Share choices sheet. */
-export function createShareSheetMoreHandler(args: {
-  readonly target: ShareSheetTarget | null;
-  readonly layFlatExport?: boolean | undefined;
-  readonly preserveAssemblyExport?: boolean | undefined;
-  readonly fileMenu?: Pick<
-    FileActionsMenuProps,
-    'onShareStl' | 'onShare3mf' | 'onShareStep' | 'onShareObj' | 'onShareGlb'
-  >;
-  readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
-  readonly setShareSheetTarget?: ((next: ShareSheetTarget | null) => void) | undefined;
-  readonly runtime: AppRuntime;
-  readonly showToast: ShowToast;
-  readonly run: (work: () => Promise<void>, fallback: string) => void;
-}): () => void {
-  return () => {
-    const target = args.target ?? 'project';
-    void invokeNativeShareForTarget({
-      target,
-      layFlatExport: args.layFlatExport ?? true,
-      preserveAssemblyExport: args.preserveAssemblyExport ?? false,
-      svgShareBridgeRef: args.svgShareBridgeRef,
-      runtime: args.runtime,
-      showToast: args.showToast,
-      preferProjectLinkFallback: target === 'project',
-    }).then((result) => {
-      if (result === 'shared' || result === 'shared-txt') {
-        args.setShareSheetTarget?.(null);
-      }
-    });
-  };
-}
-
-/** Creates the explicit Download callback for the Share choices sheet. */
-export function createShareSheetDownloadHandler(args: {
-  readonly target: ShareSheetTarget | null;
-  readonly layFlatExport: boolean;
-  readonly preserveAssemblyExport: boolean;
-  readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
-  readonly setShareSheetTarget: (next: ShareSheetTarget | null) => void;
-  readonly runtime: AppRuntime;
-  readonly showToast: ShowToast;
-}): () => void {
-  return () => {
-    const target = args.target ?? 'project';
-    args.setShareSheetTarget(null);
-    if (target === 'svg') {
-      void args.svgShareBridgeRef?.current?.downloadQuickSvg();
-      return;
-    }
-    if (target === 'stl' || target === '3mf' || target === 'obj' || target === 'glb') {
-      void invokeTransferSyncOrAsync(
-        (mod) =>
-          mod.exportMeshFile(args.runtime, args.showToast, target, {
-            layFlat: args.layFlatExport,
-            preserveAssembly: args.preserveAssemblyExport,
-          }),
-        `${target.toUpperCase()} export failed.`,
-        args.showToast,
-      );
-      return;
-    }
-    if (target === 'step') {
-      void invokeTransferSyncOrAsync(
-        (mod) => mod.exportStepFile(args.runtime, args.showToast),
-        'STEP export failed.',
-        args.showToast,
-      );
-      return;
-    }
-    void invokeTransferSyncOrAsync(
-      (mod) => mod.exportProjectArchive(args.runtime, args.showToast, false),
-      'Export failed.',
-      args.showToast,
-    );
-  };
-}
-
-/** Creates the Google Drive callback: native share sheet on Android, save + Drive tab on desktop. */
-export function createShareSheetDriveHandler(args: {
-  readonly target: ShareSheetTarget | null;
-  readonly layFlatExport: boolean;
-  readonly preserveAssemblyExport: boolean;
-  readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
-  readonly setShareSheetTarget: (next: ShareSheetTarget | null) => void;
-  readonly runtime: AppRuntime;
-  readonly showToast: ShowToast;
-}): () => void {
-  return () => {
-    const target = args.target ?? 'project';
-    if (isFileShareSupported()) {
-      void invokeNativeShareForTarget({
-        target,
-        layFlatExport: args.layFlatExport,
-        preserveAssemblyExport: args.preserveAssemblyExport,
-        svgShareBridgeRef: args.svgShareBridgeRef,
-        runtime: args.runtime,
-        showToast: args.showToast,
-        preferProjectLinkFallback: false,
-      }).then((result) => {
-        if (result === 'shared' || result === 'shared-txt') {
-          args.setShareSheetTarget(null);
-        }
-      });
-      return;
-    }
-    if (target === 'svg') {
-      const bridge = args.svgShareBridgeRef?.current;
-      if (!bridge) {
-        args.showToast('Open a sketch before exporting SVG.', 'warn');
-        return;
-      }
-      void bridge.saveQuickSvgToDrive().then((ok) => {
-        if (ok) args.setShareSheetTarget(null);
-      });
-      return;
-    }
-    if (target === 'stl' || target === '3mf' || target === 'obj' || target === 'glb') {
-      void invokeTransferSyncOrAsync(
-        (mod) =>
-          Promise.resolve(
-            mod.saveMeshToGoogleDrive(args.runtime, args.showToast, target, {
-              layFlat: args.layFlatExport,
-              preserveAssembly: args.preserveAssemblyExport,
-            }),
-          ),
-        `${target.toUpperCase()} export failed.`,
-        args.showToast,
-      ).then((ok) => {
-        if (ok) args.setShareSheetTarget(null);
-      });
-      return;
-    }
-    if (target === 'step') {
-      void invokeTransferSyncOrAsync(
-        (mod) => mod.saveStepToGoogleDrive(args.runtime, args.showToast),
-        'STEP export failed.',
-        args.showToast,
-      ).then((ok) => {
-        if (ok) args.setShareSheetTarget(null);
-      });
-      return;
-    }
-    void invokeTransferSyncOrAsync(
-      (mod) => mod.saveProjectToGoogleDrive(args.runtime, args.showToast),
-      'Export failed.',
-      args.showToast,
-    ).then((ok) => {
-      if (ok) args.setShareSheetTarget(null);
-    });
-  };
-}
+export {
+  createShareSheetDownloadHandler,
+  createShareSheetDriveHandler,
+  createShareSheetMoreHandler,
+  prepareShareSheetPayload,
+  type PreparedShareEntry,
+  type PreparedShareRef,
+  type SvgShareBridge,
+} from './shareSheetActions';
 
 export type FileChromeState = {
   readonly inputRef: RefObject<HTMLInputElement | null>;
@@ -425,6 +215,7 @@ export function buildProjectFilesChromeProps(
       'onShareStl' | 'onShare3mf' | 'onShareStep' | 'onShareObj' | 'onShareGlb'
     >;
     readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
+    readonly preparedShareRef?: PreparedShareRef | undefined;
   },
 ): FileCommandsChromeProps {
   const preserveAssemblyExport = state.preserveAssemblyExport ?? false;
@@ -433,6 +224,7 @@ export function buildProjectFilesChromeProps(
     layFlatExport: state.layFlatExport,
     preserveAssemblyExport,
     svgShareBridgeRef: state.svgShareBridgeRef,
+    preparedShareRef: state.preparedShareRef,
     setShareSheetTarget: state.setShareSheetTarget,
     runtime: state.runtime,
     showToast: state.showToast,
@@ -452,6 +244,7 @@ export function buildProjectFilesChromeProps(
     preserveAssemblyExport,
     fileMenu: state.fileMenu,
     svgShareBridgeRef: state.svgShareBridgeRef,
+    preparedShareRef: state.preparedShareRef,
     setShareSheetTarget: state.setShareSheetTarget,
     runtime: state.runtime,
     showToast: state.showToast,

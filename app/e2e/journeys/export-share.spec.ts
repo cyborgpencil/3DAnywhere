@@ -13,138 +13,16 @@ import {
   switchToPartAndWaitKernel,
 } from '../frame-check/scenarios/scenarioHelpers';
 import { pickSelectModeIfShown } from '../drivers/selectOptions';
-
-type ShareMode = 'share' | 'chromium-allowlist' | 'abort' | 'unsupported' | 'permission-denied';
-
-type RecordedShareCall = {
-  readonly mode: ShareMode;
-  readonly name: string;
-  readonly type: string;
-  readonly size: number;
-  readonly hasUrl: boolean;
-  readonly textSnippet: string;
-  readonly stlZSpan: number | null;
-  readonly hasZipHeader: boolean;
-  readonly glbMagicOk: boolean;
-};
-
-type ShareMockState = {
-  mode: ShareMode;
-  readonly calls: RecordedShareCall[];
-};
+import {
+  installShareMock,
+  readShareCalls,
+  setShareMode,
+  type RecordedShareCall,
+} from './exportShareMock';
 
 const KERNEL_WAIT_MS = 480_000;
 const FOLD_CREASE_X = 376;
 const FOLD_GAP_PX = 8;
-
-async function installShareMock(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const parseBinaryStlZSpan = (buf: ArrayBuffer): number | null => {
-      if (buf.byteLength < 84) return null;
-      const view = new DataView(buf);
-      const triCount = view.getUint32(80, true);
-      if (84 + triCount * 50 > buf.byteLength || triCount === 0) return null;
-      let minZ = Number.POSITIVE_INFINITY;
-      let maxZ = Number.NEGATIVE_INFINITY;
-      for (let t = 0; t < triCount; t += 1) {
-        const base = 84 + t * 50;
-        for (let v = 0; v < 3; v += 1) {
-          const z = view.getFloat32(base + 12 + v * 12 + 8, true);
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-        }
-      }
-      return maxZ - minZ;
-    };
-
-    const state: ShareMockState = { mode: 'share', calls: [] };
-    Object.defineProperty(window, '__shareMock', { value: state, writable: true });
-
-    Object.defineProperty(navigator, 'canShare', {
-      configurable: true,
-      value: (data?: ShareData): boolean => {
-        if (state.mode === 'unsupported') return false;
-        const files = data?.files;
-        if (!Array.isArray(files) || files.length === 0) return false;
-        if (state.mode === 'chromium-allowlist') {
-          const allowed: Record<string, string> = {
-            '.txt': 'text/plain',
-            '.text': 'text/plain',
-            '.csv': 'text/csv',
-            '.pdf': 'application/pdf',
-            '.svg': 'image/svg+xml',
-            '.png': 'image/png',
-            '.jpg': 'image/jpeg',
-          };
-          return files.every((f) => {
-            const lower = f.name.toLowerCase();
-            const dot = lower.lastIndexOf('.');
-            return dot >= 0 && allowed[lower.slice(dot)] === f.type;
-          });
-        }
-        return true;
-      },
-    });
-
-    Object.defineProperty(navigator, 'share', {
-      configurable: true,
-      value: async (data?: ShareData): Promise<void> => {
-        const file = data?.files?.[0];
-        if (!file) throw new TypeError('Expected a File in share payload');
-        const buf = await file.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        const lower = file.name.toLowerCase();
-        const isStl = lower.endsWith('.stl') || lower.endsWith('.stl.txt');
-        const isText =
-          file.type.includes('svg') ||
-          file.type.includes('step') ||
-          file.type.includes('obj') ||
-          lower.endsWith('.step.txt') ||
-          lower.endsWith('.obj.txt');
-        const textSnippet = isText ? new TextDecoder().decode(buf.slice(0, 512)) : '';
-        const hasZipHeader =
-          bytes.byteLength >= 4 &&
-          bytes[0] === 0x50 &&
-          bytes[1] === 0x4b &&
-          bytes[2] === 0x03 &&
-          bytes[3] === 0x04;
-        const glbMagicOk =
-          bytes.byteLength >= 4 && new DataView(buf).getUint32(0, true) === 0x46546c67;
-        state.calls.push({
-          mode: state.mode,
-          name: file.name,
-          type: file.type,
-          size: file.size,
-          hasUrl: Boolean(data.url),
-          textSnippet,
-          stlZSpan: isStl ? parseBinaryStlZSpan(buf) : null,
-          hasZipHeader,
-          glbMagicOk,
-        });
-        if (state.mode === 'abort') {
-          throw new DOMException('Share canceled', 'AbortError');
-        }
-        if (state.mode === 'permission-denied') {
-          throw new DOMException('Permission denied', 'NotAllowedError');
-        }
-      },
-    });
-  });
-}
-
-async function readShareCalls(page: Page): Promise<readonly RecordedShareCall[]> {
-  return page.evaluate(() => {
-    const mock = (window as { __shareMock?: ShareMockState }).__shareMock;
-    return mock?.calls ?? [];
-  });
-}
-
-async function setShareMode(page: Page, mode: ShareMode): Promise<void> {
-  await page.evaluate((nextMode) => {
-    const mock = (window as { __shareMock?: ShareMockState }).__shareMock;
-    if (mock) mock.mode = nextMode;
-  }, mode);
-}
 
 async function ensureFilesOpen(page: Page): Promise<void> {
   const menu = page.getByTestId('files-menu');
@@ -277,8 +155,8 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-3da').click();
       await clickShareDrive(page);
       const call3da = await waitShareCalls(page, 4);
-      expect(call3da?.name).toMatch(/\.3da$/);
-      expect(call3da?.type).toBe('application/zip');
+      expect(call3da?.name).toMatch(/\.3da\.txt$/);
+      expect(call3da?.type).toBe('text/plain');
       expect(call3da?.size ?? 0).toBeGreaterThan(0);
       await expect(page.getByTestId('toast-bar')).toContainText('Shared ');
       await ensureFilesOpen(page);
@@ -289,7 +167,8 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-stl').click();
       await clickShareDrive(page);
       const callStlFlat = await waitShareCalls(page, 5);
-      expect(callStlFlat?.type).toBe('model/stl');
+      expect(callStlFlat?.name).toMatch(/\.stl\.txt$/);
+      expect(callStlFlat?.type).toBe('text/plain');
       expect(callStlFlat?.stlZSpan ?? 999).toBeLessThanOrEqual(45);
       await expect(page.getByTestId('toast-bar')).toContainText('(laid flat)');
       await ensureFilesOpen(page);
@@ -308,15 +187,15 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-3mf').click();
       await clickShareDrive(page);
       const call3mf = await waitShareCalls(page, 7);
-      expect(call3mf?.name).toMatch(/\.3mf$/);
-      expect(call3mf?.type).toBe('model/3mf');
+      expect(call3mf?.name).toMatch(/\.3mf\.txt$/);
+      expect(call3mf?.type).toBe('text/plain');
       await expect(page.getByTestId('toast-bar')).toContainText('(laid flat)');
       await ensureFilesOpen(page);
       await page.getByTestId('files-share-step').click();
       await clickShareDrive(page);
       const callStep = await waitShareCalls(page, 8, 20_000);
-      expect(callStep?.name).toMatch(/\.step$/);
-      expect(callStep?.type).toBe('model/step');
+      expect(callStep?.name).toMatch(/\.step\.txt$/);
+      expect(callStep?.type).toBe('text/plain');
       expect(callStep?.textSnippet).toContain('ISO-10303-21');
       await expect(page.getByTestId('toast-bar')).toContainText('.step');
       await closeFilesIfOpen(page);
@@ -350,15 +229,23 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('rail-settings').click();
       await page.getByTestId('settings-share-stl').scrollIntoViewIfNeeded();
       await page.getByTestId('settings-share-stl').click();
-      await clickShareDrive(page);
+      await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
+      await page.getByTestId('share-sheet-more').click();
       await expect(page.getByTestId('share-sheet-dialog')).toBeVisible();
       await expect(page.getByTestId('toast-bar')).toContainText(
-        'Native file share unavailable — choose Google Drive or Download',
+        'Could not open the device share sheet — use Google Drive or Download',
       );
       await expect(page.getByTestId('toast-bar')).not.toContainText(/permission denied/i);
       expect(unexpectedDownloads).toBe(0);
       page.off('download', onDl);
-      await page.getByTestId('share-sheet-close').click();
+      const driveDlPromise = page.waitForEvent('download');
+      await page.getByTestId('share-sheet-drive').click();
+      const driveDl = await driveDlPromise;
+      expect(driveDl.suggestedFilename()).toMatch(/\.stl$/);
+      await expect(page.getByTestId('share-sheet-dialog')).toHaveCount(0);
+      await expect(page.locator('.status-pill--warn')).toHaveCount(0);
+      await expect(page.getByTestId('toast-bar')).toContainText('Saved ');
+      await expect(page.getByTestId('toast-bar')).toContainText('upload it in');
       await setShareMode(page, 'chromium-allowlist');
       const settingsStart = (await readShareCalls(page)).length;
       const settingsFormats: readonly ('3da' | 'stl' | '3mf' | 'step' | 'obj' | 'glb')[] = [
@@ -764,8 +651,8 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-obj').click();
       await clickShareDrive(page);
       const objCall = await waitShareCalls(page, startCount + 1);
-      expect(objCall?.name).toMatch(/\.obj$/);
-      expect(objCall?.type).toBe('model/obj');
+      expect(objCall?.name).toMatch(/\.obj\.txt$/);
+      expect(objCall?.type).toBe('text/plain');
       expect(objCall?.textSnippet).toContain('v ');
 
       await ensureFilesOpen(page);
@@ -773,8 +660,8 @@ test.describe('export Share… across all formats', () => {
       await page.getByTestId('files-share-glb').click();
       await clickShareDrive(page);
       const glbCall = await waitShareCalls(page, startCount + 2);
-      expect(glbCall?.name).toMatch(/\.glb$/);
-      expect(glbCall?.type).toBe('model/gltf-binary');
+      expect(glbCall?.name).toMatch(/\.glb\.txt$/);
+      expect(glbCall?.type).toBe('text/plain');
       expect(glbCall?.glbMagicOk).toBe(true);
 
       await setShareMode(page, 'chromium-allowlist');
