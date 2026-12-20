@@ -168,10 +168,19 @@ function ParamAddonFieldControl(props: {
   readonly disabledReason: string | undefined;
   readonly helpActiveKey: string | null;
   readonly onToggleHelpKey: (key: string) => void;
+  readonly onFieldHighlightChange?: ((key: string | null) => void) | undefined;
   readonly bindLongPress: ReturnType<typeof useLongPressHelp>['bindLongPress'];
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
-  const { field, val, displayUnit, disabled, disabledReason, onChangeField } = props;
+  const {
+    field,
+    val,
+    displayUnit,
+    disabled,
+    disabledReason,
+    onChangeField,
+    onFieldHighlightChange,
+  } = props;
   const cls = `paddon-field${disabled ? ' paddon-field--disabled' : ''}`;
   const labelText = formatParamFieldLabel(field, displayUnit);
   const helpText = resolveParamFieldHelp(field, displayUnit);
@@ -182,6 +191,21 @@ function ParamAddonFieldControl(props: {
       className={cls}
       title={tooltipText}
       data-tooltip={tooltipText}
+      onPointerEnter={() => {
+        onFieldHighlightChange?.(field.key);
+      }}
+      onPointerLeave={() => {
+        onFieldHighlightChange?.(null);
+      }}
+      onFocus={() => {
+        onFieldHighlightChange?.(field.key);
+      }}
+      onBlur={() => {
+        onFieldHighlightChange?.(null);
+      }}
+      onPointerDown={() => {
+        onFieldHighlightChange?.(field.key);
+      }}
       {...props.bindLongPress({ key: field.key, title: labelText, text: helpText })}
     >
       <div className="paddon-field__top">
@@ -223,6 +247,7 @@ export function ParamAddonFieldsGrid(props: {
   readonly sectionActions?:
     Readonly<Record<string, readonly ParamSectionAction[] | ParamSectionAction>> | undefined;
   readonly onToggleHelpKey: (key: string) => void;
+  readonly onFieldHighlightChange?: ((key: string | null) => void) | undefined;
   readonly bindLongPress: ReturnType<typeof useLongPressHelp>['bindLongPress'];
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
@@ -279,6 +304,7 @@ export function ParamAddonFieldsGrid(props: {
               disabledReason={disabledReason}
               helpActiveKey={props.helpActiveKey}
               onToggleHelpKey={props.onToggleHelpKey}
+              onFieldHighlightChange={props.onFieldHighlightChange}
               bindLongPress={props.bindLongPress}
               onChangeField={props.onChangeField}
             />

@@ -223,5 +223,19 @@ export {
   type ScreenProjection,
   type WorldToScreenProjector,
 } from './LBracketGhostOverlay';
+export {
+  HookGhostCalloutOverlay,
+  type HookGhostCalloutOverlayProps,
+} from './HookGhostCalloutOverlay';
+export {
+  buildHookCalloutSpecs,
+  calloutMatchesField,
+  resolveHookPresetTooltip,
+  type HookCalloutBuildResult,
+  type HookCalloutGroup,
+  type HookCalloutSide,
+  type HookCalloutSpec,
+} from './hookCalloutData';
+export { layoutHookCallouts, type HookCalloutLayoutItem } from './hookCalloutLayout';
 export { ParamAddonPanel, type ParamAddonPanelProps } from './ParamAddonPanel';
 export { GripTilePreview, type GripTilePreviewProps } from './GripTilePreview';

@@ -78,6 +78,42 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
 
     await page.getByTestId('param-addon-def-hook').click();
     await page.getByTestId('param-addon-configure').click();
+
+    // Live ghost callouts default ON + plain-language preset tooltips
+    await expect(page.getByTestId('hook-show-callouts')).toBeChecked();
+    await expect(page.getByTestId('hook-ghost-callout-overlay')).toBeVisible();
+    await expect(page.getByTestId('hook-callout-spine')).toContainText('Spine:');
+    await expect(page.getByTestId('hook-callout-stock-thickness')).toContainText('Thick:');
+    await expect(page.getByTestId('hook-callout-stock-width')).toContainText('Width:');
+    await expect(page.getByTestId('hook-callout-endA-radius')).toContainText('End A R:');
+    await expect(page.getByTestId('hook-callout-endA-sweep')).toContainText('End A sweep:');
+    await expect(page.getByTestId('hook-callout-endA-mouth')).toContainText('End A mouth:');
+    await expect(page.getByTestId('hook-callout-endA-tip')).toContainText('End A tip:');
+
+    const shelfPresetTip = await page
+      .getByTestId('param-addon-preset-square-shelf-s')
+      .getAttribute('data-tooltip');
+    expect(shelfPresetTip ?? '').not.toMatch(/apply .* preset values/i);
+    expect(shelfPresetTip ?? '').toContain('square loops');
+
+    // Active-field highlight on focus/hover + plain-language ? help popover
+    await page.getByTestId('param-addon-field-endARadius').focus();
+    await expect(page.getByTestId('hook-callout-endA-radius')).toHaveAttribute(
+      'data-active',
+      'true',
+    );
+    await saveHookShot(page, 'app-param-hooks-callouts-tooltips-01-desktop-round.png');
+
+    await page.getByTestId('param-help-endAOpening').click();
+    await expect(page.getByTestId('opt-help-popover')).toContainText(
+      'Open gap between the End A hook tip',
+    );
+    await expect(page.getByTestId('hook-callout-endA-mouth')).toHaveAttribute(
+      'data-active',
+      'true',
+    );
+    await page.getByTestId('opt-help-close').click();
+
     await page.getByTestId('param-addon-preset-c-hook').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('C-style');
     await page.getByTestId('param-addon-field-endBAngleDeg').fill('90');
@@ -98,6 +134,10 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await expect(page.getByTestId('param-addon-field-endACornerRadius')).toBeVisible();
     await expect(page.getByTestId('param-addon-field-endARadius')).toHaveCount(0);
     await expect(page.getByTestId('param-addon-ghost-badge')).toBeVisible();
+    await expect(page.getByTestId('hook-callout-endA-size')).toContainText('End A size:');
+    await expect(page.getByTestId('hook-callout-endA-corner')).toContainText('corner R:');
+    await expect(page.getByTestId('hook-callout-endA-sweep')).toHaveCount(0);
+    await saveHookShot(page, 'app-param-hooks-callouts-tooltips-02-desktop-square.png');
 
     // Invalid oversized corner radius shows inline validation error while keeping form active
     await page.getByTestId('param-addon-field-endACornerRadius').fill('15');
@@ -112,12 +152,21 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await expect(page.getByTestId('param-addon-summary')).toContainText('Rect');
     await expect(page.getByTestId('param-addon-field-endAInnerWidth')).toBeVisible();
     await expect(page.getByTestId('param-addon-field-endAInnerDepth')).toBeVisible();
+    await expect(page.getByTestId('hook-callout-endA-width')).toContainText('End A W:');
+    await expect(page.getByTestId('hook-callout-endA-depth')).toContainText('End A D:');
 
     // Mixed Round + Rectangle end generation
     await page.getByTestId('param-addon-field-endAShape').selectOption('round');
     await expect(page.getByTestId('param-addon-field-endARadius')).toBeVisible();
     await expect(page.getByTestId('param-addon-field-endAInnerWidth')).toHaveCount(0);
     await expect(page.getByTestId('param-addon-field-endBShape')).toHaveValue('rectangle');
+    await saveHookShot(page, 'app-param-hooks-callouts-tooltips-03-desktop-rect-mixed.png');
+
+    // Toggle Show callouts OFF and back ON
+    await page.getByTestId('hook-show-callouts').uncheck();
+    await expect(page.getByTestId('hook-ghost-callout-overlay')).toHaveCount(0);
+    await page.getByTestId('hook-show-callouts').check();
+    await expect(page.getByTestId('hook-ghost-callout-overlay')).toBeVisible();
 
     // Test C-Hook preset and Double J-Hook preset
     await page.getByTestId('param-addon-preset-c-hook').click();
@@ -145,6 +194,8 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await expect(page.getByTestId('param-addon-field-stockShape')).toHaveValue('round');
     await expect(page.getByTestId('param-addon-field-stockWidth')).toBeDisabled();
     await expect(page.getByTestId('param-addon-field-edgeFillet')).toBeDisabled();
+    await expect(page.getByTestId('hook-callout-stock-width')).toHaveCount(0);
+    await expect(page.getByTestId('hook-callout-stock-thickness')).toContainText('Wire Ø:');
 
     await page.getByTestId('param-addon-field-endADirection').selectOption('left');
     await page.getByTestId('param-addon-field-endBDirection').selectOption('left');
@@ -153,6 +204,7 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await page.getByTestId('param-addon-field-endBRadius').fill('9');
     await page.getByTestId('param-addon-generate').click();
     await expectOkShapes(harness, 1);
+    await expect(page.getByTestId('hook-ghost-callout-overlay')).toHaveCount(0);
     await saveHookShot(page, 'app-01-desktop.png');
 
     await page.getByTestId('bottom-files').click();
@@ -185,6 +237,8 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await page.getByTestId('part-more-param-addon').click();
     await page.getByTestId('param-addon-def-hook').click();
     await page.getByTestId('param-addon-configure').click();
+    await expect(page.getByTestId('hook-show-callouts')).toBeChecked();
+    await expect(page.getByTestId('hook-ghost-callout-overlay')).toBeVisible();
     await page.getByTestId('param-addon-preset-c-hook').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('C-style');
     await page.getByTestId('param-addon-field-endBAngleDeg').fill('90');
@@ -203,8 +257,41 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     expect(box).not.toBeNull();
     if (box) expect(box.x + box.width).toBeLessThanOrEqual(376);
 
+    const toggleRow = page.getByTestId('hook-show-callouts-row');
+    await expect(toggleRow).toBeVisible();
+    const toggleBox = await toggleRow.boundingBox();
+    if (toggleBox) expect(toggleBox.height).toBeGreaterThanOrEqual(44);
+
+    // Inner-screen callout badges stay strictly right of fold x=376 with zero overlap
+    const badgeBoxes = await page.locator('[data-testid^="hook-callout-"]').evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      }),
+    );
+    expect(badgeBoxes.length).toBeGreaterThan(0);
+    for (const b of badgeBoxes) {
+      expect(b.left).toBeGreaterThanOrEqual(376);
+    }
+    for (let i = 0; i < badgeBoxes.length; i += 1) {
+      for (let j = i + 1; j < badgeBoxes.length; j += 1) {
+        const a = badgeBoxes[i];
+        const b = badgeBoxes[j];
+        if (!a || !b) continue;
+        const overlaps =
+          a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        expect(overlaps).toBe(false);
+      }
+    }
+
+    await page.getByTestId('param-help-endAOpening').click();
+    const popBox = await page.getByTestId('opt-help-popover').boundingBox();
+    if (popBox) expect(popBox.x + popBox.width).toBeLessThanOrEqual(376);
+    await saveHookShot(page, 'app-param-hooks-callouts-tooltips-04-inner-screen.png');
+
     await page.getByTestId('param-addon-generate').click();
     await expectOkShapes(harness, 1);
+    await expect(page.getByTestId('hook-ghost-callout-overlay')).toHaveCount(0);
     await saveHookShot(page, 'app-02-inner.png');
 
     expect(errors).toEqual([]);

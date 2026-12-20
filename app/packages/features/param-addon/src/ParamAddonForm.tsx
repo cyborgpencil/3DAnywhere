@@ -12,7 +12,7 @@ import { GripTilePreview } from './GripTilePreview';
 import { ParamAddonFieldsGrid, type ParamSectionAction } from './ParamAddonFields';
 import { copyLegAToLegBValues } from './lBracketDefinition';
 import { computeAutoFitLegValues } from './lBracketHoles';
-import { resolveParamFieldHelp } from './paramFieldHelp';
+import { resolveParamFieldHelp, resolveParamPresetTooltip } from './paramFieldHelp';
 import { formatParamFieldLabel } from './paramUnits';
 
 function ParamAddonSummaryBox(props: { readonly plan: ParametricPlanResult }): ReactElement {
@@ -40,6 +40,8 @@ function ParamAddonSummaryBox(props: { readonly plan: ParametricPlanResult }): R
 }
 
 function ParamAddonPresetsBar(props: {
+  readonly definitionId: string;
+  readonly displayUnit: DisplayUnit;
   readonly presets: NonNullable<ParametricObjectDefinition['presets']>;
   readonly onApplyPreset: (presetValues: ParametricValues) => void;
 }): ReactElement | null {
@@ -49,20 +51,24 @@ function ParamAddonPresetsBar(props: {
   if (visiblePresets.length === 0) return null;
   return (
     <div className="paddon-presets" role="group" aria-label="Presets">
-      {visiblePresets.map((preset) => (
-        <button
-          key={preset.id}
-          type="button"
-          className="paddon-preset-chip"
-          data-tooltip={`Apply "${preset.label}" preset values`}
-          data-testid={`param-addon-preset-${preset.id}`}
-          onClick={() => {
-            props.onApplyPreset(preset.values);
-          }}
-        >
-          {preset.label}
-        </button>
-      ))}
+      {visiblePresets.map((preset) => {
+        const tooltip = resolveParamPresetTooltip(props.definitionId, preset, props.displayUnit);
+        return (
+          <button
+            key={preset.id}
+            type="button"
+            className="paddon-preset-chip"
+            title={tooltip}
+            data-tooltip={tooltip}
+            data-testid={`param-addon-preset-${preset.id}`}
+            onClick={() => {
+              props.onApplyPreset(preset.values);
+            }}
+          >
+            {preset.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -319,6 +325,9 @@ export type ParamAddonFormProps = {
   readonly editingInstanceId: string | null;
   readonly planPreview: ParametricPlanResult;
   readonly hasActiveGhost?: boolean | undefined;
+  readonly showCallouts?: boolean | undefined;
+  readonly onToggleShowCallouts?: ((show: boolean) => void) | undefined;
+  readonly onActiveFieldKeyChange?: ((key: string | null) => void) | undefined;
   readonly busy?: boolean | undefined;
   readonly canAnimate?: boolean | undefined;
   readonly animating?: boolean | undefined;
@@ -332,14 +341,67 @@ export type ParamAddonFormProps = {
   readonly onGenerate: () => void;
 };
 
+const CALLOUT_TOGGLE_TIP =
+  'Show dimension and anatomy callouts on the live ghost preview while editing. Callouts are never left on the generated solid.';
+
+function HookShowCalloutsToggle(props: {
+  readonly checked: boolean;
+  readonly onToggle: (show: boolean) => void;
+}): ReactElement {
+  return (
+    <label
+      className="hook-callout-toggle"
+      data-testid="hook-show-callouts-row"
+      title={CALLOUT_TOGGLE_TIP}
+      data-tooltip={CALLOUT_TOGGLE_TIP}
+    >
+      <input
+        type="checkbox"
+        data-testid="hook-show-callouts"
+        checked={props.checked}
+        onChange={(e) => {
+          props.onToggle(e.target.checked);
+        }}
+      />
+      <span>Show callouts (ghost only)</span>
+    </label>
+  );
+}
+
+function useFormHelpState(onActiveFieldKeyChange?: (key: string | null) => void) {
+  const [helpActiveKey, setHelpActiveKey] = useState<string | null>(null);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const emit = (h: string | null, v: string | null) => {
+    onActiveFieldKeyChange?.(h ?? v);
+  };
+  const { bindLongPress } = useLongPressHelp((entry) => {
+    setHelpActiveKey(entry.key);
+    emit(entry.key, hoveredKey);
+  });
+  return {
+    helpActiveKey,
+    bindLongPress,
+    dismissHelp: () => {
+      setHelpActiveKey(null);
+      emit(null, hoveredKey);
+    },
+    toggleHelp: (key: string) => {
+      const next = helpActiveKey === key ? null : key;
+      setHelpActiveKey(next);
+      emit(next, hoveredKey);
+    },
+    setHover: (key: string | null) => {
+      setHoveredKey(key);
+      emit(helpActiveKey, key);
+    },
+  };
+}
+
 export function ParamAddonForm(props: ParamAddonFormProps): ReactElement {
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState(`${props.definition.name} Custom`);
-  const [helpActiveKey, setHelpActiveKey] = useState<string | null>(null);
   const displayUnit = props.displayUnit ?? 'mm';
-  const { bindLongPress } = useLongPressHelp((entry) => {
-    setHelpActiveKey(entry.key);
-  });
+  const help = useFormHelpState(props.onActiveFieldKeyChange);
   const sectionActions = resolveFormSectionActions(
     props.definition,
     props.values,
@@ -355,27 +417,32 @@ export function ParamAddonForm(props: ParamAddonFormProps): ReactElement {
         onBackToLibrary={props.onBackToLibrary}
       />
       <OptionHelpPopover
-        entry={resolveFormHelpEntry(props.definition, helpActiveKey, displayUnit)}
-        onDismiss={() => {
-          setHelpActiveKey(null);
-        }}
+        entry={resolveFormHelpEntry(props.definition, help.helpActiveKey, displayUnit)}
+        onDismiss={help.dismissHelp}
       />
       {props.definition.presets && props.definition.presets.length > 0 ? (
         <ParamAddonPresetsBar
+          definitionId={props.definition.id}
+          displayUnit={displayUnit}
           presets={props.definition.presets}
           onApplyPreset={props.onApplyPreset}
+        />
+      ) : null}
+      {props.definition.generator === 'hook' && props.onToggleShowCallouts ? (
+        <HookShowCalloutsToggle
+          checked={Boolean(props.showCallouts)}
+          onToggle={props.onToggleShowCallouts}
         />
       ) : null}
       <ParamAddonFieldsGrid
         fields={props.definition.fields}
         values={props.values}
         displayUnit={displayUnit}
-        helpActiveKey={helpActiveKey}
+        helpActiveKey={help.helpActiveKey}
         sectionActions={sectionActions}
-        onToggleHelpKey={(key) => {
-          setHelpActiveKey((prev) => (prev === key ? null : key));
-        }}
-        bindLongPress={bindLongPress}
+        onToggleHelpKey={help.toggleHelp}
+        onFieldHighlightChange={help.setHover}
+        bindLongPress={help.bindLongPress}
         onChangeField={props.onChangeField}
       />
       {hasGripPattern ? <GripTilePreview values={props.values} displayUnit={displayUnit} /> : null}

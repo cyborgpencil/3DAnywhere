@@ -23,7 +23,8 @@ import {
   parseDefinitionJson,
   saveCustomDefinition,
 } from './definitionStorage';
-import { LBracketGhostOverlay, type WorldToScreenProjector } from './LBracketGhostOverlay';
+import type { WorldToScreenProjector } from './LBracketGhostOverlay';
+import { ParamAddonGhostOverlay } from './ParamAddonGhostOverlay';
 import { ParamAddonForm } from './ParamAddonForm';
 import {
   ParamAddonLibraryView,
@@ -184,11 +185,18 @@ function applyConfiguredFieldChange(
   });
 }
 
-function ParamAddonConfigureView(props: {
+type HookCalloutsBinding = {
+  readonly show: boolean;
+  readonly onToggle: (show: boolean) => void;
+  readonly onActiveFieldKeyChange: (key: string | null) => void;
+};
+
+type ParamAddonViewBaseProps = {
   readonly s: ReturnType<typeof useParamAddonState>;
   readonly instances: readonly ParametricObjectInstance[];
   readonly displayUnit: DisplayUnit;
   readonly hasActiveGhost?: boolean | undefined;
+  readonly hookCallouts: HookCalloutsBinding;
   readonly onChangeDisplayUnit?: ((unit: DisplayUnit) => void) | undefined;
   readonly busy?: boolean | undefined;
   readonly animatingInstanceId?: NodeId | null | undefined;
@@ -197,8 +205,10 @@ function ParamAddonConfigureView(props: {
     ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
   readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
   readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
-}): ReactElement {
-  const { s } = props;
+};
+
+function ParamAddonConfigureView(props: ParamAddonViewBaseProps): ReactElement {
+  const { s, hookCallouts } = props;
   const editingInst = s.editingInstanceId
     ? props.instances.find((inst) => inst.id === s.editingInstanceId)
     : undefined;
@@ -213,6 +223,9 @@ function ParamAddonConfigureView(props: {
       editingInstanceId={s.editingInstanceId}
       planPreview={s.planPreview}
       hasActiveGhost={props.hasActiveGhost}
+      showCallouts={hookCallouts.show}
+      onToggleShowCallouts={hookCallouts.onToggle}
+      onActiveFieldKeyChange={hookCallouts.onActiveFieldKeyChange}
       busy={props.busy}
       canAnimate={canAnimate}
       animating={Boolean(editingInst && props.animatingInstanceId === editingInst.id)}
@@ -242,6 +255,7 @@ function ParamAddonConfigureView(props: {
       onSaveCustomDefinition={s.saveAsCustom}
       onExportCsv={props.onExportCsv}
       onBackToLibrary={() => {
+        hookCallouts.onActiveFieldKeyChange(null);
         s.setEditingInstanceId(null);
         s.setTab('library');
       }}
@@ -264,23 +278,13 @@ function handleImportCustomJson(s: ReturnType<typeof useParamAddonState>, txt: s
   }
 }
 
-function ParamAddonBody(props: {
-  readonly s: ReturnType<typeof useParamAddonState>;
-  readonly instances: readonly ParametricObjectInstance[];
-  readonly displayUnit: DisplayUnit;
-  readonly hasActiveGhost?: boolean | undefined;
-  readonly onPreviewInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
-  readonly onChangeDisplayUnit?: ((unit: DisplayUnit) => void) | undefined;
-  readonly busy?: boolean | undefined;
-  readonly animatingInstanceId?: NodeId | null | undefined;
-  readonly onAnimateInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
-  readonly onAnimatePlan?:
-    ((plan: ApplyParametricObjectInput, editingInstanceId: NodeId | null) => void) | undefined;
-  readonly onApplyPlan: (plan: ApplyParametricObjectInput, isEdit: boolean) => void;
-  readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
-  readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
-  readonly onExportCsv?: ((fileName: string, csvText: string) => void) | undefined;
-}): ReactElement {
+function ParamAddonBody(
+  props: ParamAddonViewBaseProps & {
+    readonly onPreviewInstance?: ((instance: ParametricObjectInstance) => void) | undefined;
+    readonly onRemoveInstance: (instanceId: NodeId, deleteGeometry: boolean) => void;
+    readonly onExportJson?: ((fileName: string, content: string) => void) | undefined;
+  },
+): ReactElement {
   const { s } = props;
   if (s.tab === 'project') {
     return (
@@ -299,23 +303,7 @@ function ParamAddonBody(props: {
       />
     );
   }
-  if (s.tab === 'configure') {
-    return (
-      <ParamAddonConfigureView
-        s={s}
-        instances={props.instances}
-        displayUnit={props.displayUnit}
-        hasActiveGhost={props.hasActiveGhost}
-        onChangeDisplayUnit={props.onChangeDisplayUnit}
-        busy={props.busy}
-        animatingInstanceId={props.animatingInstanceId}
-        onAnimateInstance={props.onAnimateInstance}
-        onAnimatePlan={props.onAnimatePlan}
-        onApplyPlan={props.onApplyPlan}
-        onExportCsv={props.onExportCsv}
-      />
-    );
-  }
+  if (s.tab === 'configure') return <ParamAddonConfigureView {...props} />;
   return (
     <ParamAddonLibraryView
       definitions={s.visibleLibraryDefinitions}
@@ -344,33 +332,6 @@ function ParamAddonBody(props: {
   );
 }
 
-function renderLBracketGhostOverlay(args: {
-  readonly s: ReturnType<typeof useParamAddonState>;
-  readonly displayUnit: DisplayUnit;
-  readonly lastValidValues: ParametricValues | null;
-  readonly viewport?: { readonly width: number; readonly height: number } | undefined;
-  readonly projectWorldToScreen?: WorldToScreenProjector | undefined;
-}): ReactElement | null {
-  const { s, displayUnit, lastValidValues, viewport, projectWorldToScreen } = args;
-  if (!viewport || !projectWorldToScreen || s.selectedDef.generator !== 'l-bracket') return null;
-  if (s.tab === 'project') return null;
-  const overlayValues =
-    s.tab === 'library'
-      ? resolveDefinitionValues(s.selectedDef)
-      : s.planPreview.valid
-        ? s.values
-        : lastValidValues;
-  if (!overlayValues) return null;
-  return (
-    <LBracketGhostOverlay
-      values={overlayValues}
-      displayUnit={displayUnit}
-      viewport={viewport}
-      projectWorldToScreen={projectWorldToScreen}
-    />
-  );
-}
-
 function handleParamAddonKeyDown(
   e: KeyboardEvent<HTMLDivElement>,
   s: ReturnType<typeof useParamAddonState>,
@@ -395,7 +356,10 @@ function handleParamAddonKeyDown(
 
 function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: DisplayUnit) {
   const [hoveredProjectInstanceId, setHoveredProjectInstanceId] = useState<NodeId | null>(null);
+  const [showHookCallouts, setShowHookCallouts] = useState(true);
+  const [activeHookFieldKey, setActiveHookFieldKey] = useState<string | null>(null);
   const lastValidLBracketRef = useRef<ParametricValues | null>(null);
+  const lastValidHookRef = useRef<ParametricValues | null>(null);
   const s = useParamAddonState(
     props.componentId,
     props.instances,
@@ -405,6 +369,9 @@ function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: D
   );
   if (s.selectedDef.generator === 'l-bracket' && s.planPreview.valid) {
     lastValidLBracketRef.current = s.values;
+  }
+  if (s.selectedDef.generator === 'hook' && s.planPreview.valid) {
+    lastValidHookRef.current = s.values;
   }
   useDebouncedParamPreview({
     tab: s.tab,
@@ -417,18 +384,34 @@ function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: D
     displayUnit,
     onPreviewPlanChange: props.onPreviewPlanChange,
   });
-  const overlay = renderLBracketGhostOverlay({
-    s,
-    displayUnit,
-    lastValidValues: lastValidLBracketRef.current,
-    viewport: props.viewport,
-    projectWorldToScreen: props.projectWorldToScreen,
-  });
+  const overlay = (
+    <ParamAddonGhostOverlay
+      tab={s.tab}
+      selectedDef={s.selectedDef}
+      values={s.values}
+      valid={s.planPreview.valid}
+      lastValidLBracketValues={lastValidLBracketRef.current}
+      lastValidHookValues={lastValidHookRef.current}
+      showHookCallouts={showHookCallouts}
+      activeHookFieldKey={activeHookFieldKey}
+      displayUnit={displayUnit}
+      viewport={props.viewport}
+      projectWorldToScreen={props.projectWorldToScreen}
+    />
+  );
   const ghostAttrs = ghostPanelDataAttrs(
     props.ghostMeta,
     s.tab === 'configure' && !s.planPreview.valid,
   );
-  return { s, overlay, ghostAttrs, setHoveredProjectInstanceId };
+  return {
+    s,
+    overlay,
+    ghostAttrs,
+    showHookCallouts,
+    setShowHookCallouts,
+    setActiveHookFieldKey,
+    setHoveredProjectInstanceId,
+  };
 }
 
 /** Main Parametric Objects Addon dialog (`Library` -> `Configure` -> `In Project`). */
@@ -436,10 +419,15 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogAutoFocus(panelRef);
   const displayUnit = props.displayUnit ?? 'mm';
-  const { s, overlay, ghostAttrs, setHoveredProjectInstanceId } = useLiveParamAddonPanelModel(
-    props,
-    displayUnit,
-  );
+  const {
+    s,
+    overlay,
+    ghostAttrs,
+    showHookCallouts,
+    setShowHookCallouts,
+    setActiveHookFieldKey,
+    setHoveredProjectInstanceId,
+  } = useLiveParamAddonPanelModel(props, displayUnit);
 
   return (
     <>
@@ -474,6 +462,7 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
             libraryCount={s.visibleLibraryDefinitions.length}
             instanceCount={props.instances.length}
             onSelectTab={(t) => {
+              setActiveHookFieldKey(null);
               s.setTab(t);
             }}
           />
@@ -483,6 +472,11 @@ export function ParamAddonPanel(props: ParamAddonPanelProps): ReactElement {
           instances={props.instances}
           displayUnit={displayUnit}
           hasActiveGhost={Boolean(props.ghostMeta)}
+          hookCallouts={{
+            show: showHookCallouts,
+            onToggle: setShowHookCallouts,
+            onActiveFieldKeyChange: setActiveHookFieldKey,
+          }}
           onPreviewInstance={(inst) => {
             setHoveredProjectInstanceId(inst.id);
           }}

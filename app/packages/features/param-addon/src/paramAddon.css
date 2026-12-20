@@ -351,6 +351,7 @@
   .paddon-close-btn,
   .paddon-link-btn,
   .paddon-preset-chip,
+  .hook-callout-toggle,
   .paddon-field,
   .paddon-card__main {
     min-height: 44px;
@@ -468,6 +469,74 @@
 .lbracket-ghost-badge--b {
   border-color: var(--or, #ff8a3d);
   color: var(--or, #ff8a3d);
+}
+
+.hook-callout-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #3a4046);
+  background: var(--bg, #1b1e21);
+  color: var(--txt, #d9dde1);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hook-callout-toggle input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--tq, #2ec4c6);
+  cursor: pointer;
+}
+
+.hook-callout-toggle:focus-within {
+  outline: 2px solid var(--tq, #2ec4c6);
+  outline-offset: 1px;
+}
+
+.hook-ghost-callout-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 36;
+}
+
+.hook-ghost-callout-overlay svg {
+  display: block;
+}
+
+.hook-callout-badge {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  background: rgba(21, 24, 27, 0.92);
+  border: 1.5px solid rgba(46, 196, 198, 0.85);
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--tq, #2ec4c6);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hook-callout-badge--active {
+  background: rgba(42, 29, 14, 0.96);
+  border: 2px solid var(--or, #ff9f1c);
+  color: #ffd394;
+  font-weight: 700;
+  box-shadow:
+    0 0 0 2px rgba(255, 159, 28, 0.25),
+    0 6px 16px rgba(0, 0, 0, 0.65);
+  z-index: 38;
 }
 
 .paddon-field--disabled {

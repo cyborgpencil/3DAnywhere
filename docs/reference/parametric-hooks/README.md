@@ -1,6 +1,6 @@
 # Parametric Hooks Reference (Phase 1A + Phase 1B + Phase 2)
 
-Status: Phase 1A + Phase 1B + Phase 2 + Square & Rectangle hook ends built and default-ON (`paramHooks: true`, `?flag-paramHooks=0` opt-out; B&W mockups `param-hooks-sq-rect-01..06`).
+Status: Phase 1A + Phase 1B + Phase 2 + Square & Rectangle hook ends + live ghost callouts & plain-language tooltips built and default-ON (`paramHooks: true`, `?flag-paramHooks=0` opt-out; B&W mockups `param-hooks-sq-rect-01..06`, `param-hooks-callouts-01..06`).
 
 ## 1. Sources & Design Basis
 
@@ -50,10 +50,10 @@ Status: Phase 1A + Phase 1B + Phase 2 + Square & Rectangle hook ends built and d
 - **Built-in presets (`HOOK-SQ-RECT-G5`):** Added `square-shelf-s` (`Square-over-bar / Shelf S-Hook`) and `rect-frame-c` (`Rectangular-frame C-Hook`) beside `s-hook`, `c-hook`, `j-hook`, `double-j`, and `round-s-hook`.
 - **Live ghost & validation (`HOOK-SQ-RECT-G6`):** Every edit (shape, size, corner radius, opening, return lip, tip style, direction, angle, stock) refreshes the live cyan ghost preview immediately (`parametricGhostAllDefs.test.ts`); `validateSquareRectEnd` and same-side C-hook collision checks guard oversized corner radii, extreme mouth angles (`30..150 deg`), center-spine intersections (`>= 0.6 mm` clearance), and colliding return lips with clear inline validation errors while retaining the last valid ghost.
 
-## 5. Callouts & Plain-Language Tooltips (Planned — Mockups Built)
+## 5. Callouts & Plain-Language Tooltips (Built)
 
 - **Design & mockups:** `design/param-addon/mockups/param-hooks-callouts-tooltips-spec.json` (`param-hooks-callouts-01..06`, B&W sketch kit, desktop `1280 × 720` and crease-safe inner screen `752 × 835`, panel left of `fold x = 376` with `>= 44 px` touch targets, callouts clamped to `x = 392..660`).
-- **Implementation boundary:** Strictly inside `app/packages/features/param-addon/` (`hookDefinition.ts`, `ParamAddonFields.tsx`, `ParamAddonForm.tsx`, `ParamAddonPanel.tsx`, planned `HookGhostCalloutOverlay.tsx`), reusing `ParamAddonPanel`'s existing `viewport` / `projectWorldToScreen` projection pipeline (`LBracketGhostOverlay.tsx` + imperative camera tracking) and `Hole` spacing dimension line/badge styling. Zero `@3da/core`, document schema, or shared architecture changes.
+- **Implementation:** Strictly inside `app/packages/features/param-addon/` (`hookCalloutData.ts`, `hookCalloutLayout.ts`, `HookGhostCalloutOverlay.tsx`, `ParamAddonGhostOverlay.tsx`, `hookDefinition.ts`, `paramFieldHelp.ts`, `ParamAddonFields.tsx`, `ParamAddonForm.tsx`, `ParamAddonPanel.tsx`, `paramAddon.css`), reusing `ParamAddonPanel`'s existing `viewport` / `projectWorldToScreen` projection pipeline (`LBracketGhostOverlay.tsx` + imperative camera tracking) and `Hole` spacing dimension line/badge styling. Zero `@3da/core`, document schema, or shared architecture changes.
 - **Open questions & stated guesses (`HOOK-CALLOUT-G1..G6`):**
   - `HOOK-CALLOUT-G1`: 3D viewport callouts render on the live ghost preview with short leader lines and live imperative camera re-projection.
   - `HOOK-CALLOUT-G2`: Callouts adapt dynamically to stock profile (`flat` vs `round`) and per-end shape (`round`, `square`, `rectangle`, or mixed) and update live with edits and `mm / in` units.
@@ -64,21 +64,20 @@ Status: Phase 1A + Phase 1B + Phase 2 + Square & Rectangle hook ends built and d
 
 ### Viewport Callout Anatomy Table
 
-| Callout Label             | Parameter Key(s)                        | Anchor Feature on Ghost                                      | Shown When                               |
-| ------------------------- | --------------------------------------- | ------------------------------------------------------------ | ---------------------------------------- |
-| `Center spine: <len>`     | `centerLength`                          | Straight central shank midpoint along `+Y` (with span ticks) | Always                                   |
-| `Thickness: <t>`          | `stockThickness`                        | Outer wall thickness on spine                                | `stockShape === 'flat'`                  |
-| `Wire dia: <d>`           | `stockThickness`                        | Cross-section diameter on wire shank                         | `stockShape === 'round'`                 |
-| `Bar width: <w>`          | `stockWidth`                            | Oblique depth edge along `+Z` on spine                       | `stockShape === 'flat'`                  |
-| `End A/B inner R: <r>`    | `endARadius` / `endBRadius`             | Inner circular bend arc apex                                 | End shape is `'round'`                   |
-| `End A/B sweep: <deg>°`   | `endASweepDeg` / `endBSweepDeg`         | Outer curved arc near sweep endpoint                         | End shape is `'round'`                   |
-| `End A/B inner size: <s>` | `endAInnerSize` / `endBInnerSize`       | Square inner opening span                                    | End shape is `'square'`                  |
-| `End A/B inner W: <w>`    | `endAInnerWidth` / `endBInnerWidth`     | Rectangle inner width span                                   | End shape is `'rectangle'`               |
-| `End A/B inner D: <d>`    | `endAInnerDepth` / `endBInnerDepth`     | Rectangle inner depth span                                   | End shape is `'rectangle'`               |
-| `End A/B corner R: <cr>`  | `endACornerRadius` / `endBCornerRadius` | Inside bend corner fillet vertex                             | End shape is `'square'` or `'rectangle'` |
-| `End A/B mouth: <gap>`    | `endAOpening` / `endBOpening`           | Double-arrow span between hook tip and spine                 | Always                                   |
-| `End A/B tip len: <len>`  | `endATipLength` / `endBTipLength`       | Straight return lip past the bend                            | Always                                   |
-| `End A/B tip: Round/Flat` | `endATipStyle` / `endBTipStyle`         | End cap surface of the return lip                            | Always                                   |
+| Callout Label                   | Parameter Key(s)                                                    | Anchor Feature on Ghost                                      | Shown When                               |
+| ------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------- |
+| `Spine: <len>`                  | `centerLength`                                                      | Straight central shank midpoint along `+Y` (with span ticks) | Always                                   |
+| `Thick: <t>`                    | `stockThickness`                                                    | Outer wall thickness on spine                                | `stockShape === 'flat'`                  |
+| `Wire Ø: <d>`                   | `stockThickness`                                                    | Cross-section diameter on wire shank                         | `stockShape === 'round'`                 |
+| `Width: <w>`                    | `stockWidth`                                                        | Oblique depth edge along `+Z` on spine                       | `stockShape === 'flat'`                  |
+| `End A/B R: <r>`                | `endARadius` / `endBRadius`                                         | Inner circular bend arc apex                                 | End shape is `'round'`                   |
+| `End A/B sweep: <deg>°`         | `endASweepDeg` / `endBSweepDeg`                                     | Outer curved arc near sweep endpoint                         | End shape is `'round'`                   |
+| `End A/B size: <s>`             | `endAInnerSize` / `endBInnerSize`                                   | Square inner opening span                                    | End shape is `'square'`                  |
+| `End A/B W: <w>`                | `endAInnerWidth` / `endBInnerWidth`                                 | Rectangle inner width span                                   | End shape is `'rectangle'`               |
+| `End A/B D: <d>`                | `endAInnerDepth` / `endBInnerDepth`                                 | Rectangle inner depth span                                   | End shape is `'rectangle'`               |
+| `End A/B corner R: <cr>`        | `endACornerRadius` / `endBCornerRadius`                             | Inside bend corner fillet vertex                             | End shape is `'square'` or `'rectangle'` |
+| `End A/B mouth: <gap>`          | `endAOpening` / `endBOpening`                                       | Double-arrow span between hook tip and spine                 | Always                                   |
+| `End A/B tip: <len> Round/Flat` | `endATipLength` / `endBTipLength` + `endATipStyle` / `endBTipStyle` | Combined tip length and end cap badge on the return lip      | Always                                   |
 
 ### Plain-Language Tooltip Copy Table (Fields & Presets)
 

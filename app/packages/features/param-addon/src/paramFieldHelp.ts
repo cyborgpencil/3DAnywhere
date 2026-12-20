@@ -1,4 +1,5 @@
 import type { DisplayUnit, ParamFieldSpec, ParametricObjectDefinition } from '@3da/core';
+import { resolveHookPresetTooltip } from './hookCalloutData';
 import { isParamFieldMmLength, mmToParamDisplay } from './paramUnits';
 
 const FIELD_HELP_FALLBACKS: Readonly<Record<string, string>> = {
@@ -114,4 +115,17 @@ export function resolveDefinitionTooltip(def: ParametricObjectDefinition): strin
     ? ` (${String(def.bodyCountEstimate)} ${def.bodyCountEstimate === 1 ? 'body' : 'bodies'})`
     : '';
   return `${def.name}${bodies}: ${def.description}`;
+}
+
+/** Returns plain-language tooltip copy for a preset chip, with live unit conversion for hooks. */
+export function resolveParamPresetTooltip(
+  definitionId: string,
+  preset: { readonly id: string; readonly label: string },
+  displayUnit: DisplayUnit,
+): string {
+  if (definitionId === 'hook') {
+    const hookTip = resolveHookPresetTooltip(preset.id, displayUnit);
+    if (hookTip) return hookTip;
+  }
+  return `Apply "${preset.label}" preset values`;
 }

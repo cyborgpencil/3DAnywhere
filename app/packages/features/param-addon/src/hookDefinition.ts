@@ -54,6 +54,21 @@ const choiceField = (
   helpText: string,
 ): ParamFieldSpec => ({ key, label, section, kind: 'choice', defaultValue, options, helpText });
 
+const END_SHAPE_HELP = {
+  shape: (l: string) =>
+    `${l} bend shape: Round arc for rods and rings, Square for equal-sided bars or shelves, or Rectangle for wider flat frames.`,
+  radius: (l: string) =>
+    `Inside bend radius of the ${l} round loop (throat diameter is 2x this value). Match or slightly exceed the rod or ring diameter it hangs over.`,
+  size: (l: string) =>
+    `Inside opening width and depth of the ${l} square loop (equal on all three inner sides). Add clearance so the hook slips over a square bar or shelf edge.`,
+  width: (l: string) =>
+    `Inside width across the flat back of the ${l} rectangular loop, parallel to the open mouth.`,
+  depth: (l: string) =>
+    `Inside throat depth of the ${l} rectangular loop from the bend wall down toward the return lip.`,
+  corner: (l: string) =>
+    `Rounding radius inside the ${l} square or rectangle bend corners. Set to 0 for crisp square corners or raise it for smoother stress-relieved bends.`,
+};
+
 function buildEndShapeFields(
   prefix: 'endA' | 'endB',
   section: string,
@@ -85,19 +100,19 @@ function buildEndShapeFields(
         { value: 'square', label: 'Square' },
         { value: 'rectangle', label: 'Rectangle' },
       ],
-      `${label} bend profile shape (Round arc, Square, or Rectangle).`,
+      END_SHAPE_HELP.shape(label),
     ),
-    gatedLen('Radius', 'inner radius', 3, 80, 12, `${label} bend radius.`, ['round', '']),
-    gatedLen('InnerSize', 'inner size', 4, 150, 22, `${label} equal W and D.`, ['square']),
-    gatedLen('InnerWidth', 'inner width', 4, 150, 32, `${label} inner width.`, ['rectangle']),
-    gatedLen('InnerDepth', 'inner depth', 4, 150, 18, `${label} inner depth.`, ['rectangle']),
+    gatedLen('Radius', 'inner radius', 3, 80, 12, END_SHAPE_HELP.radius(label), ['round', '']),
+    gatedLen('InnerSize', 'inner size', 4, 150, 22, END_SHAPE_HELP.size(label), ['square']),
+    gatedLen('InnerWidth', 'inner width', 4, 150, 32, END_SHAPE_HELP.width(label), ['rectangle']),
+    gatedLen('InnerDepth', 'inner depth', 4, 150, 18, END_SHAPE_HELP.depth(label), ['rectangle']),
     gatedLen(
       'CornerRadius',
       'inside corner radius',
       0,
       75,
       2,
-      `${label} inside corner fillet (0..half smaller side).`,
+      END_SHAPE_HELP.corner(label),
       ['square', 'rectangle'],
       0.5,
     ),
@@ -117,7 +132,7 @@ function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string)
         { value: 'left', label: 'Left (-X)' },
         { value: 'right', label: 'Right (+X)' },
       ],
-      `${label} bend side at 0 deg (same=C, opposite=S).`,
+      `Side ${label} bends toward at 0 deg rotation (Left -X or Right +X). Opposite directions make an S-hook; matching directions make a C-hook.`,
     ),
     intField(
       `${prefix}AngleDeg`,
@@ -126,7 +141,7 @@ function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string)
       0,
       360,
       0,
-      `${label} rotation around spine.`,
+      `Rotates the ${label} loop around the center spine (0-360 deg) so the two hooks can face perpendicular or skewed directions for twisted hangers.`,
       true,
     ),
     ...sizeFields,
@@ -137,7 +152,7 @@ function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string)
       2,
       150,
       10,
-      `${label} mouth gap.`,
+      `Open gap between the ${label} hook tip and center spine that a bar, rod, or strap slips through. Widens or closes automatically around the bend.`,
     ),
     {
       ...intField(
@@ -147,7 +162,7 @@ function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string)
         20,
         270,
         180,
-        `${label} arc sweep (deg).`,
+        `How far the ${label} round arc wraps around (180 deg is a half-circle, 135 deg is an open J-hook, 90 deg is a shallow foot, 270 deg is a tight closed loop).`,
       ),
       showWhen: { key: `${prefix}Shape`, in: ['round', ''] },
     },
@@ -160,7 +175,7 @@ function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string)
         { value: 'round', label: 'Round cap' },
         { value: 'flat', label: 'Flat cap' },
       ],
-      `${label} tip cap.`,
+      `End cap shape on the ${label} tip: Round cap adds a smooth semicircle or hemisphere, while Flat cap leaves a crisp squared end.`,
     ),
     lenField(
       `${prefix}TipLength`,
@@ -169,7 +184,7 @@ function buildEndFields(prefix: 'endA' | 'endB', section: string, label: string)
       0,
       40,
       4,
-      `${label} tip length (return lip).`,
+      `Straight return lip extending past the ${label} bend before the tip cap. Longer lips help keep the hook from slipping off a bar.`,
     ),
   ];
 }
@@ -294,7 +309,7 @@ export const HOOK_DEFINITION: ParametricObjectDefinition = {
         { value: 'flat', label: 'Flat rectangular bar' },
         { value: 'round', label: 'Round wire' },
       ],
-      'Flat rectangular bar or circular wire.',
+      'Choose between a flat rectangular bar (strongest printed flat on the bed) and a round circular wire profile.',
     ),
     {
       ...lenField(
@@ -304,7 +319,7 @@ export const HOOK_DEFINITION: ParametricObjectDefinition = {
         2,
         30,
         6,
-        'Bar thickness or wire diameter.',
+        'Thickness of the flat bar in the hook plane, or the diameter of the round wire. Thicker stock increases load strength.',
       ),
       step: 0.5,
     },
@@ -316,7 +331,7 @@ export const HOOK_DEFINITION: ParametricObjectDefinition = {
         3,
         80,
         12,
-        'Extrusion height along +Z.',
+        'Depth of the flat bar perpendicular to the hook curve (print-bed height along +Z). Disabled when Round wire is selected because wire has a circular cross-section.',
       ),
       disabledWhen: STOCK_ROUND_RULE,
     },
@@ -328,7 +343,7 @@ export const HOOK_DEFINITION: ParametricObjectDefinition = {
         20,
         300,
         80,
-        'Straight shank between bends.',
+        'Straight shank length connecting the inner bends of End A and End B. Increase this to span farther between rails or hanging points.',
       ),
       step: 2,
     },
@@ -340,7 +355,7 @@ export const HOOK_DEFINITION: ParametricObjectDefinition = {
         0,
         8,
         1,
-        'Corner fillet on flat tips.',
+        'Small rounding radius applied to sharp flat-bar tip corners so edges feel smoother and snag less. Disabled when Round wire is selected.',
       ),
       step: 0.2,
       disabledWhen: STOCK_ROUND_RULE,
