@@ -16,6 +16,7 @@ import type {
   TessellationQuality,
 } from '../protocol/types';
 import { boxFromShape, requireShape, summarizeShape, type SolidSession } from './solidSession';
+import { transformMovedShape } from './solidRebuildFeatures';
 import { prepareWorkerMesh } from './meshPrep';
 import type { Shape3D } from 'replicad';
 
@@ -158,13 +159,36 @@ export async function runExportStep(
   if (request.handleIds.length === 0) {
     throw new KernelError('invalid-input', 'At least one handle is required to export STEP.');
   }
-  const configs = request.handleIds.map((id) => ({
-    shape: requireShape(session, id, 'for STEP export'),
-    name: id,
-  }));
-  const blob = exportSTEP(configs);
-  const buffer = await blob.arrayBuffer();
-  return { bytes: new Uint8Array(buffer) };
+  const tempShapes: Shape3D[] = [];
+  try {
+    const configs = request.handleIds.map((id) => {
+      let shape = requireShape(session, id, 'for STEP export');
+      const transforms = request.transformsByHandle?.[id];
+      if (transforms && transforms.length > 0) {
+        for (const t of transforms) {
+          const { moved } = transformMovedShape(
+            shape,
+            boxFromShape(shape),
+            t.deltaMm,
+            t.rotationDeg,
+            t.scale,
+            undefined,
+            t.pivotMm,
+          );
+          tempShapes.push(moved);
+          shape = moved;
+        }
+      }
+      return { shape, name: id };
+    });
+    const blob = exportSTEP(configs);
+    const buffer = await blob.arrayBuffer();
+    return { bytes: new Uint8Array(buffer) };
+  } finally {
+    for (const s of tempShapes) {
+      s.delete();
+    }
+  }
 }
 
 function asciiStl(meshes: readonly KernelMeshData[]): { bytes: Uint8Array; triangleCount: number } {

@@ -35,10 +35,18 @@ import {
   getLiveScanAttachments,
   reloadProjectScans,
 } from '../scanMode/scanRegistry';
+import {
+  applySolidMovesToImportedMesh,
+  applySolidMovesToPositions,
+  collectActiveSolidMovesForBody,
+} from '../model/importedBodyTransforms';
 import { clearMeshRegistry, getMeshStore, reloadProjectMeshes } from '../meshMode/meshRegistry';
+import { meshHandleId } from '../meshMode/meshHandleIds';
 import type { AppRuntime } from '../runtime';
 import { import3dModelBytes } from './import3d/import3dService';
-import { getImportedBodies, setImportedBodies, type ImportedBodyRecord } from './importRegistry';
+import { reloadMeshAttachments } from './reloadImportedAttachments';
+
+export { reloadMeshAttachments };
 import { openGoogleDriveTab } from './googleDriveUrl';
 import type { ShowToast } from './projectFileActions';
 import {
@@ -56,23 +64,49 @@ export { buildStepExport, clearStepExportCacheForTests, getCachedStepExport, pre
 
 export { import3dModelBytes };
 
-/** Parses stored STL/3MF attachments into imported body records for an opened document. */
-export async function reloadMeshAttachments(
-  runtime: AppRuntime,
-  doc: ProjectDocument,
-  meshNames: readonly string[],
-): Promise<void> {
-  const next: ImportedBodyRecord[] = [];
-  for (const name of meshNames) {
-    const bytes = await runtime.storage.readAttachment(doc.id, name);
-    if (!bytes) continue;
-    const bodyId = name.split('.')[0] as NodeId;
-    const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : '';
-    if ((ext !== 'stl' && ext !== '3mf') || doc.nodes[bodyId]?.kind !== 'body') continue;
-    const mesh = ext === '3mf' ? parseThreeMf(bytes) : parseStl(bytes);
-    next.push({ bodyId, format: ext, fileName: name, mesh, sourceBytes: bytes });
+import { getImportedBodies, setImportedBodies, type ImportedBodyRecord } from './importRegistry';
+
+function collectExportMeshItems(runtime: AppRuntime, doc: ProjectDocument): LayFlatInput[] {
+  const styles = doc.bodyStyles;
+  const items: LayFlatInput[] = [];
+  for (const view of runtime.model.rebuild.getMeshes()) {
+    const key = view.featureId ?? view.handleId;
+    const featName = view.featureId ? doc.nodes[view.featureId]?.name : undefined;
+    items.push({
+      mesh: meshFromTessellation(view.mesh.positionsMm, view.mesh.indices),
+      name: featName ?? view.handleId,
+      colorHex: styles?.[key]?.colorHex ?? styles?.[view.handleId]?.colorHex,
+    });
   }
-  setImportedBodies(next);
+  for (const record of getImportedBodies()) {
+    const node = doc.nodes[record.bodyId];
+    if (node?.kind === 'body' && !node.visible) continue;
+    const moves = collectActiveSolidMovesForBody(
+      doc,
+      record.bodyId,
+      record.kernelHandleId ?? record.bodyId,
+    );
+    items.push({
+      mesh: applySolidMovesToImportedMesh(record.mesh, moves),
+      name: node?.name ?? record.fileName,
+      colorHex: styles?.[record.bodyId]?.colorHex,
+    });
+  }
+  const meshStore = getMeshStore();
+  for (const body of getMeshBodies(doc)) {
+    if (!body.visible || !body.meshRef) continue;
+    const poly = meshStore.get(body.meshRef);
+    if (!poly) continue;
+    const tri = triangulate(poly);
+    const moves = collectActiveSolidMovesForBody(doc, body.id, meshHandleId(body.id));
+    const movedPositions = applySolidMovesToPositions(poly.positionsMm, moves);
+    items.push({
+      mesh: meshFromTessellation(movedPositions, tri.indices),
+      name: body.name,
+      colorHex: styles?.[body.id]?.colorHex,
+    });
+  }
+  return items;
 }
 
 async function importProjectArchive(
@@ -319,36 +353,7 @@ export function buildMeshExport(
   },
 ): File | null {
   const doc = runtime.store.getDocument();
-  const styles = doc.bodyStyles;
-  const items: LayFlatInput[] = [];
-  for (const view of runtime.model.rebuild.getMeshes()) {
-    const key = view.featureId ?? view.handleId;
-    const featName = view.featureId ? doc.nodes[view.featureId]?.name : undefined;
-    items.push({
-      mesh: meshFromTessellation(view.mesh.positionsMm, view.mesh.indices),
-      name: featName ?? view.handleId,
-      colorHex: styles?.[key]?.colorHex ?? styles?.[view.handleId]?.colorHex,
-    });
-  }
-  for (const record of getImportedBodies()) {
-    items.push({
-      mesh: record.mesh,
-      name: doc.nodes[record.bodyId]?.name ?? record.fileName,
-      colorHex: styles?.[record.bodyId]?.colorHex,
-    });
-  }
-  const meshStore = getMeshStore();
-  for (const body of getMeshBodies(doc)) {
-    if (!body.visible || !body.meshRef) continue;
-    const poly = meshStore.get(body.meshRef);
-    if (!poly) continue;
-    const tri = triangulate(poly);
-    items.push({
-      mesh: meshFromTessellation(poly.positionsMm, tri.indices),
-      name: body.name,
-      colorHex: styles?.[body.id]?.colorHex,
-    });
-  }
+  const items = collectExportMeshItems(runtime, doc);
   if (items.length === 0) return null;
   const supportsLayFlat = format === 'stl' || format === '3mf';
   const layFlat = supportsLayFlat && (options?.layFlat ?? true);

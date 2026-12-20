@@ -1,4 +1,4 @@
-import { addFeatureCommand, type Command, type MoveFeature } from '@3da/core';
+import { addFeatureCommand, type Command, type MoveFeature, type NodeId } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import type {
   AlignComputeResult,
@@ -6,6 +6,8 @@ import type {
   AlignMode,
   AlignOptions,
 } from '../../../features/alignment-tools/src/types';
+import { getImportedBodies } from '../files/importRegistry';
+import { stripSolidHandlePrefix } from '../model/importedBodyTransforms';
 import { loadMoveFeature } from '../move/moveFeatureLoader';
 import type { ModelWorkspace } from '../model/useModelWorkspace';
 import type { AppRuntime } from '../runtime';
@@ -143,6 +145,15 @@ export function syncAlignExternalPreview(deps: {
   });
 }
 
+function resolveAlignTargetId(ref: AlignEntityRef): NodeId {
+  if (ref.bodyFeatureId !== null) return ref.bodyFeatureId;
+  const imported = getImportedBodies().find(
+    (record) => record.kernelHandleId === ref.handleId || record.bodyId === ref.handleId,
+  );
+  if (imported) return imported.bodyId;
+  return stripSolidHandlePrefix(ref.handleId);
+}
+
 export function commitAlignTransforms(deps: {
   readonly mod: AlignFeatureModule;
   readonly mode: AlignMode | null;
@@ -158,7 +169,7 @@ export function commitAlignTransforms(deps: {
   const { mod, mode, fromRef, toRef, extraMoving, options, result, runtime, onDone, showToast } =
     deps;
   void loadMoveFeature().then((moveMod) => {
-    const targetId = fromRef.bodyFeatureId ?? fromRef.handleId;
+    const targetId = resolveAlignTargetId(fromRef);
     if (mode === 'body-to-body' && extraMoving.length > 0) {
       const steps = mod.computeMultiBodyAlignmentTransforms(
         [fromRef, ...extraMoving],
@@ -169,7 +180,7 @@ export function commitAlignTransforms(deps: {
       let nextNum = nextMoveFeatureNum(doc);
       const commands: Command[] = [];
       for (const step of steps) {
-        const id = step.entity.bodyFeatureId ?? step.entity.handleId;
+        const id = resolveAlignTargetId(step.entity);
         const feat: MoveFeature = {
           id: runtime.nextId(),
           kind: 'move',
@@ -184,12 +195,18 @@ export function commitAlignTransforms(deps: {
       }
       runtime.store.dispatchBatch('Align bodies', commands);
     } else {
-      moveMod.applyMoveDelta(
+      const moveRes = moveMod.applyMoveDelta(
         { solids: [targetId], sketches: [], planes: [], entities: null },
         result.deltaMm,
         { store: runtime.store, nextId: runtime.nextId, solver: runtime.solver },
-        result.rotationDeg ? { rotationDeg: result.rotationDeg } : undefined,
+        result.rotationDeg
+          ? { rotationDeg: result.rotationDeg, pivotMm: result.pivotMm }
+          : undefined,
       );
+      if (!moveRes.ok) {
+        showToast(moveRes.message, 'warn');
+        return;
+      }
     }
     onDone();
     showToast(result.summary);

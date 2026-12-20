@@ -1,5 +1,10 @@
 import { getMeshBodies } from '@3da/core';
+import type { ExportStepTransform } from '@3da/kernel';
 import { fileNameWithExtension } from '@3da/io';
+import {
+  collectActiveSolidMovesForBody,
+  solidMovesSignature,
+} from '../model/importedBodyTransforms';
 import type { AppRuntime } from '../runtime';
 import { getImportedBodies } from './importRegistry';
 import type { ShowToast } from './projectFileActions';
@@ -16,12 +21,41 @@ export function collectStepHandleIds(runtime: AppRuntime): string[] {
   ];
 }
 
+export function collectImportedStepTransforms(
+  runtime: AppRuntime,
+): Record<string, readonly ExportStepTransform[]> {
+  const doc = runtime.store.getDocument();
+  const out: Record<string, readonly ExportStepTransform[]> = {};
+  for (const record of getImportedBodies()) {
+    if (!record.kernelHandleId) continue;
+    const moves = collectActiveSolidMovesForBody(doc, record.bodyId, record.kernelHandleId);
+    if (moves.length === 0) continue;
+    out[record.kernelHandleId] = moves.map((m) => ({
+      deltaMm: m.deltaMm,
+      ...(m.rotationDeg ? { rotationDeg: m.rotationDeg } : {}),
+      ...(m.scale ? { scale: m.scale } : {}),
+      ...(m.pivotMm ? { pivotMm: m.pivotMm } : {}),
+    }));
+  }
+  return out;
+}
+
 export function stepExportCacheKey(runtime: AppRuntime, handleIds: readonly string[]): string {
   const doc = runtime.store.getDocument();
   const versions = runtime.model.rebuild
     .getMeshes()
     .map((view) => view.mesh.meshVersion ?? view.handleId);
-  return `${doc.id}|${doc.name}|${handleIds.join(',')}|${versions.join(',')}`;
+  const moveSigs = getImportedBodies()
+    .filter((record) => record.kernelHandleId !== undefined)
+    .map((record) => {
+      const moves = collectActiveSolidMovesForBody(
+        doc,
+        record.bodyId,
+        record.kernelHandleId ?? record.bodyId,
+      );
+      return `${record.bodyId}:${solidMovesSignature(moves)}`;
+    });
+  return `${doc.id}|${doc.name}|${handleIds.join(',')}|${versions.join(',')}|${moveSigs.join(',')}`;
 }
 
 /** Returns the cached STEP File synchronously when it matches the active project solids. */
@@ -45,7 +79,12 @@ export async function buildStepExport(runtime: AppRuntime): Promise<File | null>
   const handleIds = collectStepHandleIds(runtime);
   if (handleIds.length === 0 || handle.getStatus() !== 'ready') return null;
   const key = stepExportCacheKey(runtime, handleIds);
-  const result = await handle.kernel.exportStep({ handleIds }, { lane: 'job' });
+  const transformsByHandle = collectImportedStepTransforms(runtime);
+  const hasTransforms = Object.keys(transformsByHandle).length > 0;
+  const result = await handle.kernel.exportStep(
+    { handleIds, ...(hasTransforms ? { transformsByHandle } : {}) },
+    { lane: 'job' },
+  );
   const copy = new Uint8Array(result.bytes.byteLength);
   copy.set(result.bytes);
   const file = new File([copy], fileNameWithExtension(runtime.store.getDocument().name, '.step'), {

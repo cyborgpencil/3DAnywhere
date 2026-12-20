@@ -26,6 +26,8 @@ import {
 } from '../move/moveFeatureLoader';
 import type { AppRuntime } from '../runtime';
 import { loadWorldView } from '../world/worldViewLoader';
+import { getImportedBodies } from '../files/importRegistry';
+import { canonicalSolidTargetId, stripSolidHandlePrefix } from './importedBodyTransforms';
 import { computeSelectionCenterMm, computeSolidsAabbCenter } from './moveGizmoPivot';
 import type { CustomOriginPoint } from './useMoveSessionState';
 export {
@@ -149,8 +151,12 @@ export function executeOpenMove(
   st.setDefaultPivotSync(resolvedPivot);
   st.setPivotMm(resolvedPivot);
   st.setTargetHandleIds(handles);
+  const imported = getImportedBodies();
   st.targetFeatureIdsRef.current = handles
-    .map((id) => deps.solids.find((s) => s.handleId === id)?.featureId ?? null)
+    .map((id) => {
+      const solid = deps.solids.find((s) => s.handleId === id);
+      return solid ? canonicalSolidTargetId(solid, imported) : null;
+    })
     .filter((id): id is string => id !== null);
   st.setUniformScaleSync(true);
   st.setMode(initialMode);
@@ -213,6 +219,21 @@ export function executeOpenEditMove(
   st.setOpen(true);
 }
 
+function hasKernelTargetFeature(doc: ProjectDocument, targetIds: readonly string[]): boolean {
+  const comp = getComponentNode(doc, doc.activeComponentId);
+  const features = comp?.features ?? [];
+  return targetIds.some((id) => {
+    if (features.some((f) => f.kind !== 'move' && f.id === id)) return true;
+    const dot = id.lastIndexOf('.');
+    if (dot <= 0) return false;
+    const base = features.find((f) => f.id === id.slice(0, dot));
+    return (
+      base !== undefined &&
+      (base.kind === 'split' || base.kind === 'linear-pattern' || base.kind === 'circular-pattern')
+    );
+  });
+}
+
 function commitGizmoMove(
   mod: MoveFeatureModule,
   deps: GizmoLifecycleDeps,
@@ -244,7 +265,12 @@ function commitGizmoMove(
       return;
     }
     if (editing.targetIds.length > 0) {
-      st.pendingReselectAfterResultRef.current = deps.runtime.model.rebuild.getLastResult();
+      st.pendingReselectAfterResultRef.current = hasKernelTargetFeature(
+        deps.runtime.store.getDocument(),
+        editing.targetIds,
+      )
+        ? deps.runtime.model.rebuild.getLastResult()
+        : null;
       st.pendingReselectRef.current = editing.targetIds;
     }
     st.closeSession();
@@ -269,7 +295,12 @@ function commitGizmoMove(
     return;
   }
   if (featureIds.length > 0) {
-    st.pendingReselectAfterResultRef.current = deps.runtime.model.rebuild.getLastResult();
+    st.pendingReselectAfterResultRef.current = hasKernelTargetFeature(
+      deps.runtime.store.getDocument(),
+      featureIds,
+    )
+      ? deps.runtime.model.rebuild.getLastResult()
+      : null;
     st.pendingReselectRef.current = featureIds;
   }
   st.closeSession();
@@ -291,8 +322,12 @@ export function resolveCommitPivotMm(args: {
 export function executeApplyMove(deps: GizmoLifecycleDeps, st: GizmoLifecycleState): void {
   if (!st.open) return;
   const handles = st.targetHandleIds;
+  const imported = getImportedBodies();
   const featureIds = handles
-    .map((id) => deps.solids.find((s) => s.handleId === id)?.featureId ?? null)
+    .map((id) => {
+      const solid = deps.solids.find((s) => s.handleId === id);
+      return solid ? canonicalSolidTargetId(solid, imported) : null;
+    })
     .filter((id): id is string => id !== null);
   const targetRefs: ModelSelectionRef[] = handles.map((handleId) => ({
     kind: 'body' as const,
@@ -350,7 +385,10 @@ export function executeApplyMove(deps: GizmoLifecycleDeps, st: GizmoLifecycleSta
 }
 
 function findFeatureLabelForSolidId(doc: ProjectDocument, fId: string): string | null {
-  const body = Object.values(doc.nodes).find((n) => n.kind === 'body' && n.sourceFeatureId === fId);
+  const stripped = stripSolidHandlePrefix(fId);
+  const body = Object.values(doc.nodes).find(
+    (n) => n.kind === 'body' && (n.sourceFeatureId === fId || n.id === fId || n.id === stripped),
+  );
   if (body) return body.name;
   const comp = getComponentNode(doc, doc.activeComponentId);
   const features = comp?.features ?? [];
@@ -372,9 +410,12 @@ export function resolveTransformTargetLabel(
 ): string {
   const names: string[] = [];
   const seenFeatures = new Set<string>();
+  const imported = getImportedBodies();
   for (const hId of targetHandleIds) {
-    const fId = solids.find((s) => s.handleId === hId)?.featureId;
-    if (!fId || seenFeatures.has(fId)) continue;
+    const solid = solids.find((s) => s.handleId === hId);
+    if (!solid) continue;
+    const fId = canonicalSolidTargetId(solid, imported);
+    if (seenFeatures.has(fId)) continue;
     seenFeatures.add(fId);
     const label = findFeatureLabelForSolidId(doc, fId);
     if (label) names.push(label);

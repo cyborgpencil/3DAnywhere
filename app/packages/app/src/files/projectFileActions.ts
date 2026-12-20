@@ -352,7 +352,10 @@ async function reloadAttachments(runtime: AppRuntime, doc: ProjectDocument): Pro
   const meshNames = names.filter((name) => {
     const bodyId = name.split('.')[0] as NodeId;
     const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : '';
-    return (ext === 'stl' || ext === '3mf') && doc.nodes[bodyId]?.kind === 'body';
+    return (
+      (ext === 'stl' || ext === '3mf' || ext === 'step' || ext === 'iges') &&
+      doc.nodes[bodyId]?.kind === 'body'
+    );
   });
   if (meshNames.length === 0) {
     setImportedBodies([]);

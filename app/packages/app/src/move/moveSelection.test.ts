@@ -161,4 +161,44 @@ describe('readMoveSelection: every selection source feeds the one Move tool', ()
       }),
     ).toEqual([]);
   });
+
+  it('includes imported mesh and STEP bodies (sourceFeatureId null) selected from canvas or Outliner', () => {
+    const { doc } = docWith();
+    const store = createDocumentStore(doc);
+    store.dispatch(
+      addNodeCommand({
+        id: 'body-imp-stl',
+        kind: 'body',
+        name: 'Imported STL',
+        parentId: doc.activeComponentId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: null,
+      }),
+    );
+    store.dispatch(
+      addNodeCommand({
+        id: 'body-imp-step',
+        kind: 'body',
+        name: 'Imported STEP',
+        parentId: doc.activeComponentId,
+        visible: true,
+        locked: false,
+        sourceFeatureId: null,
+      }),
+    );
+    const nextDoc = store.getDocument();
+    const sources: MoveSelectionSources = {
+      doc: nextDoc,
+      solids: [
+        { handleId: 'mesh:body-imp-stl', featureId: null, bodyId: 'body-imp-stl' },
+        { handleId: 'occt-step-42', featureId: null, bodyId: 'body-imp-step' },
+      ],
+      selectedSolids: [{ handleId: 'mesh:body-imp-stl' }],
+      outlinerNodeId: 'body-imp-step',
+      timelineFeatureId: null,
+      entityIds: [],
+    };
+    expect(readMoveSelection(sources).solids).toEqual(['body-imp-stl', 'body-imp-step']);
+  });
 });

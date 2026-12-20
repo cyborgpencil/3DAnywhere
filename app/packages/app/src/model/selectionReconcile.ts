@@ -1,5 +1,6 @@
 import { isIdentityScale, isZeroVec3Deg, type NodeId, type ProjectDocument } from '@3da/core';
 import type { ModelSelectionRef, MoveGizmoRenderState, WorldSolidMesh } from '@3da/render';
+import { getImportedBodies } from '../files/importRegistry';
 import { isSelectionRefShown, resolveBodyNodeForFeature } from './partSketchInput';
 import type { BodyMeshView } from './rebuildController';
 
@@ -163,12 +164,17 @@ export function reconcileSelectionRefsOnRebuild(args: {
   const out: ModelSelectionRef[] = [];
   const seenKeys = new Set<string>();
   for (const ref of refs) {
+    const importedMatch = getImportedBodies().find(
+      (record) => record.kernelHandleId === ref.handleId || record.bodyId === ref.handleId,
+    );
     if (
       ref.kind === 'sketch' ||
       ref.handleId.startsWith('mesh:') ||
-      ref.handleId.startsWith('import:')
+      ref.handleId.startsWith('import:') ||
+      importedMatch !== undefined
     ) {
-      if (isSelectionRefShown(nextDoc, ref, nextMeshes)) out.push(ref);
+      const checkRef = importedMatch ? { ...ref, handleId: `import:${importedMatch.bodyId}` } : ref;
+      if (isSelectionRefShown(nextDoc, checkRef, nextMeshes)) out.push(ref);
       continue;
     }
     const { prevView, nextView } = findSuccessorMeshView(

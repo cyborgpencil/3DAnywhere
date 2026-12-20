@@ -19,6 +19,7 @@ import {
   type MoveSelection,
 } from '../../../features/move/src/index';
 import type { AppRuntime } from '../runtime';
+import { solidMatchesTargetId } from '../model/importedBodyTransforms';
 import { getLoadedMoveFeature, loadMoveFeature, type MoveFeatureModule } from './moveFeatureLoader';
 import {
   blockedMoveFailureHint,
@@ -323,8 +324,7 @@ export function usePublishMoveCardSolidPreview(
     ) {
       return [];
     }
-    const wanted = new Set(solidPreview.featureIds);
-    return solids.filter((s) => s.featureId !== null && wanted.has(s.featureId));
+    return solids.filter((s) => solidMatchesTargetId(s, solidPreview.featureIds));
   }, [open, solidPreview, solids]);
   useEffect(() => {
     const store = runtime.model.externalToolPreview;

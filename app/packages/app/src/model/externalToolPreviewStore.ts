@@ -1,4 +1,4 @@
-import type { NodeId, Vec3, Vec3Mm } from '@3da/core';
+import type { Feature, NodeId, Vec3, Vec3Mm } from '@3da/core';
 import type { ToolPreviewTone, WorldSolidMesh } from '@3da/render';
 
 /** A Part tool session outside the model workspace (Split, Move) that drives the tool-body overlay. */
@@ -17,6 +17,8 @@ export type ExternalToolPreviewSession = {
   /** Optional scale factor applied around `pivotMm`. */
   readonly scale?: Vec3 | undefined;
   readonly pivotMm?: Vec3Mm | undefined;
+  /** Optional preview feature list (e.g. re-editing a Move row on an imported body without kernel rebuild). */
+  readonly overrideFeatures?: readonly Feature[] | undefined;
 };
 
 export type ExternalToolPreviewStore = {
@@ -58,7 +60,8 @@ export function createExternalToolPreviewStore(): ExternalToolPreviewStore {
           vec3sEqual(next.offsetMm, current.offsetMm) &&
           vec3sEqual(next.rotationDeg, current.rotationDeg) &&
           vec3sEqual(next.scale, current.scale) &&
-          vec3sEqual(next.pivotMm, current.pivotMm));
+          vec3sEqual(next.pivotMm, current.pivotMm) &&
+          next.overrideFeatures === current.overrideFeatures);
       if (same) return;
       current = next;
       for (const listener of listeners) listener();

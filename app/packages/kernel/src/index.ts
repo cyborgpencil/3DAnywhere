@@ -30,6 +30,7 @@ export type {
   ExportMeshResult,
   ExportStepRequest,
   ExportStepResult,
+  ExportStepTransform,
   ExtrudeRequest,
   ExtrudeResult,
   FeatureBrokenRef,

@@ -15,6 +15,8 @@ import {
 } from '@3da/core';
 import type { ModelSelectionRef, WorldSolidMesh } from '@3da/render';
 import type { SketchSolver } from '@3da/sketch';
+import { getImportedBodies, type ImportedBodyRecord } from '../files/importRegistry';
+import { canonicalSolidTargetId } from './importedBodyTransforms';
 import { applyMoveDelta as applySharedMoveDelta } from '../../../features/move/src/index';
 
 export type MoveSelection = {
@@ -25,17 +27,17 @@ export type MoveSelection = {
   readonly nextId: IdGenerator;
 };
 
-function resolveSolidTargetIds(
+export function resolveSolidTargetIds(
   selected: readonly ModelSelectionRef[],
   meshes: readonly WorldSolidMesh[],
+  imported?: readonly ImportedBodyRecord[],
 ): NodeId[] {
+  const records = imported ?? getImportedBodies();
   const ids = new Set<NodeId>();
   for (const item of selected) {
     const solid = meshes.find((mesh) => mesh.handleId === item.handleId);
-    if (solid?.featureId) {
-      ids.add(solid.featureId);
-    } else if (solid) {
-      ids.add(solid.handleId);
+    if (solid) {
+      ids.add(canonicalSolidTargetId(solid, records));
     }
   }
   return [...ids];

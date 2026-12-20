@@ -1,10 +1,16 @@
 import { getSketchNode, type NodeId, type ProjectDocument, type SketchNode } from '@3da/core';
 import { EMPTY_MOVE_SELECTION, type MoveSelection } from '../../../features/move/src/index';
+import { getImportedBodies } from '../files/importRegistry';
+import { canonicalSolidTargetId } from '../model/importedBodyTransforms';
 
 /** Everything the Move tool can be fed from: the canvas, Features / Outliner and sketch picks. */
 export type MoveSelectionSources = {
   readonly doc: ProjectDocument;
-  readonly solids: readonly { readonly handleId: string; readonly featureId: NodeId | null }[];
+  readonly solids: readonly {
+    readonly handleId: string;
+    readonly featureId: NodeId | null;
+    readonly bodyId?: NodeId | undefined;
+  }[];
   readonly selectedSolids: readonly { readonly handleId: string }[];
   readonly outlinerNodeId: NodeId | null;
   readonly timelineFeatureId: NodeId | null;
@@ -13,18 +19,18 @@ export type MoveSelectionSources = {
 };
 
 function solidFeatureIds(sources: MoveSelectionSources): NodeId[] {
+  const imported = getImportedBodies();
   const ids = new Set<NodeId>();
-  const known = new Set(
-    sources.solids.map((s) => s.featureId).filter((id): id is NodeId => id !== null),
-  );
+  const known = new Set(sources.solids.map((s) => canonicalSolidTargetId(s, imported)));
   for (const ref of sources.selectedSolids) {
     const solid = sources.solids.find((s) => s.handleId === ref.handleId);
-    if (solid?.featureId) ids.add(solid.featureId);
+    if (solid) ids.add(canonicalSolidTargetId(solid, imported));
   }
   const node =
     sources.outlinerNodeId === null ? undefined : sources.doc.nodes[sources.outlinerNodeId];
-  if (node?.kind === 'body' && node.sourceFeatureId !== null && known.has(node.sourceFeatureId)) {
-    ids.add(node.sourceFeatureId);
+  if (node?.kind === 'body') {
+    const key = node.sourceFeatureId ?? node.id;
+    if (known.has(key)) ids.add(key);
   }
   if (sources.timelineFeatureId !== null && known.has(sources.timelineFeatureId)) {
     ids.add(sources.timelineFeatureId);

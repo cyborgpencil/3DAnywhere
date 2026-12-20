@@ -11,6 +11,7 @@ import {
   syncSketchReferencesCommand,
   transformPlaneCommand,
   translatePlaneCommand,
+  type BodyNode,
   type Command,
   type Feature,
   type IdGenerator,
@@ -52,7 +53,18 @@ function findOwningSolidFeature(features: readonly Feature[], id: NodeId): Featu
   return undefined;
 }
 
-/** Per-type adapter: solids are transformed by the kernel when the timeline replays the Move row. */
+function findImportedBodyNode(doc: ProjectDocument, id: NodeId): BodyNode | undefined {
+  const direct = doc.nodes[id];
+  if (direct?.kind === 'body' && direct.sourceFeatureId === null) return direct;
+  if (id.startsWith('mesh:') || id.startsWith('import:')) {
+    const stripped = id.slice(id.indexOf(':') + 1);
+    const node = doc.nodes[stripped];
+    if (node?.kind === 'body' && node.sourceFeatureId === null) return node;
+  }
+  return undefined;
+}
+
+/** Per-type adapter: solids are transformed by the kernel (or imported display replay) when the timeline replays the Move row. */
 export function planSolidMove(
   doc: ProjectDocument,
   featureIds: readonly NodeId[],
@@ -64,14 +76,25 @@ export function planSolidMove(
   const component = doc.nodes[doc.activeComponentId];
   const features = component?.kind === 'component' ? component.features : [];
   const names: string[] = [];
+  const normalizedTargetIds: NodeId[] = [];
   for (const id of featureIds) {
     const feature = findOwningSolidFeature(features, id);
-    if (feature === undefined) return failure('missing', 'That solid is no longer in the model.');
-    const body = Object.values(doc.nodes).find(
-      (n) => n.kind === 'body' && n.sourceFeatureId === id,
-    );
-    if (body?.locked === true) return failure('locked', `${body.name} is locked.`);
-    names.push(body?.name ?? feature.name);
+    if (feature !== undefined) {
+      const body = Object.values(doc.nodes).find(
+        (n) => n.kind === 'body' && n.sourceFeatureId === id,
+      );
+      if (body?.locked === true) return failure('locked', `${body.name} is locked.`);
+      names.push(body?.name ?? feature.name);
+      normalizedTargetIds.push(id);
+      continue;
+    }
+    const importedBody = findImportedBodyNode(doc, id);
+    if (importedBody === undefined) {
+      return failure('missing', 'That solid is no longer in the model.');
+    }
+    if (importedBody.locked) return failure('locked', `${importedBody.name} is locked.`);
+    names.push(importedBody.name);
+    normalizedTargetIds.push(importedBody.id);
   }
   const hasRot = !isZeroVec3Deg(rotationDeg);
   const hasScale = scaleFactor !== undefined && !isIdentityScale(scaleFactor);
@@ -98,7 +121,7 @@ export function planSolidMove(
     ok: true,
     step: {
       targetKind: 'solid',
-      targetIds: featureIds,
+      targetIds: normalizedTargetIds,
       deltaMm: delta,
       ...(hasRot ? { rotationDeg } : {}),
       ...(hasScale ? { scale: scaleFactor } : {}),

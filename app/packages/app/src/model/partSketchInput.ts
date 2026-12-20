@@ -1,5 +1,6 @@
 import {
   getMeshBodies,
+  type Feature,
   type NodeId,
   type ProjectDocument,
   type Vec2Mm,
@@ -14,6 +15,10 @@ import {
 import { importedBodyToSolid, type getImportedBodies } from '../files/importRegistry';
 import { getMeshStore } from '../meshMode/meshRegistry';
 import { meshBodyToWorldSolid } from '../meshMode/meshToWorldSolid';
+import {
+  applySolidMovesToMeshData,
+  collectActiveSolidMovesForBody,
+} from './importedBodyTransforms';
 import type { BodyMeshView } from './rebuildController';
 import { worldToFace2D } from '../hole/holeSessionHelpers';
 import { resolvePlaneNodeFrame } from '../sketchProjection';
@@ -71,6 +76,67 @@ export function isSelectionRefShown(
   return true;
 }
 
+function mapImportedWorldSolids(
+  doc: ProjectDocument,
+  imported: ReturnType<typeof getImportedBodies>,
+  includeHidden: boolean,
+  overrideFeatures: readonly Feature[] | undefined,
+): WorldSolidMesh[] {
+  const styles = doc.bodyStyles;
+  return imported
+    .filter(
+      (record) =>
+        doc.nodes[record.bodyId]?.kind === 'body' &&
+        (includeHidden || isNodeShown(doc, record.bodyId)),
+    )
+    .map((record) => {
+      const style = styles?.[record.bodyId];
+      const base = importedBodyToSolid(record);
+      const moves = collectActiveSolidMovesForBody(
+        doc,
+        record.bodyId,
+        base.handleId,
+        overrideFeatures,
+      );
+      const mesh = applySolidMovesToMeshData(
+        base.mesh,
+        moves,
+        base.mesh.meshVersion ?? `import:${record.bodyId}`,
+      );
+      return { ...base, mesh, bodyId: record.bodyId, ...(style ? { style } : {}) };
+    });
+}
+
+function mapMeshWorldSolids(
+  doc: ProjectDocument,
+  meshRevision: number,
+  preview: boolean,
+  includeHidden: boolean,
+  overrideFeatures: readonly Feature[] | undefined,
+): WorldSolidMesh[] {
+  const styles = doc.bodyStyles;
+  const meshStore = getMeshStore(meshRevision);
+  return getMeshBodies(doc).flatMap((body) => {
+    if ((!includeHidden && !isNodeShown(doc, body.id)) || !body.meshRef) return [];
+    const poly = meshStore.get(body.meshRef);
+    if (!poly) return [];
+    const base = meshBodyToWorldSolid(
+      body.id,
+      poly,
+      body.meshRef.version,
+      styles?.[body.id],
+      preview,
+    );
+    const moves = collectActiveSolidMovesForBody(doc, body.id, base.handleId, overrideFeatures);
+    const mesh = applySolidMovesToMeshData(
+      base.mesh,
+      moves,
+      base.mesh.meshVersion ?? `${body.id}:${String(body.meshRef.version)}`,
+    );
+    return [{ ...base, mesh }];
+  });
+}
+
 /** Converts kernel/imported body meshes into renderable solids with optional schema-9 materials. */
 export function toWorldSolids(
   doc: ProjectDocument,
@@ -78,7 +144,10 @@ export function toWorldSolids(
   preview: boolean,
   imported: ReturnType<typeof getImportedBodies>,
   meshRevision = 0,
-  options?: { readonly includeHidden?: boolean | undefined },
+  options?: {
+    readonly includeHidden?: boolean | undefined;
+    readonly overrideFeatures?: readonly Feature[] | undefined;
+  },
 ): WorldSolidMesh[] {
   const includeHidden = options?.includeHidden === true;
   const styles = doc.bodyStyles;
@@ -107,28 +176,11 @@ export function toWorldSolids(
       },
     ];
   });
-  const fromImports = imported
-    .filter(
-      (record) =>
-        doc.nodes[record.bodyId]?.kind === 'body' &&
-        (includeHidden || isNodeShown(doc, record.bodyId)),
-    )
-    .map((record) => {
-      const style = styles?.[record.bodyId];
-      return {
-        ...importedBodyToSolid(record),
-        bodyId: record.bodyId,
-        ...(style ? { style } : {}),
-      };
-    });
-  const meshStore = getMeshStore(meshRevision);
-  const fromMeshes = getMeshBodies(doc).flatMap((body) => {
-    if ((!includeHidden && !isNodeShown(doc, body.id)) || !body.meshRef) return [];
-    const poly = meshStore.get(body.meshRef);
-    if (!poly) return [];
-    return [meshBodyToWorldSolid(body.id, poly, body.meshRef.version, styles?.[body.id], preview)];
-  });
-  return [...fromFeatures, ...fromImports, ...fromMeshes];
+  return [
+    ...fromFeatures,
+    ...mapImportedWorldSolids(doc, imported, includeHidden, options?.overrideFeatures),
+    ...mapMeshWorldSolids(doc, meshRevision, preview, includeHidden, options?.overrideFeatures),
+  ];
 }
 
 /** Builds the canonical `ModelSelectionRef` for a picked sketch in Part mode. */

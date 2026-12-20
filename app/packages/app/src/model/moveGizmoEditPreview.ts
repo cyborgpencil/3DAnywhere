@@ -14,6 +14,7 @@ import {
 } from '@3da/core';
 import type { WorldSolidMesh } from '@3da/render';
 import type { AppRuntime } from '../runtime';
+import { solidMatchesTargetId } from './importedBodyTransforms';
 import { computeSolidsAabbCenter } from './moveGizmoPivot';
 
 /** Replaces the edited MoveFeature inside a cloned feature array for live kernel preview. */
@@ -53,11 +54,7 @@ export function computeMoveEditBasePivot(
   doc?: ProjectDocument,
 ): { readonly handles: string[]; readonly basePivotMm: Vec3Mm } {
   const direct = solids
-    .filter(
-      (s) =>
-        s.featureId !== null &&
-        feature.targetIds.includes(s.handleId === s.featureId ? s.handleId : s.featureId),
-    )
+    .filter((s) => solidMatchesTargetId(s, feature.targetIds))
     .map((s) => s.handleId);
   const handles =
     direct.length > 0 || !doc
@@ -192,22 +189,26 @@ export function useMoveEditPreview(args: MoveEditPreviewArgs): void {
     }
     const comp = getComponentNode(doc, doc.activeComponentId);
     const features = comp?.features ?? [];
-    activeRef.current = true;
+    const previewFeatures = buildMovePreviewFeatureList(
+      features,
+      editingFeatureId,
+      deltaMm,
+      rotationDeg,
+      scale,
+      pivotMm,
+    );
+    const hasKernelGeometry = features.some((f) => f.kind !== 'move');
+    activeRef.current = hasKernelGeometry;
     ownedStoreRef.current = true;
-    store.set({ editingFeatureId, tone: 'add', meshes: priorMeshes });
-    void runtime.model.rebuild
-      .preview(
-        buildMovePreviewFeatureList(
-          features,
-          editingFeatureId,
-          deltaMm,
-          rotationDeg,
-          scale,
-          pivotMm,
-        ),
-        'preview',
-      )
-      .catch(() => undefined);
+    store.set({
+      editingFeatureId,
+      tone: 'add',
+      meshes: priorMeshes,
+      overrideFeatures: previewFeatures,
+    });
+    if (hasKernelGeometry) {
+      void runtime.model.rebuild.preview(previewFeatures, 'preview').catch(() => undefined);
+    }
   }, [
     changed,
     deltaMm,

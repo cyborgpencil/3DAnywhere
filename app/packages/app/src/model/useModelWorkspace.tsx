@@ -340,6 +340,7 @@ function useModelToolSessions(deps: {
 function useDisplayWorldSolids(
   s: ReturnType<typeof useModelSubscriptions>,
   imported: ReturnType<typeof getImportedBodies>,
+  meshRev: number,
   committedSolids: readonly WorldSolidMesh[],
   previewSolids: readonly WorldSolidMesh[],
   sessions: PartToolSessionsPreviewInput,
@@ -354,6 +355,7 @@ function useDisplayWorldSolids(
   const activeRotDeg = rawActive?.rotationDeg;
   const activeScale = rawActive?.scale;
   const activePivotMm = rawActive?.pivotMm;
+  const activeOverrideFeatures = rawActive?.overrideFeatures;
   const activeToolPreview = useMemo<ToolPreviewSessionState | null>(
     () =>
       activeOpen
@@ -367,6 +369,7 @@ function useDisplayWorldSolids(
             rotationDeg: activeRotDeg,
             scale: activeScale,
             pivotMm: activePivotMm,
+            overrideFeatures: activeOverrideFeatures,
           }
         : null,
     [
@@ -379,6 +382,7 @@ function useDisplayWorldSolids(
       activeRotDeg,
       activeScale,
       activePivotMm,
+      activeOverrideFeatures,
     ],
   );
   const solids = useMemo(
@@ -386,13 +390,24 @@ function useDisplayWorldSolids(
       resolveDisplaySolids({
         doc: s.doc,
         preview: s.preview,
+        committedViews: s.meshes,
         imported,
+        meshRevision: meshRev,
         committedSolids,
         previewSolids,
         activeToolPreview,
         toSolids: toWorldSolids,
       }),
-    [s.doc, s.preview, imported, committedSolids, previewSolids, activeToolPreview],
+    [
+      s.doc,
+      s.preview,
+      s.meshes,
+      imported,
+      meshRev,
+      committedSolids,
+      previewSolids,
+      activeToolPreview,
+    ],
   );
   const toolPreview = useMemo(
     () => buildToolPreviewSpec(activeToolPreview, s.toolPreview),
@@ -416,7 +431,7 @@ function useWorkspaceMeshSources(s: ReturnType<typeof useModelSubscriptions>) {
     () => (s.preview ? toWorldSolids(s.doc, s.preview, true, imported, meshRev) : committedSolids),
     [s.doc, s.preview, imported, committedSolids, meshRev],
   );
-  return { imported, committedSolids, allSolids, previewSolids };
+  return { imported, meshRev, committedSolids, allSolids, previewSolids };
 }
 
 /** Subscribes to kernel rebuilds and drives Extrude, Revolve, Move, timeline, and model selection chrome. */
@@ -445,7 +460,8 @@ export function useModelWorkspace(
     }
   }, [s.doc.activeSketchId]);
   const snapEnabled = usePartUniversalSnapSync(runtime, s.doc.activeSketchId === null);
-  const { imported, committedSolids, allSolids, previewSolids } = useWorkspaceMeshSources(s);
+  const { imported, meshRev, committedSolids, allSolids, previewSolids } =
+    useWorkspaceMeshSources(s);
   const [hoveredRegionId, setHoveredRegionId] = useHoveredRegionState();
   const modeView = useModeView(runtime);
   const ghostSketchIds = useMemo(() => partGhostSketchIds(s.doc, modeView), [s.doc, modeView]);
@@ -466,6 +482,7 @@ export function useModelWorkspace(
   const { solids, toolPreview } = useDisplayWorldSolids(
     s,
     imported,
+    meshRev,
     committedSolids,
     previewSolids,
     partSessionsPreviewInput(sessions, s.externalToolPreview),

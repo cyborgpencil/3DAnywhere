@@ -78,7 +78,12 @@ export function computeSolidBboxAndPivot(positionsMm: Float32Array): {
   };
 }
 
-function bodyDisplayName(doc: ProjectDocument, featureId: NodeId | null, handleId: string): string {
+function bodyDisplayName(
+  doc: ProjectDocument,
+  featureId: NodeId | null,
+  handleId: string,
+  bodyId?: NodeId,
+): string {
   if (featureId !== null) {
     const comp = doc.nodes[doc.activeComponentId];
     if (comp?.kind === 'component') {
@@ -88,6 +93,16 @@ function bodyDisplayName(doc: ProjectDocument, featureId: NodeId | null, handleI
     const node = doc.nodes[featureId];
     if (node && 'name' in node) return node.name;
   }
+  if (bodyId !== undefined) {
+    const node = doc.nodes[bodyId];
+    if (node && 'name' in node) return node.name;
+  }
+  const stripped =
+    handleId.startsWith('mesh:') || handleId.startsWith('import:')
+      ? handleId.slice(handleId.indexOf(':') + 1)
+      : handleId;
+  const strippedNode = doc.nodes[stripped];
+  if (strippedNode && 'name' in strippedNode) return strippedNode.name;
   return handleId.length > 0 ? handleId : 'Body';
 }
 
@@ -206,7 +221,7 @@ export function extractAlignEntityFromSolid(
 ): AlignEntityRef | null {
   if (ref.kind === 'sketch') return null;
   const { bbox, pivotMm } = computeSolidBboxAndPivot(solid.mesh.positionsMm);
-  const bodyLabel = bodyDisplayName(doc, solid.featureId, solid.handleId);
+  const bodyLabel = bodyDisplayName(doc, solid.featureId, solid.handleId, solid.bodyId);
 
   if (ref.kind === 'edge') {
     const edge = extractEdgeInfo(solid, ref.edgeId, bbox, ref.pointMm ?? pivotMm);

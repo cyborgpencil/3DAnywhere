@@ -1,4 +1,4 @@
-import type { NodeId, ProjectDocument, Vec3, Vec3Mm } from '@3da/core';
+import type { Feature, NodeId, ProjectDocument, Vec3, Vec3Mm } from '@3da/core';
 import type { ToolPreviewSpec, ToolPreviewTone, WorldSolidMesh } from '@3da/render';
 import type { ExternalToolPreviewSession } from './externalToolPreviewStore';
 import type { BodyMeshView } from './rebuildController';
@@ -15,6 +15,7 @@ export type ToolPreviewSessionState = {
   readonly rotationDeg?: Vec3 | undefined;
   readonly scale?: Vec3 | undefined;
   readonly pivotMm?: Vec3Mm | undefined;
+  readonly overrideFeatures?: readonly Feature[] | undefined;
 };
 
 export type PartToolSessionsPreviewInput = {
@@ -49,6 +50,7 @@ export type PartToolSessionsPreviewInput = {
     readonly rotationDeg?: Vec3 | undefined;
     readonly scale?: Vec3 | undefined;
     readonly pivotMm?: Vec3Mm | undefined;
+    readonly overrideFeatures?: readonly Feature[] | undefined;
   };
   readonly boolean: {
     readonly open: boolean;
@@ -97,6 +99,7 @@ export function partSessionsPreviewInput(
       rotationDeg: externalToolPreview?.rotationDeg,
       scale: externalToolPreview?.scale,
       pivotMm: externalToolPreview?.pivotMm,
+      overrideFeatures: externalToolPreview?.overrideFeatures,
     },
     boolean: {
       open: sessions.booleanSession.open,
@@ -150,6 +153,7 @@ export function activeToolPreviewFromPartSessions(
       rotationDeg: sessions.split.rotationDeg,
       scale: sessions.split.scale,
       pivotMm: sessions.split.pivotMm,
+      overrideFeatures: sessions.split.overrideFeatures,
     },
     {
       open: sessions.boolean.open,
@@ -197,6 +201,7 @@ export function buildToolPreviewSpec(
 export function resolveDisplaySolids<TImported>(args: {
   readonly doc: ProjectDocument;
   readonly preview: readonly BodyMeshView[] | null;
+  readonly committedViews?: readonly BodyMeshView[] | undefined;
   readonly imported: TImported;
   readonly committedSolids: readonly WorldSolidMesh[];
   readonly previewSolids: readonly WorldSolidMesh[];
@@ -206,11 +211,29 @@ export function resolveDisplaySolids<TImported>(args: {
     views: readonly BodyMeshView[],
     preview: boolean,
     imported: TImported,
+    meshRevision?: number,
+    options?: {
+      readonly includeHidden?: boolean | undefined;
+      readonly overrideFeatures?: readonly Feature[] | undefined;
+    },
   ) => WorldSolidMesh[];
+  readonly meshRevision?: number | undefined;
 }): readonly WorldSolidMesh[] {
   if (!args.activeToolPreview) return args.previewSolids;
-  if (args.activeToolPreview.editingFeatureId !== null && args.preview) {
-    return args.toSolids(args.doc, args.preview, false, args.imported);
+  if (
+    args.activeToolPreview.editingFeatureId !== null &&
+    (args.preview || args.activeToolPreview.overrideFeatures)
+  ) {
+    return args.toSolids(
+      args.doc,
+      args.preview ?? args.committedViews ?? [],
+      false,
+      args.imported,
+      args.meshRevision,
+      args.activeToolPreview.overrideFeatures
+        ? { overrideFeatures: args.activeToolPreview.overrideFeatures }
+        : undefined,
+    );
   }
   return args.committedSolids;
 }

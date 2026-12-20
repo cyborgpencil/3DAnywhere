@@ -343,8 +343,17 @@ export type ImportIgesResult = {
   readonly shapes: readonly KernelShapeSummary[];
 };
 
+export type ExportStepTransform = {
+  readonly deltaMm: Vec3Mm;
+  readonly rotationDeg?: Vec3 | undefined;
+  readonly scale?: Vec3 | undefined;
+  readonly pivotMm?: Vec3Mm | undefined;
+};
+
 export type ExportStepRequest = {
   readonly handleIds: readonly KernelHandleId[];
+  readonly transformsByHandle?:
+    Readonly<Record<KernelHandleId, readonly ExportStepTransform[]>> | undefined;
 };
 
 export type ExportStepResult = {

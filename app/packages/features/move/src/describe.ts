@@ -5,9 +5,11 @@ function nameOf(doc: ProjectDocument, id: string): string | null {
   return doc.nodes[id]?.name ?? null;
 }
 
-function solidName(doc: ProjectDocument, featureId: string): string {
+function solidName(doc: ProjectDocument, id: string): string {
+  const stripped =
+    id.startsWith('mesh:') || id.startsWith('import:') ? id.slice(id.indexOf(':') + 1) : id;
   const body = Object.values(doc.nodes).find(
-    (n) => n.kind === 'body' && n.sourceFeatureId === featureId,
+    (n) => n.kind === 'body' && (n.sourceFeatureId === id || n.id === id || n.id === stripped),
   );
   return body?.name ?? 'Solid';
 }

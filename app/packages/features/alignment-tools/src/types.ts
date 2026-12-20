@@ -94,6 +94,7 @@ export type AlignSolidMeshInput = {
 export type AlignSolidInput = {
   readonly handleId: string;
   readonly featureId: NodeId | null;
+  readonly bodyId?: NodeId | undefined;
   readonly mesh: AlignSolidMeshInput;
 };
 

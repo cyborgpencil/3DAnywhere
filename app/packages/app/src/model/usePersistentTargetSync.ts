@@ -16,6 +16,8 @@ import {
   type MoveFeatureModule,
 } from '../move/moveFeatureLoader';
 import type { AppRuntime } from '../runtime';
+import { getImportedBodies } from '../files/importRegistry';
+import { canonicalSolidTargetId, solidMatchesTargetId } from './importedBodyTransforms';
 import { resolveCommitPivotMm } from './moveGizmoEdit';
 import { computeSelectionCenterMm } from './moveGizmoPivot';
 import type { CustomOriginPoint } from './useMoveSessionState';
@@ -53,10 +55,13 @@ function featureIdsForHandles(
   handles: readonly string[],
   solids: readonly WorldSolidMesh[],
 ): string[] {
+  const imported = getImportedBodies();
   const out: string[] = [];
   for (const h of handles) {
-    const fId = solids.find((s) => s.handleId === h)?.featureId;
-    if (fId && !out.includes(fId)) out.push(fId);
+    const solid = solids.find((s) => s.handleId === h);
+    if (!solid) continue;
+    const id = canonicalSolidTargetId(solid, imported);
+    if (!out.includes(id)) out.push(id);
   }
   return out;
 }
@@ -158,7 +163,7 @@ function matchPendingReselectSolids(
   solids: readonly WorldSolidMesh[],
   pending: readonly string[],
 ): ModelSelectionRef[] {
-  const direct = solids.filter((s) => s.featureId !== null && pending.includes(s.featureId));
+  const direct = solids.filter((s) => solidMatchesTargetId(s, pending));
   if (direct.length > 0) {
     return direct.map((s): ModelSelectionRef => ({ kind: 'body', handleId: s.handleId }));
   }

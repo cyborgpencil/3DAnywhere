@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { createDocument } from '@3da/core';
 import { buildBottomTimelineProps } from '../bottomTimelineWiring';
-import { useMoveEditPreview } from './moveGizmoEditPreview';
+import { computeMoveEditBasePivot, useMoveEditPreview } from './moveGizmoEditPreview';
+import { resolveTransformTargetLabel } from './moveGizmoEdit';
 import type { AppRuntime } from '../runtime';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -174,5 +175,55 @@ describe('moveGizmoEditPreview ownership and parametric timeline CTA', () => {
     expect(editBtn).toBeDefined();
     editBtn?.onAction();
     expect(openParamPanel).toHaveBeenCalledWith('hook-gen', 'inst-hook');
+  });
+
+  it('computes edit base pivot and transform target label for imported bodies with featureId null', () => {
+    const base = createDocument({ name: 'Imported label test' });
+    const comp = base.nodes[base.activeComponentId];
+    if (comp?.kind !== 'component') throw new Error('missing component');
+    const doc = {
+      ...base,
+      nodes: {
+        ...base.nodes,
+        'body-imp': {
+          id: 'body-imp',
+          kind: 'body' as const,
+          name: 'Imported Bracket',
+          parentId: comp.id,
+          visible: true,
+          locked: false,
+          sourceFeatureId: null,
+        },
+      },
+    };
+    const solids = [
+      {
+        handleId: 'mesh:body-imp',
+        featureId: null,
+        bodyId: 'body-imp',
+        mesh: {
+          positionsMm: new Float32Array([2, 0, 0, 12, 10, 10]),
+          normals: new Float32Array([0, 0, 1, 0, 0, 1]),
+          indices: new Uint32Array([0, 1, 0]),
+          triangleCount: 1,
+        },
+      },
+    ];
+    expect(resolveTransformTargetLabel(doc, solids, ['mesh:body-imp'])).toBe('Imported Bracket');
+    const editInfo = computeMoveEditBasePivot(
+      solids,
+      {
+        id: 'mv-imp',
+        kind: 'move',
+        name: 'Move 1 · Imported Bracket',
+        suppressed: false,
+        targetKind: 'solid',
+        targetIds: ['body-imp'],
+        deltaMm: { x: -8, y: 0, z: 0 },
+      },
+      doc,
+    );
+    expect(editInfo.handles).toEqual(['mesh:body-imp']);
+    expect(editInfo.basePivotMm.x).toBeCloseTo(15, 5);
   });
 });
