@@ -178,6 +178,8 @@ export function LBracketGhostOverlay(props: {
       <div
         className="lbracket-ghost-badge"
         data-testid="lbracket-ghost-badge-a"
+        data-anchor-x={legAProj ? Math.round(legAProj.x * 10) / 10 : ''}
+        data-anchor-y={legAProj ? Math.round(legAProj.y * 10) / 10 : ''}
         style={{ left: posA.left, top: posA.top }}
       >
         {formatLegLabel('Leg A', d.legA, d.legACfg, displayUnit)}
@@ -185,6 +187,8 @@ export function LBracketGhostOverlay(props: {
       <div
         className="lbracket-ghost-badge lbracket-ghost-badge--b"
         data-testid="lbracket-ghost-badge-b"
+        data-anchor-x={legBProj ? Math.round(legBProj.x * 10) / 10 : ''}
+        data-anchor-y={legBProj ? Math.round(legBProj.y * 10) / 10 : ''}
         style={{ left: posB.left, top: posB.top }}
       >
         {formatLegLabel('Leg B', d.legB, d.legBCfg, displayUnit)}

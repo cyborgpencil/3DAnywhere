@@ -1,23 +1,26 @@
-import { Suspense, useCallback } from 'react';
+import { Suspense, useCallback, useSyncExternalStore, type ReactElement } from 'react';
 import type { CameraState, MotionProjectData, ProjectDocument, Vec3 } from '@3da/core';
+import type { WorldToScreenProjector } from '../../../features/param-addon/src/LBracketGhostOverlay';
 import { useParamAddonSession as useFeatureParamAddonSession } from '../../../features/param-addon/src/useParamAddonSession';
 import { useLiveOverlayCamera } from '../camera/useCameraSelectors';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { AppRuntime } from '../runtime';
-import { getLoadedWorldView } from '../world/worldViewLoader';
+import { getLoadedWorldView, subscribeWorldViewLoaded } from '../world/worldViewLoader';
 import { LazyParamAddonPanel, paramAddonLoader } from './paramAddonLoader';
 
-function useWorldToScreenProjector(
-  camera: CameraState,
-  viewport: { readonly width: number; readonly height: number },
-) {
-  return useCallback(
-    (worldMm: Vec3) => {
-      const worldView = getLoadedWorldView();
-      return worldView ? worldView.projectWorldToScreen(worldMm, camera, viewport) : null;
-    },
-    [camera, viewport],
+function ParamAddonLiveOverlayHost(props: {
+  readonly fallbackCamera: CameraState;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly render: (projectWorldToScreen: WorldToScreenProjector) => ReactElement | null;
+}): ReactElement | null {
+  const liveCamera = useLiveOverlayCamera(props.fallbackCamera, true);
+  const worldView = useSyncExternalStore(subscribeWorldViewLoaded, getLoadedWorldView);
+  const projectWorldToScreen = useCallback(
+    (worldMm: Vec3) =>
+      worldView ? worldView.projectWorldToScreen(worldMm, liveCamera, props.viewport) : null,
+    [worldView, liveCamera, props.viewport],
   );
+  return props.render(projectWorldToScreen);
 }
 
 /** App wrapper hosting the lazily loaded feature-owned Parametric Objects Addon session. */
@@ -38,8 +41,12 @@ export function useParamAddonSession(deps: {
     loadModule: paramAddonLoader.load,
     onStartBoxPreview,
   });
-  const liveCamera = useLiveOverlayCamera(camera, core.open);
-  const projectWorldToScreen = useWorldToScreenProjector(liveCamera, viewport);
+  const renderOverlayWithProjector = useCallback(
+    (render: (projectWorldToScreen: WorldToScreenProjector) => ReactElement | null) => (
+      <ParamAddonLiveOverlayHost fallbackCamera={camera} viewport={viewport} render={render} />
+    ),
+    [camera, viewport],
+  );
 
   useRegisterFeatureSession(runtime.featureHostRegistry, {
     id: 'param-addon-session',
@@ -58,7 +65,7 @@ export function useParamAddonSession(deps: {
         initialInstanceId={core.initialInstanceId}
         displayUnit={doc.units.displayUnit}
         viewport={viewport}
-        projectWorldToScreen={projectWorldToScreen}
+        renderOverlayWithProjector={renderOverlayWithProjector}
         onChangeDisplayUnit={core.onChangeDisplayUnit}
         animatingInstanceId={core.animatingInstanceId}
         onAnimateInstance={core.onAnimateInstance}

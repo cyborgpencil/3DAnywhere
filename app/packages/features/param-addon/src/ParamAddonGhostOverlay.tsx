@@ -4,6 +4,10 @@ import { resolveDefinitionValues } from './builtinDefinitions';
 import { HookGhostCalloutOverlay } from './HookGhostCalloutOverlay';
 import { LBracketGhostOverlay, type WorldToScreenProjector } from './LBracketGhostOverlay';
 
+export type LiveOverlayProjectorWrapper = (
+  render: (projectWorldToScreen: WorldToScreenProjector) => ReactElement | null,
+) => ReactElement | null;
+
 export type ParamAddonGhostOverlayProps = {
   readonly tab: 'library' | 'configure' | 'project';
   readonly selectedDef: ParametricObjectDefinition;
@@ -16,12 +20,24 @@ export type ParamAddonGhostOverlayProps = {
   readonly displayUnit: DisplayUnit;
   readonly viewport?: { readonly width: number; readonly height: number } | undefined;
   readonly projectWorldToScreen?: WorldToScreenProjector | undefined;
+  readonly renderOverlayWithProjector?: LiveOverlayProjectorWrapper | undefined;
 };
 
 /** Renders the active live-ghost overlay (L-Bracket hole rings or Parametric Hook callouts). */
 export function ParamAddonGhostOverlay(props: ParamAddonGhostOverlayProps): ReactElement | null {
-  const { viewport, projectWorldToScreen, selectedDef, tab } = props;
-  if (!viewport || !projectWorldToScreen || tab === 'project') return null;
+  const { viewport, projectWorldToScreen, renderOverlayWithProjector, selectedDef, tab } = props;
+  if (!viewport || (!projectWorldToScreen && !renderOverlayWithProjector) || tab === 'project') {
+    return null;
+  }
+
+  const renderWithProjector = (
+    render: (project: WorldToScreenProjector) => ReactElement | null,
+  ): ReactElement | null =>
+    renderOverlayWithProjector
+      ? renderOverlayWithProjector(render)
+      : projectWorldToScreen
+        ? render(projectWorldToScreen)
+        : null;
 
   if (selectedDef.generator === 'l-bracket') {
     const overlayValues =
@@ -31,28 +47,28 @@ export function ParamAddonGhostOverlay(props: ParamAddonGhostOverlayProps): Reac
           ? props.values
           : props.lastValidLBracketValues;
     if (!overlayValues) return null;
-    return (
+    return renderWithProjector((project) => (
       <LBracketGhostOverlay
         values={overlayValues}
         displayUnit={props.displayUnit}
         viewport={viewport}
-        projectWorldToScreen={projectWorldToScreen}
+        projectWorldToScreen={project}
       />
-    );
+    ));
   }
 
   if (selectedDef.generator === 'hook' && props.showHookCallouts && tab === 'configure') {
     const overlayValues = props.valid ? props.values : props.lastValidHookValues;
     if (!overlayValues) return null;
-    return (
+    return renderWithProjector((project) => (
       <HookGhostCalloutOverlay
         values={overlayValues}
         displayUnit={props.displayUnit}
         activeFieldKey={props.activeHookFieldKey}
         viewport={viewport}
-        projectWorldToScreen={projectWorldToScreen}
+        projectWorldToScreen={project}
       />
-    );
+    ));
   }
 
   return null;

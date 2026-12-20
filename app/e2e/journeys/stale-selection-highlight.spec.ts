@@ -73,6 +73,27 @@ async function cubeCenterOffset(page: Page): Promise<{ dx: number; dy: number }>
   };
 }
 
+async function readAnchor(page: Page, testId: string): Promise<{ x: number; y: number }> {
+  const el = page.getByTestId(testId);
+  const [x, y] = await Promise.all([
+    el.getAttribute('data-anchor-x'),
+    el.getAttribute('data-anchor-y'),
+  ]);
+  return { x: Number(x), y: Number(y) };
+}
+
+async function lockTopOrthoView(page: Page): Promise<void> {
+  await page.getByTestId('view-cube-ortho').click();
+  const cubeCard = page.getByTestId('view-cube-card');
+  await expect(cubeCard).toHaveAttribute('data-projection', 'ortho');
+  await page.getByTestId('view-cube-face-top').click();
+  if ((await cubeCard.getAttribute('data-view-locked')) !== 'top') {
+    await page.getByTestId('view-cube-face-top').click();
+  }
+  await expect(cubeCard).toHaveAttribute('data-view-locked', 'top');
+  await expect(cubeCard).toHaveAttribute('data-projection', 'ortho');
+}
+
 test.describe('Stale selection highlight and ghost label updates', () => {
   test('desktop: suppresses stale orange outline during live edit and Transform preview, updates Leg B label on edit and orbit, and remaps selection on rebuild', async ({
     page,
@@ -135,6 +156,48 @@ test.describe('Stale selection highlight and ghost label updates', () => {
         return Math.hypot(box.x - beforeOrbitBox.x, box.y - beforeOrbitBox.y);
       })
       .toBeGreaterThan(2);
+
+    // Pan (Shift + middle-drag): anchor shifts > 15 px
+    const anchorBeforePan = await readAnchor(page, 'lbracket-ghost-badge-b');
+    await page.keyboard.down('Shift');
+    await page.mouse.move(orbitX, orbitY);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(orbitX + 80, orbitY + 40, { steps: 6 });
+    await page.mouse.up({ button: 'middle' });
+    await page.keyboard.up('Shift');
+    await expect
+      .poll(async () => {
+        const cur = await readAnchor(page, 'lbracket-ghost-badge-b');
+        return Math.hypot(cur.x - anchorBeforePan.x, cur.y - anchorBeforePan.y);
+      })
+      .toBeGreaterThan(15);
+
+    // Zoom (wheel): distance between Leg A and Leg B anchors changes > 6 px
+    const readSpan = async () => {
+      const a = await readAnchor(page, 'lbracket-ghost-badge-a');
+      const b = await readAnchor(page, 'lbracket-ghost-badge-b');
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    };
+    const spanBeforeZoom = await readSpan();
+    await page.mouse.move(orbitX, orbitY);
+    await page.mouse.wheel(0, -320);
+    await expect.poll(async () => Math.abs((await readSpan()) - spanBeforeZoom)).toBeGreaterThan(6);
+
+    // Top-locked Ortho move: stays locked to top ortho while anchor shifts > 15 px
+    await lockTopOrthoView(page);
+    const anchorBeforeTopMove = await readAnchor(page, 'lbracket-ghost-badge-b');
+    await page.mouse.move(orbitX, orbitY);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(orbitX - 80, orbitY + 45, { steps: 6 });
+    await page.mouse.up({ button: 'middle' });
+    await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+    await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
+    await expect
+      .poll(async () => {
+        const cur = await readAnchor(page, 'lbracket-ghost-badge-b');
+        return Math.hypot(cur.x - anchorBeforeTopMove.x, cur.y - anchorBeforeTopMove.y);
+      })
+      .toBeGreaterThan(15);
 
     // Update & Regenerate: selection remaps cleanly onto rebuilt solid
     await page.getByTestId('param-addon-generate').click();

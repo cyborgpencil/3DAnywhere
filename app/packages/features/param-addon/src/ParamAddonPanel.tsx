@@ -24,7 +24,7 @@ import {
   saveCustomDefinition,
 } from './definitionStorage';
 import type { WorldToScreenProjector } from './LBracketGhostOverlay';
-import { ParamAddonGhostOverlay } from './ParamAddonGhostOverlay';
+import { ParamAddonGhostOverlay, type LiveOverlayProjectorWrapper } from './ParamAddonGhostOverlay';
 import { ParamAddonForm } from './ParamAddonForm';
 import {
   ParamAddonLibraryView,
@@ -53,6 +53,7 @@ export type ParamAddonPanelProps = {
   readonly displayUnit?: DisplayUnit | undefined;
   readonly viewport?: { readonly width: number; readonly height: number } | undefined;
   readonly projectWorldToScreen?: WorldToScreenProjector | undefined;
+  readonly renderOverlayWithProjector?: LiveOverlayProjectorWrapper | undefined;
   readonly onChangeDisplayUnit?: ((unit: DisplayUnit) => void) | undefined;
   readonly busy?: boolean | undefined;
   readonly animatingInstanceId?: NodeId | null | undefined;
@@ -397,6 +398,7 @@ function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: D
       displayUnit={displayUnit}
       viewport={props.viewport}
       projectWorldToScreen={props.projectWorldToScreen}
+      renderOverlayWithProjector={props.renderOverlayWithProjector}
     />
   );
   const ghostAttrs = ghostPanelDataAttrs(

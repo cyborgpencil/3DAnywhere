@@ -5,6 +5,7 @@ import { createHarnessClient, gotoApp, resolveAppEntryPath, type HarnessClient }
 
 const KERNEL_WAIT_MS = 480_000;
 const SHOT_DIR = process.env.HOOK_SHOT_DIR ?? '';
+const SYNC_SHOT_DIR = process.env.HOOK_CALLOUT_SYNC_SHOT_DIR ?? '';
 
 function hooksEnabledEntryPath(): string {
   const base = resolveAppEntryPath();
@@ -19,6 +20,33 @@ async function saveHookShot(page: Page, name: string): Promise<void> {
   if (!SHOT_DIR) return;
   mkdirSync(SHOT_DIR, { recursive: true });
   await page.screenshot({ path: join(SHOT_DIR, name) });
+}
+
+async function saveSyncShot(page: Page, name: string): Promise<void> {
+  if (!SYNC_SHOT_DIR) return;
+  mkdirSync(SYNC_SHOT_DIR, { recursive: true });
+  await page.screenshot({ path: join(SYNC_SHOT_DIR, name) });
+}
+
+async function readAnchor(page: Page, testId: string): Promise<{ x: number; y: number }> {
+  const el = page.getByTestId(testId);
+  const [x, y] = await Promise.all([
+    el.getAttribute('data-anchor-x'),
+    el.getAttribute('data-anchor-y'),
+  ]);
+  return { x: Number(x), y: Number(y) };
+}
+
+async function lockTopOrthoView(page: Page): Promise<void> {
+  await page.getByTestId('view-cube-ortho').click();
+  const cubeCard = page.getByTestId('view-cube-card');
+  await expect(cubeCard).toHaveAttribute('data-projection', 'ortho');
+  await page.getByTestId('view-cube-face-top').click();
+  if ((await cubeCard.getAttribute('data-view-locked')) !== 'top') {
+    await page.getByTestId('view-cube-face-top').click();
+  }
+  await expect(cubeCard).toHaveAttribute('data-view-locked', 'top');
+  await expect(cubeCard).toHaveAttribute('data-projection', 'ortho');
 }
 
 async function waitForKernel(page: Page): Promise<void> {
@@ -89,6 +117,57 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await expect(page.getByTestId('hook-callout-endA-sweep')).toContainText('End A sweep:');
     await expect(page.getByTestId('hook-callout-endA-mouth')).toContainText('End A mouth:');
     await expect(page.getByTestId('hook-callout-endA-tip')).toContainText('End A tip:');
+
+    // Verify live camera tracking: pan, zoom, and Top-locked Ortho move update callout anchors
+    const canvasBox = await page.getByTestId('world-view-canvas').boundingBox();
+    if (!canvasBox) throw new Error('Missing world-view-canvas bounding box');
+    const dragX = canvasBox.x + canvasBox.width * 0.72;
+    const dragY = canvasBox.y + canvasBox.height * 0.5;
+    const spineBeforePan = await readAnchor(page, 'hook-callout-spine');
+    await saveSyncShot(page, 'app-hook-callout-sync-01-before-pan.png');
+
+    await page.keyboard.down('Shift');
+    await page.mouse.move(dragX, dragY);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(dragX + 90, dragY + 45, { steps: 6 });
+    await page.mouse.up({ button: 'middle' });
+    await page.keyboard.up('Shift');
+
+    await expect
+      .poll(async () => {
+        const cur = await readAnchor(page, 'hook-callout-spine');
+        return Math.hypot(cur.x - spineBeforePan.x, cur.y - spineBeforePan.y);
+      })
+      .toBeGreaterThan(20);
+    await saveSyncShot(page, 'app-hook-callout-sync-02-after-pan.png');
+
+    const distBeforeZoom = async () => {
+      const a = await readAnchor(page, 'hook-callout-endA-radius');
+      const b = await readAnchor(page, 'hook-callout-endB-radius');
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    };
+    const zoomBaseDist = await distBeforeZoom();
+    await page.mouse.move(dragX, dragY);
+    await page.mouse.wheel(0, -360);
+    await expect.poll(async () => (await distBeforeZoom()) - zoomBaseDist).toBeGreaterThan(8);
+    await saveSyncShot(page, 'app-hook-callout-sync-03-after-zoom.png');
+
+    await lockTopOrthoView(page);
+    const spineBeforeTopMove = await readAnchor(page, 'hook-callout-spine');
+    await saveSyncShot(page, 'app-hook-callout-sync-04-before-top-ortho-move.png');
+    await page.mouse.move(dragX, dragY);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(dragX - 90, dragY + 50, { steps: 6 });
+    await page.mouse.up({ button: 'middle' });
+    await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-view-locked', 'top');
+    await expect(page.getByTestId('view-cube-card')).toHaveAttribute('data-projection', 'ortho');
+    await expect
+      .poll(async () => {
+        const cur = await readAnchor(page, 'hook-callout-spine');
+        return Math.hypot(cur.x - spineBeforeTopMove.x, cur.y - spineBeforeTopMove.y);
+      })
+      .toBeGreaterThan(20);
+    await saveSyncShot(page, 'app-hook-callout-sync-05-after-top-ortho-move.png');
 
     const shelfPresetTip = await page
       .getByTestId('param-addon-preset-square-shelf-s')
@@ -207,6 +286,9 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await expectOkShapes(harness, 1);
     await expect(page.getByTestId('hook-ghost-callout-overlay')).toHaveCount(0);
     await saveHookShot(page, 'app-01-desktop.png');
+    await page.getByTestId('view-cube-fit').click();
+    await page.waitForTimeout(200);
+    await saveSyncShot(page, 'app-hook-callout-sync-06-final-part.png');
 
     await page.getByTestId('bottom-files').click();
     await expect(page.getByTestId('files-export-lay-flat')).toHaveAttribute('aria-checked', 'true');
@@ -240,6 +322,20 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await page.getByTestId('param-addon-configure').click();
     await expect(page.getByTestId('hook-show-callouts')).toBeChecked();
     await expect(page.getByTestId('hook-ghost-callout-overlay')).toBeVisible();
+    const innerSpineBefore = await readAnchor(page, 'hook-callout-spine');
+    const innerCanvas = await page.getByTestId('world-view-canvas').boundingBox();
+    if (!innerCanvas) throw new Error('Missing world-view-canvas bounding box');
+    await page.mouse.move(
+      innerCanvas.x + innerCanvas.width * 0.78,
+      innerCanvas.y + innerCanvas.height * 0.5,
+    );
+    await page.mouse.wheel(0, -280);
+    await expect
+      .poll(async () => {
+        const cur = await readAnchor(page, 'hook-callout-spine');
+        return Math.hypot(cur.x - innerSpineBefore.x, cur.y - innerSpineBefore.y);
+      })
+      .toBeGreaterThan(2);
     await page.getByTestId('param-addon-preset-c-hook').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('C-style');
     await page.getByTestId('param-addon-field-endBAngleDeg').fill('90');

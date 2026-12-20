@@ -227,6 +227,7 @@ export {
   HookGhostCalloutOverlay,
   type HookGhostCalloutOverlayProps,
 } from './HookGhostCalloutOverlay';
+export type { LiveOverlayProjectorWrapper } from './ParamAddonGhostOverlay';
 export {
   buildHookCalloutSpecs,
   calloutMatchesField,
