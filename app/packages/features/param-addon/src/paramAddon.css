@@ -539,6 +539,13 @@
   z-index: 38;
 }
 
+.paddon-body .opt-help-popover {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
 .paddon-field--disabled {
   opacity: 0.48;
   cursor: not-allowed;

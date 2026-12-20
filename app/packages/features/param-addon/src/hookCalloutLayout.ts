@@ -33,7 +33,7 @@ type DraftItem = {
   readonly anchorX: number;
   readonly anchorY: number;
   readonly desiredY: number;
-  readonly width: number;
+  width: number;
   readonly height: number;
   readonly spanPx?: readonly [number, number, number, number] | undefined;
   left: number;
@@ -175,6 +175,97 @@ function assignHorizontalColumn(
   }
 }
 
+function packTrayGrid(
+  items: DraftItem[],
+  bounds: SafeBounds,
+  anchorY: number,
+  growUp: boolean,
+): void {
+  if (items.length === 0) return;
+  const colGap = 6;
+  const rowGap = 4;
+  const colW = Math.floor((bounds.maxX - bounds.minX - colGap) / 2);
+  const rows = Math.ceil(items.length / 2);
+  const rowStep = bounds.badgeH + rowGap;
+  items.sort((a, b) => a.desiredY - b.desiredY || a.anchorX - b.anchorX);
+  for (let i = 0; i < items.length; i += 1) {
+    const it = items[i];
+    if (!it) continue;
+    const colIdx = i % 2;
+    const rowIdx = Math.floor(i / 2);
+    it.width = colW;
+    it.left = bounds.minX + colIdx * (colW + colGap);
+    if (growUp) {
+      const startTop = anchorY - rows * rowStep + rowGap;
+      it.top = Math.max(bounds.minY, startTop + rowIdx * rowStep);
+    } else {
+      it.top = Math.min(bounds.maxY - it.height, anchorY + rowIdx * rowStep);
+    }
+  }
+  if (!growUp && rows > 0) {
+    const lastTop = anchorY + (rows - 1) * rowStep;
+    const overflow = lastTop + bounds.badgeH - bounds.maxY;
+    if (overflow > 0) {
+      for (const it of items) it.top = Math.max(bounds.minY, it.top - overflow);
+    }
+  }
+}
+
+function layoutInnerScreenCallouts(
+  drafts: DraftItem[],
+  hookBox: { minX: number; maxX: number; minY: number; maxY: number },
+  bounds: SafeBounds,
+): void {
+  const topTray = drafts.filter((d) => d.spec.group === 'endA');
+  const botTray = drafts.filter((d) => d.spec.group !== 'endA');
+  const topRows = Math.ceil(topTray.length / 2);
+  const botRows = Math.ceil(botTray.length / 2);
+  const rowStep = bounds.badgeH + 4;
+  const topTrayH = topRows * rowStep;
+  const botTrayH = botRows * rowStep;
+  const topAnchorBottom = Math.max(
+    bounds.minY + topTrayH,
+    Math.min(hookBox.minY - 10, bounds.maxY - botTrayH - 20),
+  );
+  const botAnchorTop = Math.min(
+    bounds.maxY - botTrayH,
+    Math.max(hookBox.maxY + 12, topAnchorBottom + 16),
+  );
+  packTrayGrid(topTray, bounds, topAnchorBottom, true);
+  packTrayGrid(botTray, bounds, botAnchorTop, false);
+}
+
+function layoutDesktopCallouts(
+  drafts: DraftItem[],
+  hookBox: { minX: number; maxX: number; cx: number },
+  bounds: SafeBounds,
+): void {
+  for (const d of drafts) assignHorizontalColumn(d, hookBox, bounds);
+  const leftCol = drafts.filter((d) => d.col === 'left');
+  const rightCol = drafts.filter((d) => d.col === 'right');
+  const maxPerCol = Math.max(1, Math.floor((bounds.maxY - bounds.minY) / (bounds.badgeH + 2)));
+  if (leftCol.length > maxPerCol && rightCol.length < maxPerCol) {
+    const move = leftCol.splice(maxPerCol, 1)[0];
+    if (move) {
+      move.col = 'right';
+      move.left = Math.min(bounds.maxX - move.width, Math.max(bounds.minX, hookBox.maxX + 14));
+      rightCol.push(move);
+    }
+  } else if (rightCol.length > maxPerCol && leftCol.length < maxPerCol) {
+    const move = rightCol.splice(maxPerCol, 1)[0];
+    if (move) {
+      move.col = 'left';
+      move.left = Math.max(
+        bounds.minX,
+        Math.min(hookBox.minX - 14 - move.width, bounds.maxX - move.width),
+      );
+      leftCol.push(move);
+    }
+  }
+  packColumnVertically(leftCol, bounds);
+  packColumnVertically(rightCol, bounds);
+}
+
 /** Projects hook callouts into screen space with deterministic non-overlapping clamping. */
 export function layoutHookCallouts(
   specs: readonly HookCalloutSpec[],
@@ -212,32 +303,8 @@ export function layoutHookCallouts(
   }
 
   const hookBox = computeHookScreenBox(hullMm, projectedAnchors, project, bounds);
-  for (const d of drafts) assignHorizontalColumn(d, hookBox, bounds);
-
-  const leftCol = drafts.filter((d) => d.col === 'left');
-  const rightCol = drafts.filter((d) => d.col === 'right');
-  const maxPerCol = Math.max(1, Math.floor((bounds.maxY - bounds.minY) / (bounds.badgeH + 2)));
-  if (!bounds.isInner && leftCol.length > maxPerCol && rightCol.length < maxPerCol) {
-    const move = leftCol.splice(maxPerCol, 1)[0];
-    if (move) {
-      move.col = 'right';
-      move.left = Math.min(bounds.maxX - move.width, Math.max(bounds.minX, hookBox.maxX + 14));
-      rightCol.push(move);
-    }
-  } else if (!bounds.isInner && rightCol.length > maxPerCol && leftCol.length < maxPerCol) {
-    const move = rightCol.splice(maxPerCol, 1)[0];
-    if (move) {
-      move.col = 'left';
-      move.left = Math.max(
-        bounds.minX,
-        Math.min(hookBox.minX - 14 - move.width, bounds.maxX - move.width),
-      );
-      leftCol.push(move);
-    }
-  }
-
-  packColumnVertically(leftCol, bounds);
-  packColumnVertically(rightCol, bounds);
+  if (bounds.isInner) layoutInnerScreenCallouts(drafts, hookBox, bounds);
+  else layoutDesktopCallouts(drafts, hookBox, bounds);
 
   return drafts.map((d) => {
     const leader = resolveLeaderTarget(d);

@@ -132,14 +132,23 @@ describe('layoutHookCallouts', () => {
     }
   });
 
-  it('keeps inner-screen badges strictly right of fold x=376 with zero pairwise overlaps', () => {
+  it('keeps inner-screen badges strictly right of fold x=376, clear of the hook bbox, with zero pairwise overlaps', () => {
     const viewport = { width: 752, height: 835 };
     const { callouts, hullMm } = buildHookCalloutSpecs(presetValues('rect-frame-c'), 'mm');
-    const items = layoutHookCallouts(callouts, hullMm, viewport, makeOrthoProjector(540, 360, 1.5));
+    const projector = makeOrthoProjector(540, 360, 1.5);
+    const items = layoutHookCallouts(callouts, hullMm, viewport, projector);
+    const ys = hullMm.map((p) => projector(p)?.y ?? 0);
+    const hookMinY = Math.min(...ys);
+    const hookMaxY = Math.max(...ys);
     expect(items.length).toBe(callouts.length);
     for (const item of items) {
       expect(item.left).toBeGreaterThanOrEqual(384);
       expect(item.left + item.width).toBeLessThanOrEqual(viewport.width - 78);
+      if (item.group === 'endA') {
+        expect(item.top + item.height).toBeLessThanOrEqual(hookMinY);
+      } else {
+        expect(item.top).toBeGreaterThanOrEqual(hookMaxY);
+      }
     }
     for (let i = 0; i < items.length; i += 1) {
       for (let j = i + 1; j < items.length; j += 1) {

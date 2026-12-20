@@ -102,8 +102,6 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
       'data-active',
       'true',
     );
-    await saveHookShot(page, 'app-param-hooks-callouts-tooltips-01-desktop-round.png');
-
     await page.getByTestId('param-help-endAOpening').click();
     await expect(page.getByTestId('opt-help-popover')).toContainText(
       'Open gap between the End A hook tip',
@@ -112,6 +110,7 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
       'data-active',
       'true',
     );
+    await saveHookShot(page, 'app-param-hooks-callouts-tooltips-01-desktop-round.png');
     await page.getByTestId('opt-help-close').click();
 
     await page.getByTestId('param-addon-preset-c-hook').click();
@@ -137,6 +136,8 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
     await expect(page.getByTestId('hook-callout-endA-size')).toContainText('End A size:');
     await expect(page.getByTestId('hook-callout-endA-corner')).toContainText('corner R:');
     await expect(page.getByTestId('hook-callout-endA-sweep')).toHaveCount(0);
+    await page.getByTestId('param-addon-preset-square-shelf-s').hover();
+    await page.waitForTimeout(500);
     await saveHookShot(page, 'app-param-hooks-callouts-tooltips-02-desktop-square.png');
 
     // Invalid oversized corner radius shows inline validation error while keeping form active
@@ -286,7 +287,11 @@ test.describe('Parametric Hook Phase 1A + 1B + 2 journey', () => {
 
     await page.getByTestId('param-help-endAOpening').click();
     const popBox = await page.getByTestId('opt-help-popover').boundingBox();
-    if (popBox) expect(popBox.x + popBox.width).toBeLessThanOrEqual(376);
+    expect(popBox).not.toBeNull();
+    if (popBox) {
+      expect(popBox.y).toBeGreaterThanOrEqual(0);
+      expect(popBox.x + popBox.width).toBeLessThanOrEqual(376);
+    }
     await saveHookShot(page, 'app-param-hooks-callouts-tooltips-04-inner-screen.png');
 
     await page.getByTestId('param-addon-generate').click();
