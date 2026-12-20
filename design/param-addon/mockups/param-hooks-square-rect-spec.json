@@ -1,0 +1,1205 @@
+{
+  "chunk": "param-hooks-square-rect",
+  "feature": "Parametric S & C Hook Square and Rectangle Hook Ends",
+  "guesses": [
+    "HOOK-SQ-RECT-G1: Square and Rectangle ends form three straight inner sides joined by inside corner fillets (default corner radius 2 mm, range 0 to half the smaller inner side so corners can be crisp or rounded).",
+    "HOOK-SQ-RECT-G2: End A (Top Loop) and End B (Bottom Loop) independently select End shape (Round existing arc default, Square with single inner size, Rectangle with independent inner width and inner depth), keeping mouth opening, tip length (return lip), tip style (Round cap or Flat cap), bend direction (Left/Right; opposite = S-Hook, same = C-Hook), and out-of-plane angle (0..360 deg).",
+    "HOOK-SQ-RECT-G3: Both flat rectangular bar and round wire stock support Round, Square, and Rectangle ends, including mixed ends and out-of-plane twisted angles (0..360 deg).",
+    "HOOK-SQ-RECT-G4: Saved hooks and legacy presets without stored endAShape/endBShape default to 'round' for full backward compatibility.",
+    "HOOK-SQ-RECT-G5: Add Square-over-bar / Shelf S-Hook and Rectangular-frame C-Hook presets beside the 5 existing presets (S-Hook, C-Hook, J-Hook, Double J-Hook, Round Wire S-Hook).",
+    "HOOK-SQ-RECT-G6: The live cyan ghost preview updates on every shape, size, corner radius, mouth opening, return lip, tip style, direction, angle, and stock change; self-intersecting dimensions show inline validation while keeping the last valid ghost visible."
+  ],
+  "frames": [
+    {
+      "name": "param-hooks-sq-rect-01-desktop-square-s",
+      "layout": "desktop",
+      "title": "Parametric Hook — Square-over-bar Shelf S-Hook (Desktop)",
+      "caption": "1280x720 desktop Parametric Hook Configure panel with Shelf S-Hook (Square) preset active, independent End A/B shape pills (Round | Square | Rect), Inner size, Corner radius, Mouth opening, Return lip, Tip style, Direction, and Angle, plus annotated live ghost wireframe.",
+      "chrome": {
+        "subtitle": "Part — Parametric Hook (Square & Rect Ends)",
+        "right_label": "B&W sketch: Shelf S-Hook (Square)",
+        "mode": "Part",
+        "active_left": "More",
+        "outliner_items": [
+          "Component 1",
+          "Parametric Hook",
+          "Body 1 (Flat bar)"
+        ],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Hook Spine", "End A (Square)", "End B (Square)"]
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 86,
+          "y": 46,
+          "w": 392,
+          "title": "Parametric Hook — Configure [Live ghost]",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Preset:",
+              "options": ["S-Hook", "C-Hook", "Shelf S", "Rect C", "More"],
+              "active": "Shelf S"
+            },
+            {
+              "kind": "pills",
+              "label": "Stock:",
+              "options": ["Flat bar", "Round wire"],
+              "active": "Flat bar"
+            },
+            { "kind": "note", "text": "End A (Top Loop)", "bold": true },
+            {
+              "kind": "pills",
+              "label": "End shape:",
+              "options": ["Round", "Square", "Rect"],
+              "active": "Square"
+            },
+            {
+              "kind": "field",
+              "label": "Inner size (W=D)",
+              "value": "22.0 mm"
+            },
+            {
+              "kind": "field",
+              "label": "Corner radius",
+              "value": "2.0 mm  (0..11)"
+            },
+            { "kind": "field", "label": "Mouth opening", "value": "14.0 mm" },
+            { "kind": "field", "label": "Return lip (tip)", "value": "8.0 mm" },
+            {
+              "kind": "pills",
+              "label": "Tip style:",
+              "options": ["Round cap", "Flat cap"],
+              "active": "Flat cap"
+            },
+            {
+              "kind": "pills",
+              "label": "Direction:",
+              "options": ["Left (-X)", "Right (+X)"],
+              "active": "Left (-X)"
+            },
+            {
+              "kind": "field",
+              "label": "End angle (deg)",
+              "value": "0°  [====-----]"
+            },
+            {
+              "kind": "note",
+              "text": "End B: Square · 22 mm · R2 · Right (+X) · 0°",
+              "bold": false
+            }
+          ],
+          "buttons": ["Save def", "Generate"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "badge",
+          "x": 670,
+          "y": 54,
+          "w": 210,
+          "h": 28,
+          "label": "Live ghost: updates on edit"
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [700, 232],
+            [700, 152],
+            [820, 152],
+            [820, 448],
+            [940, 448],
+            [940, 368],
+            [918, 368],
+            [918, 426],
+            [842, 426],
+            [842, 130],
+            [678, 130],
+            [678, 232]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "line",
+          "x1": 700,
+          "y1": 168,
+          "x2": 820,
+          "y2": 168,
+          "sw": 1.1,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 760,
+          "y": 184,
+          "txt": "Inner W=D 22",
+          "size": 12,
+          "anchor": "middle"
+        },
+        {
+          "type": "line",
+          "x1": 678,
+          "y1": 244,
+          "x2": 820,
+          "y2": 244,
+          "sw": 1.1,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 749,
+          "y": 260,
+          "txt": "Mouth 14",
+          "size": 12,
+          "anchor": "middle"
+        },
+        {
+          "type": "node_marker",
+          "cx": 706,
+          "cy": 158,
+          "label": "Corner R=2 (0..11)",
+          "lx": 518,
+          "ly": 156
+        },
+        {
+          "type": "node_marker",
+          "cx": 689,
+          "cy": 232,
+          "label": "Return lip 8 mm",
+          "lx": 518,
+          "ly": 236
+        },
+        {
+          "type": "node_marker",
+          "cx": 929,
+          "cy": 368,
+          "label": "End B: Square (+X)",
+          "lx": 866,
+          "ly": 344
+        },
+        {
+          "type": "node_marker",
+          "cx": 831,
+          "cy": 298,
+          "label": "Spine 80 mm",
+          "lx": 850,
+          "ly": 302
+        },
+        {
+          "type": "callout",
+          "x": 510,
+          "y": 506,
+          "w": 500,
+          "h": 116,
+          "title": "Square-over-bar / Shelf S-Hook (3 straight inner sides)",
+          "lines": [
+            "Square uses one Inner size (W = D) + inside corner radius R (def 2 mm).",
+            "Opposite bend directions (Left / Right) create an S-Hook.",
+            "Round cap/Flat cap, mouth opening, return lip & 0..360° angle kept."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-sq-rect-02-desktop-rect-c",
+      "layout": "desktop",
+      "title": "Parametric Hook — Rectangular-frame C-Hook (Desktop)",
+      "caption": "1280x720 desktop Parametric Hook Configure panel with Rect-Frame C-Hook preset active, separate Inner width (32 mm) and Inner depth (18 mm), Corner radius (2 mm), matching Left (-X) directions forming a C-Hook, and live wireframe.",
+      "chrome": {
+        "subtitle": "Part — Parametric Hook (Rectangular C-Hook)",
+        "right_label": "B&W sketch: Rect-Frame C-Hook",
+        "mode": "Part",
+        "active_left": "More",
+        "outliner_items": [
+          "Component 1",
+          "Parametric Hook",
+          "Body 1 (Flat bar)"
+        ],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Hook Spine", "End A (Rect)", "End B (Rect)"]
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 86,
+          "y": 46,
+          "w": 392,
+          "title": "Parametric Hook — Configure [Live ghost]",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Preset:",
+              "options": ["S-Hook", "C-Hook", "Shelf S", "Rect C", "More"],
+              "active": "Rect C"
+            },
+            {
+              "kind": "pills",
+              "label": "Stock:",
+              "options": ["Flat bar", "Round wire"],
+              "active": "Flat bar"
+            },
+            {
+              "kind": "note",
+              "text": "End A (Top Loop) — Rectangle",
+              "bold": true
+            },
+            {
+              "kind": "pills",
+              "label": "End shape:",
+              "options": ["Round", "Square", "Rect"],
+              "active": "Rect"
+            },
+            { "kind": "field", "label": "Inner width (W)", "value": "32.0 mm" },
+            { "kind": "field", "label": "Inner depth (D)", "value": "18.0 mm" },
+            {
+              "kind": "field",
+              "label": "Corner radius",
+              "value": "2.0 mm  (0..9)"
+            },
+            { "kind": "field", "label": "Mouth opening", "value": "12.0 mm" },
+            {
+              "kind": "field",
+              "label": "Return lip (tip)",
+              "value": "10.0 mm"
+            },
+            {
+              "kind": "pills",
+              "label": "Direction:",
+              "options": ["Left (-X)", "Right (+X)"],
+              "active": "Left (-X)"
+            },
+            {
+              "kind": "note",
+              "text": "End B: Rect · W32 × D18 · R2 · Left (-X) · 0°",
+              "bold": false
+            },
+            {
+              "kind": "note",
+              "text": "Same direction (Left + Left) -> C-Hook",
+              "bold": false
+            }
+          ],
+          "buttons": ["Save def", "Generate"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "badge",
+          "x": 650,
+          "y": 54,
+          "w": 230,
+          "h": 28,
+          "label": "Live ghost: C-Hook (both Left)"
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [680, 224],
+            [680, 148],
+            [860, 148],
+            [860, 444],
+            [680, 444],
+            [680, 368],
+            [658, 368],
+            [658, 466],
+            [882, 466],
+            [882, 126],
+            [658, 126],
+            [658, 224]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "line",
+          "x1": 680,
+          "y1": 168,
+          "x2": 860,
+          "y2": 168,
+          "sw": 1.1,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 770,
+          "y": 184,
+          "txt": "Inner W = 32 mm",
+          "size": 12.5,
+          "anchor": "middle"
+        },
+        {
+          "type": "line",
+          "x1": 706,
+          "y1": 148,
+          "x2": 706,
+          "y2": 224,
+          "sw": 1.1,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 722,
+          "y": 216,
+          "txt": "D = 18",
+          "size": 12,
+          "anchor": "start"
+        },
+        {
+          "type": "line",
+          "x1": 632,
+          "y1": 224,
+          "x2": 632,
+          "y2": 368,
+          "sw": 1.1,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 576,
+          "y": 300,
+          "txt": "Mouth",
+          "size": 12,
+          "anchor": "middle"
+        },
+        {
+          "type": "text",
+          "x": 576,
+          "y": 316,
+          "txt": "opening",
+          "size": 12,
+          "anchor": "middle"
+        },
+        {
+          "type": "node_marker",
+          "cx": 686,
+          "cy": 154,
+          "label": "Corner R=2 (0..min/2)",
+          "lx": 506,
+          "ly": 134
+        },
+        {
+          "type": "node_marker",
+          "cx": 669,
+          "cy": 224,
+          "label": "Lip 10 mm",
+          "lx": 524,
+          "ly": 228
+        },
+        {
+          "type": "node_marker",
+          "cx": 669,
+          "cy": 368,
+          "label": "End B: Rect (-X)",
+          "lx": 504,
+          "ly": 408
+        },
+        {
+          "type": "callout",
+          "x": 510,
+          "y": 508,
+          "w": 500,
+          "h": 112,
+          "title": "Rectangular-frame C-Hook",
+          "lines": [
+            "Inner width (W) and Inner depth (D) are edited independently.",
+            "Corner radius clamps to [0, min(W, D) / 2] (0..9 mm here).",
+            "Tip style (Round / Flat) & out-of-plane angle apply to both ends."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-sq-rect-03-desktop-mixed-twisted",
+      "layout": "desktop",
+      "title": "Parametric Hook — Mixed Ends, Round Wire & Twisted Angle (Desktop)",
+      "caption": "1280x720 desktop Parametric Hook showing mixed ends (End A = Round arc, End B = Rect rotated 90 deg out-of-plane), Round wire stock option, and backward-compatibility note for legacy saved hooks.",
+      "chrome": {
+        "subtitle": "Part — Parametric Hook (Mixed & Twisted)",
+        "right_label": "B&W sketch: Round + Rect (90° twist)",
+        "mode": "Part",
+        "active_left": "More",
+        "outliner_items": [
+          "Component 1",
+          "Parametric Hook",
+          "Body 1 (Round wire)"
+        ],
+        "highlight_outliner_idx": 1,
+        "timeline_items": [
+          "3D Spine Sweep",
+          "End A (Round)",
+          "End B (Rect 90°)"
+        ]
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 86,
+          "y": 46,
+          "w": 392,
+          "title": "Parametric Hook — Mixed Ends",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Stock:",
+              "options": ["Flat bar", "Round wire"],
+              "active": "Round wire"
+            },
+            {
+              "kind": "field",
+              "label": "Wire dia",
+              "value": "6.0 mm  (Bar width N/A)"
+            },
+            {
+              "kind": "note",
+              "text": "End A (Top Loop) — Round",
+              "bold": true
+            },
+            {
+              "kind": "pills",
+              "label": "End shape:",
+              "options": ["Round", "Square", "Rect"],
+              "active": "Round"
+            },
+            {
+              "kind": "field",
+              "label": "Inner radius / Sweep",
+              "value": "12.0 mm  ·  180°"
+            },
+            {
+              "kind": "field",
+              "label": "Direction / Angle",
+              "value": "Left (-X)  ·  0°"
+            },
+            {
+              "kind": "note",
+              "text": "End B (Bottom Loop) — Rectangle",
+              "bold": true
+            },
+            {
+              "kind": "pills",
+              "label": "End shape:",
+              "options": ["Round", "Square", "Rect"],
+              "active": "Rect"
+            },
+            {
+              "kind": "field",
+              "label": "Inner W × D / R",
+              "value": "28 × 16 mm  ·  R 2.0"
+            },
+            {
+              "kind": "field",
+              "label": "Mouth / Return lip",
+              "value": "12.0 mm  ·  8.0 mm"
+            },
+            {
+              "kind": "field",
+              "label": "Direction / Angle",
+              "value": "Right (+X)  ·  90° [twist]"
+            }
+          ],
+          "buttons": ["Save def", "Generate"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "badge",
+          "x": 635,
+          "y": 54,
+          "w": 250,
+          "h": 28,
+          "label": "Mixed ends · 3D wire sweep"
+        },
+        {
+          "type": "circle",
+          "cx": 715,
+          "cy": 182,
+          "r": 54,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 715,
+          "cy": 182,
+          "r": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 656,
+          "y": 182,
+          "w": 118,
+          "h": 60,
+          "fill": "#ffffff",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "line",
+          "x1": 661,
+          "y1": 182,
+          "x2": 679,
+          "y2": 182,
+          "sw": 1.8,
+          "stroke": "#000000"
+        },
+        {
+          "type": "line",
+          "x1": 751,
+          "y1": 182,
+          "x2": 751,
+          "y2": 360,
+          "sw": 2.0,
+          "stroke": "#000000"
+        },
+        {
+          "type": "line",
+          "x1": 769,
+          "y1": 182,
+          "x2": 769,
+          "y2": 360,
+          "sw": 2.0,
+          "stroke": "#000000"
+        },
+        {
+          "type": "text",
+          "x": 715,
+          "y": 116,
+          "txt": "End A: Round (0°)",
+          "size": 12.5,
+          "bold": true,
+          "anchor": "middle"
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [760, 360],
+            [824, 326],
+            [858, 392],
+            [818, 414]
+          ],
+          "closed": false,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 10.0
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [760, 360],
+            [824, 326],
+            [858, 392],
+            [818, 414]
+          ],
+          "closed": false,
+          "fill": "none",
+          "stroke": "#ffffff",
+          "sw": 6.0
+        },
+        {
+          "type": "line",
+          "x1": 760,
+          "y1": 360,
+          "x2": 824,
+          "y2": 360,
+          "sw": 1.1,
+          "dash": "3,4"
+        },
+        {
+          "type": "text",
+          "x": 878,
+          "y": 356,
+          "txt": "90° twist",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 878,
+          "y": 374,
+          "txt": "(out-of-plane)",
+          "size": 11.5
+        },
+        {
+          "type": "node_marker",
+          "cx": 818,
+          "cy": 414,
+          "label": "End B: Rect W28×D16 (90°)",
+          "lx": 546,
+          "ly": 438
+        },
+        {
+          "type": "callout",
+          "x": 510,
+          "y": 506,
+          "w": 500,
+          "h": 116,
+          "title": "Stock & Backward-Compatibility Guarantees",
+          "lines": [
+            "Flat bar: ruled twisted shank loft + tilted End A/B extrudes.",
+            "Round wire: single continuous 3D open curve sweep + tip caps.",
+            "Legacy saved hooks with no endAShape/endBShape load as Round."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-sq-rect-04-desktop-presets-ghost",
+      "layout": "desktop",
+      "title": "Parametric Hook — All 7 Presets, Examples & Validation (Desktop)",
+      "caption": "1280x720 desktop overview of the 7 presets (5 existing + Shelf S-Hook + Rect-Frame C-Hook), 3 side-by-side hook silhouettes, live ghost update behavior, and self-intersection validation rule.",
+      "chrome": {
+        "subtitle": "Part — Parametric Hook (Presets & Ghost)",
+        "right_label": "B&W sketch: Examples & validation",
+        "mode": "Part",
+        "active_left": "More",
+        "outliner_items": ["Component 1", "Parametric Hook"],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Shank", "End A", "End B"]
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 48,
+          "w": 924,
+          "h": 54,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 102,
+          "y": 68,
+          "txt": "Presets (5 existing + 2 new):",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 102,
+          "y": 74,
+          "w": 896,
+          "h": 22,
+          "options": [
+            "S-Hook",
+            "C-Hook",
+            "J-Hook",
+            "Double J",
+            "Round S",
+            "Shelf S (Sq)",
+            "Rect C"
+          ],
+          "active": "Shelf S (Sq)",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 88,
+          "y": 118,
+          "w": 294,
+          "h": 344,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 10
+        },
+        {
+          "type": "centered_text",
+          "cx": 235,
+          "cy": 140,
+          "txt": "1. Square-over-bar S-Hook",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [175, 240],
+            [175, 180],
+            [235, 180],
+            [235, 370],
+            [295, 370],
+            [295, 310],
+            [279, 310],
+            [279, 354],
+            [251, 354],
+            [251, 164],
+            [159, 164],
+            [159, 240]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 235,
+          "cy": 414,
+          "txt": "A: Square 22 · R2 · Left",
+          "size": 11.5
+        },
+        {
+          "type": "centered_text",
+          "cx": 235,
+          "cy": 434,
+          "txt": "B: Square 22 · R2 · Right",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 402,
+          "y": 118,
+          "w": 294,
+          "h": 344,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 10
+        },
+        {
+          "type": "centered_text",
+          "cx": 549,
+          "cy": 140,
+          "txt": "2. Rectangular-frame C-Hook",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [486, 232],
+            [486, 180],
+            [608, 180],
+            [608, 370],
+            [486, 370],
+            [486, 318],
+            [470, 318],
+            [470, 386],
+            [624, 386],
+            [624, 164],
+            [470, 164],
+            [470, 232]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 549,
+          "cy": 414,
+          "txt": "A: Rect 32×18 · R2 · Left",
+          "size": 11.5
+        },
+        {
+          "type": "centered_text",
+          "cx": 549,
+          "cy": 434,
+          "txt": "B: Rect 32×18 · R2 · Left",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 716,
+          "y": 118,
+          "w": 296,
+          "h": 344,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 10
+        },
+        {
+          "type": "centered_text",
+          "cx": 864,
+          "cy": 140,
+          "txt": "3. Mixed (Round + Square)",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "circle",
+          "cx": 824,
+          "cy": 212,
+          "r": 46,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 824,
+          "cy": 212,
+          "r": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 774,
+          "y": 212,
+          "w": 100,
+          "h": 52,
+          "fill": "#ffffff",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "line",
+          "x1": 778,
+          "y1": 212,
+          "x2": 794,
+          "y2": 212,
+          "sw": 1.8,
+          "stroke": "#000000"
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [854, 212],
+            [854, 370],
+            [922, 370],
+            [922, 306],
+            [906, 306],
+            [906, 354],
+            [870, 354],
+            [870, 212]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 855,
+          "y1": 212,
+          "x2": 869,
+          "y2": 212,
+          "sw": 2.2,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "centered_text",
+          "cx": 864,
+          "cy": 414,
+          "txt": "A: Round R12 · 180° · Left",
+          "size": 11.5
+        },
+        {
+          "type": "centered_text",
+          "cx": 864,
+          "cy": 434,
+          "txt": "B: Square 22 · R2 · Right",
+          "size": 11.5
+        },
+        {
+          "type": "callout",
+          "x": 88,
+          "y": 480,
+          "w": 452,
+          "h": 122,
+          "title": "Live Ghost Preview Rule",
+          "lines": [
+            "Every edit (shape, W/D, corner R, mouth, lip,",
+            "tip style, direction, angle, stock) refreshes the",
+            "cyan ghost preview immediately without Generate."
+          ]
+        },
+        {
+          "type": "callout",
+          "x": 560,
+          "y": 480,
+          "w": 452,
+          "h": 122,
+          "title": "Inline Validation & Stale Ghost",
+          "lines": [
+            "Self-intersecting inputs (e.g. lip > depth, R > min/2,",
+            "pinched mouth) show an inline error message and",
+            "retain the last valid ghost while editing."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-sq-rect-05-inner-square",
+      "layout": "inner",
+      "title": "Parametric Hook — Square End (Inner Screen)",
+      "caption": "752x835 Fold inner-screen B&W sketch keeping the Parametric Hook Square end panel strictly left of the 376 px fold (x=86, w=274) with >=44 px touch targets and Square-over-bar Shelf S-Hook ghost on the right.",
+      "chrome": {
+        "mode": "Part",
+        "active_left": "More",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 86,
+          "y": 64,
+          "w": 274,
+          "row_h": 44,
+          "title": "Hook — End A (>=44px)",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Preset:",
+              "options": ["S", "C", "Shelf", "Rect"],
+              "active": "Shelf"
+            },
+            {
+              "kind": "pills",
+              "label": "Shape:",
+              "options": ["Round", "Square", "Rect"],
+              "active": "Square"
+            },
+            { "kind": "field", "label": "Inner size", "value": "22.0 mm" },
+            { "kind": "field", "label": "Corner R", "value": "2.0 mm" },
+            { "kind": "field", "label": "Mouth", "value": "14.0 mm" },
+            { "kind": "field", "label": "Return lip", "value": "8.0 mm" },
+            {
+              "kind": "pills",
+              "label": "Tip:",
+              "options": ["Round", "Flat"],
+              "active": "Flat"
+            },
+            {
+              "kind": "pills",
+              "label": "Dir:",
+              "options": ["Left", "Right"],
+              "active": "Left"
+            },
+            { "kind": "field", "label": "Angle", "value": "0° [slider]" }
+          ],
+          "buttons": ["Generate", "Cancel"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "badge",
+          "x": 420,
+          "y": 80,
+          "w": 220,
+          "h": 28,
+          "label": "Live ghost: Shelf S-Hook"
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [454, 240],
+            [454, 170],
+            [546, 170],
+            [546, 466],
+            [638, 466],
+            [638, 396],
+            [618, 396],
+            [618, 446],
+            [566, 446],
+            [566, 150],
+            [434, 150],
+            [434, 240]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "node_marker",
+          "cx": 460,
+          "cy": 176,
+          "label": "Inner 22, R2",
+          "lx": 412,
+          "ly": 136
+        },
+        {
+          "type": "node_marker",
+          "cx": 444,
+          "cy": 240,
+          "label": "Lip 8 / Mouth 14",
+          "lx": 406,
+          "ly": 274
+        },
+        {
+          "type": "node_marker",
+          "cx": 628,
+          "cy": 396,
+          "label": "End B: Sq (+X)",
+          "lx": 546,
+          "ly": 496
+        },
+        {
+          "type": "callout",
+          "x": 404,
+          "y": 532,
+          "w": 278,
+          "h": 112,
+          "title": "Crease-safe layout",
+          "lines": ["Panel x=86..360 (left of", "fold x=376); >=44 px rows."]
+        }
+      ]
+    },
+    {
+      "name": "param-hooks-sq-rect-06-inner-rect-mixed",
+      "layout": "inner",
+      "title": "Parametric Hook — Mixed Round + Rect (Inner Screen)",
+      "caption": "752x835 Fold inner-screen B&W sketch keeping the Mixed End A (Round) + End B (Rect) panel strictly left of the 376 px fold with >=44 px touch targets and live mixed-end ghost preview on the right.",
+      "chrome": {
+        "mode": "Part",
+        "active_left": "More",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "panel",
+          "x": 86,
+          "y": 64,
+          "w": 274,
+          "row_h": 44,
+          "title": "Hook — Mixed (>=44px)",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Stock:",
+              "options": ["Flat", "Round"],
+              "active": "Flat"
+            },
+            {
+              "kind": "note",
+              "text": "End A: Round · R12 · Left · 0°",
+              "bold": false
+            },
+            { "kind": "note", "text": "End B (Bottom Loop)", "bold": true },
+            {
+              "kind": "pills",
+              "label": "Shape:",
+              "options": ["Round", "Square", "Rect"],
+              "active": "Rect"
+            },
+            { "kind": "field", "label": "Inner W", "value": "32.0 mm" },
+            { "kind": "field", "label": "Inner D", "value": "18.0 mm" },
+            { "kind": "field", "label": "Corner R", "value": "2.0 mm" },
+            {
+              "kind": "pills",
+              "label": "Dir:",
+              "options": ["Left", "Right"],
+              "active": "Right"
+            },
+            { "kind": "field", "label": "Angle", "value": "90° [twist]" }
+          ],
+          "buttons": ["Generate", "Cancel"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "badge",
+          "x": 414,
+          "y": 80,
+          "w": 236,
+          "h": 28,
+          "label": "Live ghost: Round + Rect"
+        },
+        {
+          "type": "circle",
+          "cx": 496,
+          "cy": 212,
+          "r": 52,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 496,
+          "cy": 212,
+          "r": 32,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 440,
+          "y": 212,
+          "w": 112,
+          "h": 58,
+          "fill": "#ffffff",
+          "stroke": "none",
+          "sw": 0
+        },
+        {
+          "type": "line",
+          "x1": 444,
+          "y1": 212,
+          "x2": 464,
+          "y2": 212,
+          "sw": 1.8,
+          "stroke": "#000000"
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [528, 212],
+            [528, 434],
+            [644, 434],
+            [644, 344],
+            [624, 344],
+            [624, 414],
+            [548, 414],
+            [548, 212]
+          ],
+          "closed": true,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 529,
+          "y1": 212,
+          "x2": 547,
+          "y2": 212,
+          "sw": 2.2,
+          "stroke": "#f2f2f2"
+        },
+        {
+          "type": "node_marker",
+          "cx": 496,
+          "cy": 162,
+          "label": "End A: Round 180°",
+          "lx": 410,
+          "ly": 134
+        },
+        {
+          "type": "node_marker",
+          "cx": 592,
+          "cy": 424,
+          "label": "End B: Rect 32×18",
+          "lx": 468,
+          "ly": 484
+        },
+        {
+          "type": "callout",
+          "x": 404,
+          "y": 532,
+          "w": 278,
+          "h": 112,
+          "title": "Independent ends",
+          "lines": [
+            "Legacy hooks load as Round.",
+            "90° twist supported on both."
+          ]
+        }
+      ]
+    }
+  ]
+}
