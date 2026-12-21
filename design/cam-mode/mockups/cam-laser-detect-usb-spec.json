@@ -1,0 +1,3882 @@
+{
+  "chunk": "cam-laser-detect-usb",
+  "feature": "xTool D1 Pro Read-Only Detect D1 over Desktop USB (230400 baud)",
+  "guesses": [
+    "XTOOL-USB-G1 (Honest initial status): Replace the hardcoded ok:IDLE banner in CAM Mode > Laser > Connect with Unchecked until USB detection runs or Hold/Stop is pressed; never show IDLE before a device replies.",
+    "XTOOL-USB-G2 (No camDirectSend gate for read-only detect): Detect D1 (USB) works whenever Web Serial exists, even with camDirectSend=false; Wi-Fi Upload/Frame and Stream USB stay gated behind camDirectSend=false.",
+    "XTOOL-USB-G3 (CH340 filter with fallback): Call navigator.serial.requestPort filtering CH340 VID 0x1A86 PID 0x7523 first; if no device matches (NotFoundError), fall back once to an unfiltered port list.",
+    "XTOOL-USB-G4 (230400 baud, DTR ON, strictly read-only): Open at 230400 baud 8N1 with dataTerminalReady=true, read startup greeting ok [xTool D1Pro:ver ...], and if silent send only ? or $I before closing the port cleanly. Zero motion, homing, framing, or laser-fire commands.",
+    "XTOOL-USB-G5 (Actionable error & browser states): Port busy/open errors hint to close xTool Creative Space (XCS), LightBurn, or another browser tab; unsupported browsers note that Desktop Chrome/Edge is required and Android Chrome lacks Web Serial (use Offline TF tmp.gcode on mobile).",
+    "XTOOL-USB-G6 (Inner-screen layout): On 752x835 inner screens, the Laser Connect panel stays strictly left of fold x=376 (x=92..368) with >=44px touch targets; existing cam-laser-d1-03-connect.html stays in place until frame-check is migrated."
+  ],
+  "frames": [
+    {
+      "name": "cam-laser-detect-usb-01-desktop-idle",
+      "layout": "desktop",
+      "title": "Detect D1 (USB) \u2014 Unchecked / Idle (Desktop 1280x720)",
+      "caption": "1280x720 desktop. CAM Mode > Laser > Connect in Unchecked initial state (no hardcoded ok:IDLE). Detect D1 (USB) is enabled with camDirectSend=false while Wi-Fi Upload and Stream USB stay gated OFF.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Laser > Connect | State 1: Unchecked",
+        "right_label": "B&W mockup: Detect D1 (USB)",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Laser",
+          "Air Ctrl"
+        ],
+        "active_left": "Laser"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 112,
+          "y": 90,
+          "w": 688,
+          "h": 420,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6,
+          "dash": "5,4"
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 116,
+          "txt": "xTool D1 Pro 20W \u2014 430 x 390 mm Bed (wireframe)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 168,
+          "y": 144,
+          "w": 520,
+          "h": 310,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 247,
+          "x2": 688,
+          "y2": 247,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 350,
+          "x2": 688,
+          "y2": 350,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 341,
+          "y1": 144,
+          "x2": 341,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 514,
+          "y1": 144,
+          "x2": 514,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "rect",
+          "x": 280,
+          "y": 210,
+          "w": 220,
+          "h": 150,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6
+        },
+        {
+          "type": "centered_text",
+          "cx": 390,
+          "cy": 285,
+          "txt": "Laser job outline (no live motion)",
+          "size": 11.5,
+          "bold": false
+        },
+        {
+          "type": "rect",
+          "x": 162,
+          "y": 448,
+          "w": 12,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 168,
+          "y": 476,
+          "txt": "Origin (0, 0)",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 688,
+          "y": 476,
+          "txt": "430 x 390 mm",
+          "size": 11,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "callout",
+          "x": 112,
+          "y": 534,
+          "w": 688,
+          "h": 138,
+          "title": "State 1: Unchecked / Idle (honest default)",
+          "lines": [
+            "1. Status banner starts as 'Unchecked' \u2014 replaces the old hardcoded 'ok:IDLE'.",
+            "2. Detect D1 (USB) is usable even when camDirectSend=false (strictly read-only).",
+            "3. Wi-Fi Upload/Frame and Stream USB remain safely gated behind camDirectSend=false.",
+            "4. Offline TF Card tmp.gcode remains the primary verified burn workflow."
+          ]
+        },
+        {
+          "type": "arrow",
+          "x1": 800,
+          "y1": 510,
+          "x2": 830,
+          "y2": 478
+        },
+        {
+          "type": "rect",
+          "x": 832,
+          "y": 54,
+          "w": 432,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 78,
+          "txt": "Laser \u2014 xTool D1 Pro",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1250,
+          "y": 77,
+          "txt": "CAM Mode",
+          "size": 10.5,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 912,
+          "cy": 102,
+          "txt": "Generate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 982,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1048,
+          "cy": 102,
+          "txt": "Simulate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 1118,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1184,
+          "cy": 102,
+          "txt": "Connect",
+          "size": 11.5,
+          "bold": true,
+          "fill": "#ffffff"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 124,
+          "w": 404,
+          "h": 62,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 140,
+          "txt": "Laser Safety Prompt (never PVC/vinyl; physical start)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 158,
+          "txt": "At machine",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 158,
+          "txt": "Enclosure closed",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 176,
+          "txt": "Exhaust / vent on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 176,
+          "txt": "450 nm goggles on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 945,
+          "cy": 208,
+          "txt": "Hold (!)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1151,
+          "cy": 208,
+          "txt": "Stop (M22 S2)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 229,
+          "w": 404,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 246,
+          "txt": "Unchecked \u00b7 Machine: xtool-d1-pro",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 263,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 280,
+          "txt": "Offline TF Card Fallback (Verified Path)",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 296,
+          "txt": "Save root tmp.gcode; press physical start button.",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 316,
+          "txt": "Download tmp.gcode",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 316,
+          "txt": "Frame .gcode",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 343,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 360,
+          "txt": "Wi-Fi HTTP :8080 + WS :8081 (camDirectSend=false)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 368,
+          "w": 200,
+          "h": 20,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3
+        },
+        {
+          "type": "text",
+          "x": 860,
+          "y": 382,
+          "txt": "xtool-d1-pro.local",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 401,
+          "txt": "Upload Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 401,
+          "txt": "Frame Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 423,
+          "w": 404,
+          "h": 216,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 442,
+          "txt": "USB Serial (CH340 1A86:7523 \u00b7 230400 baud \u00b7 DTR ON)",
+          "size": 10.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 458,
+          "txt": "Desktop Chrome / Edge Web Serial (no camDirectSend needed)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 466,
+          "w": 200,
+          "h": 30,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 5,
+          "dash": null
+        },
+        {
+          "type": "centered_text",
+          "cx": 956,
+          "cy": 481,
+          "txt": "Detect D1 (USB)",
+          "size": 11,
+          "bold": true,
+          "fill": "#ffffff"
+        },
+        {
+          "type": "rect",
+          "x": 1064,
+          "y": 466,
+          "w": 176,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1152,
+          "cy": 481,
+          "txt": "USB Gated (Flag OFF)",
+          "size": 10.2
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 504,
+          "w": 384,
+          "h": 84,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 522,
+          "txt": "USB status: Unchecked",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 540,
+          "txt": "Click Detect D1 (USB) to open the browser serial picker.",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 556,
+          "txt": "Filters CH340 (0x1A86:0x7523); lists all ports on fallback.",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 572,
+          "txt": "Opens at 230400 baud (DTR ON) and closes cleanly.",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 596,
+          "w": 384,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 610,
+          "txt": "READ-ONLY SAFETY: Never sends motion, homing, framing,",
+          "size": 9.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 624,
+          "txt": "or laser-fire commands. Closes port after reading greeting / ? / $I.",
+          "size": 9.4
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 657,
+          "txt": "Direct USB & Wi-Fi send stay gated OFF until hardware verified.",
+          "size": 9.6
+        },
+        {
+          "type": "rect",
+          "x": 1146,
+          "y": 666,
+          "w": 104,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1198,
+          "cy": 680,
+          "txt": "Close",
+          "size": 11,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "name": "cam-laser-detect-usb-02-desktop-detecting",
+      "layout": "desktop",
+      "title": "Detect D1 (USB) \u2014 Detecting (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Detecting state while opening CH340 at 230400 baud (DTR ON), awaiting startup greeting or falling back to read-only ? / $I queries. Detect button is temporarily disabled.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Laser > Connect | State 2: Detecting",
+        "right_label": "B&W mockup: Detect D1 (USB)",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Laser",
+          "Air Ctrl"
+        ],
+        "active_left": "Laser"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 112,
+          "y": 90,
+          "w": 688,
+          "h": 420,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6,
+          "dash": "5,4"
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 116,
+          "txt": "xTool D1 Pro 20W \u2014 430 x 390 mm Bed (wireframe)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 168,
+          "y": 144,
+          "w": 520,
+          "h": 310,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 247,
+          "x2": 688,
+          "y2": 247,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 350,
+          "x2": 688,
+          "y2": 350,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 341,
+          "y1": 144,
+          "x2": 341,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 514,
+          "y1": 144,
+          "x2": 514,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "rect",
+          "x": 280,
+          "y": 210,
+          "w": 220,
+          "h": 150,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6
+        },
+        {
+          "type": "centered_text",
+          "cx": 390,
+          "cy": 285,
+          "txt": "Laser job outline (no live motion)",
+          "size": 11.5,
+          "bold": false
+        },
+        {
+          "type": "rect",
+          "x": 162,
+          "y": 448,
+          "w": 12,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 168,
+          "y": 476,
+          "txt": "Origin (0, 0)",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 688,
+          "y": 476,
+          "txt": "430 x 390 mm",
+          "size": 11,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "callout",
+          "x": 112,
+          "y": 534,
+          "w": 688,
+          "h": 138,
+          "title": "State 2: Detecting D1 Pro over Web Serial",
+          "lines": [
+            "1. Button disables and reads 'Detecting\u2026' to avoid double port opens.",
+            "2. Opens chosen port at 230400 baud 8N1 with dataTerminalReady=true.",
+            "3. Listens for startup greeting; if silent, sends only '?' or '$I' read-only query.",
+            "4. Port is always closed in finally \u2014 never held open after detection."
+          ]
+        },
+        {
+          "type": "arrow",
+          "x1": 800,
+          "y1": 510,
+          "x2": 830,
+          "y2": 478
+        },
+        {
+          "type": "rect",
+          "x": 832,
+          "y": 54,
+          "w": 432,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 78,
+          "txt": "Laser \u2014 xTool D1 Pro",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1250,
+          "y": 77,
+          "txt": "CAM Mode",
+          "size": 10.5,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 912,
+          "cy": 102,
+          "txt": "Generate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 982,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1048,
+          "cy": 102,
+          "txt": "Simulate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 1118,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1184,
+          "cy": 102,
+          "txt": "Connect",
+          "size": 11.5,
+          "bold": true,
+          "fill": "#ffffff"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 124,
+          "w": 404,
+          "h": 62,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 140,
+          "txt": "Laser Safety Prompt (never PVC/vinyl; physical start)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 158,
+          "txt": "At machine",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 158,
+          "txt": "Enclosure closed",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 176,
+          "txt": "Exhaust / vent on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 176,
+          "txt": "450 nm goggles on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 945,
+          "cy": 208,
+          "txt": "Hold (!)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1151,
+          "cy": 208,
+          "txt": "Stop (M22 S2)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 229,
+          "w": 404,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 246,
+          "txt": "Detecting USB\u2026 \u00b7 Machine: xtool-d1-pro",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 263,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 280,
+          "txt": "Offline TF Card Fallback (Verified Path)",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 296,
+          "txt": "Save root tmp.gcode; press physical start button.",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 316,
+          "txt": "Download tmp.gcode",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 316,
+          "txt": "Frame .gcode",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 343,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 360,
+          "txt": "Wi-Fi HTTP :8080 + WS :8081 (camDirectSend=false)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 368,
+          "w": 200,
+          "h": 20,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3
+        },
+        {
+          "type": "text",
+          "x": 860,
+          "y": 382,
+          "txt": "xtool-d1-pro.local",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 401,
+          "txt": "Upload Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 401,
+          "txt": "Frame Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 423,
+          "w": 404,
+          "h": 216,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 442,
+          "txt": "USB Serial (CH340 1A86:7523 \u00b7 230400 baud \u00b7 DTR ON)",
+          "size": 10.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 458,
+          "txt": "Desktop Chrome / Edge Web Serial (no camDirectSend needed)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 466,
+          "w": 200,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 956,
+          "cy": 481,
+          "txt": "Detecting\u2026",
+          "size": 11,
+          "bold": true,
+          "fill": "#000000"
+        },
+        {
+          "type": "rect",
+          "x": 1064,
+          "y": 466,
+          "w": 176,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1152,
+          "cy": 481,
+          "txt": "USB Gated (Flag OFF)",
+          "size": 10.2
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 504,
+          "w": 384,
+          "h": 84,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 5,
+          "dash": null
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 522,
+          "txt": "Detecting D1 Pro\u2026",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 540,
+          "txt": "Opening CH340 1A86:7523 @ 230400 baud (8N1, DTR ON)\u2026",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 556,
+          "txt": "Reading startup greeting (fallback: read-only ? / $I).",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 572,
+          "txt": "Zero motion, homing, framing, or laser commands sent.",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 596,
+          "w": 384,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 610,
+          "txt": "READ-ONLY SAFETY: Never sends motion, homing, framing,",
+          "size": 9.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 624,
+          "txt": "or laser-fire commands. Closes port after reading greeting / ? / $I.",
+          "size": 9.4
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 657,
+          "txt": "Direct USB & Wi-Fi send stay gated OFF until hardware verified.",
+          "size": 9.6
+        },
+        {
+          "type": "rect",
+          "x": 1146,
+          "y": 666,
+          "w": 104,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1198,
+          "cy": 680,
+          "txt": "Close",
+          "size": 11,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "name": "cam-laser-detect-usb-03-desktop-connected",
+      "layout": "desktop",
+      "title": "Detect D1 (USB) \u2014 Connected / Detected (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Connected/Detected state showing parsed firmware greeting ok [xTool D1Pro:ver 40.31.006.01 B2], machine state IDLE, and confirmation that the port was closed cleanly after read-only inspection.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Laser > Connect | State 3: Detected",
+        "right_label": "B&W mockup: Detect D1 (USB)",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Laser",
+          "Air Ctrl"
+        ],
+        "active_left": "Laser"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 112,
+          "y": 90,
+          "w": 688,
+          "h": 420,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6,
+          "dash": "5,4"
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 116,
+          "txt": "xTool D1 Pro 20W \u2014 430 x 390 mm Bed (wireframe)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 168,
+          "y": 144,
+          "w": 520,
+          "h": 310,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 247,
+          "x2": 688,
+          "y2": 247,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 350,
+          "x2": 688,
+          "y2": 350,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 341,
+          "y1": 144,
+          "x2": 341,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 514,
+          "y1": 144,
+          "x2": 514,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "rect",
+          "x": 280,
+          "y": 210,
+          "w": 220,
+          "h": 150,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6
+        },
+        {
+          "type": "centered_text",
+          "cx": 390,
+          "cy": 285,
+          "txt": "Laser job outline (no live motion)",
+          "size": 11.5,
+          "bold": false
+        },
+        {
+          "type": "rect",
+          "x": 162,
+          "y": 448,
+          "w": 12,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 168,
+          "y": 476,
+          "txt": "Origin (0, 0)",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 688,
+          "y": 476,
+          "txt": "430 x 390 mm",
+          "size": 11,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "callout",
+          "x": 112,
+          "y": 534,
+          "w": 688,
+          "h": 138,
+          "title": "State 3: Connected / Detected (read-only)",
+          "lines": [
+            "1. Parses greeting 'ok [xTool D1Pro:ver ...]' or GRBL '[VER:...]' / '<Idle|...>' line.",
+            "2. Top status banner now honestly reflects the device reply ('IDLE' + version).",
+            "3. Clearly notes 'Port closed cleanly (read-only)' so XCS / LightBurn aren't blocked.",
+            "4. Stream USB and Wi-Fi Upload stay gated behind camDirectSend=false."
+          ]
+        },
+        {
+          "type": "arrow",
+          "x1": 800,
+          "y1": 510,
+          "x2": 830,
+          "y2": 478
+        },
+        {
+          "type": "rect",
+          "x": 832,
+          "y": 54,
+          "w": 432,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 78,
+          "txt": "Laser \u2014 xTool D1 Pro",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1250,
+          "y": 77,
+          "txt": "CAM Mode",
+          "size": 10.5,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 912,
+          "cy": 102,
+          "txt": "Generate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 982,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1048,
+          "cy": 102,
+          "txt": "Simulate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 1118,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1184,
+          "cy": 102,
+          "txt": "Connect",
+          "size": 11.5,
+          "bold": true,
+          "fill": "#ffffff"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 124,
+          "w": 404,
+          "h": 62,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 140,
+          "txt": "Laser Safety Prompt (never PVC/vinyl; physical start)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 158,
+          "txt": "At machine",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 158,
+          "txt": "Enclosure closed",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 176,
+          "txt": "Exhaust / vent on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 176,
+          "txt": "450 nm goggles on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 945,
+          "cy": 208,
+          "txt": "Hold (!)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1151,
+          "cy": 208,
+          "txt": "Stop (M22 S2)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 229,
+          "w": 404,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4,
+          "dash": null
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 246,
+          "txt": "ok:IDLE \u00b7 D1Pro v40.31.006.01 B2",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 263,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 280,
+          "txt": "Offline TF Card Fallback (Verified Path)",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 296,
+          "txt": "Save root tmp.gcode; press physical start button.",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 316,
+          "txt": "Download tmp.gcode",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 316,
+          "txt": "Frame .gcode",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 343,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 360,
+          "txt": "Wi-Fi HTTP :8080 + WS :8081 (camDirectSend=false)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 368,
+          "w": 200,
+          "h": 20,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3
+        },
+        {
+          "type": "text",
+          "x": 860,
+          "y": 382,
+          "txt": "xtool-d1-pro.local",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 401,
+          "txt": "Upload Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 401,
+          "txt": "Frame Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 423,
+          "w": 404,
+          "h": 216,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 442,
+          "txt": "USB Serial (CH340 1A86:7523 \u00b7 230400 baud \u00b7 DTR ON)",
+          "size": 10.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 458,
+          "txt": "Desktop Chrome / Edge Web Serial (no camDirectSend needed)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 466,
+          "w": 200,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 5,
+          "dash": null
+        },
+        {
+          "type": "centered_text",
+          "cx": 956,
+          "cy": 481,
+          "txt": "Re-check D1 (USB)",
+          "size": 11,
+          "bold": true,
+          "fill": "#000000"
+        },
+        {
+          "type": "rect",
+          "x": 1064,
+          "y": 466,
+          "w": 176,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1152,
+          "cy": 481,
+          "txt": "USB Gated (Flag OFF)",
+          "size": 10.2
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 504,
+          "w": 384,
+          "h": 84,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 5,
+          "dash": null
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 522,
+          "txt": "Detected: xTool D1 Pro (IDLE)",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 540,
+          "txt": "Greeting: ok [xTool D1Pro:ver 40.31.006.01 B2]",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 556,
+          "txt": "Port: CH340 1A86:7523 @ 230400 baud (DTR ON)",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 572,
+          "txt": "Port closed cleanly (read-only \u00b7 0 motion/fire writes).",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 596,
+          "w": 384,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 610,
+          "txt": "READ-ONLY SAFETY: Never sends motion, homing, framing,",
+          "size": 9.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 624,
+          "txt": "or laser-fire commands. Closes port after reading greeting / ? / $I.",
+          "size": 9.4
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 657,
+          "txt": "Direct USB & Wi-Fi send stay gated OFF until hardware verified.",
+          "size": 9.6
+        },
+        {
+          "type": "rect",
+          "x": 1146,
+          "y": 666,
+          "w": 104,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1198,
+          "cy": 680,
+          "txt": "Close",
+          "size": 11,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "name": "cam-laser-detect-usb-04-desktop-port-busy",
+      "layout": "desktop",
+      "title": "Detect D1 (USB) \u2014 Port Busy / Error (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Port busy or open failure state with an actionable hint to close xTool Creative Space (XCS), LightBurn, or another browser tab holding the serial port, then retry.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Laser > Connect | State 4: Port Busy",
+        "right_label": "B&W mockup: Detect D1 (USB)",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Laser",
+          "Air Ctrl"
+        ],
+        "active_left": "Laser"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 112,
+          "y": 90,
+          "w": 688,
+          "h": 420,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6,
+          "dash": "5,4"
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 116,
+          "txt": "xTool D1 Pro 20W \u2014 430 x 390 mm Bed (wireframe)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 168,
+          "y": 144,
+          "w": 520,
+          "h": 310,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 247,
+          "x2": 688,
+          "y2": 247,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 350,
+          "x2": 688,
+          "y2": 350,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 341,
+          "y1": 144,
+          "x2": 341,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 514,
+          "y1": 144,
+          "x2": 514,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "rect",
+          "x": 280,
+          "y": 210,
+          "w": 220,
+          "h": 150,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6
+        },
+        {
+          "type": "centered_text",
+          "cx": 390,
+          "cy": 285,
+          "txt": "Laser job outline (no live motion)",
+          "size": 11.5,
+          "bold": false
+        },
+        {
+          "type": "rect",
+          "x": 162,
+          "y": 448,
+          "w": 12,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 168,
+          "y": 476,
+          "txt": "Origin (0, 0)",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 688,
+          "y": 476,
+          "txt": "430 x 390 mm",
+          "size": 11,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "callout",
+          "x": 112,
+          "y": 534,
+          "w": 688,
+          "h": 138,
+          "title": "State 4: Port busy or open error",
+          "lines": [
+            "1. Triggered when Web Serial throws NetworkError / InvalidStateError / port-in-use.",
+            "2. Shows exact hint: close XCS, LightBurn, or another tab holding the CH340 port.",
+            "3. Timeout errors additionally mention checking the USB cable and 230400 baud.",
+            "4. User can retry Detect D1 (USB) immediately after closing the other app."
+          ]
+        },
+        {
+          "type": "arrow",
+          "x1": 800,
+          "y1": 510,
+          "x2": 830,
+          "y2": 478
+        },
+        {
+          "type": "rect",
+          "x": 832,
+          "y": 54,
+          "w": 432,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 78,
+          "txt": "Laser \u2014 xTool D1 Pro",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1250,
+          "y": 77,
+          "txt": "CAM Mode",
+          "size": 10.5,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 912,
+          "cy": 102,
+          "txt": "Generate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 982,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1048,
+          "cy": 102,
+          "txt": "Simulate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 1118,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1184,
+          "cy": 102,
+          "txt": "Connect",
+          "size": 11.5,
+          "bold": true,
+          "fill": "#ffffff"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 124,
+          "w": 404,
+          "h": 62,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 140,
+          "txt": "Laser Safety Prompt (never PVC/vinyl; physical start)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 158,
+          "txt": "At machine",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 158,
+          "txt": "Enclosure closed",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 176,
+          "txt": "Exhaust / vent on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 176,
+          "txt": "450 nm goggles on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 945,
+          "cy": 208,
+          "txt": "Hold (!)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1151,
+          "cy": 208,
+          "txt": "Stop (M22 S2)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 229,
+          "w": 404,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4,
+          "dash": null
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 246,
+          "txt": "USB Error: Port busy \u00b7 Machine: xtool-d1-pro",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 263,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 280,
+          "txt": "Offline TF Card Fallback (Verified Path)",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 296,
+          "txt": "Save root tmp.gcode; press physical start button.",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 316,
+          "txt": "Download tmp.gcode",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 316,
+          "txt": "Frame .gcode",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 343,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 360,
+          "txt": "Wi-Fi HTTP :8080 + WS :8081 (camDirectSend=false)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 368,
+          "w": 200,
+          "h": 20,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3
+        },
+        {
+          "type": "text",
+          "x": 860,
+          "y": 382,
+          "txt": "xtool-d1-pro.local",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 401,
+          "txt": "Upload Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 401,
+          "txt": "Frame Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 423,
+          "w": 404,
+          "h": 216,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 442,
+          "txt": "USB Serial (CH340 1A86:7523 \u00b7 230400 baud \u00b7 DTR ON)",
+          "size": 10.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 458,
+          "txt": "Desktop Chrome / Edge Web Serial (no camDirectSend needed)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 466,
+          "w": 200,
+          "h": 30,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 5,
+          "dash": null
+        },
+        {
+          "type": "centered_text",
+          "cx": 956,
+          "cy": 481,
+          "txt": "Retry Detect D1 (USB)",
+          "size": 11,
+          "bold": true,
+          "fill": "#ffffff"
+        },
+        {
+          "type": "rect",
+          "x": 1064,
+          "y": 466,
+          "w": 176,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1152,
+          "cy": 481,
+          "txt": "USB Gated (Flag OFF)",
+          "size": 10.2
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 504,
+          "w": 384,
+          "h": 84,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 522,
+          "txt": "ERROR: Serial port busy",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 540,
+          "txt": "Could not open CH340 @ 230400 baud (port in use).",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 556,
+          "txt": "Hint: Close XCS, LightBurn, or another browser tab",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 572,
+          "txt": "holding the serial port, then click Retry.",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 596,
+          "w": 384,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 610,
+          "txt": "READ-ONLY SAFETY: Never sends motion, homing, framing,",
+          "size": 9.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 624,
+          "txt": "or laser-fire commands. Closes port after reading greeting / ? / $I.",
+          "size": 9.4
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 657,
+          "txt": "Direct USB & Wi-Fi send stay gated OFF until hardware verified.",
+          "size": 9.6
+        },
+        {
+          "type": "rect",
+          "x": 1146,
+          "y": 666,
+          "w": 104,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1198,
+          "cy": 680,
+          "txt": "Close",
+          "size": 11,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "name": "cam-laser-detect-usb-05-desktop-unsupported",
+      "layout": "desktop",
+      "title": "Detect D1 (USB) \u2014 Unsupported Browser (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Unsupported browser state when navigator.serial is unavailable (e.g., Firefox, Safari, or Android Chrome), with explicit Android Chrome note and disabled Detect button.",
+      "chrome": {
+        "subtitle": "CAM Mode (Alt+6) | Laser > Connect | State 5: Unsupported",
+        "right_label": "B&W mockup: Detect D1 (USB)",
+        "mode": "CAM",
+        "left_tools": [
+          "Stock",
+          "Tools",
+          "2.5D",
+          "3D",
+          "4-Axis",
+          "Probe",
+          "Sim",
+          "Post",
+          "Laser",
+          "Air Ctrl"
+        ],
+        "active_left": "Laser"
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 112,
+          "y": 90,
+          "w": 688,
+          "h": 420,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6,
+          "dash": "5,4"
+        },
+        {
+          "type": "text",
+          "x": 128,
+          "y": 116,
+          "txt": "xTool D1 Pro 20W \u2014 430 x 390 mm Bed (wireframe)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 168,
+          "y": 144,
+          "w": 520,
+          "h": 310,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 247,
+          "x2": 688,
+          "y2": 247,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 168,
+          "y1": 350,
+          "x2": 688,
+          "y2": 350,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 341,
+          "y1": 144,
+          "x2": 341,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 514,
+          "y1": 144,
+          "x2": 514,
+          "y2": 454,
+          "stroke": "#000000",
+          "sw": 0.7,
+          "dash": "3,4"
+        },
+        {
+          "type": "rect",
+          "x": 280,
+          "y": 210,
+          "w": 220,
+          "h": 150,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6
+        },
+        {
+          "type": "centered_text",
+          "cx": 390,
+          "cy": 285,
+          "txt": "Laser job outline (no live motion)",
+          "size": 11.5,
+          "bold": false
+        },
+        {
+          "type": "rect",
+          "x": 162,
+          "y": 448,
+          "w": 12,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 168,
+          "y": 476,
+          "txt": "Origin (0, 0)",
+          "size": 11,
+          "bold": false
+        },
+        {
+          "type": "text",
+          "x": 688,
+          "y": 476,
+          "txt": "430 x 390 mm",
+          "size": 11,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "callout",
+          "x": 112,
+          "y": 534,
+          "w": 688,
+          "h": 138,
+          "title": "State 5: Unsupported browser (incl. Android Chrome)",
+          "lines": [
+            "1. Shown when navigator.serial.requestPort is absent in the current browser.",
+            "2. Detect D1 (USB) is dashed/disabled with a clear reason tooltip.",
+            "3. Explicitly notes Android Chrome has no Web Serial support.",
+            "4. Guides users to Desktop Chrome/Edge (USB) or Offline TF Card tmp.gcode."
+          ]
+        },
+        {
+          "type": "arrow",
+          "x1": 800,
+          "y1": 510,
+          "x2": 830,
+          "y2": 478
+        },
+        {
+          "type": "rect",
+          "x": 832,
+          "y": 54,
+          "w": 432,
+          "h": 652,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 78,
+          "txt": "Laser \u2014 xTool D1 Pro",
+          "size": 15,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1250,
+          "y": 77,
+          "txt": "CAM Mode",
+          "size": 10.5,
+          "bold": false,
+          "anchor": "end"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 912,
+          "cy": 102,
+          "txt": "Generate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 982,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1048,
+          "cy": 102,
+          "txt": "Simulate",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 1118,
+          "y": 88,
+          "w": 132,
+          "h": 28,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1184,
+          "cy": 102,
+          "txt": "Connect",
+          "size": 11.5,
+          "bold": true,
+          "fill": "#ffffff"
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 124,
+          "w": 404,
+          "h": 62,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 140,
+          "txt": "Laser Safety Prompt (never PVC/vinyl; physical start)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 158,
+          "txt": "At machine",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 148,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 158,
+          "txt": "Enclosure closed",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 176,
+          "txt": "Exhaust / vent on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 1034,
+          "y": 166,
+          "w": 11,
+          "h": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 1050,
+          "y": 176,
+          "txt": "450 nm goggles on",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 945,
+          "cy": 208,
+          "txt": "Hold (!)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 194,
+          "w": 198,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1151,
+          "cy": 208,
+          "txt": "Stop (M22 S2)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 229,
+          "w": 404,
+          "h": 26,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 246,
+          "txt": "Unsupported browser \u00b7 Machine: xtool-d1-pro",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 263,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 280,
+          "txt": "Offline TF Card Fallback (Verified Path)",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 296,
+          "txt": "Save root tmp.gcode; press physical start button.",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 316,
+          "txt": "Download tmp.gcode",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 304,
+          "w": 190,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 316,
+          "txt": "Frame .gcode",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 343,
+          "w": 404,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 6,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 854,
+          "y": 360,
+          "txt": "Wi-Fi HTTP :8080 + WS :8081 (camDirectSend=false)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 368,
+          "w": 200,
+          "h": 20,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3
+        },
+        {
+          "type": "text",
+          "x": 860,
+          "y": 382,
+          "txt": "xtool-d1-pro.local",
+          "size": 10
+        },
+        {
+          "type": "rect",
+          "x": 854,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 949,
+          "cy": 401,
+          "txt": "Upload Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 1052,
+          "y": 392,
+          "w": 190,
+          "h": 18,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.0,
+          "rx": 3,
+          "dash": "3,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1147,
+          "cy": 401,
+          "txt": "Frame Wi-Fi (Flag OFF)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 846,
+          "y": 423,
+          "w": 404,
+          "h": 216,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 442,
+          "txt": "USB Serial (CH340 1A86:7523 \u00b7 230400 baud \u00b7 DTR ON)",
+          "size": 10.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 856,
+          "y": 458,
+          "txt": "Desktop Chrome / Edge Web Serial (no camDirectSend needed)",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 466,
+          "w": 200,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 956,
+          "cy": 481,
+          "txt": "Detect D1 (USB) \u2014 Unavailable",
+          "size": 11,
+          "bold": true,
+          "fill": "#000000"
+        },
+        {
+          "type": "rect",
+          "x": 1064,
+          "y": 466,
+          "w": 176,
+          "h": 30,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 1152,
+          "cy": 481,
+          "txt": "USB Gated (Flag OFF)",
+          "size": 10.2
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 504,
+          "w": 384,
+          "h": 84,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 522,
+          "txt": "Web Serial unavailable",
+          "size": 10.8,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 540,
+          "txt": "Use Desktop Chrome or Edge over HTTPS for USB detect.",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 556,
+          "txt": "Android Chrome has no Web Serial support.",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 572,
+          "txt": "Fallback: download tmp.gcode to TF card on mobile.",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 856,
+          "y": 596,
+          "w": 384,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 610,
+          "txt": "READ-ONLY SAFETY: Never sends motion, homing, framing,",
+          "size": 9.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 864,
+          "y": 624,
+          "txt": "or laser-fire commands. Closes port after reading greeting / ? / $I.",
+          "size": 9.4
+        },
+        {
+          "type": "text",
+          "x": 846,
+          "y": 657,
+          "txt": "Direct USB & Wi-Fi send stay gated OFF until hardware verified.",
+          "size": 9.6
+        },
+        {
+          "type": "rect",
+          "x": 1146,
+          "y": 666,
+          "w": 104,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 1198,
+          "cy": 680,
+          "txt": "Close",
+          "size": 11,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "name": "cam-laser-detect-usb-06-inner-screen",
+      "layout": "inner",
+      "title": "Laser Connect \u2014 Inner Screen",
+      "caption": "752x835 crease-safe inner screen. Laser Connect card docked strictly left of fold x=376 (x=92..368) with >=44px touch targets, showing Android Chrome Unsupported browser Web Serial note, read-only safety note, and Offline TF tmp.gcode fallback.",
+      "chrome": {
+        "mode": "CAM",
+        "left_tools": ["Stock", "Tools", "2.5D", "3D", "Sim", "Post", "Laser"],
+        "active_left": "Laser",
+        "status_pill": "CAM \u00b7 Laser Connect",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 66,
+          "w": 276,
+          "h": 750,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 102,
+          "y": 90,
+          "txt": "Laser \u2014 xTool D1 Pro",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 102,
+          "y": 100,
+          "w": 82,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 143,
+          "cy": 122,
+          "txt": "Gen",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 189,
+          "y": 100,
+          "w": 82,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 230,
+          "cy": 122,
+          "txt": "Sim",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 276,
+          "y": 100,
+          "w": 82,
+          "h": 44,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 317,
+          "cy": 122,
+          "txt": "Connect",
+          "size": 11,
+          "bold": true,
+          "fill": "#ffffff"
+        },
+        {
+          "type": "rect",
+          "x": 102,
+          "y": 154,
+          "w": 124,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 164,
+          "cy": 176,
+          "txt": "Hold (!)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 234,
+          "y": 154,
+          "w": 124,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 296,
+          "cy": 176,
+          "txt": "Stop",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 102,
+          "y": 208,
+          "w": 256,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 4,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 229,
+          "txt": "Status: Unsupported browser",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 102,
+          "y": 252,
+          "w": 256,
+          "h": 244,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 272,
+          "txt": "Detect D1 (USB \u00b7 230400)",
+          "size": 11.2,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 282,
+          "w": 240,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 230.0,
+          "cy": 304,
+          "txt": "Detect D1 (USB) \u2014 Unavailable",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 336,
+          "w": 240,
+          "h": 88,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 355,
+          "txt": "Unsupported browser",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 372,
+          "txt": "Android Chrome has no Web Serial.",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 388,
+          "txt": "Use Desktop Chrome/Edge for USB,",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 404,
+          "txt": "or Offline TF tmp.gcode on mobile.",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 432,
+          "w": 240,
+          "h": 54,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 449,
+          "txt": "READ-ONLY SAFETY:",
+          "size": 9.6,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 464,
+          "txt": "Never sends motion, homing,",
+          "size": 9.4
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 478,
+          "txt": "framing, or laser-fire commands.",
+          "size": 9.4
+        },
+        {
+          "type": "rect",
+          "x": 102,
+          "y": 506,
+          "w": 256,
+          "h": 116,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 526,
+          "txt": "Offline TF Card (Mobile Path)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 543,
+          "txt": "Save root tmp.gcode, check date,",
+          "size": 9.8
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 558,
+          "txt": "press physical start button.",
+          "size": 9.8
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 568,
+          "w": 240,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 230.0,
+          "cy": 590,
+          "txt": "Download tmp.gcode",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 102,
+          "y": 632,
+          "w": 256,
+          "h": 62,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 5,
+          "dash": "4,3"
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 651,
+          "txt": "Wi-Fi Upload & Stream USB",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 668,
+          "txt": "Gated OFF (camDirectSend=false)",
+          "size": 9.6
+        },
+        {
+          "type": "text",
+          "x": 110,
+          "y": 683,
+          "txt": "until hardware verification.",
+          "size": 9.6
+        },
+        {
+          "type": "rect",
+          "x": 102,
+          "y": 760,
+          "w": 256,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 230.0,
+          "cy": 782,
+          "txt": "Close",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 392,
+          "y": 130,
+          "w": 264,
+          "h": 220,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 524,
+          "cy": 152,
+          "txt": "xTool D1 Pro 430x390",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 424,
+          "y": 176,
+          "w": 200,
+          "h": 140,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "dash": "4,3"
+        },
+        {
+          "type": "centered_text",
+          "cx": 524,
+          "cy": 246,
+          "txt": "Work area preview",
+          "size": 10.5
+        },
+        {
+          "type": "callout",
+          "x": 392,
+          "y": 384,
+          "w": 264,
+          "h": 148,
+          "title": "Crease-safe inner screen",
+          "lines": [
+            "Panel: x=92..368 (left of x=376)",
+            "All touch targets >= 44 px",
+            "Android Chrome lacks Web Serial",
+            "Mobile uses tmp.gcode TF card"
+          ]
+        },
+        {
+          "type": "arrow",
+          "x1": 392,
+          "y1": 456,
+          "x2": 369,
+          "y2": 456
+        }
+      ]
+    }
+  ]
+}

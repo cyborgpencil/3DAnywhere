@@ -6,16 +6,16 @@ Reference notes for integrating the **xTool D1 Pro 20W** (including the `P501015
 
 ## 1. Machine Specifications & Work Area
 
-| Item | Value | Verification |
-| --- | --- | --- |
-| Primary profile | `xtool-d1-pro` (20W diode laser) | Vendor / owner confirmed |
-| Standard work area | `430 × 390 mm` (LightBurn `.lbdev`: `430 × 400 mm`) | Vendor / `.lbdev` |
-| Extension kit (`P5010154`) | `430 × 930 mm` (`936 × 432 mm` in earlier workshop notes — open check) | Vendor / LightBurn |
-| Workpiece Z height | `50 mm` standard, `190 mm` with 2 risers | Vendor |
-| Z focus travel | Manual focus lever/collar `0–6 mm` (multi-pass focus step software-supported) | Vendor |
-| Axis kinematics | `100 steps/mm`; X max `18000 mm/min`; Y max accel `300 mm/s²` | Vendor |
-| Spindle / Power scale | `S0..S1000`, start macro `M106 S0`, Y origin mirrored per `.lbdev` | Vendor `.lbdev` |
-| Endstop / Safety sensors | Limit switch, tilt sensor, flame detector, motion check | Vendor / community |
+| Item                       | Value                                                                         | Verification             |
+| -------------------------- | ----------------------------------------------------------------------------- | ------------------------ |
+| Primary profile            | `xtool-d1-pro` (20W diode laser)                                              | Vendor / owner confirmed |
+| Standard work area         | `430 × 390 mm` (LightBurn `.lbdev`: `430 × 400 mm`)                           | Vendor / `.lbdev`        |
+| Extension kit (`P5010154`) | `430 × 930 mm` (`936 × 432 mm` in earlier workshop notes — open check)        | Vendor / LightBurn       |
+| Workpiece Z height         | `50 mm` standard, `190 mm` with 2 risers                                      | Vendor                   |
+| Z focus travel             | Manual focus lever/collar `0–6 mm` (multi-pass focus step software-supported) | Vendor                   |
+| Axis kinematics            | `100 steps/mm`; X max `18000 mm/min`; Y max accel `300 mm/s²`                 | Vendor                   |
+| Spindle / Power scale      | `S0..S1000`, start macro `M106 S0`, Y origin mirrored per `.lbdev`            | Vendor `.lbdev`          |
+| Endstop / Safety sensors   | Limit switch, tilt sensor, flame detector, motion check                       | Vendor / community       |
 
 ---
 
@@ -32,12 +32,28 @@ The D1 Pro runs ESP32 monolithic GRBL-like firmware (`ok [xTool D1Pro:ver ...]`)
 ## 3. Connections & Browser Constraints
 
 ### 3a. USB Serial (CH340)
+
 - **Chip / ID:** QinHeng CH340 (`VID 0x1A86`, `PID 0x7523`), **230400 baud** (8N1, DTR enabled). Wrong baud (such as `115200`) produces garbled text.
 - **Exclusivity:** Only one host program can hold the serial port at a time.
-- **Browser support:** Works on desktop Chrome via HTTPS Web Serial (`navigator.serial.requestPort`). Android Chrome Web Serial (Chrome 148+) relies on the OS serial service for kernel tty drivers; whether CH340 exposes over USB-C OTG on folded mobile hardware is **UNVERIFIED**. Keep Web Serial optional behind `camDirectSend: false` until verified.
+- **Browser support:** Works on desktop Chrome and Edge via HTTPS Web Serial (`navigator.serial.requestPort`). Android Chrome has no Web Serial API support for general USB-C OTG serial use here, so mobile displays an `Unsupported browser` note pointing to Offline TF Card `tmp.gcode`. Read-only **Detect D1 (USB)** runs without requiring `camDirectSend`; active USB G-code streaming stays gated behind `camDirectSend: false` until verified on physical hardware.
 - **Stream strategy:** Wait for `ok [xTool D1Pro...]` greeting, poll `?`, use send-response (wait `ok` per line) before character counting, keep `!` feed hold, `~` cycle resume, and `0x18` soft reset always accessible.
 
+#### Read-Only Detect D1 (USB) Flow (Spec)
+
+- **Port picker:** Filter CH340 (`usbVendorId: 0x1A86`, `usbProductId: 0x7523`) first; if no device matches (`NotFoundError`), fall back once to an unfiltered `requestPort({})` listing all serial ports.
+- **Open parameters:** `230400` baud, `8N1`, `dataTerminalReady: true`.
+- **Strictly read-only probe:** Read startup greeting (e.g. `ok [xTool D1Pro:ver 40.31.006.01 B2]`). If no greeting/version arrives before the initial read window expires, send only `?` or `$I` (enforced by a read-only allowlist guard). Never send motion, homing, framing, or laser-fire commands (`G0`/`G1`/`G28`/`$H`/`$J`/`M3`/`M4`/`M17`/`M106`/`S`).
+- **Clean close:** Always cancel/release reader and writer locks and `close()` the port in `finally` so XCS, LightBurn, or subsequent checks are never blocked.
+- **Honest UI states (`CAM Mode › Laser › Connect`):**
+  1. `Unchecked` (initial default — replaces the earlier hardcoded `ok:IDLE` status banner).
+  2. `Detecting` (button disabled while opening at `230400` baud and listening).
+  3. `Connected / Detected` (shows parsed firmware greeting/version, machine state, and `Port closed cleanly (read-only)`).
+  4. `Port busy / Error` (`NetworkError` / `InvalidStateError` / timeout with hint to close xTool Creative Space (XCS), LightBurn, or another browser tab, and verify `230400` baud / USB cable).
+  5. `Unsupported browser` (note for browsers without Web Serial including Android Chrome, directing mobile users to Offline TF Card `tmp.gcode`).
+- **Design guesses & open checks:** See `design/DESIGN.md` §15 (`XTOOL-USB-G1..G6`) and `design/cam-mode/README.md` (`CAM-G23`). Hardware check #5 below confirms exact startup greeting and `?` / `$I` responses on physical D1 Pro firmware.
+
 ### 3b. Wi-Fi (HTTP :8080 + WebSocket :8081)
+
 - **Ports:** HTTP API on TCP **8080**, push-only status WebSocket on `ws://<IP>:8081/`, UDP discovery on `20000` (unreachable directly from browsers; prompt for IP or `.local` hostname).
 - **HTTP endpoints (community documented):**
   - `POST /cnc/data?filetype=1` — multipart G-code upload as `/tmp.gcode` on TF card (`filetype=0` writes `/frame.gcode`).
@@ -47,6 +63,7 @@ The D1 Pro runs ESP32 monolithic GRBL-like firmware (`ok [xTool D1Pro:ver ...]`)
 - **Browser constraints:** HTTPS pages reaching `http://<IP>:8080` require Chrome Local Network Access (`local-network`) permission, and embedded HTTP CORS headers are **UNVERIFIED** (uploads may use `mode: 'no-cors'` while `ws://:8081` reads live status without CORS).
 
 ### 3c. Offline TF Card Fallback (Primary Verified Path)
+
 - MicroSD/TF card jobs MUST be named **`tmp.gcode`** in the card root and started manually via the physical start button after disconnecting USB.
 - **Stale file hazard:** Any pre-existing `tmp.gcode` on the card will burn immediately when the physical start button is pressed; the UI warns the user to confirm the newly downloaded `tmp.gcode` timestamp.
 
