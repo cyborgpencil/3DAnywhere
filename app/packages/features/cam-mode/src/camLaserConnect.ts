@@ -15,6 +15,7 @@ export type LaserSafetyChecklist = {
 };
 
 export type XtoolMachineState =
+  | 'UNCHECKED'
   | 'IDLE'
   | 'WORKING_ONLINE'
   | 'WORKING_ONLINE_READY'
@@ -52,6 +53,9 @@ export function isLaserDirectSendAllowed(): boolean {
 /** Parses status messages pushed from `ws://<ip>:8081/` or HTTP status checks. */
 export function parseXtoolStatusMessage(raw: string): XtoolStatusSnapshot {
   const trimmed = raw.trim();
+  if (trimmed.length === 0 || /^unchecked$/i.test(trimmed)) {
+    return { state: 'UNCHECKED', raw: trimmed || 'Unchecked', alarmCode: null };
+  }
   if (trimmed.startsWith('err:')) {
     return { state: 'ERROR', raw: trimmed, alarmCode: trimmed };
   }
@@ -68,7 +72,7 @@ export function parseXtoolStatusMessage(raw: string): XtoolStatusSnapshot {
     case 'PAUSING':
       return { state: suffix, raw: trimmed, alarmCode: null };
     default:
-      return { state: 'IDLE', raw: trimmed, alarmCode: null };
+      return { state: 'UNCHECKED', raw: trimmed, alarmCode: null };
   }
 }
 

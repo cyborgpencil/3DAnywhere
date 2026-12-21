@@ -319,6 +319,7 @@ export {
   type XtoolMachineState,
   type XtoolStatusSnapshot,
 } from './camLaserConnect';
+export * from './camLaserDetect';
 export { CamLaserConnectPanel, type CamLaserConnectPanelProps } from './CamLaserConnectPanel';
 export { CamLaserPanel, type CamLaserDraft, type CamLaserPanelTab } from './CamLaserPanel';
 export {

@@ -13,6 +13,13 @@ import {
   validateLaserSafetyChecklist,
   type LaserSafetyChecklist,
 } from './camLaserConnect';
+import { detectXtoolD1OverUsb, type XtoolUsbDetectResult } from './camLaserDetect';
+import {
+  formatDetectButtonLabel,
+  formatStatusBannerFromDetect,
+  initialDetectState,
+  makeDetectingState,
+} from './camLaserDetectUi';
 import './camMode.css';
 
 export type CamLaserConnectPanelProps = {
@@ -189,6 +196,82 @@ function LaserWifiSendBox(props: {
   );
 }
 
+function LaserUsbDetectBox(props: {
+  readonly webSerialReady: boolean;
+  readonly detectState: XtoolUsbDetectResult;
+  readonly directAllowed: boolean;
+  readonly canUsbSend: boolean;
+  readonly usbTip: string;
+  readonly onDetect: () => void;
+  readonly onUsbClick: () => void;
+}): ReactElement {
+  const { detectState, webSerialReady } = props;
+  const detecting = detectState.status === 'detecting';
+  const isError =
+    detectState.status === 'port-busy' ||
+    detectState.status === 'timeout' ||
+    detectState.status === 'error';
+  const statusClass =
+    detectState.status === 'detected'
+      ? 'cam-laser-detect-status cam-laser-detect-status--ok'
+      : isError
+        ? 'cam-warn-bar cam-laser-detect-status'
+        : 'cam-laser-detect-status cam-laser-detect-status--muted';
+  const btnTitle = webSerialReady
+    ? 'Read-only detection over CH340 Web Serial (230400 baud, DTR ON)'
+    : 'Web Serial API unavailable (use Desktop Chrome/Edge; Android Chrome lacks Web Serial)';
+
+  return (
+    <div className="cam-laser-box" data-testid="cam-laser-usb-box">
+      <strong>USB Serial (CH340 1A86:7523 · {XTOOL_D1_BAUD_RATE} baud DTR)</strong>
+      <div className="dlg-btns cam-laser-usb-btns">
+        <button
+          type="button"
+          className="dlg-btn cam-btn--sec"
+          data-testid="cam-laser-detect-usb-btn"
+          disabled={!webSerialReady || detecting}
+          title={btnTitle}
+          onClick={props.onDetect}
+        >
+          {formatDetectButtonLabel(detectState.status)}
+        </button>
+        <button
+          type="button"
+          className="dlg-btn cam-btn--sec"
+          data-testid="cam-laser-usb-send-btn"
+          disabled={!props.canUsbSend}
+          title={props.usbTip}
+          onClick={props.onUsbClick}
+        >
+          {props.directAllowed ? 'Stream USB' : 'USB Gated (Flag OFF)'}
+        </button>
+      </div>
+      <div
+        className={statusClass}
+        data-testid="cam-laser-detect-status"
+        data-detect-status={detectState.status}
+      >
+        <strong>{detectState.message}</strong>
+        {detectState.rawGreeting ? (
+          <div className="cam-laser-detect-detail" data-testid="cam-laser-detect-greeting">
+            Greeting: <code>{detectState.rawGreeting}</code>
+          </div>
+        ) : null}
+        {detectState.hint ? (
+          <div className="cam-laser-detect-detail" data-testid="cam-laser-detect-hint">
+            {detectState.hint}
+          </div>
+        ) : null}
+      </div>
+      <div className="cam-laser-readonly-note" data-testid="cam-laser-detect-readonly-note">
+        <strong>Read-only:</strong> Detect D1 only reads the startup greeting or <code>?</code> /{' '}
+        <code>$I</code> at {XTOOL_D1_BAUD_RATE} baud and closes the port. It never sends motion,
+        homing, framing, or laser-fire commands.
+      </div>
+    </div>
+  );
+}
+
 function LaserRemoteSendBoxes(props: {
   readonly wifiHost: string;
   readonly onChangeWifiHost: (h: string) => void;
@@ -198,6 +281,8 @@ function LaserRemoteSendBoxes(props: {
   readonly hasFrame: boolean;
   readonly canUsbSend: boolean;
   readonly webSerialReady: boolean;
+  readonly detectState: XtoolUsbDetectResult;
+  readonly onDetect: () => void;
   readonly onWifiUpload: (kind: 'job' | 'frame') => void;
   readonly onUsbClick: () => void;
 }): ReactElement {
@@ -221,54 +306,93 @@ function LaserRemoteSendBoxes(props: {
         tip={wifiTip}
         onWifiUpload={props.onWifiUpload}
       />
-      <div className="cam-laser-box">
-        <strong>USB Serial (CH340 1A86:7523 · {XTOOL_D1_BAUD_RATE} baud DTR)</strong>
-        <div className="dlg-btns">
-          <button
-            type="button"
-            className="dlg-btn cam-btn--sec"
-            data-testid="cam-laser-usb-send-btn"
-            disabled={!props.canUsbSend}
-            title={usbTip}
-            onClick={props.onUsbClick}
-          >
-            {props.directAllowed ? 'Stream USB' : 'USB Gated (Flag OFF)'}
-          </button>
-        </div>
-      </div>
+      <LaserUsbDetectBox
+        webSerialReady={props.webSerialReady}
+        detectState={props.detectState}
+        directAllowed={props.directAllowed}
+        canUsbSend={props.canUsbSend}
+        usbTip={usbTip}
+        onDetect={props.onDetect}
+        onUsbClick={props.onUsbClick}
+      />
     </>
   );
 }
 
-/** xTool D1 Pro safety gate, Hold/Stop, offline `tmp.gcode` fallback, and gated Wi-Fi / USB send. */
+function LaserConnectNotes(props: {
+  readonly directAllowed: boolean;
+  readonly feedback: string | null;
+}): ReactElement {
+  return (
+    <>
+      {!props.directAllowed ? (
+        <div className="cam-warn-bar" data-testid="cam-laser-direct-gated-note">
+          Direct USB &amp; Wi-Fi send disabled by default (<code>camDirectSend=false</code>) until
+          verified on xTool D1 Pro hardware.
+        </div>
+      ) : null}
+      {props.feedback ? (
+        <div className="cam-summary" data-testid="cam-laser-connect-feedback">
+          {props.feedback}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+async function runLaserWifiUpload(
+  kind: 'job' | 'frame',
+  host: string,
+  safety: LaserSafetyChecklist,
+  gcodeText: string | null,
+  frameGcodeText: string | null,
+): Promise<string | null> {
+  const gcode = kind === 'frame' ? frameGcodeText : gcodeText;
+  if (!gcode) return null;
+  try {
+    return (await uploadToXtoolWifi({ host, gcodeText: gcode, kind, safety })).message;
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Wi-Fi upload failed.';
+  }
+}
+
+/** xTool D1 Pro safety gate, Hold/Stop, offline `tmp.gcode` fallback, read-only USB detect, and gated Wi-Fi / USB send. */
 export function CamLaserConnectPanel(props: CamLaserConnectPanelProps): ReactElement {
+  const webSerialReady = hasWebSerialApi();
   const [safety, setSafety] = useState<LaserSafetyChecklist>(() => defaultLaserSafetyChecklist());
   const [wifiHost, setWifiHost] = useState('xtool-d1-pro.local');
-  const [statusRaw, setStatusRaw] = useState('ok:IDLE');
+  const [detectState, setDetectState] = useState<XtoolUsbDetectResult>(() =>
+    initialDetectState(webSerialReady),
+  );
+  const [statusRaw, setStatusRaw] = useState(() =>
+    webSerialReady ? 'Unchecked' : 'Unsupported browser',
+  );
   const [feedback, setFeedback] = useState<string | null>(null);
-
   const directAllowed = isLaserDirectSendAllowed();
   const safetyOk = validateLaserSafetyChecklist(safety);
-  const webSerialReady = hasWebSerialApi();
 
-  const handleEmergency = async (action: 'hold' | 'stop') => {
-    const msg = await sendLaserEmergencyCommand({
-      action,
-      wifiHost: directAllowed ? wifiHost : null,
+  const onDetect = () => {
+    setDetectState(makeDetectingState());
+    setStatusRaw('Detecting USB…');
+    void detectXtoolD1OverUsb().then((result) => {
+      setDetectState(result);
+      setStatusRaw(formatStatusBannerFromDetect(result));
     });
-    setStatusRaw(action === 'hold' ? 'ok:PAUSING' : 'WORK_STOPPED');
-    setFeedback(msg);
   };
-
-  const handleWifiUpload = async (kind: 'job' | 'frame') => {
-    const gcode = kind === 'frame' ? props.frameGcodeText : props.gcodeText;
-    if (!gcode) return;
-    try {
-      const res = await uploadToXtoolWifi({ host: wifiHost, gcodeText: gcode, kind, safety });
-      setFeedback(res.message);
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Wi-Fi upload failed.');
-    }
+  const onEmergency = (action: 'hold' | 'stop') => {
+    void sendLaserEmergencyCommand({ action, wifiHost: directAllowed ? wifiHost : null }).then(
+      (msg) => {
+        setStatusRaw(action === 'hold' ? 'ok:PAUSING' : 'WORK_STOPPED');
+        setFeedback(msg);
+      },
+    );
+  };
+  const onWifi = (kind: 'job' | 'frame') => {
+    void runLaserWifiUpload(kind, wifiHost, safety, props.gcodeText, props.frameGcodeText).then(
+      (msg) => {
+        if (msg) setFeedback(msg);
+      },
+    );
   };
 
   return (
@@ -278,10 +402,10 @@ export function CamLaserConnectPanel(props: CamLaserConnectPanelProps): ReactEle
         statusRaw={statusRaw}
         machine={props.machine}
         onHold={() => {
-          void handleEmergency('hold');
+          onEmergency('hold');
         }}
         onStop={() => {
-          void handleEmergency('stop');
+          onEmergency('stop');
         }}
       />
       <LaserOfflineTfBox
@@ -300,24 +424,16 @@ export function CamLaserConnectPanel(props: CamLaserConnectPanelProps): ReactEle
         hasFrame={Boolean(props.frameGcodeText)}
         canUsbSend={directAllowed && webSerialReady && safetyOk && Boolean(props.gcodeText)}
         webSerialReady={webSerialReady}
-        onWifiUpload={(k) => {
-          void handleWifiUpload(k);
-        }}
+        detectState={detectState}
+        onDetect={onDetect}
+        onWifiUpload={onWifi}
         onUsbClick={() => {
-          setFeedback('Select CH340 230400 baud port to stream.');
+          setFeedback(
+            `Ready to stream G-code at ${String(XTOOL_D1_BAUD_RATE)} baud once port is connected.`,
+          );
         }}
       />
-      {!directAllowed ? (
-        <div className="cam-warn-bar" data-testid="cam-laser-direct-gated-note">
-          Direct USB &amp; Wi-Fi send disabled by default (<code>camDirectSend=false</code>) until
-          verified on xTool D1 Pro hardware.
-        </div>
-      ) : null}
-      {feedback ? (
-        <div className="cam-summary" data-testid="cam-laser-connect-feedback">
-          {feedback}
-        </div>
-      ) : null}
+      <LaserConnectNotes directAllowed={directAllowed} feedback={feedback} />
     </div>
   );
 }

@@ -136,6 +136,8 @@ describe('CAM Mode Q-089 xTool D1 Pro Connect & Safety', () => {
     expect(writes[1]).toBe('0x18');
     expect(writes[2]).toContain('0x4d'); // M22 S2\nM5\n
 
+    expect(parseXtoolStatusMessage('Unchecked').state).toBe('UNCHECKED');
+    expect(parseXtoolStatusMessage('').state).toBe('UNCHECKED');
     expect(parseXtoolStatusMessage('ok:IDLE').state).toBe('IDLE');
     expect(parseXtoolStatusMessage('WORK_STOPPED').state).toBe('WORK_STOPPED');
     expect(parseXtoolStatusMessage('err:flameCheck')).toEqual({

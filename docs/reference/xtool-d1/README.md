@@ -38,7 +38,7 @@ The D1 Pro runs ESP32 monolithic GRBL-like firmware (`ok [xTool D1Pro:ver ...]`)
 - **Browser support:** Works on desktop Chrome and Edge via HTTPS Web Serial (`navigator.serial.requestPort`). Android Chrome has no Web Serial API support for general USB-C OTG serial use here, so mobile displays an `Unsupported browser` note pointing to Offline TF Card `tmp.gcode`. Read-only **Detect D1 (USB)** runs without requiring `camDirectSend`; active USB G-code streaming stays gated behind `camDirectSend: false` until verified on physical hardware.
 - **Stream strategy:** Wait for `ok [xTool D1Pro...]` greeting, poll `?`, use send-response (wait `ok` per line) before character counting, keep `!` feed hold, `~` cycle resume, and `0x18` soft reset always accessible.
 
-#### Read-Only Detect D1 (USB) Flow (Spec)
+#### Read-Only Detect D1 (USB) Flow (Built)
 
 - **Port picker:** Filter CH340 (`usbVendorId: 0x1A86`, `usbProductId: 0x7523`) first; if no device matches (`NotFoundError`), fall back once to an unfiltered `requestPort({})` listing all serial ports.
 - **Open parameters:** `230400` baud, `8N1`, `dataTerminalReady: true`.
