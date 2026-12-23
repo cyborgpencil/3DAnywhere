@@ -1,0 +1,3495 @@
+{
+  "chunk": "electronics-mode",
+  "feature": "Electronics Mode (Phase 0) - Schematic, 2D PCB, DRC & IPC Calculator, 3D Enclosure Sync, Manufacturing & Inner Screen",
+  "guesses": [
+    "ELEC-G1: Register electronics in MODE_REGISTRY as a dropdown-only entry with no Alt+digit shortcut (Alt+1..Alt+0 are already assigned); Command Search supports mode.electronics.",
+    "ELEC-G2: Ship behind electronicsMode: false in Phases 1-2 (?flag-electronicsMode=1), flipping default ON in Phase 3 once 2D PCB, Sketch-to-PCB, and routing are live.",
+    "ELEC-G3: Additive optional ProjectDocument.electronics (Schema 17 -> 18) holding unified schematics, netlist, pcb2d, and pcb3d linked by stable component and net UUIDs.",
+    "ELEC-G4: Author 60-100 clean-room offline starter library parts under MIT (symbol + footprint + parametric 3D primitive); never copy proprietary or vendor libraries.",
+    "ELEC-G5: Provide two built-in DRC presets: Fab Standard (JLCPCB / 2-Layer: 6 mil/0.15 mm trace & space, 0.30 mm drill, 0.15 mm annular, 0.30 mm edge) and Shop CNC Milled (Carvera Air / CNCEST 3040: 16 mil/0.40 mm trace & space, 0.80 mm drill, >=0.50 mm annular, teardrops, 1-2 layer only, warns <0.8 mm SMD & non-riveted vias).",
+    "ELEC-G6: Embed an IPC-2152/2221 trace-width and ampacity calculator inside the net-class and routing bar with 12V / 24V / 48V shop, stepper, and relay presets.",
+    "ELEC-G7: Mechanical-first Sketch-to-PCB links a 3DAnywhere sketch (enclosure interior, standoffs, mounting holes, connector cutouts) to the PCB outline with bidirectional 3D <-> 2D sync and enclosure collision checks.",
+    "ELEC-G8: Export Gerber RS-274X + split PTH/NPTH Excellon .drl ZIP (via fflate), CSV BOM, Pick-and-Place CPL, SVG/PDF drawings, optional 2-sided CNC flip dowel holes, and Send to CAM feeding camPcbIsolation.ts (generatePcbIsolation25d).",
+    "ELEC-G9: On 752 x 835 inner screens, dock panels strictly clear of fold x=376 with >=44 px touch targets; provide pad snap, 45 deg lock, one-tap Top / Bottom / Via pill, and tap-to-highlight net.",
+    "ELEC-G10: Offline SPICE (ngspice WASM / eecircuit-engine) runs in Phase 9 inside a lazy Web Worker only after MIT license verification and bundle/precache budget checks; SI and thermal readouts are clearly marked as estimates."
+  ],
+  "frames": [
+    {
+      "name": "electronics-mode-01-desktop-schematic",
+      "layout": "desktop",
+      "title": "Electronics Mode Schematic View & Mode Dropdown (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Mode dropdown open showing Electronics (dropdown-only, no Alt+digit), Electronics left rail, offline Parts Library panel, schematic canvas with placed parts, wires, auto junctions, net labels, power/GND symbols, and No-Connect (X) flag.",
+      "chrome": {
+        "subtitle": "Electronics Mode | Schematic View (Phase 0 Sketch)",
+        "right_label": "B&W mockup: Electronics 1/6",
+        "mode": "Elec",
+        "left_tools": [
+          "Schematic",
+          "2D PCB",
+          "3D PCB",
+          "Parts",
+          "Wire",
+          "Net",
+          "ERC/DRC",
+          "Export"
+        ],
+        "active_left": "Schematic",
+        "show_right_rail": false,
+        "show_view_cube": false,
+        "timeline_items": [
+          "Sheet 1/1",
+          "Unified Netlist",
+          "Units: mm / mil / in",
+          "ERC: 0 Errors",
+          "electronicsMode flag"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 96,
+          "y": 52,
+          "w": 1172,
+          "h": 614,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.55
+        },
+        {
+          "type": "rect",
+          "x": 8,
+          "y": 80,
+          "w": 196,
+          "h": 348,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 8
+        },
+        {
+          "type": "text",
+          "x": 20,
+          "y": 102,
+          "txt": "Mode Switcher",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 16,
+          "y1": 110,
+          "x2": 196,
+          "y2": 110,
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 132,
+          "txt": "Draw              Alt+1",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 158,
+          "txt": "Part              Alt+2",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 184,
+          "txt": "Mesh              Alt+3",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 210,
+          "txt": "Scan              Alt+5",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 236,
+          "txt": "CAM               Alt+6",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 262,
+          "txt": "Motion            Alt+7",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 288,
+          "txt": "Materials         Alt+8",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 314,
+          "txt": "Measure           Alt+9",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 340,
+          "txt": "Render            Alt+0",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 14,
+          "y": 354,
+          "w": 184,
+          "h": 34,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 375,
+          "txt": "> Electronics    (menu)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 22,
+          "y": 412,
+          "txt": "No Alt+digit; Cmd Search",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 218,
+          "y": 60,
+          "w": 244,
+          "h": 592,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 234,
+          "y": 86,
+          "txt": "Parts Library (Offline)",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 232,
+          "y": 98,
+          "w": 216,
+          "h": 28,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 5
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 116,
+          "txt": "Search: ams1117, 0805...",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 234,
+          "y": 152,
+          "txt": "Passives (0603/0805/1206)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 172,
+          "txt": "- R_0805, C_0805, Axial/Rad",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 234,
+          "y": 204,
+          "txt": "Connectors",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 224,
+          "txt": "- USB-C, Barrel Jack, JST-XH",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 242,
+          "txt": "- Header 2.54mm, Screw 5.08",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 234,
+          "y": 274,
+          "txt": "Discrete & Regulators",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 294,
+          "txt": "- SOT-23, TO-92, TO-220",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 312,
+          "txt": "- AMS1117-3.3, LM78xx",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 234,
+          "y": 344,
+          "txt": "ICs & Dev Modules",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 364,
+          "txt": "- DIP-8, SOIC-8, Tact Switch",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 382,
+          "txt": "- ESP32, Nano, Pi Pico",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 234,
+          "y": 414,
+          "txt": "Power & Mechanical",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 434,
+          "txt": "- +5V, +3V3, GND, NC (X)",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 452,
+          "txt": "- M2 / M3 / M4 Mounting Hole",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 232,
+          "y": 476,
+          "w": 216,
+          "h": 88,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 496,
+          "txt": "Selected: U1 AMS1117-3.3",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 514,
+          "txt": "Pkg: SOT-223  MPN: AMS1117",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 532,
+          "txt": "Symbol + Footprint + 3D Prim",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 242,
+          "y": 550,
+          "txt": "Clean-room MIT starter lib",
+          "size": 10.5
+        },
+        {
+          "type": "button",
+          "x": 232,
+          "y": 580,
+          "w": 104,
+          "h": 34,
+          "label": "Place Part",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 344,
+          "y": 580,
+          "w": 104,
+          "h": 34,
+          "label": "Rotate 90",
+          "active": false,
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 234,
+          "y": 636,
+          "txt": "60-100 offline parts (no copy)",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 484,
+          "y": 64,
+          "w": 772,
+          "h": 588,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 4
+        },
+        {
+          "type": "text",
+          "x": 500,
+          "y": 88,
+          "txt": "SCHEMATIC - Sheet 1: Power & I2C Header",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 1020,
+          "y": 72,
+          "w": 220,
+          "h": 24,
+          "label": "Grid: 1.27 mm / 50 mil",
+          "bold": false,
+          "size": 10.5,
+          "sw": 1.1
+        },
+        {
+          "type": "line",
+          "x1": 540,
+          "y1": 152,
+          "x2": 580,
+          "y2": 152,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 560,
+          "y1": 152,
+          "x2": 560,
+          "y2": 196,
+          "sw": 1.8
+        },
+        {
+          "type": "centered_text",
+          "cx": 560,
+          "cy": 140,
+          "txt": "+5V",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 510,
+          "y": 196,
+          "w": 110,
+          "h": 130,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 565,
+          "cy": 222,
+          "txt": "J1",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "centered_text",
+          "cx": 565,
+          "cy": 242,
+          "txt": "USB-C",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 592,
+          "y": 216,
+          "txt": "VBUS",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 596,
+          "y": 266,
+          "txt": "CC1",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 596,
+          "y": 308,
+          "txt": "GND",
+          "size": 10
+        },
+        {
+          "type": "line",
+          "x1": 620,
+          "y1": 212,
+          "x2": 756,
+          "y2": 212,
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 684,
+          "cy": 212,
+          "r": 4.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 656,
+          "y": 182,
+          "w": 56,
+          "h": 20,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 3
+        },
+        {
+          "type": "centered_text",
+          "cx": 684,
+          "cy": 192,
+          "txt": "+5V",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 620,
+          "y1": 262,
+          "x2": 654,
+          "y2": 262,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 646,
+          "y1": 254,
+          "x2": 662,
+          "y2": 270,
+          "sw": 2.4
+        },
+        {
+          "type": "line",
+          "x1": 662,
+          "y1": 254,
+          "x2": 646,
+          "y2": 270,
+          "sw": 2.4
+        },
+        {
+          "type": "text",
+          "x": 630,
+          "y": 290,
+          "txt": "No-Connect (X)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 620,
+          "y1": 304,
+          "x2": 644,
+          "y2": 304,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 644,
+          "y1": 304,
+          "x2": 644,
+          "y2": 354,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 628,
+          "y1": 354,
+          "x2": 660,
+          "y2": 354,
+          "sw": 2.2
+        },
+        {
+          "type": "line",
+          "x1": 633,
+          "y1": 362,
+          "x2": 655,
+          "y2": 362,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 639,
+          "y1": 370,
+          "x2": 649,
+          "y2": 370,
+          "sw": 1.5
+        },
+        {
+          "type": "centered_text",
+          "cx": 644,
+          "cy": 384,
+          "txt": "GND",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 756,
+          "y": 196,
+          "w": 146,
+          "h": 116,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "centered_text",
+          "cx": 829,
+          "cy": 222,
+          "txt": "U1",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "centered_text",
+          "cx": 829,
+          "cy": 244,
+          "txt": "AMS1117-3.3",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 766,
+          "y": 216,
+          "txt": "VIN",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 870,
+          "y": 216,
+          "txt": "VOUT",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 816,
+          "y": 300,
+          "txt": "GND",
+          "size": 10
+        },
+        {
+          "type": "line",
+          "x1": 829,
+          "y1": 312,
+          "x2": 829,
+          "y2": 354,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 813,
+          "y1": 354,
+          "x2": 845,
+          "y2": 354,
+          "sw": 2.2
+        },
+        {
+          "type": "line",
+          "x1": 818,
+          "y1": 362,
+          "x2": 840,
+          "y2": 362,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 824,
+          "y1": 370,
+          "x2": 834,
+          "y2": 370,
+          "sw": 1.5
+        },
+        {
+          "type": "line",
+          "x1": 902,
+          "y1": 212,
+          "x2": 1084,
+          "y2": 212,
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 962,
+          "cy": 212,
+          "r": 4.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "circle",
+          "cx": 1028,
+          "cy": 212,
+          "r": 4.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "line",
+          "x1": 962,
+          "y1": 212,
+          "x2": 962,
+          "y2": 168,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 942,
+          "y1": 168,
+          "x2": 982,
+          "y2": 168,
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 962,
+          "cy": 154,
+          "txt": "+3V3",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 962,
+          "y1": 212,
+          "x2": 962,
+          "y2": 268,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 946,
+          "y1": 268,
+          "x2": 978,
+          "y2": 268,
+          "sw": 2.2
+        },
+        {
+          "type": "line",
+          "x1": 946,
+          "y1": 280,
+          "x2": 978,
+          "y2": 280,
+          "sw": 2.2
+        },
+        {
+          "type": "line",
+          "x1": 962,
+          "y1": 280,
+          "x2": 962,
+          "y2": 334,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 946,
+          "y1": 334,
+          "x2": 978,
+          "y2": 334,
+          "sw": 2.2
+        },
+        {
+          "type": "line",
+          "x1": 952,
+          "y1": 342,
+          "x2": 972,
+          "y2": 342,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 957,
+          "y1": 350,
+          "x2": 967,
+          "y2": 350,
+          "sw": 1.5
+        },
+        {
+          "type": "text",
+          "x": 914,
+          "y": 274,
+          "txt": "C1",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 906,
+          "y": 290,
+          "txt": "10uF",
+          "size": 10.5
+        },
+        {
+          "type": "line",
+          "x1": 1028,
+          "y1": 212,
+          "x2": 1028,
+          "y2": 260,
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 1018,
+          "y": 260,
+          "w": 20,
+          "h": 54,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "text",
+          "x": 1044,
+          "y": 284,
+          "txt": "R1",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 1044,
+          "y": 300,
+          "txt": "10k",
+          "size": 10.5
+        },
+        {
+          "type": "line",
+          "x1": 1028,
+          "y1": 314,
+          "x2": 1028,
+          "y2": 366,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 1028,
+          "y1": 366,
+          "x2": 1084,
+          "y2": 366,
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 1084,
+          "y": 196,
+          "w": 118,
+          "h": 214,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 1143,
+          "cy": 236,
+          "txt": "J2",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "centered_text",
+          "cx": 1143,
+          "cy": 258,
+          "txt": "Header 2x4",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 1094,
+          "y": 216,
+          "txt": "1  +3V3",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 1094,
+          "y": 314,
+          "txt": "2  SDA",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 1094,
+          "y": 344,
+          "txt": "3  SCL",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 1094,
+          "y": 370,
+          "txt": "4  RST",
+          "size": 10
+        },
+        {
+          "type": "line",
+          "x1": 1004,
+          "y1": 310,
+          "x2": 1084,
+          "y2": 310,
+          "sw": 1.6
+        },
+        {
+          "type": "line",
+          "x1": 1004,
+          "y1": 340,
+          "x2": 1084,
+          "y2": 340,
+          "sw": 1.6
+        },
+        {
+          "type": "rect",
+          "x": 946,
+          "y": 300,
+          "w": 58,
+          "h": 20,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 3
+        },
+        {
+          "type": "centered_text",
+          "cx": 975,
+          "cy": 310,
+          "txt": "SDA",
+          "size": 10,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 946,
+          "y": 330,
+          "w": 58,
+          "h": 20,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 3
+        },
+        {
+          "type": "centered_text",
+          "cx": 975,
+          "cy": 340,
+          "txt": "SCL",
+          "size": 10,
+          "bold": true
+        },
+        {
+          "type": "callout",
+          "x": 510,
+          "y": 438,
+          "w": 360,
+          "h": 112,
+          "title": "Unified Schematic / PCB / 3D Model",
+          "lines": [
+            "- Auto junctions (filled dots) & net labels",
+            "- Shared net IDs prevent ECAD/MCAD drift",
+            "- RefDes, Value, MPN fields & Undo/Redo"
+          ]
+        },
+        {
+          "type": "callout",
+          "x": 896,
+          "y": 438,
+          "w": 336,
+          "h": 112,
+          "title": "Legend & Checks",
+          "lines": [
+            "- Power (+5V / +3V3) & GND symbols",
+            "- No-Connect (X) silences ERC pin warn",
+            "- Schema 17 -> 18 (.electronics field)"
+          ],
+          "dashed": true
+        },
+        {
+          "type": "rect",
+          "x": 986,
+          "y": 576,
+          "w": 254,
+          "h": 62,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4
+        },
+        {
+          "type": "text",
+          "x": 998,
+          "y": 598,
+          "txt": "TITLE: Sensor Power Board v1",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 998,
+          "y": 618,
+          "txt": "Sheet 1/1   Rev A   mm / mil / in",
+          "size": 10.5
+        },
+        {
+          "type": "toast",
+          "cx": 730,
+          "y": 596,
+          "text": "Phase 1: Mode shell + starter library + Schematic core",
+          "h": 28
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-02-desktop-pcb-drc-calc",
+      "layout": "desktop",
+      "hatch": true,
+      "title": "Electronics Mode 2D PCB, DRC Presets & IPC Calculator (Desktop 1280x720)",
+      "caption": "1280x720 desktop. 2D PCB view with ratsnest airwires, 45 deg routed traces, vias, hatched copper pour with thermal relief, Fab Standard (JLCPCB) & Shop CNC Milled (Carvera Air / CNCEST 3040) DRC presets, and embedded IPC-2152/2221 ampacity calculator.",
+      "chrome": {
+        "subtitle": "Electronics Mode | 2D PCB, DRC Presets & IPC-2152/2221",
+        "right_label": "B&W mockup: Electronics 2/6",
+        "mode": "Elec",
+        "left_tools": [
+          "Schematic",
+          "2D PCB",
+          "3D PCB",
+          "Parts",
+          "Route",
+          "Pour",
+          "ERC/DRC",
+          "Export"
+        ],
+        "active_left": "2D PCB",
+        "show_right_rail": false,
+        "show_view_cube": false,
+        "timeline_items": [
+          "Layer: F.Cu / B.Cu",
+          "Ratsnest: 2 airwires",
+          "Preset: Shop CNC Milled",
+          "IPC Calc: 3.0A -> 1.54mm"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 96,
+          "y": 52,
+          "w": 1172,
+          "h": 614,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.55
+        },
+        {
+          "type": "rect",
+          "x": 100,
+          "y": 58,
+          "w": 368,
+          "h": 594,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 84,
+          "txt": "DRC Presets & Rules",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 116,
+          "y": 96,
+          "w": 336,
+          "options": ["Fab Standard", "Shop CNC Milled"],
+          "active": "Shop CNC Milled",
+          "h": 28,
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 116,
+          "y": 134,
+          "w": 336,
+          "h": 82,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 126,
+          "y": 154,
+          "txt": "Fab Standard (JLCPCB / 2-Layer)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 126,
+          "y": 174,
+          "txt": "Trace/Space: 6 mil (0.15 mm)  Drill: 0.30 mm",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 126,
+          "y": 192,
+          "txt": "Annular: 0.15 mm   Edge clear: 0.30 mm",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 116,
+          "y": 224,
+          "w": 336,
+          "h": 108,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 126,
+          "y": 244,
+          "txt": "Shop CNC Milled (Carvera Air / CNCEST 3040)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 126,
+          "y": 264,
+          "txt": "Trace/Space: 16 mil (0.40 mm)  Drill: 0.80 mm",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 126,
+          "y": 282,
+          "txt": "Annular: >= 0.50 mm   Teardrop pads: ON",
+          "size": 10.5
+        },
+        {
+          "type": "text",
+          "x": 126,
+          "y": 300,
+          "txt": "1-2 layer only; warn SMD <0.8 mm & vias",
+          "size": 10.5
+        },
+        {
+          "type": "line",
+          "x1": 116,
+          "y1": 348,
+          "x2": 452,
+          "y2": 348,
+          "sw": 1.2
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 370,
+          "txt": "IPC-2152 / 2221 Ampacity Calculator",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 116,
+          "y": 382,
+          "w": 336,
+          "options": ["12V", "24V", "48V", "Logic"],
+          "active": "24V",
+          "h": 24,
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 428,
+          "txt": "Current (A):",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 220,
+          "y": 412,
+          "w": 84,
+          "h": 22,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 228,
+          "y": 427,
+          "txt": "3.0 A",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 318,
+          "y": 428,
+          "txt": "Cu: 1 oz",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 458,
+          "txt": "Temp Rise:",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 220,
+          "y": 442,
+          "w": 84,
+          "h": 22,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 228,
+          "y": 457,
+          "txt": "10 C",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 318,
+          "y": 458,
+          "txt": "Layer: Ext",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 116,
+          "y": 476,
+          "w": 336,
+          "h": 34,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 6
+        },
+        {
+          "type": "centered_text",
+          "cx": 284,
+          "cy": 493,
+          "txt": "Min Trace Width: 1.54 mm (61 mil)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 116,
+          "y": 520,
+          "w": 336,
+          "h": 30,
+          "label": "Apply to Net Class (+24V_MTR)",
+          "active": true,
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 574,
+          "txt": "DRC Results (click to zoom)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 122,
+          "y": 596,
+          "txt": "! Warn: U1 SMD pitch 0.65 < 0.80 mm",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 122,
+          "y": 616,
+          "txt": "! Warn: Via V1 non-riveted (CNC preset)",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 122,
+          "y": 636,
+          "txt": "  Info: 2 unrouted ratsnest airwires",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 492,
+          "y": 62,
+          "w": 764,
+          "h": 36,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 506,
+          "y": 84,
+          "txt": "Routing Bar:  Layer [Top F.Cu]  |  Net [+24V_MTR]  |  W: 1.54 mm  |  45 deg Lock: ON  |  Walk-Around",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 532,
+          "y": 128,
+          "w": 684,
+          "h": 456,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 3.0,
+          "rx": 16
+        },
+        {
+          "type": "rect",
+          "x": 556,
+          "y": 152,
+          "w": 636,
+          "h": 408,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 8
+        },
+        {
+          "type": "rect",
+          "x": 674,
+          "y": 158,
+          "w": 398,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.1,
+          "rx": 5
+        },
+        {
+          "type": "centered_text",
+          "cx": 873,
+          "cy": 170,
+          "txt": "GND Copper Pour (isolate 0.45 mm, thermal relief)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "circle",
+          "cx": 562,
+          "cy": 158,
+          "r": 16,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 562,
+          "cy": 158,
+          "r": 8,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4
+        },
+        {
+          "type": "circle",
+          "cx": 1186,
+          "cy": 158,
+          "r": 16,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 1186,
+          "cy": 158,
+          "r": 8,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4
+        },
+        {
+          "type": "circle",
+          "cx": 562,
+          "cy": 554,
+          "r": 16,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 562,
+          "cy": 554,
+          "r": 8,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4
+        },
+        {
+          "type": "circle",
+          "cx": 1186,
+          "cy": 554,
+          "r": 16,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 1186,
+          "cy": 554,
+          "r": 8,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 604,
+          "y": 240,
+          "w": 110,
+          "h": 190,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 659,
+          "cy": 266,
+          "txt": "J1 POWER",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "circle",
+          "cx": 659,
+          "cy": 312,
+          "r": 12,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4
+        },
+        {
+          "type": "circle",
+          "cx": 659,
+          "cy": 312,
+          "r": 5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "circle",
+          "cx": 659,
+          "cy": 376,
+          "r": 12,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4
+        },
+        {
+          "type": "line",
+          "x1": 643,
+          "y1": 376,
+          "x2": 675,
+          "y2": 376,
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 659,
+          "y1": 360,
+          "x2": 659,
+          "y2": 392,
+          "sw": 2.0
+        },
+        {
+          "type": "text",
+          "x": 620,
+          "y": 414,
+          "txt": "Thermal",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 810,
+          "y": 236,
+          "w": 156,
+          "h": 152,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 6
+        },
+        {
+          "type": "centered_text",
+          "cx": 888,
+          "cy": 312,
+          "txt": "U1 (SOIC-8)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 800,
+          "y": 258,
+          "w": 22,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 800,
+          "y": 292,
+          "w": 22,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 800,
+          "y": 326,
+          "w": 22,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 800,
+          "y": 360,
+          "w": 22,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 954,
+          "y": 258,
+          "w": 22,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 954,
+          "y": 292,
+          "w": 22,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 954,
+          "y": 326,
+          "w": 22,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 954,
+          "y": 360,
+          "w": 22,
+          "h": 12,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 1054,
+          "y": 236,
+          "w": 92,
+          "h": 212,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 1100,
+          "cy": 264,
+          "txt": "J2 OUT",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "circle",
+          "cx": 1100,
+          "cy": 308,
+          "r": 10,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 1100,
+          "cy": 356,
+          "r": 10,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 1100,
+          "cy": 404,
+          "r": 10,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [671, 312],
+            [746, 312],
+            [784, 264],
+            [800, 264]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 5.0,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [976, 264],
+            [1020, 264],
+            [1064, 308],
+            [1090, 308]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 5.0,
+          "closed": false
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [976, 332],
+            [1018, 332],
+            [1018, 434]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.6,
+          "closed": false
+        },
+        {
+          "type": "circle",
+          "cx": 1018,
+          "cy": 434,
+          "r": 10,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4
+        },
+        {
+          "type": "circle",
+          "cx": 1018,
+          "cy": 434,
+          "r": 4,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "line",
+          "x1": 1018,
+          "y1": 434,
+          "x2": 1090,
+          "y2": 404,
+          "sw": 2.4,
+          "dash": "6,4"
+        },
+        {
+          "type": "line",
+          "x1": 800,
+          "y1": 366,
+          "x2": 659,
+          "y2": 376,
+          "sw": 1.6,
+          "dash": "3,4"
+        },
+        {
+          "type": "line",
+          "x1": 976,
+          "y1": 298,
+          "x2": 1090,
+          "y2": 356,
+          "sw": 1.6,
+          "dash": "3,4"
+        },
+        {
+          "type": "rect",
+          "x": 576,
+          "y": 484,
+          "w": 220,
+          "h": 48,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 590,
+          "y": 504,
+          "txt": "Heavy solid = Top (F.Cu)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 590,
+          "y": 522,
+          "txt": "Dashed = Bottom / Ratsnest",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 816,
+          "y": 484,
+          "w": 208,
+          "h": 48,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 830,
+          "y": 504,
+          "txt": "V1: Through-via (0.8 mm)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 830,
+          "y": 522,
+          "txt": "Linked M3 holes (locked)",
+          "size": 11
+        },
+        {
+          "type": "toast",
+          "cx": 874,
+          "y": 598,
+          "text": "Shop CNC preset active: 16 mil trace/space, 0.8 mm min drill, teardrop pads",
+          "h": 28
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-03-desktop-3d-enclosure",
+      "layout": "desktop",
+      "title": "Electronics Mode 3D PCB & Enclosure Clearance Check (Desktop 1280x720)",
+      "caption": "1280x720 desktop. 3D PCB view showing populated FR-4 board mounted inside a linked mechanical enclosure with standoff posts, 3D component primitives, bidirectional 3D<->2D sync controls, and a lid clash warning callout.",
+      "chrome": {
+        "subtitle": "Electronics Mode | 3D PCB & ECAD-MCAD Enclosure Sync",
+        "right_label": "B&W mockup: Electronics 3/6",
+        "mode": "Elec",
+        "left_tools": [
+          "Schematic",
+          "2D PCB",
+          "3D PCB",
+          "Parts",
+          "Sync",
+          "Clash",
+          "ERC/DRC",
+          "Export"
+        ],
+        "active_left": "3D PCB",
+        "show_right_rail": false,
+        "show_view_cube": true,
+        "timeline_items": [
+          "Sketch: Enclosure_Base",
+          "Board: 80 x 52 x 1.6 mm",
+          "Clashes: 1 (C2 lid)",
+          "STEP / STL Ready"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 456,
+          "y": 52,
+          "w": 812,
+          "h": 614,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.55
+        },
+        {
+          "type": "panel",
+          "x": 100,
+          "y": 60,
+          "w": 344,
+          "title": "3D PCB & ECAD-MCAD Sync",
+          "rows": [
+            {
+              "kind": "field",
+              "label": "Linked Sketch",
+              "value": "Enclosure_Base"
+            },
+            {
+              "kind": "field",
+              "label": "Board Thick",
+              "value": "1.60 mm FR-4"
+            },
+            {
+              "kind": "pills",
+              "options": ["Green", "Black", "Blue"],
+              "active": "Green",
+              "label": "Mask"
+            },
+            {
+              "kind": "checkbox",
+              "label": "Lock outline & M3 holes",
+              "checked": true
+            },
+            {
+              "kind": "checkbox",
+              "label": "Show enclosure (ghost)",
+              "checked": true
+            },
+            {
+              "kind": "checkbox",
+              "label": "Show silkscreen & copper",
+              "checked": true
+            },
+            { "kind": "spacer", "h": 6 },
+            { "kind": "note", "text": "Bidirectional Sync", "bold": true },
+            { "kind": "badge", "label": "Sketch-to-PCB Link: Up to date" },
+            { "kind": "spacer", "h": 6 },
+            {
+              "kind": "note",
+              "text": "Enclosure Clearance Check",
+              "bold": true
+            },
+            { "kind": "note", "text": "OK  Board outline fit (+1.5 mm)" },
+            { "kind": "note", "text": "OK  USB-C port aligns cutout" },
+            {
+              "kind": "note",
+              "text": "!   C2 cap: -0.6 mm LID CLASH",
+              "bold": true
+            }
+          ],
+          "buttons": ["Push 3D->2D", "Pull 2D->3D"],
+          "active_button": "Push 3D->2D"
+        },
+        {
+          "type": "button",
+          "x": 100,
+          "y": 530,
+          "w": 166,
+          "h": 34,
+          "label": "Export 3D STEP",
+          "active": false,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 278,
+          "y": 530,
+          "w": 166,
+          "h": 34,
+          "label": "Export 3D STL",
+          "active": false,
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 100,
+          "y": 578,
+          "w": 344,
+          "h": 54,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 114,
+          "y": 600,
+          "txt": "Procedural 3D primitives (default box fallback)",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 114,
+          "y": 618,
+          "txt": "OCCT / manifold-3d export of populated board",
+          "size": 11
+        },
+        {
+          "type": "oblique_box",
+          "x": 528,
+          "y": 240,
+          "w": 468,
+          "h": 240,
+          "dx": 112,
+          "dy": -78,
+          "label": null,
+          "sw": 1.6,
+          "dash": "7,5"
+        },
+        {
+          "type": "text",
+          "x": 654,
+          "y": 148,
+          "txt": "Enclosure Lid (dashed ghost, +18 mm inner height)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "polygon",
+          "pts": [
+            [568, 412],
+            [952, 412],
+            [1028, 358],
+            [644, 358]
+          ],
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.6
+        },
+        {
+          "type": "polygon",
+          "pts": [
+            [568, 412],
+            [952, 412],
+            [952, 428],
+            [568, 428]
+          ],
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "polygon",
+          "pts": [
+            [952, 412],
+            [1028, 358],
+            [1028, 374],
+            [952, 428]
+          ],
+          "fill": "#e6e6e6",
+          "stroke": "#000000",
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 598,
+          "y1": 428,
+          "x2": 598,
+          "y2": 476,
+          "sw": 3.0
+        },
+        {
+          "type": "line",
+          "x1": 920,
+          "y1": 428,
+          "x2": 920,
+          "y2": 476,
+          "sw": 3.0
+        },
+        {
+          "type": "oblique_box",
+          "x": 584,
+          "y": 362,
+          "w": 68,
+          "h": 34,
+          "dx": 22,
+          "dy": -16,
+          "label": null,
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 618,
+          "cy": 380,
+          "txt": "USB-C",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "oblique_box",
+          "x": 706,
+          "y": 364,
+          "w": 110,
+          "h": 30,
+          "dx": 30,
+          "dy": -20,
+          "label": null,
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 761,
+          "cy": 379,
+          "txt": "U1 ESP32",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "oblique_cylinder",
+          "cx": 884,
+          "y_top": 226,
+          "rx": 28,
+          "ry": 11,
+          "height": 152,
+          "label": null,
+          "sw": 2.4
+        },
+        {
+          "type": "centered_text",
+          "cx": 884,
+          "cy": 296,
+          "txt": "C2",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "circle",
+          "cx": 884,
+          "cy": 226,
+          "r": 22,
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "dash": "4,3"
+        },
+        {
+          "type": "oblique_box",
+          "x": 926,
+          "y": 344,
+          "w": 52,
+          "h": 42,
+          "dx": 18,
+          "dy": -12,
+          "label": null,
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 952,
+          "cy": 366,
+          "txt": "J3",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "callout",
+          "x": 996,
+          "y": 196,
+          "w": 248,
+          "h": 88,
+          "title": "! LID CLASH DETECTED",
+          "lines": ["C2 cap height: 18.6 mm", "Overlap: -0.6 mm vs lid"]
+        },
+        {
+          "type": "arrow",
+          "x1": 994,
+          "y1": 236,
+          "x2": 918,
+          "y2": 230,
+          "sw": 2.0
+        },
+        {
+          "type": "callout",
+          "x": 506,
+          "y": 510,
+          "w": 290,
+          "h": 84,
+          "title": "M3 Standoffs & Cutouts",
+          "lines": [
+            "4x locked holes match Enclosure_Base",
+            "Side USB-C wall slot aligned"
+          ],
+          "dashed": true
+        },
+        {
+          "type": "arrow",
+          "x1": 598,
+          "y1": 508,
+          "x2": 598,
+          "y2": 480,
+          "sw": 1.6
+        },
+        {
+          "type": "toast",
+          "cx": 1030,
+          "y": 532,
+          "text": "Move C2 or raise lid +2 mm to clear clash",
+          "h": 28
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-04-desktop-mfg-export",
+      "layout": "desktop",
+      "hatch": true,
+      "title": "Electronics Mode Manufacturing Export & Send to CAM (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Manufacturing export panel with Gerber RS-274X + split PTH/NPTH Excellon .zip, CSV BOM, Pick-and-Place CPL, SVG/PDF drawings, 2-sided CNC flip dowel holes, and Send to CAM feeding camPcbIsolation.ts.",
+      "chrome": {
+        "subtitle": "Electronics Mode | Manufacturing Export & Send to CAM",
+        "right_label": "B&W mockup: Electronics 4/6",
+        "mode": "Elec",
+        "left_tools": [
+          "Schematic",
+          "2D PCB",
+          "3D PCB",
+          "Parts",
+          "Route",
+          "Pour",
+          "ERC/DRC",
+          "Export"
+        ],
+        "active_left": "Export",
+        "show_right_rail": false,
+        "show_view_cube": false,
+        "timeline_items": [
+          "DRC: 0 Errors",
+          "Gerber RS-274X + Excellon",
+          "fflate ZIP",
+          "CAM Ready: Carvera Air"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 96,
+          "y": 52,
+          "w": 1172,
+          "h": 614,
+          "step": 40,
+          "dash": "2,6",
+          "sw": 0.55
+        },
+        {
+          "type": "rect",
+          "x": 100,
+          "y": 58,
+          "w": 438,
+          "h": 594,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 86,
+          "txt": "CAM Processor & Manufacturing Export",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "badge",
+          "x": 118,
+          "y": 98,
+          "w": 402,
+          "h": 24,
+          "label": "Variant: Standard (24 parts)   |   DRC: 0 Errors, 2 Warnings",
+          "bold": false,
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 144,
+          "txt": "1. Fab Package — Gerber RS-274X + Excellon (.zip)",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "checkbox",
+          "x": 122,
+          "y": 156,
+          "label": "Copper Top/Bot (.gtl, .gbl)",
+          "checked": true,
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 122,
+          "y": 182,
+          "label": "Solder Mask (.gts, .gbs) & Silk (.gto, .gbo)",
+          "checked": true,
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 122,
+          "y": 208,
+          "label": "Board Outline (.gko) + Inner layers (if 4L)",
+          "checked": true,
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 122,
+          "y": 234,
+          "label": "Excellon Drills (.drl: PTH + NPTH split)",
+          "checked": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 118,
+          "y": 262,
+          "w": 402,
+          "h": 34,
+          "label": "Export Gerber + Excellon ZIP (fflate)",
+          "active": true,
+          "size": 12
+        },
+        {
+          "type": "line",
+          "x1": 118,
+          "y1": 310,
+          "x2": 520,
+          "y2": 310,
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 334,
+          "txt": "2. Assembly Data & Drawings",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 118,
+          "y": 348,
+          "w": 195,
+          "h": 32,
+          "label": "CSV BOM (MPN / LCSC)",
+          "active": false,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 325,
+          "y": 348,
+          "w": 195,
+          "h": 32,
+          "label": "Pick-and-Place CPL",
+          "active": false,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 118,
+          "y": 388,
+          "w": 195,
+          "h": 30,
+          "label": "Schematic SVG / PDF",
+          "active": false,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 325,
+          "y": 388,
+          "w": 195,
+          "h": 30,
+          "label": "Assembly Drawing",
+          "active": false,
+          "size": 11.5
+        },
+        {
+          "type": "line",
+          "x1": 118,
+          "y1": 434,
+          "x2": 520,
+          "y2": 434,
+          "sw": 1.1
+        },
+        {
+          "type": "text",
+          "x": 118,
+          "y": 458,
+          "txt": "3. Shop CNC Isolation Milling Handoff",
+          "size": 12.5,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 118,
+          "y": 470,
+          "w": 402,
+          "options": ["Carvera Air", "CNCEST 3040"],
+          "active": "Carvera Air",
+          "label": "Machine",
+          "h": 24,
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 122,
+          "y": 506,
+          "label": "Add 2-sided flip alignment dowel holes",
+          "checked": true,
+          "size": 11.5
+        },
+        {
+          "type": "checkbox",
+          "x": 122,
+          "y": 532,
+          "label": "Include drill + board cutout ops",
+          "checked": true,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 118,
+          "y": 562,
+          "w": 402,
+          "h": 38,
+          "label": "Send to CAM  (camPcbIsolation.ts)",
+          "active": true,
+          "size": 12.5
+        },
+        {
+          "type": "text",
+          "x": 122,
+          "y": 622,
+          "txt": "Also supports Design Blocks & ODB++ (Phase 8)",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 564,
+          "y": 62,
+          "w": 688,
+          "h": 590,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 584,
+          "y": 90,
+          "txt": "Export Preview: Gerber Layers + CNC Isolation Toolpath",
+          "size": 13.5,
+          "bold": true
+        },
+        {
+          "type": "pill_row",
+          "x": 584,
+          "y": 104,
+          "w": 648,
+          "options": ["F.Cu", "B.Cu", "Mask", "Silk", "Drill", "CNC Iso"],
+          "active": "CNC Iso",
+          "h": 26,
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 604,
+          "y": 160,
+          "w": 608,
+          "h": 324,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 2.6,
+          "rx": 14
+        },
+        {
+          "type": "rect",
+          "x": 640,
+          "y": 196,
+          "w": 536,
+          "h": 252,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 8
+        },
+        {
+          "type": "circle",
+          "cx": 620,
+          "cy": 322,
+          "r": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "circle",
+          "cx": 1196,
+          "cy": 322,
+          "r": 11,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "text",
+          "x": 656,
+          "y": 222,
+          "txt": "generatePcbIsolation25d() -> 2 isolation passes around pads & traces",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 674,
+          "y": 254,
+          "w": 176,
+          "h": 130,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 10
+        },
+        {
+          "type": "rect",
+          "x": 692,
+          "y": 272,
+          "w": 140,
+          "h": 94,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 762,
+          "cy": 320,
+          "txt": "Copper Island",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 850,
+          "y1": 320,
+          "x2": 962,
+          "y2": 320,
+          "sw": 6.0
+        },
+        {
+          "type": "rect",
+          "x": 962,
+          "y": 266,
+          "w": 170,
+          "h": 108,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.6,
+          "rx": 10
+        },
+        {
+          "type": "circle",
+          "cx": 1012,
+          "cy": 320,
+          "r": 16,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "circle",
+          "cx": 1082,
+          "cy": 320,
+          "r": 16,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "text",
+          "x": 656,
+          "y": 420,
+          "txt": "Flip alignment dowel pins: X=3 mm & X=77 mm (centerline)",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 604,
+          "y": 506,
+          "w": 608,
+          "h": 112,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 6
+        },
+        {
+          "type": "text",
+          "x": 622,
+          "y": 532,
+          "txt": "ZIP Contents (sensor-board-gerbers.zip):",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 622,
+          "y": 554,
+          "txt": "board.gtl  board.gbl  board.gts  board.gbs  board.gto  board.gbo  board.gko",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 622,
+          "y": 576,
+          "txt": "board-PTH.drl  board-NPTH.drl  |  BOM.csv  CPL-top.csv  CPL-bot.csv",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 622,
+          "y": 600,
+          "txt": "RefDes, Value, Footprint, Qty, MPN/LCSC verified; no personal info",
+          "size": 10.5
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-05-inner-pcb-routing",
+      "layout": "inner",
+      "hatch": true,
+      "title": "Electronics Mode 2D PCB Touch Routing (Inner Screen 752x835)",
+      "caption": "752x835 Z Fold inner screen. Crease-safe at fold x=376: Route & IPC card strictly left of crease with >=44 px targets; 2D PCB canvas right of crease with pad snap crosshair, 45 deg lock guide, tap-to-highlight net, and one-tap Top | Bottom | Via pill.",
+      "chrome": {
+        "status_pill": "Electronics - 2D PCB Touch Route (752x835)",
+        "mode": "Elec",
+        "left_tools": ["Sch", "PCB", "3D", "Parts", "Route", "DRC", "Exp"],
+        "active_left": "Route",
+        "right_tools": ["Select", "Move", "Rot", "Undo", "Redo", "Units", "Set"]
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 66,
+          "w": 272,
+          "h": 706,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 94,
+          "txt": "Route & IPC Bar",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 108,
+          "y": 108,
+          "w": 240,
+          "h": 46,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 128,
+          "txt": "Active Net: +24V_MTR",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 146,
+          "txt": "Tap pad/trace to highlight",
+          "size": 10.5
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 166,
+          "w": 240,
+          "h": 46,
+          "label": "45 deg Lock: ON",
+          "active": true,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 222,
+          "w": 240,
+          "h": 46,
+          "label": "Pad Snapping: ON (0.4 mm)",
+          "active": true,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 278,
+          "w": 240,
+          "h": 46,
+          "label": "Highlight Whole Net: ON",
+          "active": true,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "rect",
+          "x": 108,
+          "y": 342,
+          "w": 240,
+          "h": 114,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 366,
+          "txt": "IPC-2152 / 2221 Quick Calc",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 390,
+          "txt": "3.0 A  |  1 oz Cu  |  10 C rise",
+          "size": 11.5
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 414,
+          "txt": "Width: 1.54 mm (61 mil)",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 438,
+          "txt": "Rail preset: 24V Stepper",
+          "size": 11
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 470,
+          "w": 240,
+          "h": 46,
+          "label": "Preset: Shop CNC Milled",
+          "active": false,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 526,
+          "w": 240,
+          "h": 46,
+          "label": "Preset: Fab Standard (JLCPCB)",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 590,
+          "w": 114,
+          "h": 46,
+          "label": "Rip Up",
+          "active": false,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 234,
+          "y": 590,
+          "w": 114,
+          "h": 46,
+          "label": "Run DRC",
+          "active": true,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 674,
+          "txt": "Left of fold x=376",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 694,
+          "txt": "All touch targets >= 44 px",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 714,
+          "txt": "Crease-safe panel docking",
+          "size": 11
+        },
+        {
+          "type": "badge",
+          "x": 388,
+          "y": 74,
+          "w": 268,
+          "h": 30,
+          "label": "2D PCB Canvas (right of fold)",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 118,
+          "w": 268,
+          "h": 496,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 14
+        },
+        {
+          "type": "rect",
+          "x": 404,
+          "y": 136,
+          "w": 236,
+          "h": 460,
+          "fill": "url(#hatch)",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 8
+        },
+        {
+          "type": "rect",
+          "x": 430,
+          "y": 176,
+          "w": 84,
+          "h": 54,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 472,
+          "cy": 203,
+          "txt": "J1",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "circle",
+          "cx": 472,
+          "cy": 252,
+          "r": 16,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 2
+        },
+        {
+          "type": "circle",
+          "cx": 472,
+          "cy": 252,
+          "r": 6,
+          "fill": "#ffffff",
+          "stroke": "#ffffff",
+          "sw": 1
+        },
+        {
+          "type": "line",
+          "x1": 444,
+          "y1": 252,
+          "x2": 500,
+          "y2": 252,
+          "sw": 1.4,
+          "dash": "3,3"
+        },
+        {
+          "type": "line",
+          "x1": 472,
+          "y1": 224,
+          "x2": 472,
+          "y2": 280,
+          "sw": 1.4,
+          "dash": "3,3"
+        },
+        {
+          "type": "polyline",
+          "pts": [
+            [472, 268],
+            [472, 344],
+            [534, 406],
+            [534, 492]
+          ],
+          "fill": "none",
+          "stroke": "#000000",
+          "sw": 6.0,
+          "closed": false
+        },
+        {
+          "type": "circle",
+          "cx": 534,
+          "cy": 406,
+          "r": 12,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4
+        },
+        {
+          "type": "circle",
+          "cx": 534,
+          "cy": 406,
+          "r": 4.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "rect",
+          "x": 494,
+          "y": 492,
+          "w": 116,
+          "h": 72,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2,
+          "rx": 6
+        },
+        {
+          "type": "centered_text",
+          "cx": 552,
+          "cy": 528,
+          "txt": "U1 (Tap Net)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 506,
+          "y1": 252,
+          "x2": 584,
+          "y2": 330,
+          "sw": 1.6,
+          "dash": "4,3"
+        },
+        {
+          "type": "rect",
+          "x": 528,
+          "y": 236,
+          "w": 100,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 578,
+          "cy": 248,
+          "txt": "Snap + 45 deg",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 530,
+          "y": 442,
+          "w": 104,
+          "h": 24,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.4,
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 582,
+          "cy": 454,
+          "txt": "+24V_MTR",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 632,
+          "w": 268,
+          "h": 62,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.4,
+          "rx": 31
+        },
+        {
+          "type": "button",
+          "x": 398,
+          "y": 640,
+          "w": 80,
+          "h": 46,
+          "label": "Top",
+          "active": true,
+          "rx": 23,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 482,
+          "y": 640,
+          "w": 82,
+          "h": 46,
+          "label": "Bottom",
+          "active": false,
+          "rx": 23,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 568,
+          "y": 640,
+          "w": 78,
+          "h": 46,
+          "label": "Via",
+          "active": false,
+          "rx": 23,
+          "size": 12
+        },
+        {
+          "type": "centered_text",
+          "cx": 522,
+          "cy": 718,
+          "txt": "One-tap Top / Bottom / Via pill (46 px)",
+          "size": 11,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-06-inner-schematic-mfg",
+      "layout": "inner",
+      "title": "Electronics Mode Schematic & Export (Inner Screen 752x835)",
+      "caption": "752x835 Z Fold inner screen. Parts & Export card strictly left of fold x=376 with >=44 px targets; Schematic view right of fold showing U1, R1, C1, wires, +3V3/GND, No-Connect (X), and tap-to-highlight net.",
+      "chrome": {
+        "status_pill": "Electronics - Schematic & Export (752x835)",
+        "mode": "Elec",
+        "left_tools": ["Sch", "PCB", "3D", "Parts", "Wire", "ERC", "Exp"],
+        "active_left": "Sch",
+        "right_tools": ["Select", "Move", "Rot", "Undo", "Redo", "Units", "Set"]
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 92,
+          "y": 66,
+          "w": 272,
+          "h": 706,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 94,
+          "txt": "Parts & Quick Export",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 108,
+          "y": 108,
+          "w": 240,
+          "h": 44,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.3,
+          "rx": 7
+        },
+        {
+          "type": "text",
+          "x": 120,
+          "y": 135,
+          "txt": "Search offline library...",
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 164,
+          "w": 114,
+          "h": 46,
+          "label": "R / C 0805",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 234,
+          "y": 164,
+          "w": 114,
+          "h": 46,
+          "label": "AMS1117",
+          "active": true,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 220,
+          "w": 114,
+          "h": 46,
+          "label": "ESP32",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 234,
+          "y": 220,
+          "w": 114,
+          "h": 46,
+          "label": "+3V3 / GND",
+          "active": false,
+          "rx": 7,
+          "size": 11.5
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 276,
+          "w": 240,
+          "h": 46,
+          "label": "Add Wire / Net Label",
+          "active": false,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "line",
+          "x1": 108,
+          "y1": 340,
+          "x2": 348,
+          "y2": 340,
+          "sw": 1.2
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 366,
+          "txt": "Manufacturing Export",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 382,
+          "w": 240,
+          "h": 46,
+          "label": "Gerber + Excellon .zip",
+          "active": true,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 438,
+          "w": 240,
+          "h": 46,
+          "label": "CSV BOM & CPL Export",
+          "active": false,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 494,
+          "w": 240,
+          "h": 46,
+          "label": "Send to CAM (Carvera Air)",
+          "active": true,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "button",
+          "x": 108,
+          "y": 550,
+          "w": 240,
+          "h": 46,
+          "label": "3D PCB & Clash Check",
+          "active": false,
+          "rx": 7,
+          "size": 12
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 642,
+          "txt": "ERC: 0 Errors (1 NC pin OK)",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 666,
+          "txt": "Saved offline in .3da (v18)",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 108,
+          "y": 690,
+          "txt": "Touch targets >= 44 px",
+          "size": 11
+        },
+        {
+          "type": "badge",
+          "x": 388,
+          "y": 74,
+          "w": 268,
+          "h": 30,
+          "label": "Schematic (right of fold)",
+          "size": 11.5
+        },
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 118,
+          "w": 268,
+          "h": 546,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "rx": 10
+        },
+        {
+          "type": "grid",
+          "x": 398,
+          "y": 128,
+          "w": 248,
+          "h": 526,
+          "step": 32,
+          "dash": "2,6",
+          "sw": 0.55
+        },
+        {
+          "type": "line",
+          "x1": 496,
+          "y1": 176,
+          "x2": 544,
+          "y2": 176,
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 520,
+          "cy": 160,
+          "txt": "+3V3",
+          "size": 12,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 520,
+          "y1": 176,
+          "x2": 520,
+          "y2": 228,
+          "sw": 2.8
+        },
+        {
+          "type": "rect",
+          "x": 456,
+          "y": 228,
+          "w": 128,
+          "h": 114,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.2
+        },
+        {
+          "type": "centered_text",
+          "cx": 520,
+          "cy": 272,
+          "txt": "U1",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "centered_text",
+          "cx": 520,
+          "cy": 294,
+          "txt": "AMS1117-3.3",
+          "size": 11
+        },
+        {
+          "type": "line",
+          "x1": 584,
+          "y1": 276,
+          "x2": 616,
+          "y2": 276,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 608,
+          "y1": 268,
+          "x2": 624,
+          "y2": 284,
+          "sw": 2.4
+        },
+        {
+          "type": "line",
+          "x1": 624,
+          "y1": 268,
+          "x2": 608,
+          "y2": 284,
+          "sw": 2.4
+        },
+        {
+          "type": "text",
+          "x": 592,
+          "y": 302,
+          "txt": "NC (X)",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 456,
+          "y1": 286,
+          "x2": 420,
+          "y2": 286,
+          "sw": 2.0
+        },
+        {
+          "type": "rect",
+          "x": 410,
+          "y": 356,
+          "w": 20,
+          "h": 58,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 420,
+          "y1": 286,
+          "x2": 420,
+          "y2": 356,
+          "sw": 2.0
+        },
+        {
+          "type": "text",
+          "x": 436,
+          "y": 388,
+          "txt": "R1 10k",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 420,
+          "y1": 414,
+          "x2": 420,
+          "y2": 476,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 520,
+          "y1": 342,
+          "x2": 520,
+          "y2": 476,
+          "sw": 2.0
+        },
+        {
+          "type": "circle",
+          "cx": 520,
+          "cy": 476,
+          "r": 4.5,
+          "fill": "#000000",
+          "stroke": "#000000",
+          "sw": 1
+        },
+        {
+          "type": "line",
+          "x1": 420,
+          "y1": 476,
+          "x2": 592,
+          "y2": 476,
+          "sw": 2.0
+        },
+        {
+          "type": "line",
+          "x1": 520,
+          "y1": 476,
+          "x2": 520,
+          "y2": 530,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 502,
+          "y1": 530,
+          "x2": 538,
+          "y2": 530,
+          "sw": 2.4
+        },
+        {
+          "type": "line",
+          "x1": 508,
+          "y1": 538,
+          "x2": 532,
+          "y2": 538,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 514,
+          "y1": 546,
+          "x2": 526,
+          "y2": 546,
+          "sw": 1.5
+        },
+        {
+          "type": "centered_text",
+          "cx": 520,
+          "cy": 562,
+          "txt": "GND",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 574,
+          "y1": 374,
+          "x2": 610,
+          "y2": 374,
+          "sw": 2.0
+        },
+        {
+          "type": "centered_text",
+          "cx": 592,
+          "cy": 362,
+          "txt": "+3V3",
+          "size": 10.5,
+          "bold": true
+        },
+        {
+          "type": "line",
+          "x1": 592,
+          "y1": 374,
+          "x2": 592,
+          "y2": 414,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 592,
+          "y1": 426,
+          "x2": 592,
+          "y2": 476,
+          "sw": 1.8
+        },
+        {
+          "type": "line",
+          "x1": 576,
+          "y1": 414,
+          "x2": 608,
+          "y2": 414,
+          "sw": 2.2
+        },
+        {
+          "type": "line",
+          "x1": 576,
+          "y1": 426,
+          "x2": 608,
+          "y2": 426,
+          "sw": 2.2
+        },
+        {
+          "type": "text",
+          "x": 528,
+          "y": 424,
+          "txt": "C1 10uF",
+          "size": 10.5
+        },
+        {
+          "type": "rect",
+          "x": 420,
+          "y": 594,
+          "w": 206,
+          "h": 42,
+          "fill": "#f2f2f2",
+          "stroke": "#000000",
+          "sw": 1.5,
+          "rx": 21
+        },
+        {
+          "type": "centered_text",
+          "cx": 523,
+          "cy": 615,
+          "txt": "Net Highlighted: +3V3",
+          "size": 11.5,
+          "bold": true
+        },
+        {
+          "type": "centered_text",
+          "cx": 522,
+          "cy": 698,
+          "txt": "Switch: Sch <-> 2D PCB <-> 3D",
+          "size": 11,
+          "bold": true
+        }
+      ]
+    }
+  ]
+}
