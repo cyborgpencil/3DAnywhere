@@ -6,12 +6,17 @@ import {
   type FeatureHostContext,
 } from '@3da/core';
 import {
+  buildElectronicsPcbRailActions,
   buildElectronicsRailActions,
   ELECTRONICS_TOOL_LABELS,
+  PCB_TOOL_LABELS,
   type ElectronicsToolId,
+  type ElectronicsWorkspaceView,
+  type PcbToolId,
 } from './electronicsTools';
 import { runSchematicErc, type ErcFinding, type ErcReport } from './model/ercEngine';
 import { rotate90Deg } from './model/geometry';
+import type { PcbBendFlip, PcbRouteAngleMode, PcbRouteLayer } from './model/pcbRouting';
 import {
   copySelectedItems,
   deleteSelectedItems,
@@ -23,13 +28,24 @@ import {
   type SchematicSelection,
 } from './model/schematicOps';
 import { setActiveSheet } from './model/sheetOps';
+import type { MechanicalSketchSource } from './model/sketchToPcb';
+import { useElectronicsPcbState } from './useElectronicsPcbState';
 
 export type ElectronicsRightTab = 'inspect' | 'sheets' | 'erc';
 
 /** Props passed to the lazy-loaded `ElectronicsChrome` component. */
 export type ElectronicsChromeRenderProps = {
   readonly data: ElectronicsProjectData;
+  readonly mechanicalSketches: readonly MechanicalSketchSource[];
+  readonly workspaceView: ElectronicsWorkspaceView;
   readonly tool: ElectronicsToolId;
+  readonly pcbTool: PcbToolId;
+  readonly pcbLayer: PcbRouteLayer;
+  readonly pcbAngleMode: PcbRouteAngleMode;
+  readonly pcbBendFlip: PcbBendFlip;
+  readonly selectedFootprintIds: readonly string[];
+  readonly activeNetClassId: string;
+  readonly pcbRightTab: 'route' | 'ipc';
   readonly selection: SchematicSelection;
   readonly selectedLibraryPartId: string;
   readonly placementRotation: ElectronicsRotationDeg;
@@ -40,7 +56,19 @@ export type ElectronicsChromeRenderProps = {
   readonly ercReport: ErcReport | null;
   readonly ercFocus: ErcFinding | null;
   readonly hasClipboard: boolean;
+  readonly onWorkspaceViewChange: (view: ElectronicsWorkspaceView) => void;
   readonly onToolChange: (tool: ElectronicsToolId) => void;
+  readonly onPcbToolChange: (tool: PcbToolId) => void;
+  readonly onPcbLayerChange: (layer: PcbRouteLayer) => void;
+  readonly onPcbAngleModeChange: (mode: PcbRouteAngleMode) => void;
+  readonly onToggleBendFlip: () => void;
+  readonly onSelectFootprints: (ids: readonly string[]) => void;
+  readonly onActiveNetClassChange: (id: string) => void;
+  readonly onPcbRightTabChange: (tab: 'route' | 'ipc') => void;
+  readonly onCrossProbeToSchematic: (footprintId: string) => void;
+  readonly onRotateFootprint: () => void;
+  readonly onFlipFootprint: () => void;
+  readonly onToggleFootprintLock: () => void;
   readonly onSelectLibraryPart: (partId: string) => void;
   readonly onSelectionChange: (sel: SchematicSelection) => void;
   readonly onHighlightNet: (netId: string | null) => void;
@@ -65,6 +93,7 @@ export type ElectronicsChromeRenderProps = {
 export type ElectronicsFeatureSessionDeps = {
   readonly host: FeatureHostContext;
   readonly electronics: ElectronicsProjectData | undefined;
+  readonly mechanicalSketches?: readonly MechanicalSketchSource[] | undefined;
   readonly onCommitElectronics: (next: ElectronicsProjectData, label: string) => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
@@ -271,6 +300,8 @@ function useElectronicsPhase2Callbacks(args: {
 
 function buildElectronicsChromeProps(args: {
   readonly s: ReturnType<typeof useElectronicsSessionState>;
+  readonly pcb: ReturnType<typeof useElectronicsPcbState>;
+  readonly mechanicalSketches: readonly MechanicalSketchSource[];
   readonly actions: ReturnType<typeof useElectronicsEditActions>;
   readonly p2: ReturnType<typeof useElectronicsPhase2Callbacks>;
   readonly onCommit: (next: ElectronicsProjectData, label: string) => void;
@@ -278,10 +309,19 @@ function buildElectronicsChromeProps(args: {
   readonly onRedo: () => void;
   readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
 }): ElectronicsChromeRenderProps {
-  const { s, actions, p2 } = args;
+  const { s, pcb, actions, p2 } = args;
   return {
     data: s.data,
+    mechanicalSketches: args.mechanicalSketches,
+    workspaceView: pcb.workspaceView,
     tool: s.tool,
+    pcbTool: pcb.pcbTool,
+    pcbLayer: pcb.pcbLayer,
+    pcbAngleMode: pcb.pcbAngleMode,
+    pcbBendFlip: pcb.pcbBendFlip,
+    selectedFootprintIds: pcb.selectedFootprintIds,
+    activeNetClassId: pcb.activeNetClassId,
+    pcbRightTab: pcb.pcbRightTab,
     selection: s.selection,
     selectedLibraryPartId: s.selectedLibraryPartId,
     placementRotation: s.placementRotation,
@@ -293,9 +333,21 @@ function buildElectronicsChromeProps(args: {
     ercFocus: s.ercFocus,
     ...actions,
     ...p2,
+    onWorkspaceViewChange: pcb.setWorkspaceView,
     onToolChange: s.setTool,
+    onPcbToolChange: pcb.setPcbTool,
+    onPcbLayerChange: pcb.setPcbLayer,
+    onPcbAngleModeChange: pcb.setPcbAngleMode,
+    onToggleBendFlip: pcb.onToggleBendFlip,
+    onSelectFootprints: pcb.onSelectFootprints,
+    onActiveNetClassChange: pcb.setActiveNetClassId,
+    onPcbRightTabChange: pcb.setPcbRightTab,
+    onCrossProbeToSchematic: pcb.onCrossProbeToSchematic,
+    onRotateFootprint: pcb.onRotateSelectedFootprint,
+    onFlipFootprint: pcb.onFlipSelectedFootprint,
+    onToggleFootprintLock: pcb.onToggleSelectedFootprintLock,
     onSelectLibraryPart: s.setSelectedLibraryPartId,
-    onSelectionChange: s.setSelection,
+    onSelectionChange: pcb.syncSelectionFromSchematic,
     onHighlightNet: s.setHighlightedNetId,
     onPendingLabelChange: s.setPendingLabelName,
     onPendingBusNameChange: s.setPendingBusName,
@@ -307,9 +359,47 @@ function buildElectronicsChromeProps(args: {
   };
 }
 
-/** Feature-owned Electronics Mode session hook (Phases 1-2 schematic state & left-rail actions). */
+function buildActiveRailActions(
+  s: ReturnType<typeof useElectronicsSessionState>,
+  pcb: ReturnType<typeof useElectronicsPcbState>,
+  actions: ReturnType<typeof useElectronicsEditActions>,
+) {
+  const selectedFp = s.data.pcb2d.footprints.find((f) => f.id === pcb.selectedFootprintIds[0]);
+  return pcb.workspaceView === 'pcb'
+    ? buildElectronicsPcbRailActions({
+        activeTool: pcb.pcbTool,
+        hasFootprintSelection: pcb.selectedFootprintIds.length > 0,
+        isLocked: selectedFp?.locked ?? false,
+        onTool: pcb.setPcbTool,
+        onRotate: pcb.onRotateSelectedFootprint,
+        onFlip: pcb.onFlipSelectedFootprint,
+        onToggleLock: pcb.onToggleSelectedFootprintLock,
+      })
+    : buildElectronicsRailActions({
+        activeTool: s.tool,
+        hasSelection: hasAnySelection(s.selection),
+        hasPartSelection: s.selection.partIds.length > 0,
+        onTool: (nextTool) => {
+          s.setTool(nextTool);
+          if (nextTool === 'power') s.setSelectedLibraryPartId('pwr-3v3');
+        },
+        onRotate: actions.onRotateSelection,
+        onMirror: actions.onMirrorSelection,
+        onDelete: actions.onDeleteSelection,
+      });
+}
+
+/** Feature-owned Electronics Mode session hook (Phases 1-3 Schematic, ERC, 2D PCB & Sketch-to-PCB). */
 export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
-  const { host, electronics, onCommitElectronics, onUndo, onRedo, renderChrome } = deps;
+  const {
+    host,
+    electronics,
+    mechanicalSketches = [],
+    onCommitElectronics,
+    onUndo,
+    onRedo,
+    renderChrome,
+  } = deps;
   const s = useElectronicsSessionState(electronics);
   const onToast = useCallback(
     (text: string, tone?: 'success' | 'warn') => {
@@ -326,6 +416,12 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
     onCommit: onCommitElectronics,
     showToast: onToast,
   });
+  const pcb = useElectronicsPcbState({
+    dataRef: s.dataRef,
+    setSelection: s.setSelection,
+    onCommit: onCommitElectronics,
+    onToast,
+  });
   const p2 = useElectronicsPhase2Callbacks({ s, onCommitElectronics, onToast });
   useRegisterElectronicsModeSlot({
     host,
@@ -336,27 +432,14 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
     setActive: s.setActive,
     setSelectedLibraryPartId: s.setSelectedLibraryPartId,
   });
-  const railActions = useMemo(
-    () =>
-      buildElectronicsRailActions({
-        activeTool: s.tool,
-        hasSelection: hasAnySelection(s.selection),
-        hasPartSelection: s.selection.partIds.length > 0,
-        onTool: (nextTool) => {
-          s.setTool(nextTool);
-          if (nextTool === 'power') s.setSelectedLibraryPartId('pwr-3v3');
-        },
-        onRotate: actions.onRotateSelection,
-        onMirror: actions.onMirrorSelection,
-        onDelete: actions.onDeleteSelection,
-      }),
-    [actions.onDeleteSelection, actions.onMirrorSelection, actions.onRotateSelection, s],
-  );
+  const railActions = useMemo(() => buildActiveRailActions(s, pcb, actions), [actions, pcb, s]);
   const render = (): ReactNode =>
     s.active
       ? renderChrome(
           buildElectronicsChromeProps({
             s,
+            pcb,
+            mechanicalSketches,
             actions,
             p2,
             onCommit: onCommitElectronics,
@@ -369,7 +452,8 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
   return {
     active: s.active,
     activeTool: s.tool,
-    activeToolLabel: ELECTRONICS_TOOL_LABELS[s.tool],
+    activeToolLabel:
+      pcb.workspaceView === 'pcb' ? PCB_TOOL_LABELS[pcb.pcbTool] : ELECTRONICS_TOOL_LABELS[s.tool],
     railActions,
     enter: s.enter,
     exit: s.exit,

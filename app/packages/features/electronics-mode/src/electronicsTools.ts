@@ -84,6 +84,121 @@ function editAction(
   };
 }
 
+export type ElectronicsWorkspaceView = 'schematic' | 'pcb';
+
+export type PcbToolId = 'select' | 'route' | 'via' | 'ripup' | 'hole';
+
+export const PCB_TOOL_LABELS: Readonly<Record<PcbToolId, string>> = {
+  select: 'Select PCB',
+  route: 'Route Trace',
+  via: 'Place Via',
+  ripup: 'Rip-up',
+  hole: 'Mount Hole',
+};
+
+const PCB_TOOL_SPECS: readonly {
+  readonly id: PcbToolId;
+  readonly testId: string;
+  readonly label: string;
+  readonly icon: LeftRailPartAction['icon'];
+  readonly tip: string;
+}[] = [
+  {
+    id: 'select',
+    testId: 'rail-pcb-select',
+    label: 'Select',
+    icon: 'select',
+    tip: 'Select / move footprint or highlight net',
+  },
+  {
+    id: 'route',
+    testId: 'rail-pcb-route',
+    label: 'Route',
+    icon: 'line',
+    tip: 'Manual 45/90 deg copper routing',
+  },
+  {
+    id: 'via',
+    testId: 'rail-pcb-via',
+    label: 'Via',
+    icon: 'circle',
+    tip: 'Place plated via and flip layer',
+  },
+  {
+    id: 'ripup',
+    testId: 'rail-pcb-ripup',
+    label: 'Rip-up',
+    icon: 'x',
+    tip: 'Remove trace segment or via',
+  },
+  {
+    id: 'hole',
+    testId: 'rail-pcb-hole',
+    label: 'Hole',
+    icon: 'hole',
+    tip: 'Place M3 mounting hole',
+  },
+];
+
+/** Builds left-rail actions when Electronics Mode shows the 2D PCB workspace. */
+export function buildElectronicsPcbRailActions(args: {
+  readonly activeTool: PcbToolId;
+  readonly hasFootprintSelection: boolean;
+  readonly isLocked: boolean;
+  readonly onTool: (tool: PcbToolId) => void;
+  readonly onRotate: () => void;
+  readonly onFlip: () => void;
+  readonly onToggleLock: () => void;
+}): readonly LeftRailPartAction[] {
+  const tools: LeftRailPartAction[] = PCB_TOOL_SPECS.map((s) => ({
+    id: `pcb-${s.id}`,
+    testId: s.testId,
+    label: s.label,
+    tooltipLabel: s.tip,
+    icon: s.icon,
+    disabledReason: '',
+    enabled: true,
+    active: args.activeTool === s.id,
+    onTap: () => {
+      args.onTool(s.id);
+    },
+  }));
+  return [
+    ...tools,
+    editAction(
+      'pcb-rotate',
+      'rail-pcb-rotate',
+      'Rotate',
+      'Rotate footprint 90 deg (R)',
+      'rotate',
+      args.isLocked ? 'Footprint is locked' : 'Select a footprint first',
+      args.hasFootprintSelection && !args.isLocked,
+      args.onRotate,
+      'R',
+    ),
+    editAction(
+      'pcb-flip',
+      'rail-pcb-flip',
+      'Flip',
+      'Mirror footprint to Top/Bottom',
+      'mirror',
+      args.isLocked ? 'Footprint is locked' : 'Select a footprint first',
+      args.hasFootprintSelection && !args.isLocked,
+      args.onFlip,
+    ),
+    editAction(
+      'pcb-lock',
+      'rail-pcb-lock',
+      args.isLocked ? 'Unlock' : 'Lock',
+      'Lock or unlock footprint placement',
+      args.isLocked ? 'unlock' : 'lock',
+      'Select a footprint first',
+      args.hasFootprintSelection,
+      args.onToggleLock,
+    ),
+  ];
+}
+
 /** Builds left-rail actions for Electronics Mode (Phase 1 Schematic). */
 export function buildElectronicsRailActions(args: {
   readonly activeTool: ElectronicsToolId;

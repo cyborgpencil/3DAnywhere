@@ -157,8 +157,27 @@ function syncFootprints(data: ElectronicsProjectData): readonly PcbFootprintInst
     data.pcb2d.footprints.map((fp) => [fp.partId, fp]),
   );
   const seenDeviceIds = new Set<string>();
+  const occupied = new Set(
+    data.pcb2d.footprints.map(
+      (fp) => `${String(Math.round(fp.xMm))},${String(Math.round(fp.yMm))}`,
+    ),
+  );
   const next: PcbFootprintInstance[] = [];
   let autoIdx = 0;
+  const nextFreeSlot = (): { readonly xMm: number; readonly yMm: number } => {
+    for (;;) {
+      const col = autoIdx % 4;
+      const row = Math.floor(autoIdx / 4);
+      autoIdx += 1;
+      const xMm = roundMm(12 + col * 12);
+      const yMm = roundMm(12 + row * 10);
+      const key = `${String(Math.round(xMm))},${String(Math.round(yMm))}`;
+      if (!occupied.has(key)) {
+        occupied.add(key);
+        return { xMm, yMm };
+      }
+    }
+  };
   for (const sheet of data.sheets) {
     for (const part of sheet.parts) {
       const lib = getLibraryPart(part.libraryPartId);
@@ -176,21 +195,19 @@ function syncFootprints(data: ElectronicsProjectData): readonly PcbFootprintInst
           footprintId,
         });
       } else {
-        const col = autoIdx % 4;
-        const row = Math.floor(autoIdx / 4);
+        const slot = nextFreeSlot();
         next.push({
           id: `fp-${deviceId}`,
           partId: deviceId,
           refDes: part.refDes,
           value: part.value,
           footprintId,
-          xMm: roundMm(12 + col * 12),
-          yMm: roundMm(12 + row * 10),
+          xMm: slot.xMm,
+          yMm: slot.yMm,
           rotationDeg: 0,
           side: 'top',
           locked: false,
         });
-        autoIdx += 1;
       }
     }
   }

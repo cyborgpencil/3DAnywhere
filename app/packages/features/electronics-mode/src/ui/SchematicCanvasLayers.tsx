@@ -264,7 +264,21 @@ export function SchematicSheetBar(props: {
   readonly onCommit: (next: ElectronicsProjectData, label: string) => void;
 }): ReactElement {
   return (
-    <div className="elec-sheet-bar" data-testid="elec-sheet-bar" role="tablist" aria-label="Sheets">
+    <div
+      className="elec-sheet-bar"
+      data-testid="elec-sheet-bar"
+      role="tablist"
+      aria-label="Sheets"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+      }}
+      onPointerUp={(e) => {
+        e.stopPropagation();
+      }}
+      onPointerMove={(e) => {
+        e.stopPropagation();
+      }}
+    >
       {props.data.sheets.map((s) => {
         const active = s.id === props.data.activeSheetId;
         return (
@@ -310,7 +324,18 @@ export function SchematicStageHud(props: {
 }): ReactElement {
   return (
     <>
-      <div className="elec-stage-hud">
+      <div
+        className="elec-stage-hud"
+        onPointerDown={(e) => {
+          e.stopPropagation();
+        }}
+        onPointerUp={(e) => {
+          e.stopPropagation();
+        }}
+        onPointerMove={(e) => {
+          e.stopPropagation();
+        }}
+      >
         <button
           type="button"
           className="elec-hud-btn"

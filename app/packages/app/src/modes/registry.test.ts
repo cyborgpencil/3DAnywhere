@@ -31,6 +31,13 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       { id: 'motion', label: 'Motion', shortcut: 'Alt+7', digit: 'Digit7' },
       { id: 'measure', label: 'Measure', shortcut: 'Alt+9', digit: 'Digit9' },
       { id: 'render', label: 'Render', shortcut: 'Alt+0', digit: 'Digit0' },
+      {
+        id: 'electronics',
+        label: 'Electronics',
+        shortLabel: 'Elec',
+        shortcut: '',
+        digit: '',
+      },
     ]);
     expect(options.every((o) => o.disabledReason === undefined)).toBe(true);
     expect(getModeManifest('part')?.ownObjectTypes).toEqual(['body']);
@@ -102,6 +109,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
       'cam',
       'measure',
       'render',
+      'electronics',
     ]);
 
     const cache = new Map<ModeId, Promise<ModeModule>>();
@@ -138,6 +146,7 @@ describe('MODE_REGISTRY (Chunk 0)', () => {
         'motion',
         'measure',
         'render',
+        'electronics',
       ]);
       const cache = new Map<ModeId, Promise<ModeModule>>();
       expect(await loadModeModule('draw', MODE_REGISTRY, cache)).toBeNull();
@@ -196,22 +205,22 @@ describe('Render mode (renderMode flag)', () => {
 });
 
 describe('Electronics mode (electronicsMode flag)', () => {
-  it('is disabled by default, dropdown-only with no Alt+digit shortcut when enabled', async () => {
-    expect(enabledModeOptions().some((o) => o.id === 'electronics')).toBe(false);
-    expect(await loadModeModule('electronics', MODE_REGISTRY, new Map())).toBeNull();
+  it('is enabled by default as dropdown-only (no Alt+digit) and can be opted out via ?flag-electronicsMode=0', async () => {
+    const electronics = enabledModeOptions().find((o) => o.id === 'electronics');
+    expect(electronics).toEqual({
+      id: 'electronics',
+      label: 'Electronics',
+      shortLabel: 'Elec',
+      shortcut: '',
+      digit: '',
+    });
+    expect(collectModeCommands().some((c) => c.id === 'mode.electronics')).toBe(true);
+    const loaded = await loadModeModule('electronics', MODE_REGISTRY, new Map());
+    expect(loaded?.id).toBe('electronics');
     try {
-      setFeatureFlagOverride('electronicsMode', true);
-      const electronics = enabledModeOptions().find((o) => o.id === 'electronics');
-      expect(electronics).toEqual({
-        id: 'electronics',
-        label: 'Electronics',
-        shortLabel: 'Elec',
-        shortcut: '',
-        digit: '',
-      });
-      expect(collectModeCommands().some((c) => c.id === 'mode.electronics')).toBe(true);
-      const loaded = await loadModeModule('electronics', MODE_REGISTRY, new Map());
-      expect(loaded?.id).toBe('electronics');
+      setFeatureFlagOverride('electronicsMode', false);
+      expect(enabledModeOptions().some((o) => o.id === 'electronics')).toBe(false);
+      expect(await loadModeModule('electronics', MODE_REGISTRY, new Map())).toBeNull();
     } finally {
       resetFeatureFlags();
     }

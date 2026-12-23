@@ -11,8 +11,16 @@ function saveProof(name: string): string | null {
 }
 
 test.describe('Electronics Mode Phase 1', () => {
-  test('remains hidden behind electronicsMode flag when default OFF', async ({ page }) => {
+  test('is enabled by default in Mode dropdown (no Alt+digit) and hidden when opted out (?flag-electronicsMode=0)', async ({
+    page,
+  }) => {
     await page.goto('/?3da-test=1');
+    await page.getByTestId('mode-dropdown').click();
+    const elecItem = page.getByTestId('mode-electronics');
+    await expect(elecItem).toBeVisible();
+    await expect(elecItem.locator('kbd')).toHaveCount(0);
+
+    await page.goto('/?3da-test=1&flag-electronicsMode=0');
     await page.getByTestId('mode-dropdown').click();
     await expect(page.getByTestId('mode-electronics')).toHaveCount(0);
   });

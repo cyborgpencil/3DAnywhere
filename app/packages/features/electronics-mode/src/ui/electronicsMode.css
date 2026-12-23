@@ -434,10 +434,125 @@
   word-break: break-word;
 }
 
+.elec-view-switch {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  pointer-events: auto;
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: rgb(28 32 37 / 0.96);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.elec-view-btn {
+  min-height: 26px;
+  padding: 3px 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.elec-view-btn--on {
+  background: var(--color-accent);
+  color: #0b1314;
+}
+
+.pcb-float-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 36px;
+  z-index: 22;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.pcb-pill-group {
+  pointer-events: auto;
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: rgb(24 28 33 / 0.94);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.pcb-pill-btn {
+  pointer-events: auto;
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: #23282e;
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.pcb-pill-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pcb-pill-btn--top {
+  background: #e76f51;
+  color: #0d1114;
+}
+
+.pcb-pill-btn--bot {
+  background: #4ea8de;
+  color: #0d1114;
+}
+
+.pcb-pill-btn--on,
+.pcb-pill-btn--accent {
+  background: var(--color-accent);
+  color: #0b1314;
+}
+
+.elec-inner-tabs--pcb {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 @media (max-width: 999px), (pointer: coarse) {
+  .elec-view-switch {
+    top: 48px;
+    left: 72px;
+    width: 296px;
+    transform: none;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    box-sizing: border-box;
+    border-radius: 12px;
+  }
+
+  .elec-view-btn {
+    min-height: 44px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
   .elec-inner-tabs {
     position: absolute;
-    top: 48px;
+    top: 104px;
     left: 72px;
     width: 296px;
     z-index: 26;
@@ -445,6 +560,10 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
+  }
+
+  .elec-inner-tabs--pcb {
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .elec-right-tabs {
@@ -476,7 +595,7 @@
 
   .elec-panel {
     display: none;
-    top: 98px;
+    top: 154px;
     bottom: 54px;
     left: 72px;
     right: auto;
@@ -492,6 +611,17 @@
     bottom: 54px;
     left: 384px;
     right: 72px;
+  }
+
+  .pcb-float-bar {
+    bottom: 42px;
+  }
+
+  .pcb-pill-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 10px;
+    font-size: 12px;
   }
 
   .elec-btn,

@@ -1,0 +1,286 @@
+{
+  "chunk": "electronics-mode-p3",
+  "feature": "Electronics Mode Phase 3 - 2D PCB Core, Sketch-to-PCB, Routing, IPC-2152/2221 & Z Fold Ergonomics",
+  "guesses": [
+    "Keep Phase 3 PCB additions (cutouts, mountingHoles, silkscreenVisible, copperWeightOz) strictly optional on Schema 18 ProjectDocument.electronics so Phase 1-2 files stay 100% valid.",
+    "Expose a Schematic | 2D PCB view switcher inside Electronics Mode sharing undo/redo, selected footprint/part cross-probing, and highlighted net state.",
+    "Sketch-to-PCB extracts the largest closed non-construction line loop as boardOutlineMm, inner closed loops as cutouts, circles <= 6.5 mm as locked mounting holes, and larger circles as circular cutouts.",
+    "Inner screen (752 x 835, fold crease x=376) places Board/Route/IPC tabs left of crease (<= 368 px) and the 2D PCB canvas with floating Top | Bottom | Via and 45 deg | 90 deg pills right of crease (>= 384 px) with >= 44 px targets.",
+    "Flip electronicsMode flag default ON in Phase 3 with ?flag-electronicsMode=0 opt-out."
+  ],
+  "frames": [
+    {
+      "name": "electronics-mode-09-desktop-pcb-sketch-ipc",
+      "layout": "desktop",
+      "title": "Electronics Mode Phase 3 - 2D PCB, Sketch-to-PCB & IPC-2152/2221 (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Schematic | 2D PCB view switcher, left panel with Sketch-to-PCB picker, board outline/cutouts/holes and footprint controls, central 2D PCB canvas with locked M3 holes, connector cutout, ratsnest airwires, 45/90 deg Top/Bottom traces and vias, right panel with Net Classes and embedded IPC-2152/2221 calculator (12V/24V/48V presets), floating Top | Bottom | Via and 45 | 90 deg pills.",
+      "chrome": {
+        "subtitle": "Electronics Mode | Phase 3 2D PCB & Sketch-to-PCB",
+        "right_label": "B&W mockup: Phase 3 (1/2)",
+        "mode": "Elec",
+        "left_tools": [
+          "Select",
+          "Route",
+          "Via",
+          "Rip-up",
+          "Hole",
+          "Rotate",
+          "Flip",
+          "Lock"
+        ],
+        "active_left": "Route",
+        "show_right_rail": true,
+        "show_view_cube": false,
+        "timeline_items": [
+          "2D PCB",
+          "Sketch Linked",
+          "2-Layer",
+          "3 Unrouted",
+          "12V 3A: 1.37mm"
+        ]
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 324,
+          "y": 54,
+          "w": 612,
+          "h": 34,
+          "fill": "#f4f4f4"
+        },
+        {
+          "type": "pill_row",
+          "x": 334,
+          "y": 60,
+          "w": 592,
+          "options": ["Schematic", "2D PCB", "Cross-Probe", "1-Layer", "2-Layer"],
+          "active": "2D PCB"
+        },
+        {
+          "type": "grid",
+          "x": 324,
+          "y": 88,
+          "w": 612,
+          "h": 564,
+          "step": 28,
+          "dash": "2,6",
+          "sw": 0.5
+        },
+        {
+          "type": "panel",
+          "x": 96,
+          "y": 54,
+          "w": 216,
+          "title": "Board & Footprints",
+          "rows": [
+            { "kind": "field", "label": "Sketch", "value": "Enclosure Inner" },
+            { "kind": "badge", "label": "Linked: 4 M3 holes" },
+            { "kind": "pills", "label": "Layers", "options": ["1L", "2L"], "active": "2L" },
+            { "kind": "field", "label": "Size", "value": "60 x 40 mm" },
+            { "kind": "badge", "label": "U1 SOIC-8 [TOP]" },
+            { "kind": "badge", "label": "R1 0805 [BOT]" },
+            { "kind": "field", "label": "RefDes", "value": "R1 / 10k" }
+          ],
+          "buttons": ["Sync", "Flip", "Lock"],
+          "active_button": "Sync"
+        },
+        {
+          "type": "rect",
+          "x": 374,
+          "y": 146,
+          "w": 512,
+          "h": 340,
+          "fill": "none",
+          "sw": 2.4
+        },
+        {
+          "type": "text",
+          "x": 386,
+          "y": 136,
+          "txt": "PCB Outline 60x40 mm (from Sketch: Enclosure Inner)",
+          "size": 12,
+          "bold": true
+        },
+        { "type": "circle", "cx": 400, "cy": 172, "r": 11, "fill": "#f4f4f4", "sw": 1.6 },
+        { "type": "circle", "cx": 860, "cy": 172, "r": 11, "fill": "#f4f4f4", "sw": 1.6 },
+        { "type": "circle", "cx": 400, "cy": 460, "r": 11, "fill": "#f4f4f4", "sw": 1.6 },
+        { "type": "circle", "cx": 860, "cy": 460, "r": 11, "fill": "#f4f4f4", "sw": 1.6 },
+        { "type": "text", "x": 384, "y": 196, "txt": "M3 L", "size": 9 },
+        { "type": "text", "x": 844, "y": 196, "txt": "M3 L", "size": 9 },
+        { "type": "rect", "x": 740, "y": 370, "w": 84, "h": 54, "fill": "#e8e8e8", "sw": 1.4, "dash": "4,3" },
+        { "type": "text", "x": 748, "y": 401, "txt": "CUTOUT", "size": 10, "bold": true },
+        { "type": "rect", "x": 456, "y": 236, "w": 86, "h": 58, "fill": "none", "sw": 1.5 },
+        { "type": "text", "x": 476, "y": 268, "txt": "U1", "size": 12, "bold": true },
+        { "type": "rect", "x": 636, "y": 248, "w": 56, "h": 34, "fill": "none", "sw": 1.5, "dash": "3,2" },
+        { "type": "text", "x": 644, "y": 269, "txt": "R1 B", "size": 11, "bold": true },
+        { "type": "rect", "x": 548, "y": 362, "w": 56, "h": 34, "fill": "none", "sw": 1.5 },
+        { "type": "text", "x": 566, "y": 383, "txt": "C1", "size": 11, "bold": true },
+        { "type": "line", "x1": 542, "y1": 254, "x2": 588, "y2": 254, "sw": 3.0 },
+        { "type": "line", "x1": 588, "y1": 254, "x2": 608, "y2": 274, "sw": 3.0 },
+        { "type": "circle", "cx": 608, "cy": 274, "r": 7, "fill": "#ffffff", "sw": 2.2 },
+        { "type": "line", "x1": 608, "y1": 274, "x2": 636, "y2": 274, "sw": 3.0, "dash": "6,3" },
+        { "type": "line", "x1": 542, "y1": 280, "x2": 560, "y2": 362, "sw": 1.2, "dash": "4,4" },
+        { "type": "line", "x1": 692, "y1": 264, "x2": 604, "y2": 378, "sw": 1.2, "dash": "4,4" },
+        { "type": "text", "x": 592, "y": 244, "txt": "45 deg + Via", "size": 10 },
+        { "type": "text", "x": 506, "y": 334, "txt": "ratsnest", "size": 10 },
+        {
+          "type": "rect",
+          "x": 386,
+          "y": 544,
+          "w": 488,
+          "h": 44,
+          "fill": "#f4f4f4",
+          "sw": 1.6
+        },
+        {
+          "type": "pill_row",
+          "x": 396,
+          "y": 552,
+          "w": 250,
+          "options": ["Top", "Bottom", "Via"],
+          "active": "Top"
+        },
+        {
+          "type": "pill_row",
+          "x": 660,
+          "y": 552,
+          "w": 204,
+          "options": ["45 deg", "90 deg", "Bend"],
+          "active": "45 deg"
+        },
+        {
+          "type": "panel",
+          "x": 948,
+          "y": 54,
+          "w": 236,
+          "title": "Route & IPC-2152/2221",
+          "rows": [
+            { "kind": "badge", "label": "Ratsnest: 3 unrouted" },
+            { "kind": "badge", "label": "Net: +12V (Power)" },
+            { "kind": "pills", "label": "Class", "options": ["Def", "Pwr"], "active": "Pwr" },
+            { "kind": "field", "label": "Width", "value": "1.40 mm" },
+            { "kind": "pills", "label": "Preset", "options": ["12V", "24V", "48V"], "active": "12V" },
+            { "kind": "field", "label": "Current", "value": "3.0 A / 1 oz" },
+            { "kind": "field", "label": "Temp Rise", "value": "10 C (Ext)" },
+            { "kind": "badge", "label": "Min: 1.37 mm (53.8 mil)" }
+          ],
+          "buttons": ["Apply Width", "Rip-up Net"],
+          "active_button": "Apply Width"
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-10-inner-pcb-ergonomics",
+      "layout": "inner",
+      "title": "Electronics Phase 3",
+      "caption": "752x835 inner screen (fold crease x=376). Left card (<= 368 px) hosts Schematic | 2D PCB switcher and Board / Route / IPC tabs with >= 44 px targets. Right canvas (>= 384 px) shows pad-snap halo, net highlight, 45 deg lock, and prominent one-tap floating Top | Bottom | Via pill.",
+      "chrome": {
+        "mode": "Elec",
+        "active_left": "Route",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 76,
+          "y": 52,
+          "w": 288,
+          "options": ["Schematic", "2D PCB"],
+          "active": "2D PCB"
+        },
+        {
+          "type": "pill_row",
+          "x": 76,
+          "y": 98,
+          "w": 288,
+          "options": ["Board", "Route", "IPC"],
+          "active": "IPC"
+        },
+        {
+          "type": "panel",
+          "x": 76,
+          "y": 146,
+          "w": 288,
+          "title": "IPC-2152/2221 & Nets",
+          "rows": [
+            { "kind": "pills", "label": "Preset", "options": ["12V", "24V", "48V"], "active": "12V" },
+            { "kind": "field", "label": "Current", "value": "3.0 A" },
+            { "kind": "pills", "label": "Copper", "options": ["0.5oz", "1oz", "2oz"], "active": "1oz" },
+            { "kind": "field", "label": "dT Rise", "value": "10 C" },
+            { "kind": "badge", "label": "Min: 1.37 mm (53.8 mil)" },
+            { "kind": "badge", "label": "Net: +12V highlighted" },
+            { "kind": "badge", "label": "Ratsnest: 2 airwires" }
+          ],
+          "buttons": ["Apply Width", "Sync"],
+          "active_button": "Apply Width"
+        },
+        {
+          "type": "grid",
+          "x": 388,
+          "y": 52,
+          "w": 280,
+          "h": 680,
+          "step": 28,
+          "dash": "2,6",
+          "sw": 0.5
+        },
+        {
+          "type": "rect",
+          "x": 396,
+          "y": 110,
+          "w": 264,
+          "h": 452,
+          "fill": "none",
+          "sw": 2.2
+        },
+        { "type": "circle", "cx": 420, "cy": 134, "r": 11, "fill": "#f4f4f4", "sw": 1.6 },
+        { "type": "circle", "cx": 636, "cy": 134, "r": 11, "fill": "#f4f4f4", "sw": 1.6 },
+        { "type": "circle", "cx": 420, "cy": 538, "r": 11, "fill": "#f4f4f4", "sw": 1.6 },
+        { "type": "circle", "cx": 636, "cy": 538, "r": 11, "fill": "#f4f4f4", "sw": 1.6 },
+        { "type": "text", "x": 404, "y": 98, "txt": "2D PCB Canvas (Pad Snap)", "size": 12, "bold": true },
+        { "type": "circle", "cx": 476, "cy": 256, "r": 22, "fill": "none", "sw": 1.8, "dash": "4,3" },
+        { "type": "circle", "cx": 476, "cy": 256, "r": 8, "fill": "#222222", "sw": 1.4 },
+        { "type": "text", "x": 438, "y": 224, "txt": "SNAP PAD", "size": 10, "bold": true },
+        { "type": "line", "x1": 476, "y1": 256, "x2": 548, "y2": 256, "sw": 3.5 },
+        { "type": "line", "x1": 548, "y1": 256, "x2": 584, "y2": 292, "sw": 3.5 },
+        { "type": "circle", "cx": 584, "cy": 292, "r": 8, "fill": "#ffffff", "sw": 2.4 },
+        { "type": "line", "x1": 584, "y1": 292, "x2": 584, "y2": 412, "sw": 3.5, "dash": "6,3" },
+        { "type": "line", "x1": 476, "y1": 256, "x2": 584, "y2": 412, "sw": 1.2, "dash": "4,4" },
+        {
+          "type": "rect",
+          "x": 392,
+          "y": 592,
+          "w": 272,
+          "h": 54,
+          "fill": "#f4f4f4",
+          "sw": 1.8
+        },
+        {
+          "type": "pill_row",
+          "x": 398,
+          "y": 602,
+          "w": 260,
+          "options": ["Top", "Bottom", "Via"],
+          "active": "Top"
+        },
+        {
+          "type": "rect",
+          "x": 392,
+          "y": 656,
+          "w": 272,
+          "h": 50,
+          "fill": "#f4f4f4",
+          "sw": 1.4
+        },
+        {
+          "type": "pill_row",
+          "x": 398,
+          "y": 664,
+          "w": 260,
+          "options": ["45 deg", "90 deg", "Clear"],
+          "active": "45 deg"
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,8 @@ import type {
   ElectronicsPcb2D,
   ElectronicsPcb3D,
   ElectronicsProjectData,
+  PcbCutout,
+  PcbMountingHole,
   SchematicBus,
   SchematicPartInstance,
   SchematicSheet,
@@ -285,6 +287,41 @@ function validateNet(net: ElectronicsNet): void {
   }
 }
 
+function validatePcbCutout(cutout: PcbCutout): void {
+  assertSafeId(cutout.id, 'PCB cutout');
+  if (
+    typeof cutout.name !== 'string' ||
+    cutout.name.trim().length === 0 ||
+    cutout.name.length > 64
+  ) {
+    throw new Error('PCB cutout has an invalid name.');
+  }
+  assertArrayCap(cutout.pointsMm, 128, 'PCB cutout pointsMm');
+  for (const pt of cutout.pointsMm) {
+    assertFinite(pt.xMm, 'PCB cutout xMm');
+    assertFinite(pt.yMm, 'PCB cutout yMm');
+  }
+}
+
+function validatePcbMountingHole(hole: PcbMountingHole): void {
+  assertSafeId(hole.id, 'PCB mounting hole');
+  if (typeof hole.name !== 'string' || hole.name.length > 64) {
+    throw new Error('PCB mounting hole has an invalid name.');
+  }
+  assertFinite(hole.xMm, 'PCB mounting hole xMm');
+  assertFinite(hole.yMm, 'PCB mounting hole yMm');
+  assertPositiveFinite(hole.drillMm, 'PCB mounting hole drillMm');
+  if (hole.padDiameterMm !== undefined) {
+    assertPositiveFinite(hole.padDiameterMm, 'PCB mounting hole padDiameterMm');
+  }
+  if (typeof hole.plated !== 'boolean') {
+    throw new Error('PCB mounting hole plated must be a boolean.');
+  }
+  if (typeof hole.locked !== 'boolean') {
+    throw new Error('PCB mounting hole locked must be a boolean.');
+  }
+}
+
 function validatePcb2d(pcb: ElectronicsPcb2D): void {
   assertArrayCap(pcb.boardOutlineMm, 256, 'PCB boardOutlineMm');
   for (const pt of pcb.boardOutlineMm) {
@@ -329,6 +366,23 @@ function validatePcb2d(pcb: ElectronicsPcb2D): void {
     assertFinite(via.yMm, 'PCB via yMm');
     assertPositiveFinite(via.drillMm, 'PCB via drillMm');
     assertPositiveFinite(via.diameterMm, 'PCB via diameterMm');
+  }
+  if (pcb.cutouts !== undefined) {
+    assertArrayCap(pcb.cutouts, 64, 'PCB cutouts');
+    for (const cutout of pcb.cutouts) validatePcbCutout(cutout);
+  }
+  if (pcb.mountingHoles !== undefined) {
+    assertArrayCap(pcb.mountingHoles, 128, 'PCB mountingHoles');
+    for (const hole of pcb.mountingHoles) validatePcbMountingHole(hole);
+  }
+  if (pcb.silkscreenVisible !== undefined && typeof pcb.silkscreenVisible !== 'boolean') {
+    throw new Error('PCB silkscreenVisible must be a boolean.');
+  }
+  if (pcb.copperWeightOz !== undefined) {
+    const oz: unknown = pcb.copperWeightOz;
+    if (oz !== 0.5 && oz !== 1 && oz !== 2) {
+      throw new Error('PCB copperWeightOz must be 0.5, 1, or 2.');
+    }
   }
 }
 

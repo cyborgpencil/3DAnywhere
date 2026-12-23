@@ -67,7 +67,7 @@ describe('featureFlags frozen snapshot, metadata, and overrides', () => {
     expect(isFeatureEnabled('parametricDagTopo')).toBe(true);
   });
 
-  it('caps active flags at 23 (default-ON <= 13) and assigns valid expiry metadata to every flag', () => {
+  it('caps active flags at 23 (default-ON <= 14) and assigns valid expiry metadata to every flag', () => {
     const keys = Object.keys(DEFAULT_FEATURE_FLAGS) as FeatureFlagKey[];
     expect(keys.length).toBeLessThanOrEqual(23);
     expect(DEFAULT_FEATURE_FLAGS.paramBearingsGears).toBe(true);
@@ -76,9 +76,9 @@ describe('featureFlags frozen snapshot, metadata, and overrides', () => {
     expect(DEFAULT_FEATURE_FLAGS.carveraLink).toBe(false);
     expect(DEFAULT_FEATURE_FLAGS.carveraWifiBridge).toBe(false);
     expect(DEFAULT_FEATURE_FLAGS.camDirectSend).toBe(false);
-    expect(DEFAULT_FEATURE_FLAGS.electronicsMode).toBe(false);
+    expect(DEFAULT_FEATURE_FLAGS.electronicsMode).toBe(true);
     const defaultOn = keys.filter((k) => DEFAULT_FEATURE_FLAGS[k]);
-    expect(defaultOn.length).toBeLessThanOrEqual(13);
+    expect(defaultOn.length).toBeLessThanOrEqual(14);
     expect(Object.keys(FEATURE_FLAG_METADATA).sort()).toEqual([...keys].sort());
 
     for (const key of keys) {

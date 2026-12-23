@@ -151,10 +151,10 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
       'Top-level non-destructive Render Mode (Alt+0) enabled by default (?flag-renderMode=0 opt-out).',
   },
   electronicsMode: {
-    defaultEnabled: false,
+    defaultEnabled: true,
     expiresOn: '2027-06-30',
     reason:
-      'Electronics Mode (Phases 1-2 gated behind ?flag-electronicsMode=1; flips default ON in Phase 3).',
+      'Electronics Mode (Schematic, ERC, 2D PCB, Sketch-to-PCB, IPC-2152/2221 calculator) enabled by default (?flag-electronicsMode=0 opt-out).',
   },
 };
 

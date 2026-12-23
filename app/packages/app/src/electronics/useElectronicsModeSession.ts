@@ -1,8 +1,9 @@
-import { createElement, useCallback } from 'react';
+import { createElement, useCallback, useMemo } from 'react';
 import {
   setElectronicsDataCommand,
   type ElectronicsProjectData,
   type ProjectDocument,
+  type SketchNode,
 } from '@3da/core';
 import { useElectronicsModeSession as useFeatureElectronicsModeSession } from '../../../features/electronics-mode/src/useElectronicsModeSession';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
@@ -21,6 +22,14 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
   const { runtime, doc, showToast } = deps;
   const host = useAppFeatureHost({ runtime, showToast });
 
+  const mechanicalSketches = useMemo(
+    () =>
+      Object.values(doc.nodes)
+        .filter((node): node is SketchNode => node.kind === 'sketch')
+        .map((sk) => ({ id: sk.id, name: sk.name, entities: sk.entities })),
+    [doc.nodes],
+  );
+
   const commitElectronics = useCallback(
     (next: ElectronicsProjectData, label: string) => {
       runtime.store.dispatch(setElectronicsDataCommand(next, label));
@@ -31,6 +40,7 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
   const session = useFeatureElectronicsModeSession({
     host,
     electronics: doc.electronics,
+    mechanicalSketches,
     onCommitElectronics: commitElectronics,
     onUndo: () => {
       runtime.toolManager.stepBack();

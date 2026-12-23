@@ -208,6 +208,28 @@ export type PcbVia = {
 /** Built-in DRC preset identifiers. */
 export type ElectronicsDrcPresetId = 'fab-standard' | 'shop-cnc';
 
+/** Copper weight options for PCB traces and IPC-2152/2221 ampacity calculations. */
+export type PcbCopperWeightOz = 0.5 | 1 | 2;
+
+/** Internal board cutout polygon (e.g. connector opening or slot) inside the board outline. */
+export type PcbCutout = {
+  readonly id: string;
+  readonly name: string;
+  readonly pointsMm: readonly ElectronicsPointMm[];
+};
+
+/** Non-plated or plated mounting hole placed manually or synced from a mechanical sketch. */
+export type PcbMountingHole = {
+  readonly id: string;
+  readonly name: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly drillMm: number;
+  readonly padDiameterMm?: number | undefined;
+  readonly plated: boolean;
+  readonly locked: boolean;
+};
+
 /** 2D PCB layout data synced with the unified netlist (populated in Phases 3-4). */
 export type ElectronicsPcb2D = {
   readonly boardOutlineMm: readonly ElectronicsPointMm[];
@@ -217,6 +239,10 @@ export type ElectronicsPcb2D = {
   readonly footprints: readonly PcbFootprintInstance[];
   readonly traces: readonly PcbTraceSegment[];
   readonly vias: readonly PcbVia[];
+  readonly cutouts?: readonly PcbCutout[] | undefined;
+  readonly mountingHoles?: readonly PcbMountingHole[] | undefined;
+  readonly silkscreenVisible?: boolean | undefined;
+  readonly copperWeightOz?: PcbCopperWeightOz | undefined;
 };
 
 /** 3D PCB enclosure-sync metadata (populated in Phase 5). */

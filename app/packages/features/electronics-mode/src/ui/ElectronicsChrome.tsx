@@ -1,10 +1,14 @@
 import { useState, type ReactElement } from 'react';
+import type { ElectronicsWorkspaceView } from '../electronicsTools';
 import type {
   ElectronicsChromeRenderProps,
   ElectronicsRightTab,
 } from '../useElectronicsModeSession';
 import { ErcPanel } from './ErcPanel';
 import { PartsLibraryPanel } from './PartsLibraryPanel';
+import { PcbBoardPanel } from './PcbBoardPanel';
+import { PcbCanvas } from './PcbCanvas';
+import { PcbRouteAndIpcPanel } from './PcbRouteAndIpcPanel';
 import { SchematicCanvas } from './SchematicCanvas';
 import { SchematicInspectorPanel } from './SchematicInspectorPanel';
 import { SheetManagerPanel } from './SheetManagerPanel';
@@ -13,6 +17,41 @@ import './electronicsMode.css';
 export type ElectronicsChromeProps = ElectronicsChromeRenderProps;
 
 type InnerTabId = 'parts' | 'sheets' | 'inspect' | 'erc';
+type PcbInnerTabId = 'board' | 'ipc';
+
+function WorkspaceViewSwitcher(props: {
+  readonly view: ElectronicsWorkspaceView;
+  readonly onChange: (view: ElectronicsWorkspaceView) => void;
+}): ReactElement {
+  return (
+    <div className="elec-view-switch" role="tablist" aria-label="Electronics workspace view">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.view === 'schematic'}
+        data-testid="elec-view-schematic"
+        className={`elec-view-btn${props.view === 'schematic' ? ' elec-view-btn--on' : ''}`}
+        onClick={() => {
+          props.onChange('schematic');
+        }}
+      >
+        Schematic
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.view === 'pcb'}
+        data-testid="elec-view-pcb"
+        className={`elec-view-btn${props.view === 'pcb' ? ' elec-view-btn--on' : ''}`}
+        onClick={() => {
+          props.onChange('pcb');
+        }}
+      >
+        2D PCB
+      </button>
+    </div>
+  );
+}
 
 function InnerPanelTabs(props: {
   readonly activeTab: InnerTabId;
@@ -41,6 +80,44 @@ function InnerPanelTabs(props: {
           {t.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+function PcbInnerTabs(props: {
+  readonly activeTab: PcbInnerTabId;
+  readonly onChange: (tab: PcbInnerTabId) => void;
+}): ReactElement {
+  return (
+    <div
+      className="elec-inner-tabs elec-inner-tabs--pcb"
+      role="tablist"
+      aria-label="PCB panel tabs"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.activeTab === 'board'}
+        data-testid="pcb-tab-board"
+        className={`elec-inner-tab${props.activeTab === 'board' ? ' elec-inner-tab--on' : ''}`}
+        onClick={() => {
+          props.onChange('board');
+        }}
+      >
+        Board
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.activeTab === 'ipc'}
+        data-testid="pcb-tab-ipc"
+        className={`elec-inner-tab${props.activeTab === 'ipc' ? ' elec-inner-tab--on' : ''}`}
+        onClick={() => {
+          props.onChange('ipc');
+        }}
+      >
+        Route / IPC
+      </button>
     </div>
   );
 }
@@ -121,24 +198,82 @@ function RightSidebarContent(props: {
   );
 }
 
-/**
- * Electronics Mode workspace chrome (Phase 2: Parts Library + Multi-Sheet Schematic + Inspect/Sheets/ERC).
- * Desktop: side panels beside the rails around the full schematic canvas.
- * Inner screen (752 x 835, fold crease x = 376): tabbed Parts/Sheets/Inspect/ERC card strictly left
- * of crease, schematic canvas right of crease, all touch targets >= 44 px.
- */
-export function ElectronicsChrome(props: ElectronicsChromeProps): ReactElement {
-  const [innerTab, setInnerTab] = useState<InnerTabId>('parts');
-  const rightActive = innerTab !== 'parts';
-  const displayedRightTab: ElectronicsRightTab = innerTab === 'parts' ? props.rightTab : innerTab;
-
+function PcbWorkspaceView(props: {
+  readonly chromeProps: ElectronicsChromeProps;
+  readonly pcbTab: PcbInnerTabId;
+  readonly setPcbTab: (tab: PcbInnerTabId) => void;
+}): ReactElement {
+  const { chromeProps: p, pcbTab, setPcbTab } = props;
   return (
-    <div className="elec-root" data-testid="electronics-workspace">
+    <>
+      <PcbInnerTabs activeTab={pcbTab} onChange={setPcbTab} />
+      <aside
+        className={`elec-panel elec-panel--left${pcbTab === 'board' ? ' elec-panel--tab-active' : ''}`}
+        aria-label="PCB board and footprints"
+      >
+        <PcbBoardPanel
+          data={p.data}
+          mechanicalSketches={p.mechanicalSketches}
+          selectedFootprintIds={p.selectedFootprintIds}
+          onSelectFootprints={p.onSelectFootprints}
+          onCrossProbeToSchematic={p.onCrossProbeToSchematic}
+          onCommit={p.onCommit}
+          onToast={p.onToast}
+        />
+      </aside>
+      <PcbCanvas
+        data={p.data}
+        tool={p.pcbTool}
+        layer={p.pcbLayer}
+        angleMode={p.pcbAngleMode}
+        bendFlip={p.pcbBendFlip}
+        selectedFootprintIds={p.selectedFootprintIds}
+        highlightedNetId={p.highlightedNetId}
+        onToolChange={p.onPcbToolChange}
+        onLayerChange={p.onPcbLayerChange}
+        onAngleModeChange={p.onPcbAngleModeChange}
+        onToggleBendFlip={p.onToggleBendFlip}
+        onSelectFootprints={p.onSelectFootprints}
+        onHighlightNet={p.onHighlightNet}
+        onRotateFootprint={p.onRotateFootprint}
+        onCommit={p.onCommit}
+        onUndo={p.onUndo}
+        onRedo={p.onRedo}
+        onToast={p.onToast}
+      />
+      <aside
+        className={`elec-panel elec-panel--right${pcbTab === 'ipc' ? ' elec-panel--tab-active' : ''}`}
+        aria-label="Routing, net classes, and IPC calculator"
+      >
+        <PcbRouteAndIpcPanel
+          data={p.data}
+          activeNetClassId={p.activeNetClassId}
+          highlightedNetId={p.highlightedNetId}
+          onActiveNetClassChange={p.onActiveNetClassChange}
+          onHighlightNet={p.onHighlightNet}
+          onCommit={p.onCommit}
+          onToast={p.onToast}
+        />
+      </aside>
+    </>
+  );
+}
+
+function SchematicWorkspaceView(props: {
+  readonly chromeProps: ElectronicsChromeProps;
+  readonly innerTab: InnerTabId;
+  readonly setInnerTab: (tab: InnerTabId) => void;
+}): ReactElement {
+  const { chromeProps: p, innerTab, setInnerTab } = props;
+  const rightActive = innerTab !== 'parts';
+  const displayedRightTab: ElectronicsRightTab = innerTab === 'parts' ? p.rightTab : innerTab;
+  return (
+    <>
       <InnerPanelTabs
         activeTab={innerTab}
         onChange={(tab) => {
           setInnerTab(tab);
-          if (tab !== 'parts') props.onRightTabChange(tab);
+          if (tab !== 'parts') p.onRightTabChange(tab);
         }}
       />
       <aside
@@ -146,40 +281,40 @@ export function ElectronicsChrome(props: ElectronicsChromeProps): ReactElement {
         aria-label="Offline parts library"
       >
         <PartsLibraryPanel
-          selectedLibraryPartId={props.selectedLibraryPartId}
-          activeTool={props.tool}
-          onSelectLibraryPart={props.onSelectLibraryPart}
+          selectedLibraryPartId={p.selectedLibraryPartId}
+          activeTool={p.tool}
+          onSelectLibraryPart={p.onSelectLibraryPart}
           onStartPlace={(partId) => {
-            props.onSelectLibraryPart(partId);
-            props.onToolChange('place');
+            p.onSelectLibraryPart(partId);
+            p.onToolChange('place');
           }}
-          onRotatePlacement={props.onRotatePlacement}
+          onRotatePlacement={p.onRotatePlacement}
           onPickPower={(partId) => {
-            props.onSelectLibraryPart(partId);
-            props.onToolChange('power');
+            p.onSelectLibraryPart(partId);
+            p.onToolChange('power');
           }}
         />
       </aside>
       <SchematicCanvas
-        data={props.data}
-        tool={props.tool}
-        selection={props.selection}
-        selectedLibraryPartId={props.selectedLibraryPartId}
-        placementRotation={props.placementRotation}
-        highlightedNetId={props.highlightedNetId}
-        pendingLabelName={props.pendingLabelName}
-        pendingBusName={props.pendingBusName}
-        ercFocus={props.ercFocus}
-        onToolChange={props.onToolChange}
-        onSelectionChange={props.onSelectionChange}
-        onHighlightNet={props.onHighlightNet}
-        onRotateSelection={props.onRotateSelection}
-        onCopySelection={props.onCopySelection}
-        onPasteClipboard={props.onPasteClipboard}
-        onDeleteSelection={props.onDeleteSelection}
-        onCommit={props.onCommit}
-        onUndo={props.onUndo}
-        onRedo={props.onRedo}
+        data={p.data}
+        tool={p.tool}
+        selection={p.selection}
+        selectedLibraryPartId={p.selectedLibraryPartId}
+        placementRotation={p.placementRotation}
+        highlightedNetId={p.highlightedNetId}
+        pendingLabelName={p.pendingLabelName}
+        pendingBusName={p.pendingBusName}
+        ercFocus={p.ercFocus}
+        onToolChange={p.onToolChange}
+        onSelectionChange={p.onSelectionChange}
+        onHighlightNet={p.onHighlightNet}
+        onRotateSelection={p.onRotateSelection}
+        onCopySelection={p.onCopySelection}
+        onPasteClipboard={p.onPasteClipboard}
+        onDeleteSelection={p.onDeleteSelection}
+        onCommit={p.onCommit}
+        onUndo={p.onUndo}
+        onRedo={p.onRedo}
       />
       <aside
         className={`elec-panel elec-panel--right${rightActive ? ' elec-panel--tab-active' : ''}`}
@@ -188,12 +323,30 @@ export function ElectronicsChrome(props: ElectronicsChromeProps): ReactElement {
         <RightPanelTabs
           activeTab={displayedRightTab}
           onChange={(tab) => {
-            props.onRightTabChange(tab);
+            p.onRightTabChange(tab);
             if (rightActive) setInnerTab(tab);
           }}
         />
-        <RightSidebarContent chromeProps={props} tab={displayedRightTab} />
+        <RightSidebarContent chromeProps={p} tab={displayedRightTab} />
       </aside>
+    </>
+  );
+}
+
+/**
+ * Electronics Mode workspace chrome (Phases 1-3: Schematic, ERC, 2D PCB, Sketch-to-PCB & IPC-2152/2221).
+ */
+export function ElectronicsChrome(props: ElectronicsChromeProps): ReactElement {
+  const [innerTab, setInnerTab] = useState<InnerTabId>('parts');
+  const [pcbTab, setPcbTab] = useState<PcbInnerTabId>('board');
+  return (
+    <div className="elec-root" data-testid="electronics-workspace">
+      <WorkspaceViewSwitcher view={props.workspaceView} onChange={props.onWorkspaceViewChange} />
+      {props.workspaceView === 'pcb' ? (
+        <PcbWorkspaceView chromeProps={props} pcbTab={pcbTab} setPcbTab={setPcbTab} />
+      ) : (
+        <SchematicWorkspaceView chromeProps={props} innerTab={innerTab} setInnerTab={setInnerTab} />
+      )}
     </div>
   );
 }
