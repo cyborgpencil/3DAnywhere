@@ -1,8 +1,120 @@
 import type { ReactElement } from 'react';
-import type { ElectronicsPointMm, ElectronicsProjectData, PcbFootprintInstance } from '@3da/core';
+import type {
+  ElectronicsPointMm,
+  ElectronicsProjectData,
+  PcbCopperLayer,
+  PcbFootprintInstance,
+} from '@3da/core';
+import type { ComputedPourRegion } from '../model/copperPourEngine';
+import type { DrcFinding } from '../model/drcEngine';
 import type { RouteSegmentCoords } from '../model/pcbRouting';
 import type { RatsnestAirwire, WorldPad } from '../model/ratsnest';
+import type { TeardropPolygon } from '../model/routingAssists';
 import { worldToScreen, type SchematicViewportState } from './schematicViewport';
+
+function layerColorHex(layer: PcbCopperLayer): string {
+  if (layer === 'bottom') return '#4ea8de';
+  if (layer === 'in1') return '#a855f7';
+  if (layer === 'in2') return '#eab308';
+  return '#e76f51';
+}
+
+function PcbPourRegionGroup(props: { readonly pour: ComputedPourRegion }): ReactElement {
+  const { pour } = props;
+  const col = layerColorHex(pour.layer);
+  return (
+    <g data-testid={`pcb-pour-${pour.pourId}`}>
+      {pour.polygonsMm.map((poly, idx) => (
+        <polygon
+          key={`${pour.pourId}-p${String(idx)}`}
+          points={pointsAttr(poly)}
+          fill={col}
+          fillOpacity={pour.fillStyle === 'hatched' ? 0.14 : 0.28}
+          stroke={col}
+          strokeWidth={0.18}
+        />
+      ))}
+      {pour.hatchLinesMm.map((ln, idx) => (
+        <line
+          key={`${pour.pourId}-h${String(idx)}`}
+          x1={ln.x1Mm}
+          y1={ln.y1Mm}
+          x2={ln.x2Mm}
+          y2={ln.y2Mm}
+          stroke={col}
+          strokeWidth={0.16}
+          opacity={0.45}
+        />
+      ))}
+      {pour.thermalSpokesMm.map((sp, idx) => (
+        <line
+          key={`${pour.pourId}-s${String(idx)}`}
+          x1={sp.x1Mm}
+          y1={sp.y1Mm}
+          x2={sp.x2Mm}
+          y2={sp.y2Mm}
+          stroke={col}
+          strokeWidth={sp.widthMm}
+          opacity={0.85}
+        />
+      ))}
+    </g>
+  );
+}
+
+export function PcbPoursAndKeepoutsLayer(props: {
+  readonly data: ElectronicsProjectData;
+  readonly pours: readonly ComputedPourRegion[];
+  readonly teardrops: readonly TeardropPolygon[];
+  readonly drcFocus: DrcFinding | null;
+}): ReactElement {
+  return (
+    <g pointerEvents="none">
+      {props.pours.map((pour) => (
+        <PcbPourRegionGroup key={pour.pourId} pour={pour} />
+      ))}
+      {props.teardrops.map((td) => (
+        <polygon
+          key={td.id}
+          data-testid="pcb-teardrop"
+          points={pointsAttr(td.pointsMm)}
+          fill={layerColorHex(td.layer)}
+          opacity={0.88}
+        />
+      ))}
+      {(props.data.pcb2d.keepouts ?? []).map((ko) => (
+        <polygon
+          key={ko.id}
+          data-testid={`pcb-keepout-${ko.id}`}
+          points={pointsAttr(ko.pointsMm)}
+          fill="rgb(231 76 60 / 0.14)"
+          stroke="#e74c3c"
+          strokeWidth={0.28}
+          strokeDasharray="1.1,0.7"
+        />
+      ))}
+      {props.drcFocus && (
+        <g data-testid="pcb-drc-focus-ring">
+          <circle
+            cx={props.drcFocus.xMm}
+            cy={props.drcFocus.yMm}
+            r={3.2}
+            fill="none"
+            stroke={props.drcFocus.severity === 'error' ? '#ff6b6b' : '#ffd166'}
+            strokeWidth={0.48}
+            strokeDasharray="1.2,0.8"
+          />
+          <circle
+            cx={props.drcFocus.xMm}
+            cy={props.drcFocus.yMm}
+            r={0.8}
+            fill={props.drcFocus.severity === 'error' ? '#ff6b6b' : '#ffd166'}
+          />
+        </g>
+      )}
+    </g>
+  );
+}
 
 function pointsAttr(pts: readonly ElectronicsPointMm[]): string {
   return pts.map((p) => `${String(p.xMm)},${String(p.yMm)}`).join(' ');
@@ -136,7 +248,7 @@ export function PcbCopperAndRatsnestLayer(props: {
   readonly airwires: readonly RatsnestAirwire[];
   readonly highlightedNetId: string | null;
   readonly previewSegs: readonly RouteSegmentCoords[];
-  readonly previewLayer: 'top' | 'bottom';
+  readonly previewLayer: PcbCopperLayer;
   readonly previewWidthMm: number;
 }): ReactElement {
   const { data, airwires, highlightedNetId, previewSegs, previewLayer, previewWidthMm } = props;
@@ -144,7 +256,7 @@ export function PcbCopperAndRatsnestLayer(props: {
   const renderTrace = (t: (typeof traces)[number]): ReactElement => {
     const hi = highlightedNetId !== null && t.netId === highlightedNetId;
     const dimmed = highlightedNetId !== null && t.netId !== highlightedNetId;
-    const base = t.layer === 'bottom' ? '#4ea8de' : '#e76f51';
+    const base = layerColorHex(t.layer);
     return (
       <line
         key={t.id}
@@ -175,7 +287,7 @@ export function PcbCopperAndRatsnestLayer(props: {
           y1={s.y1Mm}
           x2={s.x2Mm}
           y2={s.y2Mm}
-          stroke={previewLayer === 'bottom' ? '#4ea8de' : '#e76f51'}
+          stroke={layerColorHex(previewLayer)}
           strokeWidth={previewWidthMm}
           strokeLinecap="round"
           strokeDasharray="0.9,0.6"

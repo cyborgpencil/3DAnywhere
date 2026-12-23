@@ -1,9 +1,14 @@
-import type { ElectronicsPointMm, ElectronicsProjectData, PcbTraceSegment } from '@3da/core';
+import type {
+  ElectronicsPointMm,
+  ElectronicsProjectData,
+  PcbCopperLayer,
+  PcbTraceSegment,
+} from '@3da/core';
 import { distanceToSegmentMm, roundMm } from './geometry';
 import type { WorldPad } from './ratsnest';
 
 export type PcbRouteAngleMode = '45' | '90';
-export type PcbRouteLayer = 'top' | 'bottom';
+export type PcbRouteLayer = PcbCopperLayer;
 export type PcbBendFlip = 'a' | 'b';
 
 export type RouteSegmentCoords = {
@@ -148,7 +153,7 @@ export function dropViaAndSwitchLayer(
     };
   }
   const rules = resolveNetRouteRules(data, args.netId);
-  const nextLayer: PcbRouteLayer = args.currentLayer === 'top' ? 'bottom' : 'top';
+  const nextLayer: PcbRouteLayer = args.currentLayer === 'bottom' ? 'top' : 'bottom';
   const id = `via-${String(data.pcb2d.vias.length)}-${String(Math.round(args.xMm * 10))}`;
   return {
     nextLayer,

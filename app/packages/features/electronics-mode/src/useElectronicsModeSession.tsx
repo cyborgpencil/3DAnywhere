@@ -14,9 +14,11 @@ import {
   type ElectronicsWorkspaceView,
   type PcbToolId,
 } from './electronicsTools';
+import type { DrcFinding, DrcReport } from './model/drcEngine';
 import { runSchematicErc, type ErcFinding, type ErcReport } from './model/ercEngine';
 import { rotate90Deg } from './model/geometry';
 import type { PcbBendFlip, PcbRouteAngleMode, PcbRouteLayer } from './model/pcbRouting';
+import type { PcbRoutingAssistMode } from './model/routingAssists';
 import {
   copySelectedItems,
   deleteSelectedItems,
@@ -43,9 +45,12 @@ export type ElectronicsChromeRenderProps = {
   readonly pcbLayer: PcbRouteLayer;
   readonly pcbAngleMode: PcbRouteAngleMode;
   readonly pcbBendFlip: PcbBendFlip;
+  readonly routingAssistMode: PcbRoutingAssistMode;
   readonly selectedFootprintIds: readonly string[];
   readonly activeNetClassId: string;
-  readonly pcbRightTab: 'route' | 'ipc';
+  readonly pcbRightTab: 'route' | 'drc';
+  readonly drcReport: DrcReport | null;
+  readonly drcFocus: DrcFinding | null;
   readonly selection: SchematicSelection;
   readonly selectedLibraryPartId: string;
   readonly placementRotation: ElectronicsRotationDeg;
@@ -62,9 +67,12 @@ export type ElectronicsChromeRenderProps = {
   readonly onPcbLayerChange: (layer: PcbRouteLayer) => void;
   readonly onPcbAngleModeChange: (mode: PcbRouteAngleMode) => void;
   readonly onToggleBendFlip: () => void;
+  readonly onRoutingAssistModeChange: (mode: PcbRoutingAssistMode) => void;
   readonly onSelectFootprints: (ids: readonly string[]) => void;
   readonly onActiveNetClassChange: (id: string) => void;
-  readonly onPcbRightTabChange: (tab: 'route' | 'ipc') => void;
+  readonly onPcbRightTabChange: (tab: 'route' | 'drc') => void;
+  readonly onRunDrc: () => void;
+  readonly onFocusDrcFinding: (finding: DrcFinding) => void;
   readonly onCrossProbeToSchematic: (footprintId: string) => void;
   readonly onRotateFootprint: () => void;
   readonly onFlipFootprint: () => void;
@@ -319,9 +327,12 @@ function buildElectronicsChromeProps(args: {
     pcbLayer: pcb.pcbLayer,
     pcbAngleMode: pcb.pcbAngleMode,
     pcbBendFlip: pcb.pcbBendFlip,
+    routingAssistMode: pcb.routingAssistMode,
     selectedFootprintIds: pcb.selectedFootprintIds,
     activeNetClassId: pcb.activeNetClassId,
     pcbRightTab: pcb.pcbRightTab,
+    drcReport: pcb.drcReport,
+    drcFocus: pcb.drcFocus,
     selection: s.selection,
     selectedLibraryPartId: s.selectedLibraryPartId,
     placementRotation: s.placementRotation,
@@ -339,9 +350,12 @@ function buildElectronicsChromeProps(args: {
     onPcbLayerChange: pcb.setPcbLayer,
     onPcbAngleModeChange: pcb.setPcbAngleMode,
     onToggleBendFlip: pcb.onToggleBendFlip,
+    onRoutingAssistModeChange: pcb.setRoutingAssistMode,
     onSelectFootprints: pcb.onSelectFootprints,
     onActiveNetClassChange: pcb.setActiveNetClassId,
     onPcbRightTabChange: pcb.setPcbRightTab,
+    onRunDrc: pcb.onRunDrc,
+    onFocusDrcFinding: pcb.onFocusDrcFinding,
     onCrossProbeToSchematic: pcb.onCrossProbeToSchematic,
     onRotateFootprint: pcb.onRotateSelectedFootprint,
     onFlipFootprint: pcb.onFlipSelectedFootprint,

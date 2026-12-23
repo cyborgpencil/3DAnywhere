@@ -145,7 +145,7 @@ class IslandUnionFind {
 type CopperNode = {
   readonly xMm: number;
   readonly yMm: number;
-  readonly layer: 'top' | 'bottom' | 'any';
+  readonly layer: 'top' | 'in1' | 'in2' | 'bottom' | 'any';
   readonly padIndex?: number | undefined;
 };
 
@@ -169,9 +169,8 @@ function buildNetNodes(
     nodes.push({ xMm: p.xMm, yMm: p.yMm, layer: p.kind === 'tht' ? 'any' : p.side, padIndex: i });
   }
   for (const t of traces) {
-    const layer = t.layer === 'bottom' ? 'bottom' : 'top';
-    nodes.push({ xMm: t.x1Mm, yMm: t.y1Mm, layer });
-    nodes.push({ xMm: t.x2Mm, yMm: t.y2Mm, layer });
+    nodes.push({ xMm: t.x1Mm, yMm: t.y1Mm, layer: t.layer });
+    nodes.push({ xMm: t.x2Mm, yMm: t.y2Mm, layer: t.layer });
   }
   for (const v of vias) {
     nodes.push({ xMm: v.xMm, yMm: v.yMm, layer: 'any' });

@@ -230,6 +230,34 @@ export type PcbMountingHole = {
   readonly locked: boolean;
 };
 
+/** Copper layers available on 1-, 2-, and 4-layer PCBs. */
+export type PcbCopperLayer = 'top' | 'in1' | 'in2' | 'bottom';
+
+/** Filled copper pour zone computed via clipper2-ts booleans. */
+export type PcbCopperPour = {
+  readonly id: string;
+  readonly name: string;
+  readonly netId: string;
+  readonly layer: PcbCopperLayer;
+  readonly outlineMm: readonly ElectronicsPointMm[];
+  readonly fillStyle: 'solid' | 'hatched';
+  readonly hatchSpacingMm?: number | undefined;
+  readonly isolateMm: number;
+  readonly thermalRelief: boolean;
+  readonly thermalSpokeWidthMm?: number | undefined;
+  readonly removeOrphans: boolean;
+  readonly rank: number;
+};
+
+/** Keepout / restrict zone blocking copper, vias, or footprint placement. */
+export type PcbKeepoutZone = {
+  readonly id: string;
+  readonly name: string;
+  readonly layer: PcbCopperLayer | 'all';
+  readonly kind: 'copper' | 'via' | 'placement';
+  readonly pointsMm: readonly ElectronicsPointMm[];
+};
+
 /** 2D PCB layout data synced with the unified netlist (populated in Phases 3-4). */
 export type ElectronicsPcb2D = {
   readonly boardOutlineMm: readonly ElectronicsPointMm[];
@@ -243,6 +271,9 @@ export type ElectronicsPcb2D = {
   readonly mountingHoles?: readonly PcbMountingHole[] | undefined;
   readonly silkscreenVisible?: boolean | undefined;
   readonly copperWeightOz?: PcbCopperWeightOz | undefined;
+  readonly pours?: readonly PcbCopperPour[] | undefined;
+  readonly keepouts?: readonly PcbKeepoutZone[] | undefined;
+  readonly teardropsEnabled?: boolean | undefined;
 };
 
 /** 3D PCB enclosure-sync metadata (populated in Phase 5). */

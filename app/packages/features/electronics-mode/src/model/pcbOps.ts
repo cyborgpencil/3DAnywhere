@@ -301,7 +301,7 @@ export function deleteMountingHole(
 
 export function setPcbLayerCount(
   data: ElectronicsProjectData,
-  layerCount: 1 | 2,
+  layerCount: 1 | 2 | 4,
 ): ElectronicsProjectData {
   return { ...data, pcb2d: { ...data.pcb2d, layerCount } };
 }

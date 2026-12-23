@@ -6,7 +6,9 @@ import type {
   ElectronicsPcb2D,
   ElectronicsPcb3D,
   ElectronicsProjectData,
+  PcbCopperPour,
   PcbCutout,
+  PcbKeepoutZone,
   PcbMountingHole,
   SchematicBus,
   SchematicPartInstance,
@@ -322,6 +324,74 @@ function validatePcbMountingHole(hole: PcbMountingHole): void {
   }
 }
 
+const VALID_KEEPOUT_LAYERS = new Set(['top', 'in1', 'in2', 'bottom', 'all']);
+const VALID_KEEPOUT_KINDS = new Set(['copper', 'via', 'placement']);
+
+function validatePcbPour(pour: PcbCopperPour): void {
+  assertSafeId(pour.id, 'PCB copper pour');
+  if (typeof pour.name !== 'string' || pour.name.trim().length === 0 || pour.name.length > 64) {
+    throw new Error('PCB copper pour has an invalid name.');
+  }
+  assertSafeId(pour.netId, 'PCB copper pour netId');
+  if (!VALID_LAYERS.has(pour.layer)) throw new Error('PCB copper pour layer is invalid.');
+  assertArrayCap(pour.outlineMm, 128, 'PCB copper pour outlineMm');
+  if (pour.outlineMm.length < 3) {
+    throw new Error('PCB copper pour outlineMm requires at least 3 points.');
+  }
+  for (const pt of pour.outlineMm) {
+    assertFinite(pt.xMm, 'PCB pour xMm');
+    assertFinite(pt.yMm, 'PCB pour yMm');
+  }
+  const fill: unknown = pour.fillStyle;
+  if (fill !== 'solid' && fill !== 'hatched') {
+    throw new Error('PCB copper pour fillStyle must be solid or hatched.');
+  }
+  assertPositiveFinite(pour.isolateMm, 'PCB copper pour isolateMm');
+  if (pour.hatchSpacingMm !== undefined) {
+    assertPositiveFinite(pour.hatchSpacingMm, 'PCB copper pour hatchSpacingMm');
+  }
+  if (pour.thermalSpokeWidthMm !== undefined) {
+    assertPositiveFinite(pour.thermalSpokeWidthMm, 'PCB copper pour thermalSpokeWidthMm');
+  }
+  if (typeof pour.thermalRelief !== 'boolean' || typeof pour.removeOrphans !== 'boolean') {
+    throw new Error('PCB copper pour boolean flags are invalid.');
+  }
+  if (!Number.isInteger(pour.rank) || pour.rank < 1 || pour.rank > 6) {
+    throw new Error('PCB copper pour rank must be an integer between 1 and 6.');
+  }
+}
+
+function validatePcbKeepout(zone: PcbKeepoutZone): void {
+  assertSafeId(zone.id, 'PCB keepout');
+  if (typeof zone.name !== 'string' || zone.name.trim().length === 0 || zone.name.length > 64) {
+    throw new Error('PCB keepout has an invalid name.');
+  }
+  if (!VALID_KEEPOUT_LAYERS.has(zone.layer)) throw new Error('PCB keepout layer is invalid.');
+  if (!VALID_KEEPOUT_KINDS.has(zone.kind)) throw new Error('PCB keepout kind is invalid.');
+  assertArrayCap(zone.pointsMm, 128, 'PCB keepout pointsMm');
+  if (zone.pointsMm.length < 3) {
+    throw new Error('PCB keepout pointsMm requires at least 3 points.');
+  }
+  for (const pt of zone.pointsMm) {
+    assertFinite(pt.xMm, 'PCB keepout xMm');
+    assertFinite(pt.yMm, 'PCB keepout yMm');
+  }
+}
+
+function validatePcb2dPhase4(pcb: ElectronicsPcb2D): void {
+  if (pcb.pours !== undefined) {
+    assertArrayCap(pcb.pours, 64, 'PCB pours');
+    for (const pour of pcb.pours) validatePcbPour(pour);
+  }
+  if (pcb.keepouts !== undefined) {
+    assertArrayCap(pcb.keepouts, 64, 'PCB keepouts');
+    for (const zone of pcb.keepouts) validatePcbKeepout(zone);
+  }
+  if (pcb.teardropsEnabled !== undefined && typeof pcb.teardropsEnabled !== 'boolean') {
+    throw new Error('PCB teardropsEnabled must be a boolean.');
+  }
+}
+
 function validatePcb2d(pcb: ElectronicsPcb2D): void {
   assertArrayCap(pcb.boardOutlineMm, 256, 'PCB boardOutlineMm');
   for (const pt of pcb.boardOutlineMm) {
@@ -384,6 +454,7 @@ function validatePcb2d(pcb: ElectronicsPcb2D): void {
       throw new Error('PCB copperWeightOz must be 0.5, 1, or 2.');
     }
   }
+  validatePcb2dPhase4(pcb);
 }
 
 function validatePcb3d(pcb3d: ElectronicsPcb3D): void {

@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react';
 import type { ElectronicsProjectData } from '@3da/core';
 import type { ElectronicsWorkspaceView, PcbToolId } from './electronicsTools';
+import { runPcbDrc, type DrcFinding, type DrcReport } from './model/drcEngine';
 import { flipFootprintSide, rotateFootprint, toggleFootprintLock } from './model/pcbOps';
 import type { PcbBendFlip, PcbRouteAngleMode, PcbRouteLayer } from './model/pcbRouting';
+import type { PcbRoutingAssistMode } from './model/routingAssists';
 import { EMPTY_SELECTION, type SchematicSelection } from './model/schematicOps';
 import { setActiveSheet } from './model/sheetOps';
 
-export type ElectronicsPcbInnerTab = 'board' | 'route' | 'ipc';
+export type ElectronicsPcbInnerTab = 'board' | 'route' | 'drc';
 
 function usePcbCrossProbeCallbacks(args: {
   readonly dataRef: { readonly current: ElectronicsProjectData };
@@ -75,7 +77,36 @@ function usePcbCrossProbeCallbacks(args: {
   return { onSelectFootprints, syncSelectionFromSchematic, onCrossProbeToSchematic };
 }
 
-/** Shared 2D PCB workspace state and cross-probing handlers for Electronics Mode. */
+function usePcbDrcHandlers(args: {
+  readonly dataRef: { readonly current: ElectronicsProjectData };
+  readonly setPcbLayer: (layer: PcbRouteLayer) => void;
+  readonly setSelectedFootprintIds: (ids: readonly string[]) => void;
+  readonly setPcbRightTab: (tab: 'route' | 'drc') => void;
+  readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
+}) {
+  const [drcReport, setDrcReport] = useState<DrcReport | null>(null);
+  const [drcFocus, setDrcFocus] = useState<DrcFinding | null>(null);
+  const onRunDrc = useCallback(() => {
+    const next = runPcbDrc(args.dataRef.current);
+    setDrcReport(next);
+    args.setPcbRightTab('drc');
+    args.onToast(
+      `DRC (${next.presetLabel.split(' ')[0] ?? 'PCB'}): ${String(next.errorCount)} err, ${String(next.warningCount)} warn`,
+      next.errorCount > 0 ? 'warn' : 'success',
+    );
+  }, [args]);
+  const onFocusDrcFinding = useCallback(
+    (finding: DrcFinding) => {
+      if (finding.layer) args.setPcbLayer(finding.layer);
+      if (finding.footprintId) args.setSelectedFootprintIds([finding.footprintId]);
+      setDrcFocus(finding);
+    },
+    [args],
+  );
+  return { drcReport, drcFocus, onRunDrc, onFocusDrcFinding };
+}
+
+/** Shared 2D PCB workspace state, cross-probing, routing assists & DRC handlers. */
 export function useElectronicsPcbState(args: {
   readonly dataRef: { readonly current: ElectronicsProjectData };
   readonly setSelection: (sel: SchematicSelection) => void;
@@ -87,16 +118,18 @@ export function useElectronicsPcbState(args: {
   const [pcbLayer, setPcbLayer] = useState<PcbRouteLayer>('top');
   const [pcbAngleMode, setPcbAngleMode] = useState<PcbRouteAngleMode>('45');
   const [pcbBendFlip, setPcbBendFlip] = useState<PcbBendFlip>('a');
+  const [routingAssistMode, setRoutingAssistMode] = useState<PcbRoutingAssistMode>('walk-around');
   const [selectedFootprintIds, setSelectedFootprintIds] = useState<readonly string[]>([]);
   const [activeNetClassId, setActiveNetClassId] = useState('nc-power');
-  const [pcbRightTab, setPcbRightTab] = useState<'route' | 'ipc'>('route');
-
-  const probe = usePcbCrossProbeCallbacks({
-    ...args,
+  const [pcbRightTab, setPcbRightTab] = useState<'route' | 'drc'>('route');
+  const probe = usePcbCrossProbeCallbacks({ ...args, setSelectedFootprintIds, setWorkspaceView });
+  const drc = usePcbDrcHandlers({
+    dataRef: args.dataRef,
+    setPcbLayer,
     setSelectedFootprintIds,
-    setWorkspaceView,
+    setPcbRightTab,
+    onToast: args.onToast,
   });
-
   const onRotateSelectedFootprint = useCallback(() => {
     const id = selectedFootprintIds[0];
     if (!id) return;
@@ -104,7 +137,6 @@ export function useElectronicsPcbState(args: {
     if (res.blockedReason) args.onToast(res.blockedReason, 'warn');
     else args.onCommit(res.data, 'Rotate PCB footprint');
   }, [args, selectedFootprintIds]);
-
   const onFlipSelectedFootprint = useCallback(() => {
     const id = selectedFootprintIds[0];
     if (!id) return;
@@ -112,17 +144,14 @@ export function useElectronicsPcbState(args: {
     if (res.blockedReason) args.onToast(res.blockedReason, 'warn');
     else args.onCommit(res.data, 'Flip PCB footprint side');
   }, [args, selectedFootprintIds]);
-
   const onToggleSelectedFootprintLock = useCallback(() => {
     const id = selectedFootprintIds[0];
     if (!id) return;
     args.onCommit(toggleFootprintLock(args.dataRef.current, id), 'Toggle footprint lock');
   }, [args, selectedFootprintIds]);
-
   const onToggleBendFlip = useCallback(() => {
     setPcbBendFlip((prev) => (prev === 'a' ? 'b' : 'a'));
   }, []);
-
   return {
     workspaceView,
     setWorkspaceView,
@@ -134,12 +163,15 @@ export function useElectronicsPcbState(args: {
     setPcbAngleMode,
     pcbBendFlip,
     onToggleBendFlip,
+    routingAssistMode,
+    setRoutingAssistMode,
     selectedFootprintIds,
     activeNetClassId,
     setActiveNetClassId,
     pcbRightTab,
     setPcbRightTab,
     ...probe,
+    ...drc,
     onRotateSelectedFootprint,
     onFlipSelectedFootprint,
     onToggleSelectedFootprintLock,

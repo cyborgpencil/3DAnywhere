@@ -3,8 +3,9 @@
    Inner screen (<= 999 px or coarse pointer): fold crease at x = 376; tabbed card strictly left
    of crease (right <= 368 px), schematic canvas strictly right of crease (left >= 384 px),
    all interactive targets >= 44 px. */
-/* Hide 3D ViewCube cluster while the 2D Electronics workspace is mounted (keeps files/dialog chrome intact). */
-.app-shell:has([data-testid='electronics-workspace']) .vc-cluster {
+/* Hide 3D ViewCube cluster and 3D rail pull handles while the 2D Electronics workspace is mounted (keeps files/dialog chrome intact). */
+.app-shell:has([data-testid='electronics-workspace']) .vc-cluster,
+.app-shell:has([data-testid='electronics-workspace']) .rail-pull {
   display: none;
 }
 
@@ -528,8 +529,22 @@
   color: #0b1314;
 }
 
-.elec-inner-tabs--pcb {
+.elec-right-tabs--two {
   grid-template-columns: repeat(2, 1fr);
+}
+
+.pcb-pill-btn--in1 {
+  background: #a855f7;
+  color: #0d1114;
+}
+
+.pcb-pill-btn--in2 {
+  background: #eab308;
+  color: #0d1114;
+}
+
+.elec-inner-tabs--pcb {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 @media (max-width: 999px), (pointer: coarse) {
@@ -563,7 +578,7 @@
   }
 
   .elec-inner-tabs--pcb {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .elec-right-tabs {
@@ -614,14 +629,25 @@
   }
 
   .pcb-float-bar {
+    left: 6px;
+    right: 6px;
     bottom: 42px;
+    gap: 4px;
+  }
+
+  .pcb-pill-group {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+    box-sizing: border-box;
+    border-radius: 14px;
   }
 
   .pcb-pill-btn {
     min-height: 44px;
     min-width: 44px;
-    padding: 4px 10px;
-    font-size: 12px;
+    padding: 4px 8px;
+    font-size: 11px;
   }
 
   .elec-btn,

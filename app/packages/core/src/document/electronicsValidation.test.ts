@@ -85,4 +85,71 @@ describe('electronicsValidation Phase 3 PCB2D fields', () => {
       });
     }).toThrow(/invalid name/i);
   });
+
+  it('validates optional Phase 4 copper pours, keepouts, and teardropsEnabled', () => {
+    const base = createDefaultElectronicsProjectData();
+    const rect = [
+      { xMm: 2, yMm: 2 },
+      { xMm: 30, yMm: 2 },
+      { xMm: 30, yMm: 20 },
+      { xMm: 2, yMm: 20 },
+    ];
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        pcb2d: {
+          ...base.pcb2d,
+          teardropsEnabled: true,
+          pours: [
+            {
+              id: 'pour-gnd',
+              name: 'GND Pour',
+              netId: 'net-gnd',
+              layer: 'top',
+              outlineMm: rect,
+              fillStyle: 'hatched',
+              hatchSpacingMm: 1.2,
+              isolateMm: 0.4,
+              thermalRelief: true,
+              thermalSpokeWidthMm: 0.35,
+              removeOrphans: true,
+              rank: 1,
+            },
+          ],
+          keepouts: [
+            {
+              id: 'ko-1',
+              name: 'Antenna Keepout',
+              layer: 'all',
+              kind: 'copper',
+              pointsMm: rect,
+            },
+          ],
+        },
+      });
+    }).not.toThrow();
+
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        pcb2d: {
+          ...base.pcb2d,
+          pours: [
+            {
+              id: 'pour-bad',
+              name: 'Bad Rank',
+              netId: 'net-gnd',
+              layer: 'top',
+              outlineMm: rect,
+              fillStyle: 'solid',
+              isolateMm: 0.3,
+              thermalRelief: true,
+              removeOrphans: true,
+              rank: 9,
+            },
+          ],
+        },
+      });
+    }).toThrow(/rank/i);
+  });
 });

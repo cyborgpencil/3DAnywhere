@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type { ElectronicsPointMm, ElectronicsProjectData } from '@3da/core';
+import { computeAllCopperPours } from '../model/copperPourEngine';
+import type { DrcFinding } from '../model/drcEngine';
 import {
   computeRouteSegments,
   findNearestPadSnap,
   resolveNetRouteRules,
 } from '../model/pcbRouting';
 import { computeRatsnest, computeWorldPads } from '../model/ratsnest';
+import { computeTeardropPolygons } from '../model/routingAssists';
 import { snapToGrid } from '../model/units';
 import {
   handlePcbKey,
@@ -18,6 +21,7 @@ import {
   PcbBoardOutlineLayer,
   PcbCopperAndRatsnestLayer,
   PcbFootprintsAndPadsLayer,
+  PcbPoursAndKeepoutsLayer,
 } from './PcbCanvasLayers';
 import { PcbFloatingControls } from './PcbFloatingControls';
 import {
@@ -145,6 +149,9 @@ function PcbCanvasSvg(props: {
   readonly size: { readonly width: number; readonly height: number };
   readonly gridStep: number;
   readonly worldPads: ReturnType<typeof computeWorldPads>;
+  readonly pours: ReturnType<typeof computeAllCopperPours>;
+  readonly teardrops: ReturnType<typeof computeTeardropPolygons>;
+  readonly drcFocus: DrcFinding | null;
   readonly airwires: ReturnType<typeof computeRatsnest>['airwires'];
   readonly previewSegs: ReturnType<typeof computeRouteSegments>;
   readonly previewLayer: PcbCanvasProps['layer'];
@@ -173,6 +180,12 @@ function PcbCanvasSvg(props: {
       </defs>
       <rect x={-500} y={-500} width={1200} height={1200} fill="url(#pcb-grid-dots)" />
       <PcbBoardOutlineLayer data={props.data} />
+      <PcbPoursAndKeepoutsLayer
+        data={props.data}
+        pours={props.pours}
+        teardrops={props.teardrops}
+        drcFocus={props.drcFocus}
+      />
       <PcbCopperAndRatsnestLayer
         data={props.data}
         airwires={props.airwires}
@@ -200,6 +213,14 @@ function usePcbRoutingState(props: PcbCanvasProps) {
   const [routeStart, setRouteStart] = useState<ElectronicsPointMm | null>(null);
   const [routeNetId, setRouteNetId] = useState<string | null>(null);
   const worldPads = useMemo(() => computeWorldPads(props.data), [props.data]);
+  const pours = useMemo(
+    () => computeAllCopperPours(props.data, worldPads),
+    [props.data, worldPads],
+  );
+  const teardrops = useMemo(
+    () => computeTeardropPolygons(props.data, worldPads),
+    [props.data, worldPads],
+  );
   const ratsnest = useMemo(() => computeRatsnest(props.data, worldPads), [props.data, worldPads]);
   const gridStep = Math.max(0.5, Math.min(2.54, props.data.gridMm));
   const snappedPad = useMemo(
@@ -217,6 +238,8 @@ function usePcbRoutingState(props: PcbCanvasProps) {
       : [];
   return {
     worldPads,
+    pours,
+    teardrops,
     ratsnest,
     gridStep,
     snappedPad,
@@ -245,6 +268,7 @@ function PcbStageOverlayBar(props: {
         layerCount={canvasProps.data.pcb2d.layerCount}
         angleMode={canvasProps.angleMode}
         bendFlip={canvasProps.bendFlip}
+        assistMode={canvasProps.assistMode}
         highlightedNetName={netName}
         routingActive={r.routeStart !== null}
         onLayerChange={canvasProps.onLayerChange}
@@ -253,6 +277,8 @@ function PcbStageOverlayBar(props: {
         }}
         onAngleModeChange={canvasProps.onAngleModeChange}
         onToggleBendFlip={canvasProps.onToggleBendFlip}
+        onAssistModeChange={canvasProps.onAssistModeChange}
+        onQuickRoute={canvasProps.onQuickRoute}
         onClearNet={() => {
           canvasProps.onHighlightNet(null);
         }}
@@ -330,6 +356,9 @@ export function PcbCanvas(props: PcbCanvasProps): ReactElement {
         size={size}
         gridStep={r.gridStep}
         worldPads={r.worldPads}
+        pours={r.pours}
+        teardrops={r.teardrops}
+        drcFocus={props.drcFocus}
         airwires={r.ratsnest.airwires}
         previewSegs={r.previewSegs}
         previewLayer={props.layer}

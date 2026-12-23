@@ -277,7 +277,7 @@ function BoardControlsSection(props: {
     <section className="elec-selected-card" aria-label="Board geometry">
       <div className="elec-selected-card__title">Board &amp; Holes</div>
       <div className="elec-unit-row">
-        {([1, 2] as const).map((cnt) => (
+        {([1, 2, 4] as const).map((cnt) => (
           <button
             key={cnt}
             type="button"
@@ -287,7 +287,7 @@ function BoardControlsSection(props: {
               props.onCommit(setPcbLayerCount(data, cnt), `Set ${String(cnt)}-layer PCB`);
             }}
           >
-            {String(cnt)}-Layer
+            {String(cnt)}L
           </button>
         ))}
       </div>

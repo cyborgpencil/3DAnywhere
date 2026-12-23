@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { ElectronicsPointMm, ElectronicsProjectData } from '@3da/core';
 import type { PcbToolId } from '../electronicsTools';
+import type { DrcFinding } from '../model/drcEngine';
+import { DRC_PRESETS } from '../model/drcPresets';
 import { addMountingHole, moveFootprint } from '../model/pcbOps';
 import {
   commitPcbRouteSegments,
-  computeRouteSegments,
   dropViaAndSwitchLayer,
   findNearestPadSnap,
   hitTestCopper,
@@ -15,6 +16,7 @@ import {
   type PcbRouteLayer,
 } from '../model/pcbRouting';
 import type { WorldPad } from '../model/ratsnest';
+import { computeAssistedRoute, type PcbRoutingAssistMode } from '../model/routingAssists';
 import { snapToGrid } from '../model/units';
 import { screenToWorld, type SchematicViewportState } from './schematicViewport';
 
@@ -24,12 +26,16 @@ export type PcbCanvasProps = {
   readonly layer: PcbRouteLayer;
   readonly angleMode: PcbRouteAngleMode;
   readonly bendFlip: PcbBendFlip;
+  readonly assistMode: PcbRoutingAssistMode;
+  readonly drcFocus: DrcFinding | null;
   readonly selectedFootprintIds: readonly string[];
   readonly highlightedNetId: string | null;
   readonly onToolChange: (tool: PcbToolId) => void;
   readonly onLayerChange: (layer: PcbRouteLayer) => void;
   readonly onAngleModeChange: (mode: PcbRouteAngleMode) => void;
   readonly onToggleBendFlip: () => void;
+  readonly onAssistModeChange: (mode: PcbRoutingAssistMode) => void;
+  readonly onQuickRoute: () => void;
   readonly onSelectFootprints: (ids: readonly string[]) => void;
   readonly onHighlightNet: (netId: string | null) => void;
   readonly onRotateFootprint: () => void;
@@ -125,16 +131,33 @@ function handleRouteClick(
     return;
   }
   const netId = routeNetId ?? padHit?.netId ?? props.data.nets[0]?.id ?? 'net-manual';
-  const segs = computeRouteSegments(routeStart, pt, props.angleMode, props.bendFlip);
   const rules = resolveNetRouteRules(props.data, netId);
+  const clearance = DRC_PRESETS[props.data.pcb2d.drcPreset].minClearanceMm;
+  const assisted = computeAssistedRoute(props.data, {
+    start: routeStart,
+    end: pt,
+    netId,
+    layer: props.layer,
+    widthMm: rules.widthMm,
+    angleMode: props.angleMode,
+    bendFlip: props.bendFlip,
+    assistMode: props.assistMode,
+    clearanceMm: clearance,
+  });
+  const baseData =
+    assisted.shovedCount > 0
+      ? { ...props.data, pcb2d: { ...props.data.pcb2d, traces: assisted.updatedTraces } }
+      : props.data;
   props.onCommit(
-    commitPcbRouteSegments(props.data, {
+    commitPcbRouteSegments(baseData, {
       netId,
       layer: props.layer,
       widthMm: rules.widthMm,
-      segments: segs,
+      segments: assisted.segments,
     }),
-    'Route PCB trace',
+    assisted.shovedCount > 0
+      ? `Route + shove ${String(assisted.shovedCount)} trace(s)`
+      : 'Route PCB trace',
   );
   if (padHit && padHit.netId === netId) {
     setRouteStart(null);
