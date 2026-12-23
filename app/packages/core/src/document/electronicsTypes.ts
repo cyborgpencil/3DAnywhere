@@ -258,7 +258,26 @@ export type PcbKeepoutZone = {
   readonly pointsMm: readonly ElectronicsPointMm[];
 };
 
-/** 2D PCB layout data synced with the unified netlist (populated in Phases 3-4). */
+/** Optional 2-sided CNC flip alignment dowel hole placed on the board centerline (NPTH). */
+export type PcbFlipDowelHole = {
+  readonly id: string;
+  readonly name: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly drillMm: number;
+};
+
+/** Reusable modular sub-circuit Design Block stored inside an Electronics project. */
+export type ElectronicsDesignBlock = {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly parts: readonly SchematicPartInstance[];
+  readonly wires: readonly SchematicWire[];
+  readonly netLabels: readonly SchematicNetLabel[];
+};
+
+/** 2D PCB layout data synced with the unified netlist (populated in Phases 3-6). */
 export type ElectronicsPcb2D = {
   readonly boardOutlineMm: readonly ElectronicsPointMm[];
   readonly linkedSketchId: NodeId | null;
@@ -274,6 +293,7 @@ export type ElectronicsPcb2D = {
   readonly pours?: readonly PcbCopperPour[] | undefined;
   readonly keepouts?: readonly PcbKeepoutZone[] | undefined;
   readonly teardropsEnabled?: boolean | undefined;
+  readonly flipDowels?: readonly PcbFlipDowelHole[] | undefined;
 };
 
 /** 3D PCB enclosure-sync metadata (populated in Phase 5). */
@@ -305,6 +325,7 @@ export type ElectronicsProjectData = {
   readonly attributeSets?: readonly ElectronicsAttributeSet[] | undefined;
   readonly variants?: readonly ElectronicsAssemblyVariant[] | undefined;
   readonly activeVariantId?: string | undefined;
+  readonly designBlocks?: readonly ElectronicsDesignBlock[] | undefined;
 };
 
 /** Default unified Electronics project state (1 blank A4-proportioned schematic sheet). */

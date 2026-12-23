@@ -191,6 +191,57 @@ function createReturnToModeHandler(deps: {
   };
 }
 
+function createPcbCamSendHandler(
+  runtime: AppRuntime,
+  ws: ReturnType<typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>>,
+  cam: ReturnType<typeof useCamSession>,
+) {
+  return (
+    spec: Parameters<
+      NonNullable<Parameters<typeof useElectronicsModeSession>[0]['onSendPcbToCam']>
+    >[0],
+  ) => {
+    runtime.modeHost.cancelActive('cam');
+    activatePartMode(runtime);
+    ws.modelUi.setAppMode('model');
+    void cam.enterWithPcbIsolation({
+      setup: spec.setup,
+      stock: spec.stock,
+      isolationTool: spec.isolationTool,
+      cutDepthMm: spec.cutDepthMm,
+      isolationPasses: spec.isolationPasses,
+      traceWidthMm: spec.traceWidthMm,
+      isolationLoops: spec.isolationLoops,
+      profileLabel: spec.profile.label,
+      drillCount: spec.summary.drillCount,
+      dowelCount: spec.summary.dowelCount,
+    });
+  };
+}
+
+function useOtherModeSessions(
+  runtime: AppRuntime,
+  doc: ProjectDocument,
+  ws: ReturnType<typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>>,
+  cam: ReturnType<typeof useCamSession>,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+  onEnterDraw: () => void,
+) {
+  const measureMode = useMeasureModeSession({
+    runtime,
+    doc,
+    showToast,
+    onEnterDrawMode: onEnterDraw,
+  });
+  const electronicsMode = useElectronicsModeSession({
+    runtime,
+    doc,
+    showToast,
+    onSendPcbToCam: createPcbCamSendHandler(runtime, ws, cam),
+  });
+  return { measureMode, electronicsMode };
+}
+
 function useCoreModeSessions(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
@@ -244,16 +295,17 @@ function useCoreModeSessions(deps: {
     showToast,
     onSendReliefToCam: createReliefCamSendHandler(runtime, ws, cam),
   });
-  const measureMode = useMeasureModeSession({
+  const { measureMode, electronicsMode } = useOtherModeSessions(
     runtime,
     doc,
+    ws,
+    cam,
     showToast,
-    onEnterDrawMode: () => {
+    () => {
       if (isFeatureEnabled('drawMode')) ws.modelUi.setAppMode('sketch');
       else void svgMode.enter();
     },
-  });
-  const electronicsMode = useElectronicsModeSession({ runtime, doc, showToast });
+  );
   return {
     runtime,
     modelUi: ws.modelUi,

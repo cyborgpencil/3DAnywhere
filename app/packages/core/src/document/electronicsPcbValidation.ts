@@ -3,6 +3,7 @@ import type {
   ElectronicsPcb3D,
   PcbCopperPour,
   PcbCutout,
+  PcbFlipDowelHole,
   PcbKeepoutZone,
   PcbMountingHole,
 } from './electronicsTypes';
@@ -110,6 +111,16 @@ function validatePcbKeepout(zone: PcbKeepoutZone, h: PcbValidationHelpers): void
   }
 }
 
+function validatePcbFlipDowel(dowel: PcbFlipDowelHole, h: PcbValidationHelpers): void {
+  h.assertSafeId(dowel.id, 'PCB flip dowel');
+  if (typeof dowel.name !== 'string' || dowel.name.trim().length === 0 || dowel.name.length > 64) {
+    throw new Error('PCB flip dowel has an invalid name.');
+  }
+  h.assertFinite(dowel.xMm, 'PCB flip dowel xMm');
+  h.assertFinite(dowel.yMm, 'PCB flip dowel yMm');
+  h.assertPositiveFinite(dowel.drillMm, 'PCB flip dowel drillMm');
+}
+
 function validatePcb2dExtras(pcb: ElectronicsPcb2D, h: PcbValidationHelpers): void {
   if (pcb.cutouts !== undefined) {
     h.assertArrayCap(pcb.cutouts, 64, 'PCB cutouts');
@@ -138,6 +149,10 @@ function validatePcb2dExtras(pcb: ElectronicsPcb2D, h: PcbValidationHelpers): vo
   }
   if (pcb.teardropsEnabled !== undefined && typeof pcb.teardropsEnabled !== 'boolean') {
     throw new Error('PCB teardropsEnabled must be a boolean.');
+  }
+  if (pcb.flipDowels !== undefined) {
+    h.assertArrayCap(pcb.flipDowels, 16, 'PCB flipDowels');
+    for (const dowel of pcb.flipDowels) validatePcbFlipDowel(dowel, h);
   }
 }
 

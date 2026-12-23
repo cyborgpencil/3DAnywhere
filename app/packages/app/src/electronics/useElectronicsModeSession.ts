@@ -6,6 +6,7 @@ import {
   type ProjectDocument,
   type SketchNode,
 } from '@3da/core';
+import type { PcbCamHandoffSpec } from '../../../features/electronics-mode/src/model/pcbCamHandoff';
 import type { EnclosureBodySummary } from '../../../features/electronics-mode/src/ui/Pcb3dEnclosurePanel';
 import { useElectronicsModeSession as useFeatureElectronicsModeSession } from '../../../features/electronics-mode/src/useElectronicsModeSession';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
@@ -14,10 +15,12 @@ import { LazyElectronicsChrome } from './LazyElectronicsChrome';
 import { loadElectronicsModeFeature } from './electronicsModeLoader';
 import { Pcb3dClashOverlay } from './Pcb3dClashOverlay';
 import { usePcb3dAppCallbacks } from './usePcb3dAppCallbacks';
+import { usePcbMfgAppCallbacks } from './usePcbMfgAppCallbacks';
 
 export type ElectronicsModeSessionDeps = {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
+  readonly onSendPcbToCam?: ((spec: PcbCamHandoffSpec) => void) | undefined;
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
@@ -59,12 +62,18 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
     commitElectronics,
     showToast,
   });
+  const mfg = usePcbMfgAppCallbacks({
+    doc,
+    onSendPcbToCam: deps.onSendPcbToCam,
+    showToast,
+  });
   const session = useFeatureElectronicsModeSession({
     host,
     electronics: doc.electronics,
     mechanicalSketches,
     enclosureBodies,
     ...p3d,
+    ...mfg,
     onCommitElectronics: commitElectronics,
     renderClashOverlay: () =>
       createElement(Pcb3dClashOverlay, {

@@ -73,6 +73,7 @@ export {
   type Cam2dLoopsResult,
 } from '../../../features/cam-mode/src/cam25dLoops';
 export type { Cam25dInput, Cam25dKind } from '../../../features/cam-mode/src/cam25dOps';
+export { generatePcbIsolation25d } from '../../../features/cam-mode/src/camPcbIsolation';
 export { computeCamGeometryHash } from '../../../features/cam-mode/src/camStaleHash';
 export type {
   CamToolpathResult,

@@ -13,6 +13,7 @@ import type { PcbBendFlip, PcbRouteAngleMode, PcbRouteLayer } from './model/pcbR
 import type { PcbRoutingAssistMode } from './model/routingAssists';
 import type { SchematicSelection } from './model/schematicOps';
 import type { MechanicalSketchSource } from './model/sketchToPcb';
+import type { PcbCamProfileId } from './model/pcbCamHandoff';
 import type { EnclosureBodySummary } from './ui/Pcb3dEnclosurePanel';
 
 export type ElectronicsRightTab = 'inspect' | 'sheets' | 'erc';
@@ -90,6 +91,17 @@ export type ElectronicsChromeRenderProps = {
   readonly onExportPcb3dStl: () => void;
   readonly onExportPcb3dStep: () => void;
   readonly renderClashOverlay: () => ReactNode;
+  readonly onExportGerberZip: () => void;
+  readonly onExportBomCsv: (variantId?: string) => void;
+  readonly onExportCplCsv: (side: 'top' | 'bottom', variantId?: string) => void;
+  readonly onExportDrawingsSvg: (variantId?: string) => void;
+  readonly onExportDrawingsPdf: (variantId?: string) => void;
+  readonly onSendPcbToCam: (opts: {
+    readonly profileId: PcbCamProfileId;
+    readonly side: 'top' | 'bottom';
+    readonly cutDepthMm?: number | undefined;
+    readonly isolationPasses?: number | undefined;
+  }) => void;
 };
 
 export type ElectronicsFeatureSessionDeps = {
@@ -108,6 +120,27 @@ export type ElectronicsFeatureSessionDeps = {
   readonly onFocusClearanceFinding?: ((finding: Pcb3dClearanceFinding) => void) | undefined;
   readonly onExportPcb3dStl?: ((data: ElectronicsProjectData) => void) | undefined;
   readonly onExportPcb3dStep?: ((data: ElectronicsProjectData) => void) | undefined;
+  readonly onExportGerberZip?: ((data: ElectronicsProjectData) => void) | undefined;
+  readonly onExportBomCsv?:
+    ((data: ElectronicsProjectData, variantId?: string) => void) | undefined;
+  readonly onExportCplCsv?:
+    | ((data: ElectronicsProjectData, side: 'top' | 'bottom', variantId?: string) => void)
+    | undefined;
+  readonly onExportDrawingsSvg?:
+    ((data: ElectronicsProjectData, variantId?: string) => void) | undefined;
+  readonly onExportDrawingsPdf?:
+    ((data: ElectronicsProjectData, variantId?: string) => void) | undefined;
+  readonly onSendPcbToCam?:
+    | ((
+        data: ElectronicsProjectData,
+        opts: {
+          readonly profileId: PcbCamProfileId;
+          readonly side: 'top' | 'bottom';
+          readonly cutDepthMm?: number | undefined;
+          readonly isolationPasses?: number | undefined;
+        },
+      ) => void)
+    | undefined;
   readonly renderClashOverlay?: (() => ReactNode) | undefined;
   readonly onUndo: () => void;
   readonly onRedo: () => void;

@@ -84,7 +84,7 @@ function editAction(
   };
 }
 
-export type ElectronicsWorkspaceView = 'schematic' | 'pcb' | 'pcb3d';
+export type ElectronicsWorkspaceView = 'schematic' | 'pcb' | 'pcb3d' | 'mfg';
 
 export type PcbToolId = 'select' | 'route' | 'via' | 'ripup' | 'hole';
 
@@ -257,6 +257,83 @@ export function buildElectronicsPcb3dRailActions(args: {
       '',
       true,
       args.onExportStep,
+    ),
+  ];
+}
+
+/** Builds left-rail actions when Electronics Mode shows the Manufacturing & CAM view. */
+export function buildElectronicsMfgRailActions(args: {
+  readonly onExportGerberZip: () => void;
+  readonly onExportBom: () => void;
+  readonly onExportCplTop: () => void;
+  readonly onExportDrawingsPdf: () => void;
+  readonly onToggleFlipDowels: () => void;
+  readonly dowelsEnabled: boolean;
+  readonly onSendToCam: () => void;
+}): readonly LeftRailPartAction[] {
+  return [
+    editAction(
+      'mfg-gerber',
+      'rail-mfg-gerber',
+      'Gerber',
+      'Export Gerber RS-274X + Excellon ZIP',
+      'rect',
+      '',
+      true,
+      args.onExportGerberZip,
+    ),
+    editAction(
+      'mfg-bom',
+      'rail-mfg-bom',
+      'BOM',
+      'Export grouped BOM CSV',
+      'text',
+      '',
+      true,
+      args.onExportBom,
+    ),
+    editAction(
+      'mfg-cpl',
+      'rail-mfg-cpl',
+      'CPL',
+      'Export Top Pick-and-Place CPL CSV',
+      'circle',
+      '',
+      true,
+      args.onExportCplTop,
+    ),
+    editAction(
+      'mfg-pdf',
+      'rail-mfg-pdf',
+      'PDF',
+      'Export Schematic, Board & Assembly PDF',
+      'rect',
+      '',
+      true,
+      args.onExportDrawingsPdf,
+    ),
+    {
+      ...editAction(
+        'mfg-dowels',
+        'rail-mfg-dowels',
+        'Dowels',
+        'Toggle 2-sided CNC flip alignment dowel holes',
+        'hole',
+        '',
+        true,
+        args.onToggleFlipDowels,
+      ),
+      active: args.dowelsEnabled,
+    },
+    editAction(
+      'mfg-cam',
+      'rail-mfg-cam',
+      'CAM',
+      'Send PCB copper isolation & drills to CAM Mode',
+      'plus',
+      '',
+      true,
+      args.onSendToCam,
     ),
   ];
 }

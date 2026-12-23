@@ -1,0 +1,190 @@
+{
+  "chunk": "electronics-mode-p6",
+  "feature": "Electronics Mode Phase 6 - Manufacturing, Gerber/Excellon ZIP, BOM/CPL, Drawings, Design Blocks, Flip Dowels & Send to CAM",
+  "guesses": [
+    "Keep Phase 6 additions (flipDowels on pcb2d, designBlocks on electronics) strictly optional on Schema 18 so Phase 1-5 files stay valid.",
+    "Export Gerber RS-274X (.gtl/.gbl/.gts/.gbs/.gto/.gbo/.gm1 plus .g2l/.g3l when 4-layer) and split plated/non-plated Excellon (-PTH.drl, -NPTH.drl) bundled into one .zip via fflate, with heavy export logic re-exported solely from lazy electronicsModeFeature.ts.",
+    "Include standalone SVG schematic/board/assembly drawings plus pure TypeScript %PDF-1.4 multi-page vector PDF drawing export with zero new npm dependencies.",
+    "Place optional 2-sided CNC flip alignment dowel holes symmetrically on the board horizontal centerline inside NPTH drill output (3.0 mm default) for Shop CNC Milled boards.",
+    "Hand PCB copper geometry straight into camPcbIsolation.ts (generatePcbIsolation25d) via a new enterWithPcbIsolation method on useCamSession using Carvera Air (carvera-air) and CNCEST 3040 (grbl) machine profiles.",
+    "Inner screen (752 x 835, fold crease x=376) uses compact 4-tab view switcher (Sch | 2D | 3D | Mfg) and Exports | CAM inner tabs strictly left of the crease (<= 368 px) with >= 44 px touch targets."
+  ],
+  "frames": [
+    {
+      "name": "electronics-mode-15-desktop-mfg-cam",
+      "layout": "desktop",
+      "title": "Electronics Mode Phase 6 - Manufacturing & Send to CAM (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Top Schematic | 2D PCB | 3D PCB | Mfg switcher. Left CAM Processor & Exports panel with assembly variant picker, layer list (.gtl/.gbl/.gts/.gbs/.gto/.gbo/.gm1 + split PTH/NPTH .drl), CNC Flip Dowels toggle, Gerber ZIP, BOM CSV, CPL Top/Bot CSV, and SVG/PDF Drawings. Center pan/zoom manufacturing preview canvas showing board outline, copper traces, pads, and flip dowel holes (FD1, FD2). Right Design Blocks & Send to CAM panel with modular circuit insert/save, Carvera Air / CNCEST 3040 profile selector, V-bit isolation settings, and Send to CAM Mode.",
+      "chrome": {
+        "subtitle": "Electronics Mode | Phase 6 Manufacturing & CAM Handoff",
+        "right_label": "B&W mockup: Phase 6 (1/2)",
+        "mode": "Elec",
+        "left_tools": ["Gerber", "BOM", "CPL", "Draw", "Dowels", "CAM"],
+        "active_left": "Gerber",
+        "show_right_rail": true,
+        "show_view_cube": false,
+        "timeline_items": ["Gerber RS-274X", "PTH/NPTH", "BOM/CPL", "Flip Dowels", "Send to CAM"]
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 420,
+          "y": 54,
+          "w": 440,
+          "options": ["Schematic", "2D PCB", "3D PCB", "Mfg"],
+          "active": "Mfg"
+        },
+        {
+          "type": "panel",
+          "x": 96,
+          "y": 54,
+          "w": 236,
+          "title": "CAM Processor & Exports",
+          "rows": [
+            { "kind": "pills", "label": "Variant", "options": ["Default", "No-Debug"], "active": "Default" },
+            { "kind": "checkbox", "label": "Gerber RS-274X (.gtl/.gbl/.gm1)", "checked": true },
+            { "kind": "checkbox", "label": "Excellon PTH / NPTH split", "checked": true },
+            { "kind": "checkbox", "label": "2-Sided CNC Flip Dowels", "checked": true },
+            { "kind": "badge", "label": "ZIP: 9 files | 2 NPTH dowels" }
+          ],
+          "buttons": ["Gerber ZIP", "BOM CSV", "CPL CSV", "SVG / PDF"],
+          "active_button": "Gerber ZIP"
+        },
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 146,
+          "w": 504,
+          "h": 344,
+          "fill": "#f6f6f6",
+          "sw": 2.0
+        },
+        {
+          "type": "text",
+          "x": 402,
+          "y": 136,
+          "txt": "Manufacturing Layer Preview (Top Cu + Drill + Outline + Isolation)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 438,
+          "y": 206,
+          "w": 404,
+          "h": 224,
+          "fill": "#ffffff",
+          "sw": 2.2
+        },
+        { "type": "circle", "cx": 462, "cy": 318, "r": 12, "fill": "#dddddd", "sw": 1.8 },
+        { "type": "text", "x": 450, "y": 342, "txt": "FD1", "size": 10, "bold": true },
+        { "type": "circle", "cx": 818, "cy": 318, "r": 12, "fill": "#dddddd", "sw": 1.8 },
+        { "type": "text", "x": 806, "y": 342, "txt": "FD2", "size": 10, "bold": true },
+        { "type": "rect", "x": 524, "y": 258, "w": 68, "h": 42, "fill": "#cccccc", "sw": 1.6 },
+        { "type": "text", "x": 546, "y": 284, "txt": "U1", "size": 11, "bold": true },
+        { "type": "rect", "x": 658, "y": 276, "w": 44, "h": 24, "fill": "#d8d8d8", "sw": 1.4 },
+        { "type": "text", "x": 672, "y": 292, "txt": "R1", "size": 10 },
+        { "type": "rect", "x": 592, "y": 278, "w": 66, "h": 4, "fill": "#333333", "sw": 0 },
+        { "type": "rect", "x": 584, "y": 270, "w": 82, "h": 20, "fill": "none", "sw": 1.4, "dash": "4,3" },
+        { "type": "text", "x": 566, "y": 412, "txt": "Anchor (0,0) · Zoom 1.0x", "size": 10 },
+        {
+          "type": "pill_row",
+          "x": 510,
+          "y": 506,
+          "w": 260,
+          "options": ["Top Cu", "Bot Cu", "Drill", "Iso"],
+          "active": "Iso"
+        },
+        {
+          "type": "panel",
+          "x": 944,
+          "y": 54,
+          "w": 228,
+          "title": "Design Blocks & CAM",
+          "rows": [
+            { "kind": "badge", "label": "Block: 3.3V LDO Regulator" },
+            { "kind": "badge", "label": "Block: LED Status Indicator" },
+            { "kind": "pills", "label": "CNC", "options": ["Carvera Air", "3040"], "active": "Carvera Air" },
+            { "kind": "badge", "label": "V-bit 30 deg | 2 passes | 0.08mm" },
+            { "kind": "badge", "label": "Isolation: 48 segs | 2 drills" }
+          ],
+          "buttons": ["Insert Block", "Send to CAM Mode"],
+          "active_button": "Send to CAM Mode"
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-16-inner-mfg-cam",
+      "layout": "inner",
+      "title": "Electronics Mode Phase 6 - Manufacturing & CAM (Inner Screen 752x835)",
+      "caption": "752x835 inner screen with fold crease at x=376. Left panel (<= 368 px, >= 44 px targets) houses compact Sch | 2D | 3D | Mfg switcher, Exports | CAM tabs, variant picker, Gerber ZIP, BOM/CPL, drawings, and Send to CAM Mode. Right canvas (>= 384 px) shows pan/zoom manufacturing preview with copper, drill markers, flip dowels FD1/FD2, and layer toggle pills.",
+      "chrome": {
+        "title": "Electronics · Mfg",
+        "mode": "Elec",
+        "left_tools": ["Gerber", "BOM", "CPL", "Draw", "Dowels", "CAM"],
+        "active_left": "CAM",
+        "status_pill": "ZIP: 9 files",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 72,
+          "y": 48,
+          "w": 296,
+          "options": ["Sch", "2D", "3D", "Mfg"],
+          "active": "Mfg"
+        },
+        {
+          "type": "pill_row",
+          "x": 72,
+          "y": 100,
+          "w": 296,
+          "options": ["Exports", "CAM"],
+          "active": "Exports"
+        },
+        {
+          "type": "panel",
+          "x": 72,
+          "y": 156,
+          "w": 296,
+          "title": "CAM Processor & Exports",
+          "rows": [
+            { "kind": "pills", "label": "Variant", "options": ["Default", "No-Debug"], "active": "Default" },
+            { "kind": "checkbox", "label": "2-Sided CNC Flip Dowels", "checked": true },
+            { "kind": "badge", "label": "Gerber + PTH/NPTH ready" },
+            { "kind": "badge", "label": "Block: 3.3V LDO Regulator" }
+          ],
+          "buttons": ["Gerber ZIP", "BOM / CPL", "SVG / PDF", "Send to CAM"],
+          "active_button": "Gerber ZIP"
+        },
+        {
+          "type": "rect",
+          "x": 400,
+          "y": 196,
+          "w": 316,
+          "h": 270,
+          "fill": "#ffffff",
+          "sw": 2.0
+        },
+        { "type": "circle", "cx": 424, "cy": 330, "r": 12, "fill": "#dddddd", "sw": 1.8 },
+        { "type": "text", "x": 414, "y": 356, "txt": "FD1", "size": 10, "bold": true },
+        { "type": "circle", "cx": 692, "cy": 330, "r": 12, "fill": "#dddddd", "sw": 1.8 },
+        { "type": "text", "x": 680, "y": 356, "txt": "FD2", "size": 10, "bold": true },
+        { "type": "rect", "x": 484, "y": 288, "w": 68, "h": 42, "fill": "#cccccc", "sw": 1.6 },
+        { "type": "text", "x": 508, "y": 314, "txt": "U1", "size": 11, "bold": true },
+        { "type": "rect", "x": 552, "y": 307, "w": 64, "h": 4, "fill": "#333333", "sw": 0 },
+        { "type": "rect", "x": 616, "y": 296, "w": 36, "h": 24, "fill": "#d8d8d8", "sw": 1.4 },
+        { "type": "text", "x": 626, "y": 312, "txt": "R1", "size": 10 },
+        {
+          "type": "pill_row",
+          "x": 416,
+          "y": 490,
+          "w": 284,
+          "options": ["Top", "Bot", "Drill", "Iso"],
+          "active": "Iso"
+        }
+      ]
+    }
+  ]
+}

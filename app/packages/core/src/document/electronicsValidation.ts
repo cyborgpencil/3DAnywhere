@@ -2,6 +2,7 @@ import { validatePcb2d, validatePcb3d } from './electronicsPcbValidation';
 import type {
   ElectronicsAssemblyVariant,
   ElectronicsAttributeSet,
+  ElectronicsDesignBlock,
   ElectronicsNet,
   ElectronicsNetClass,
   ElectronicsProjectData,
@@ -73,6 +74,38 @@ function validateBus(bus: SchematicBus): void {
   assertFinite(bus.y1Mm, 'Schematic bus y1Mm');
   assertFinite(bus.x2Mm, 'Schematic bus x2Mm');
   assertFinite(bus.y2Mm, 'Schematic bus y2Mm');
+}
+
+function validateDesignBlock(block: ElectronicsDesignBlock): void {
+  assertSafeId(block.id, 'Design block');
+  if (typeof block.name !== 'string' || block.name.trim().length === 0 || block.name.length > 80) {
+    throw new Error('Design block has an invalid name.');
+  }
+  if (typeof block.description !== 'string' || block.description.length > 240) {
+    throw new Error('Design block description is invalid.');
+  }
+  assertArrayCap(block.parts, ELECTRONICS_MAX_PARTS_PER_SHEET, 'Design block parts');
+  for (const part of block.parts) validatePart(part);
+  assertArrayCap(block.wires, ELECTRONICS_MAX_WIRES_PER_SHEET, 'Design block wires');
+  for (const w of block.wires) {
+    assertSafeId(w.id, 'Design block wire');
+    assertSafeId(w.netId, 'Design block wire netId');
+    assertFinite(w.x1Mm, 'Design block wire x1Mm');
+    assertFinite(w.y1Mm, 'Design block wire y1Mm');
+    assertFinite(w.x2Mm, 'Design block wire x2Mm');
+    assertFinite(w.y2Mm, 'Design block wire y2Mm');
+  }
+  assertArrayCap(block.netLabels, ELECTRONICS_MAX_WIRES_PER_SHEET, 'Design block netLabels');
+  for (const lbl of block.netLabels) {
+    assertSafeId(lbl.id, 'Design block net label');
+    assertSafeId(lbl.netId, 'Design block net label netId');
+    if (typeof lbl.name !== 'string' || lbl.name.trim().length === 0 || lbl.name.length > 64) {
+      throw new Error('Design block net label has an invalid name.');
+    }
+    assertFinite(lbl.xMm, 'Design block net label xMm');
+    assertFinite(lbl.yMm, 'Design block net label yMm');
+    assertRotation(lbl.rotationDeg, 'Design block net label rotationDeg');
+  }
 }
 
 function validateAttributeSet(set: ElectronicsAttributeSet): void {
@@ -332,6 +365,10 @@ export function assertValidElectronicsData(data: ElectronicsProjectData): void {
   }
   if (data.activeVariantId !== undefined) {
     assertSafeId(data.activeVariantId, 'Electronics activeVariantId');
+  }
+  if (data.designBlocks !== undefined) {
+    assertArrayCap(data.designBlocks, 32, 'Electronics designBlocks');
+    for (const block of data.designBlocks) validateDesignBlock(block);
   }
 }
 

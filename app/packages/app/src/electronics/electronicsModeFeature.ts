@@ -12,3 +12,30 @@ export {
   exportPcb3dStepFile,
   exportPcb3dStlFile,
 } from './pcb3dExportService';
+export {
+  generateGerberAndExcellonFiles,
+  packManufacturingZip,
+  parseExcellonFile,
+  parseGerberFile,
+} from '../../../features/electronics-mode/src/model/gerberExcellonExport';
+export {
+  exportAssemblySvgDrawing,
+  exportBoardSvgDrawing,
+  exportBomCsv,
+  exportCplCsv,
+  exportManufacturingPdf,
+  exportSchematicSvgDrawing,
+} from '../../../features/electronics-mode/src/model/mfgBomCplDrawings';
+export {
+  buildPcbCamHandoffSpec,
+  PCB_CAM_PROFILES,
+  type PcbCamHandoffSpec,
+  type PcbCamProfileId,
+} from '../../../features/electronics-mode/src/model/pcbCamHandoff';
+export {
+  exportBomCsvFile,
+  exportCplCsvFile,
+  exportDrawingsPdfFile,
+  exportDrawingsSvgFiles,
+  exportGerberExcellonZipFile,
+} from './pcbMfgExportService';

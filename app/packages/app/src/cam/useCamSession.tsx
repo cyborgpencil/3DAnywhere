@@ -1,7 +1,9 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import {
   setCamSetupCommand,
+  type CamStockBox,
   type CamStockSetup,
+  type CamTool,
   type ModelSelectionRef,
   type ProjectDocument,
 } from '@3da/core';
@@ -63,6 +65,7 @@ function pickSavedSetupProps(saved: ReturnType<typeof useCamSavedSetupsHandlers>
 function useCamRunnerState(deps: CamSessionDeps): {
   readonly state: CamRunnerStateSlice;
   readonly setFeature: ReturnType<typeof useCamDrafts>['setFeature'];
+  readonly setResult: ReturnType<typeof useCamDrafts>['setResult'];
 } {
   const d = useCamDrafts();
   const opsDeps = { ...deps, ...d };
@@ -115,6 +118,7 @@ function useCamRunnerState(deps: CamSessionDeps): {
 
   return {
     setFeature: d.setFeature,
+    setResult: d.setResult,
     state: {
       ...d,
       ...saves,
@@ -184,6 +188,64 @@ function useCamSessionBridge(
   );
 }
 
+function useEnterWithPcbIsolation(args: {
+  readonly runtime: AppRuntime;
+  readonly enter: () => Promise<void>;
+  readonly setSetupDraft: (setup: CamStockSetup) => void;
+  readonly setResult: ReturnType<typeof useCamDrafts>['setResult'];
+  readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
+}) {
+  return useCallback(
+    async (spec: {
+      readonly setup: CamStockSetup;
+      readonly stock: CamStockBox;
+      readonly isolationTool: CamTool;
+      readonly cutDepthMm: number;
+      readonly isolationPasses: number;
+      readonly traceWidthMm: number;
+      readonly isolationLoops: {
+        readonly regions: readonly {
+          readonly outer: readonly { readonly x: number; readonly y: number }[];
+          readonly islands: readonly (readonly { readonly x: number; readonly y: number }[])[];
+        }[];
+        readonly openChains: readonly (readonly { readonly x: number; readonly y: number }[])[];
+      };
+      readonly profileLabel: string;
+      readonly drillCount: number;
+      readonly dowelCount: number;
+    }) => {
+      args.runtime.store.dispatch(setCamSetupCommand(spec.setup));
+      await args.enter();
+      args.setSetupDraft(spec.setup);
+      const mod = await loadCamFeature();
+      const iso = mod.generatePcbIsolation25d({
+        kind: 'pcb-isolation',
+        loops: {
+          regions: spec.isolationLoops.regions.map((r) => ({
+            outer: [...r.outer],
+            islands: r.islands.map((i) => [...i]),
+          })),
+          openChains: spec.isolationLoops.openChains.map((c) => [...c]),
+        },
+        stock: spec.stock,
+        tool: spec.isolationTool,
+        cutDepthMm: spec.cutDepthMm,
+        stepdownMm: spec.cutDepthMm,
+        stepoverMm: 0.15,
+        pcbIsolationPasses: spec.isolationPasses,
+        pcbTraceWidthMm: spec.traceWidthMm,
+        climb: true,
+      });
+      args.setResult(iso);
+      args.showToast(
+        `PCB isolation ready (${spec.profileLabel}): ${String(iso.segments.length)} segs, ${String(spec.drillCount)} drills (${String(spec.dowelCount)} dowels)`,
+        'success',
+      );
+    },
+    [args],
+  );
+}
+
 /** App wrapper hosting the lazily loaded feature-owned CAM Mode (`Alt+6`) session. */
 export function useCamSession(deps: CamSessionDeps) {
   const { runtime, doc, meshes, showToast } = deps;
@@ -192,7 +254,7 @@ export function useCamSession(deps: CamSessionDeps) {
     getSelectedSolids: () => deps.selectedSolids ?? [],
     showToast,
   });
-  const { state, setFeature } = useCamRunnerState(deps);
+  const { state, setFeature, setResult } = useCamRunnerState(deps);
   const bridge = useCamSessionBridge(runtime, setFeature);
   const session = useFeatureCamSession({ host, doc, meshes, state, bridge });
 
@@ -236,8 +298,15 @@ export function useCamSession(deps: CamSessionDeps) {
     },
     [runtime.store, session, showToast, state],
   );
+  const enterWithPcbIsolation = useEnterWithPcbIsolation({
+    runtime,
+    enter: session.enter,
+    setSetupDraft: state.setSetupDraft,
+    setResult,
+    showToast,
+  });
 
-  return { ...session, enterWithSetup };
+  return { ...session, enterWithSetup, enterWithPcbIsolation };
 }
 
 export type CamSession = ReturnType<typeof useCamSession>;

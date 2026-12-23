@@ -12,6 +12,7 @@ import { PartsLibraryPanel } from './PartsLibraryPanel';
 import { Pcb3dWorkspaceView, type Pcb3dInnerTabId } from './Pcb3dWorkspaceView';
 import { PcbBoardPanel } from './PcbBoardPanel';
 import { PcbCanvas } from './PcbCanvas';
+import { PcbMfgWorkspaceView, type PcbMfgInnerTabId } from './PcbMfgWorkspaceView';
 import { PcbPoursAndDrcPanel } from './PcbPoursAndDrcPanel';
 import { PcbRouteAndIpcPanel } from './PcbRouteAndIpcPanel';
 import { SchematicCanvas } from './SchematicCanvas';
@@ -65,6 +66,18 @@ function WorkspaceViewSwitcher(props: {
         }}
       >
         3D PCB
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.view === 'mfg'}
+        data-testid="elec-view-mfg"
+        className={`elec-view-btn${props.view === 'mfg' ? ' elec-view-btn--on' : ''}`}
+        onClick={() => {
+          props.onChange('mfg');
+        }}
+      >
+        Mfg
       </button>
     </div>
   );
@@ -459,12 +472,13 @@ function SchematicWorkspaceView(props: {
 }
 
 /**
- * Electronics Mode workspace chrome (Phases 1-5: Schematic, ERC, 2D PCB, Copper Pours, DRC & 3D PCB).
+ * Electronics Mode workspace chrome (Phases 1-6: Schematic, ERC, 2D PCB, Copper Pours, DRC, 3D PCB, Mfg & CAM).
  */
 export function ElectronicsChrome(props: ElectronicsChromeProps): ReactElement {
   const [innerTab, setInnerTab] = useState<InnerTabId>('parts');
   const [pcbTab, setPcbTab] = useState<PcbInnerTabId>('board');
   const [pcb3dTab, setPcb3dTab] = useState<Pcb3dInnerTabId>('board');
+  const [mfgTab, setMfgTab] = useState<PcbMfgInnerTabId>('exports');
   const wants3d = props.workspaceView === 'pcb3d' || props.data.pcb3d.showInPartMode === true;
   const { data, clearanceReport, pcb3dFocusRefDes, onPcb3dOverlayChange } = props;
   useEffect(() => {
@@ -481,7 +495,9 @@ export function ElectronicsChrome(props: ElectronicsChromeProps): ReactElement {
       data-view={props.workspaceView}
     >
       <WorkspaceViewSwitcher view={props.workspaceView} onChange={props.onWorkspaceViewChange} />
-      {props.workspaceView === 'pcb3d' ? (
+      {props.workspaceView === 'mfg' ? (
+        <PcbMfgWorkspaceView chromeProps={props} tab={mfgTab} setTab={setMfgTab} />
+      ) : props.workspaceView === 'pcb3d' ? (
         <Pcb3dWorkspaceView chromeProps={props} tab={pcb3dTab} setTab={setPcb3dTab} />
       ) : props.workspaceView === 'pcb' ? (
         <PcbWorkspaceView chromeProps={props} pcbTab={pcbTab} setPcbTab={setPcbTab} />

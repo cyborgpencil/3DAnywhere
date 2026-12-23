@@ -177,4 +177,40 @@ describe('electronicsValidation Phase 3 PCB2D fields', () => {
       });
     }).toThrow(/minClearanceMm/i);
   });
+
+  it('validates optional Phase 6 flipDowels and designBlocks cleanly', () => {
+    const base = createDefaultElectronicsProjectData();
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        pcb2d: {
+          ...base.pcb2d,
+          flipDowels: [
+            { id: 'fd-1', name: 'FD1', xMm: 4, yMm: 20, drillMm: 3 },
+            { id: 'fd-2', name: 'FD2', xMm: 56, yMm: 20, drillMm: 3 },
+          ],
+        },
+        designBlocks: [
+          {
+            id: 'blk-custom-1',
+            name: 'Sensor Pullup',
+            description: 'Simple pullup resistor block',
+            parts: [],
+            wires: [],
+            netLabels: [],
+          },
+        ],
+      });
+    }).not.toThrow();
+
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        pcb2d: {
+          ...base.pcb2d,
+          flipDowels: [{ id: 'fd-bad', name: 'FD1', xMm: 4, yMm: 20, drillMm: 0 }],
+        },
+      });
+    }).toThrow(/drillMm/i);
+  });
 });

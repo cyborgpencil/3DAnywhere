@@ -124,7 +124,12 @@ test.describe('Electronics Mode Phase 5 (3D PCB & bidirectional ECAD-MCAD enclos
     expect(stlFile.suggestedFilename()).toMatch(/-pcb3d\.stl$/i);
 
     // Trigger STEP export (either downloads ISO-10303-21 or shows graceful kernel toast).
+    const stepDl = page.waitForEvent('download', { timeout: 10000 }).catch(() => null);
     await page.getByTestId('pcb3d-export-step').click();
+    const stepFile = await stepDl;
+    if (stepFile) {
+      expect(stepFile.suggestedFilename()).toMatch(/-pcb3d\.step$/i);
+    }
     await expect(page.getByTestId('toast-bar')).toBeVisible();
 
     // Save As & Reload persistence

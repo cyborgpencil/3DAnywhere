@@ -7,6 +7,7 @@ import {
   type Pcb3dOverlaySpec,
 } from '@3da/core';
 import {
+  buildElectronicsMfgRailActions,
   buildElectronicsPcb3dRailActions,
   buildElectronicsPcbRailActions,
   buildElectronicsRailActions,
@@ -14,6 +15,7 @@ import {
   PCB_TOOL_LABELS,
   type ElectronicsToolId,
 } from './electronicsTools';
+import { toggleFlipDowelHoles } from './model/designBlocksAndDowels';
 import { runSchematicErc, type ErcFinding, type ErcReport } from './model/ercEngine';
 import { rotate90Deg } from './model/geometry';
 import type { Pcb3dClearanceFinding } from './model/pcb3dClearance';
@@ -271,6 +273,29 @@ function usePcb3dSessionBridge(
         deps.onExportPcb3dStep?.(dataRef.current);
       },
       renderClashOverlay: () => deps.renderClashOverlay?.() ?? null,
+      onExportGerberZip: () => {
+        deps.onExportGerberZip?.(dataRef.current);
+      },
+      onExportBomCsv: (variantId?: string) => {
+        deps.onExportBomCsv?.(dataRef.current, variantId);
+      },
+      onExportCplCsv: (side: 'top' | 'bottom', variantId?: string) => {
+        deps.onExportCplCsv?.(dataRef.current, side, variantId);
+      },
+      onExportDrawingsSvg: (variantId?: string) => {
+        deps.onExportDrawingsSvg?.(dataRef.current, variantId);
+      },
+      onExportDrawingsPdf: (variantId?: string) => {
+        deps.onExportDrawingsPdf?.(dataRef.current, variantId);
+      },
+      onSendPcbToCam: (opts: {
+        readonly profileId: 'carvera-air' | 'cncest-3040';
+        readonly side: 'top' | 'bottom';
+        readonly cutDepthMm?: number | undefined;
+        readonly isolationPasses?: number | undefined;
+      }) => {
+        deps.onSendPcbToCam?.(dataRef.current, opts);
+      },
     }),
     [dataRef, deps, setPcb3dOverlay],
   );
@@ -348,7 +373,30 @@ function buildActiveRailActions(
   pcb: ReturnType<typeof useElectronicsPcbState>,
   actions: ReturnType<typeof useElectronicsEditActions>,
   pcb3d: ReturnType<typeof usePcb3dSessionBridge>,
+  onCommit: (next: ElectronicsProjectData, label: string) => void,
 ) {
+  if (pcb.workspaceView === 'mfg') {
+    const dowelsEnabled = (s.data.pcb2d.flipDowels?.length ?? 0) > 0;
+    return buildElectronicsMfgRailActions({
+      onExportGerberZip: pcb3d.onExportGerberZip,
+      onExportBom: () => {
+        pcb3d.onExportBomCsv(s.data.activeVariantId);
+      },
+      onExportCplTop: () => {
+        pcb3d.onExportCplCsv('top', s.data.activeVariantId);
+      },
+      onExportDrawingsPdf: () => {
+        pcb3d.onExportDrawingsPdf(s.data.activeVariantId);
+      },
+      dowelsEnabled,
+      onToggleFlipDowels: () => {
+        onCommit(toggleFlipDowelHoles(s.data, !dowelsEnabled), 'Toggle flip dowels');
+      },
+      onSendToCam: () => {
+        pcb3d.onSendPcbToCam({ profileId: 'carvera-air', side: 'top' });
+      },
+    });
+  }
   if (pcb.workspaceView === 'pcb3d') {
     return buildElectronicsPcb3dRailActions({
       onPush2dTo3d: pcb3d.onPush2dTo3d,
@@ -421,8 +469,8 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
     setSelectedLibraryPartId: s.setSelectedLibraryPartId,
   });
   const railActions = useMemo(
-    () => buildActiveRailActions(s, pcb, actions, pcb3d),
-    [actions, pcb, pcb3d, s],
+    () => buildActiveRailActions(s, pcb, actions, pcb3d, onCommitElectronics),
+    [actions, onCommitElectronics, pcb, pcb3d, s],
   );
   const render = (): ReactNode =>
     s.active
@@ -445,11 +493,13 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
     pcb3dOverlay: activeOverlay,
     activeTool: s.tool,
     activeToolLabel:
-      pcb.workspaceView === 'pcb3d'
-        ? '3D PCB Sync'
-        : pcb.workspaceView === 'pcb'
-          ? PCB_TOOL_LABELS[pcb.pcbTool]
-          : ELECTRONICS_TOOL_LABELS[s.tool],
+      pcb.workspaceView === 'mfg'
+        ? 'Manufacturing'
+        : pcb.workspaceView === 'pcb3d'
+          ? '3D PCB Sync'
+          : pcb.workspaceView === 'pcb'
+            ? PCB_TOOL_LABELS[pcb.pcbTool]
+            : ELECTRONICS_TOOL_LABELS[s.tool],
     railActions,
     enter: s.enter,
     exit: s.exit,
