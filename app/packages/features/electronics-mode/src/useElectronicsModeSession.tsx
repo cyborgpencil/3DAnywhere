@@ -4,21 +4,19 @@ import {
   type ElectronicsProjectData,
   type ElectronicsRotationDeg,
   type FeatureHostContext,
+  type Pcb3dOverlaySpec,
 } from '@3da/core';
 import {
+  buildElectronicsPcb3dRailActions,
   buildElectronicsPcbRailActions,
   buildElectronicsRailActions,
   ELECTRONICS_TOOL_LABELS,
   PCB_TOOL_LABELS,
   type ElectronicsToolId,
-  type ElectronicsWorkspaceView,
-  type PcbToolId,
 } from './electronicsTools';
-import type { DrcFinding, DrcReport } from './model/drcEngine';
 import { runSchematicErc, type ErcFinding, type ErcReport } from './model/ercEngine';
 import { rotate90Deg } from './model/geometry';
-import type { PcbBendFlip, PcbRouteAngleMode, PcbRouteLayer } from './model/pcbRouting';
-import type { PcbRoutingAssistMode } from './model/routingAssists';
+import type { Pcb3dClearanceFinding } from './model/pcb3dClearance';
 import {
   copySelectedItems,
   deleteSelectedItems,
@@ -32,81 +30,17 @@ import {
 import { setActiveSheet } from './model/sheetOps';
 import type { MechanicalSketchSource } from './model/sketchToPcb';
 import { useElectronicsPcbState } from './useElectronicsPcbState';
+import type {
+  ElectronicsChromeRenderProps,
+  ElectronicsFeatureSessionDeps,
+  ElectronicsRightTab,
+} from './useElectronicsSessionTypes';
 
-export type ElectronicsRightTab = 'inspect' | 'sheets' | 'erc';
-
-/** Props passed to the lazy-loaded `ElectronicsChrome` component. */
-export type ElectronicsChromeRenderProps = {
-  readonly data: ElectronicsProjectData;
-  readonly mechanicalSketches: readonly MechanicalSketchSource[];
-  readonly workspaceView: ElectronicsWorkspaceView;
-  readonly tool: ElectronicsToolId;
-  readonly pcbTool: PcbToolId;
-  readonly pcbLayer: PcbRouteLayer;
-  readonly pcbAngleMode: PcbRouteAngleMode;
-  readonly pcbBendFlip: PcbBendFlip;
-  readonly routingAssistMode: PcbRoutingAssistMode;
-  readonly selectedFootprintIds: readonly string[];
-  readonly activeNetClassId: string;
-  readonly pcbRightTab: 'route' | 'drc';
-  readonly drcReport: DrcReport | null;
-  readonly drcFocus: DrcFinding | null;
-  readonly selection: SchematicSelection;
-  readonly selectedLibraryPartId: string;
-  readonly placementRotation: ElectronicsRotationDeg;
-  readonly highlightedNetId: string | null;
-  readonly pendingLabelName: string;
-  readonly pendingBusName: string;
-  readonly rightTab: ElectronicsRightTab;
-  readonly ercReport: ErcReport | null;
-  readonly ercFocus: ErcFinding | null;
-  readonly hasClipboard: boolean;
-  readonly onWorkspaceViewChange: (view: ElectronicsWorkspaceView) => void;
-  readonly onToolChange: (tool: ElectronicsToolId) => void;
-  readonly onPcbToolChange: (tool: PcbToolId) => void;
-  readonly onPcbLayerChange: (layer: PcbRouteLayer) => void;
-  readonly onPcbAngleModeChange: (mode: PcbRouteAngleMode) => void;
-  readonly onToggleBendFlip: () => void;
-  readonly onRoutingAssistModeChange: (mode: PcbRoutingAssistMode) => void;
-  readonly onSelectFootprints: (ids: readonly string[]) => void;
-  readonly onActiveNetClassChange: (id: string) => void;
-  readonly onPcbRightTabChange: (tab: 'route' | 'drc') => void;
-  readonly onRunDrc: () => void;
-  readonly onFocusDrcFinding: (finding: DrcFinding) => void;
-  readonly onCrossProbeToSchematic: (footprintId: string) => void;
-  readonly onRotateFootprint: () => void;
-  readonly onFlipFootprint: () => void;
-  readonly onToggleFootprintLock: () => void;
-  readonly onSelectLibraryPart: (partId: string) => void;
-  readonly onSelectionChange: (sel: SchematicSelection) => void;
-  readonly onHighlightNet: (netId: string | null) => void;
-  readonly onPendingLabelChange: (name: string) => void;
-  readonly onPendingBusNameChange: (name: string) => void;
-  readonly onRightTabChange: (tab: ElectronicsRightTab) => void;
-  readonly onRunErc: () => void;
-  readonly onFocusFinding: (finding: ErcFinding) => void;
-  readonly onPickBusMemberLabel: (memberName: string) => void;
-  readonly onRotatePlacement: () => void;
-  readonly onRotateSelection: () => void;
-  readonly onMirrorSelection: () => void;
-  readonly onCopySelection: () => void;
-  readonly onPasteClipboard: () => void;
-  readonly onDeleteSelection: () => void;
-  readonly onCommit: (next: ElectronicsProjectData, label: string) => void;
-  readonly onUndo: () => void;
-  readonly onRedo: () => void;
-  readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
-};
-
-export type ElectronicsFeatureSessionDeps = {
-  readonly host: FeatureHostContext;
-  readonly electronics: ElectronicsProjectData | undefined;
-  readonly mechanicalSketches?: readonly MechanicalSketchSource[] | undefined;
-  readonly onCommitElectronics: (next: ElectronicsProjectData, label: string) => void;
-  readonly onUndo: () => void;
-  readonly onRedo: () => void;
-  readonly renderChrome: (props: ElectronicsChromeRenderProps) => ReactNode;
-};
+export type {
+  ElectronicsChromeRenderProps,
+  ElectronicsFeatureSessionDeps,
+  ElectronicsRightTab,
+} from './useElectronicsSessionTypes';
 
 function hasAnySelection(sel: SchematicSelection): boolean {
   return (
@@ -287,9 +221,7 @@ function useElectronicsPhase2Callbacks(args: {
           `Switch to ${finding.sheetName}`,
         );
       }
-      if (finding.partId) {
-        s.setSelection({ ...EMPTY_SELECTION, partIds: [finding.partId] });
-      }
+      if (finding.partId) s.setSelection({ ...EMPTY_SELECTION, partIds: [finding.partId] });
       if (finding.netId) s.setHighlightedNetId(finding.netId);
       s.setErcFocus(finding);
     },
@@ -306,21 +238,61 @@ function useElectronicsPhase2Callbacks(args: {
   return { onRunErc, onFocusFinding, onPickBusMemberLabel };
 }
 
-function buildElectronicsChromeProps(args: {
-  readonly s: ReturnType<typeof useElectronicsSessionState>;
-  readonly pcb: ReturnType<typeof useElectronicsPcbState>;
-  readonly mechanicalSketches: readonly MechanicalSketchSource[];
-  readonly actions: ReturnType<typeof useElectronicsEditActions>;
-  readonly p2: ReturnType<typeof useElectronicsPhase2Callbacks>;
-  readonly onCommit: (next: ElectronicsProjectData, label: string) => void;
-  readonly onUndo: () => void;
-  readonly onRedo: () => void;
-  readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
-}): ElectronicsChromeRenderProps {
-  const { s, pcb, actions, p2 } = args;
+function usePcb3dSessionBridge(
+  deps: ElectronicsFeatureSessionDeps,
+  dataRef: { readonly current: ElectronicsProjectData },
+  setPcb3dOverlay: (spec: Pcb3dOverlaySpec | null) => void,
+) {
+  return useMemo(
+    () => ({
+      enclosureBodies: deps.enclosureBodies ?? [],
+      clearanceReport: deps.clearanceReport ?? null,
+      pcb3dFocusRefDes: deps.pcb3dFocusRefDes ?? null,
+      onPcb3dOverlayChange: setPcb3dOverlay,
+      onPush2dTo3d: () => {
+        deps.onPush2dTo3d?.(dataRef.current);
+      },
+      onPull3dTo2d: () => {
+        deps.onPull3dTo2d?.(dataRef.current);
+      },
+      onCreateEnclosureShell: (lidH: number) => {
+        deps.onCreateEnclosureShell?.(dataRef.current, lidH);
+      },
+      onRunClearanceCheck: () => {
+        deps.onRunClearanceCheck?.(dataRef.current);
+      },
+      onFocusClearanceFinding: (finding: Pcb3dClearanceFinding) => {
+        deps.onFocusClearanceFinding?.(finding);
+      },
+      onExportPcb3dStl: () => {
+        deps.onExportPcb3dStl?.(dataRef.current);
+      },
+      onExportPcb3dStep: () => {
+        deps.onExportPcb3dStep?.(dataRef.current);
+      },
+      renderClashOverlay: () => deps.renderClashOverlay?.() ?? null,
+    }),
+    [dataRef, deps, setPcb3dOverlay],
+  );
+}
+
+function buildChromeProps(
+  s: ReturnType<typeof useElectronicsSessionState>,
+  pcb: ReturnType<typeof useElectronicsPcbState>,
+  mechanicalSketches: readonly MechanicalSketchSource[],
+  actions: ReturnType<typeof useElectronicsEditActions>,
+  p2: ReturnType<typeof useElectronicsPhase2Callbacks>,
+  pcb3d: ReturnType<typeof usePcb3dSessionBridge>,
+  cbs: {
+    readonly onCommit: (next: ElectronicsProjectData, label: string) => void;
+    readonly onUndo: () => void;
+    readonly onRedo: () => void;
+    readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
+  },
+): ElectronicsChromeRenderProps {
   return {
     data: s.data,
-    mechanicalSketches: args.mechanicalSketches,
+    mechanicalSketches,
     workspaceView: pcb.workspaceView,
     tool: s.tool,
     pcbTool: pcb.pcbTool,
@@ -344,6 +316,8 @@ function buildElectronicsChromeProps(args: {
     ercFocus: s.ercFocus,
     ...actions,
     ...p2,
+    ...pcb3d,
+    ...cbs,
     onWorkspaceViewChange: pcb.setWorkspaceView,
     onToolChange: s.setTool,
     onPcbToolChange: pcb.setPcbTool,
@@ -366,10 +340,6 @@ function buildElectronicsChromeProps(args: {
     onPendingLabelChange: s.setPendingLabelName,
     onPendingBusNameChange: s.setPendingBusName,
     onRightTabChange: s.setRightTab,
-    onCommit: args.onCommit,
-    onUndo: args.onUndo,
-    onRedo: args.onRedo,
-    onToast: args.onToast,
   };
 }
 
@@ -377,7 +347,17 @@ function buildActiveRailActions(
   s: ReturnType<typeof useElectronicsSessionState>,
   pcb: ReturnType<typeof useElectronicsPcbState>,
   actions: ReturnType<typeof useElectronicsEditActions>,
+  pcb3d: ReturnType<typeof usePcb3dSessionBridge>,
 ) {
+  if (pcb.workspaceView === 'pcb3d') {
+    return buildElectronicsPcb3dRailActions({
+      onPush2dTo3d: pcb3d.onPush2dTo3d,
+      onPull3dTo2d: pcb3d.onPull3dTo2d,
+      onRunClearance: pcb3d.onRunClearanceCheck,
+      onExportStl: pcb3d.onExportPcb3dStl,
+      onExportStep: pcb3d.onExportPcb3dStep,
+    });
+  }
   const selectedFp = s.data.pcb2d.footprints.find((f) => f.id === pcb.selectedFootprintIds[0]);
   return pcb.workspaceView === 'pcb'
     ? buildElectronicsPcbRailActions({
@@ -403,18 +383,11 @@ function buildActiveRailActions(
       });
 }
 
-/** Feature-owned Electronics Mode session hook (Phases 1-3 Schematic, ERC, 2D PCB & Sketch-to-PCB). */
+/** Feature-owned Electronics Mode session hook (Phases 1-5). */
 export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
-  const {
-    host,
-    electronics,
-    mechanicalSketches = [],
-    onCommitElectronics,
-    onUndo,
-    onRedo,
-    renderChrome,
-  } = deps;
+  const { host, electronics, mechanicalSketches = [], onCommitElectronics, onUndo, onRedo } = deps;
   const s = useElectronicsSessionState(electronics);
+  const [pcb3dOverlay, setPcb3dOverlay] = useState<Pcb3dOverlaySpec | null>(null);
   const onToast = useCallback(
     (text: string, tone?: 'success' | 'warn') => {
       host.toast.show(text, tone);
@@ -437,6 +410,7 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
     onToast,
   });
   const p2 = useElectronicsPhase2Callbacks({ s, onCommitElectronics, onToast });
+  const pcb3d = usePcb3dSessionBridge(deps, s.dataRef, setPcb3dOverlay);
   useRegisterElectronicsModeSlot({
     host,
     active: s.active,
@@ -446,16 +420,14 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
     setActive: s.setActive,
     setSelectedLibraryPartId: s.setSelectedLibraryPartId,
   });
-  const railActions = useMemo(() => buildActiveRailActions(s, pcb, actions), [actions, pcb, s]);
+  const railActions = useMemo(
+    () => buildActiveRailActions(s, pcb, actions, pcb3d),
+    [actions, pcb, pcb3d, s],
+  );
   const render = (): ReactNode =>
     s.active
-      ? renderChrome(
-          buildElectronicsChromeProps({
-            s,
-            pcb,
-            mechanicalSketches,
-            actions,
-            p2,
+      ? deps.renderChrome(
+          buildChromeProps(s, pcb, mechanicalSketches, actions, p2, pcb3d, {
             onCommit: onCommitElectronics,
             onUndo,
             onRedo,
@@ -463,11 +435,21 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
           }),
         )
       : null;
+  const activeOverlay =
+    (s.active && pcb.workspaceView === 'pcb3d') || s.data.pcb3d.showInPartMode === true
+      ? pcb3dOverlay
+      : null;
   return {
     active: s.active,
+    workspaceView: pcb.workspaceView,
+    pcb3dOverlay: activeOverlay,
     activeTool: s.tool,
     activeToolLabel:
-      pcb.workspaceView === 'pcb' ? PCB_TOOL_LABELS[pcb.pcbTool] : ELECTRONICS_TOOL_LABELS[s.tool],
+      pcb.workspaceView === 'pcb3d'
+        ? '3D PCB Sync'
+        : pcb.workspaceView === 'pcb'
+          ? PCB_TOOL_LABELS[pcb.pcbTool]
+          : ELECTRONICS_TOOL_LABELS[s.tool],
     railActions,
     enter: s.enter,
     exit: s.exit,

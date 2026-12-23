@@ -152,4 +152,29 @@ describe('electronicsValidation Phase 3 PCB2D fields', () => {
       });
     }).toThrow(/rank/i);
   });
+
+  it('validates optional Phase 5 pcb3d fields cleanly', () => {
+    const base = createDefaultElectronicsProjectData();
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        pcb3d: {
+          ...base.pcb3d,
+          boardOffsetZMm: 3.5,
+          minClearanceMm: 1.2,
+          showCopper: true,
+          showSilkscreen: true,
+          showComponents: true,
+          showInPartMode: false,
+        },
+      });
+    }).not.toThrow();
+
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        pcb3d: { ...base.pcb3d, minClearanceMm: -0.5 },
+      });
+    }).toThrow(/minClearanceMm/i);
+  });
 });

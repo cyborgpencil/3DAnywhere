@@ -24,6 +24,7 @@ import {
   shouldSuppressCamOutline,
 } from './camHeightfieldLayer';
 import { addCamOverlay } from './camToolpathLayer';
+import { addPcb3dOverlay } from './pcb3dLayer';
 import { addPreviewPlanes } from './planePreview';
 import { addPrintabilityOverlay } from './printabilityOverlay';
 import { createRetainedImages } from './retainedImages';
@@ -220,6 +221,7 @@ function buildOverlay(group: Object3D, input: WorldSceneInput): void {
   addToolPreviewSolids(group, input.toolPreview);
   addPreviewPlanes(group, input.previewPlanes);
   addCamOverlay(group, input.camOverlay);
+  addPcb3dOverlay(group, input.pcb3dOverlay);
   addPrintabilityOverlay(group, input.printabilityOverlay);
   const gizmo = input.moveGizmo ?? null;
   if (!gizmo) return;

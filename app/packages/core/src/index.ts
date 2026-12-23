@@ -502,6 +502,7 @@ export * from './document/sketch3dTypes';
 export * from './document/drawTypes';
 export * from './document/electronicsTypes';
 export * from './document/electronicsValidation';
+export * from './document/pcb3dOverlayTypes';
 export * from './document/measureTypes';
 export * from './document/measureValidation';
 export * from './commands/drawCommands';

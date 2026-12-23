@@ -170,6 +170,7 @@ export function buildControllerRailChromeInputs(deps: {
   readonly meshMode: MeshModeSession;
   readonly motionMode: MotionModeSession;
   readonly renderMode: RenderModeSession;
+  readonly electronicsMode?: ElectronicsModeSession | undefined;
   readonly solids: readonly WorldSolidMesh[];
 }) {
   const chromeMode = resolveControllerChromeMode(deps.uiMode, deps);
@@ -188,6 +189,7 @@ export function buildControllerRailChromeInputs(deps: {
     solidsOverride: chromeMode.solidsOverride,
     toolPreviewOverride: deps.meshMode.toolPreview ?? undefined,
     camOverlay: renderOverlay,
+    pcb3dOverlay: deps.electronicsMode?.pcb3dOverlay ?? null,
     renderLook: deps.renderMode.active ? deps.renderMode.renderLook : null,
     scanClouds: deps.scanMode.worldClouds,
     motionDisplay: deps.motionMode.motionDisplay,

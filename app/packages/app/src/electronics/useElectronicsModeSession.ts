@@ -1,15 +1,19 @@
 import { createElement, useCallback, useMemo } from 'react';
 import {
+  getMeshBodies,
   setElectronicsDataCommand,
   type ElectronicsProjectData,
   type ProjectDocument,
   type SketchNode,
 } from '@3da/core';
+import type { EnclosureBodySummary } from '../../../features/electronics-mode/src/ui/Pcb3dEnclosurePanel';
 import { useElectronicsModeSession as useFeatureElectronicsModeSession } from '../../../features/electronics-mode/src/useElectronicsModeSession';
 import { useAppFeatureHost, useRegisterFeatureSession } from '../featureHost/useAppFeatureHost';
 import type { AppRuntime } from '../runtime';
 import { LazyElectronicsChrome } from './LazyElectronicsChrome';
 import { loadElectronicsModeFeature } from './electronicsModeLoader';
+import { Pcb3dClashOverlay } from './Pcb3dClashOverlay';
+import { usePcb3dAppCallbacks } from './usePcb3dAppCallbacks';
 
 export type ElectronicsModeSessionDeps = {
   readonly runtime: AppRuntime;
@@ -17,11 +21,23 @@ export type ElectronicsModeSessionDeps = {
   readonly showToast: (text: string, tone?: 'success' | 'warn') => void;
 };
 
-/** App wrapper hosting the feature-owned Electronics Mode session; UI/library chunk loads lazily. */
+function collectEnclosureBodySummaries(doc: ProjectDocument): readonly EnclosureBodySummary[] {
+  const bodies: EnclosureBodySummary[] = [];
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'body' && node.visible) bodies.push({ id: node.id, name: node.name });
+  }
+  for (const mb of getMeshBodies(doc)) {
+    if (mb.visible && !bodies.some((b) => b.id === mb.id)) {
+      bodies.push({ id: mb.id, name: mb.name });
+    }
+  }
+  return bodies;
+}
+
+/** App wrapper hosting the feature-owned Electronics Mode session; heavy 3D/pour code stays lazy. */
 export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
   const { runtime, doc, showToast } = deps;
   const host = useAppFeatureHost({ runtime, showToast });
-
   const mechanicalSketches = useMemo(
     () =>
       Object.values(doc.nodes)
@@ -29,19 +45,41 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
         .map((sk) => ({ id: sk.id, name: sk.name, entities: sk.entities })),
     [doc.nodes],
   );
-
+  const enclosureBodies = useMemo(() => collectEnclosureBodySummaries(doc), [doc]);
   const commitElectronics = useCallback(
     (next: ElectronicsProjectData, label: string) => {
       runtime.store.dispatch(setElectronicsDataCommand(next, label));
     },
     [runtime],
   );
-
+  const p3d = usePcb3dAppCallbacks({
+    runtime,
+    doc,
+    mechanicalSketches,
+    commitElectronics,
+    showToast,
+  });
   const session = useFeatureElectronicsModeSession({
     host,
     electronics: doc.electronics,
     mechanicalSketches,
+    enclosureBodies,
+    ...p3d,
     onCommitElectronics: commitElectronics,
+    renderClashOverlay: () =>
+      createElement(Pcb3dClashOverlay, {
+        clashes:
+          p3d.clearanceReport?.findings.map((f) => ({
+            id: f.id,
+            refDes: f.refDes,
+            severity: f.severity,
+            boxMinMm: f.boxMinMm,
+            boxMaxMm: f.boxMaxMm,
+            worldPointMm: f.worldPointMm,
+            message: f.message,
+          })) ?? [],
+        onFocusRefDes: p3d.setPcb3dFocusRefDes,
+      }),
     onUndo: () => {
       runtime.toolManager.stepBack();
     },
@@ -50,7 +88,6 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
     },
     renderChrome: (props) => createElement(LazyElectronicsChrome, props),
   });
-
   useRegisterFeatureSession(runtime.featureHostRegistry, {
     id: 'electronics-mode-session',
     featureId: 'electronics-mode',
@@ -58,13 +95,11 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
     lazy: true,
     isActive: () => session.active,
   });
-
   const { enter: enterSession } = session;
   const enter = useCallback(async () => {
     await enterSession();
     await loadElectronicsModeFeature();
   }, [enterSession]);
-
   return { ...session, enter };
 }
 

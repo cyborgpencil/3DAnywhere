@@ -1,6 +1,7 @@
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import type { ElectronicsWorkspaceView } from '../electronicsTools';
 import { DRC_PRESETS } from '../model/drcPresets';
+import { buildPcb3dOverlaySpec } from '../model/pcb3dModel';
 import { quickRouteAirwires } from '../model/routingAssists';
 import type {
   ElectronicsChromeRenderProps,
@@ -8,6 +9,7 @@ import type {
 } from '../useElectronicsModeSession';
 import { ErcPanel } from './ErcPanel';
 import { PartsLibraryPanel } from './PartsLibraryPanel';
+import { Pcb3dWorkspaceView, type Pcb3dInnerTabId } from './Pcb3dWorkspaceView';
 import { PcbBoardPanel } from './PcbBoardPanel';
 import { PcbCanvas } from './PcbCanvas';
 import { PcbPoursAndDrcPanel } from './PcbPoursAndDrcPanel';
@@ -51,6 +53,18 @@ function WorkspaceViewSwitcher(props: {
         }}
       >
         2D PCB
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.view === 'pcb3d'}
+        data-testid="elec-view-pcb3d"
+        className={`elec-view-btn${props.view === 'pcb3d' ? ' elec-view-btn--on' : ''}`}
+        onClick={() => {
+          props.onChange('pcb3d');
+        }}
+      >
+        3D PCB
       </button>
     </div>
   );
@@ -445,15 +459,31 @@ function SchematicWorkspaceView(props: {
 }
 
 /**
- * Electronics Mode workspace chrome (Phases 1-3: Schematic, ERC, 2D PCB, Sketch-to-PCB & IPC-2152/2221).
+ * Electronics Mode workspace chrome (Phases 1-5: Schematic, ERC, 2D PCB, Copper Pours, DRC & 3D PCB).
  */
 export function ElectronicsChrome(props: ElectronicsChromeProps): ReactElement {
   const [innerTab, setInnerTab] = useState<InnerTabId>('parts');
   const [pcbTab, setPcbTab] = useState<PcbInnerTabId>('board');
+  const [pcb3dTab, setPcb3dTab] = useState<Pcb3dInnerTabId>('board');
+  const wants3d = props.workspaceView === 'pcb3d' || props.data.pcb3d.showInPartMode === true;
+  const { data, clearanceReport, pcb3dFocusRefDes, onPcb3dOverlayChange } = props;
+  useEffect(() => {
+    if (!wants3d) {
+      onPcb3dOverlayChange(null);
+      return;
+    }
+    onPcb3dOverlayChange(buildPcb3dOverlaySpec(data, clearanceReport, pcb3dFocusRefDes));
+  }, [clearanceReport, data, onPcb3dOverlayChange, pcb3dFocusRefDes, wants3d]);
   return (
-    <div className="elec-root" data-testid="electronics-workspace">
+    <div
+      className={`elec-root${props.workspaceView === 'pcb3d' ? ' elec-root--3d' : ''}`}
+      data-testid="electronics-workspace"
+      data-view={props.workspaceView}
+    >
       <WorkspaceViewSwitcher view={props.workspaceView} onChange={props.onWorkspaceViewChange} />
-      {props.workspaceView === 'pcb' ? (
+      {props.workspaceView === 'pcb3d' ? (
+        <Pcb3dWorkspaceView chromeProps={props} tab={pcb3dTab} setTab={setPcb3dTab} />
+      ) : props.workspaceView === 'pcb' ? (
         <PcbWorkspaceView chromeProps={props} pcbTab={pcbTab} setPcbTab={setPcbTab} />
       ) : (
         <SchematicWorkspaceView chromeProps={props} innerTab={innerTab} setInnerTab={setInnerTab} />

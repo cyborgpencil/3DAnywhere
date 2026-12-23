@@ -6,6 +6,7 @@ import {
   type CameraProjection,
   type CameraState,
   type NodeId,
+  type Pcb3dOverlaySpec,
   type ProjectDocument,
   type RenderLookSpec,
   type SketchBasePlaneChoice,
@@ -304,6 +305,7 @@ export type SketchViewChromeDeps = {
   readonly outlinerSelectedNodeIds?: readonly NodeId[] | undefined;
   readonly activeFeatureSketchIds?: readonly NodeId[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly pcb3dOverlay?: Pcb3dOverlaySpec | null | undefined;
   readonly renderLook?: RenderLookSpec | null | undefined;
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
@@ -471,6 +473,7 @@ function renderWorldUnderlay(
         onTimeCursorTick={deps.motionDisplay?.onTimeCursorTick}
         toolPreview={deps.toolPreview}
         camOverlay={deps.camOverlay}
+        pcb3dOverlay={deps.pcb3dOverlay}
         renderLook={deps.renderLook}
         printabilityOverlay={deps.printabilityOverlay}
         previewPlanes={u.previewPlanes}

@@ -3,9 +3,13 @@
    Inner screen (<= 999 px or coarse pointer): fold crease at x = 376; tabbed card strictly left
    of crease (right <= 368 px), schematic canvas strictly right of crease (left >= 384 px),
    all interactive targets >= 44 px. */
-/* Hide 3D ViewCube cluster and 3D rail pull handles while the 2D Electronics workspace is mounted (keeps files/dialog chrome intact). */
-.app-shell:has([data-testid='electronics-workspace']) .vc-cluster,
+/* Hide 3D ViewCube cluster and 3D rail pull handles while the 2D Electronics workspace is mounted (keeps files/dialog chrome intact and shows ViewCube in 3D PCB). */
+.app-shell:has([data-testid='electronics-workspace']:not([data-view='pcb3d'])) .vc-cluster,
 .app-shell:has([data-testid='electronics-workspace']) .rail-pull {
+  display: none;
+}
+
+.elec-root--3d::before {
   display: none;
 }
 
@@ -547,6 +551,67 @@
   grid-template-columns: repeat(3, 1fr);
 }
 
+.elec-inner-tabs--pcb3d {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.pcb3d-swatch-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+.pcb3d-swatch {
+  min-height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  color: #f4f6f8;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  cursor: pointer;
+}
+
+.pcb3d-swatch--on {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.pcb3d-clash-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.pcb3d-clash-badge {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+
+.pcb3d-clash-badge--clash {
+  background: #8f2424;
+  border: 1px solid #ff6b6b;
+  color: #fff;
+}
+
+.pcb3d-clash-badge--warn {
+  background: #6b5314;
+  border: 1px solid #ffd166;
+  color: #fff;
+}
+
 @media (max-width: 999px), (pointer: coarse) {
   .elec-view-switch {
     top: 48px;
@@ -554,7 +619,7 @@
     width: 296px;
     transform: none;
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     box-sizing: border-box;
     border-radius: 12px;
   }
@@ -562,7 +627,8 @@
   .elec-view-btn {
     min-height: 44px;
     border-radius: 8px;
-    font-size: 12px;
+    padding: 3px 4px;
+    font-size: 11px;
   }
 
   .elec-inner-tabs {

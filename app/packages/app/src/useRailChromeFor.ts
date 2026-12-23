@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { type NodeId, type RenderLookSpec } from '@3da/core';
+import { type NodeId, type Pcb3dOverlaySpec, type RenderLookSpec } from '@3da/core';
 import type { MotionDisplayProps } from './motion/useMotionDisplay';
 import type {
   CamOverlaySpec,
@@ -77,6 +77,7 @@ type RailChromeDeps = {
   readonly solidsOverride?: readonly WorldSolidMesh[] | undefined;
   readonly toolPreviewOverride?: ToolPreviewSpec | null | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly pcb3dOverlay?: Pcb3dOverlaySpec | null | undefined;
   readonly renderLook?: RenderLookSpec | null | undefined;
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly scanClouds?: readonly WorldScanCloud[] | undefined;
@@ -138,7 +139,7 @@ function buildWorldChromeArgs(
     selectedSolids: modelUi.selectedSolids,
     hoveredSolids: modelUi.hoveredSolids,
     selectMode: modelUi.selectMode,
-    xray: modelUi.xray || modelUi.editingXray,
+    xray: modelUi.xray || modelUi.editingXray || Boolean(deps.pcb3dOverlay),
     showGrid: rt.snapSettings.showGrid,
     moveGizmo:
       modelUi.moveGizmo.renderState ??
@@ -149,6 +150,7 @@ function buildWorldChromeArgs(
     outlinerSelectedNodeIds: outliner.selectedNodeIds,
     activeFeatureSketchIds,
     camOverlay: deps.camOverlay,
+    pcb3dOverlay: deps.pcb3dOverlay,
     renderLook: deps.renderLook,
     printabilityOverlay: deps.printabilityOverlay,
     scanClouds: deps.scanClouds,

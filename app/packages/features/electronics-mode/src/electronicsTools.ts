@@ -84,7 +84,7 @@ function editAction(
   };
 }
 
-export type ElectronicsWorkspaceView = 'schematic' | 'pcb';
+export type ElectronicsWorkspaceView = 'schematic' | 'pcb' | 'pcb3d';
 
 export type PcbToolId = 'select' | 'route' | 'via' | 'ripup' | 'hole';
 
@@ -195,6 +195,68 @@ export function buildElectronicsPcbRailActions(args: {
       'Select a footprint first',
       args.hasFootprintSelection,
       args.onToggleLock,
+    ),
+  ];
+}
+
+/** Builds left-rail actions when Electronics Mode shows the 3D PCB enclosure-sync view. */
+export function buildElectronicsPcb3dRailActions(args: {
+  readonly onPush2dTo3d: () => void;
+  readonly onPull3dTo2d: () => void;
+  readonly onRunClearance: () => void;
+  readonly onExportStl: () => void;
+  readonly onExportStep: () => void;
+}): readonly LeftRailPartAction[] {
+  return [
+    editAction(
+      'pcb3d-push',
+      'rail-pcb3d-push',
+      'Push 3D',
+      'Push 2D PCB to 3D view & linked sketch',
+      'plus',
+      '',
+      true,
+      args.onPush2dTo3d,
+    ),
+    editAction(
+      'pcb3d-pull',
+      'rail-pcb3d-pull',
+      'Pull 2D',
+      'Pull 3D outline & locked parts to 2D PCB',
+      'mirror',
+      '',
+      true,
+      args.onPull3dTo2d,
+    ),
+    editAction(
+      'pcb3d-clash',
+      'rail-pcb3d-clash',
+      'Clash',
+      'Run enclosure clearance & collision check',
+      'circle',
+      '',
+      true,
+      args.onRunClearance,
+    ),
+    editAction(
+      'pcb3d-stl',
+      'rail-pcb3d-stl',
+      'STL',
+      'Export populated 3D PCB as binary STL',
+      'rect',
+      '',
+      true,
+      args.onExportStl,
+    ),
+    editAction(
+      'pcb3d-step',
+      'rail-pcb3d-step',
+      'STEP',
+      'Export populated 3D PCB as OCCT STEP',
+      'rect',
+      '',
+      true,
+      args.onExportStep,
     ),
   ];
 }

@@ -7,6 +7,7 @@ import {
   type CameraState,
   type GhostEmphasis,
   type ImperativeCameraHost,
+  type Pcb3dOverlaySpec,
   type RenderLookSpec,
   type TimeCursorStore,
   type Vec3,
@@ -73,6 +74,7 @@ export type WorldViewCanvasProps = {
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly pcb3dOverlay?: Pcb3dOverlaySpec | null | undefined;
   readonly renderLook?: RenderLookSpec | null | undefined;
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;

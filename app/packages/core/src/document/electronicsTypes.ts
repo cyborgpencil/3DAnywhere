@@ -283,6 +283,12 @@ export type ElectronicsPcb3D = {
   readonly silkscreenColor: string;
   readonly linkedEnclosureBodyIds: readonly NodeId[];
   readonly syncedAt?: number | undefined;
+  readonly boardOffsetZMm?: number | undefined;
+  readonly minClearanceMm?: number | undefined;
+  readonly showCopper?: boolean | undefined;
+  readonly showSilkscreen?: boolean | undefined;
+  readonly showComponents?: boolean | undefined;
+  readonly showInPartMode?: boolean | undefined;
 };
 
 /** Unified Schema 18 Electronics project payload stored on `ProjectDocument.electronics`. */

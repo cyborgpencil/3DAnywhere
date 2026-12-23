@@ -1,15 +1,10 @@
+import { validatePcb2d, validatePcb3d } from './electronicsPcbValidation';
 import type {
   ElectronicsAssemblyVariant,
   ElectronicsAttributeSet,
   ElectronicsNet,
   ElectronicsNetClass,
-  ElectronicsPcb2D,
-  ElectronicsPcb3D,
   ElectronicsProjectData,
-  PcbCopperPour,
-  PcbCutout,
-  PcbKeepoutZone,
-  PcbMountingHole,
   SchematicBus,
   SchematicPartInstance,
   SchematicSheet,
@@ -27,8 +22,6 @@ export const ELECTRONICS_MAX_VIAS = 4096;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const VALID_UNITS = new Set(['mm', 'mil', 'in']);
 const VALID_ROTATIONS = new Set([0, 90, 180, 270]);
-const VALID_LAYERS = new Set(['top', 'bottom', 'in1', 'in2']);
-const VALID_DRC_PRESETS = new Set(['fab-standard', 'shop-cnc']);
 const VALID_PAPER_SIZES = new Set(['A4', 'A3', 'Letter']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -289,184 +282,16 @@ function validateNet(net: ElectronicsNet): void {
   }
 }
 
-function validatePcbCutout(cutout: PcbCutout): void {
-  assertSafeId(cutout.id, 'PCB cutout');
-  if (
-    typeof cutout.name !== 'string' ||
-    cutout.name.trim().length === 0 ||
-    cutout.name.length > 64
-  ) {
-    throw new Error('PCB cutout has an invalid name.');
-  }
-  assertArrayCap(cutout.pointsMm, 128, 'PCB cutout pointsMm');
-  for (const pt of cutout.pointsMm) {
-    assertFinite(pt.xMm, 'PCB cutout xMm');
-    assertFinite(pt.yMm, 'PCB cutout yMm');
-  }
-}
-
-function validatePcbMountingHole(hole: PcbMountingHole): void {
-  assertSafeId(hole.id, 'PCB mounting hole');
-  if (typeof hole.name !== 'string' || hole.name.length > 64) {
-    throw new Error('PCB mounting hole has an invalid name.');
-  }
-  assertFinite(hole.xMm, 'PCB mounting hole xMm');
-  assertFinite(hole.yMm, 'PCB mounting hole yMm');
-  assertPositiveFinite(hole.drillMm, 'PCB mounting hole drillMm');
-  if (hole.padDiameterMm !== undefined) {
-    assertPositiveFinite(hole.padDiameterMm, 'PCB mounting hole padDiameterMm');
-  }
-  if (typeof hole.plated !== 'boolean') {
-    throw new Error('PCB mounting hole plated must be a boolean.');
-  }
-  if (typeof hole.locked !== 'boolean') {
-    throw new Error('PCB mounting hole locked must be a boolean.');
-  }
-}
-
-const VALID_KEEPOUT_LAYERS = new Set(['top', 'in1', 'in2', 'bottom', 'all']);
-const VALID_KEEPOUT_KINDS = new Set(['copper', 'via', 'placement']);
-
-function validatePcbPour(pour: PcbCopperPour): void {
-  assertSafeId(pour.id, 'PCB copper pour');
-  if (typeof pour.name !== 'string' || pour.name.trim().length === 0 || pour.name.length > 64) {
-    throw new Error('PCB copper pour has an invalid name.');
-  }
-  assertSafeId(pour.netId, 'PCB copper pour netId');
-  if (!VALID_LAYERS.has(pour.layer)) throw new Error('PCB copper pour layer is invalid.');
-  assertArrayCap(pour.outlineMm, 128, 'PCB copper pour outlineMm');
-  if (pour.outlineMm.length < 3) {
-    throw new Error('PCB copper pour outlineMm requires at least 3 points.');
-  }
-  for (const pt of pour.outlineMm) {
-    assertFinite(pt.xMm, 'PCB pour xMm');
-    assertFinite(pt.yMm, 'PCB pour yMm');
-  }
-  const fill: unknown = pour.fillStyle;
-  if (fill !== 'solid' && fill !== 'hatched') {
-    throw new Error('PCB copper pour fillStyle must be solid or hatched.');
-  }
-  assertPositiveFinite(pour.isolateMm, 'PCB copper pour isolateMm');
-  if (pour.hatchSpacingMm !== undefined) {
-    assertPositiveFinite(pour.hatchSpacingMm, 'PCB copper pour hatchSpacingMm');
-  }
-  if (pour.thermalSpokeWidthMm !== undefined) {
-    assertPositiveFinite(pour.thermalSpokeWidthMm, 'PCB copper pour thermalSpokeWidthMm');
-  }
-  if (typeof pour.thermalRelief !== 'boolean' || typeof pour.removeOrphans !== 'boolean') {
-    throw new Error('PCB copper pour boolean flags are invalid.');
-  }
-  if (!Number.isInteger(pour.rank) || pour.rank < 1 || pour.rank > 6) {
-    throw new Error('PCB copper pour rank must be an integer between 1 and 6.');
-  }
-}
-
-function validatePcbKeepout(zone: PcbKeepoutZone): void {
-  assertSafeId(zone.id, 'PCB keepout');
-  if (typeof zone.name !== 'string' || zone.name.trim().length === 0 || zone.name.length > 64) {
-    throw new Error('PCB keepout has an invalid name.');
-  }
-  if (!VALID_KEEPOUT_LAYERS.has(zone.layer)) throw new Error('PCB keepout layer is invalid.');
-  if (!VALID_KEEPOUT_KINDS.has(zone.kind)) throw new Error('PCB keepout kind is invalid.');
-  assertArrayCap(zone.pointsMm, 128, 'PCB keepout pointsMm');
-  if (zone.pointsMm.length < 3) {
-    throw new Error('PCB keepout pointsMm requires at least 3 points.');
-  }
-  for (const pt of zone.pointsMm) {
-    assertFinite(pt.xMm, 'PCB keepout xMm');
-    assertFinite(pt.yMm, 'PCB keepout yMm');
-  }
-}
-
-function validatePcb2dPhase4(pcb: ElectronicsPcb2D): void {
-  if (pcb.pours !== undefined) {
-    assertArrayCap(pcb.pours, 64, 'PCB pours');
-    for (const pour of pcb.pours) validatePcbPour(pour);
-  }
-  if (pcb.keepouts !== undefined) {
-    assertArrayCap(pcb.keepouts, 64, 'PCB keepouts');
-    for (const zone of pcb.keepouts) validatePcbKeepout(zone);
-  }
-  if (pcb.teardropsEnabled !== undefined && typeof pcb.teardropsEnabled !== 'boolean') {
-    throw new Error('PCB teardropsEnabled must be a boolean.');
-  }
-}
-
-function validatePcb2d(pcb: ElectronicsPcb2D): void {
-  assertArrayCap(pcb.boardOutlineMm, 256, 'PCB boardOutlineMm');
-  for (const pt of pcb.boardOutlineMm) {
-    assertFinite(pt.xMm, 'PCB outline xMm');
-    assertFinite(pt.yMm, 'PCB outline yMm');
-  }
-  const layerCount: unknown = pcb.layerCount;
-  if (layerCount !== 1 && layerCount !== 2 && layerCount !== 4) {
-    throw new Error('PCB layerCount must be 1, 2, or 4.');
-  }
-  if (!VALID_DRC_PRESETS.has(pcb.drcPreset)) {
-    throw new Error('PCB drcPreset is invalid.');
-  }
-  assertArrayCap(pcb.footprints, ELECTRONICS_MAX_PARTS_PER_SHEET * 4, 'PCB footprints');
-  for (const fp of pcb.footprints) {
-    assertSafeId(fp.id, 'PCB footprint');
-    assertSafeId(fp.partId, 'PCB footprint partId');
-    assertFinite(fp.xMm, 'PCB footprint xMm');
-    assertFinite(fp.yMm, 'PCB footprint yMm');
-    assertRotation(fp.rotationDeg, 'PCB footprint rotationDeg');
-    const side: unknown = fp.side;
-    if (side !== 'top' && side !== 'bottom') {
-      throw new Error('PCB footprint side must be top or bottom.');
-    }
-  }
-  assertArrayCap(pcb.traces, ELECTRONICS_MAX_TRACES, 'PCB traces');
-  for (const tr of pcb.traces) {
-    assertSafeId(tr.id, 'PCB trace');
-    assertSafeId(tr.netId, 'PCB trace netId');
-    if (!VALID_LAYERS.has(tr.layer)) throw new Error('PCB trace layer is invalid.');
-    assertPositiveFinite(tr.widthMm, 'PCB trace widthMm');
-    assertFinite(tr.x1Mm, 'PCB trace x1Mm');
-    assertFinite(tr.y1Mm, 'PCB trace y1Mm');
-    assertFinite(tr.x2Mm, 'PCB trace x2Mm');
-    assertFinite(tr.y2Mm, 'PCB trace y2Mm');
-  }
-  assertArrayCap(pcb.vias, ELECTRONICS_MAX_VIAS, 'PCB vias');
-  for (const via of pcb.vias) {
-    assertSafeId(via.id, 'PCB via');
-    assertSafeId(via.netId, 'PCB via netId');
-    assertFinite(via.xMm, 'PCB via xMm');
-    assertFinite(via.yMm, 'PCB via yMm');
-    assertPositiveFinite(via.drillMm, 'PCB via drillMm');
-    assertPositiveFinite(via.diameterMm, 'PCB via diameterMm');
-  }
-  if (pcb.cutouts !== undefined) {
-    assertArrayCap(pcb.cutouts, 64, 'PCB cutouts');
-    for (const cutout of pcb.cutouts) validatePcbCutout(cutout);
-  }
-  if (pcb.mountingHoles !== undefined) {
-    assertArrayCap(pcb.mountingHoles, 128, 'PCB mountingHoles');
-    for (const hole of pcb.mountingHoles) validatePcbMountingHole(hole);
-  }
-  if (pcb.silkscreenVisible !== undefined && typeof pcb.silkscreenVisible !== 'boolean') {
-    throw new Error('PCB silkscreenVisible must be a boolean.');
-  }
-  if (pcb.copperWeightOz !== undefined) {
-    const oz: unknown = pcb.copperWeightOz;
-    if (oz !== 0.5 && oz !== 1 && oz !== 2) {
-      throw new Error('PCB copperWeightOz must be 0.5, 1, or 2.');
-    }
-  }
-  validatePcb2dPhase4(pcb);
-}
-
-function validatePcb3d(pcb3d: ElectronicsPcb3D): void {
-  assertPositiveFinite(pcb3d.thicknessMm, 'PCB 3D thicknessMm');
-  if (!HEX_COLOR_RE.test(pcb3d.solderMaskColor)) {
-    throw new Error('PCB 3D solderMaskColor must be a hex colour.');
-  }
-  if (!HEX_COLOR_RE.test(pcb3d.silkscreenColor)) {
-    throw new Error('PCB 3D silkscreenColor must be a hex colour.');
-  }
-  assertArrayCap(pcb3d.linkedEnclosureBodyIds, 64, 'PCB 3D linkedEnclosureBodyIds');
-}
+const PCB_HELPERS = {
+  assertSafeId,
+  assertFinite,
+  assertPositiveFinite,
+  assertRotation,
+  assertArrayCap,
+  maxPartsPerSheet: ELECTRONICS_MAX_PARTS_PER_SHEET,
+  maxTraces: ELECTRONICS_MAX_TRACES,
+  maxVias: ELECTRONICS_MAX_VIAS,
+};
 
 /** Validates the full Schema 18 `ProjectDocument.electronics` payload; throws on invalid data. */
 export function assertValidElectronicsData(data: ElectronicsProjectData): void {
@@ -495,8 +320,8 @@ export function assertValidElectronicsData(data: ElectronicsProjectData): void {
   for (const nc of data.netClasses) validateNetClass(nc);
   assertArrayCap(data.nets, ELECTRONICS_MAX_NETS, 'Electronics nets');
   for (const net of data.nets) validateNet(net);
-  validatePcb2d(data.pcb2d);
-  validatePcb3d(data.pcb3d);
+  validatePcb2d(data.pcb2d, PCB_HELPERS);
+  validatePcb3d(data.pcb3d, PCB_HELPERS);
   if (data.attributeSets !== undefined) {
     assertArrayCap(data.attributeSets, 64, 'Electronics attributeSets');
     for (const set of data.attributeSets) validateAttributeSet(set);

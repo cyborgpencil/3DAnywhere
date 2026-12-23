@@ -1,4 +1,4 @@
-import type { CameraState, RenderLookSpec, Vec3 } from '@3da/core';
+import type { CameraState, Pcb3dOverlaySpec, RenderLookSpec, Vec3 } from '@3da/core';
 import { renderLookSignature } from './renderModeLook';
 import type { WorldArtboardSpec } from './artboardLayer';
 import type { MoveGizmoRenderState } from '../gizmo/moveGizmoMath';
@@ -53,6 +53,7 @@ export type WorldSceneInput = {
   readonly toolPreview?: ToolPreviewSpec | null | undefined;
   readonly previewPlanes?: readonly WorldPlanePreview[] | undefined;
   readonly camOverlay?: CamOverlaySpec | null | undefined;
+  readonly pcb3dOverlay?: Pcb3dOverlaySpec | null | undefined;
   readonly renderLook?: RenderLookSpec | null | undefined;
   readonly printabilityOverlay?: PrintabilityOverlayVisual | null | undefined;
   readonly selectedSolids?: readonly ModelSelectionRef[] | undefined;
@@ -390,6 +391,7 @@ export function planWorldSceneUpdate(
     !toolPreviewEq(prev.toolPreview, next.toolPreview) ||
     !previewPlanesEq(prev.previewPlanes, next.previewPlanes) ||
     prev.camOverlay !== next.camOverlay ||
+    prev.pcb3dOverlay !== next.pcb3dOverlay ||
     renderLookChanged ||
     (prev.printabilityOverlay?.revision ?? null) !== (next.printabilityOverlay?.revision ?? null);
   const hasOverlay = Boolean(prev.moveGizmo) || Boolean(next.moveGizmo);
