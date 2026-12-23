@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react';
 import type { ElectronicsProjectData, SchematicPaperSize } from '@3da/core';
 import { parseBusMembers } from '../model/busOps';
 import { getActiveSheet } from '../model/schematicOps';
+import { HierarchyModuleSection } from './HierarchyModuleSection';
 import {
   addSchematicSheet,
   defaultTitleBlock,
@@ -265,6 +266,7 @@ export function SheetManagerPanel(props: SheetManagerPanelProps): ReactElement {
           </button>
         ))}
       </div>
+      <HierarchyModuleSection data={data} onCommit={props.onCommit} />
     </div>
   );
 }

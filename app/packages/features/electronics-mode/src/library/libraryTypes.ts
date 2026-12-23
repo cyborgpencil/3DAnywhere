@@ -1,4 +1,4 @@
-import type { ElectronicsPinDirection } from '@3da/core';
+import type { CustomFootprintModel3D, ElectronicsPinDirection } from '@3da/core';
 
 /** Category tab inside the offline starter library panel. */
 export type ElectronicsLibraryCategory =
@@ -108,6 +108,10 @@ export type ElectronicsLibraryPart = {
   readonly gates?: readonly LibraryGateDef[] | undefined;
   readonly packageVariants?: readonly LibraryPackageVariant[] | undefined;
   readonly swappablePinGroups?: readonly (readonly string[])[] | undefined;
+  readonly pinToPadMap?: Readonly<Record<string, string>> | undefined;
+  readonly model3d?: CustomFootprintModel3D | undefined;
+  readonly isCustom?: boolean | undefined;
+  readonly version?: number | undefined;
 };
 
 export const LIBRARY_CATEGORIES: readonly {

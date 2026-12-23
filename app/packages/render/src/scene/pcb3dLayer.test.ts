@@ -81,4 +81,55 @@ describe('pcb3dLayer', () => {
     addPcb3dOverlay(root, null);
     expect(root.children.length).toBe(0);
   });
+
+  it('uses imported customMesh BufferGeometry when provided on a component', () => {
+    const spec: Pcb3dOverlaySpec = {
+      boardOutlineMm: [
+        { xMm: 0, yMm: 0 },
+        { xMm: 20, yMm: 0 },
+        { xMm: 20, yMm: 20 },
+        { xMm: 0, yMm: 20 },
+      ],
+      holes: [],
+      boardOffsetZMm: 0,
+      thicknessMm: 1.6,
+      solderMaskColor: '#1f6f43',
+      silkscreenColor: '#f2f4f5',
+      showCopper: false,
+      showSilkscreen: false,
+      showComponents: true,
+      traces: [],
+      pads: [],
+      vias: [],
+      pours: [],
+      components: [
+        {
+          id: 'u1-fp',
+          partId: 'u1',
+          refDes: 'U1',
+          shape: 'box',
+          side: 'top',
+          xMm: 10,
+          yMm: 10,
+          zBaseMm: 1.6,
+          wMm: 4,
+          dMm: 4,
+          hMm: 2,
+          rotationDeg: 0,
+          colorHex: '#222222',
+          customMesh: {
+            positionsMm: [-2, -2, 0, 2, -2, 0, 0, 2, 0, 0, 0, 2],
+            indices: [0, 1, 2, 0, 1, 3, 1, 2, 3, 2, 0, 3],
+          },
+        },
+      ],
+      silkRects: [],
+      clashes: [],
+    };
+    const root = new Group();
+    addPcb3dOverlay(root, spec);
+    const meshObj = root.getObjectByName('pcb3d-comp-U1');
+    expect(meshObj).toBeDefined();
+    expect(meshObj?.position.z).toBeCloseTo(1.6, 5);
+  });
 });

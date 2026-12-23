@@ -4,6 +4,7 @@ import type { ErcFinding } from '../model/ercEngine';
 import type { SchematicSelection } from '../model/schematicOps';
 import { addSchematicSheet, defaultTitleBlock, setActiveSheet } from '../model/sheetOps';
 import { formatElectronicsCoord } from '../model/units';
+import { SchematicHierarchyLayer } from './SchematicHierarchyLayer';
 
 export function SchematicFrameAndTitleBlock(props: {
   readonly data: ElectronicsProjectData;
@@ -255,6 +256,7 @@ export function SchematicWireAndLabelLayers(props: {
         pinSnapPoint={props.pinSnapPoint}
         ercFocus={props.ercFocus}
       />
+      <SchematicHierarchyLayer sheet={props.sheet} />
     </>
   );
 }

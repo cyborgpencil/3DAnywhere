@@ -278,4 +278,89 @@ describe('electronicsValidation Phase 3 PCB2D fields', () => {
       });
     }).toThrow(/cols/i);
   });
+
+  it('validates optional Phase 8 customLibrary, ports, modules, and customModel3d', () => {
+    const base = createDefaultElectronicsProjectData();
+    const firstSheet = base.sheets[0];
+    if (!firstSheet) throw new Error('Expected default sheet');
+    const valid = {
+      ...base,
+      sheets: [
+        {
+          ...firstSheet,
+          ports: [
+            {
+              id: 'port-1',
+              name: 'SDA',
+              direction: 'bidirectional' as const,
+              xMm: 10,
+              yMm: 20,
+              netId: 'net-sda',
+            },
+          ],
+          modules: [
+            {
+              id: 'mod-1',
+              name: 'Power Stage',
+              targetSheetId: 'sheet-2',
+              xMm: 40,
+              yMm: 30,
+              wMm: 30,
+              hMm: 20,
+              ports: [
+                {
+                  id: 'mp-1',
+                  name: 'VIN',
+                  direction: 'power' as const,
+                  relXMm: 0,
+                  relYMm: 10,
+                  netId: 'net-vin',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      customLibrary: [
+        {
+          id: 'cust-soic8',
+          name: 'SOIC-8 Custom',
+          category: 'ics' as const,
+          refPrefix: 'U',
+          defaultValue: 'SOIC-8',
+          footprintId: 'SOIC127P600X175-8N',
+          description: 'IPC-7351 SOIC-8',
+          keywords: ['soic', 'ipc'],
+          pins: [{ number: '1', name: 'IN', xMm: -5.08, yMm: 0, direction: 'input' as const }],
+          graphics: [{ kind: 'rect' as const, xMm: -2.54, yMm: -2.54, wMm: 5.08, hMm: 5.08 }],
+          bodyWidthMm: 5.08,
+          bodyHeightMm: 5.08,
+          footprintPads: [
+            { number: '1', xMm: -2.7, yMm: -1.9, wMm: 1.5, hMm: 0.6, kind: 'smd' as const },
+          ],
+          primitive3d: { shape: 'box' as const, wMm: 4, dMm: 5, hMm: 1.7, colorHex: '#25292e' },
+          pinToPadMap: { '1': '1' },
+          source: 'ipc' as const,
+          version: 1,
+        },
+      ],
+    };
+    expect(() => {
+      assertValidElectronicsData(valid);
+    }).not.toThrow();
+
+    const firstCustom = valid.customLibrary[0];
+    if (!firstCustom) throw new Error('Expected custom library part');
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        customLibrary: [
+          {
+            ...firstCustom,
+            version: 0,
+          },
+        ],
+      });
+    }).toThrow(/version/i);
+  });
 });

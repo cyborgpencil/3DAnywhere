@@ -1,0 +1,409 @@
+{
+  "chunk": "electronics-mode-p8",
+  "feature": "Electronics Mode Phase 8 - Library Editor, IPC-7351 Package Generator, Local Library Manager, EAGLE/KiCad Import, Hierarchical Modules & Ports, Per-Footprint STEP/GLB 3D Import & ODB++ Export",
+  "guesses": [
+    "Add a fifth Lib workspace tab (Schematic | 2D PCB | 3D PCB | Mfg | Lib) so Library Manager, custom Symbol/Footprint/3D Device Editor, IPC-7351 generator, and EAGLE/KiCad importers live in one dedicated workspace without crowding Schematic or PCB panels.",
+    "Keep all Phase 8 Schema 18 additions (customLibrary on ElectronicsProjectData, ports/modules on SchematicSheet, customModel3d on PcbFootprintInstance) strictly optional so Phase 1-7 files stay valid.",
+    "Store heavy imported STEP/GLB triangle arrays in a lightweight in-memory footprintMeshRegistry keyed by modelId while persisting compact metadata (boundsMm, triangleCount, offset, rotation, scale) on PcbFootprintInstance/CustomElectronicsPart so JSON projects stay lean.",
+    "Add ODB++ v8 ZIP export alongside Gerber/Excellon in the Mfg workspace using fflate so no extra dependency is needed.",
+    "On the 752x835 inner screen (fold crease x=376), keep all 5 view pills and 4 Library tabs strictly left of the crease (<= 368 px) with >= 44 px touch targets."
+  ],
+  "frames": [
+    {
+      "name": "electronics-mode-19-desktop-library-interop",
+      "layout": "desktop",
+      "title": "Electronics Mode Phase 8 - Library Editor, IPC Gen & Interop (Desktop 1280x720)",
+      "caption": "1280x720 desktop Lib workspace. Left panel shows Library Manager (search, All/Custom/Starter filter, + New Part, Update Project, Export Used Lib, Import EAGLE/KiCad/JSON). Center canvas renders interactive Symbol/Footprint/3D preview with IPC-7351 pads, pin numbers, courtyard outline, and zoom/fit bar. Right panel houses Device | IPC Gen | 3D & IO tabs (IPC-7351 CHIP/SOIC/QFP/QFN/DIP/BGA generator, pin-to-pad map, package variants, STEP/GLB attach).",
+      "chrome": {
+        "subtitle": "Electronics Mode | Phase 8 Library Editor, IPC Gen & Interop",
+        "right_label": "B&W mockup: Phase 8 (1/2)",
+        "mode": "Elec",
+        "left_tools": ["Select", "Place", "Wire", "IPC", "Mod", "Lib"],
+        "active_left": "Lib",
+        "show_right_rail": true,
+        "show_view_cube": false,
+        "timeline_items": [
+          "Library",
+          "IPC-7351",
+          "EAGLE/KiCad",
+          "Hierarchy",
+          "STEP/GLB",
+          "ODB++"
+        ]
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 384,
+          "y": 54,
+          "w": 512,
+          "options": ["Schematic", "2D PCB", "3D PCB", "Mfg", "Lib"],
+          "active": "Lib"
+        },
+        {
+          "type": "panel",
+          "x": 76,
+          "y": 54,
+          "w": 248,
+          "title": "Library Manager",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Filter",
+              "options": ["All", "Custom", "Starter"],
+              "active": "Custom"
+            },
+            { "kind": "badge", "label": "SOIC127P600X175-8N (v2)" },
+            { "kind": "badge", "label": "QFN-16 Thermal (v1)" },
+            { "kind": "badge", "label": "Imported KiCad U3 (v1)" },
+            { "kind": "badge", "label": "EAGLE Conn J4 (v1)" }
+          ],
+          "buttons": ["+ New Part", "Update Proj", "Export Used", "Import IO"],
+          "active_button": "Import IO"
+        },
+        {
+          "type": "pill_row",
+          "x": 456,
+          "y": 106,
+          "w": 368,
+          "options": ["Symbol", "Footprint", "3D Model"],
+          "active": "Footprint"
+        },
+        {
+          "type": "rect",
+          "x": 412,
+          "y": 164,
+          "w": 456,
+          "h": 344,
+          "fill": "#f8f8f8",
+          "sw": 1.4,
+          "dash": "5,4"
+        },
+        {
+          "type": "text",
+          "x": 428,
+          "y": 186,
+          "txt": "IPC Courtyard: SOIC127P600X175-8N (Nominal)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 548,
+          "y": 248,
+          "w": 184,
+          "h": 176,
+          "fill": "#ffffff",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 496,
+          "y": 266,
+          "w": 44,
+          "h": 18,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 496,
+          "y": 308,
+          "w": 44,
+          "h": 18,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 496,
+          "y": 350,
+          "w": 44,
+          "h": 18,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 496,
+          "y": 392,
+          "w": 44,
+          "h": 18,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 740,
+          "y": 266,
+          "w": 44,
+          "h": 18,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 740,
+          "y": 308,
+          "w": 44,
+          "h": 18,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 740,
+          "y": 350,
+          "w": 44,
+          "h": 18,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 740,
+          "y": 392,
+          "w": 44,
+          "h": 18,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "text",
+          "x": 514,
+          "y": 279,
+          "txt": "1",
+          "size": 10,
+          "bold": true
+        },
+        { "type": "text", "x": 514, "y": 321, "txt": "2", "size": 10 },
+        { "type": "text", "x": 514, "y": 363, "txt": "3", "size": 10 },
+        { "type": "text", "x": 514, "y": 405, "txt": "4", "size": 10 },
+        { "type": "text", "x": 758, "y": 405, "txt": "5", "size": 10 },
+        { "type": "text", "x": 758, "y": 363, "txt": "6", "size": 10 },
+        { "type": "text", "x": 758, "y": 321, "txt": "7", "size": 10 },
+        { "type": "text", "x": 758, "y": 279, "txt": "8", "size": 10 },
+        {
+          "type": "circle",
+          "cx": 566,
+          "cy": 266,
+          "r": 5,
+          "fill": "#111111",
+          "sw": 0
+        },
+        {
+          "type": "text",
+          "x": 428,
+          "y": 494,
+          "txt": "Pin-to-Pad Map OK · 8 pins · Fit | + | -",
+          "size": 10
+        },
+        {
+          "type": "panel",
+          "x": 920,
+          "y": 54,
+          "w": 252,
+          "title": "Device | IPC Gen | 3D & IO",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Family",
+              "options": ["CHIP", "SOIC", "QFP", "QFN"],
+              "active": "SOIC"
+            },
+            {
+              "kind": "pills",
+              "label": "Density",
+              "options": ["L", "N", "M"],
+              "active": "N"
+            },
+            { "kind": "badge", "label": "Pins: 8 | Pitch: 1.27 mm" },
+            { "kind": "badge", "label": "3D: soic8.glb (128 tris)" },
+            { "kind": "badge", "label": "Variants: SOIC-8, DIP-8" }
+          ],
+          "buttons": ["Generate IPC", "Attach 3D", "Save Part"],
+          "active_button": "Generate IPC"
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-20-inner-library-interop",
+      "layout": "inner",
+      "title": "Electronics Mode Phase 8 - Library Editor & Interop (Inner Screen 752x835)",
+      "caption": "752x835 inner screen with fold crease at x=376. Left panel (<= 368 px, >= 44 px targets) houses Sch | 2D | 3D | Mfg | Lib and Mgr | Dev | IPC | IO tabs with IPC-7351 generator and library actions. Right preview canvas (>= 384 px) displays Symbol/Footprint/3D switch, IPC courtyard, and pad labels.",
+      "chrome": {
+        "title": "Electronics · Lib",
+        "mode": "Elec",
+        "left_tools": ["Select", "Place", "Wire", "IPC", "Mod", "Lib"],
+        "active_left": "Lib",
+        "status_pill": "SOIC-8 · IPC-N",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 72,
+          "y": 48,
+          "w": 296,
+          "options": ["Sch", "2D", "3D", "Mfg", "Lib"],
+          "active": "Lib"
+        },
+        {
+          "type": "pill_row",
+          "x": 72,
+          "y": 100,
+          "w": 296,
+          "options": ["Mgr", "Dev", "IPC", "IO"],
+          "active": "IPC"
+        },
+        {
+          "type": "panel",
+          "x": 72,
+          "y": 156,
+          "w": 296,
+          "title": "IPC-7351 & Device",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Pkg",
+              "options": ["CHIP", "SOIC", "QFP", "QFN"],
+              "active": "SOIC"
+            },
+            {
+              "kind": "pills",
+              "label": "Dens",
+              "options": ["L", "N", "M"],
+              "active": "N"
+            },
+            { "kind": "badge", "label": "SOIC127P600X175-8N" },
+            { "kind": "badge", "label": "3D: soic8.glb (128 tris)" }
+          ],
+          "buttons": ["Generate", "Attach 3D", "Save Part"],
+          "active_button": "Generate"
+        },
+        {
+          "type": "pill_row",
+          "x": 400,
+          "y": 112,
+          "w": 316,
+          "options": ["Symbol", "Footprint", "3D"],
+          "active": "Footprint"
+        },
+        {
+          "type": "rect",
+          "x": 400,
+          "y": 176,
+          "w": 316,
+          "h": 276,
+          "fill": "#f8f8f8",
+          "sw": 1.6,
+          "dash": "5,4"
+        },
+        {
+          "type": "rect",
+          "x": 494,
+          "y": 232,
+          "w": 128,
+          "h": 144,
+          "fill": "#ffffff",
+          "sw": 1.8
+        },
+        {
+          "type": "rect",
+          "x": 454,
+          "y": 248,
+          "w": 32,
+          "h": 14,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 454,
+          "y": 280,
+          "w": 32,
+          "h": 14,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 454,
+          "y": 312,
+          "w": 32,
+          "h": 14,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 454,
+          "y": 344,
+          "w": 32,
+          "h": 14,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 630,
+          "y": 248,
+          "w": 32,
+          "h": 14,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 630,
+          "y": 280,
+          "w": 32,
+          "h": 14,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 630,
+          "y": 312,
+          "w": 32,
+          "h": 14,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "rect",
+          "x": 630,
+          "y": 344,
+          "w": 32,
+          "h": 14,
+          "fill": "#cccccc",
+          "sw": 1.4
+        },
+        {
+          "type": "circle",
+          "cx": 510,
+          "cy": 248,
+          "r": 4,
+          "fill": "#111111",
+          "sw": 0
+        },
+        {
+          "type": "text",
+          "x": 416,
+          "y": 438,
+          "txt": "IPC-7351 Nominal · 8 pads · Fit",
+          "size": 10
+        },
+        {
+          "type": "pill_row",
+          "x": 416,
+          "y": 484,
+          "w": 284,
+          "options": ["Zoom -", "Fit", "Zoom +"],
+          "active": "Fit"
+        }
+      ]
+    }
+  ]
+}

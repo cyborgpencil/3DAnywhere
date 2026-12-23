@@ -162,12 +162,22 @@ function addSilkscreenLines(parent: Group, spec: Pcb3dOverlaySpec): void {
 }
 
 function buildComponentMesh(c: Pcb3dOverlayComponent): Mesh {
-  const geom =
-    c.shape === 'cylinder' || c.shape === 'disc'
-      ? new CylinderGeometry(Math.max(0.2, c.wMm / 2), Math.max(0.2, c.dMm / 2), c.hMm, 16)
-      : new BoxGeometry(c.wMm, c.dMm, c.hMm);
-  if (c.shape === 'cylinder' || c.shape === 'disc') {
-    geom.rotateX(Math.PI / 2);
+  let geom: BufferGeometry;
+  let useRawZ = false;
+  if (c.customMesh && c.customMesh.positionsMm.length >= 9) {
+    geom = new BufferGeometry();
+    geom.setAttribute('position', new Float32BufferAttribute(c.customMesh.positionsMm, 3));
+    if (c.customMesh.indices.length >= 3) geom.setIndex([...c.customMesh.indices]);
+    geom.computeVertexNormals();
+    useRawZ = true;
+  } else {
+    geom =
+      c.shape === 'cylinder' || c.shape === 'disc'
+        ? new CylinderGeometry(Math.max(0.2, c.wMm / 2), Math.max(0.2, c.dMm / 2), c.hMm, 16)
+        : new BoxGeometry(c.wMm, c.dMm, c.hMm);
+    if (c.shape === 'cylinder' || c.shape === 'disc') {
+      geom.rotateX(Math.PI / 2);
+    }
   }
   const color =
     c.clashState === 'clash' ? 0xff5a5f : c.clashState === 'warning' ? 0xffd166 : c.colorHex;
@@ -182,7 +192,7 @@ function buildComponentMesh(c: Pcb3dOverlayComponent): Mesh {
     }),
   );
   mesh.name = `pcb3d-comp-${c.refDes}`;
-  mesh.position.set(c.xMm, c.yMm, c.zBaseMm + c.hMm / 2);
+  mesh.position.set(c.xMm, c.yMm, useRawZ ? c.zBaseMm : c.zBaseMm + c.hMm / 2);
   mesh.rotation.z = (c.rotationDeg * Math.PI) / 180;
   return mesh;
 }

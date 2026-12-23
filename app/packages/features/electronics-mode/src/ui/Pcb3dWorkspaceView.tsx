@@ -64,6 +64,7 @@ export function Pcb3dWorkspaceView(props: {
           onPull3dTo2d={p.onPull3dTo2d}
           onExportStl={p.onExportPcb3dStl}
           onExportStep={p.onExportPcb3dStep}
+          onImportFootprint3dModel={p.onImportFootprint3dModel}
         />
       </aside>
       {p.renderClashOverlay()}

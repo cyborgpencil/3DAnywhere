@@ -38,5 +38,21 @@ export {
   exportDrawingsPdfFile,
   exportDrawingsSvgFiles,
   exportGerberExcellonZipFile,
+  exportOdbPlusPlusZipFile,
 } from './pcbMfgExportService';
 export { cancelActivePcbAutorouter, runPcbAutorouterInWorker } from './pcbAutorouterRunner';
+export {
+  exportUsedPartsLibrary,
+  parseImportedLibraryJson,
+  upsertCustomLibraryPart,
+} from '../../../features/electronics-mode/src/library/customLibraryManager';
+export {
+  importEagleBrd,
+  importEagleSch,
+} from '../../../features/electronics-mode/src/model/eagleImporter';
+export {
+  importKiCadMod,
+  importKiCadPcb,
+  importKiCadSym,
+} from '../../../features/electronics-mode/src/model/kicadImporter';
+export { importFootprint3dModel } from './pcb3dModelImportService';

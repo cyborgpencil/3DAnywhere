@@ -67,6 +67,18 @@ export function usePcbMfgAppCallbacks(args: {
     },
     [doc.name, showToast],
   );
+  const onExportOdbZip = useCallback(
+    (data: ElectronicsProjectData) => {
+      void loadElectronicsModeFeature().then((mod) => {
+        const res = mod.exportOdbPlusPlusZipFile(data, doc.name);
+        showToast(
+          `Exported ${res.fileName} (${String(res.fileCount)} entries, ${String(res.bytes)} B)`,
+          'success',
+        );
+      });
+    },
+    [doc.name, showToast],
+  );
   const onTriggerSendPcbToCam = useCallback(
     (
       data: ElectronicsProjectData,
@@ -88,6 +100,7 @@ export function usePcbMfgAppCallbacks(args: {
 
   return {
     onExportGerberZip,
+    onExportOdbZip,
     onExportBomCsv,
     onExportCplCsv,
     ...drawings,

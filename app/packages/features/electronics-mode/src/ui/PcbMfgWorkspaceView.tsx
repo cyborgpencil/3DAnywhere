@@ -57,6 +57,7 @@ export function PcbMfgWorkspaceView(props: {
           activeVariantId={activeVariantId}
           onVariantChange={setActiveVariantId}
           onExportGerberZip={p.onExportGerberZip}
+          onExportOdbZip={p.onExportOdbZip}
           onExportBomCsv={p.onExportBomCsv}
           onExportCplCsv={p.onExportCplCsv}
           onExportDrawingsSvg={p.onExportDrawingsSvg}

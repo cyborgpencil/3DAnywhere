@@ -111,6 +111,32 @@ function connectSheetElements(
   for (const lbl of sheet.netLabels) {
     uf.add(sheetPointKey(sheet.id, lbl.xMm, lbl.yMm));
   }
+  for (const port of sheet.ports ?? []) {
+    uf.add(sheetPointKey(sheet.id, port.xMm, port.yMm));
+  }
+  for (const mod of sheet.modules ?? []) {
+    for (const mp of mod.ports) {
+      uf.add(sheetPointKey(sheet.id, mod.xMm + mp.relXMm, mod.yMm + mp.relYMm));
+    }
+  }
+}
+
+function linkHierarchicalPorts(data: ElectronicsProjectData, uf: UnionFind): void {
+  const sheetById = new Map(data.sheets.map((s) => [s.id, s]));
+  for (const sheet of data.sheets) {
+    for (const mod of sheet.modules ?? []) {
+      const target = sheetById.get(mod.targetSheetId);
+      if (!target?.ports) continue;
+      for (const mp of mod.ports) {
+        const subPort = target.ports.find((p) => p.name === mp.name);
+        if (!subPort) continue;
+        uf.union(
+          sheetPointKey(sheet.id, mod.xMm + mp.relXMm, mod.yMm + mp.relYMm),
+          sheetPointKey(target.id, subPort.xMm, subPort.yMm),
+        );
+      }
+    }
+  }
 }
 
 function computeNamedRoots(data: ElectronicsProjectData, uf: UnionFind): Map<string, string> {
@@ -134,6 +160,9 @@ function computeNamedRoots(data: ElectronicsProjectData, uf: UnionFind): Map<str
     }
     for (const lbl of sheet.netLabels) {
       addName(sheetPointKey(sheet.id, lbl.xMm, lbl.yMm), lbl.name);
+    }
+    for (const port of sheet.ports ?? []) {
+      addName(sheetPointKey(sheet.id, port.xMm, port.yMm), port.name);
     }
   }
   const byName = new Map<string, string>();
@@ -281,6 +310,7 @@ export function recomputeUnifiedModel(data: ElectronicsProjectData): Electronics
   const uf = new UnionFind();
   const pinMap = new Map<string, ElectronicsNetPinRef[]>();
   for (const sheet of data.sheets) connectSheetElements(sheet, uf, pinMap);
+  linkHierarchicalPorts(data, uf);
   const rootToName = computeNamedRoots(data, uf);
   const { nets, rootToNetId } = buildNetsFromUnionFind(data, uf, pinMap, rootToName);
   const netIdForPoint = (sheetId: string, xMm: number, yMm: number): string =>
@@ -299,6 +329,22 @@ export function recomputeUnifiedModel(data: ElectronicsProjectData): Electronics
       ...lbl,
       netId: netIdForPoint(sheet.id, lbl.xMm, lbl.yMm),
     })),
+    ...(sheet.ports
+      ? {
+          ports: sheet.ports.map((p) => ({ ...p, netId: netIdForPoint(sheet.id, p.xMm, p.yMm) })),
+        }
+      : {}),
+    ...(sheet.modules
+      ? {
+          modules: sheet.modules.map((m) => ({
+            ...m,
+            ports: m.ports.map((mp) => ({
+              ...mp,
+              netId: netIdForPoint(sheet.id, m.xMm + mp.relXMm, m.yMm + mp.relYMm),
+            })),
+          })),
+        }
+      : {}),
   }));
   return { ...data, sheets, nets, pcb2d: { ...data.pcb2d, footprints: syncFootprints(data) } };
 }

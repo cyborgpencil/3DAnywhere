@@ -1,4 +1,4 @@
-import type { SchematicPartInstance } from '@3da/core';
+import type { CustomElectronicsPart, SchematicPartInstance } from '@3da/core';
 import { CONNECTORS_LIBRARY } from './connectorsLibrary';
 import { DISCRETES_IC_LIBRARY } from './discretesIcLibrary';
 import {
@@ -95,9 +95,75 @@ const PART_BY_ID = new Map<string, ElectronicsLibraryPart>(
   STARTER_LIBRARY_PARTS.map((part) => [part.id, part]),
 );
 
-/** Looks up one curated starter part by id. */
-export function getLibraryPart(id: string): ElectronicsLibraryPart | undefined {
-  return PART_BY_ID.get(id);
+let CUSTOM_PARTS_LIST: readonly ElectronicsLibraryPart[] = [];
+const CUSTOM_PART_BY_ID = new Map<string, ElectronicsLibraryPart>();
+
+/** Adapts a Schema 18 `CustomElectronicsPart` into an `ElectronicsLibraryPart`. */
+export function adaptCustomPartToLibrary(part: CustomElectronicsPart): ElectronicsLibraryPart {
+  return {
+    id: part.id,
+    name: part.name,
+    category: part.category,
+    refPrefix: part.refPrefix,
+    defaultValue: part.defaultValue,
+    footprintId: part.footprintId,
+    description: part.description,
+    keywords: part.keywords,
+    pins: part.pins,
+    graphics: part.graphics,
+    bodyWidthMm: part.bodyWidthMm,
+    bodyHeightMm: part.bodyHeightMm,
+    footprintPads: part.footprintPads,
+    primitive3d: part.primitive3d,
+    packageVariants: part.packageVariants?.map((v) => ({
+      id: v.id,
+      footprintId: v.footprintId,
+      footprintPads: v.footprintPads,
+      primitive3d: v.primitive3d,
+    })),
+    pinToPadMap: part.pinToPadMap,
+    model3d: part.model3d,
+    isCustom: true,
+    version: part.version,
+  };
+}
+
+/** Syncs the active project's custom/imported library parts into the fast lookup map. */
+export function syncCustomLibraryParts(parts: readonly CustomElectronicsPart[] | undefined): void {
+  CUSTOM_PART_BY_ID.clear();
+  if (!parts || parts.length === 0) {
+    CUSTOM_PARTS_LIST = [];
+    return;
+  }
+  const adapted = parts.map(adaptCustomPartToLibrary);
+  CUSTOM_PARTS_LIST = adapted;
+  for (const part of adapted) CUSTOM_PART_BY_ID.set(part.id, part);
+}
+
+/** Returns all library parts (custom parts first, overriding starter IDs when duplicated). */
+export function getAllLibraryParts(
+  customParts?: readonly CustomElectronicsPart[],
+): readonly ElectronicsLibraryPart[] {
+  const activeCustom = customParts ? customParts.map(adaptCustomPartToLibrary) : CUSTOM_PARTS_LIST;
+  const customIds = new Set(activeCustom.map((p) => p.id));
+  return [...activeCustom, ...STARTER_LIBRARY_PARTS.filter((p) => !customIds.has(p.id))];
+}
+
+/** Looks up one part by id (custom/imported parts take precedence over starter parts). */
+export function getLibraryPart(
+  id: string,
+  customParts?: readonly CustomElectronicsPart[],
+): ElectronicsLibraryPart | undefined {
+  if (customParts) {
+    const match = customParts.find((p) => p.id === id);
+    if (match) return adaptCustomPartToLibrary(match);
+  }
+  return CUSTOM_PART_BY_ID.get(id) ?? PART_BY_ID.get(id);
+}
+
+/** Resolves a schematic pin number to its mapped PCB footprint pad number. */
+export function resolvePinToPadNumber(lib: ElectronicsLibraryPart, pinNumber: string): string {
+  return lib.pinToPadMap?.[pinNumber] ?? pinNumber;
 }
 
 /** Resolves the active gate symbol (pins, graphics, bounds) with any pin swaps applied. */
@@ -143,13 +209,14 @@ export function resolvePartFootprintId(
   );
 }
 
-/** Filters starter parts by text query and category. */
+/** Filters starter and custom parts by text query and category. */
 export function searchLibraryParts(
   query: string,
   category: ElectronicsLibraryCategory = 'all',
+  customParts?: readonly CustomElectronicsPart[],
 ): readonly ElectronicsLibraryPart[] {
   const needle = query.trim().toLowerCase();
-  return STARTER_LIBRARY_PARTS.filter((part) => {
+  return getAllLibraryParts(customParts).filter((part) => {
     if (category !== 'all' && part.category !== category) return false;
     if (needle === '') return true;
     return (

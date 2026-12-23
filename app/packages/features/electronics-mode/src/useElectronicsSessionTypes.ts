@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type {
+  CustomFootprintModel3D,
   ElectronicsProjectData,
   ElectronicsRotationDeg,
   FeatureHostContext,
@@ -93,6 +94,7 @@ export type ElectronicsChromeRenderProps = {
   readonly onExportPcb3dStep: () => void;
   readonly renderClashOverlay: () => ReactNode;
   readonly onExportGerberZip: () => void;
+  readonly onExportOdbZip: () => void;
   readonly onExportBomCsv: (variantId?: string) => void;
   readonly onExportCplCsv: (side: 'top' | 'bottom', variantId?: string) => void;
   readonly onExportDrawingsSvg: (variantId?: string) => void;
@@ -107,6 +109,13 @@ export type ElectronicsChromeRenderProps = {
   readonly autorouterRunning: boolean;
   readonly onRunAutorouter: (options: AutorouterOptions) => void;
   readonly onCancelAutorouter: () => void;
+  readonly onExportUsedLibraryJson: () => void;
+  readonly onImportLibraryFile: (fileName: string, content: string) => void;
+  readonly onImportFootprint3dModel: (
+    fileName: string,
+    bytes: Uint8Array,
+    onAttached: (model: CustomFootprintModel3D) => void,
+  ) => void;
 };
 
 export type ElectronicsFeatureSessionDeps = {
@@ -126,6 +135,7 @@ export type ElectronicsFeatureSessionDeps = {
   readonly onExportPcb3dStl?: ((data: ElectronicsProjectData) => void) | undefined;
   readonly onExportPcb3dStep?: ((data: ElectronicsProjectData) => void) | undefined;
   readonly onExportGerberZip?: ((data: ElectronicsProjectData) => void) | undefined;
+  readonly onExportOdbZip?: ((data: ElectronicsProjectData) => void) | undefined;
   readonly onExportBomCsv?:
     ((data: ElectronicsProjectData, variantId?: string) => void) | undefined;
   readonly onExportCplCsv?:
@@ -151,6 +161,16 @@ export type ElectronicsFeatureSessionDeps = {
   readonly onRunAutorouter?:
     ((data: ElectronicsProjectData, options: AutorouterOptions) => void) | undefined;
   readonly onCancelAutorouter?: (() => void) | undefined;
+  readonly onExportUsedLibraryJson?: ((data: ElectronicsProjectData) => void) | undefined;
+  readonly onImportLibraryFile?:
+    ((data: ElectronicsProjectData, fileName: string, content: string) => void) | undefined;
+  readonly onImportFootprint3dModel?:
+    | ((
+        fileName: string,
+        bytes: Uint8Array,
+        onAttached: (model: CustomFootprintModel3D) => void,
+      ) => void)
+    | undefined;
   readonly renderClashOverlay?: (() => ReactNode) | undefined;
   readonly onUndo: () => void;
   readonly onRedo: () => void;

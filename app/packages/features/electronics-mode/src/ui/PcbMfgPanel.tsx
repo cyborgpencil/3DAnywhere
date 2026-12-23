@@ -11,6 +11,7 @@ export type PcbMfgPanelProps = {
   readonly activeVariantId: string | undefined;
   readonly onVariantChange: (variantId: string | undefined) => void;
   readonly onExportGerberZip: () => void;
+  readonly onExportOdbZip: () => void;
   readonly onExportBomCsv: (variantId?: string) => void;
   readonly onExportCplCsv: (side: 'top' | 'bottom', variantId?: string) => void;
   readonly onExportDrawingsSvg: (variantId?: string) => void;
@@ -22,10 +23,11 @@ export type PcbMfgPanelProps = {
 function GerberListSection(props: {
   readonly files: readonly ManufacturingLayerFile[];
   readonly onExportGerberZip: () => void;
+  readonly onExportOdbZip: () => void;
 }): ReactElement {
   return (
     <section className="elec-section">
-      <div className="elec-label">Gerber RS-274X + Excellon</div>
+      <div className="elec-label">Gerber RS-274X + Excellon / ODB++</div>
       <div className="mfg-layer-list" aria-label="Included manufacturing files">
         {props.files.map((f) => (
           <div key={f.fileName} className="mfg-layer-row">
@@ -41,6 +43,14 @@ function GerberListSection(props: {
         onClick={props.onExportGerberZip}
       >
         Export Gerber ZIP (fflate)
+      </button>
+      <button
+        type="button"
+        data-testid="mfg-export-odb"
+        className="elec-btn elec-btn--sm"
+        onClick={props.onExportOdbZip}
+      >
+        Export ODB++ ZIP
       </button>
     </section>
   );
@@ -204,7 +214,11 @@ export function PcbMfgPanel(props: PcbMfgPanelProps): ReactElement {
           ))}
         </select>
       </section>
-      <GerberListSection files={files} onExportGerberZip={props.onExportGerberZip} />
+      <GerberListSection
+        files={files}
+        onExportGerberZip={props.onExportGerberZip}
+        onExportOdbZip={props.onExportOdbZip}
+      />
       <BomCplButtonsSection
         activeVariantId={activeVariantId}
         onExportBomCsv={props.onExportBomCsv}

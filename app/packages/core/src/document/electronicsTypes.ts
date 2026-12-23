@@ -1,4 +1,12 @@
+import type {
+  CustomElectronicsPart,
+  CustomFootprintModel3D,
+  SchematicModuleInstance,
+  SchematicPort,
+} from './electronicsLibraryTypes';
 import type { NodeId } from './ids';
+
+export * from './electronicsLibraryTypes';
 
 /** Display and grid unit system used inside Electronics Mode. */
 export type ElectronicsUnits = 'mm' | 'mil' | 'in';
@@ -139,6 +147,8 @@ export type SchematicSheet = {
   readonly noConnects: readonly SchematicNoConnect[];
   readonly titleBlock?: SchematicTitleBlock | undefined;
   readonly buses?: readonly SchematicBus[] | undefined;
+  readonly ports?: readonly SchematicPort[] | undefined;
+  readonly modules?: readonly SchematicModuleInstance[] | undefined;
 };
 
 /** Canonical connection from a net to one schematic part pin. */
@@ -181,6 +191,7 @@ export type PcbFootprintInstance = {
   readonly rotationDeg: ElectronicsRotationDeg;
   readonly side: 'top' | 'bottom';
   readonly locked: boolean;
+  readonly customModel3d?: CustomFootprintModel3D | undefined;
 };
 
 /** One routed copper segment on the 2D PCB. */
@@ -357,6 +368,7 @@ export type ElectronicsProjectData = {
   readonly variants?: readonly ElectronicsAssemblyVariant[] | undefined;
   readonly activeVariantId?: string | undefined;
   readonly designBlocks?: readonly ElectronicsDesignBlock[] | undefined;
+  readonly customLibrary?: readonly CustomElectronicsPart[] | undefined;
 };
 
 /** Default unified Electronics project state (1 blank A4-proportioned schematic sheet). */

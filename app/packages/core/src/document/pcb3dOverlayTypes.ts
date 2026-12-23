@@ -67,6 +67,12 @@ export type Pcb3dOverlayComponent = {
   readonly colorHex: string;
   readonly clashState?: 'clash' | 'warning' | undefined;
   readonly focused?: boolean | undefined;
+  readonly customMesh?:
+    | {
+        readonly positionsMm: readonly number[];
+        readonly indices: readonly number[];
+      }
+    | undefined;
 };
 
 /** Silkscreen box outline drawn in 3D space. */

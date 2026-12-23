@@ -1,5 +1,9 @@
-import type { ReactElement } from 'react';
-import type { ElectronicsProjectData, PcbFootprintInstance } from '@3da/core';
+import { useRef, useState, type ReactElement } from 'react';
+import type {
+  CustomFootprintModel3D,
+  ElectronicsProjectData,
+  PcbFootprintInstance,
+} from '@3da/core';
 import { PCB_SOLDER_MASK_PRESETS } from '../model/pcb3dModel';
 import { updatePcb3dSettings } from '../model/pcb3dSync';
 
@@ -209,6 +213,86 @@ function Pcb3dBoardFinishCard(props: {
   );
 }
 
+function FootprintModelImportCard(props: {
+  readonly data: ElectronicsProjectData;
+  readonly onCommit: (next: ElectronicsProjectData, label: string) => void;
+  readonly onImportModel: (
+    fileName: string,
+    bytes: Uint8Array,
+    onAttached: (model: CustomFootprintModel3D) => void,
+  ) => void;
+}): ReactElement {
+  const { data } = props;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [fpId, setFpId] = useState(data.pcb2d.footprints[0]?.id ?? '');
+  const activeFp =
+    data.pcb2d.footprints.find((f) => f.id === fpId) ?? data.pcb2d.footprints[0] ?? null;
+
+  return (
+    <section className="elec-selected-card" data-testid="pcb3d-model-import-card">
+      <div className="elec-selected-card__title">Footprint 3D Model (STEP / GLB)</div>
+      {activeFp ? (
+        <>
+          <select
+            className="elec-select"
+            data-testid="pcb3d-model-fp-select"
+            value={activeFp.id}
+            onChange={(e) => {
+              setFpId(e.target.value);
+            }}
+          >
+            {data.pcb2d.footprints.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.refDes} ({f.footprintId})
+              </option>
+            ))}
+          </select>
+          <div className="elec-hint">
+            {activeFp.customModel3d
+              ? `${activeFp.customModel3d.fileName} (${String(activeFp.customModel3d.triangleCount)} tris)`
+              : 'Parametric primitive'}
+          </div>
+          <button
+            type="button"
+            data-testid="pcb3d-import-model-btn"
+            className="elec-btn elec-btn--sm"
+            onClick={() => {
+              inputRef.current?.click();
+            }}
+          >
+            Import STEP / GLB
+          </button>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".step,.stp,.glb,.gltf"
+            data-testid="pcb3d-import-model-input"
+            style={{ display: 'none' }}
+            onChange={(ev) => {
+              const file = ev.target.files?.[0];
+              if (!file) return;
+              void file.arrayBuffer().then((buf) => {
+                props.onImportModel(file.name, new Uint8Array(buf), (model) => {
+                  const nextFps = data.pcb2d.footprints.map((f) =>
+                    f.id === activeFp.id ? { ...f, customModel3d: model } : f,
+                  );
+                  props.onCommit(
+                    { ...data, pcb2d: { ...data.pcb2d, footprints: nextFps } },
+                    `Attach 3D model to ${activeFp.refDes}`,
+                  );
+                });
+              });
+              ev.target.value = '';
+            }}
+          />
+        </>
+      ) : (
+        <div className="elec-hint">Place footprints on 2D PCB to attach custom STEP/GLB.</div>
+      )}
+    </section>
+  );
+}
+
 /** Left sidebar for `3D PCB`: solder mask, thickness/Z, visibility, Push/Pull sync, STL/STEP export. */
 export function Pcb3dBoardPanel(props: {
   readonly data: ElectronicsProjectData;
@@ -217,6 +301,11 @@ export function Pcb3dBoardPanel(props: {
   readonly onPull3dTo2d: () => void;
   readonly onExportStl: () => void;
   readonly onExportStep: () => void;
+  readonly onImportFootprint3dModel: (
+    fileName: string,
+    bytes: Uint8Array,
+    onAttached: (model: CustomFootprintModel3D) => void,
+  ) => void;
 }): ReactElement {
   const { data } = props;
   const lockedFps = data.pcb2d.footprints.filter((f) => f.locked);
@@ -277,6 +366,11 @@ export function Pcb3dBoardPanel(props: {
           </button>
         </div>
       </section>
+      <FootprintModelImportCard
+        data={data}
+        onCommit={props.onCommit}
+        onImportModel={props.onImportFootprint3dModel}
+      />
     </div>
   );
 }

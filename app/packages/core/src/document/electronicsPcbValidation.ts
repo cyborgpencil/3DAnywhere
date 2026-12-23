@@ -1,3 +1,4 @@
+import { validateFootprintModel3d } from './electronicsLibraryValidation';
 import type {
   ElectronicsPcb2D,
   ElectronicsPcb3D,
@@ -23,6 +24,7 @@ export type PcbValidationHelpers = {
   readonly assertPositiveFinite: (value: unknown, label: string) => void;
   readonly assertRotation: (value: unknown, label: string) => void;
   readonly assertArrayCap: (value: unknown, max: number, label: string) => void;
+  readonly assertSafeStringMap: (value: unknown, label: string, maxEntries?: number) => void;
   readonly maxPartsPerSheet: number;
   readonly maxTraces: number;
   readonly maxVias: number;
@@ -226,6 +228,7 @@ export function validatePcb2d(pcb: ElectronicsPcb2D, h: PcbValidationHelpers): v
     if (side !== 'top' && side !== 'bottom') {
       throw new Error('PCB footprint side must be top or bottom.');
     }
+    if (fp.customModel3d !== undefined) validateFootprintModel3d(fp.customModel3d, h);
   }
   h.assertArrayCap(pcb.traces, h.maxTraces, 'PCB traces');
   for (const tr of pcb.traces) {

@@ -15,9 +15,14 @@ export function WorkspaceViewSwitcher(props: {
     { id: 'pcb', label: '2D PCB' },
     { id: 'pcb3d', label: '3D PCB' },
     { id: 'mfg', label: 'Mfg' },
+    { id: 'library', label: 'Lib' },
   ];
   return (
-    <div className="elec-view-switch" role="tablist" aria-label="Electronics workspace view">
+    <div
+      className="elec-view-switch elec-view-switch--five"
+      role="tablist"
+      aria-label="Electronics workspace view"
+    >
       {views.map((v) => (
         <button
           key={v.id}

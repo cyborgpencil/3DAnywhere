@@ -1,3 +1,8 @@
+import {
+  validateCustomLibraryPart,
+  validateSchematicModule,
+  validateSchematicPort,
+} from './electronicsLibraryValidation';
 import { validatePcb2d, validatePcb3d } from './electronicsPcbValidation';
 import type {
   ElectronicsAssemblyVariant,
@@ -283,6 +288,14 @@ function validateSheet(sheet: SchematicSheet): void {
     assertArrayCap(sheet.buses, ELECTRONICS_MAX_WIRES_PER_SHEET, 'Schematic buses');
     for (const bus of sheet.buses) validateBus(bus);
   }
+  if (sheet.ports !== undefined) {
+    assertArrayCap(sheet.ports, 128, 'Schematic ports');
+    for (const port of sheet.ports) validateSchematicPort(port, LIB_HELPERS);
+  }
+  if (sheet.modules !== undefined) {
+    assertArrayCap(sheet.modules, 64, 'Schematic modules');
+    for (const mod of sheet.modules) validateSchematicModule(mod, LIB_HELPERS);
+  }
 }
 
 function validateNetClass(nc: ElectronicsNetClass): void {
@@ -315,12 +328,21 @@ function validateNet(net: ElectronicsNet): void {
   }
 }
 
+const LIB_HELPERS = {
+  assertSafeId,
+  assertFinite,
+  assertPositiveFinite,
+  assertArrayCap,
+  assertSafeStringMap,
+};
+
 const PCB_HELPERS = {
   assertSafeId,
   assertFinite,
   assertPositiveFinite,
   assertRotation,
   assertArrayCap,
+  assertSafeStringMap,
   maxPartsPerSheet: ELECTRONICS_MAX_PARTS_PER_SHEET,
   maxTraces: ELECTRONICS_MAX_TRACES,
   maxVias: ELECTRONICS_MAX_VIAS,
@@ -369,6 +391,10 @@ export function assertValidElectronicsData(data: ElectronicsProjectData): void {
   if (data.designBlocks !== undefined) {
     assertArrayCap(data.designBlocks, 32, 'Electronics designBlocks');
     for (const block of data.designBlocks) validateDesignBlock(block);
+  }
+  if (data.customLibrary !== undefined) {
+    assertArrayCap(data.customLibrary, 256, 'Electronics customLibrary');
+    for (const part of data.customLibrary) validateCustomLibraryPart(part, LIB_HELPERS);
   }
 }
 

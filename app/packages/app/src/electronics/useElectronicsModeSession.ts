@@ -16,6 +16,7 @@ import { loadElectronicsModeFeature } from './electronicsModeLoader';
 import { Pcb3dClashOverlay } from './Pcb3dClashOverlay';
 import { usePcb3dAppCallbacks } from './usePcb3dAppCallbacks';
 import { usePcbAutorouterCallback } from './usePcbAutorouterCallback';
+import { useElectronicsLibraryCallbacks } from './useElectronicsLibraryCallbacks';
 import { usePcbMfgAppCallbacks } from './usePcbMfgAppCallbacks';
 
 export type ElectronicsModeSessionDeps = {
@@ -36,6 +37,22 @@ function collectEnclosureBodySummaries(doc: ProjectDocument): readonly Enclosure
     }
   }
   return bodies;
+}
+
+function renderPcb3dClashOverlay(p3d: ReturnType<typeof usePcb3dAppCallbacks>) {
+  return createElement(Pcb3dClashOverlay, {
+    clashes:
+      p3d.clearanceReport?.findings.map((f) => ({
+        id: f.id,
+        refDes: f.refDes,
+        severity: f.severity,
+        boxMinMm: f.boxMinMm,
+        boxMaxMm: f.boxMaxMm,
+        worldPointMm: f.worldPointMm,
+        message: f.message,
+      })) ?? [],
+    onFocusRefDes: p3d.setPcb3dFocusRefDes,
+  });
 }
 
 /** App wrapper hosting the feature-owned Electronics Mode session; heavy 3D/pour code stays lazy. */
@@ -69,6 +86,12 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
     showToast,
   });
   const autorouter = usePcbAutorouterCallback({ commitElectronics, showToast });
+  const libCallbacks = useElectronicsLibraryCallbacks({
+    runtime,
+    projectName: doc.name,
+    commitElectronics,
+    showToast,
+  });
   const session = useFeatureElectronicsModeSession({
     host,
     electronics: doc.electronics,
@@ -77,21 +100,9 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
     ...p3d,
     ...mfg,
     ...autorouter,
+    ...libCallbacks,
     onCommitElectronics: commitElectronics,
-    renderClashOverlay: () =>
-      createElement(Pcb3dClashOverlay, {
-        clashes:
-          p3d.clearanceReport?.findings.map((f) => ({
-            id: f.id,
-            refDes: f.refDes,
-            severity: f.severity,
-            boxMinMm: f.boxMinMm,
-            boxMaxMm: f.boxMaxMm,
-            worldPointMm: f.worldPointMm,
-            message: f.message,
-          })) ?? [],
-        onFocusRefDes: p3d.setPcb3dFocusRefDes,
-      }),
+    renderClashOverlay: () => renderPcb3dClashOverlay(p3d),
     onUndo: () => {
       runtime.toolManager.stepBack();
     },

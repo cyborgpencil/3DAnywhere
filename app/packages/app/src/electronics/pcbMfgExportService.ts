@@ -4,6 +4,10 @@ import {
   packManufacturingZip,
 } from '../../../features/electronics-mode/src/model/gerberExcellonExport';
 import {
+  generateOdbPlusPlusFiles,
+  packOdbPlusPlusZip,
+} from '../../../features/electronics-mode/src/model/odbPlusPlusExport';
+import {
   exportAssemblySvgDrawing,
   exportBoardSvgDrawing,
   exportBomCsv,
@@ -86,4 +90,17 @@ export function exportDrawingsPdfFile(
   const fileName = `${safeStem(projectName)}-drawings.pdf`;
   downloadBytes(exportManufacturingPdf(data, variantId), fileName, 'application/pdf');
   return fileName;
+}
+
+/** Exports an ODB++ v8 manufacturing package bundled as one `.zip` archive via `fflate`. */
+export function exportOdbPlusPlusZipFile(
+  data: ElectronicsProjectData,
+  projectName: string,
+): { readonly fileName: string; readonly fileCount: number; readonly bytes: number } {
+  const stem = safeStem(projectName);
+  const files = generateOdbPlusPlusFiles(data, stem);
+  const zipBytes = packOdbPlusPlusZip(data, stem);
+  const fileName = `${stem}-odb++.zip`;
+  downloadBytes(zipBytes, fileName, 'application/zip');
+  return { fileName, fileCount: files.length, bytes: zipBytes.byteLength };
 }

@@ -6,6 +6,7 @@ import type {
   PcbFootprintInstance,
 } from '@3da/core';
 import { getLibraryPart } from '../library';
+import { getFootprintMesh } from '../library/footprintMeshRegistry';
 import type { Part3DPrimitive } from '../library/libraryTypes';
 import { computeAllCopperPours } from './copperPourEngine';
 import { roundMm } from './geometry';
@@ -57,19 +58,43 @@ export type Pcb3dComponentBounds = {
 function resolvePrimitiveForFootprint(
   data: ElectronicsProjectData,
   fp: PcbFootprintInstance,
-): Part3DPrimitive {
+): { readonly prim: Part3DPrimitive; readonly modelId: string | undefined } {
+  if (fp.customModel3d) {
+    return {
+      prim: {
+        shape: 'box',
+        wMm: fp.customModel3d.boundsMm.wMm * fp.customModel3d.scale,
+        dMm: fp.customModel3d.boundsMm.dMm * fp.customModel3d.scale,
+        hMm: fp.customModel3d.boundsMm.hMm * fp.customModel3d.scale,
+        colorHex: fp.customModel3d.colorHex ?? '#52606d',
+      },
+      modelId: fp.customModel3d.modelId,
+    };
+  }
   for (const sheet of data.sheets) {
     const part = sheet.parts.find((p) => p.id === fp.partId);
     if (!part) continue;
-    const lib = getLibraryPart(part.libraryPartId);
-    if (!lib) return DEFAULT_UNMAPPED_3D_BODY;
+    const lib = getLibraryPart(part.libraryPartId, data.customLibrary);
+    if (!lib) return { prim: DEFAULT_UNMAPPED_3D_BODY, modelId: undefined };
+    if (lib.model3d) {
+      return {
+        prim: {
+          shape: 'box',
+          wMm: lib.model3d.boundsMm.wMm * lib.model3d.scale,
+          dMm: lib.model3d.boundsMm.dMm * lib.model3d.scale,
+          hMm: lib.model3d.boundsMm.hMm * lib.model3d.scale,
+          colorHex: lib.model3d.colorHex ?? lib.primitive3d.colorHex,
+        },
+        modelId: lib.model3d.modelId,
+      };
+    }
     if (part.packageVariant && lib.packageVariants) {
       const variant = lib.packageVariants.find((v) => v.id === part.packageVariant);
-      if (variant) return variant.primitive3d;
+      if (variant) return { prim: variant.primitive3d, modelId: undefined };
     }
-    return lib.primitive3d;
+    return { prim: lib.primitive3d, modelId: undefined };
   }
-  return DEFAULT_UNMAPPED_3D_BODY;
+  return { prim: DEFAULT_UNMAPPED_3D_BODY, modelId: undefined };
 }
 
 /** Computes world-space 3D bounding boxes for every populated PCB footprint. */
@@ -79,7 +104,7 @@ export function buildPcb3dComponents(
   const zOffset = data.pcb3d.boardOffsetZMm ?? 0;
   const thickness = data.pcb3d.thicknessMm;
   return data.pcb2d.footprints.map((fp) => {
-    const prim = resolvePrimitiveForFootprint(data, fp);
+    const { prim } = resolvePrimitiveForFootprint(data, fp);
     const rotated = fp.rotationDeg === 90 || fp.rotationDeg === 270;
     const worldW = rotated ? prim.dMm : prim.wMm;
     const worldD = rotated ? prim.wMm : prim.dMm;
@@ -148,6 +173,7 @@ function buildOverlayHoles(data: ElectronicsProjectData) {
 }
 
 function buildOverlayComponents(
+  data: ElectronicsProjectData,
   components: readonly Pcb3dComponentBounds[],
   report: Pcb3dClearanceReport | null,
   focusRefDes: string | null,
@@ -157,23 +183,29 @@ function buildOverlayComponents(
     const prev = severityByRef.get(f.refDes);
     if (f.severity === 'clash' || !prev) severityByRef.set(f.refDes, f.severity);
   }
-  return components.map((c) => ({
-    id: c.id,
-    partId: c.partId,
-    refDes: c.refDes,
-    shape: c.shape,
-    side: c.side,
-    xMm: c.xMm,
-    yMm: c.yMm,
-    zBaseMm: c.zBaseMm,
-    wMm: c.wMm,
-    dMm: c.dMm,
-    hMm: c.hMm,
-    rotationDeg: c.rotationDeg,
-    colorHex: c.colorHex,
-    clashState: severityByRef.get(c.refDes),
-    focused: focusRefDes !== null && c.refDes === focusRefDes,
-  }));
+  return components.map((c) => {
+    const fp = data.pcb2d.footprints.find((f) => f.id === c.id);
+    const modelId = fp ? resolvePrimitiveForFootprint(data, fp).modelId : undefined;
+    const customMesh = modelId ? getFootprintMesh(modelId) : undefined;
+    return {
+      id: c.id,
+      partId: c.partId,
+      refDes: c.refDes,
+      shape: c.shape,
+      side: c.side,
+      xMm: c.xMm,
+      yMm: c.yMm,
+      zBaseMm: c.zBaseMm,
+      wMm: c.wMm,
+      dMm: c.dMm,
+      hMm: c.hMm,
+      rotationDeg: c.rotationDeg,
+      colorHex: c.colorHex,
+      clashState: severityByRef.get(c.refDes),
+      focused: focusRefDes !== null && c.refDes === focusRefDes,
+      ...(customMesh ? { customMesh } : {}),
+    };
+  });
 }
 
 /** Builds the shared `Pcb3dOverlaySpec` consumed by `@3da/render`'s retained `pcb3dLayer`. */
@@ -185,7 +217,7 @@ export function buildPcb3dOverlaySpec(
   const pads = computeWorldPads(data);
   const pours = computeAllCopperPours(data, pads);
   const components = buildPcb3dComponents(data);
-  const overlayComponents = buildOverlayComponents(components, report, focusRefDes);
+  const overlayComponents = buildOverlayComponents(data, components, report, focusRefDes);
   const holes = buildOverlayHoles(data);
   const clashes: Pcb3dOverlayClash[] = (report?.findings ?? []).map((f) => ({
     id: f.id,
