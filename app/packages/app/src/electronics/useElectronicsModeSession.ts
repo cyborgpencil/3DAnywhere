@@ -18,6 +18,7 @@ import { usePcb3dAppCallbacks } from './usePcb3dAppCallbacks';
 import { usePcbAutorouterCallback } from './usePcbAutorouterCallback';
 import { useElectronicsLibraryCallbacks } from './useElectronicsLibraryCallbacks';
 import { usePcbMfgAppCallbacks } from './usePcbMfgAppCallbacks';
+import { useSpiceSimCallback } from './useSpiceSimCallback';
 
 export type ElectronicsModeSessionDeps = {
   readonly runtime: AppRuntime;
@@ -92,6 +93,7 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
     commitElectronics,
     showToast,
   });
+  const spiceCallbacks = useSpiceSimCallback({ showToast });
   const session = useFeatureElectronicsModeSession({
     host,
     electronics: doc.electronics,
@@ -101,6 +103,7 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
     ...mfg,
     ...autorouter,
     ...libCallbacks,
+    ...spiceCallbacks,
     onCommitElectronics: commitElectronics,
     renderClashOverlay: () => renderPcb3dClashOverlay(p3d),
     onUndo: () => {

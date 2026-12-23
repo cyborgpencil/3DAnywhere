@@ -1,6 +1,7 @@
 import type {
   CustomElectronicsPart,
   CustomFootprintModel3D,
+  ElectronicsSimulationConfig,
   SchematicModuleInstance,
   SchematicPort,
 } from './electronicsLibraryTypes';
@@ -369,6 +370,7 @@ export type ElectronicsProjectData = {
   readonly activeVariantId?: string | undefined;
   readonly designBlocks?: readonly ElectronicsDesignBlock[] | undefined;
   readonly customLibrary?: readonly CustomElectronicsPart[] | undefined;
+  readonly simulation?: ElectronicsSimulationConfig | undefined;
 };
 
 /** Default unified Electronics project state (1 blank A4-proportioned schematic sheet). */

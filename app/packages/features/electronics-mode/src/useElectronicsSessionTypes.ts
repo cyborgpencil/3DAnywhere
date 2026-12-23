@@ -3,9 +3,11 @@ import type {
   CustomFootprintModel3D,
   ElectronicsProjectData,
   ElectronicsRotationDeg,
+  ElectronicsSimulationConfig,
   FeatureHostContext,
   Pcb3dOverlaySpec,
 } from '@3da/core';
+import type { SpiceSimulationResult } from './model/spiceSolverEngine';
 import type { ElectronicsToolId, ElectronicsWorkspaceView, PcbToolId } from './electronicsTools';
 import type { AutorouterOptions } from './model/autorouterEngine';
 import type { DrcFinding, DrcReport } from './model/drcEngine';
@@ -116,6 +118,11 @@ export type ElectronicsChromeRenderProps = {
     bytes: Uint8Array,
     onAttached: (model: CustomFootprintModel3D) => void,
   ) => void;
+  readonly spiceResult: SpiceSimulationResult | null;
+  readonly spiceRunning: boolean;
+  readonly spiceStatus: string | null;
+  readonly onRunSpiceSim: (config: ElectronicsSimulationConfig) => void;
+  readonly onCancelSpiceSim: () => void;
 };
 
 export type ElectronicsFeatureSessionDeps = {
@@ -171,6 +178,12 @@ export type ElectronicsFeatureSessionDeps = {
         onAttached: (model: CustomFootprintModel3D) => void,
       ) => void)
     | undefined;
+  readonly spiceResult?: SpiceSimulationResult | null | undefined;
+  readonly spiceRunning?: boolean | undefined;
+  readonly spiceStatus?: string | null | undefined;
+  readonly onRunSpiceSim?:
+    ((data: ElectronicsProjectData, config: ElectronicsSimulationConfig) => void) | undefined;
+  readonly onCancelSpiceSim?: (() => void) | undefined;
   readonly renderClashOverlay?: (() => ReactNode) | undefined;
   readonly onUndo: () => void;
   readonly onRedo: () => void;

@@ -84,7 +84,7 @@ function editAction(
   };
 }
 
-export type ElectronicsWorkspaceView = 'schematic' | 'pcb' | 'pcb3d' | 'mfg' | 'library';
+export type ElectronicsWorkspaceView = 'schematic' | 'pcb' | 'pcb3d' | 'mfg' | 'library' | 'sim';
 
 export type PcbToolId = 'select' | 'route' | 'via' | 'ripup' | 'hole';
 

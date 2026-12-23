@@ -1,0 +1,287 @@
+{
+  "chunk": "electronics-mode-p9",
+  "feature": "Electronics Mode Phase 9 - Offline SPICE Simulation (Lazy Worker MNA Engine), Probes & Waveform Viewer, Digital Primitives, and Clearly Labeled Signal-Integrity / Thermal Estimates",
+  "guesses": [
+    "eecircuit-engine@1.9.0 is MIT-licensed but ships 20.3 MB raw / 5.67 MB gz JS with base64-inlined WASM, exceeding both the 3,000,000 B precached JS cap and 12,000,000 B WASM gz cap; use a clean-room MIT Modified Nodal Analysis (MNA) SPICE solver inside lazy worker spiceSim.worker.ts behind a swappable SpiceEngineAdapter.",
+    "Add a sixth Sim workspace tab (Schematic | 2D PCB | 3D PCB | Mfg | Lib | Sim on desktop; Sch | 2D | 3D | Mfg | Lib | Sim on inner screen) keeping all 6 pills strictly left of fold crease x=376 with >= 44 px touch targets.",
+    "Store simulation config (analysis kind, sweep/transient parameters, probes, model overrides, ambientTempC) as optional ProjectDocument.electronics.simulation so Phase 1-8 files remain valid.",
+    "Display prominent OFFLINE ESTIMATE badges and explicit disclaimers on every Signal-Integrity (length, resistance, microstrip Z0, delay) and Thermal (power, thetaJA, junction temperature rise) readout so estimates are never mistaken for measured or full EM/CFD results."
+  ],
+  "frames": [
+    {
+      "name": "electronics-mode-21-desktop-spice-si-thermal",
+      "layout": "desktop",
+      "title": "Electronics Mode Phase 9 - Offline SPICE, Waveforms & SI/Thermal Estimates (Desktop 1280x720)",
+      "caption": "1280x720 desktop Sim workspace. Left panel holds SPICE Setup (DC OP, DC Sweep, AC Bode, Transient), starter circuit presets, SPICE model mapping, probe toggles, and Run/Cancel worker buttons. Center canvas shows interactive pan/zoom Waveform Viewer (Bode magnitude dB + phase deg or transient curves, cursor readout, Zoom/Pan/Fit HUD). Right panel shows SI & Thermal panels with prominent OFFLINE ESTIMATE badges.",
+      "chrome": {
+        "subtitle": "Electronics Mode | Phase 9 Offline SPICE & SI/Thermal Estimates",
+        "right_label": "B&W mockup: Phase 9 (1/2)",
+        "mode": "Elec",
+        "left_tools": ["Select", "Probe", "OP", "DC", "AC", "Tran"],
+        "active_left": "AC",
+        "show_right_rail": true,
+        "show_view_cube": false,
+        "timeline_items": [
+          "SPICE MNA",
+          "DC/AC/Tran",
+          "Digital",
+          "Waveforms",
+          "SI (Est.)",
+          "Thermal (Est.)"
+        ]
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 360,
+          "y": 54,
+          "w": 560,
+          "options": ["Schematic", "2D PCB", "3D PCB", "Mfg", "Lib", "Sim"],
+          "active": "Sim"
+        },
+        {
+          "type": "panel",
+          "x": 76,
+          "y": 54,
+          "w": 248,
+          "title": "SPICE Setup (Worker)",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Mode",
+              "options": ["OP", "DC", "AC", "Tran"],
+              "active": "AC"
+            },
+            { "kind": "badge", "label": "Preset: RC Low-Pass (1k / 100n)" },
+            { "kind": "checkbox", "label": "Probe V(out)", "checked": true },
+            { "kind": "checkbox", "label": "Probe V(in)", "checked": true },
+            { "kind": "badge", "label": "fc (-3 dB): 1.59 kHz" }
+          ],
+          "buttons": ["Models", "Netlist", "Run Sim"],
+          "active_button": "Run Sim"
+        },
+        {
+          "type": "rect",
+          "x": 356,
+          "y": 118,
+          "w": 532,
+          "h": 388,
+          "fill": "#f8f8f8",
+          "sw": 1.4
+        },
+        {
+          "type": "text",
+          "x": 374,
+          "y": 140,
+          "txt": "Waveform Viewer — AC Bode Magnitude (dB) & Phase (deg)",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 380,
+          "y": 158,
+          "w": 484,
+          "h": 146,
+          "fill": "#ffffff",
+          "sw": 1.0
+        },
+        {
+          "type": "rect",
+          "x": 380,
+          "y": 320,
+          "w": 484,
+          "h": 142,
+          "fill": "#ffffff",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 392,
+          "y": 178,
+          "txt": "0 dB ─────────────────╮",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 548,
+          "y": 212,
+          "txt": "╲ -3 dB @ 1.59 kHz",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 620,
+          "y": 258,
+          "txt": "╲  -20 dB/dec",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 392,
+          "y": 344,
+          "txt": "0°  ────────────╮",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 520,
+          "y": 388,
+          "txt": "╲ -45° @ fc",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 624,
+          "y": 436,
+          "txt": "╰────── -90°",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 380,
+          "y": 488,
+          "txt": "Zoom: + | - | Pan | Fit   ·   Lazy Worker (spiceSim.worker.ts)",
+          "size": 10
+        },
+        {
+          "type": "panel",
+          "x": 920,
+          "y": 54,
+          "w": 252,
+          "title": "SI & Thermal (Est.)",
+          "rows": [
+            { "kind": "badge", "label": "OFFLINE ESTIMATE ONLY" },
+            { "kind": "badge", "label": "Net1: 24.5 mm · 48 mOhm" },
+            { "kind": "badge", "label": "Z0 Est: 54 Ohm · 165 ps" },
+            { "kind": "badge", "label": "U1: 0.42 W · dT +29 C" },
+            { "kind": "badge", "label": "Max Temp Est: 54 C (OK)" }
+          ],
+          "buttons": ["SI (Est.)", "Thermal"],
+          "active_button": "SI (Est.)"
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-22-inner-spice-si-thermal",
+      "layout": "inner",
+      "title": "Electronics Mode Phase 9 - Offline SPICE & Estimates (Inner Screen 752x835)",
+      "caption": "752x835 inner screen with fold crease at x=376. Left panel (<= 368 px, >= 44 px targets) houses Sch | 2D | 3D | Mfg | Lib | Sim and Setup | Mod | SI | Thrm tabs. Right canvas (>= 384 px) shows Bode waveform traces, OFFLINE ESTIMATE badge, and bottom Zoom/Pan/Fit bar.",
+      "chrome": {
+        "title": "Electronics · Sim",
+        "mode": "Elec",
+        "left_tools": ["Select", "Probe", "OP", "DC", "AC", "Tran"],
+        "active_left": "AC",
+        "status_pill": "AC Bode OK",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 72,
+          "y": 48,
+          "w": 296,
+          "options": ["Sch", "2D", "3D", "Mfg", "Lib", "Sim"],
+          "active": "Sim"
+        },
+        {
+          "type": "pill_row",
+          "x": 72,
+          "y": 100,
+          "w": 296,
+          "options": ["Setup", "Mod", "SI", "Thrm"],
+          "active": "Setup"
+        },
+        {
+          "type": "panel",
+          "x": 72,
+          "y": 156,
+          "w": 296,
+          "title": "SPICE Setup (Worker)",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Run",
+              "options": ["OP", "DC", "AC", "Tran"],
+              "active": "AC"
+            },
+            { "kind": "badge", "label": "RC Low-Pass (1k / 100n)" },
+            { "kind": "checkbox", "label": "Probe V(out)", "checked": true },
+            { "kind": "badge", "label": "fc: 1.59 kHz · ESTIMATE" }
+          ],
+          "buttons": ["Run Sim", "Cancel"],
+          "active_button": "Run Sim"
+        },
+        {
+          "type": "rect",
+          "x": 392,
+          "y": 144,
+          "w": 284,
+          "h": 310,
+          "fill": "#f8f8f8",
+          "sw": 1.4
+        },
+        {
+          "type": "text",
+          "x": 406,
+          "y": 168,
+          "txt": "Bode Mag / Phase",
+          "size": 11,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 406,
+          "y": 182,
+          "w": 256,
+          "h": 118,
+          "fill": "#ffffff",
+          "sw": 1.0
+        },
+        {
+          "type": "rect",
+          "x": 406,
+          "y": 316,
+          "w": 256,
+          "h": 118,
+          "fill": "#ffffff",
+          "sw": 1.0
+        },
+        {
+          "type": "text",
+          "x": 416,
+          "y": 216,
+          "txt": "0 dB ─────╮",
+          "size": 10,
+          "bold": true
+        },
+        {
+          "type": "text",
+          "x": 486,
+          "y": 256,
+          "txt": "╲ -20 dB/dec",
+          "size": 10
+        },
+        {
+          "type": "text",
+          "x": 416,
+          "y": 356,
+          "txt": "0° ────╮",
+          "size": 10,
+          "bold": true
+        },
+        { "type": "text", "x": 482, "y": 398, "txt": "╰─── -90°", "size": 10 },
+        {
+          "type": "pill_row",
+          "x": 392,
+          "y": 476,
+          "w": 284,
+          "options": ["+", "-", "Pan", "Fit"],
+          "active": "Fit"
+        }
+      ]
+    }
+  ]
+}

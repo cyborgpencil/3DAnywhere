@@ -56,3 +56,4 @@ export {
   importKiCadSym,
 } from '../../../features/electronics-mode/src/model/kicadImporter';
 export { importFootprint3dModel } from './pcb3dModelImportService';
+export { cancelActiveSpiceSim, runSpiceSimInWorker } from './spiceSimRunner';

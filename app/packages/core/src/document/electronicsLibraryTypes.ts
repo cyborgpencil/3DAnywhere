@@ -146,3 +146,62 @@ export type SchematicModuleInstance = {
   readonly hMm: number;
   readonly ports: readonly SchematicModulePortPin[];
 };
+
+/** Supported SPICE analysis modes for Phase 9 offline simulation. */
+export type SpiceAnalysisKind = 'op' | 'dc' | 'ac' | 'tran';
+
+/** Supported primitive/behavioral SPICE model kinds mapped per part. */
+export type SpiceModelKind =
+  | 'R'
+  | 'C'
+  | 'L'
+  | 'D'
+  | 'Q_NPN'
+  | 'Q_PNP'
+  | 'M_NMOS'
+  | 'V_DC'
+  | 'V_PULSE'
+  | 'V_SIN'
+  | 'OPAMP'
+  | 'LOGIC_AND'
+  | 'LOGIC_OR'
+  | 'LOGIC_NAND'
+  | 'LOGIC_NOR'
+  | 'LOGIC_XOR'
+  | 'LOGIC_INV';
+
+/** Per-part SPICE model and thermal-estimate override stored in Schema 18. */
+export type SpiceModelMapping = {
+  readonly partId: string;
+  readonly modelKind: SpiceModelKind;
+  readonly valueExpr: string;
+  readonly powerWatts?: number | undefined;
+  readonly thetaJaCW?: number | undefined;
+};
+
+/** Named probe toggled for waveform plotting inside the Sim workspace. */
+export type SpiceProbeSpec = {
+  readonly id: string;
+  readonly nodeName: string;
+  readonly kind: 'voltage' | 'current';
+  readonly colorHex: string;
+  readonly enabled: boolean;
+};
+
+/** Optional Phase 9 SPICE simulation & thermal-estimate config stored on `ProjectDocument.electronics`. */
+export type ElectronicsSimulationConfig = {
+  readonly analysis: SpiceAnalysisKind;
+  readonly presetId?: string | undefined;
+  readonly sourceName: string;
+  readonly dcStartV: number;
+  readonly dcStopV: number;
+  readonly dcStepV: number;
+  readonly acStartHz: number;
+  readonly acStopHz: number;
+  readonly acPointsPerDec: number;
+  readonly tranStepUs: number;
+  readonly tranStopUs: number;
+  readonly ambientTempC: number;
+  readonly probes: readonly SpiceProbeSpec[];
+  readonly modelOverrides?: readonly SpiceModelMapping[] | undefined;
+};

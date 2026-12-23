@@ -9,6 +9,12 @@
   display: none;
 }
 
+.app-shell:has([data-testid='electronics-workspace']) .status-pill--toast {
+  top: auto;
+  bottom: 122px;
+  z-index: 30;
+}
+
 .elec-root--3d::before {
   display: none;
 }
@@ -805,7 +811,129 @@
   font-size: 11px;
 }
 
+.elec-view-lbl--short {
+  display: none;
+}
+
+.sim-analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.sim-two-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+.sim-est-banner {
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid #ff9f1c;
+  background: rgb(255 159 28 / 0.12);
+  color: #ffd166;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sim-metric-card {
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-line);
+  background: #1a1f24;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sim-netlist-pre {
+  margin: 0;
+  padding: 6px;
+  border-radius: 6px;
+  background: #111519;
+  color: #c7d0d9;
+  font-size: 10px;
+  max-height: 110px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.sim-wave-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.sim-wave-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.sim-wave-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sim-wave-footer {
+  border-top: 1px solid var(--color-line);
+  background: #161b21;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.sim-wave-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--color-text-muted);
+}
+
+.sim-wave-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sim-node-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: #1d232b;
+  color: var(--color-accent);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+}
+
 @media (max-width: 999px), (pointer: coarse) {
+  .app-shell:has([data-testid='electronics-workspace']) .status-pill--toast {
+    top: 10px;
+    bottom: auto;
+    left: 384px;
+    right: 72px;
+    transform: none;
+    max-width: none;
+    z-index: 30;
+  }
+
+  .elec-view-lbl--full {
+    display: none;
+  }
+
+  .elec-view-lbl--short {
+    display: inline;
+  }
+
   .elec-view-switch {
     top: 48px;
     left: 72px;
@@ -823,6 +951,17 @@
     gap: 2px;
   }
 
+  .elec-view-switch--six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .elec-view-switch--six .elec-view-btn {
+    padding: 2px 1px;
+    font-size: 11px;
+  }
+
   .elec-view-switch--five .elec-view-btn {
     padding: 2px;
     font-size: 10px;
@@ -838,6 +977,12 @@
   .mfg-canvas-wrap .elec-stage-hud {
     top: auto;
     bottom: 10px;
+    right: 8px;
+  }
+
+  .sim-wave-wrap .elec-stage-hud {
+    top: 8px;
+    bottom: auto;
     right: 8px;
   }
 

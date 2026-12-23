@@ -363,4 +363,53 @@ describe('electronicsValidation Phase 3 PCB2D fields', () => {
       });
     }).toThrow(/version/i);
   });
+
+  it('validates optional Phase 9 simulation configuration', () => {
+    const base = createDefaultElectronicsProjectData();
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        simulation: {
+          analysis: 'ac',
+          presetId: 'rc-lowpass',
+          sourceName: 'V1',
+          dcStartV: 0,
+          dcStopV: 5,
+          dcStepV: 0.5,
+          acStartHz: 10,
+          acStopHz: 100000,
+          acPointsPerDec: 20,
+          tranStepUs: 20,
+          tranStopUs: 1000,
+          ambientTempC: 25,
+          probes: [
+            { id: 'p-out', nodeName: 'out', kind: 'voltage', colorHex: '#2ec4c6', enabled: true },
+          ],
+          modelOverrides: [
+            { partId: 'r1', modelKind: 'R', valueExpr: '1k', powerWatts: 0.1, thetaJaCW: 80 },
+          ],
+        },
+      });
+    }).not.toThrow();
+
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        simulation: {
+          analysis: 'ac',
+          sourceName: 'V1',
+          dcStartV: 0,
+          dcStopV: 5,
+          dcStepV: 0.5,
+          acStartHz: 1000,
+          acStopHz: 100,
+          acPointsPerDec: 20,
+          tranStepUs: 20,
+          tranStopUs: 1000,
+          ambientTempC: 25,
+          probes: [],
+        },
+      });
+    }).toThrow(/acStopHz/i);
+  });
 });

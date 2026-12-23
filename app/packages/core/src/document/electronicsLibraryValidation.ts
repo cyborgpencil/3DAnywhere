@@ -5,6 +5,7 @@ import type {
   CustomPackageVariant,
   CustomPart3DPrimitive,
   CustomSymbolPin,
+  ElectronicsSimulationConfig,
   SchematicModuleInstance,
   SchematicPort,
 } from './electronicsLibraryTypes';
@@ -201,5 +202,87 @@ export function validateSchematicModule(
     h.assertFinite(pin.relXMm, 'Schematic module port pin relXMm');
     h.assertFinite(pin.relYMm, 'Schematic module port pin relYMm');
     h.assertSafeId(pin.netId, 'Schematic module port pin netId');
+  }
+}
+
+const VALID_SPICE_ANALYSES = new Set(['op', 'dc', 'ac', 'tran']);
+const VALID_SPICE_MODELS = new Set([
+  'R',
+  'C',
+  'L',
+  'D',
+  'Q_NPN',
+  'Q_PNP',
+  'M_NMOS',
+  'V_DC',
+  'V_PULSE',
+  'V_SIN',
+  'OPAMP',
+  'LOGIC_AND',
+  'LOGIC_OR',
+  'LOGIC_NAND',
+  'LOGIC_NOR',
+  'LOGIC_XOR',
+  'LOGIC_INV',
+]);
+
+/** Validates optional Schema 18 Phase 9 `electronics.simulation` configuration. */
+export function validateSimulationConfig(
+  sim: ElectronicsSimulationConfig,
+  h: LibraryValidationHelpers,
+): void {
+  if (!VALID_SPICE_ANALYSES.has(sim.analysis)) {
+    throw new Error('Simulation analysis must be op, dc, ac, or tran.');
+  }
+  if (typeof sim.sourceName !== 'string' || sim.sourceName.trim().length === 0) {
+    throw new Error('Simulation sourceName is invalid.');
+  }
+  h.assertFinite(sim.dcStartV, 'Simulation dcStartV');
+  h.assertFinite(sim.dcStopV, 'Simulation dcStopV');
+  h.assertPositiveFinite(sim.dcStepV, 'Simulation dcStepV');
+  h.assertPositiveFinite(sim.acStartHz, 'Simulation acStartHz');
+  h.assertPositiveFinite(sim.acStopHz, 'Simulation acStopHz');
+  if (sim.acStopHz < sim.acStartHz) {
+    throw new Error('Simulation acStopHz must be >= acStartHz.');
+  }
+  if (!Number.isInteger(sim.acPointsPerDec) || sim.acPointsPerDec < 1 || sim.acPointsPerDec > 200) {
+    throw new Error('Simulation acPointsPerDec must be an integer between 1 and 200.');
+  }
+  h.assertPositiveFinite(sim.tranStepUs, 'Simulation tranStepUs');
+  h.assertPositiveFinite(sim.tranStopUs, 'Simulation tranStopUs');
+  if (sim.tranStopUs < sim.tranStepUs) {
+    throw new Error('Simulation tranStopUs must be >= tranStepUs.');
+  }
+  h.assertFinite(sim.ambientTempC, 'Simulation ambientTempC');
+  h.assertArrayCap(sim.probes, 32, 'Simulation probes');
+  for (const probe of sim.probes) {
+    h.assertSafeId(probe.id, 'Simulation probe');
+    if (typeof probe.nodeName !== 'string' || probe.nodeName.trim().length === 0) {
+      throw new Error('Simulation probe nodeName is invalid.');
+    }
+    const kind: unknown = probe.kind;
+    if (kind !== 'voltage' && kind !== 'current') {
+      throw new Error('Simulation probe kind must be voltage or current.');
+    }
+    if (!HEX_COLOR_RE.test(probe.colorHex)) {
+      throw new Error('Simulation probe colorHex must be a hex colour.');
+    }
+    if (typeof probe.enabled !== 'boolean') {
+      throw new Error('Simulation probe enabled must be a boolean.');
+    }
+  }
+  if (sim.modelOverrides !== undefined) {
+    h.assertArrayCap(sim.modelOverrides, 256, 'Simulation modelOverrides');
+    for (const ov of sim.modelOverrides) {
+      h.assertSafeId(ov.partId, 'Simulation model override partId');
+      if (!VALID_SPICE_MODELS.has(ov.modelKind)) {
+        throw new Error('Simulation model override modelKind is invalid.');
+      }
+      if (typeof ov.valueExpr !== 'string' || ov.valueExpr.length > 64) {
+        throw new Error('Simulation model override valueExpr is invalid.');
+      }
+      if (ov.powerWatts !== undefined) h.assertFinite(ov.powerWatts, 'Simulation powerWatts');
+      if (ov.thetaJaCW !== undefined) h.assertPositiveFinite(ov.thetaJaCW, 'Simulation thetaJaCW');
+    }
   }
 }

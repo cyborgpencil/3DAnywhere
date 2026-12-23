@@ -2,6 +2,7 @@ import {
   validateCustomLibraryPart,
   validateSchematicModule,
   validateSchematicPort,
+  validateSimulationConfig,
 } from './electronicsLibraryValidation';
 import { validatePcb2d, validatePcb3d } from './electronicsPcbValidation';
 import type {
@@ -395,6 +396,9 @@ export function assertValidElectronicsData(data: ElectronicsProjectData): void {
   if (data.customLibrary !== undefined) {
     assertArrayCap(data.customLibrary, 256, 'Electronics customLibrary');
     for (const part of data.customLibrary) validateCustomLibraryPart(part, LIB_HELPERS);
+  }
+  if (data.simulation !== undefined) {
+    validateSimulationConfig(data.simulation, LIB_HELPERS);
   }
 }
 

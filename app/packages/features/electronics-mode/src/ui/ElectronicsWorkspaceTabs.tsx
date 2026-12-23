@@ -10,16 +10,21 @@ export function WorkspaceViewSwitcher(props: {
   readonly view: ElectronicsWorkspaceView;
   readonly onChange: (view: ElectronicsWorkspaceView) => void;
 }): ReactElement {
-  const views: readonly { readonly id: ElectronicsWorkspaceView; readonly label: string }[] = [
-    { id: 'schematic', label: 'Schematic' },
-    { id: 'pcb', label: '2D PCB' },
-    { id: 'pcb3d', label: '3D PCB' },
-    { id: 'mfg', label: 'Mfg' },
-    { id: 'library', label: 'Lib' },
+  const views: readonly {
+    readonly id: ElectronicsWorkspaceView;
+    readonly label: string;
+    readonly short: string;
+  }[] = [
+    { id: 'schematic', label: 'Schematic', short: 'Sch' },
+    { id: 'pcb', label: '2D PCB', short: '2D' },
+    { id: 'pcb3d', label: '3D PCB', short: '3D' },
+    { id: 'mfg', label: 'Mfg', short: 'Mfg' },
+    { id: 'library', label: 'Lib', short: 'Lib' },
+    { id: 'sim', label: 'Sim', short: 'Sim' },
   ];
   return (
     <div
-      className="elec-view-switch elec-view-switch--five"
+      className="elec-view-switch elec-view-switch--six"
       role="tablist"
       aria-label="Electronics workspace view"
     >
@@ -29,13 +34,15 @@ export function WorkspaceViewSwitcher(props: {
           type="button"
           role="tab"
           aria-selected={props.view === v.id}
+          aria-label={v.label}
           data-testid={`elec-view-${v.id}`}
           className={`elec-view-btn${props.view === v.id ? ' elec-view-btn--on' : ''}`}
           onClick={() => {
             props.onChange(v.id);
           }}
         >
-          {v.label}
+          <span className="elec-view-lbl--full">{v.label}</span>
+          <span className="elec-view-lbl--short">{v.short}</span>
         </button>
       ))}
     </div>

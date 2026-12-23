@@ -40,6 +40,10 @@ export const SHARED_MODULE_WORKERS: readonly SharedWorkerEntry[] = [
     name: 'pcbAutorouter.worker',
     entry: pkgWorker('features/electronics-mode/src/worker/pcbAutorouter.worker.ts'),
   },
+  {
+    name: 'spiceSim.worker',
+    entry: pkgWorker('features/electronics-mode/src/worker/spiceSim.worker.ts'),
+  },
 ];
 
 const WORKER_URL_RE =

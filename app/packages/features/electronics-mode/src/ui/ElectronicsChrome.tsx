@@ -22,6 +22,7 @@ import {
   ElectronicsLibraryWorkspaceView,
   type LibInnerTabId,
 } from './ElectronicsLibraryWorkspaceView';
+import { ElectronicsSimWorkspaceView, type SimInnerTabId } from './ElectronicsSimWorkspaceView';
 import { PartsLibraryPanel } from './PartsLibraryPanel';
 import { Pcb3dWorkspaceView, type Pcb3dInnerTabId } from './Pcb3dWorkspaceView';
 import { PcbAdvancedRoutingPanel } from './PcbAdvancedRoutingPanel';
@@ -282,13 +283,14 @@ function SchematicWorkspaceView(props: {
   );
 }
 
-/** Electronics Mode workspace chrome (Phases 1-8). */
+/** Electronics Mode workspace chrome (Phases 1-9). */
 export function ElectronicsChrome(props: ElectronicsChromeProps): ReactElement {
   const [innerTab, setInnerTab] = useState<InnerTabId>('parts');
   const [pcbTab, setPcbTab] = useState<PcbInnerTabId>('board');
   const [pcb3dTab, setPcb3dTab] = useState<Pcb3dInnerTabId>('board');
   const [mfgTab, setMfgTab] = useState<PcbMfgInnerTabId>('exports');
   const [libTab, setLibTab] = useState<LibInnerTabId>('mgr');
+  const [simTab, setSimTab] = useState<SimInnerTabId>('setup');
   const wants3d = props.workspaceView === 'pcb3d' || props.data.pcb3d.showInPartMode === true;
   const { data, clearanceReport, pcb3dFocusRefDes, onPcb3dOverlayChange } = props;
   useEffect(() => {
@@ -305,7 +307,9 @@ export function ElectronicsChrome(props: ElectronicsChromeProps): ReactElement {
       data-view={props.workspaceView}
     >
       <WorkspaceViewSwitcher view={props.workspaceView} onChange={props.onWorkspaceViewChange} />
-      {props.workspaceView === 'library' ? (
+      {props.workspaceView === 'sim' ? (
+        <ElectronicsSimWorkspaceView chromeProps={props} tab={simTab} setTab={setSimTab} />
+      ) : props.workspaceView === 'library' ? (
         <ElectronicsLibraryWorkspaceView chromeProps={props} tab={libTab} setTab={setLibTab} />
       ) : props.workspaceView === 'mfg' ? (
         <PcbMfgWorkspaceView chromeProps={props} tab={mfgTab} setTab={setMfgTab} />
