@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { isFeatureEnabled, type CameraState, type ModeId, type ProjectDocument } from '@3da/core';
 import type { BodyMeshView } from '../model/rebuildController';
 import { useCamSession } from './useCamSession';
+import { useElectronicsModeSession } from '../electronics/useElectronicsModeSession';
 import { useMaterialsSession } from '../materials/useMaterialsSession';
 import { formatWoodMaterialLabel } from '../meshMode/meshReliefHandlers';
 import { meshHandleId } from '../meshMode/meshHandleIds';
@@ -29,6 +30,7 @@ function createModeEnterHandler(deps: {
   readonly scanMode: ReturnType<typeof useScanModeSession>;
   readonly motionMode: ReturnType<typeof useMotionModeSession>;
   readonly measureMode: ReturnType<typeof useMeasureModeSession>;
+  readonly electronicsMode: ReturnType<typeof useElectronicsModeSession>;
   readonly renderMode: ReturnType<typeof useRenderModeSession>;
   readonly getLastNonRenderMode: () => ModeId;
   readonly recordNonRenderMode: (mode: ModeId) => void;
@@ -54,6 +56,7 @@ function createModeEnterHandler(deps: {
     else if (id === 'scan') void deps.scanMode.enter();
     else if (id === 'motion') void deps.motionMode.enter();
     else if (id === 'measure') void deps.measureMode.enter();
+    else if (id === 'electronics') void deps.electronicsMode.enter();
   };
 }
 
@@ -141,6 +144,7 @@ function resolveActiveNonRenderMode(args: {
   readonly scanMode: ReturnType<typeof useScanModeSession>;
   readonly motionMode: ReturnType<typeof useMotionModeSession>;
   readonly measureMode: ReturnType<typeof useMeasureModeSession>;
+  readonly electronicsMode: ReturnType<typeof useElectronicsModeSession>;
   readonly uiMode: string;
 }): ModeId {
   if (args.cam.active) return 'cam';
@@ -150,6 +154,7 @@ function resolveActiveNonRenderMode(args: {
   if (args.scanMode.active) return 'scan';
   if (args.motionMode.active) return 'motion';
   if (args.measureMode.active) return 'measure';
+  if (args.electronicsMode.active) return 'electronics';
   return args.uiMode === 'sketch' ? (isFeatureEnabled('drawMode') ? 'draw' : 'sketch') : 'part';
 }
 
@@ -165,6 +170,7 @@ function createReturnToModeHandler(deps: {
   readonly scanMode: ReturnType<typeof useScanModeSession>;
   readonly motionMode: ReturnType<typeof useMotionModeSession>;
   readonly measureMode: ReturnType<typeof useMeasureModeSession>;
+  readonly electronicsMode: ReturnType<typeof useElectronicsModeSession>;
 }) {
   return (targetMode: ModeId) => {
     deps.runtime.modeHost.cancelActive(targetMode);
@@ -181,6 +187,7 @@ function createReturnToModeHandler(deps: {
     else if (targetMode === 'scan') void deps.scanMode.enter();
     else if (targetMode === 'motion') void deps.motionMode.enter();
     else if (targetMode === 'measure') void deps.measureMode.enter();
+    else if (targetMode === 'electronics') void deps.electronicsMode.enter();
   };
 }
 
@@ -246,6 +253,7 @@ function useCoreModeSessions(deps: {
       else void svgMode.enter();
     },
   });
+  const electronicsMode = useElectronicsModeSession({ runtime, doc, showToast });
   return {
     runtime,
     modelUi: ws.modelUi,
@@ -256,6 +264,7 @@ function useCoreModeSessions(deps: {
     scanMode,
     motionMode,
     measureMode,
+    electronicsMode,
   };
 }
 
@@ -301,6 +310,7 @@ export function useCamAndMaterialsController(deps: {
     scanMode: shared.scanMode,
     motionMode: shared.motionMode,
     measureMode: shared.measureMode,
+    electronicsMode: shared.electronicsMode,
     renderMode,
     modeHandlers,
   };

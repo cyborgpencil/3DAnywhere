@@ -28,6 +28,7 @@ function SketchScreenSideControls(props: SketchScreenProps): ReactElement {
         binding={props.rightSlider}
         snapStrengthPx={props.snapStrengthPx}
         showRight={
+          props.uiMode !== 'electronics' &&
           !(props.outlinerOpen ?? false) &&
           !(props.uiMode === 'part' && Boolean(props.measureActive)) &&
           !(props.uiMode === 'part' && Boolean(props.alignActive)) &&
@@ -225,7 +226,7 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
 function SketchScreenChrome(props: SketchScreenProps): ReactElement {
   return (
     <>
-      <AxisTriad />
+      {props.uiMode !== 'electronics' ? <AxisTriad /> : null}
       {renderStatusPill(props)}
       <LiveAnnouncer
         uiMode={props.uiMode}

@@ -14,12 +14,14 @@ export const MODE_IDS = [
   'motion',
   'measure',
   'render',
+  'electronics',
 ] as const;
 
 export type ModeId = (typeof MODE_IDS)[number];
 
 /** Document or scene object families owned / ghosted by modes. */
-export type ModeObjectKind = 'sketch' | 'body' | 'mesh' | 'svg' | 'scan' | 'cam' | 'motion';
+export type ModeObjectKind =
+  'sketch' | 'body' | 'mesh' | 'svg' | 'scan' | 'cam' | 'motion' | 'electronics';
 
 /** Option entry rendered by the Mode dropdown UI. */
 export type ModeOptionDescriptor = {

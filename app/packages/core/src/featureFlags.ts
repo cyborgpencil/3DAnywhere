@@ -21,7 +21,8 @@ export type FeatureFlagKey =
   | 'photoTrace'
   | 'carveraLink'
   | 'carveraWifiBridge'
-  | 'renderMode';
+  | 'renderMode'
+  | 'electronicsMode';
 
 export type FeatureFlagMeta = {
   readonly defaultEnabled: boolean;
@@ -149,6 +150,12 @@ export const FEATURE_FLAG_METADATA: Readonly<Record<FeatureFlagKey, FeatureFlagM
     reason:
       'Top-level non-destructive Render Mode (Alt+0) enabled by default (?flag-renderMode=0 opt-out).',
   },
+  electronicsMode: {
+    defaultEnabled: false,
+    expiresOn: '2027-06-30',
+    reason:
+      'Electronics Mode (Phases 1-2 gated behind ?flag-electronicsMode=1; flips default ON in Phase 3).',
+  },
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = {
@@ -174,6 +181,7 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<Record<FeatureFlagKey, boolean>> = 
   carveraLink: FEATURE_FLAG_METADATA.carveraLink.defaultEnabled,
   carveraWifiBridge: FEATURE_FLAG_METADATA.carveraWifiBridge.defaultEnabled,
   renderMode: FEATURE_FLAG_METADATA.renderMode.defaultEnabled,
+  electronicsMode: FEATURE_FLAG_METADATA.electronicsMode.defaultEnabled,
 };
 
 const overrides = new Map<FeatureFlagKey, boolean>();

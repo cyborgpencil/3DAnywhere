@@ -212,6 +212,7 @@ function useAuxCommandRunner(
   startConstruct: () => void,
   startMeasure: () => void,
   onSendSketch?: () => void,
+  onEnterElectronicsMode?: () => void,
 ) {
   const [recentIds, setRecentIds] = useState<readonly string[]>([]);
   const recordRecent = useCallback((id: string) => {
@@ -223,18 +224,23 @@ function useAuxCommandRunner(
       if (id === 'sketch.construct') startConstruct();
       else if (id === 'tool.measure') startMeasure();
       else if (id === 'sketch.send') onSendSketch?.();
+      else if (id === 'mode.electronics') onEnterElectronicsMode?.();
       else if (id === 'draw.layers') openDrawLayersPanel();
       else if (id === 'draw.document') openDocumentSettingsPanel();
       else if (id === 'draw.toMesh') void triggerConvertActiveSketchToMesh(runtime);
       else runtime.runAction(id as AppActionId);
     },
-    [onSendSketch, recordRecent, runtime, startConstruct, startMeasure],
+    [onEnterElectronicsMode, onSendSketch, recordRecent, runtime, startConstruct, startMeasure],
   );
   return { runCommand, recentIds };
 }
 
 /** Measure (two sketch-plane clicks) and construction toggle, armed from the rails or command search. */
-export function useSketchAuxTools(runtime: AppRuntime, onSendSketch?: () => void) {
+export function useSketchAuxTools(
+  runtime: AppRuntime,
+  onSendSketch?: () => void,
+  onEnterElectronicsMode?: () => void,
+) {
   const measureRef = useRef<MeasureArm | null>(null);
   const constructRef = useRef(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -295,6 +301,7 @@ export function useSketchAuxTools(runtime: AppRuntime, onSendSketch?: () => void
     startConstruct,
     startMeasure,
     onSendSketch,
+    onEnterElectronicsMode,
   );
 
   return {

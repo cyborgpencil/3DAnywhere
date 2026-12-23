@@ -38,7 +38,10 @@ export function ModeDropdownMenu(props: ModeDropdownMenuProps): ReactElement {
             aria-disabled={disabled}
             tabIndex={i === props.highlight ? 0 : -1}
             className={`rail-mode-dd__item${on ? ' rail-mode-dd__item--on' : ''}${disabled ? ' rail-mode-dd__item--off' : ''}`}
-            title={o.disabledReason ?? `${o.label} mode (${o.shortcut})`}
+            title={
+              o.disabledReason ??
+              (o.shortcut ? `${o.label} mode (${o.shortcut})` : `${o.label} mode`)
+            }
             data-testid={`mode-${o.id}`}
             onClick={() => {
               if (!disabled) props.onChoose(o.id);
@@ -49,7 +52,7 @@ export function ModeDropdownMenu(props: ModeDropdownMenuProps): ReactElement {
             </span>
             <span className="rail-mode-dd__name">{o.label}</span>
             {disabled ? <span className="rail-mode-dd__soon">Coming soon</span> : null}
-            <kbd className="rail-mode-dd__kbd">{o.shortcut}</kbd>
+            {o.shortcut ? <kbd className="rail-mode-dd__kbd">{o.shortcut}</kbd> : null}
           </button>
         );
       })}

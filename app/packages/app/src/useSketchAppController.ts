@@ -430,6 +430,7 @@ function useWiredControllerModes(
     scanMode: modes.scanMode,
     motionMode: modes.motionMode,
     measureMode: modes.measureMode,
+    electronicsMode: modes.electronicsMode,
     showToast,
     clearToast,
   });

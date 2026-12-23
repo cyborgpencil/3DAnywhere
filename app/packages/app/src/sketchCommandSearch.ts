@@ -1,6 +1,7 @@
 import { isFeatureEnabled } from '@3da/core';
 import type { OpenMenuKind } from '@3da/ui';
 import { COMMAND_CATALOG } from './commandCatalog';
+import { MODE_REGISTRY, collectModeCommands } from './modes/registry';
 
 export type CommandSearchContext = {
   readonly desktop: boolean;
@@ -68,9 +69,13 @@ export function commandSearchFor(
         }
       : desktopOrCtx;
   const drawEnabled = isFeatureEnabled('drawMode');
+  const seen = new Set(COMMAND_CATALOG.map((cmd) => cmd.id));
+  const dynamicModeCommands = collectModeCommands(MODE_REGISTRY).filter((cmd) => !seen.has(cmd.id));
+  const combined =
+    dynamicModeCommands.length > 0 ? [...COMMAND_CATALOG, ...dynamicModeCommands] : COMMAND_CATALOG;
   const catalog = drawEnabled
-    ? COMMAND_CATALOG
-    : COMMAND_CATALOG.filter(
+    ? combined
+    : combined.filter(
         (command) =>
           command.id !== 'draw.layers' &&
           command.id !== 'draw.document' &&

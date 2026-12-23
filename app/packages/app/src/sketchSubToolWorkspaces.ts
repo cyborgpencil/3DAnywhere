@@ -313,6 +313,7 @@ export function useControllerActionRefs() {
   const startSketchAnywhereToolRef = useRef<(toolId: string) => void>(() => undefined);
   const start3DSketchRef = useRef<() => void>(() => undefined);
   const sendSketchRef = useRef<() => void>(() => undefined);
+  const enterElectronicsRef = useRef<() => void>(() => undefined);
   const sketch3dPadBridgeRef = useRef<CustomNumberPadBridge | null>(null);
   const startChangePlaneRef = useRef<() => void>(() => undefined);
   const ensureDefaultPlaneRef = useRef<() => void>(() => undefined);
@@ -333,6 +334,7 @@ export function useControllerActionRefs() {
     startSketchAnywhereToolRef,
     start3DSketchRef,
     sendSketchRef,
+    enterElectronicsRef,
     sketch3dPadBridgeRef,
     startChangePlaneRef,
     ensureDefaultPlaneRef,

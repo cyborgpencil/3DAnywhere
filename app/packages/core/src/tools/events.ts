@@ -191,7 +191,8 @@ export type AppActionId =
   | 'select.face'
   | 'select.toggleBody'
   | 'session.apply'
-  | 'session.cancel';
+  | 'session.cancel'
+  | 'mode.electronics';
 
 export type NormalizedIntent =
   | { readonly channel: 'tool'; readonly event: ToolEvent }

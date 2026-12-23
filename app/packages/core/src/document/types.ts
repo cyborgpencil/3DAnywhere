@@ -5,6 +5,7 @@ import type { SketchLayer } from './layers';
 import type { MachineExportSettings } from './machineTypes';
 import type { BodyGeometryKind, MeshRef, MeshSourceKind } from './meshTypes';
 import type { BodyStyle } from './materialTypes';
+import type { ElectronicsProjectData } from './electronicsTypes';
 import type { DocumentMeasureSet, DocumentParameter } from './measureTypes';
 import type { MotionProjectData } from './motionTypes';
 import type { ParametricObjectInstance } from './parametricTypes';
@@ -27,9 +28,10 @@ import type { EdgeRef, FacePlaneSource } from './topoTypes';
  * Schema 14: `SketchNode.space` (`'2d'|'3d'`), `SketchPointEntity.zMm`, 3D constraints & `'distance-z'`;
  * Schema 15: additive `TopoSignature` on `FacePlaneSource` & `EdgeRef` for stable topological naming and parametric DAG;
  * Schema 16: `FolderNode.role = '2d'`, `DrawLayerNode`, and `SvgDocumentNode` for unified Draw Mode;
- * Schema 17: optional `ProjectDocument.parameters` and `ProjectDocument.measureSets` for Measure Mode Phase 2.
+ * Schema 17: optional `ProjectDocument.parameters` and `ProjectDocument.measureSets` for Measure Mode Phase 2;
+ * Schema 18: optional `ProjectDocument.electronics` for unified Electronics Mode (Schematic, Netlist, 2D/3D PCB).
  */
-export const CURRENT_SCHEMA_VERSION = 17;
+export const CURRENT_SCHEMA_VERSION = 18;
 
 import type { ConstructionAxisFields, ConstructionPointFields } from './constructionNodeTypes';
 import type { DrawLayerNode, SvgDocumentNode } from './drawTypes';
@@ -37,6 +39,7 @@ import type { SketchConstraint, SketchDimension, SketchEntity } from './sketchEn
 import type { SketchSpace } from './sketch3dTypes';
 export * from './constructionNodeTypes';
 export * from './drawTypes';
+export * from './electronicsTypes';
 export * from './measureTypes';
 export * from './sketchEntityTypes';
 export type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace } from './sketch3dTypes';
@@ -468,6 +471,8 @@ export type ProjectDocument = {
   readonly parameters?: readonly DocumentParameter[] | undefined;
   /** Saved Measure Mode measurement sets linked to project ImageNodes (Schema 17). */
   readonly measureSets?: readonly DocumentMeasureSet[] | undefined;
+  /** Optional unified Electronics Mode model: schematics, netlist, 2D PCB, and 3D PCB (Schema 18). */
+  readonly electronics?: ElectronicsProjectData | undefined;
 };
 
 export type { CameraProjection, CameraState } from './cameraTypes';

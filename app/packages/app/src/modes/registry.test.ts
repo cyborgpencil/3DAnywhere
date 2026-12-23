@@ -194,3 +194,26 @@ describe('Render mode (renderMode flag)', () => {
     }
   });
 });
+
+describe('Electronics mode (electronicsMode flag)', () => {
+  it('is disabled by default, dropdown-only with no Alt+digit shortcut when enabled', async () => {
+    expect(enabledModeOptions().some((o) => o.id === 'electronics')).toBe(false);
+    expect(await loadModeModule('electronics', MODE_REGISTRY, new Map())).toBeNull();
+    try {
+      setFeatureFlagOverride('electronicsMode', true);
+      const electronics = enabledModeOptions().find((o) => o.id === 'electronics');
+      expect(electronics).toEqual({
+        id: 'electronics',
+        label: 'Electronics',
+        shortLabel: 'Elec',
+        shortcut: '',
+        digit: '',
+      });
+      expect(collectModeCommands().some((c) => c.id === 'mode.electronics')).toBe(true);
+      const loaded = await loadModeModule('electronics', MODE_REGISTRY, new Map());
+      expect(loaded?.id).toBe('electronics');
+    } finally {
+      resetFeatureFlags();
+    }
+  });
+});

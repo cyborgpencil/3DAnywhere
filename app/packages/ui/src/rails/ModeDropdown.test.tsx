@@ -55,11 +55,16 @@ describe('mode drop-down helpers', () => {
     expect(MODE_OPTIONS.every((o) => !o.disabledReason)).toBe(true);
   });
 
-  it('maps Alt+1, Alt+2, and Alt+6 to modes and ignores unbound Alt+3', () => {
+  it('maps Alt+1, Alt+2, and Alt+6 to modes and ignores unbound Alt+3 or dropdown-only modes', () => {
+    const withDropdownOnly: readonly ModeOption[] = [
+      ...ALL_OPTIONS,
+      { id: 'electronics', label: 'Electronics', shortLabel: 'Elec', shortcut: '', digit: '' },
+    ];
     expect(modeForShortcut(keys('Digit1', { alt: true }), ALL_OPTIONS)).toBe('sketch');
     expect(modeForShortcut(keys('Digit2', { alt: true }), ALL_OPTIONS)).toBe('part');
     expect(modeForShortcut(keys('Digit6', { alt: true }), ALL_OPTIONS)).toBe('cam');
     expect(modeForShortcut(keys('Digit3', { alt: true }), ALL_OPTIONS)).toBeNull();
+    expect(modeForShortcut(keys('', { alt: true }), withDropdownOnly)).toBeNull();
     expect(modeForShortcut(keys('Digit1'))).toBeNull();
     expect(modeForShortcut(keys('Digit1', { alt: true, ctrl: true }))).toBeNull();
   });

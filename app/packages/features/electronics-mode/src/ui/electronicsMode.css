@@ -1,0 +1,381 @@
+/* Electronics Mode (design/electronics-mode, frames 1 & 6).
+   Desktop: Parts Library left, 2D Schematic stage center, Inspector/Netlist right.
+   Inner screen (<= 999 px or coarse pointer): fold crease at x = 376; tabbed card strictly left
+   of crease (right <= 368 px), schematic canvas strictly right of crease (left >= 384 px),
+   all interactive targets >= 44 px. */
+/* Hide 3D ViewCube cluster while the 2D Electronics workspace is mounted (keeps files/dialog chrome intact). */
+.app-shell:has([data-testid='electronics-workspace']) .vc-cluster {
+  display: none;
+}
+
+.elec-root {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-text);
+}
+
+.elec-root::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #101316;
+  pointer-events: auto;
+}
+
+.elec-stage {
+  position: absolute;
+  top: 44px;
+  bottom: 52px;
+  left: 332px;
+  right: 304px;
+  background: #12161b;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  pointer-events: auto;
+  touch-action: none;
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+.elec-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.elec-part {
+  cursor: grab;
+}
+
+.elec-part-ghost {
+  pointer-events: none;
+}
+
+.elec-panel {
+  position: absolute;
+  top: 52px;
+  bottom: 52px;
+  z-index: 24;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: rgb(38 42 46 / var(--menu-opacity, 0.94));
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.elec-panel--left {
+  left: 92px;
+  width: 232px;
+}
+
+.elec-panel--right {
+  right: 92px;
+  width: 204px;
+}
+
+.elec-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.elec-panel__hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.elec-panel__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.elec-panel__sub,
+.elec-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.elec-subhead {
+  margin: 6px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.elec-input,
+.elec-select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: #171b20;
+  color: var(--color-text);
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.elec-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.elec-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.elec-chip-row,
+.elec-power-strip,
+.elec-unit-row,
+.elec-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.elec-action-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.elec-chip,
+.elec-btn,
+.elec-hud-btn {
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: #23282e;
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  padding: 5px 8px;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.elec-btn--sm {
+  flex: 1 1 auto;
+  padding: 4px 6px;
+}
+
+.elec-btn--primary {
+  background: #1f4f52;
+  border-color: var(--color-accent);
+}
+
+.elec-btn--danger {
+  color: #ffb4a2;
+  border-color: #7c3f36;
+}
+
+.elec-chip--on,
+.elec-btn--on {
+  background: var(--color-accent);
+  color: #0b1314;
+  border-color: var(--color-accent);
+}
+
+.elec-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.elec-part-list,
+.elec-net-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 110px;
+}
+
+.elec-part-row,
+.elec-net-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: #1a1e23;
+  color: var(--color-text);
+  padding: 6px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.elec-part-row--on,
+.elec-net-row--on {
+  border-color: var(--color-accent);
+  background: #183234;
+}
+
+.elec-part-row__name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.elec-part-row__meta,
+.elec-net-row__meta {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.elec-selected-card {
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: #15191e;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.elec-selected-card__title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.elec-selected-card__meta {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.elec-stage-hud {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  z-index: 22;
+}
+
+.elec-stage-status {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: rgb(26 30 35 / 0.9);
+  font-size: 11px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.elec-net-badge {
+  color: #2ec4c6;
+  font-weight: 700;
+}
+
+.elec-inner-tabs {
+  display: none;
+}
+
+.elec-root button:focus-visible,
+.elec-root input:focus-visible,
+.elec-root select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 999px), (pointer: coarse) {
+  .elec-inner-tabs {
+    position: absolute;
+    top: 48px;
+    left: 72px;
+    width: 296px;
+    z-index: 26;
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .elec-inner-tab {
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--color-line);
+    background: #23282e;
+    color: var(--color-text);
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .elec-inner-tab--on {
+    background: var(--color-accent);
+    color: #0b1314;
+    border-color: var(--color-accent);
+  }
+
+  .elec-panel {
+    display: none;
+    top: 98px;
+    bottom: 54px;
+    left: 72px;
+    right: auto;
+    width: 296px;
+  }
+
+  .elec-panel--tab-active {
+    display: flex;
+  }
+
+  .elec-stage {
+    top: 48px;
+    bottom: 54px;
+    left: 384px;
+    right: 72px;
+  }
+
+  .elec-btn,
+  .elec-chip,
+  .elec-hud-btn,
+  .elec-input,
+  .elec-select,
+  .elec-part-row,
+  .elec-net-row {
+    min-height: 44px;
+  }
+}

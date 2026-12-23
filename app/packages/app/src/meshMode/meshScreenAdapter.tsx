@@ -10,9 +10,11 @@ import { withMaterialsScreenProps, type MaterialsSession } from '../materials/us
 import type { MotionModeSession } from '../motion/useMotionModeSession';
 import { withMotionModeScreenProps } from '../motion/withMotionModeScreenProps';
 import { withMeasureModeScreenProps } from '../measure/withMeasureModeScreenProps';
+import { withElectronicsModeScreenProps } from '../electronics/withElectronicsModeScreenProps';
 import { withRenderModeScreenProps } from '../renderMode/withRenderModeScreenProps';
 import type { RenderModeSession } from '../renderMode/useRenderModeSession';
 import type { MeasureModeSession } from '../measure/useMeasureModeSession';
+import type { ElectronicsModeSession } from '../electronics/useElectronicsModeSession';
 import { withScanModeScreenProps, type ScanModeSession } from '../scanMode/useScanModeSession';
 import { withSvgModeScreenProps, type SvgModeSession } from '../svgMode/useSvgModeSession';
 import { ModelSelectChrome, ModelSelectionBar } from '../model/ModelChrome';
@@ -201,6 +203,7 @@ export function applyControllerModeOverlays<
     Parameters<typeof withScanModeScreenProps>[0] &
     Parameters<typeof withMotionModeScreenProps>[0] &
     Parameters<typeof withMeasureModeScreenProps>[0] &
+    Parameters<typeof withElectronicsModeScreenProps>[0] &
     Parameters<typeof withRenderModeScreenProps>[0] &
     MeshAdaptableScreen,
 >(
@@ -212,6 +215,7 @@ export function applyControllerModeOverlays<
     readonly scanMode: ScanModeSession;
     readonly motionMode: MotionModeSession;
     readonly measureMode: MeasureModeSession;
+    readonly electronicsMode?: ElectronicsModeSession | undefined;
     readonly renderMode: RenderModeSession;
     readonly meshMode: MeshModeSession;
   },
@@ -219,25 +223,48 @@ export function applyControllerModeOverlays<
 ): T {
   return withMeshModeScreenProps(
     withRenderModeScreenProps(
-      withMeasureModeScreenProps(
-        withMotionModeScreenProps(
-          withScanModeScreenProps(
-            withDrawModeScreenProps(
-              withSvgModeScreenProps(
-                withMaterialsScreenProps(
-                  withCamScreenProps(baseScreen, modes.cam),
-                  modes.materials,
+      modes.electronicsMode
+        ? withElectronicsModeScreenProps(
+            withMeasureModeScreenProps(
+              withMotionModeScreenProps(
+                withScanModeScreenProps(
+                  withDrawModeScreenProps(
+                    withSvgModeScreenProps(
+                      withMaterialsScreenProps(
+                        withCamScreenProps(baseScreen, modes.cam),
+                        modes.materials,
+                      ),
+                      modes.svgMode,
+                    ),
+                    modes.svgMode,
+                  ),
+                  modes.scanMode,
                 ),
-                modes.svgMode,
+                modes.motionMode,
               ),
-              modes.svgMode,
+              modes.measureMode,
             ),
-            modes.scanMode,
+            modes.electronicsMode,
+          )
+        : withMeasureModeScreenProps(
+            withMotionModeScreenProps(
+              withScanModeScreenProps(
+                withDrawModeScreenProps(
+                  withSvgModeScreenProps(
+                    withMaterialsScreenProps(
+                      withCamScreenProps(baseScreen, modes.cam),
+                      modes.materials,
+                    ),
+                    modes.svgMode,
+                  ),
+                  modes.svgMode,
+                ),
+                modes.scanMode,
+              ),
+              modes.motionMode,
+            ),
+            modes.measureMode,
           ),
-          modes.motionMode,
-        ),
-        modes.measureMode,
-      ),
       modes.renderMode,
     ),
     modes.meshMode,

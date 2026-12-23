@@ -500,9 +500,12 @@ export {
 export * from './commands/sketch3dCommands';
 export * from './document/sketch3dTypes';
 export * from './document/drawTypes';
+export * from './document/electronicsTypes';
+export * from './document/electronicsValidation';
 export * from './document/measureTypes';
 export * from './document/measureValidation';
 export * from './commands/drawCommands';
+export * from './commands/electronicsCommands';
 export * from './commands/measureCommands';
 export {
   acquireGizmoCameraLock,

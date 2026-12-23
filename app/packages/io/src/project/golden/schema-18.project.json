@@ -1,0 +1,276 @@
+{
+  "format": "3da",
+  "schemaVersion": 18,
+  "appVersion": "0.18.0",
+  "savedAt": 1766444400000,
+  "document": {
+    "schemaVersion": 18,
+    "id": "golden-doc-18",
+    "name": "Golden Schema 18",
+    "units": { "displayUnit": "mm", "precision": 0.01 },
+    "rootAssemblyId": "asm",
+    "activeComponentId": "cmp",
+    "activeSketchId": null,
+    "nodes": {
+      "asm": {
+        "id": "asm",
+        "name": "Assembly 1",
+        "parentId": null,
+        "visible": true,
+        "locked": false,
+        "kind": "assembly",
+        "childIds": ["cmp"]
+      },
+      "cmp": {
+        "id": "cmp",
+        "name": "Component 1",
+        "parentId": "asm",
+        "visible": true,
+        "locked": false,
+        "kind": "component",
+        "childIds": ["pl-xy"],
+        "features": [],
+        "rollback": { "mode": "end" }
+      },
+      "pl-xy": {
+        "id": "pl-xy",
+        "name": "XY Plane",
+        "parentId": "cmp",
+        "visible": true,
+        "locked": true,
+        "kind": "plane",
+        "originMm": { "x": 0, "y": 0, "z": 0 },
+        "normal": { "x": 0, "y": 0, "z": 1 },
+        "xAxis": { "x": 1, "y": 0, "z": 0 },
+        "source": { "kind": "base", "plane": "XY" }
+      }
+    },
+    "electronics": {
+      "version": 1,
+      "units": "mm",
+      "gridMm": 2.54,
+      "activeSheetId": "sheet-1",
+      "sheets": [
+        {
+          "id": "sheet-1",
+          "name": "Sheet 1",
+          "index": 0,
+          "widthMm": 210,
+          "heightMm": 148,
+          "parts": [
+            {
+              "id": "part-u1",
+              "libraryPartId": "reg-ams1117-3v3",
+              "refDes": "U1",
+              "value": "AMS1117-3.3",
+              "mpn": "AMS1117-3.3",
+              "xMm": 60.96,
+              "yMm": 50.8,
+              "rotationDeg": 0,
+              "mirrored": false
+            },
+            {
+              "id": "part-r1",
+              "libraryPartId": "r-0805",
+              "refDes": "R1",
+              "value": "10k",
+              "mpn": "RC0805FR-0710KL",
+              "xMm": 91.44,
+              "yMm": 50.8,
+              "rotationDeg": 90,
+              "mirrored": false
+            },
+            {
+              "id": "part-c1",
+              "libraryPartId": "c-0805",
+              "refDes": "C1",
+              "value": "10uF",
+              "mpn": "",
+              "xMm": 81.28,
+              "yMm": 66.04,
+              "rotationDeg": 90,
+              "mirrored": false
+            },
+            {
+              "id": "part-pwr1",
+              "libraryPartId": "pwr-3v3",
+              "refDes": "#PWR01",
+              "value": "+3V3",
+              "mpn": "",
+              "xMm": 76.2,
+              "yMm": 40.64,
+              "rotationDeg": 0,
+              "mirrored": false,
+              "powerSymbol": true,
+              "netOverride": "+3V3"
+            },
+            {
+              "id": "part-gnd1",
+              "libraryPartId": "pwr-gnd",
+              "refDes": "#PWR02",
+              "value": "GND",
+              "mpn": "",
+              "xMm": 60.96,
+              "yMm": 71.12,
+              "rotationDeg": 0,
+              "mirrored": false,
+              "powerSymbol": true,
+              "netOverride": "GND"
+            }
+          ],
+          "wires": [
+            {
+              "id": "w-1",
+              "netId": "net-3v3",
+              "x1Mm": 71.12,
+              "y1Mm": 50.8,
+              "x2Mm": 76.2,
+              "y2Mm": 50.8
+            },
+            {
+              "id": "w-2",
+              "netId": "net-3v3",
+              "x1Mm": 76.2,
+              "y1Mm": 50.8,
+              "x2Mm": 76.2,
+              "y2Mm": 40.64
+            },
+            {
+              "id": "w-3",
+              "netId": "net-3v3",
+              "x1Mm": 76.2,
+              "y1Mm": 50.8,
+              "x2Mm": 81.28,
+              "y2Mm": 50.8
+            }
+          ],
+          "junctions": [
+            {
+              "id": "j-1",
+              "netId": "net-3v3",
+              "xMm": 76.2,
+              "yMm": 50.8,
+              "auto": true
+            }
+          ],
+          "netLabels": [
+            {
+              "id": "lbl-1",
+              "netId": "net-3v3",
+              "name": "+3V3",
+              "xMm": 76.2,
+              "yMm": 48.26,
+              "rotationDeg": 0
+            }
+          ],
+          "noConnects": [
+            {
+              "id": "nc-1",
+              "xMm": 91.44,
+              "yMm": 45.72
+            }
+          ]
+        }
+      ],
+      "netClasses": [
+        {
+          "id": "nc-default",
+          "name": "Default",
+          "traceWidthMm": 0.25,
+          "clearanceMm": 0.2,
+          "viaDrillMm": 0.3,
+          "viaDiameterMm": 0.6,
+          "color": "#2ec4c6"
+        },
+        {
+          "id": "nc-power",
+          "name": "Power",
+          "traceWidthMm": 0.6,
+          "clearanceMm": 0.25,
+          "viaDrillMm": 0.4,
+          "viaDiameterMm": 0.8,
+          "color": "#ff9f1c"
+        }
+      ],
+      "nets": [
+        {
+          "id": "net-3v3",
+          "name": "+3V3",
+          "classId": "nc-power",
+          "isPower": true,
+          "pins": [
+            { "partId": "part-u1", "refDes": "U1", "pinNumber": "2", "pinName": "VOUT" },
+            { "partId": "part-c1", "refDes": "C1", "pinNumber": "1", "pinName": "1" }
+          ]
+        },
+        {
+          "id": "net-gnd",
+          "name": "GND",
+          "classId": "nc-power",
+          "isPower": true,
+          "pins": [
+            { "partId": "part-u1", "refDes": "U1", "pinNumber": "1", "pinName": "GND" },
+            { "partId": "part-c1", "refDes": "C1", "pinNumber": "2", "pinName": "2" }
+          ]
+        }
+      ],
+      "pcb2d": {
+        "boardOutlineMm": [
+          { "xMm": 0, "yMm": 0 },
+          { "xMm": 60, "yMm": 0 },
+          { "xMm": 60, "yMm": 40 },
+          { "xMm": 0, "yMm": 40 }
+        ],
+        "linkedSketchId": null,
+        "layerCount": 2,
+        "drcPreset": "fab-standard",
+        "footprints": [
+          {
+            "id": "fp-u1",
+            "partId": "part-u1",
+            "refDes": "U1",
+            "value": "AMS1117-3.3",
+            "footprintId": "SOT-223",
+            "xMm": 15,
+            "yMm": 20,
+            "rotationDeg": 0,
+            "side": "top",
+            "locked": false
+          },
+          {
+            "id": "fp-r1",
+            "partId": "part-r1",
+            "refDes": "R1",
+            "value": "10k",
+            "footprintId": "R_0805",
+            "xMm": 30,
+            "yMm": 20,
+            "rotationDeg": 0,
+            "side": "top",
+            "locked": false
+          },
+          {
+            "id": "fp-c1",
+            "partId": "part-c1",
+            "refDes": "C1",
+            "value": "10uF",
+            "footprintId": "C_0805",
+            "xMm": 40,
+            "yMm": 20,
+            "rotationDeg": 0,
+            "side": "top",
+            "locked": false
+          }
+        ],
+        "traces": [],
+        "vias": []
+      },
+      "pcb3d": {
+        "thicknessMm": 1.6,
+        "solderMaskColor": "#1f5f3b",
+        "silkscreenColor": "#f2f4f5",
+        "linkedEnclosureBodyIds": []
+      }
+    }
+  }
+}

@@ -1,0 +1,256 @@
+import type { NodeId } from './ids';
+
+/** Display and grid unit system used inside Electronics Mode. */
+export type ElectronicsUnits = 'mm' | 'mil' | 'in';
+
+/** Electrical pin direction used by netlist synthesis and Phase 2 ERC. */
+export type ElectronicsPinDirection =
+  | 'passive'
+  | 'input'
+  | 'output'
+  | 'bidirectional'
+  | 'power_in'
+  | 'power_out'
+  | 'open_collector'
+  | 'nc';
+
+/** Orthogonal rotation angles supported on schematic symbols and PCB footprints. */
+export type ElectronicsRotationDeg = 0 | 90 | 180 | 270;
+
+/** 2D point in millimetres for schematic and PCB geometry. */
+export type ElectronicsPointMm = {
+  readonly xMm: number;
+  readonly yMm: number;
+};
+
+/** One placed symbol or power/ground helper on a schematic sheet. */
+export type SchematicPartInstance = {
+  readonly id: string;
+  readonly libraryPartId: string;
+  readonly refDes: string;
+  readonly value: string;
+  readonly mpn: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly rotationDeg: ElectronicsRotationDeg;
+  readonly mirrored: boolean;
+  readonly powerSymbol?: boolean | undefined;
+  readonly netOverride?: string | undefined;
+  readonly attributes?: Readonly<Record<string, string>> | undefined;
+};
+
+/** One orthogonal or straight wire segment on a schematic sheet. */
+export type SchematicWire = {
+  readonly id: string;
+  readonly netId: string;
+  readonly x1Mm: number;
+  readonly y1Mm: number;
+  readonly x2Mm: number;
+  readonly y2Mm: number;
+};
+
+/** Junction dot connecting crossing or T-intersecting wires on a schematic sheet. */
+export type SchematicJunction = {
+  readonly id: string;
+  readonly netId: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly auto: boolean;
+};
+
+/** Net name label placed on a wire or pin endpoint. */
+export type SchematicNetLabel = {
+  readonly id: string;
+  readonly netId: string;
+  readonly name: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly rotationDeg: ElectronicsRotationDeg;
+};
+
+/** Explicit No-Connect (`X`) marker silencing unconnected-pin ERC checks. */
+export type SchematicNoConnect = {
+  readonly id: string;
+  readonly xMm: number;
+  readonly yMm: number;
+};
+
+/** One schematic sheet (Phase 1 uses Sheet 1; Phase 2 extends to multi-sheet). */
+export type SchematicSheet = {
+  readonly id: string;
+  readonly name: string;
+  readonly index: number;
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly parts: readonly SchematicPartInstance[];
+  readonly wires: readonly SchematicWire[];
+  readonly junctions: readonly SchematicJunction[];
+  readonly netLabels: readonly SchematicNetLabel[];
+  readonly noConnects: readonly SchematicNoConnect[];
+};
+
+/** Canonical connection from a net to one schematic part pin. */
+export type ElectronicsNetPinRef = {
+  readonly partId: string;
+  readonly refDes: string;
+  readonly pinNumber: string;
+  readonly pinName: string;
+};
+
+/** Design rule class assigned to one or more nets. */
+export type ElectronicsNetClass = {
+  readonly id: string;
+  readonly name: string;
+  readonly traceWidthMm: number;
+  readonly clearanceMm: number;
+  readonly viaDrillMm: number;
+  readonly viaDiameterMm: number;
+  readonly color: string;
+};
+
+/** Unified net shared by schematic, netlist, 2D PCB, and 3D PCB. */
+export type ElectronicsNet = {
+  readonly id: string;
+  readonly name: string;
+  readonly classId: string;
+  readonly isPower: boolean;
+  readonly pins: readonly ElectronicsNetPinRef[];
+};
+
+/** PCB footprint instance synced by `partId` with its schematic symbol. */
+export type PcbFootprintInstance = {
+  readonly id: string;
+  readonly partId: string;
+  readonly refDes: string;
+  readonly value: string;
+  readonly footprintId: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly rotationDeg: ElectronicsRotationDeg;
+  readonly side: 'top' | 'bottom';
+  readonly locked: boolean;
+};
+
+/** One routed copper segment on the 2D PCB. */
+export type PcbTraceSegment = {
+  readonly id: string;
+  readonly netId: string;
+  readonly layer: 'top' | 'bottom' | 'in1' | 'in2';
+  readonly widthMm: number;
+  readonly x1Mm: number;
+  readonly y1Mm: number;
+  readonly x2Mm: number;
+  readonly y2Mm: number;
+};
+
+/** One plated through-hole via connecting PCB copper layers. */
+export type PcbVia = {
+  readonly id: string;
+  readonly netId: string;
+  readonly xMm: number;
+  readonly yMm: number;
+  readonly drillMm: number;
+  readonly diameterMm: number;
+};
+
+/** Built-in DRC preset identifiers. */
+export type ElectronicsDrcPresetId = 'fab-standard' | 'shop-cnc';
+
+/** 2D PCB layout data synced with the unified netlist (populated in Phases 3-4). */
+export type ElectronicsPcb2D = {
+  readonly boardOutlineMm: readonly ElectronicsPointMm[];
+  readonly linkedSketchId: NodeId | null;
+  readonly layerCount: 1 | 2 | 4;
+  readonly drcPreset: ElectronicsDrcPresetId;
+  readonly footprints: readonly PcbFootprintInstance[];
+  readonly traces: readonly PcbTraceSegment[];
+  readonly vias: readonly PcbVia[];
+};
+
+/** 3D PCB enclosure-sync metadata (populated in Phase 5). */
+export type ElectronicsPcb3D = {
+  readonly thicknessMm: number;
+  readonly solderMaskColor: string;
+  readonly silkscreenColor: string;
+  readonly linkedEnclosureBodyIds: readonly NodeId[];
+  readonly syncedAt?: number | undefined;
+};
+
+/** Unified Schema 18 Electronics project payload stored on `ProjectDocument.electronics`. */
+export type ElectronicsProjectData = {
+  readonly version: 1;
+  readonly units: ElectronicsUnits;
+  readonly gridMm: number;
+  readonly activeSheetId: string;
+  readonly sheets: readonly SchematicSheet[];
+  readonly netClasses: readonly ElectronicsNetClass[];
+  readonly nets: readonly ElectronicsNet[];
+  readonly pcb2d: ElectronicsPcb2D;
+  readonly pcb3d: ElectronicsPcb3D;
+};
+
+/** Default unified Electronics project state (1 blank A4-proportioned schematic sheet). */
+export function createDefaultElectronicsProjectData(): ElectronicsProjectData {
+  const sheetId = 'sheet-1';
+  return {
+    version: 1,
+    units: 'mm',
+    gridMm: 2.54,
+    activeSheetId: sheetId,
+    sheets: [
+      {
+        id: sheetId,
+        name: 'Sheet 1',
+        index: 0,
+        widthMm: 210,
+        heightMm: 148,
+        parts: [],
+        wires: [],
+        junctions: [],
+        netLabels: [],
+        noConnects: [],
+      },
+    ],
+    netClasses: [
+      {
+        id: 'nc-default',
+        name: 'Default',
+        traceWidthMm: 0.25,
+        clearanceMm: 0.2,
+        viaDrillMm: 0.3,
+        viaDiameterMm: 0.6,
+        color: '#2ec4c6',
+      },
+      {
+        id: 'nc-power',
+        name: 'Power',
+        traceWidthMm: 0.6,
+        clearanceMm: 0.25,
+        viaDrillMm: 0.4,
+        viaDiameterMm: 0.8,
+        color: '#ff9f1c',
+      },
+    ],
+    nets: [],
+    pcb2d: {
+      boardOutlineMm: [
+        { xMm: 0, yMm: 0 },
+        { xMm: 60, yMm: 0 },
+        { xMm: 60, yMm: 40 },
+        { xMm: 0, yMm: 40 },
+      ],
+      linkedSketchId: null,
+      layerCount: 2,
+      drcPreset: 'fab-standard',
+      footprints: [],
+      traces: [],
+      vias: [],
+    },
+    pcb3d: {
+      thicknessMm: 1.6,
+      solderMaskColor: '#1f5f3b',
+      silkscreenColor: '#f2f4f5',
+      linkedEnclosureBodyIds: [],
+    },
+  };
+}

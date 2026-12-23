@@ -71,6 +71,9 @@ export function bindSketchControllerRefs(
     ui.setOpenMenu('change-plane');
   };
   refs.animateBoxRef.current = modes.motionMode.startBoxPreview;
+  refs.enterElectronicsRef.current = () => {
+    modes.modeHandlers.onSelectMode('electronics');
+  };
   refs.sketchOnFaceShortcutRef.current = sketchOnFace.onCreateSketchOnFace;
   refs.ensureDefaultPlaneRef.current = sketchOnFace.ensureDefaultPlaneForTypedApply;
   refs.startChangePlaneRef.current = sketchOnFace.onStartChangePlane;
@@ -92,6 +95,9 @@ export function buildControllerRefCallbacks(refs: ReturnType<typeof useControlle
     },
     onSendSketch: () => {
       refs.sendSketchRef.current();
+    },
+    onEnterElectronicsMode: () => {
+      refs.enterElectronicsRef.current();
     },
     onStartChangePlane: () => {
       refs.startChangePlaneRef.current();
@@ -152,6 +158,7 @@ export type UiOverlayWiringDeps = {
   readonly onStartSketchAnywhereTool?: ((toolId: string) => void) | undefined;
   readonly onCreate3DSketch?: (() => void) | undefined;
   readonly onSendSketch?: (() => void) | undefined;
+  readonly onEnterElectronicsMode?: (() => void) | undefined;
   readonly sketch3dPadBridge?: CustomNumberPadBridge | undefined;
   readonly onStartChangePlane?: (() => void) | undefined;
   readonly ensureDefaultPlaneForTypedApply?: (() => void) | undefined;
@@ -211,7 +218,7 @@ export function useUiOverlayWiring(deps: UiOverlayWiringDeps) {
     onUndoOverride: deps.onUndoOverride,
     onRedoOverride: deps.onRedoOverride,
   });
-  const aux = useSketchAuxTools(deps.runtime, deps.onSendSketch);
+  const aux = useSketchAuxTools(deps.runtime, deps.onSendSketch, deps.onEnterElectronicsMode);
   const partMeasure = usePartMeasureForController({
     runtime: deps.runtime,
     modelUi: deps.modelUi,

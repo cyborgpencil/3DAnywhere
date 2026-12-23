@@ -5,6 +5,7 @@ import {
   assertValidSvgDocumentNode,
 } from './drawTypes';
 import { assertMeshBodyCount, assertValidBodyGeometry } from './meshHelpers';
+import { validateDocumentElectronicsData } from './electronicsValidation';
 import { validateDocumentMeasureData } from './measureValidation';
 import { SCAN_MAX_COUNT, assertValidScanNode } from './scanHelpers';
 import type {
@@ -202,6 +203,7 @@ export function validateDocumentNodes(doc: ProjectDocument): void {
     }
   }
   validateDocumentMeasureData(doc);
+  validateDocumentElectronicsData(doc);
 }
 
 /** Physical size in millimetres of a placed reference image (defaults to 96 dpi). */

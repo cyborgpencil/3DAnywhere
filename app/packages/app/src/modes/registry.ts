@@ -10,6 +10,7 @@ import {
 import type { KeyBinding } from '@3da/input';
 import { CAM_MODE_MANIFEST, loadCamModeModule } from './camMode';
 import { DRAW_MODE_MANIFEST, loadDrawModeModule } from './drawMode';
+import { ELECTRONICS_MODE_MANIFEST, loadElectronicsModeModule } from './electronicsMode';
 import { MATERIALS_MODE_MANIFEST, loadMaterialsModeModule } from './materialsMode';
 import { MEASURE_MODE_MANIFEST, loadMeasureModeModule } from './measureMode';
 import { MESH_MODE_MANIFEST, loadMeshModeModule } from './meshMode';
@@ -41,6 +42,7 @@ export const MODE_REGISTRY: readonly RegisteredModeEntry[] = [
   { manifest: MOTION_MODE_MANIFEST, loadModule: loadMotionModeModule },
   { manifest: MEASURE_MODE_MANIFEST, loadModule: loadMeasureModeModule },
   { manifest: RENDER_MODE_MANIFEST, loadModule: loadRenderModeModule },
+  { manifest: ELECTRONICS_MODE_MANIFEST, loadModule: loadElectronicsModeModule },
 ];
 
 const moduleCache = new Map<ModeId, Promise<ModeModule>>();
@@ -48,6 +50,7 @@ const moduleCache = new Map<ModeId, Promise<ModeModule>>();
 function isManifestEnabledNow(manifest: ModeManifest, usingDefaultRegistry: boolean): boolean {
   if (manifest.id === 'measure') return isFeatureEnabled('measureMode');
   if (manifest.id === 'render') return isFeatureEnabled('renderMode');
+  if (manifest.id === 'electronics') return isFeatureEnabled('electronicsMode');
   if (!usingDefaultRegistry) return manifest.enabled;
   if (isFeatureEnabled('drawMode')) {
     if (manifest.id === 'draw') return true;

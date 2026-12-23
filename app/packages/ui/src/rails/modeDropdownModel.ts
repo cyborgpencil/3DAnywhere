@@ -39,7 +39,7 @@ export function modeForShortcut(
   options: readonly ModeOption[] = MODE_OPTIONS,
 ): ModeId | null {
   if (!sample.altKey || sample.ctrlKey || sample.metaKey || sample.shiftKey) return null;
-  const hit = options.find((o) => o.digit === sample.code);
+  const hit = options.find((o) => o.digit !== '' && o.digit === sample.code);
   if (!hit || hit.disabledReason) return null;
   return hit.id;
 }

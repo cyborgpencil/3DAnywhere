@@ -396,12 +396,12 @@ describe('project file schema versions (golden per version)', () => {
     expect(opened.workspace?.ghostedIds).toEqual(['k']);
   });
 
-  it('migrates schema 11..16 documents cleanly to current schema 17 and round-trips TopoSignature', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(17);
-    for (const v of [11, 12, 13, 14, 15, 16]) {
+  it('migrates schema 11..17 documents cleanly to current schema 18 and round-trips TopoSignature', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(18);
+    for (const v of [11, 12, 13, 14, 15, 16, 17]) {
       const older = { ...createDocument({ name: `MigrateV${String(v)}` }), schemaVersion: v };
       expect(needsMigration(older)).toBe(true);
-      expect(migrateDocument(older).schemaVersion).toBe(17);
+      expect(migrateDocument(older).schemaVersion).toBe(18);
     }
 
     const doc = createDocument({ name: 'Schema15Topo' });
