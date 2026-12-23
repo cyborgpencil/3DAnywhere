@@ -7,15 +7,11 @@ import {
   type Pcb3dOverlaySpec,
 } from '@3da/core';
 import {
-  buildElectronicsMfgRailActions,
-  buildElectronicsPcb3dRailActions,
-  buildElectronicsPcbRailActions,
-  buildElectronicsRailActions,
   ELECTRONICS_TOOL_LABELS,
   PCB_TOOL_LABELS,
   type ElectronicsToolId,
 } from './electronicsTools';
-import { toggleFlipDowelHoles } from './model/designBlocksAndDowels';
+import { buildElectronicsActiveRailActions } from './useElectronicsRailBuilder';
 import { runSchematicErc, type ErcFinding, type ErcReport } from './model/ercEngine';
 import { rotate90Deg } from './model/geometry';
 import type { Pcb3dClearanceFinding } from './model/pcb3dClearance';
@@ -296,6 +292,16 @@ function usePcb3dSessionBridge(
       }) => {
         deps.onSendPcbToCam?.(dataRef.current, opts);
       },
+      autorouterStatus: deps.autorouterStatus ?? null,
+      autorouterRunning: deps.autorouterRunning ?? false,
+      onRunAutorouter: (
+        options: Parameters<NonNullable<ElectronicsFeatureSessionDeps['onRunAutorouter']>>[1],
+      ) => {
+        deps.onRunAutorouter?.(dataRef.current, options);
+      },
+      onCancelAutorouter: () => {
+        deps.onCancelAutorouter?.();
+      },
     }),
     [dataRef, deps, setPcb3dOverlay],
   );
@@ -368,70 +374,37 @@ function buildChromeProps(
   };
 }
 
-function buildActiveRailActions(
+function buildSessionRailActions(
   s: ReturnType<typeof useElectronicsSessionState>,
   pcb: ReturnType<typeof useElectronicsPcbState>,
   actions: ReturnType<typeof useElectronicsEditActions>,
   pcb3d: ReturnType<typeof usePcb3dSessionBridge>,
   onCommit: (next: ElectronicsProjectData, label: string) => void,
 ) {
-  if (pcb.workspaceView === 'mfg') {
-    const dowelsEnabled = (s.data.pcb2d.flipDowels?.length ?? 0) > 0;
-    return buildElectronicsMfgRailActions({
-      onExportGerberZip: pcb3d.onExportGerberZip,
-      onExportBom: () => {
-        pcb3d.onExportBomCsv(s.data.activeVariantId);
-      },
-      onExportCplTop: () => {
-        pcb3d.onExportCplCsv('top', s.data.activeVariantId);
-      },
-      onExportDrawingsPdf: () => {
-        pcb3d.onExportDrawingsPdf(s.data.activeVariantId);
-      },
-      dowelsEnabled,
-      onToggleFlipDowels: () => {
-        onCommit(toggleFlipDowelHoles(s.data, !dowelsEnabled), 'Toggle flip dowels');
-      },
-      onSendToCam: () => {
-        pcb3d.onSendPcbToCam({ profileId: 'carvera-air', side: 'top' });
-      },
-    });
-  }
-  if (pcb.workspaceView === 'pcb3d') {
-    return buildElectronicsPcb3dRailActions({
-      onPush2dTo3d: pcb3d.onPush2dTo3d,
-      onPull3dTo2d: pcb3d.onPull3dTo2d,
-      onRunClearance: pcb3d.onRunClearanceCheck,
-      onExportStl: pcb3d.onExportPcb3dStl,
-      onExportStep: pcb3d.onExportPcb3dStep,
-    });
-  }
-  const selectedFp = s.data.pcb2d.footprints.find((f) => f.id === pcb.selectedFootprintIds[0]);
-  return pcb.workspaceView === 'pcb'
-    ? buildElectronicsPcbRailActions({
-        activeTool: pcb.pcbTool,
-        hasFootprintSelection: pcb.selectedFootprintIds.length > 0,
-        isLocked: selectedFp?.locked ?? false,
-        onTool: pcb.setPcbTool,
-        onRotate: pcb.onRotateSelectedFootprint,
-        onFlip: pcb.onFlipSelectedFootprint,
-        onToggleLock: pcb.onToggleSelectedFootprintLock,
-      })
-    : buildElectronicsRailActions({
-        activeTool: s.tool,
-        hasSelection: hasAnySelection(s.selection),
-        hasPartSelection: s.selection.partIds.length > 0,
-        onTool: (nextTool) => {
-          s.setTool(nextTool);
-          if (nextTool === 'power') s.setSelectedLibraryPartId('pwr-3v3');
-        },
-        onRotate: actions.onRotateSelection,
-        onMirror: actions.onMirrorSelection,
-        onDelete: actions.onDeleteSelection,
-      });
+  return buildElectronicsActiveRailActions({
+    data: s.data,
+    workspaceView: pcb.workspaceView,
+    tool: s.tool,
+    pcbTool: pcb.pcbTool,
+    selectedPartCount: s.selection.partIds.length,
+    hasAnySelection: hasAnySelection(s.selection),
+    selectedFootprintIds: pcb.selectedFootprintIds,
+    onSetTool: s.setTool,
+    onSetPcbTool: pcb.setPcbTool,
+    onSelectLibraryPart: s.setSelectedLibraryPartId,
+    ...actions,
+    onRotateFootprint: pcb.onRotateSelectedFootprint,
+    onFlipFootprint: pcb.onFlipSelectedFootprint,
+    onToggleFootprintLock: pcb.onToggleSelectedFootprintLock,
+    ...pcb3d,
+    onRunClearance: pcb3d.onRunClearanceCheck,
+    onExportStl: pcb3d.onExportPcb3dStl,
+    onExportStep: pcb3d.onExportPcb3dStep,
+    onCommit,
+  });
 }
 
-/** Feature-owned Electronics Mode session hook (Phases 1-5). */
+/** Feature-owned Electronics Mode session hook (Phases 1-7). */
 export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
   const { host, electronics, mechanicalSketches = [], onCommitElectronics, onUndo, onRedo } = deps;
   const s = useElectronicsSessionState(electronics);
@@ -469,7 +442,7 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
     setSelectedLibraryPartId: s.setSelectedLibraryPartId,
   });
   const railActions = useMemo(
-    () => buildActiveRailActions(s, pcb, actions, pcb3d, onCommitElectronics),
+    () => buildSessionRailActions(s, pcb, actions, pcb3d, onCommitElectronics),
     [actions, onCommitElectronics, pcb, pcb3d, s],
   );
   const render = (): ReactNode =>

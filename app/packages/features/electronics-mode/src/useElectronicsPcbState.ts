@@ -8,7 +8,7 @@ import type { PcbRoutingAssistMode } from './model/routingAssists';
 import { EMPTY_SELECTION, type SchematicSelection } from './model/schematicOps';
 import { setActiveSheet } from './model/sheetOps';
 
-export type ElectronicsPcbInnerTab = 'board' | 'route' | 'drc';
+export type ElectronicsPcbInnerTab = 'board' | 'route' | 'drc' | 'adv';
 
 function usePcbCrossProbeCallbacks(args: {
   readonly dataRef: { readonly current: ElectronicsProjectData };
@@ -81,7 +81,7 @@ function usePcbDrcHandlers(args: {
   readonly dataRef: { readonly current: ElectronicsProjectData };
   readonly setPcbLayer: (layer: PcbRouteLayer) => void;
   readonly setSelectedFootprintIds: (ids: readonly string[]) => void;
-  readonly setPcbRightTab: (tab: 'route' | 'drc') => void;
+  readonly setPcbRightTab: (tab: 'route' | 'drc' | 'adv') => void;
   readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
 }) {
   const [drcReport, setDrcReport] = useState<DrcReport | null>(null);
@@ -121,7 +121,7 @@ export function useElectronicsPcbState(args: {
   const [routingAssistMode, setRoutingAssistMode] = useState<PcbRoutingAssistMode>('walk-around');
   const [selectedFootprintIds, setSelectedFootprintIds] = useState<readonly string[]>([]);
   const [activeNetClassId, setActiveNetClassId] = useState('nc-power');
-  const [pcbRightTab, setPcbRightTab] = useState<'route' | 'drc'>('route');
+  const [pcbRightTab, setPcbRightTab] = useState<'route' | 'drc' | 'adv'>('route');
   const probe = usePcbCrossProbeCallbacks({ ...args, setSelectedFootprintIds, setWorkspaceView });
   const drc = usePcbDrcHandlers({
     dataRef: args.dataRef,

@@ -26,6 +26,7 @@ import {
 import { PcbFloatingControls } from './PcbFloatingControls';
 import {
   fitSheetViewport,
+  useNonPassiveWheelPreventDefault,
   viewBoxFor,
   zoomViewportAt,
   type SchematicViewportState,
@@ -297,6 +298,7 @@ function PcbStageOverlayBar(props: {
 /** Interactive 2D PCB SVG canvas with pad snapping, 45/90 deg routing, vias, ratsnest, and net highlight. */
 export function PcbCanvas(props: PcbCanvasProps): ReactElement {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  useNonPassiveWheelPreventDefault(stageRef);
   const { size, view, setView, fitBoard } = usePcbViewport(stageRef, props.data);
   const r = usePcbRoutingState(props);
   const ptr = usePcbPointerHandlers({ props, stageRef, view, setView, ...r });
@@ -330,7 +332,6 @@ export function PcbCanvas(props: PcbCanvasProps): ReactElement {
       onPointerMove={ptr.onStagePointerMove}
       onPointerUp={ptr.onStagePointerUp}
       onWheel={(e) => {
-        e.preventDefault();
         const pos = localStagePos(stageRef.current, e);
         setView((prev) => zoomViewportAt(prev, e.deltaY < 0 ? 1.15 : 0.87, pos.x, pos.y));
       }}

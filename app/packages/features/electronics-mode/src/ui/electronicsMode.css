@@ -537,6 +537,14 @@
   grid-template-columns: repeat(2, 1fr);
 }
 
+.elec-right-tabs--three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.elec-inner-tabs--pcb4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
 .pcb-pill-btn--in1 {
   background: #a855f7;
   color: #0d1114;
@@ -681,6 +689,16 @@
   color: var(--color-text);
 }
 
+.mfg-status-box {
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--color-line);
+  background: #12161b;
+  font-size: 11px;
+  color: var(--color-text);
+  word-break: break-word;
+}
+
 .elec-panel-scroll {
   display: flex;
   flex-direction: column;
@@ -796,6 +814,10 @@
 
   .elec-inner-tabs--pcb {
     grid-template-columns: repeat(3, 1fr);
+  }
+
+  .elec-inner-tabs--pcb4 {
+    grid-template-columns: repeat(4, 1fr);
   }
 
   .elec-inner-tabs--pcb3d {

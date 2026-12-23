@@ -1,0 +1,161 @@
+{
+  "chunk": "electronics-mode-p7",
+  "feature": "Electronics Mode Phase 7 - Advanced Routing, Diff Pairs, Meander/QuickTune, Blind/Buried/Micro Vias, Via Stitching/Shielding, Panelization & Lazy-Worker Autorouter",
+  "guesses": [
+    "Keep Phase 7 Schema 18 additions (viaKind/startLayer/endLayer on PcbVia, diffPairs and panelization on ElectronicsPcb2D) strictly optional so Phase 1-6 files stay valid.",
+    "Run the built-in multi-layer grid/A* autorouter in a dedicated lazy Compute Worker (pcbAutorouter.worker.ts) registered in sharedWorkersPlugin.ts so main thread stays responsive and initial-load JS stays flat.",
+    "Expose Advanced Routing & Autorouter inside a dedicated Adv tab in 2D PCB mode (Board | Route | DRC | Adv on inner screen, Route/IPC | Pours & DRC | Adv & Auto on desktop).",
+    "Visually distinguish through, blind, buried, and micro vias with color-coded rings on the 2D PCB canvas and draw panel array ghost outlines with V-score / mouse-bite markers and fiducials when enabled.",
+    "Inner screen (752 x 835, fold crease x=376) keeps all 4 PCB inner tabs strictly left of the crease (<= 368 px) with >= 44 px touch targets."
+  ],
+  "frames": [
+    {
+      "name": "electronics-mode-17-desktop-adv-autoroute",
+      "layout": "desktop",
+      "title": "Electronics Mode Phase 7 - Advanced Routing & Autorouter (Desktop 1280x720)",
+      "caption": "1280x720 desktop 2D PCB view. Right sidebar shows Adv & Auto tab with Diff Pairs & Meander/QuickTune, Blind/Buried/Micro Via & Stitching/Shielding, Panelization (cols x rows, V-score/mouse-bites, fiducials), and Lazy-Worker Autorouter (All/Selected scope, Fast/Balanced/Thorough effort, Run/Cancel). Center PCB canvas displays coupled diff pair traces, serpentine meander trombone, stitching via grid, shielding fence, and panel outline.",
+      "chrome": {
+        "subtitle": "Electronics Mode | Phase 7 Advanced Routing & Autorouter",
+        "right_label": "B&W mockup: Phase 7 (1/2)",
+        "mode": "Elec",
+        "left_tools": ["Select", "Route", "Via", "Rip-up", "Hole", "Auto"],
+        "active_left": "Auto",
+        "show_right_rail": true,
+        "show_view_cube": false,
+        "timeline_items": ["Diff Pair", "Meander", "Micro Via", "Stitch/Shield", "Panel", "Autorouter"]
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 420,
+          "y": 54,
+          "w": 440,
+          "options": ["Schematic", "2D PCB", "3D PCB", "Mfg"],
+          "active": "2D PCB"
+        },
+        {
+          "type": "rect",
+          "x": 356,
+          "y": 118,
+          "w": 524,
+          "h": 412,
+          "fill": "#f7f7f7",
+          "sw": 1.4,
+          "dash": "6,4"
+        },
+        { "type": "text", "x": 370, "y": 110, "txt": "Panel 2x2 (Mouse-Bites + 3 Fiducials)", "size": 11, "bold": true },
+        { "type": "rect", "x": 384, "y": 146, "w": 224, "h": 168, "fill": "#ffffff", "sw": 2.0 },
+        { "type": "rect", "x": 628, "y": 146, "w": 224, "h": 168, "fill": "#ffffff", "sw": 1.2, "dash": "4,3" },
+        { "type": "rect", "x": 384, "y": 334, "w": 224, "h": 168, "fill": "#ffffff", "sw": 1.2, "dash": "4,3" },
+        { "type": "rect", "x": 628, "y": 334, "w": 224, "h": 168, "fill": "#ffffff", "sw": 1.2, "dash": "4,3" },
+        { "type": "text", "x": 402, "y": 166, "txt": "Diff Pair + Meander", "size": 10, "bold": true },
+        { "type": "rect", "x": 412, "y": 196, "w": 162, "h": 3, "fill": "#111111", "sw": 0 },
+        { "type": "rect", "x": 412, "y": 208, "w": 42, "h": 3, "fill": "#444444", "sw": 0 },
+        { "type": "rect", "x": 454, "y": 208, "w": 14, "h": 22, "fill": "none", "sw": 2.0 },
+        { "type": "rect", "x": 468, "y": 208, "w": 14, "h": 22, "fill": "none", "sw": 2.0 },
+        { "type": "rect", "x": 482, "y": 208, "w": 92, "h": 3, "fill": "#444444", "sw": 0 },
+        { "type": "circle", "cx": 422, "cy": 258, "r": 5, "fill": "#ffffff", "sw": 1.8 },
+        { "type": "circle", "cx": 452, "cy": 258, "r": 5, "fill": "#cccccc", "sw": 1.8 },
+        { "type": "circle", "cx": 482, "cy": 258, "r": 5, "fill": "#666666", "sw": 1.8 },
+        { "type": "circle", "cx": 512, "cy": 258, "r": 5, "fill": "#ffffff", "sw": 1.8 },
+        { "type": "circle", "cx": 542, "cy": 258, "r": 5, "fill": "#ffffff", "sw": 1.8 },
+        { "type": "text", "x": 402, "y": 284, "txt": "Stitch & Shield Vias", "size": 10 },
+        { "type": "text", "x": 706, "y": 236, "txt": "Instance (2,1)", "size": 10 },
+        { "type": "text", "x": 464, "y": 424, "txt": "Instance (1,2)", "size": 10 },
+        { "type": "text", "x": 706, "y": 424, "txt": "Instance (2,2)", "size": 10 },
+        {
+          "type": "panel",
+          "x": 920,
+          "y": 54,
+          "w": 252,
+          "title": "Adv & Auto (Worker)",
+          "rows": [
+            { "kind": "badge", "label": "Diff Skew: 0.08 mm (OK)" },
+            { "kind": "pills", "label": "Via", "options": ["Thru", "Blind", "Buried", "Micro"], "active": "Micro" },
+            { "kind": "checkbox", "label": "Panel 2x2 Mouse-Bites", "checked": true },
+            { "kind": "pills", "label": "Effort", "options": ["Fast", "Bal", "Thor"], "active": "Bal" },
+            { "kind": "badge", "label": "Autorouter: 4/4 nets (18 ms)" }
+          ],
+          "buttons": ["QuickTune", "Stitch/Shield", "Run Auto"],
+          "active_button": "Run Auto"
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-18-inner-adv-autoroute",
+      "layout": "inner",
+      "title": "Electronics Mode Phase 7 - Advanced Routing (Inner Screen 752x835)",
+      "caption": "752x835 inner screen with fold crease at x=376. Left panel (<= 368 px, >= 44 px targets) houses Sch | 2D | 3D | Mfg and Board | Route | DRC | Adv tabs with Diff Pair skew, Via type, Panelization, and Lazy-Worker Autorouter. Right canvas (>= 384 px) shows diff pair, meander, stitching vias, panel array, and layer pills.",
+      "chrome": {
+        "title": "Electronics · Adv",
+        "mode": "Elec",
+        "left_tools": ["Select", "Route", "Via", "Rip-up", "Hole", "Auto"],
+        "active_left": "Auto",
+        "status_pill": "Auto: 4/4 nets",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 72,
+          "y": 48,
+          "w": 296,
+          "options": ["Sch", "2D", "3D", "Mfg"],
+          "active": "2D"
+        },
+        {
+          "type": "pill_row",
+          "x": 72,
+          "y": 100,
+          "w": 296,
+          "options": ["Board", "Route", "DRC", "Adv"],
+          "active": "Adv"
+        },
+        {
+          "type": "panel",
+          "x": 72,
+          "y": 156,
+          "w": 296,
+          "title": "Adv & Autorouter",
+          "rows": [
+            { "kind": "badge", "label": "Diff Skew: 0.08 mm (OK)" },
+            { "kind": "pills", "label": "Via", "options": ["Thru", "Blind", "Bur", "uVia"], "active": "uVia" },
+            { "kind": "checkbox", "label": "Panel 2x2 Mouse-Bites", "checked": true },
+            { "kind": "pills", "label": "Effort", "options": ["Fast", "Bal", "Thor"], "active": "Bal" }
+          ],
+          "buttons": ["QuickTune", "Stitch", "Run Auto"],
+          "active_button": "Run Auto"
+        },
+        {
+          "type": "rect",
+          "x": 400,
+          "y": 180,
+          "w": 316,
+          "h": 270,
+          "fill": "#f7f7f7",
+          "sw": 1.6,
+          "dash": "6,4"
+        },
+        { "type": "rect", "x": 418, "y": 200, "w": 134, "h": 110, "fill": "#ffffff", "sw": 2.0 },
+        { "type": "rect", "x": 564, "y": 200, "w": 134, "h": 110, "fill": "#ffffff", "sw": 1.2, "dash": "4,3" },
+        { "type": "rect", "x": 418, "y": 322, "w": 134, "h": 110, "fill": "#ffffff", "sw": 1.2, "dash": "4,3" },
+        { "type": "rect", "x": 564, "y": 322, "w": 134, "h": 110, "fill": "#ffffff", "sw": 1.2, "dash": "4,3" },
+        { "type": "rect", "x": 436, "y": 238, "w": 96, "h": 3, "fill": "#111111", "sw": 0 },
+        { "type": "rect", "x": 436, "y": 250, "w": 26, "h": 3, "fill": "#444444", "sw": 0 },
+        { "type": "rect", "x": 462, "y": 250, "w": 12, "h": 18, "fill": "none", "sw": 1.8 },
+        { "type": "rect", "x": 474, "y": 250, "w": 58, "h": 3, "fill": "#444444", "sw": 0 },
+        { "type": "circle", "cx": 444, "cy": 286, "r": 4, "fill": "#ffffff", "sw": 1.6 },
+        { "type": "circle", "cx": 468, "cy": 286, "r": 4, "fill": "#888888", "sw": 1.6 },
+        { "type": "circle", "cx": 492, "cy": 286, "r": 4, "fill": "#ffffff", "sw": 1.6 },
+        {
+          "type": "pill_row",
+          "x": 416,
+          "y": 484,
+          "w": 284,
+          "options": ["Top", "In1", "In2", "Bot"],
+          "active": "Top"
+        }
+      ]
+    }
+  ]
+}

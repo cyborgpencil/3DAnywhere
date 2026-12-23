@@ -38,6 +38,7 @@ import {
   buildGhostPart,
   fitSheetViewport,
   screenToWorld,
+  useNonPassiveWheelPreventDefault,
   viewBoxFor,
   worldToScreen,
   zoomViewportAt,
@@ -429,6 +430,7 @@ export function SchematicCanvas(props: SchematicCanvasProps): ReactElement {
   const { data, tool, selection } = props;
   const sheet = getActiveSheet(data);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  useNonPassiveWheelPreventDefault(stageRef);
   const { size, view, setView } = useCanvasSizing(stageRef);
   const h = useSchematicPointerHandlers(props, sheet, stageRef, view, setView);
   useErcFocusPan(props.ercFocus, sheet.id, size, setView);
@@ -464,7 +466,6 @@ export function SchematicCanvas(props: SchematicCanvasProps): ReactElement {
         h.setDrag(null);
       }}
       onWheel={(e) => {
-        e.preventDefault();
         const pos = localStagePos(stageRef, e);
         setView((prev) => zoomViewportAt(prev, e.deltaY < 0 ? 1.15 : 1 / 1.15, pos.x, pos.y));
       }}

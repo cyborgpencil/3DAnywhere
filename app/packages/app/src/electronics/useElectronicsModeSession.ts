@@ -15,6 +15,7 @@ import { LazyElectronicsChrome } from './LazyElectronicsChrome';
 import { loadElectronicsModeFeature } from './electronicsModeLoader';
 import { Pcb3dClashOverlay } from './Pcb3dClashOverlay';
 import { usePcb3dAppCallbacks } from './usePcb3dAppCallbacks';
+import { usePcbAutorouterCallback } from './usePcbAutorouterCallback';
 import { usePcbMfgAppCallbacks } from './usePcbMfgAppCallbacks';
 
 export type ElectronicsModeSessionDeps = {
@@ -67,6 +68,7 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
     onSendPcbToCam: deps.onSendPcbToCam,
     showToast,
   });
+  const autorouter = usePcbAutorouterCallback({ commitElectronics, showToast });
   const session = useFeatureElectronicsModeSession({
     host,
     electronics: doc.electronics,
@@ -74,6 +76,7 @@ export function useElectronicsModeSession(deps: ElectronicsModeSessionDeps) {
     enclosureBodies,
     ...p3d,
     ...mfg,
+    ...autorouter,
     onCommitElectronics: commitElectronics,
     renderClashOverlay: () =>
       createElement(Pcb3dClashOverlay, {

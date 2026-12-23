@@ -39,3 +39,4 @@ export {
   exportDrawingsSvgFiles,
   exportGerberExcellonZipFile,
 } from './pcbMfgExportService';
+export { cancelActivePcbAutorouter, runPcbAutorouterInWorker } from './pcbAutorouterRunner';

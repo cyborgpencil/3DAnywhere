@@ -6,6 +6,7 @@ import type {
   Pcb3dOverlaySpec,
 } from '@3da/core';
 import type { ElectronicsToolId, ElectronicsWorkspaceView, PcbToolId } from './electronicsTools';
+import type { AutorouterOptions } from './model/autorouterEngine';
 import type { DrcFinding, DrcReport } from './model/drcEngine';
 import type { ErcFinding, ErcReport } from './model/ercEngine';
 import type { Pcb3dClearanceFinding, Pcb3dClearanceReport } from './model/pcb3dClearance';
@@ -31,7 +32,7 @@ export type ElectronicsChromeRenderProps = {
   readonly routingAssistMode: PcbRoutingAssistMode;
   readonly selectedFootprintIds: readonly string[];
   readonly activeNetClassId: string;
-  readonly pcbRightTab: 'route' | 'drc';
+  readonly pcbRightTab: 'route' | 'drc' | 'adv';
   readonly drcReport: DrcReport | null;
   readonly drcFocus: DrcFinding | null;
   readonly selection: SchematicSelection;
@@ -53,7 +54,7 @@ export type ElectronicsChromeRenderProps = {
   readonly onRoutingAssistModeChange: (mode: PcbRoutingAssistMode) => void;
   readonly onSelectFootprints: (ids: readonly string[]) => void;
   readonly onActiveNetClassChange: (id: string) => void;
-  readonly onPcbRightTabChange: (tab: 'route' | 'drc') => void;
+  readonly onPcbRightTabChange: (tab: 'route' | 'drc' | 'adv') => void;
   readonly onRunDrc: () => void;
   readonly onFocusDrcFinding: (finding: DrcFinding) => void;
   readonly onCrossProbeToSchematic: (footprintId: string) => void;
@@ -102,6 +103,10 @@ export type ElectronicsChromeRenderProps = {
     readonly cutDepthMm?: number | undefined;
     readonly isolationPasses?: number | undefined;
   }) => void;
+  readonly autorouterStatus: string | null;
+  readonly autorouterRunning: boolean;
+  readonly onRunAutorouter: (options: AutorouterOptions) => void;
+  readonly onCancelAutorouter: () => void;
 };
 
 export type ElectronicsFeatureSessionDeps = {
@@ -141,6 +146,11 @@ export type ElectronicsFeatureSessionDeps = {
         },
       ) => void)
     | undefined;
+  readonly autorouterStatus?: string | null | undefined;
+  readonly autorouterRunning?: boolean | undefined;
+  readonly onRunAutorouter?:
+    ((data: ElectronicsProjectData, options: AutorouterOptions) => void) | undefined;
+  readonly onCancelAutorouter?: (() => void) | undefined;
   readonly renderClashOverlay?: (() => ReactNode) | undefined;
   readonly onUndo: () => void;
   readonly onRedo: () => void;

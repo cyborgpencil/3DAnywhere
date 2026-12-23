@@ -195,7 +195,10 @@ export type PcbTraceSegment = {
   readonly y2Mm: number;
 };
 
-/** One plated through-hole via connecting PCB copper layers. */
+/** Supported PCB via fabrication structures. */
+export type PcbViaKind = 'through' | 'blind' | 'buried' | 'micro';
+
+/** One plated through-hole, blind, buried, or micro via connecting PCB copper layers. */
 export type PcbVia = {
   readonly id: string;
   readonly netId: string;
@@ -203,6 +206,32 @@ export type PcbVia = {
   readonly yMm: number;
   readonly drillMm: number;
   readonly diameterMm: number;
+  readonly viaKind?: PcbViaKind | undefined;
+  readonly startLayer?: PcbCopperLayer | undefined;
+  readonly endLayer?: PcbCopperLayer | undefined;
+};
+
+/** Differential pair routing rule linking two coupled signal nets. */
+export type PcbDiffPairRule = {
+  readonly id: string;
+  readonly name: string;
+  readonly positiveNetId: string;
+  readonly negativeNetId: string;
+  readonly traceWidthMm: number;
+  readonly gapMm: number;
+  readonly maxSkewMm: number;
+  readonly targetImpedanceOhm?: number | undefined;
+};
+
+/** Panelization array settings for multi-board fabrication panels. */
+export type PcbPanelizationConfig = {
+  readonly enabled: boolean;
+  readonly cols: number;
+  readonly rows: number;
+  readonly gapMm: number;
+  readonly breakawayKind: 'v-score' | 'mouse-bites';
+  readonly railWidthMm: number;
+  readonly fiducials: boolean;
 };
 
 /** Built-in DRC preset identifiers. */
@@ -277,7 +306,7 @@ export type ElectronicsDesignBlock = {
   readonly netLabels: readonly SchematicNetLabel[];
 };
 
-/** 2D PCB layout data synced with the unified netlist (populated in Phases 3-6). */
+/** 2D PCB layout data synced with the unified netlist (populated in Phases 3-7). */
 export type ElectronicsPcb2D = {
   readonly boardOutlineMm: readonly ElectronicsPointMm[];
   readonly linkedSketchId: NodeId | null;
@@ -294,6 +323,8 @@ export type ElectronicsPcb2D = {
   readonly keepouts?: readonly PcbKeepoutZone[] | undefined;
   readonly teardropsEnabled?: boolean | undefined;
   readonly flipDowels?: readonly PcbFlipDowelHole[] | undefined;
+  readonly diffPairs?: readonly PcbDiffPairRule[] | undefined;
+  readonly panelization?: PcbPanelizationConfig | undefined;
 };
 
 /** 3D PCB enclosure-sync metadata (populated in Phase 5). */

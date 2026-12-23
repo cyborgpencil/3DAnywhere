@@ -10,6 +10,7 @@ import type { DrcFinding } from '../model/drcEngine';
 import type { RouteSegmentCoords } from '../model/pcbRouting';
 import type { RatsnestAirwire, WorldPad } from '../model/ratsnest';
 import type { TeardropPolygon } from '../model/routingAssists';
+import { PcbPanelizationOverlay } from './PcbPanelOverlay';
 import { worldToScreen, type SchematicViewportState } from './schematicViewport';
 
 function layerColorHex(layer: PcbCopperLayer): string {
@@ -70,6 +71,7 @@ export function PcbPoursAndKeepoutsLayer(props: {
 }): ReactElement {
   return (
     <g pointerEvents="none">
+      <PcbPanelizationOverlay data={props.data} />
       {props.pours.map((pour) => (
         <PcbPourRegionGroup key={pour.pourId} pour={pour} />
       ))}
@@ -189,6 +191,14 @@ export function PcbBoardOutlineLayer(props: {
   );
 }
 
+function viaRingColor(kind: string | undefined, hi: boolean): string {
+  if (hi) return '#ffffff';
+  if (kind === 'blind') return '#a855f7';
+  if (kind === 'buried') return '#eab308';
+  if (kind === 'micro') return '#2ec4c6';
+  return '#d6c185';
+}
+
 function PcbViasAndAirwires(props: {
   readonly data: ElectronicsProjectData;
   readonly airwires: readonly RatsnestAirwire[];
@@ -204,6 +214,7 @@ function PcbViasAndAirwires(props: {
           <g
             key={v.id}
             data-testid={`pcb-via-${v.id}`}
+            data-via-kind={v.viaKind ?? 'through'}
             data-net-id={v.netId}
             opacity={dimmed ? 0.35 : 1}
           >
@@ -211,7 +222,7 @@ function PcbViasAndAirwires(props: {
               cx={v.xMm}
               cy={v.yMm}
               r={v.diameterMm / 2}
-              fill={hi ? '#ffffff' : '#d6c185'}
+              fill={viaRingColor(v.viaKind, hi)}
               stroke={hi ? '#2ec4c6' : '#1b2025'}
               strokeWidth={0.18}
             />

@@ -213,4 +213,69 @@ describe('electronicsValidation Phase 3 PCB2D fields', () => {
       });
     }).toThrow(/drillMm/i);
   });
+
+  it('validates optional Phase 7 typed vias, diffPairs, and panelization', () => {
+    const base = createDefaultElectronicsProjectData();
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        pcb2d: {
+          ...base.pcb2d,
+          layerCount: 4,
+          vias: [
+            {
+              id: 'v-micro',
+              netId: 'net-1',
+              xMm: 12,
+              yMm: 12,
+              drillMm: 0.15,
+              diameterMm: 0.3,
+              viaKind: 'micro',
+              startLayer: 'top',
+              endLayer: 'in1',
+            },
+          ],
+          diffPairs: [
+            {
+              id: 'dp-usb',
+              name: 'USB',
+              positiveNetId: 'net-dp',
+              negativeNetId: 'net-dm',
+              traceWidthMm: 0.25,
+              gapMm: 0.2,
+              maxSkewMm: 0.5,
+              targetImpedanceOhm: 90,
+            },
+          ],
+          panelization: {
+            enabled: true,
+            cols: 2,
+            rows: 2,
+            gapMm: 2,
+            breakawayKind: 'mouse-bites',
+            railWidthMm: 5,
+            fiducials: true,
+          },
+        },
+      });
+    }).not.toThrow();
+
+    expect(() => {
+      assertValidElectronicsData({
+        ...base,
+        pcb2d: {
+          ...base.pcb2d,
+          panelization: {
+            enabled: true,
+            cols: 0,
+            rows: 2,
+            gapMm: 2,
+            breakawayKind: 'v-score',
+            railWidthMm: 5,
+            fiducials: true,
+          },
+        },
+      });
+    }).toThrow(/cols/i);
+  });
 });

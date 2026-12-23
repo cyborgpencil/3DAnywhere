@@ -3,12 +3,15 @@ import type {
   ElectronicsPcb3D,
   PcbCopperPour,
   PcbCutout,
+  PcbDiffPairRule,
   PcbFlipDowelHole,
   PcbKeepoutZone,
   PcbMountingHole,
+  PcbPanelizationConfig,
 } from './electronicsTypes';
 
 const VALID_LAYERS = new Set(['top', 'bottom', 'in1', 'in2']);
+const VALID_VIA_KINDS = new Set(['through', 'blind', 'buried', 'micro']);
 const VALID_DRC_PRESETS = new Set(['fab-standard', 'shop-cnc']);
 const VALID_KEEPOUT_LAYERS = new Set(['top', 'in1', 'in2', 'bottom', 'all']);
 const VALID_KEEPOUT_KINDS = new Set(['copper', 'via', 'placement']);
@@ -111,6 +114,43 @@ function validatePcbKeepout(zone: PcbKeepoutZone, h: PcbValidationHelpers): void
   }
 }
 
+function validateDiffPair(pair: PcbDiffPairRule, h: PcbValidationHelpers): void {
+  h.assertSafeId(pair.id, 'PCB diff pair');
+  if (typeof pair.name !== 'string' || pair.name.trim().length === 0 || pair.name.length > 64) {
+    throw new Error('PCB diff pair has an invalid name.');
+  }
+  h.assertSafeId(pair.positiveNetId, 'PCB diff pair positiveNetId');
+  h.assertSafeId(pair.negativeNetId, 'PCB diff pair negativeNetId');
+  h.assertPositiveFinite(pair.traceWidthMm, 'PCB diff pair traceWidthMm');
+  h.assertPositiveFinite(pair.gapMm, 'PCB diff pair gapMm');
+  h.assertFinite(pair.maxSkewMm, 'PCB diff pair maxSkewMm');
+  if (pair.maxSkewMm < 0) throw new Error('PCB diff pair maxSkewMm must be non-negative.');
+  if (pair.targetImpedanceOhm !== undefined) {
+    h.assertPositiveFinite(pair.targetImpedanceOhm, 'PCB diff pair targetImpedanceOhm');
+  }
+}
+
+function validatePanelization(panel: PcbPanelizationConfig, h: PcbValidationHelpers): void {
+  if (typeof panel.enabled !== 'boolean' || typeof panel.fiducials !== 'boolean') {
+    throw new Error('PCB panelization boolean flags are invalid.');
+  }
+  if (!Number.isInteger(panel.cols) || panel.cols < 1 || panel.cols > 16) {
+    throw new Error('PCB panelization cols must be an integer between 1 and 16.');
+  }
+  if (!Number.isInteger(panel.rows) || panel.rows < 1 || panel.rows > 16) {
+    throw new Error('PCB panelization rows must be an integer between 1 and 16.');
+  }
+  h.assertFinite(panel.gapMm, 'PCB panelization gapMm');
+  h.assertFinite(panel.railWidthMm, 'PCB panelization railWidthMm');
+  if (panel.gapMm < 0 || panel.railWidthMm < 0) {
+    throw new Error('PCB panelization gapMm and railWidthMm must be non-negative.');
+  }
+  const bk: unknown = panel.breakawayKind;
+  if (bk !== 'v-score' && bk !== 'mouse-bites') {
+    throw new Error('PCB panelization breakawayKind must be v-score or mouse-bites.');
+  }
+}
+
 function validatePcbFlipDowel(dowel: PcbFlipDowelHole, h: PcbValidationHelpers): void {
   h.assertSafeId(dowel.id, 'PCB flip dowel');
   if (typeof dowel.name !== 'string' || dowel.name.trim().length === 0 || dowel.name.length > 64) {
@@ -154,6 +194,11 @@ function validatePcb2dExtras(pcb: ElectronicsPcb2D, h: PcbValidationHelpers): vo
     h.assertArrayCap(pcb.flipDowels, 16, 'PCB flipDowels');
     for (const dowel of pcb.flipDowels) validatePcbFlipDowel(dowel, h);
   }
+  if (pcb.diffPairs !== undefined) {
+    h.assertArrayCap(pcb.diffPairs, 64, 'PCB diffPairs');
+    for (const pair of pcb.diffPairs) validateDiffPair(pair, h);
+  }
+  if (pcb.panelization !== undefined) validatePanelization(pcb.panelization, h);
 }
 
 /** Validates Schema 18 `electronics.pcb2d` including Phase 3-4 optional fields. */
@@ -201,6 +246,15 @@ export function validatePcb2d(pcb: ElectronicsPcb2D, h: PcbValidationHelpers): v
     h.assertFinite(via.yMm, 'PCB via yMm');
     h.assertPositiveFinite(via.drillMm, 'PCB via drillMm');
     h.assertPositiveFinite(via.diameterMm, 'PCB via diameterMm');
+    if (via.viaKind !== undefined && !VALID_VIA_KINDS.has(via.viaKind)) {
+      throw new Error('PCB via viaKind is invalid.');
+    }
+    if (via.startLayer !== undefined && !VALID_LAYERS.has(via.startLayer)) {
+      throw new Error('PCB via startLayer is invalid.');
+    }
+    if (via.endLayer !== undefined && !VALID_LAYERS.has(via.endLayer)) {
+      throw new Error('PCB via endLayer is invalid.');
+    }
   }
   validatePcb2dExtras(pcb, h);
 }

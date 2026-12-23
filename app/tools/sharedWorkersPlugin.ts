@@ -36,6 +36,10 @@ export const SHARED_MODULE_WORKERS: readonly SharedWorkerEntry[] = [
     name: 'meshBoolean.worker',
     entry: pkgWorker('features/mesh-mode/src/meshBoolean.worker.ts'),
   },
+  {
+    name: 'pcbAutorouter.worker',
+    entry: pkgWorker('features/electronics-mode/src/worker/pcbAutorouter.worker.ts'),
+  },
 ];
 
 const WORKER_URL_RE =

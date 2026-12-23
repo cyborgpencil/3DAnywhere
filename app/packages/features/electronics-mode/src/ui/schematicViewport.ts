@@ -1,6 +1,23 @@
 import type { ElectronicsPointMm } from '@3da/core';
 import { getLibraryPart } from '../library';
 
+import { useEffect, type RefObject } from 'react';
+
+/** Attaches a non-passive `wheel` listener so wheel zooming never triggers Chromium passive errors. */
+export function useNonPassiveWheelPreventDefault(ref: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onWheel = (ev: WheelEvent): void => {
+      ev.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, [ref]);
+}
+
 export type SchematicViewportState = {
   /** Screen X offset (CSS px) of world origin `(0, 0)`. */
   readonly panX: number;
