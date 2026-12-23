@@ -67,6 +67,26 @@ export type Part3DPrimitive = {
   readonly colorHex: string;
 };
 
+/** One gate symbol belonging to a multi-gate IC (e.g. dual op-amp A/B + PWR). */
+export type LibraryGateDef = {
+  readonly id: string;
+  readonly suffix: string;
+  readonly pins: readonly SymbolPin[];
+  readonly graphics: readonly SymbolGraphic[];
+  readonly bodyWidthMm: number;
+  readonly bodyHeightMm: number;
+  readonly swappableGroup?: string | undefined;
+  readonly swappablePinGroups?: readonly (readonly string[])[] | undefined;
+};
+
+/** Alternate physical footprint/3D package option for the same logical part. */
+export type LibraryPackageVariant = {
+  readonly id: string;
+  readonly footprintId: string;
+  readonly footprintPads: readonly FootprintPad[];
+  readonly primitive3d: Part3DPrimitive;
+};
+
 /** Complete clean-room MIT starter library part bundling symbol, footprint, and 3D primitive. */
 export type ElectronicsLibraryPart = {
   readonly id: string;
@@ -85,6 +105,9 @@ export type ElectronicsLibraryPart = {
   readonly bodyHeightMm: number;
   readonly footprintPads: readonly FootprintPad[];
   readonly primitive3d: Part3DPrimitive;
+  readonly gates?: readonly LibraryGateDef[] | undefined;
+  readonly packageVariants?: readonly LibraryPackageVariant[] | undefined;
+  readonly swappablePinGroups?: readonly (readonly string[])[] | undefined;
 };
 
 export const LIBRARY_CATEGORIES: readonly {

@@ -67,4 +67,22 @@ describe('Electronics clean-room starter library', () => {
     expect(power.length).toBeGreaterThanOrEqual(6);
     expect(power.every((p) => p.powerSymbol)).toBe(true);
   });
+
+  it('includes multi-gate ICs (LM358, 74HC00) and package variants on passives and ICs', () => {
+    const lm358 = getLibraryPart('ic-lm358-dual');
+    expect(lm358?.gates?.map((g) => g.id)).toEqual(['A', 'B', 'PWR']);
+    expect(lm358?.packageVariants?.map((v) => v.id)).toEqual(['SOIC-8', 'DIP-8']);
+
+    const hc00 = getLibraryPart('ic-74hc00-quad');
+    expect(hc00?.gates?.map((g) => g.id)).toEqual(['A', 'B', 'C', 'D', 'PWR']);
+    expect(hc00?.packageVariants?.map((v) => v.id)).toEqual(['SOIC-14', 'DIP-14']);
+
+    const r0805 = getLibraryPart('r-0805');
+    expect(r0805?.packageVariants?.map((v) => v.footprintId)).toEqual([
+      'R_0603',
+      'R_0805',
+      'R_1206',
+    ]);
+    expect(r0805?.swappablePinGroups).toEqual([['1', '2']]);
+  });
 });

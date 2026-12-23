@@ -80,6 +80,7 @@ export function placePartOnSheet(
   const lib = getLibraryPart(libraryPartId);
   if (!lib) return null;
   const partId = makeLocalId('part');
+  const firstGate = lib.gates && lib.gates.length > 0 ? lib.gates[0] : undefined;
   const instance: SchematicPartInstance = {
     id: partId,
     libraryPartId: lib.id,
@@ -92,6 +93,7 @@ export function placePartOnSheet(
     mirrored: false,
     ...(lib.powerSymbol ? { powerSymbol: true } : {}),
     ...(lib.netOverride ? { netOverride: lib.netOverride } : {}),
+    ...(firstGate ? { gateId: firstGate.id, deviceGroupId: `dev-${partId}` } : {}),
   };
   const next = updateActiveSheet(data, (sheet) => ({
     ...sheet,

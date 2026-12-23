@@ -23,6 +23,51 @@ export type ElectronicsPointMm = {
   readonly yMm: number;
 };
 
+/** Sheet paper size for schematic frame and title block rendering. */
+export type SchematicPaperSize = 'A4' | 'A3' | 'Letter';
+
+/** Schematic sheet border frame and title block metadata. */
+export type SchematicTitleBlock = {
+  readonly title: string;
+  readonly revision: string;
+  readonly author: string;
+  readonly date: string;
+  readonly frameVisible: boolean;
+  readonly paperSize: SchematicPaperSize;
+};
+
+/** Ranged bus segment drawn across a schematic sheet (e.g. `DATA[0..7]`). */
+export type SchematicBus = {
+  readonly id: string;
+  readonly name: string;
+  readonly x1Mm: number;
+  readonly y1Mm: number;
+  readonly x2Mm: number;
+  readonly y2Mm: number;
+};
+
+/** Named reusable attribute set that can be applied to schematic parts. */
+export type ElectronicsAttributeSet = {
+  readonly id: string;
+  readonly name: string;
+  readonly attributes: Readonly<Record<string, string>>;
+};
+
+/** Per-device override stored inside an assembly variant. */
+export type ElectronicsVariantPartOverride = {
+  readonly dnp?: boolean | undefined;
+  readonly value?: string | undefined;
+  readonly mpn?: string | undefined;
+  readonly attributes?: Readonly<Record<string, string>> | undefined;
+};
+
+/** Named assembly variant (e.g. `Default`, `No-Debug`) overriding DNP, Value, MPN, or attributes. */
+export type ElectronicsAssemblyVariant = {
+  readonly id: string;
+  readonly name: string;
+  readonly overrides: Readonly<Record<string, ElectronicsVariantPartOverride>>;
+};
+
 /** One placed symbol or power/ground helper on a schematic sheet. */
 export type SchematicPartInstance = {
   readonly id: string;
@@ -37,6 +82,11 @@ export type SchematicPartInstance = {
   readonly powerSymbol?: boolean | undefined;
   readonly netOverride?: string | undefined;
   readonly attributes?: Readonly<Record<string, string>> | undefined;
+  readonly gateId?: string | undefined;
+  readonly deviceGroupId?: string | undefined;
+  readonly pinSwaps?: Readonly<Record<string, string>> | undefined;
+  readonly packageVariant?: string | undefined;
+  readonly dnp?: boolean | undefined;
 };
 
 /** One orthogonal or straight wire segment on a schematic sheet. */
@@ -75,7 +125,7 @@ export type SchematicNoConnect = {
   readonly yMm: number;
 };
 
-/** One schematic sheet (Phase 1 uses Sheet 1; Phase 2 extends to multi-sheet). */
+/** One schematic sheet (Phase 1 uses Sheet 1; Phase 2 extends to multi-sheet & buses). */
 export type SchematicSheet = {
   readonly id: string;
   readonly name: string;
@@ -87,6 +137,8 @@ export type SchematicSheet = {
   readonly junctions: readonly SchematicJunction[];
   readonly netLabels: readonly SchematicNetLabel[];
   readonly noConnects: readonly SchematicNoConnect[];
+  readonly titleBlock?: SchematicTitleBlock | undefined;
+  readonly buses?: readonly SchematicBus[] | undefined;
 };
 
 /** Canonical connection from a net to one schematic part pin. */
@@ -187,6 +239,9 @@ export type ElectronicsProjectData = {
   readonly nets: readonly ElectronicsNet[];
   readonly pcb2d: ElectronicsPcb2D;
   readonly pcb3d: ElectronicsPcb3D;
+  readonly attributeSets?: readonly ElectronicsAttributeSet[] | undefined;
+  readonly variants?: readonly ElectronicsAssemblyVariant[] | undefined;
+  readonly activeVariantId?: string | undefined;
 };
 
 /** Default unified Electronics project state (1 blank A4-proportioned schematic sheet). */

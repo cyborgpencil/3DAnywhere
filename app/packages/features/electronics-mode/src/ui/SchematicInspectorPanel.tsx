@@ -7,6 +7,7 @@ import {
   type SchematicSelection,
 } from '../model/schematicOps';
 import { GRID_PRESETS_MM } from '../model/units';
+import { PartDepthSection } from './PartDepthSection';
 
 export type SchematicInspectorPanelProps = {
   readonly data: ElectronicsProjectData;
@@ -300,6 +301,7 @@ export function SchematicInspectorPanel(props: SchematicInspectorPanelProps): Re
         highlightedNetId={props.highlightedNetId}
         onHighlightNet={props.onHighlightNet}
       />
+      <PartDepthSection data={data} selectedPart={selectedPart} onCommit={props.onCommit} />
     </div>
   );
 }

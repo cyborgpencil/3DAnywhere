@@ -7,6 +7,9 @@ import type {
 } from '@3da/core';
 import { getLibraryPart } from '../library';
 import type { ElectronicsToolId } from '../electronicsTools';
+import { addBusSegments } from '../model/busOps';
+import type { ErcFinding } from '../model/ercEngine';
+import { resolveEffectivePartFields } from '../model/gateAndPartOps';
 import {
   distanceToSegmentMm,
   findNearestPinSnap,
@@ -25,7 +28,12 @@ import {
 } from '../model/schematicOps';
 import { snapToGrid } from '../model/units';
 import { SchematicPartSvg } from './SchematicPartSvg';
-import { SchematicStageHud, SchematicWireAndLabelLayers } from './SchematicCanvasLayers';
+import {
+  SchematicFrameAndTitleBlock,
+  SchematicSheetBar,
+  SchematicStageHud,
+  SchematicWireAndLabelLayers,
+} from './SchematicCanvasLayers';
 import {
   buildGhostPart,
   fitSheetViewport,
@@ -44,6 +52,8 @@ export type SchematicCanvasProps = {
   readonly placementRotation: ElectronicsRotationDeg;
   readonly highlightedNetId: string | null;
   readonly pendingLabelName: string;
+  readonly pendingBusName: string;
+  readonly ercFocus: ErcFinding | null;
   readonly onToolChange: (tool: ElectronicsToolId) => void;
   readonly onSelectionChange: (sel: SchematicSelection) => void;
   readonly onHighlightNet: (netId: string | null) => void;
@@ -122,11 +132,18 @@ function handleCanvasClickTool(
     }
     return true;
   }
-  if (tool === 'wire') {
+  if (tool === 'wire' || tool === 'bus') {
     if (!wireStart) setWireStart(targetPt);
     else {
       const segs = orthogonalWireSegments(wireStart, targetPt, true);
-      if (segs.length > 0) props.onCommit(addWireSegments(data, segs), 'Add wire');
+      if (segs.length > 0) {
+        props.onCommit(
+          tool === 'bus'
+            ? addBusSegments(data, props.pendingBusName, segs)
+            : addWireSegments(data, segs),
+          tool === 'bus' ? 'Add bus' : 'Add wire',
+        );
+      }
       setWireStart(null);
     }
     return true;
@@ -322,6 +339,7 @@ function SchematicSvgContent(props: {
   readonly size: { readonly width: number; readonly height: number };
   readonly selection: SchematicSelection;
   readonly highlightedNetId: string | null;
+  readonly isBusTool: boolean;
   readonly wirePreview: readonly {
     readonly x1Mm: number;
     readonly y1Mm: number;
@@ -329,6 +347,7 @@ function SchematicSvgContent(props: {
     readonly y2Mm: number;
   }[];
   readonly pinSnapPoint: ElectronicsPointMm | null;
+  readonly ercFocus: ErcFinding | null;
   readonly ghost: ReturnType<typeof buildGhostPart>;
   readonly onPartPointerDown: (partId: string, e: React.PointerEvent<SVGGElement>) => void;
 }): ReactElement {
@@ -349,35 +368,32 @@ function SchematicSvgContent(props: {
         </pattern>
       </defs>
       <rect x={-500} y={-500} width={1500} height={1500} fill="url(#elec-dot-grid)" />
-      <rect
-        x={0}
-        y={0}
-        width={props.sheet.widthMm}
-        height={props.sheet.heightMm}
-        fill="none"
-        stroke="#46515c"
-        strokeWidth={0.5}
-        strokeDasharray="2 1.5"
-      />
+      <SchematicFrameAndTitleBlock data={props.data} sheet={props.sheet} />
       <SchematicWireAndLabelLayers
         sheet={props.sheet}
         selection={props.selection}
         highlightedNetId={props.highlightedNetId}
+        isBusTool={props.isBusTool}
         wirePreview={props.wirePreview}
         pinSnapPoint={props.pinSnapPoint}
+        ercFocus={props.ercFocus}
       />
       {props.sheet.parts.map((part) => {
         const lib = getLibraryPart(part.libraryPartId);
-        return lib ? (
+        if (!lib) return null;
+        const eff = resolveEffectivePartFields(props.data, part);
+        return (
           <SchematicPartSvg
             key={part.id}
             part={part}
             libPart={lib}
             view={props.view}
             selected={props.selection.partIds.includes(part.id)}
+            displayValue={eff.value}
+            dnp={eff.dnp}
             onPointerDown={props.onPartPointerDown}
           />
-        ) : null;
+        );
       })}
       {props.ghost ? (
         <SchematicPartSvg
@@ -392,6 +408,22 @@ function SchematicSvgContent(props: {
   );
 }
 
+function useErcFocusPan(
+  focus: ErcFinding | null,
+  sheetId: string,
+  size: { readonly width: number; readonly height: number },
+  setView: React.Dispatch<React.SetStateAction<SchematicViewportState>>,
+): void {
+  useEffect(() => {
+    if (!focus || focus.sheetId !== sheetId) return;
+    setView((prev) => ({
+      ...prev,
+      panX: size.width / 2 - focus.xMm * prev.pxPerMm,
+      panY: size.height / 2 - focus.yMm * prev.pxPerMm,
+    }));
+  }, [focus, setView, sheetId, size.height, size.width]);
+}
+
 /** Interactive 2D SVG schematic stage with grid, pan, zoom, snap-to-pin, and unified nets. */
 export function SchematicCanvas(props: SchematicCanvasProps): ReactElement {
   const { data, tool, selection } = props;
@@ -399,6 +431,7 @@ export function SchematicCanvas(props: SchematicCanvasProps): ReactElement {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const { size, view, setView } = useCanvasSizing(stageRef);
   const h = useSchematicPointerHandlers(props, sheet, stageRef, view, setView);
+  useErcFocusPan(props.ercFocus, sheet.id, size, setView);
   const pinSnap = useMemo(
     () =>
       tool === 'wire' || tool === 'noconnect'
@@ -443,11 +476,14 @@ export function SchematicCanvas(props: SchematicCanvasProps): ReactElement {
         size={size}
         selection={selection}
         highlightedNetId={props.highlightedNetId}
+        isBusTool={tool === 'bus'}
         wirePreview={wirePreview}
         pinSnapPoint={pinSnap?.point ?? null}
+        ercFocus={props.ercFocus}
         ghost={ghost}
         onPartPointerDown={h.onPartPointerDown}
       />
+      <SchematicSheetBar data={data} onCommit={props.onCommit} />
       <SchematicStageHud
         data={data}
         sheet={sheet}

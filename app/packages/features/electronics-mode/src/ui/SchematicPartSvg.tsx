@@ -1,6 +1,11 @@
 import type { ReactElement } from 'react';
 import type { SchematicPartInstance } from '@3da/core';
-import type { ElectronicsLibraryPart, SymbolGraphic, SymbolPin } from '../library';
+import {
+  resolvePartActiveSymbol,
+  type ElectronicsLibraryPart,
+  type SymbolGraphic,
+  type SymbolPin,
+} from '../library';
 import { worldToScreen, type SchematicViewportState } from './schematicViewport';
 
 function renderGraphic(g: SymbolGraphic, idx: number, stroke: string): ReactElement {
@@ -88,21 +93,25 @@ function PinMarker(props: { readonly pin: SymbolPin; readonly stroke: string }):
 
 function PartLabels(props: {
   readonly part: SchematicPartInstance;
+  readonly sym: ReturnType<typeof resolvePartActiveSymbol>;
   readonly libPart: ElectronicsLibraryPart;
   readonly stroke: string;
+  readonly displayValue: string;
+  readonly dnp: boolean;
 }): ReactElement {
-  const { part, libPart, stroke } = props;
+  const { part, sym, libPart, stroke, displayValue, dnp } = props;
   const isPower = Boolean(part.powerSymbol || libPart.powerSymbol);
   const rad = (part.rotationDeg * Math.PI) / 180;
   const sinR = Math.sin(rad);
   const cosR = Math.cos(rad);
   const sx = part.mirrored ? -1 : 1;
   const isVertical = part.rotationDeg === 90 || part.rotationDeg === 270;
-  const halfH = (isVertical ? libPart.bodyWidthMm : libPart.bodyHeightMm) / 2;
-  const pinYs = libPart.pins.map((p) => p.xMm * sx * sinR + p.yMm * cosR);
+  const halfH = (isVertical ? sym.bodyWidthMm : sym.bodyHeightMm) / 2;
+  const pinYs = sym.pins.map((p) => p.xMm * sx * sinR + p.yMm * cosR);
   const minBoundY = Math.min(-halfH, ...pinYs);
   const maxBoundY = Math.max(halfH, ...pinYs);
   const labelY = isPower ? (libPart.netOverride === 'GND' ? 6.8 : -4.8) : minBoundY - 1.8;
+  const refLabel = sym.gateDef ? `${part.refDes}${sym.gateDef.suffix}` : part.refDes;
   if (isPower) {
     return (
       <text
@@ -113,7 +122,7 @@ function PartLabels(props: {
         textAnchor="middle"
         fill={stroke}
       >
-        {part.value}
+        {displayValue}
       </text>
     );
   }
@@ -127,16 +136,16 @@ function PartLabels(props: {
         textAnchor="middle"
         fill={stroke}
       >
-        {part.refDes}
+        {refLabel}
       </text>
       <text
         x={part.xMm}
         y={part.yMm + maxBoundY + 3.0}
         fontSize={2.0}
         textAnchor="middle"
-        fill="#9fb0bf"
+        fill={dnp ? '#ff9f1c' : '#9fb0bf'}
       >
-        {part.value}
+        {dnp ? `${displayValue} [DNP]` : displayValue}
       </text>
     </>
   );
@@ -148,27 +157,33 @@ export type SchematicPartSvgProps = {
   readonly view: SchematicViewportState;
   readonly selected: boolean;
   readonly ghost?: boolean | undefined;
+  readonly displayValue?: string | undefined;
+  readonly dnp?: boolean | undefined;
   readonly onPointerDown?:
     ((partId: string, e: React.PointerEvent<SVGGElement>) => void) | undefined;
 };
 
-/** Renders one clean-room schematic symbol with pins, RefDes, Value, and sync attributes. */
+/** Renders one clean-room schematic symbol with pins, RefDes, gate suffix, Value, and DNP badge. */
 export function SchematicPartSvg(props: SchematicPartSvgProps): ReactElement {
   const { part, libPart, view, selected, ghost } = props;
-  const stroke = ghost ? '#2ec4c6' : selected ? '#ff9f1c' : '#e4eaee';
+  const sym = resolvePartActiveSymbol(part, libPart);
+  const stroke = ghost ? '#2ec4c6' : selected ? '#ff9f1c' : props.dnp ? '#b8864b' : '#e4eaee';
   const screen = worldToScreen(part.xMm, part.yMm, view);
   const scaleX = part.mirrored ? -1 : 1;
   const transform = `translate(${String(part.xMm)} ${String(part.yMm)}) rotate(${String(part.rotationDeg)}) scale(${String(scaleX)} 1)`;
+  const displayValue = props.displayValue ?? part.value;
   return (
     <g
       data-testid={ghost ? 'elec-part-ghost' : `elec-part-${part.refDes}`}
       data-part-id={ghost ? undefined : part.id}
       data-refdes={part.refDes}
+      data-gate={sym.gateDef?.id}
+      data-dnp={props.dnp ? 'true' : undefined}
       data-world-x={part.xMm.toFixed(2)}
       data-world-y={part.yMm.toFixed(2)}
       data-screen-x={screen.x.toFixed(1)}
       data-screen-y={screen.y.toFixed(1)}
-      opacity={ghost ? 0.65 : 1}
+      opacity={ghost ? 0.65 : props.dnp ? 0.72 : 1}
       className={ghost ? 'elec-part-ghost' : 'elec-part'}
       onPointerDown={
         ghost || !props.onPointerDown
@@ -181,10 +196,10 @@ export function SchematicPartSvg(props: SchematicPartSvgProps): ReactElement {
       <g transform={transform}>
         {selected && !ghost ? (
           <rect
-            x={-libPart.bodyWidthMm / 2 - 1.2}
-            y={-libPart.bodyHeightMm / 2 - 1.2}
-            width={libPart.bodyWidthMm + 2.4}
-            height={libPart.bodyHeightMm + 2.4}
+            x={-sym.bodyWidthMm / 2 - 1.2}
+            y={-sym.bodyHeightMm / 2 - 1.2}
+            width={sym.bodyWidthMm + 2.4}
+            height={sym.bodyHeightMm + 2.4}
             rx={1}
             fill="rgba(255, 159, 28, 0.12)"
             stroke="#ff9f1c"
@@ -192,12 +207,23 @@ export function SchematicPartSvg(props: SchematicPartSvgProps): ReactElement {
             strokeDasharray="1.2 0.8"
           />
         ) : null}
-        {libPart.graphics.map((g, idx) => renderGraphic(g, idx, stroke))}
-        {libPart.pins.map((pin) => (
-          <PinMarker key={pin.number} pin={pin} stroke={stroke} />
+        {sym.graphics.map((g, idx) => renderGraphic(g, idx, stroke))}
+        {sym.pins.map((pin) => (
+          <PinMarker
+            key={`${pin.number}-${String(pin.xMm)}-${String(pin.yMm)}`}
+            pin={pin}
+            stroke={stroke}
+          />
         ))}
       </g>
-      <PartLabels part={part} libPart={libPart} stroke={stroke} />
+      <PartLabels
+        part={part}
+        sym={sym}
+        libPart={libPart}
+        stroke={stroke}
+        displayValue={displayValue}
+        dnp={Boolean(props.dnp)}
+      />
     </g>
   );
 }

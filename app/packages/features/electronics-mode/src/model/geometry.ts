@@ -5,7 +5,12 @@ import type {
   SchematicSheet,
   SchematicWire,
 } from '@3da/core';
-import { getLibraryPart, type ElectronicsLibraryPart, type SymbolPin } from '../library';
+import {
+  getLibraryPart,
+  resolvePartActiveSymbol,
+  type ElectronicsLibraryPart,
+  type SymbolPin,
+} from '../library';
 
 const COORD_EPS = 0.01;
 
@@ -139,7 +144,8 @@ export function findNearestPinSnap(
   for (const part of sheet.parts) {
     const lib = getLibraryPart(part.libraryPartId);
     if (!lib) continue;
-    for (const pin of lib.pins) {
+    const sym = resolvePartActiveSymbol(part, lib);
+    for (const pin of sym.pins) {
       const pt = transformPinWorldMm(part, pin);
       const dist = Math.hypot(pt.xMm - worldPt.xMm, pt.yMm - worldPt.yMm);
       if (dist <= maxDistMm && (!best || dist < best.dist)) {

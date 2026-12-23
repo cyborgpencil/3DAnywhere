@@ -1,11 +1,15 @@
 import type {
+  ElectronicsAssemblyVariant,
+  ElectronicsAttributeSet,
   ElectronicsNet,
   ElectronicsNetClass,
   ElectronicsPcb2D,
   ElectronicsPcb3D,
   ElectronicsProjectData,
+  SchematicBus,
   SchematicPartInstance,
   SchematicSheet,
+  SchematicTitleBlock,
 } from './electronicsTypes';
 import type { ProjectDocument } from './types';
 
@@ -21,7 +25,104 @@ const VALID_UNITS = new Set(['mm', 'mil', 'in']);
 const VALID_ROTATIONS = new Set([0, 90, 180, 270]);
 const VALID_LAYERS = new Set(['top', 'bottom', 'in1', 'in2']);
 const VALID_DRC_PRESETS = new Set(['fab-standard', 'shop-cnc']);
+const VALID_PAPER_SIZES = new Set(['A4', 'A3', 'Letter']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function assertSafeStringMap(map: unknown, label: string, maxEntries = 64): void {
+  if (typeof map !== 'object' || map === null || Array.isArray(map)) {
+    throw new Error(`${label} must be a plain record.`);
+  }
+  const entries = Object.entries(map as Record<string, unknown>);
+  if (entries.length > maxEntries) {
+    throw new Error(`${label} has too many entries (max ${String(maxEntries)}).`);
+  }
+  for (const [k, v] of entries) {
+    if (k.trim().length === 0 || k.length > 64 || FORBIDDEN_KEYS.has(k)) {
+      throw new Error(`${label} has an invalid key.`);
+    }
+    if (typeof v !== 'string' || v.length > 256) {
+      throw new Error(`${label} values must be strings (max 256 chars).`);
+    }
+  }
+}
+
+function validateTitleBlock(tb: SchematicTitleBlock): void {
+  if (typeof tb.title !== 'string' || tb.title.length > 120) {
+    throw new Error('Title block title is invalid.');
+  }
+  if (typeof tb.revision !== 'string' || tb.revision.length > 32) {
+    throw new Error('Title block revision is invalid.');
+  }
+  if (typeof tb.author !== 'string' || tb.author.length > 80) {
+    throw new Error('Title block author is invalid.');
+  }
+  if (typeof tb.date !== 'string' || tb.date.length > 32) {
+    throw new Error('Title block date is invalid.');
+  }
+  if (typeof tb.frameVisible !== 'boolean') {
+    throw new Error('Title block frameVisible must be a boolean.');
+  }
+  if (!VALID_PAPER_SIZES.has(tb.paperSize)) {
+    throw new Error('Title block paperSize must be A4, A3, or Letter.');
+  }
+}
+
+function validateBus(bus: SchematicBus): void {
+  assertSafeId(bus.id, 'Schematic bus');
+  if (typeof bus.name !== 'string' || bus.name.trim().length === 0 || bus.name.length > 80) {
+    throw new Error('Schematic bus has an invalid name.');
+  }
+  assertFinite(bus.x1Mm, 'Schematic bus x1Mm');
+  assertFinite(bus.y1Mm, 'Schematic bus y1Mm');
+  assertFinite(bus.x2Mm, 'Schematic bus x2Mm');
+  assertFinite(bus.y2Mm, 'Schematic bus y2Mm');
+}
+
+function validateAttributeSet(set: ElectronicsAttributeSet): void {
+  assertSafeId(set.id, 'Attribute set');
+  if (typeof set.name !== 'string' || set.name.trim().length === 0 || set.name.length > 64) {
+    throw new Error('Attribute set has an invalid name.');
+  }
+  assertSafeStringMap(set.attributes, 'Attribute set attributes');
+}
+
+function validateVariant(variant: ElectronicsAssemblyVariant): void {
+  assertSafeId(variant.id, 'Assembly variant');
+  if (
+    typeof variant.name !== 'string' ||
+    variant.name.trim().length === 0 ||
+    variant.name.length > 64
+  ) {
+    throw new Error('Assembly variant has an invalid name.');
+  }
+  const raw: unknown = variant.overrides;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error('Assembly variant overrides must be a plain record.');
+  }
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length > ELECTRONICS_MAX_PARTS_PER_SHEET * 4) {
+    throw new Error('Assembly variant has too many part overrides.');
+  }
+  for (const [k, ov] of entries) {
+    assertSafeId(k, 'Assembly variant override key');
+    if (typeof ov !== 'object' || ov === null || Array.isArray(ov)) {
+      throw new Error('Assembly variant override must be an object.');
+    }
+    const rec = ov as Record<string, unknown>;
+    if (rec.dnp !== undefined && typeof rec.dnp !== 'boolean') {
+      throw new Error('Assembly variant dnp override must be a boolean.');
+    }
+    if (rec.value !== undefined && (typeof rec.value !== 'string' || rec.value.length > 128)) {
+      throw new Error('Assembly variant value override is invalid.');
+    }
+    if (rec.mpn !== undefined && (typeof rec.mpn !== 'string' || rec.mpn.length > 128)) {
+      throw new Error('Assembly variant MPN override is invalid.');
+    }
+    if (rec.attributes !== undefined) {
+      assertSafeStringMap(rec.attributes, 'Assembly variant attributes');
+    }
+  }
+}
 
 function assertSafeId(value: unknown, label: string): void {
   if (
@@ -78,6 +179,22 @@ function validatePart(part: SchematicPartInstance): void {
   if (typeof part.mirrored !== 'boolean') {
     throw new Error('Schematic part mirrored flag must be a boolean.');
   }
+  if (part.attributes !== undefined) {
+    assertSafeStringMap(part.attributes, 'Schematic part attributes');
+  }
+  if (part.gateId !== undefined) assertSafeId(part.gateId, 'Schematic part gateId');
+  if (part.deviceGroupId !== undefined) {
+    assertSafeId(part.deviceGroupId, 'Schematic part deviceGroupId');
+  }
+  if (part.pinSwaps !== undefined) {
+    assertSafeStringMap(part.pinSwaps, 'Schematic part pinSwaps', 128);
+  }
+  if (part.packageVariant !== undefined && part.packageVariant.length > 64) {
+    throw new Error('Schematic part packageVariant is invalid.');
+  }
+  if (part.dnp !== undefined && typeof part.dnp !== 'boolean') {
+    throw new Error('Schematic part dnp flag must be a boolean.');
+  }
 }
 
 function validateSheet(sheet: SchematicSheet): void {
@@ -130,6 +247,11 @@ function validateSheet(sheet: SchematicSheet): void {
     assertSafeId(nc.id, 'Schematic No-Connect');
     assertFinite(nc.xMm, 'Schematic No-Connect xMm');
     assertFinite(nc.yMm, 'Schematic No-Connect yMm');
+  }
+  if (sheet.titleBlock !== undefined) validateTitleBlock(sheet.titleBlock);
+  if (sheet.buses !== undefined) {
+    assertArrayCap(sheet.buses, ELECTRONICS_MAX_WIRES_PER_SHEET, 'Schematic buses');
+    for (const bus of sheet.buses) validateBus(bus);
   }
 }
 
@@ -250,6 +372,17 @@ export function assertValidElectronicsData(data: ElectronicsProjectData): void {
   for (const net of data.nets) validateNet(net);
   validatePcb2d(data.pcb2d);
   validatePcb3d(data.pcb3d);
+  if (data.attributeSets !== undefined) {
+    assertArrayCap(data.attributeSets, 64, 'Electronics attributeSets');
+    for (const set of data.attributeSets) validateAttributeSet(set);
+  }
+  if (data.variants !== undefined) {
+    assertArrayCap(data.variants, 32, 'Electronics variants');
+    for (const variant of data.variants) validateVariant(variant);
+  }
+  if (data.activeVariantId !== undefined) {
+    assertSafeId(data.activeVariantId, 'Electronics activeVariantId');
+  }
 }
 
 /** Validates optional Schema 18 `electronics` data on a project document. */

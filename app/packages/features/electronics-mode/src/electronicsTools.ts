@@ -1,11 +1,13 @@
 import type { LeftRailPartAction } from '@3da/ui';
 
-export type ElectronicsToolId = 'select' | 'place' | 'wire' | 'label' | 'power' | 'noconnect';
+export type ElectronicsToolId =
+  'select' | 'place' | 'wire' | 'bus' | 'label' | 'power' | 'noconnect';
 
 export const ELECTRONICS_TOOL_LABELS: Readonly<Record<ElectronicsToolId, string>> = {
   select: 'Select',
   place: 'Place Part',
   wire: 'Wire',
+  bus: 'Bus',
   label: 'Net Label',
   power: 'Power / GND',
   noconnect: 'No-Connect',
@@ -32,6 +34,13 @@ const TOOL_SPECS: readonly {
     label: 'Wire',
     icon: 'line',
     tip: 'Draw orthogonal wire',
+  },
+  {
+    id: 'bus',
+    testId: 'rail-elec-bus',
+    label: 'Bus',
+    icon: 'spline',
+    tip: 'Draw ranged bus (e.g. DATA[0..7])',
   },
   { id: 'label', testId: 'rail-elec-label', label: 'Label', icon: 'text', tip: 'Place net label' },
   {

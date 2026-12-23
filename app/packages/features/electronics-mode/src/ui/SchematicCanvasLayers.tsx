@@ -1,7 +1,110 @@
 import type { ReactElement } from 'react';
 import type { ElectronicsPointMm, ElectronicsProjectData, SchematicSheet } from '@3da/core';
-import { formatElectronicsCoord } from '../model/units';
+import type { ErcFinding } from '../model/ercEngine';
 import type { SchematicSelection } from '../model/schematicOps';
+import { addSchematicSheet, defaultTitleBlock, setActiveSheet } from '../model/sheetOps';
+import { formatElectronicsCoord } from '../model/units';
+
+export function SchematicFrameAndTitleBlock(props: {
+  readonly data: ElectronicsProjectData;
+  readonly sheet: SchematicSheet;
+}): ReactElement | null {
+  const { data, sheet } = props;
+  const tb = sheet.titleBlock ?? defaultTitleBlock(sheet.name);
+  if (!tb.frameVisible) return null;
+  const w = sheet.widthMm;
+  const h = sheet.heightMm;
+  const boxW = 68;
+  const boxH = 22;
+  const bx = w - boxW - 2;
+  const by = h - boxH - 2;
+  return (
+    <g data-testid="elec-titleblock-svg" pointerEvents="none">
+      <rect
+        x={0}
+        y={0}
+        width={w}
+        height={h}
+        fill="none"
+        stroke="#36424d"
+        strokeWidth={0.55}
+        strokeDasharray="2.5 1.8"
+      />
+      <rect
+        x={bx}
+        y={by}
+        width={boxW}
+        height={boxH}
+        fill="#14191f"
+        stroke="#455461"
+        strokeWidth={0.45}
+      />
+      <text x={bx + 2.5} y={by + 5.8} fontSize={2.8} fontWeight={700} fill="#d7e1e9">
+        {tb.title || sheet.name}
+      </text>
+      <text x={bx + 2.5} y={by + 11.2} fontSize={2.1} fill="#9fb0bf">
+        Rev {tb.revision} · {tb.paperSize} · Sheet {sheet.index + 1}/{data.sheets.length}
+      </text>
+      <text x={bx + 2.5} y={by + 16.5} fontSize={1.9} fill="#8292a0">
+        {tb.author ? `${tb.author} · ` : ''}
+        {tb.date}
+      </text>
+    </g>
+  );
+}
+
+function SchematicBusLayer(props: {
+  readonly sheet: SchematicSheet;
+  readonly isBusTool: boolean;
+  readonly busPreview: readonly {
+    readonly x1Mm: number;
+    readonly y1Mm: number;
+    readonly x2Mm: number;
+    readonly y2Mm: number;
+  }[];
+}): ReactElement {
+  return (
+    <>
+      {(props.sheet.buses ?? []).map((bus) => (
+        <g key={bus.id} data-testid={`elec-bus-${bus.id}`}>
+          <line
+            x1={bus.x1Mm}
+            y1={bus.y1Mm}
+            x2={bus.x2Mm}
+            y2={bus.y2Mm}
+            stroke="#4ea8de"
+            strokeWidth={1.25}
+            strokeLinecap="round"
+          />
+          <text
+            x={(bus.x1Mm + bus.x2Mm) / 2}
+            y={Math.min(bus.y1Mm, bus.y2Mm) - 1.6}
+            fontSize={2.2}
+            fontWeight={700}
+            textAnchor="middle"
+            fill="#8fd3ff"
+          >
+            {bus.name}
+          </text>
+        </g>
+      ))}
+      {props.isBusTool
+        ? props.busPreview.map((seg, i) => (
+            <line
+              key={i}
+              x1={seg.x1Mm}
+              y1={seg.y1Mm}
+              x2={seg.x2Mm}
+              y2={seg.y2Mm}
+              stroke="#4ea8de"
+              strokeWidth={1.1}
+              strokeDasharray="1.8 1.2"
+            />
+          ))
+        : null}
+    </>
+  );
+}
 
 function SchematicWireLayer(props: {
   readonly sheet: SchematicSheet;
@@ -65,8 +168,9 @@ function SchematicLabelAndNcLayer(props: {
   readonly sheet: SchematicSheet;
   readonly highlightedNetId: string | null;
   readonly pinSnapPoint: ElectronicsPointMm | null;
+  readonly ercFocus: ErcFinding | null;
 }): ReactElement {
-  const { sheet, highlightedNetId, pinSnapPoint } = props;
+  const { sheet, highlightedNetId, pinSnapPoint, ercFocus } = props;
   return (
     <>
       {sheet.netLabels.map((lbl) => (
@@ -102,6 +206,18 @@ function SchematicLabelAndNcLayer(props: {
           strokeWidth={0.45}
         />
       ) : null}
+      {ercFocus && ercFocus.sheetId === sheet.id ? (
+        <circle
+          data-testid="elec-erc-focus"
+          cx={ercFocus.xMm}
+          cy={ercFocus.yMm}
+          r={4.2}
+          fill="rgba(255, 107, 107, 0.14)"
+          stroke={ercFocus.severity === 'error' ? '#ff6b6b' : '#ff9f1c'}
+          strokeWidth={0.65}
+          strokeDasharray="1.6 1.0"
+        />
+      ) : null}
     </>
   );
 }
@@ -110,6 +226,7 @@ export function SchematicWireAndLabelLayers(props: {
   readonly sheet: SchematicSheet;
   readonly selection: SchematicSelection;
   readonly highlightedNetId: string | null;
+  readonly isBusTool: boolean;
   readonly wirePreview: readonly {
     readonly x1Mm: number;
     readonly y1Mm: number;
@@ -117,21 +234,67 @@ export function SchematicWireAndLabelLayers(props: {
     readonly y2Mm: number;
   }[];
   readonly pinSnapPoint: ElectronicsPointMm | null;
+  readonly ercFocus: ErcFinding | null;
 }): ReactElement {
   return (
     <>
+      <SchematicBusLayer
+        sheet={props.sheet}
+        isBusTool={props.isBusTool}
+        busPreview={props.wirePreview}
+      />
       <SchematicWireLayer
         sheet={props.sheet}
         selection={props.selection}
         highlightedNetId={props.highlightedNetId}
-        wirePreview={props.wirePreview}
+        wirePreview={props.isBusTool ? [] : props.wirePreview}
       />
       <SchematicLabelAndNcLayer
         sheet={props.sheet}
         highlightedNetId={props.highlightedNetId}
         pinSnapPoint={props.pinSnapPoint}
+        ercFocus={props.ercFocus}
       />
     </>
+  );
+}
+
+export function SchematicSheetBar(props: {
+  readonly data: ElectronicsProjectData;
+  readonly onCommit: (next: ElectronicsProjectData, label: string) => void;
+}): ReactElement {
+  return (
+    <div className="elec-sheet-bar" data-testid="elec-sheet-bar" role="tablist" aria-label="Sheets">
+      {props.data.sheets.map((s) => {
+        const active = s.id === props.data.activeSheetId;
+        return (
+          <button
+            key={s.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            data-testid={`elec-sheet-tab-${String(s.index + 1)}`}
+            className={`elec-hud-btn${active ? ' elec-btn--on' : ''}`}
+            onClick={() => {
+              props.onCommit(setActiveSheet(props.data, s.id), `Switch to ${s.name}`);
+            }}
+          >
+            {s.name}
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        data-testid="elec-sheet-bar-add"
+        className="elec-hud-btn"
+        aria-label="Add schematic sheet"
+        onClick={() => {
+          props.onCommit(addSchematicSheet(props.data).data, 'Add sheet');
+        }}
+      >
+        + Sheet
+      </button>
+    </div>
   );
 }
 

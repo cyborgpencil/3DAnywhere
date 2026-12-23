@@ -3,12 +3,9 @@ import type {
   ElectronicsNetPinRef,
   ElectronicsProjectData,
   PcbFootprintInstance,
-  SchematicJunction,
-  SchematicNetLabel,
   SchematicSheet,
-  SchematicWire,
 } from '@3da/core';
-import { getLibraryPart } from '../library';
+import { getLibraryPart, resolvePartActiveSymbol, resolvePartFootprintId } from '../library';
 import { isPointOnSegmentInterior, pointKey, roundMm, transformPinWorldMm } from './geometry';
 
 class UnionFind {
@@ -74,6 +71,10 @@ function collectAutoJunctions(sheet: SchematicSheet): readonly JunctionCandidate
   return [...out.values()];
 }
 
+function sheetPointKey(sheetId: string, xMm: number, yMm: number): string {
+  return `${sheetId}|${pointKey(xMm, yMm)}`;
+}
+
 function connectSheetElements(
   sheet: SchematicSheet,
   uf: UnionFind,
@@ -81,24 +82,25 @@ function connectSheetElements(
 ): void {
   const junctions = collectAutoJunctions(sheet);
   for (const w of sheet.wires) {
-    const k1 = pointKey(w.x1Mm, w.y1Mm);
-    const k2 = pointKey(w.x2Mm, w.y2Mm);
+    const k1 = sheetPointKey(sheet.id, w.x1Mm, w.y1Mm);
+    const k2 = sheetPointKey(sheet.id, w.x2Mm, w.y2Mm);
     uf.union(k1, k2);
     for (const j of junctions) {
-      if (isPointOnSegmentInterior(j.xMm, j.yMm, w)) uf.union(k1, j.key);
+      if (isPointOnSegmentInterior(j.xMm, j.yMm, w)) uf.union(k1, `${sheet.id}|${j.key}`);
     }
   }
   for (const part of sheet.parts) {
     const lib = getLibraryPart(part.libraryPartId);
     if (!lib) continue;
-    for (const pin of lib.pins) {
+    const sym = resolvePartActiveSymbol(part, lib);
+    for (const pin of sym.pins) {
       const pt = transformPinWorldMm(part, pin);
-      const k = pointKey(pt.xMm, pt.yMm);
+      const k = sheetPointKey(sheet.id, pt.xMm, pt.yMm);
       uf.add(k);
       if (part.powerSymbol || lib.powerSymbol) continue;
       const list = pinMap.get(k) ?? [];
       list.push({
-        partId: part.id,
+        partId: part.deviceGroupId ?? part.id,
         refDes: part.refDes,
         pinNumber: pin.number,
         pinName: pin.name,
@@ -107,7 +109,7 @@ function connectSheetElements(
     }
   }
   for (const lbl of sheet.netLabels) {
-    uf.add(pointKey(lbl.xMm, lbl.yMm));
+    uf.add(sheetPointKey(sheet.id, lbl.xMm, lbl.yMm));
   }
 }
 
@@ -127,11 +129,11 @@ function computeNamedRoots(data: ElectronicsProjectData, uf: UnionFind): Map<str
       const netName = part.netOverride ?? lib?.netOverride;
       if ((part.powerSymbol || lib?.powerSymbol) && netName && lib?.pins[0]) {
         const pt = transformPinWorldMm(part, lib.pins[0]);
-        addName(pointKey(pt.xMm, pt.yMm), netName);
+        addName(sheetPointKey(sheet.id, pt.xMm, pt.yMm), netName);
       }
     }
     for (const lbl of sheet.netLabels) {
-      addName(pointKey(lbl.xMm, lbl.yMm), lbl.name);
+      addName(sheetPointKey(sheet.id, lbl.xMm, lbl.yMm), lbl.name);
     }
   }
   const byName = new Map<string, string>();
@@ -154,29 +156,34 @@ function syncFootprints(data: ElectronicsProjectData): readonly PcbFootprintInst
   const existingByPartId = new Map<string, PcbFootprintInstance>(
     data.pcb2d.footprints.map((fp) => [fp.partId, fp]),
   );
+  const seenDeviceIds = new Set<string>();
   const next: PcbFootprintInstance[] = [];
   let autoIdx = 0;
   for (const sheet of data.sheets) {
     for (const part of sheet.parts) {
       const lib = getLibraryPart(part.libraryPartId);
       if (part.powerSymbol || lib?.powerSymbol || !lib?.footprintId) continue;
-      const existing = existingByPartId.get(part.id);
+      const deviceId = part.deviceGroupId ?? part.id;
+      if (seenDeviceIds.has(deviceId)) continue;
+      seenDeviceIds.add(deviceId);
+      const footprintId = resolvePartFootprintId(part, lib);
+      const existing = existingByPartId.get(deviceId);
       if (existing) {
         next.push({
           ...existing,
           refDes: part.refDes,
           value: part.value,
-          footprintId: lib.footprintId,
+          footprintId,
         });
       } else {
         const col = autoIdx % 4;
         const row = Math.floor(autoIdx / 4);
         next.push({
-          id: `fp-${part.id}`,
-          partId: part.id,
+          id: `fp-${deviceId}`,
+          partId: deviceId,
           refDes: part.refDes,
           value: part.value,
-          footprintId: lib.footprintId,
+          footprintId,
           xMm: roundMm(12 + col * 12),
           yMm: roundMm(12 + row * 10),
           rotationDeg: 0,
@@ -194,16 +201,12 @@ function isPowerNetName(name: string): boolean {
   return /^(gnd|vcc|vdd|vss|vbus|\+\d)/i.test(name.trim());
 }
 
-/**
- * Rebuilds auto-junctions, canonical unified nets (preserving existing net UUIDs where names
- * match), wire/label net IDs, and synced 2D PCB footprints from schematic sheets.
- */
-export function recomputeUnifiedModel(data: ElectronicsProjectData): ElectronicsProjectData {
-  const uf = new UnionFind();
-  const pinMap = new Map<string, ElectronicsNetPinRef[]>();
-  for (const sheet of data.sheets) connectSheetElements(sheet, uf, pinMap);
-  const rootToName = computeNamedRoots(data, uf);
-
+function buildNetsFromUnionFind(
+  data: ElectronicsProjectData,
+  uf: UnionFind,
+  pinMap: Map<string, ElectronicsNetPinRef[]>,
+  rootToName: Map<string, string>,
+): { readonly nets: readonly ElectronicsNet[]; readonly rootToNetId: Map<string, string> } {
   const prevIdByName = new Map(data.nets.map((n) => [n.name, n.id]));
   const rootPins = new Map<string, ElectronicsNetPinRef[]>();
   const rootPoints = new Map<string, Set<string>>();
@@ -219,18 +222,20 @@ export function recomputeUnifiedModel(data: ElectronicsProjectData): Electronics
       rootPins.set(r, list);
     }
   }
-
   let autoCounter = 1;
   const rootToNetId = new Map<string, string>();
   const nets: ElectronicsNet[] = [];
   const usedIds = new Set<string>();
-  const sortedRoots = [...rootPoints.keys()].sort();
-  for (const root of sortedRoots) {
+  for (const root of [...rootPoints.keys()].sort()) {
     const pins = rootPins.get(root) ?? [];
     const explicitName = rootToName.get(root);
     const hasWire = [...(rootPoints.get(root) ?? [])].some((pt) =>
       data.sheets.some((s) =>
-        s.wires.some((w) => pointKey(w.x1Mm, w.y1Mm) === pt || pointKey(w.x2Mm, w.y2Mm) === pt),
+        s.wires.some(
+          (w) =>
+            sheetPointKey(s.id, w.x1Mm, w.y1Mm) === pt ||
+            sheetPointKey(s.id, w.x2Mm, w.y2Mm) === pt,
+        ),
       ),
     );
     if (!explicitName && pins.length < 2 && !hasWire) continue;
@@ -248,36 +253,35 @@ export function recomputeUnifiedModel(data: ElectronicsProjectData): Electronics
       pins,
     });
   }
+  return { nets, rootToNetId };
+}
 
-  const netIdForPoint = (xMm: number, yMm: number): string =>
-    rootToNetId.get(uf.find(pointKey(xMm, yMm))) ?? 'net-unassigned';
-
-  const sheets = data.sheets.map((sheet): SchematicSheet => {
-    const wires: SchematicWire[] = sheet.wires.map((w) => ({
-      ...w,
-      netId: netIdForPoint(w.x1Mm, w.y1Mm),
-    }));
-    const junctions: SchematicJunction[] = collectAutoJunctions(sheet).map((j) => ({
+/**
+ * Rebuilds auto-junctions, canonical unified nets (preserving existing net UUIDs where names
+ * match), wire/label net IDs, and synced 2D PCB footprints from schematic sheets.
+ */
+export function recomputeUnifiedModel(data: ElectronicsProjectData): ElectronicsProjectData {
+  const uf = new UnionFind();
+  const pinMap = new Map<string, ElectronicsNetPinRef[]>();
+  for (const sheet of data.sheets) connectSheetElements(sheet, uf, pinMap);
+  const rootToName = computeNamedRoots(data, uf);
+  const { nets, rootToNetId } = buildNetsFromUnionFind(data, uf, pinMap, rootToName);
+  const netIdForPoint = (sheetId: string, xMm: number, yMm: number): string =>
+    rootToNetId.get(uf.find(sheetPointKey(sheetId, xMm, yMm))) ?? 'net-unassigned';
+  const sheets = data.sheets.map((sheet): SchematicSheet => ({
+    ...sheet,
+    wires: sheet.wires.map((w) => ({ ...w, netId: netIdForPoint(sheet.id, w.x1Mm, w.y1Mm) })),
+    junctions: collectAutoJunctions(sheet).map((j) => ({
       id: `j-${j.key}`,
-      netId: netIdForPoint(j.xMm, j.yMm),
+      netId: netIdForPoint(sheet.id, j.xMm, j.yMm),
       xMm: j.xMm,
       yMm: j.yMm,
       auto: true,
-    }));
-    const netLabels: SchematicNetLabel[] = sheet.netLabels.map((lbl) => ({
+    })),
+    netLabels: sheet.netLabels.map((lbl) => ({
       ...lbl,
-      netId: netIdForPoint(lbl.xMm, lbl.yMm),
-    }));
-    return { ...sheet, wires, junctions, netLabels };
-  });
-
-  return {
-    ...data,
-    sheets,
-    nets,
-    pcb2d: {
-      ...data.pcb2d,
-      footprints: syncFootprints(data),
-    },
-  };
+      netId: netIdForPoint(sheet.id, lbl.xMm, lbl.yMm),
+    })),
+  }));
+  return { ...data, sheets, nets, pcb2d: { ...data.pcb2d, footprints: syncFootprints(data) } };
 }

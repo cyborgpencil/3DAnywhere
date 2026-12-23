@@ -1,0 +1,444 @@
+{
+  "chunk": "electronics-mode-p2",
+  "feature": "Electronics Mode Phase 2 - Multi-Sheet, Buses, Multi-Gate, Variants, ERC & Exports",
+  "guesses": [
+    "Keep Phase 2 additions strictly optional on Schema 18 ProjectDocument.electronics so existing Phase 1 files remain 100% valid.",
+    "Right panel tabs group Inspect | Sheets | ERC on desktop (1280 x 720); inner screen (752 x 835) puts Parts | Sheets | Inspect | ERC tabs left of fold x=376 (>= 44 px targets).",
+    "Multi-gate parts share one deviceGroupId and RefDes across sheets while mapping to a single physical PCB footprint.",
+    "ERC checks 6 core rules: UNCONNECTED_PIN, OUTPUT_SHORT, MISSING_POWER_FLAG, DUPLICATE_REFDES, SINGLE_PIN_NET, and MISSING_VALUE.",
+    "Active bus name (e.g. DATA[0..7]) parses ranged members into one-tap net-label chips so tapping a chip arms the Label tool."
+  ],
+  "frames": [
+    {
+      "name": "electronics-mode-07-desktop-sheets-erc",
+      "layout": "desktop",
+      "title": "Electronics Mode Phase 2 - Multi-Sheet, Buses, Multi-Gate & ERC (Desktop 1280x720)",
+      "caption": "1280x720 desktop. Multi-sheet bar (Sheet 1, Sheet 2, + Sheet), SVG frame and title block, ranged bus DATA[0..7], multi-gate LM358 U2A/U2B, DNP variant badge, right tabbed panel (Inspect | Sheets | ERC) showing clickable ERC rows and Netlist/CSV export buttons.",
+      "chrome": {
+        "subtitle": "Electronics Mode | Phase 2 Schematic Depth & ERC",
+        "right_label": "B&W mockup: Phase 2 (1/2)",
+        "mode": "Elec",
+        "left_tools": [
+          "Select",
+          "Place",
+          "Wire",
+          "Bus",
+          "Label",
+          "Power",
+          "NC (X)",
+          "Rotate"
+        ],
+        "active_left": "Bus",
+        "show_right_rail": true,
+        "show_view_cube": false,
+        "timeline_items": [
+          "Sheet 1/2",
+          "Sheet 2/2",
+          "Variant: Default",
+          "ERC: 2 Errors / 1 Warn",
+          "Netlist + CSV"
+        ]
+      },
+      "elements": [
+        {
+          "type": "grid",
+          "x": 324,
+          "y": 88,
+          "w": 612,
+          "h": 564,
+          "step": 32,
+          "dash": "2,6",
+          "sw": 0.5
+        },
+        {
+          "type": "panel",
+          "x": 96,
+          "y": 54,
+          "w": 216,
+          "title": "Parts Library",
+          "rows": [
+            { "kind": "field", "label": "Search", "value": "LM358" },
+            {
+              "kind": "pills",
+              "label": "Cat",
+              "options": ["All", "ICs", "Pass"],
+              "active": "ICs"
+            },
+            { "kind": "badge", "label": "LM358 Dual Op-Amp" },
+            { "kind": "badge", "label": "74HC00 Quad NAND" },
+            { "kind": "badge", "label": "Pkg: SOIC-8 / DIP-8" }
+          ],
+          "buttons": ["Place", "Next Gate"],
+          "active_button": "Next Gate"
+        },
+        {
+          "type": "rect",
+          "x": 324,
+          "y": 54,
+          "w": 612,
+          "h": 34,
+          "fill": "#f4f4f4"
+        },
+        {
+          "type": "pill_row",
+          "x": 334,
+          "y": 60,
+          "options": ["Sheet 1", "Sheet 2", "+ Sheet", "Auto-Renumber"],
+          "active": "Sheet 1"
+        },
+        {
+          "type": "rect",
+          "x": 340,
+          "y": 102,
+          "w": 580,
+          "h": 534,
+          "fill": "none",
+          "sw": 1.6
+        },
+        {
+          "type": "text",
+          "x": 356,
+          "y": 124,
+          "text": "A4 Frame | Sheet 1 of 2 | Variant: No-Debug",
+          "size": 12,
+          "weight": "bold"
+        },
+        {
+          "type": "line",
+          "x1": 400,
+          "y1": 210,
+          "x2": 720,
+          "y2": 210,
+          "sw": 3.2
+        },
+        {
+          "type": "text",
+          "x": 490,
+          "y": 198,
+          "text": "BUS: DATA[0..7]",
+          "size": 12,
+          "weight": "bold"
+        },
+        {
+          "type": "line",
+          "x1": 440,
+          "y1": 210,
+          "x2": 440,
+          "y2": 280,
+          "sw": 1.3
+        },
+        {
+          "type": "line",
+          "x1": 520,
+          "y1": 210,
+          "x2": 520,
+          "y2": 280,
+          "sw": 1.3
+        },
+        { "type": "text", "x": 416, "y": 250, "text": "DATA0", "size": 11 },
+        { "type": "text", "x": 528, "y": 250, "text": "DATA1", "size": 11 },
+        {
+          "type": "rect",
+          "x": 404,
+          "y": 280,
+          "w": 152,
+          "h": 92,
+          "fill": "#ffffff",
+          "sw": 1.8
+        },
+        {
+          "type": "centered_text",
+          "x": 480,
+          "y": 318,
+          "text": "U2A  LM358",
+          "size": 13,
+          "weight": "bold"
+        },
+        {
+          "type": "centered_text",
+          "x": 480,
+          "y": 340,
+          "text": "Gate A (2/3 swap)",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 620,
+          "y": 280,
+          "w": 152,
+          "h": 92,
+          "fill": "#ffffff",
+          "sw": 1.8
+        },
+        {
+          "type": "centered_text",
+          "x": 696,
+          "y": 318,
+          "text": "U2B  LM358",
+          "size": 13,
+          "weight": "bold"
+        },
+        {
+          "type": "centered_text",
+          "x": 696,
+          "y": 340,
+          "text": "Gate B [DNP]",
+          "size": 11
+        },
+        {
+          "type": "circle",
+          "cx": 772,
+          "cy": 326,
+          "r": 20,
+          "fill": "none",
+          "sw": 2.0,
+          "dash": "4,3"
+        },
+        {
+          "type": "callout",
+          "x": 356,
+          "y": 420,
+          "w": 260,
+          "h": 84,
+          "title": "ERC focus ring",
+          "lines": ["Click row -> switch sheet,", "select part & pan to pin"]
+        },
+        { "type": "arrow", "x1": 616, "y1": 448, "x2": 756, "y2": 342 },
+        {
+          "type": "rect",
+          "x": 640,
+          "y": 534,
+          "w": 270,
+          "h": 92,
+          "fill": "#f8f8f8",
+          "sw": 1.5
+        },
+        {
+          "type": "text",
+          "x": 652,
+          "y": 556,
+          "text": "TITLE: Sensor Mainboard",
+          "size": 12,
+          "weight": "bold"
+        },
+        {
+          "type": "text",
+          "x": 652,
+          "y": 578,
+          "text": "REV: B   PAPER: A4",
+          "size": 11
+        },
+        {
+          "type": "text",
+          "x": 652,
+          "y": 600,
+          "text": "SHEET: 1 / 2   DATE: 2026-12-22",
+          "size": 11
+        },
+        {
+          "type": "panel",
+          "x": 948,
+          "y": 54,
+          "w": 244,
+          "title": "Inspect | Sheets | ERC",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Tab",
+              "options": ["Insp", "Sht", "ERC"],
+              "active": "ERC"
+            },
+            {
+              "kind": "pills",
+              "label": "Show",
+              "options": ["All", "Err", "Warn"],
+              "active": "All"
+            },
+            { "kind": "badge", "label": "ERR: UNCONNECTED_PIN U2B.7" },
+            { "kind": "badge", "label": "ERR: MISSING_POWER_FLAG" },
+            { "kind": "badge", "label": "WARN: MISSING_VALUE R4" },
+            { "kind": "badge", "label": "Variant: No-Debug (1 DNP)" }
+          ],
+          "buttons": ["Run ERC", "Export CSV"],
+          "active_button": "Run ERC"
+        }
+      ]
+    },
+    {
+      "name": "electronics-mode-08-inner-sheets-erc",
+      "layout": "inner",
+      "title": "Electronics Phase 2",
+      "caption": "752x835 inner screen (fold crease x=376). Left card (<=368 px) hosts >=44 px Parts | Sheets | Inspect | ERC tabs, clickable ERC rows and Netlist/CSV export. Right canvas (>=384 px) displays sheet bar, title block, bus DATA[0..7], U2A/U2B and ERC focus ring.",
+      "chrome": {
+        "mode": "Elec",
+        "active_left": "Bus",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "pill_row",
+          "x": 76,
+          "y": 52,
+          "options": ["Parts", "Sht", "Insp", "ERC"],
+          "active": "ERC"
+        },
+        {
+          "type": "panel",
+          "x": 76,
+          "y": 100,
+          "w": 288,
+          "title": "ERC & Export (>=44 px)",
+          "rows": [
+            {
+              "kind": "pills",
+              "label": "Filter",
+              "options": ["All", "Err", "Warn"],
+              "active": "All"
+            },
+            { "kind": "badge", "label": "ERR: U2B.7 UNCONNECTED" },
+            { "kind": "badge", "label": "ERR: +3V3 NO PWR FLAG" },
+            { "kind": "badge", "label": "WARN: R4 MISSING VALUE" },
+            { "kind": "field", "label": "Variant", "value": "No-Debug" },
+            {
+              "kind": "checkbox",
+              "label": "Title Block Frame",
+              "checked": true
+            }
+          ],
+          "buttons": ["Run ERC", "Netlist"],
+          "active_button": "Run ERC"
+        },
+        {
+          "type": "callout",
+          "x": 76,
+          "y": 608,
+          "w": 288,
+          "h": 88,
+          "title": "Crease-safe panel",
+          "lines": ["Strictly left of x=376 fold", "All touch targets >= 44 px"]
+        },
+        {
+          "type": "pill_row",
+          "x": 388,
+          "y": 52,
+          "options": ["Sht 1", "Sht 2", "+"],
+          "active": "Sht 1"
+        },
+        {
+          "type": "rect",
+          "x": 388,
+          "y": 100,
+          "w": 292,
+          "h": 620,
+          "fill": "#ffffff",
+          "sw": 1.6
+        },
+        {
+          "type": "line",
+          "x1": 408,
+          "y1": 184,
+          "x2": 660,
+          "y2": 184,
+          "sw": 3.0
+        },
+        {
+          "type": "text",
+          "x": 456,
+          "y": 172,
+          "text": "BUS: DATA[0..7]",
+          "size": 12,
+          "weight": "bold"
+        },
+        {
+          "type": "line",
+          "x1": 448,
+          "y1": 184,
+          "x2": 448,
+          "y2": 260,
+          "sw": 1.3
+        },
+        {
+          "type": "rect",
+          "x": 408,
+          "y": 260,
+          "w": 116,
+          "h": 76,
+          "fill": "#ffffff",
+          "sw": 1.7
+        },
+        {
+          "type": "centered_text",
+          "x": 466,
+          "y": 294,
+          "text": "U2A",
+          "size": 13,
+          "weight": "bold"
+        },
+        {
+          "type": "centered_text",
+          "x": 466,
+          "y": 316,
+          "text": "LM358",
+          "size": 11
+        },
+        {
+          "type": "rect",
+          "x": 544,
+          "y": 260,
+          "w": 116,
+          "h": 76,
+          "fill": "#ffffff",
+          "sw": 1.7
+        },
+        {
+          "type": "centered_text",
+          "x": 602,
+          "y": 294,
+          "text": "U2B",
+          "size": 13,
+          "weight": "bold"
+        },
+        {
+          "type": "centered_text",
+          "x": 602,
+          "y": 316,
+          "text": "[DNP]",
+          "size": 11
+        },
+        {
+          "type": "circle",
+          "cx": 660,
+          "cy": 298,
+          "r": 18,
+          "fill": "none",
+          "sw": 2.0,
+          "dash": "4,3"
+        },
+        {
+          "type": "rect",
+          "x": 462,
+          "y": 632,
+          "w": 208,
+          "h": 78,
+          "fill": "#f8f8f8",
+          "sw": 1.4
+        },
+        {
+          "type": "text",
+          "x": 472,
+          "y": 656,
+          "text": "TITLE: Sensor Board",
+          "size": 11,
+          "weight": "bold"
+        },
+        {
+          "type": "text",
+          "x": 472,
+          "y": 678,
+          "text": "REV B | SHEET 1/2",
+          "size": 11
+        }
+      ]
+    }
+  ]
+}

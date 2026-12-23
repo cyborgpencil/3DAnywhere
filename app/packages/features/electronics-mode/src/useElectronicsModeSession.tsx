@@ -10,6 +10,7 @@ import {
   ELECTRONICS_TOOL_LABELS,
   type ElectronicsToolId,
 } from './electronicsTools';
+import { runSchematicErc, type ErcFinding, type ErcReport } from './model/ercEngine';
 import { rotate90Deg } from './model/geometry';
 import {
   copySelectedItems,
@@ -21,6 +22,9 @@ import {
   type SchematicClipboard,
   type SchematicSelection,
 } from './model/schematicOps';
+import { setActiveSheet } from './model/sheetOps';
+
+export type ElectronicsRightTab = 'inspect' | 'sheets' | 'erc';
 
 /** Props passed to the lazy-loaded `ElectronicsChrome` component. */
 export type ElectronicsChromeRenderProps = {
@@ -31,12 +35,21 @@ export type ElectronicsChromeRenderProps = {
   readonly placementRotation: ElectronicsRotationDeg;
   readonly highlightedNetId: string | null;
   readonly pendingLabelName: string;
+  readonly pendingBusName: string;
+  readonly rightTab: ElectronicsRightTab;
+  readonly ercReport: ErcReport | null;
+  readonly ercFocus: ErcFinding | null;
   readonly hasClipboard: boolean;
   readonly onToolChange: (tool: ElectronicsToolId) => void;
   readonly onSelectLibraryPart: (partId: string) => void;
   readonly onSelectionChange: (sel: SchematicSelection) => void;
   readonly onHighlightNet: (netId: string | null) => void;
   readonly onPendingLabelChange: (name: string) => void;
+  readonly onPendingBusNameChange: (name: string) => void;
+  readonly onRightTabChange: (tab: ElectronicsRightTab) => void;
+  readonly onRunErc: () => void;
+  readonly onFocusFinding: (finding: ErcFinding) => void;
+  readonly onPickBusMemberLabel: (memberName: string) => void;
   readonly onRotatePlacement: () => void;
   readonly onRotateSelection: () => void;
   readonly onMirrorSelection: () => void;
@@ -169,6 +182,10 @@ function useElectronicsSessionState(electronics: ElectronicsProjectData | undefi
   const [placementRotation, setPlacementRotation] = useState<ElectronicsRotationDeg>(0);
   const [highlightedNetId, setHighlightedNetId] = useState<string | null>(null);
   const [pendingLabelName, setPendingLabelName] = useState('+3V3');
+  const [pendingBusName, setPendingBusName] = useState('DATA[0..3]');
+  const [rightTab, setRightTab] = useState<ElectronicsRightTab>('inspect');
+  const [ercReport, setErcReport] = useState<ErcReport | null>(null);
+  const [ercFocus, setErcFocus] = useState<ErcFinding | null>(null);
   const defaultData = useMemo(() => createDefaultElectronicsProjectData(), []);
   const data = electronics ?? defaultData;
   const dataRef = useRef(data);
@@ -195,6 +212,14 @@ function useElectronicsSessionState(electronics: ElectronicsProjectData | undefi
     setHighlightedNetId,
     pendingLabelName,
     setPendingLabelName,
+    pendingBusName,
+    setPendingBusName,
+    rightTab,
+    setRightTab,
+    ercReport,
+    setErcReport,
+    ercFocus,
+    setErcFocus,
     data,
     dataRef,
     exit,
@@ -202,7 +227,87 @@ function useElectronicsSessionState(electronics: ElectronicsProjectData | undefi
   };
 }
 
-/** Feature-owned Electronics Mode session hook (Phase 1 schematic state & left-rail actions). */
+function useElectronicsPhase2Callbacks(args: {
+  readonly s: ReturnType<typeof useElectronicsSessionState>;
+  readonly onCommitElectronics: (next: ElectronicsProjectData, label: string) => void;
+  readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
+}) {
+  const { s, onCommitElectronics, onToast } = args;
+  const onRunErc = useCallback(() => {
+    const nextReport = runSchematicErc(s.dataRef.current);
+    s.setErcReport(nextReport);
+    s.setRightTab('erc');
+    onToast(
+      `ERC: ${String(nextReport.errorCount)} error(s), ${String(nextReport.warningCount)} warning(s)`,
+      nextReport.errorCount > 0 ? 'warn' : 'success',
+    );
+  }, [onToast, s]);
+  const onFocusFinding = useCallback(
+    (finding: ErcFinding) => {
+      if (s.dataRef.current.activeSheetId !== finding.sheetId) {
+        onCommitElectronics(
+          setActiveSheet(s.dataRef.current, finding.sheetId),
+          `Switch to ${finding.sheetName}`,
+        );
+      }
+      if (finding.partId) {
+        s.setSelection({ ...EMPTY_SELECTION, partIds: [finding.partId] });
+      }
+      if (finding.netId) s.setHighlightedNetId(finding.netId);
+      s.setErcFocus(finding);
+    },
+    [onCommitElectronics, s],
+  );
+  const onPickBusMemberLabel = useCallback(
+    (memberName: string) => {
+      s.setPendingLabelName(memberName);
+      s.setTool('label');
+      onToast(`Label armed: ${memberName}`);
+    },
+    [onToast, s],
+  );
+  return { onRunErc, onFocusFinding, onPickBusMemberLabel };
+}
+
+function buildElectronicsChromeProps(args: {
+  readonly s: ReturnType<typeof useElectronicsSessionState>;
+  readonly actions: ReturnType<typeof useElectronicsEditActions>;
+  readonly p2: ReturnType<typeof useElectronicsPhase2Callbacks>;
+  readonly onCommit: (next: ElectronicsProjectData, label: string) => void;
+  readonly onUndo: () => void;
+  readonly onRedo: () => void;
+  readonly onToast: (text: string, tone?: 'success' | 'warn') => void;
+}): ElectronicsChromeRenderProps {
+  const { s, actions, p2 } = args;
+  return {
+    data: s.data,
+    tool: s.tool,
+    selection: s.selection,
+    selectedLibraryPartId: s.selectedLibraryPartId,
+    placementRotation: s.placementRotation,
+    highlightedNetId: s.highlightedNetId,
+    pendingLabelName: s.pendingLabelName,
+    pendingBusName: s.pendingBusName,
+    rightTab: s.rightTab,
+    ercReport: s.ercReport,
+    ercFocus: s.ercFocus,
+    ...actions,
+    ...p2,
+    onToolChange: s.setTool,
+    onSelectLibraryPart: s.setSelectedLibraryPartId,
+    onSelectionChange: s.setSelection,
+    onHighlightNet: s.setHighlightedNetId,
+    onPendingLabelChange: s.setPendingLabelName,
+    onPendingBusNameChange: s.setPendingBusName,
+    onRightTabChange: s.setRightTab,
+    onCommit: args.onCommit,
+    onUndo: args.onUndo,
+    onRedo: args.onRedo,
+    onToast: args.onToast,
+  };
+}
+
+/** Feature-owned Electronics Mode session hook (Phases 1-2 schematic state & left-rail actions). */
 export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
   const { host, electronics, onCommitElectronics, onUndo, onRedo, renderChrome } = deps;
   const s = useElectronicsSessionState(electronics);
@@ -221,6 +326,7 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
     onCommit: onCommitElectronics,
     showToast: onToast,
   });
+  const p2 = useElectronicsPhase2Callbacks({ s, onCommitElectronics, onToast });
   useRegisterElectronicsModeSlot({
     host,
     active: s.active,
@@ -246,29 +352,20 @@ export function useElectronicsModeSession(deps: ElectronicsFeatureSessionDeps) {
       }),
     [actions.onDeleteSelection, actions.onMirrorSelection, actions.onRotateSelection, s],
   );
-  const render = (): ReactNode => {
-    if (!s.active) return null;
-    const chromeProps: ElectronicsChromeRenderProps = {
-      data: s.data,
-      tool: s.tool,
-      selection: s.selection,
-      selectedLibraryPartId: s.selectedLibraryPartId,
-      placementRotation: s.placementRotation,
-      highlightedNetId: s.highlightedNetId,
-      pendingLabelName: s.pendingLabelName,
-      ...actions,
-      onToolChange: s.setTool,
-      onSelectLibraryPart: s.setSelectedLibraryPartId,
-      onSelectionChange: s.setSelection,
-      onHighlightNet: s.setHighlightedNetId,
-      onPendingLabelChange: s.setPendingLabelName,
-      onCommit: onCommitElectronics,
-      onUndo,
-      onRedo,
-      onToast,
-    };
-    return renderChrome(chromeProps);
-  };
+  const render = (): ReactNode =>
+    s.active
+      ? renderChrome(
+          buildElectronicsChromeProps({
+            s,
+            actions,
+            p2,
+            onCommit: onCommitElectronics,
+            onUndo,
+            onRedo,
+            onToast,
+          }),
+        )
+      : null;
   return {
     active: s.active,
     activeTool: s.tool,
