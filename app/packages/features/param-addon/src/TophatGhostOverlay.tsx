@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { DisplayUnit, ParametricObjectDefinition, ParametricValues } from '@3da/core';
-import { clampBadgePos, type WorldToScreenProjector } from './LBracketGhostOverlay';
+import { clampBadgePos } from './ghostBadgePos';
+import type { WorldToScreenProjector } from './LBracketGhostOverlay';
 import { formatParamFieldLabel } from './paramUnits';
 import {
   TOPHAT_REGION_LABEL,

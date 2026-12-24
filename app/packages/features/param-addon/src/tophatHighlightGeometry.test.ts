@@ -10,7 +10,7 @@ import { TOPHAT_BRACKET_DEFINITION, TOPHAT_DEFAULT_VALUES } from './tophatBracke
 
 const REGIONS: readonly TophatRegion[] = ['flange', 'bottomHoles', 'hub', 'sideHoles', 'bore'];
 
-describe('Tophat Bracket active-field highlight geometry (Q-331)', () => {
+describe('Tophat Bracket active-field highlight geometry', () => {
   it('maps every definition field to exactly one plain-language region', () => {
     const regions = new Set<TophatRegion>();
     for (const f of TOPHAT_BRACKET_DEFINITION.fields) {

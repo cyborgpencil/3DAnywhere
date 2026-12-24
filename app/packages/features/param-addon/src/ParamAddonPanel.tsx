@@ -26,6 +26,7 @@ import {
 import type { WorldToScreenProjector } from './LBracketGhostOverlay';
 import { ParamAddonGhostOverlay, type LiveOverlayProjectorWrapper } from './ParamAddonGhostOverlay';
 import { ParamAddonForm } from './ParamAddonForm';
+import { useLastValidGhostValues } from './useLastValidGhostValues';
 import {
   ParamAddonLibraryView,
   ParamAddonProjectInstancesView,
@@ -359,10 +360,6 @@ function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: D
   const [hoveredProjectInstanceId, setHoveredProjectInstanceId] = useState<NodeId | null>(null);
   const [showHookCallouts, setShowHookCallouts] = useState(true);
   const [activeHookFieldKey, setActiveHookFieldKey] = useState<string | null>(null);
-  const lastValidLBracketRef = useRef<ParametricValues | null>(null);
-  const lastValidHookRef = useRef<ParametricValues | null>(null);
-  const lastValidHoseAdapterRef = useRef<ParametricValues | null>(null);
-  const lastValidTophatRef = useRef<ParametricValues | null>(null);
   const s = useParamAddonState(
     props.componentId,
     props.instances,
@@ -370,18 +367,7 @@ function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: D
     props.initialInstanceId,
     displayUnit,
   );
-  if (s.selectedDef.generator === 'l-bracket' && s.planPreview.valid) {
-    lastValidLBracketRef.current = s.values;
-  }
-  if (s.selectedDef.generator === 'hook' && s.planPreview.valid) {
-    lastValidHookRef.current = s.values;
-  }
-  if (s.selectedDef.generator === 'vevor-hose-adapter-6in' && s.planPreview.valid) {
-    lastValidHoseAdapterRef.current = s.values;
-  }
-  if (s.selectedDef.generator === 'tophat-bracket' && s.planPreview.valid) {
-    lastValidTophatRef.current = s.values;
-  }
+  const lastValid = useLastValidGhostValues(s.selectedDef, s.values, s.planPreview.valid);
   useDebouncedParamPreview({
     tab: s.tab,
     selectedDef: s.selectedDef,
@@ -399,10 +385,10 @@ function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: D
       selectedDef={s.selectedDef}
       values={s.values}
       valid={s.planPreview.valid}
-      lastValidLBracketValues={lastValidLBracketRef.current}
-      lastValidHookValues={lastValidHookRef.current}
-      lastValidHoseAdapterValues={lastValidHoseAdapterRef.current}
-      lastValidTophatValues={lastValidTophatRef.current}
+      lastValidLBracketValues={lastValid.lBracket}
+      lastValidHookValues={lastValid.hook}
+      lastValidHoseAdapterValues={lastValid.hoseAdapter}
+      lastValidTophatValues={lastValid.tophat}
       showHookCallouts={showHookCallouts}
       activeHookFieldKey={activeHookFieldKey}
       displayUnit={displayUnit}

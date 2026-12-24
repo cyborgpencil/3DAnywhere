@@ -8,6 +8,7 @@ import {
   type LBracketLegHoleConfig,
 } from './lBracketHoles';
 import { readLBracketDims } from './lBracketPlan';
+import { clampBadgePos } from './ghostBadgePos';
 import { formatParamLength } from './paramUnits';
 
 export type ScreenProjection = {
@@ -97,23 +98,6 @@ function buildHoleRings(
   appendLegRings(rings, 'A', d.legA, d.width, d.legACfg, '#2ec4c6', project);
   appendLegRings(rings, 'B', d.legB, d.width, d.legBCfg, '#ff8a3d', project);
   return rings;
-}
-
-export function clampBadgePos(
-  proj: ScreenProjection | null,
-  viewport: { readonly width: number; readonly height: number },
-  fallbackLeft: number,
-  fallbackTop: number,
-): { readonly left: number; readonly top: number } {
-  const minLeft = viewport.width < 1000 && viewport.width >= 560 ? 382 : 8;
-  const maxLeft = Math.max(minLeft, viewport.width - 180);
-  const maxTop = Math.max(12, viewport.height - 44);
-  const rawX = proj && proj.visible ? proj.x : fallbackLeft;
-  const rawY = proj && proj.visible ? proj.y : fallbackTop;
-  return {
-    left: Math.min(Math.max(minLeft, rawX), maxLeft),
-    top: Math.min(Math.max(12, rawY), maxTop),
-  };
 }
 
 function formatLegLabel(

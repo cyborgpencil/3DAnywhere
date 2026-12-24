@@ -25,6 +25,12 @@ function queryByTestId(root: HTMLElement, testId: string): HTMLElement {
   return el as HTMLElement;
 }
 
+function collectByClass(root: Element, className: string): Element[] {
+  const out: Element[] = root.classList.contains(className) ? [root] : [];
+  for (const child of Array.from(root.children)) out.push(...collectByClass(child, className));
+  return out;
+}
+
 function hasTestId(root: HTMLElement, testId: string): boolean {
   return walkByTestId(root, testId) !== null;
 }
@@ -38,7 +44,7 @@ function setInputValue(input: HTMLInputElement, value: string): void {
 
 const JARGON = /\b(z-axis|x\/y|radial|flange|hub|gusset|clear span|through-hole|clamped|axis)\b/i;
 
-describe('Tophat Bracket plain-language warnings (Q-331)', () => {
+describe('Tophat Bracket plain-language warnings', () => {
   it('uses the exact plain wording for the two headline warnings', () => {
     const narrow = validateTophatDims(readTophatDims({ bottomDiameter: 80, topOuterDiameter: 62 }));
     expect(narrow).toContain('Bottom holes do not fit - make the base wider or the holes smaller.');
@@ -86,7 +92,7 @@ describe('Tophat Bracket plain-language warnings (Q-331)', () => {
   });
 });
 
-describe('Tophat Bracket live panel feedback (Q-331)', () => {
+describe('Tophat Bracket live panel feedback', () => {
   let container: HTMLDivElement | null = null;
   let root: Root | null = null;
 
@@ -113,9 +119,10 @@ describe('Tophat Bracket live panel feedback (Q-331)', () => {
   function mountTophat(projector?: Projector) {
     const onPreviewPlanChange = vi.fn();
     const onApplyPlan = vi.fn();
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
+    const host = document.createElement('div');
+    container = host;
+    document.body.appendChild(host);
+    root = createRoot(host);
     const defaultProject: Projector = (p) => ({
       x: 640 + p.x * 3,
       y: 360 - p.y * 1.5 - p.z * 2,
@@ -140,8 +147,7 @@ describe('Tophat Bracket live panel feedback (Q-331)', () => {
       });
     };
     rerender(projector ?? defaultProject);
-    if (!container) throw new Error('missing container');
-    return { rootEl: container, onPreviewPlanChange, onApplyPlan, rerender };
+    return { rootEl: host, onPreviewPlanChange, onApplyPlan, rerender };
   }
   it('shows plain warnings and clears them the moment the values fit, without Update', () => {
     const { rootEl, onApplyPlan } = mountTophat();
@@ -201,9 +207,7 @@ describe('Tophat Bracket live panel feedback (Q-331)', () => {
 
   it('shows the plain section headers and no CAD jargon in section titles', () => {
     const { rootEl } = mountTophat();
-    const titles = Array.from(rootEl.querySelectorAll('.paddon-section-title')).map(
-      (el) => el.textContent,
-    );
+    const titles = collectByClass(rootEl, 'paddon-section-title').map((el) => el.textContent);
     expect(titles).toEqual(['Bottom', 'Bottom holes', 'Top', 'Side holes', 'Inside bore']);
   });
 

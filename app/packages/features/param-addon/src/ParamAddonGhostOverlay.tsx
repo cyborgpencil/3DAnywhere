@@ -27,6 +27,27 @@ export type ParamAddonGhostOverlayProps = {
   readonly renderOverlayWithProjector?: LiveOverlayProjectorWrapper | undefined;
 };
 
+function renderTophatOverlay(
+  props: ParamAddonGhostOverlayProps,
+  viewport: { readonly width: number; readonly height: number },
+  renderWithProjector: (
+    render: (project: WorldToScreenProjector) => ReactElement | null,
+  ) => ReactElement | null,
+): ReactElement | null {
+  const overlayValues = props.valid ? props.values : (props.lastValidTophatValues ?? null);
+  const activeFieldKey = props.activeHookFieldKey;
+  if (!overlayValues || !activeFieldKey) return null;
+  return renderWithProjector((project) => (
+    <TophatGhostOverlay
+      values={overlayValues}
+      definition={props.selectedDef}
+      displayUnit={props.displayUnit}
+      activeFieldKey={activeFieldKey}
+      viewport={viewport}
+      projectWorldToScreen={project}
+    />
+  ));
+}
 /** Renders the active live-ghost overlay (L-Bracket hole rings or Parametric Hook callouts). */
 export function ParamAddonGhostOverlay(props: ParamAddonGhostOverlayProps): ReactElement | null {
   const { viewport, projectWorldToScreen, renderOverlayWithProjector, selectedDef, tab } = props;
@@ -62,18 +83,7 @@ export function ParamAddonGhostOverlay(props: ParamAddonGhostOverlayProps): Reac
   }
 
   if (selectedDef.generator === 'tophat-bracket' && tab === 'configure') {
-    const overlayValues = props.valid ? props.values : (props.lastValidTophatValues ?? null);
-    if (!overlayValues || !props.activeHookFieldKey) return null;
-    return renderWithProjector((project) => (
-      <TophatGhostOverlay
-        values={overlayValues}
-        definition={selectedDef}
-        displayUnit={props.displayUnit}
-        activeFieldKey={props.activeHookFieldKey}
-        viewport={viewport}
-        projectWorldToScreen={project}
-      />
-    ));
+    return renderTophatOverlay(props, viewport, renderWithProjector);
   }
 
   if (selectedDef.generator === 'hook' && props.showHookCallouts && tab === 'configure') {
