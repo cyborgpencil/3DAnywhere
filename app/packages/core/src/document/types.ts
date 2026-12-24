@@ -132,7 +132,7 @@ export type ExtrudeFeature = FeatureBase & {
   readonly curveIds?: readonly NodeId[] | undefined;
   readonly distanceMm: number;
   readonly direction: ExtrudeDirection;
-  /** Open-sketch Extrude only: wall thickness in mm (0 or absent = surface). DESIGN.md Â§8. */
+  /** Open-sketch Extrude only: wall thickness in mm (0 or absent = surface). DESIGN.md §8. */
   readonly thicknessMm?: number | undefined;
   /** Schema 5+: absent defaults to `'new-body'`; `'join'` or `'intersect'` combine with `targetBodyIds`. */
   readonly operation?: ExtrudeOperation | undefined;

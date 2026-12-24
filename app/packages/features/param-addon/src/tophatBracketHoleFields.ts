@@ -6,12 +6,12 @@ const S_SIDE = 'B · Top hub side holes (X/Y radial)';
 
 const Z_HAS_HOLES = {
   key: 'bottomHoleType',
-  notEquals: 'none',
+  equals: 'none',
   reason: 'Set a Z-hole type other than None to edit holes.',
 } as const;
 const SIDE_HAS_HOLES = {
   key: 'topSideHoleType',
-  notEquals: 'none',
+  equals: 'none',
   reason: 'Set a side-hole type other than None to edit holes.',
 } as const;
 
@@ -34,7 +34,7 @@ export const TOPHAT_Z_HOLE_FIELDS: readonly ParamFieldSpec[] = [
   },
   {
     key: 'bottomHoleCount',
-    label: 'Z-hole count (0â€“12)',
+    label: 'Z-hole count (0–12)',
     kind: 'integer',
     section: S_ZHOLES,
     defaultValue: 4,
@@ -71,7 +71,7 @@ export const TOPHAT_Z_HOLE_FIELDS: readonly ParamFieldSpec[] = [
   },
   {
     key: 'bottomHoleStartAngle',
-    label: 'Z-hole start angle (Â°)',
+    label: 'Z-hole start angle (°)',
     kind: 'length',
     section: S_ZHOLES,
     defaultValue: 45,
@@ -91,7 +91,7 @@ export const TOPHAT_Z_HOLE_FIELDS: readonly ParamFieldSpec[] = [
     max: 40,
     step: 0.1,
     showWhen: { key: 'bottomHoleType', in: ['countersunk'] },
-    helpText: 'Diameter of the 90Â° countersink at the flange top face.',
+    helpText: 'Diameter of the 90° countersink at the flange top face.',
   },
   {
     key: 'bottomCboreDia',
@@ -150,7 +150,7 @@ export const TOPHAT_SIDE_HOLE_FIELDS: readonly ParamFieldSpec[] = [
   },
   {
     key: 'topSideHoleCount',
-    label: 'Side-hole count (0â€“8)',
+    label: 'Side-hole count (0–8)',
     kind: 'integer',
     section: S_SIDE,
     defaultValue: 2,
@@ -196,7 +196,7 @@ export const TOPHAT_SIDE_HOLE_FIELDS: readonly ParamFieldSpec[] = [
   },
   {
     key: 'topSideHoleStartAngle',
-    label: 'Side-hole start angle (Â°)',
+    label: 'Side-hole start angle (°)',
     kind: 'length',
     section: S_SIDE,
     defaultValue: 0,
@@ -204,7 +204,7 @@ export const TOPHAT_SIDE_HOLE_FIELDS: readonly ParamFieldSpec[] = [
     max: 360,
     step: 5,
     disabledWhen: SIDE_HAS_HOLES,
-    helpText: 'Angle of the first radial hole from +X (0Â° = X axis, 90Â° = Y axis).',
+    helpText: 'Angle of the first radial hole from +X (0° = X axis, 90° = Y axis).',
   },
   {
     key: 'topSideCskDia',
@@ -216,7 +216,7 @@ export const TOPHAT_SIDE_HOLE_FIELDS: readonly ParamFieldSpec[] = [
     max: 30,
     step: 0.1,
     showWhen: { key: 'topSideHoleType', in: ['countersunk'] },
-    helpText: 'Diameter of the 90Â° countersink on the hub outer face.',
+    helpText: 'Diameter of the 90° countersink on the hub outer face.',
   },
   {
     key: 'topSideCboreDia',

@@ -161,7 +161,7 @@ async function saveProjectImpl(
 
 /**
  * Before a stored project written by an older schema is overwritten, keep it as a snapshot
- * (`ARCHITECTURE.md` Â§14; it counts toward the 10). Returns that snapshot's sequence, or 0.
+ * (`ARCHITECTURE.md` §14; it counts toward the 10). Returns that snapshot's sequence, or 0.
  */
 async function keepPreMigrationSnapshot(ctx: StorageContext, projectId: NodeId): Promise<number> {
   const existing = await readJsonFile<StoredProjectFile>(ctx.files, projectFilePath(projectId));

@@ -2,9 +2,9 @@ import type { ParamFieldSpec, ParametricObjectDefinition, ParametricValues } fro
 import { TOPHAT_SIDE_HOLE_FIELDS, TOPHAT_Z_HOLE_FIELDS } from './tophatBracketHoleFields';
 import { TOPHAT_METRIC_SIZES, TOPHAT_NPT_SIZES, TOPHAT_UNC_SIZES } from './tophatBracketDims';
 
-const S_FLANGE = 'A Â· Bottom flange';
-const S_HUB = 'B Â· Top hub';
-const S_BORE = 'C Â· Inside bore';
+const S_FLANGE = 'A · Bottom flange';
+const S_HUB = 'B · Top hub';
+const S_BORE = 'C · Inside bore';
 
 const FIELDS: readonly ParamFieldSpec[] = [
   {
@@ -91,7 +91,7 @@ const FIELDS: readonly ParamFieldSpec[] = [
   },
   {
     key: 'topTaper',
-    label: 'Hub taper (Â°)',
+    label: 'Hub taper (°)',
     kind: 'length',
     section: S_HUB,
     defaultValue: 0,

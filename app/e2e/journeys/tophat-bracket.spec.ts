@@ -73,6 +73,29 @@ test.describe('Parametric Tophat Bracket', () => {
       await expect(page.getByTestId(`param-addon-preset-${id}`)).toHaveCount(1);
     }
 
+    // Q-330: hole inputs are enabled for every non-None type and disabled only for None.
+    const zKeys = ['bottomHoleCount', 'bottomHoleDia', 'bottomBoltCircle', 'bottomHoleStartAngle'];
+    const sideKeys = ['topSideHoleCount', 'topSideHoleHeight', 'topSideHoleStartAngle'];
+    const fieldOf = (key: string) => page.getByTestId(`param-addon-field-${key}`).first();
+    for (const type of ['countersunk', 'through', 'counterbore', 'slotted', 'keyhole']) {
+      await page.getByTestId('param-addon-field-bottomHoleType').selectOption(type);
+      for (const key of zKeys) await expect(fieldOf(key), `${key} @ ${type}`).toBeEnabled();
+    }
+    await page.getByTestId('param-addon-field-bottomHoleType').selectOption('none');
+    for (const key of zKeys) await expect(fieldOf(key)).toBeDisabled();
+    await page.getByTestId('param-addon-field-bottomHoleType').selectOption('through');
+    for (const key of zKeys) await expect(fieldOf(key)).toBeEnabled();
+    await fieldOf('bottomHoleCount').fill('3');
+    await expect(fieldOf('bottomHoleCount')).toHaveValue('3');
+    for (const type of ['through', 'countersunk', 'counterbore', 'threaded', 'slotted']) {
+      await page.getByTestId('param-addon-field-topSideHoleType').selectOption(type);
+      for (const key of sideKeys) await expect(fieldOf(key), `${key} @ ${type}`).toBeEnabled();
+    }
+    await page.getByTestId('param-addon-field-topSideHoleType').selectOption('none');
+    for (const key of sideKeys) await expect(fieldOf(key)).toBeDisabled();
+    await page.getByTestId('param-addon-field-topSideHoleType').selectOption('through');
+    await page.getByTestId('param-addon-field-bottomHoleType').selectOption('countersunk');
+
     // Type-specific fields follow the selected hole type.
     await expect(page.getByTestId('param-addon-field-bottomCskDia')).toHaveCount(1);
     await expect(page.getByTestId('param-addon-field-bottomCboreDia')).toHaveCount(0);

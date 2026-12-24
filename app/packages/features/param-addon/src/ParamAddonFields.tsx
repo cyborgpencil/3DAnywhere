@@ -7,32 +7,9 @@ import {
 } from '@3da/core';
 import { OptionHelpBadge, type useLongPressHelp } from '@3da/ui';
 import { resolveParamFieldHelp } from './paramFieldHelp';
+import { resolveDisabledReason } from './paramDisabledRules';
 import { ParamAddonLengthInput, ParamAddonSliderNumberInput } from './ParamAddonNumberInputs';
 import { formatParamFieldLabel, isParamFieldMmLength } from './paramUnits';
-
-function matchesDisabledRule(
-  rule: NonNullable<ParamFieldSpec['disabledWhen']>,
-  values: Readonly<Record<string, number | string | boolean>>,
-): boolean {
-  const dep = values[rule.key];
-  if (rule.equals !== undefined && dep === rule.equals) return true;
-  if (rule.notEquals !== undefined && dep !== rule.notEquals) return true;
-  return false;
-}
-
-function resolveDisabledReason(
-  field: ParamFieldSpec,
-  values: Readonly<Record<string, number | string | boolean>>,
-): string | undefined {
-  if (field.disabledWhen && matchesDisabledRule(field.disabledWhen, values)) {
-    return field.disabledWhen.reason;
-  }
-  if (field.disabledWhenAny) {
-    const matched = field.disabledWhenAny.find((rule) => matchesDisabledRule(rule, values));
-    if (matched) return matched.reason;
-  }
-  return undefined;
-}
 
 function matchesShowWhen(
   field: ParamFieldSpec,
