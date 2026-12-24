@@ -243,6 +243,40 @@ describe('Tophat Bracket live panel feedback', () => {
     expect(hasTestId(rootEl, 'tophat-ghost-overlay')).toBe(false);
   });
 
+  it('keeps the highlight on a focused field while the pointer moves away and returns on hover', () => {
+    const { rootEl } = mountTophat();
+    const holeDia = queryByTestId(rootEl, 'param-addon-field-bottomHoleDia') as HTMLInputElement;
+    act(() => {
+      holeDia.focus();
+    });
+    act(() => {
+      holeDia.dispatchEvent(
+        new MouseEvent('pointerout', { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+    expect(queryByTestId(rootEl, 'tophat-highlight').getAttribute('data-region')).toBe(
+      'bottomHoles',
+    );
+    const topHeight = queryByTestId(rootEl, 'param-addon-field-topHeight') as HTMLInputElement;
+    act(() => {
+      topHeight.dispatchEvent(
+        new MouseEvent('pointerover', { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+    expect(queryByTestId(rootEl, 'tophat-highlight').getAttribute('data-region')).toBe('hub');
+    act(() => {
+      topHeight.dispatchEvent(
+        new MouseEvent('pointerout', { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+    expect(queryByTestId(rootEl, 'tophat-highlight').getAttribute('data-region')).toBe(
+      'bottomHoles',
+    );
+    act(() => {
+      holeDia.blur();
+    });
+    expect(hasTestId(rootEl, 'tophat-ghost-overlay')).toBe(false);
+  });
   it('keeps the highlight on the last valid shape and re-projects after pan and zoom', () => {
     const at =
       (panX: number, scale: number): Projector =>

@@ -371,8 +371,10 @@ function HookShowCalloutsToggle(props: {
 function useFormHelpState(onActiveFieldKeyChange?: (key: string | null) => void) {
   const [helpActiveKey, setHelpActiveKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const emit = (h: string | null, v: string | null) => {
-    onActiveFieldKeyChange?.(h ?? v);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  /** Help wins, then the hovered field, then the focused field so an edited field stays highlighted. */
+  const emit = (h: string | null, v: string | null, f: string | null = focusedKey) => {
+    onActiveFieldKeyChange?.(h ?? v ?? f);
   };
   const { bindLongPress } = useLongPressHelp((entry) => {
     setHelpActiveKey(entry.key);
@@ -393,6 +395,10 @@ function useFormHelpState(onActiveFieldKeyChange?: (key: string | null) => void)
     setHover: (key: string | null) => {
       setHoveredKey(key);
       emit(helpActiveKey, key);
+    },
+    setFocus: (key: string | null) => {
+      setFocusedKey(key);
+      emit(helpActiveKey, hoveredKey, key);
     },
   };
 }
@@ -444,6 +450,7 @@ export function ParamAddonForm(props: ParamAddonFormProps): ReactElement {
         sectionActions={sectionActions}
         onToggleHelpKey={help.toggleHelp}
         onFieldHighlightChange={help.setHover}
+        onFieldFocusChange={help.setFocus}
         bindLongPress={help.bindLongPress}
         onChangeField={props.onChangeField}
       />

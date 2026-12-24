@@ -110,8 +110,10 @@ test.describe('Parametric Tophat Bracket', () => {
     await expect(page.getByTestId('param-addon-field-boreNptSize')).toHaveCount(0);
 
     // Presets reset everything and update the summary.
+    const fpBefore = await panel.getAttribute('data-ghost-fingerprint');
     await page.getByTestId('param-addon-preset-tophat-mini-1in').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('25.4');
+    await expect.poll(async () => panel.getAttribute('data-ghost-fingerprint')).not.toBe(fpBefore);
     const fpMini = await panel.getAttribute('data-ghost-fingerprint');
     await page.getByTestId('param-addon-preset-tophat-npt-1-1-2').click();
     await expect(page.getByTestId('param-addon-summary')).toContainText('114.3');
@@ -162,6 +164,7 @@ test.describe('Parametric Tophat Bracket', () => {
     await expect(page.getByTestId('param-addon-validation-error')).toHaveCount(0);
 
     // Yellow highlight follows the focused field and the camera (wheel zoom at the pointer).
+    await height.blur();
     await expect(page.getByTestId('tophat-ghost-overlay')).toHaveCount(0);
     await page.getByTestId('param-addon-field-bottomHoleDia').focus();
     const hl = page.getByTestId('tophat-highlight');
@@ -171,10 +174,11 @@ test.describe('Parametric Tophat Bracket', () => {
     await expect(page.getByTestId('tophat-active-callout')).toContainText('Editing: Bottom holes');
     const firstShape = page.getByTestId('tophat-highlight-shape').first();
     const before = await firstShape.getAttribute('points');
-    const box = await page.getByTestId('viewport-overlay-layer').boundingBox();
-    const cx = box ? box.x + box.width * 0.7 : 900;
-    const cy = box ? box.y + box.height * 0.5 : 360;
-    await page.mouse.move(cx, cy);
+    const box = await page.getByTestId('world-view-canvas').boundingBox();
+    if (!box) throw new Error('Missing world-view-canvas bounding box');
+    // The focused field keeps its highlight while the pointer leaves it for the canvas.
+    await page.mouse.move(box.x + box.width * 0.72, box.y + box.height * 0.5);
+    await expect(hl).toHaveAttribute('data-region', 'bottomHoles');
     await page.mouse.wheel(0, -400);
     await expect
       .poll(async () => page.getByTestId('tophat-highlight-shape').first().getAttribute('points'))

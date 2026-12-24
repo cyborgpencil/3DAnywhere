@@ -146,6 +146,7 @@ function ParamAddonFieldControl(props: {
   readonly helpActiveKey: string | null;
   readonly onToggleHelpKey: (key: string) => void;
   readonly onFieldHighlightChange?: ((key: string | null) => void) | undefined;
+  readonly onFieldFocusChange?: ((key: string | null) => void) | undefined;
   readonly bindLongPress: ReturnType<typeof useLongPressHelp>['bindLongPress'];
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
@@ -175,10 +176,10 @@ function ParamAddonFieldControl(props: {
         onFieldHighlightChange?.(null);
       }}
       onFocus={() => {
-        onFieldHighlightChange?.(field.key);
+        props.onFieldFocusChange?.(field.key);
       }}
       onBlur={() => {
-        onFieldHighlightChange?.(null);
+        props.onFieldFocusChange?.(null);
       }}
       onPointerDown={() => {
         onFieldHighlightChange?.(field.key);
@@ -225,6 +226,7 @@ export function ParamAddonFieldsGrid(props: {
     Readonly<Record<string, readonly ParamSectionAction[] | ParamSectionAction>> | undefined;
   readonly onToggleHelpKey: (key: string) => void;
   readonly onFieldHighlightChange?: ((key: string | null) => void) | undefined;
+  readonly onFieldFocusChange?: ((key: string | null) => void) | undefined;
   readonly bindLongPress: ReturnType<typeof useLongPressHelp>['bindLongPress'];
   readonly onChangeField: (key: string, value: number | string | boolean) => void;
 }): ReactElement {
@@ -282,6 +284,7 @@ export function ParamAddonFieldsGrid(props: {
               helpActiveKey={props.helpActiveKey}
               onToggleHelpKey={props.onToggleHelpKey}
               onFieldHighlightChange={props.onFieldHighlightChange}
+              onFieldFocusChange={props.onFieldFocusChange}
               bindLongPress={props.bindLongPress}
               onChangeField={props.onChangeField}
             />
