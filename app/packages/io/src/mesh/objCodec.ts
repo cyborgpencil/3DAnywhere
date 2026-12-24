@@ -1,5 +1,6 @@
 import { parseObjRaw } from '@3da/core';
 import { ImportSafetyError, assertInputSize, assertTriangleCount } from '../safety/caps';
+import { weldIndexedMesh } from './weldMesh';
 import type { ImportedMesh } from '../stl/stlCodec';
 
 /** Parses an OBJ file into a triangle-indexed millimetre mesh, requiring at least one face. */
@@ -39,14 +40,15 @@ export function writeObjMesh(
     if (!mesh) continue;
     const rawName = (objectNames?.[m] ?? `Part_${String(m + 1)}`).trim().replace(/\s+/g, '_');
     lines.push(`o ${rawName || `Part_${String(m + 1)}`}`);
-    const pos = mesh.positionsMm;
+    const welded = weldIndexedMesh(mesh);
+    const pos = welded.positionsMm;
     for (let i = 0; i + 2 < pos.length; i += 3) {
       const x = (pos[i] ?? 0).toFixed(4);
       const y = (pos[i + 1] ?? 0).toFixed(4);
       const z = (pos[i + 2] ?? 0).toFixed(4);
       lines.push(`v ${x} ${y} ${z}`);
     }
-    const idx = mesh.indices;
+    const idx = welded.indices;
     for (let t = 0; t + 2 < idx.length; t += 3) {
       const a = (idx[t] ?? 0) + vertexOffset;
       const b = (idx[t + 1] ?? 0) + vertexOffset;

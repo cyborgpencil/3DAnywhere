@@ -8,6 +8,7 @@ import {
   assertTriangleCount,
   assertUnzippedBudget,
 } from '../safety/caps';
+import { weldIndexedMesh } from '../mesh/weldMesh';
 import type { ImportedMesh } from '../stl/stlCodec';
 
 const UNIT_TO_MM: Readonly<Record<string, number>> = {
@@ -249,20 +250,21 @@ export function writeThreeMf(
   for (let mIdx = 0; mIdx < meshes.length; mIdx += 1) {
     const mesh = meshes[mIdx];
     if (!mesh) continue;
-    totalTriangles += mesh.triangleCount;
+    const welded = weldIndexedMesh(mesh);
+    totalTriangles += welded.triangleCount;
     const vertices: string[] = [];
-    const count = mesh.positionsMm.length / 3;
+    const count = welded.positionsMm.length / 3;
     for (let i = 0; i < count; i += 1) {
-      const x = mesh.positionsMm[i * 3] ?? 0;
-      const y = mesh.positionsMm[i * 3 + 1] ?? 0;
-      const z = mesh.positionsMm[i * 3 + 2] ?? 0;
+      const x = welded.positionsMm[i * 3] ?? 0;
+      const y = welded.positionsMm[i * 3 + 1] ?? 0;
+      const z = welded.positionsMm[i * 3 + 2] ?? 0;
       vertices.push(`        <vertex x="${String(x)}" y="${String(y)}" z="${String(z)}"/>`);
     }
     const triangles: string[] = [];
-    for (let t = 0; t + 2 < mesh.indices.length; t += 3) {
-      const a = mesh.indices[t] ?? 0;
-      const b = mesh.indices[t + 1] ?? 0;
-      const c = mesh.indices[t + 2] ?? 0;
+    for (let t = 0; t + 2 < welded.indices.length; t += 3) {
+      const a = welded.indices[t] ?? 0;
+      const b = welded.indices[t + 1] ?? 0;
+      const c = welded.indices[t + 2] ?? 0;
       triangles.push(`        <triangle v1="${String(a)}" v2="${String(b)}" v3="${String(c)}"/>`);
     }
     const matIdx = objectMaterials[mIdx];

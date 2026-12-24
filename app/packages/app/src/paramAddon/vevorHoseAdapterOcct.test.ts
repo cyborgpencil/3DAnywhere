@@ -64,6 +64,28 @@ function countOpenBoundaryEdges(positions: Float32Array, indices: Uint32Array): 
   return open;
 }
 
+function countRawIndexNonManifoldEdges(indices: Uint32Array): number {
+  const edges = new Map<string, number>();
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const a = indices[t] ?? 0;
+    const b = indices[t + 1] ?? 0;
+    const c = indices[t + 2] ?? 0;
+    for (const [u, v] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as const) {
+      const k = u < v ? `${String(u)}|${String(v)}` : `${String(v)}|${String(u)}`;
+      edges.set(k, (edges.get(k) ?? 0) + 1);
+    }
+  }
+  let bad = 0;
+  for (const count of edges.values()) {
+    if (count !== 2) bad += 1;
+  }
+  return bad;
+}
+
 function measureBounds(positions: Float32Array) {
   let minX = Infinity;
   let maxX = -Infinity;
@@ -162,6 +184,7 @@ describe('VEVOR 6in Hose Adapter real OCCT watertight solids & STL/3MF export', 
     expect(stl.triangleCount).toBe(imported.triangleCount);
     const mf = parseThreeMf(writeThreeMf(laid.meshes, 'vevor-hose-adapter-6in'));
     expect(mf.triangleCount).toBe(imported.triangleCount);
+    expect(countRawIndexNonManifoldEdges(mf.indices)).toBe(0);
 
     const withHoles = await rebuildAdapterInOcct({ mountingHoles: true });
     expect(withHoles.res.status, withHoles.res.error?.message ?? '').toBe('ok');
@@ -183,6 +206,16 @@ describe('VEVOR 6in Hose Adapter real OCCT watertight solids & STL/3MF export', 
     expect(rb.maxY - rb.minY).toBeCloseTo(257.0, 0);
     expect(rb.maxZ - rb.minZ).toBeCloseTo(194.0, 0);
     expect(countOpenBoundaryEdges(roundPlain.mesh.positionsMm, roundPlain.mesh.indices)).toBe(0);
+    const roundImported = meshFromTessellation(
+      roundPlain.mesh.positionsMm,
+      roundPlain.mesh.indices,
+    );
+    const laidRound = layFlatForPrint([
+      { mesh: roundImported, name: 'vevor-hose-adapter-6in-round' },
+    ]);
+    const roundMf = parseThreeMf(writeThreeMf(laidRound.meshes, 'vevor-hose-adapter-6in-round'));
+    expect(roundMf.triangleCount).toBe(roundImported.triangleCount);
+    expect(countRawIndexNonManifoldEdges(roundMf.indices)).toBe(0);
 
     const roundHoles = await rebuildAdapterInOcct({ endShape: 'round', mountingHoles: true });
     expect(roundHoles.res.status, roundHoles.res.error?.message ?? '').toBe('ok');
