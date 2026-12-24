@@ -165,6 +165,7 @@ test.describe('Parametric Tophat Bracket', () => {
 
     // Yellow highlight follows the focused field and the camera (wheel zoom at the pointer).
     await height.blur();
+    await page.mouse.move(700, 24);
     await expect(page.getByTestId('tophat-ghost-overlay')).toHaveCount(0);
     await page.getByTestId('param-addon-field-bottomHoleDia').focus();
     const hl = page.getByTestId('tophat-highlight');
