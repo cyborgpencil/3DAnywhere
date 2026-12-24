@@ -18,6 +18,7 @@ import { buildClampsPlan } from './clampsPlan';
 import { buildClipPlan } from './clipPlan';
 import { buildHoseConnectorPlan } from './hoseConnectorPlan';
 import { buildVevorHoseAdapterPlan } from './vevorHoseAdapterPlan';
+import { buildTophatBracketPlan } from './tophatBracketPlan';
 import { buildLBracketPlan } from './lBracketPlan';
 import { buildOrganizerBinPlan } from './organizerBinPlan';
 import { buildParametricEnclosurePlan } from './enclosure/enclosurePlan';
@@ -233,6 +234,9 @@ export function buildParametricPlan(
   if (definition.generator === 'hose-connector') return buildHoseConnectorPlan(resolved, meta);
   if (definition.generator === 'vevor-hose-adapter-6in') {
     return buildVevorHoseAdapterPlan(resolved, meta, options.displayUnit);
+  }
+  if (definition.generator === 'tophat-bracket') {
+    return buildTophatBracketPlan(resolved, meta, options.displayUnit);
   }
   if (definition.generator === 'clamp') return buildClampsPlan(resolved, meta);
   if (definition.generator === 'track-slide') return buildTrackSlidesPlan(resolved, meta);

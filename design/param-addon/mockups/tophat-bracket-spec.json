@@ -1,0 +1,31 @@
+{
+  "title": "Parametric Tophat Bracket (black iron pipe floor flange)",
+  "notes": "B&W sketch specification for the Part Mode > Parametric Brackets > Tophat Bracket: independent bottom flange (Z-axis face holes), independent raised top hub (X/Y radial side-face holes) and an open or blind inside bore (smooth or modeled 3D-printable NPT / Metric / UNC thread). Five presets: 1-1/2in NPT (default), 3/4in NPT, 1/2in NPT, 1in Mini, X1C Max. Prints upright on the flange, support-free.",
+  "frames": [
+    {
+      "id": "01-tophat-anatomy",
+      "size": "1280x720",
+      "summary": "Dimensioned half-section and plan of the default 1-1/2in NPT preset with zone legend A bottom flange, B top hub, C inside bore."
+    },
+    {
+      "id": "02-tophat-hole-and-thread-types",
+      "size": "1280x720",
+      "summary": "Hole type catalog for Z-axis face holes, radial side holes and bore options (smooth, NPT, Metric, UNC, open vs blind)."
+    },
+    {
+      "id": "03-tophat-inspector-desktop",
+      "size": "1280x720",
+      "summary": "Desktop inspector with preset chips, independent flange / hub / bore sections, Generate and Cancel, live ghost."
+    },
+    {
+      "id": "04-tophat-three-presets",
+      "size": "1280x720",
+      "summary": "Plan and half-section comparison of the 1in Mini, 1-1/2in NPT and X1C Max presets."
+    },
+    {
+      "id": "05-tophat-inspector-inner",
+      "size": "752x835",
+      "summary": "Inner-screen (752x835) crease-safe accordion inspector left of x=376 with >=44 px controls; live ghost and summary on the right."
+    }
+  ]
+}

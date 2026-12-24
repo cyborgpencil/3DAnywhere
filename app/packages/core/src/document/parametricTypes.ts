@@ -77,6 +77,7 @@ export type ParametricGeneratorKind =
   | 'l-bracket'
   | 'hose-connector'
   | 'vevor-hose-adapter-6in'
+  | 'tophat-bracket'
   | 'clamp'
   | 'track-slide'
   | 't-track'

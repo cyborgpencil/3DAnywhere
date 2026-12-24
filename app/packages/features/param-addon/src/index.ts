@@ -10,6 +10,7 @@ export {
   CLIP_DEFINITION,
   HOSE_CONNECTOR_DEFINITION,
   VEVOR_HOSE_ADAPTER_DEFINITION,
+  TOPHAT_BRACKET_DEFINITION,
   L_BRACKET_DEFINITION,
   LEGACY_PARAMETRIC_DEFINITIONS,
   NUT_DEFINITION,
@@ -82,6 +83,15 @@ export {
   type VevorHoseEndShape,
   type VevorHoseHoleSpec,
 } from './vevorHoseAdapterPlan';
+export {
+  buildTophatBracketPlan,
+  computeTophatGeometry,
+  readTophatDims,
+  resolveTophatBoreThread,
+  validateTophatDims,
+  type TophatDims,
+  type TophatGeometry,
+} from './tophatBracketPlan';
 export { buildLBracketPlan, readLBracketDims, type LBracketDims } from './lBracketPlan';
 export { computeAutoFitLegValues } from './lBracketHoles';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
