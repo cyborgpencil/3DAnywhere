@@ -110,7 +110,7 @@ describe('ParamAddonPanel interactive ghost & help', () => {
       });
 
       act(() => {
-        vi.advanceTimersByTime(80);
+        vi.advanceTimersByTime(120);
       });
       expect(onPreviewPlanChange).toHaveBeenCalled();
       const firstNonNull = onPreviewPlanChange.mock.calls.find((c) => c[0] !== null);
@@ -146,7 +146,7 @@ describe('ParamAddonPanel interactive ghost & help', () => {
       });
       onPreviewPlanChange.mockClear();
       act(() => {
-        vi.advanceTimersByTime(80);
+        vi.advanceTimersByTime(120);
       });
       expect(onPreviewPlanChange).toHaveBeenCalledWith(null);
     } finally {
@@ -196,7 +196,7 @@ describe('ParamAddonPanel interactive ghost & help', () => {
       if (!rootEl) throw new Error('missing container');
 
       act(() => {
-        vi.advanceTimersByTime(80);
+        vi.advanceTimersByTime(120);
       });
       expect(onPreviewPlanChange).toHaveBeenCalled();
       onPreviewPlanChange.mockClear();
@@ -209,7 +209,7 @@ describe('ParamAddonPanel interactive ghost & help', () => {
         wInput.dispatchEvent(new Event('input', { bubbles: true }));
       });
       act(() => {
-        vi.advanceTimersByTime(80);
+        vi.advanceTimersByTime(120);
       });
       expect(onPreviewPlanChange).not.toHaveBeenCalledWith(null);
       expect(queryByTestId(rootEl, 'param-addon-panel').getAttribute('data-ghost-stale')).toBe(
@@ -226,7 +226,7 @@ describe('ParamAddonPanel interactive ghost & help', () => {
       });
       onPreviewPlanChange.mockClear();
       act(() => {
-        vi.advanceTimersByTime(80);
+        vi.advanceTimersByTime(120);
       });
       const lastCall = onPreviewPlanChange.mock.calls.at(-1)?.[0] as
         { readonly definitionId?: string } | null | undefined;

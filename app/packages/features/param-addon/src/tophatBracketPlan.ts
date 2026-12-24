@@ -216,19 +216,19 @@ export function buildTophatBracketPlan(
   const warnings: string[] = [];
   if (dims.bottomDiameter > 256) {
     warnings.push(
-      `Bottom flange (${formatParamLength(dims.bottomDiameter, displayUnit, 3, 3)}) exceeds the 256 × 256 mm Bambu Lab X1C build plate.`,
+      `The base (${formatParamLength(dims.bottomDiameter, displayUnit, 3, 3)}) is bigger than the 256 × 256 mm Bambu Lab X1C print bed.`,
     );
   }
   const requested = dims.bottomBoltCircle > 0 ? dims.bottomBoltCircle / 2 : null;
   if (requested !== null && Math.abs(requested - g.boltRadius) > 0.05) {
     warnings.push(
-      `Bolt circle was auto-clamped to ${formatParamLength(g.boltRadius * 2, displayUnit, 3, 3)} so the Z holes stay inside the flange.`,
+      `Bottom holes were moved to a ${formatParamLength(g.boltRadius * 2, displayUnit, 3, 3)} circle so they stay on the base.`,
     );
   }
   if (dims.topSideHoleType === 'threaded') {
     const row = sideThreadRow(dims.topSideThread);
     if (row.dMm + 3 > g.rHubTop - Math.max(g.bore.rBottom, g.bore.rTop)) {
-      warnings.push('Threaded side hole leaves a thin hub wall; consider a larger hub.');
+      warnings.push('The threaded side holes leave a thin wall - make the top wider.');
     }
   }
   return {

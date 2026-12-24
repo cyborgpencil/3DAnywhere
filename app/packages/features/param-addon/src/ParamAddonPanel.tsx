@@ -362,6 +362,7 @@ function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: D
   const lastValidLBracketRef = useRef<ParametricValues | null>(null);
   const lastValidHookRef = useRef<ParametricValues | null>(null);
   const lastValidHoseAdapterRef = useRef<ParametricValues | null>(null);
+  const lastValidTophatRef = useRef<ParametricValues | null>(null);
   const s = useParamAddonState(
     props.componentId,
     props.instances,
@@ -377,6 +378,9 @@ function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: D
   }
   if (s.selectedDef.generator === 'vevor-hose-adapter-6in' && s.planPreview.valid) {
     lastValidHoseAdapterRef.current = s.values;
+  }
+  if (s.selectedDef.generator === 'tophat-bracket' && s.planPreview.valid) {
+    lastValidTophatRef.current = s.values;
   }
   useDebouncedParamPreview({
     tab: s.tab,
@@ -398,6 +402,7 @@ function useLiveParamAddonPanelModel(props: ParamAddonPanelProps, displayUnit: D
       lastValidLBracketValues={lastValidLBracketRef.current}
       lastValidHookValues={lastValidHookRef.current}
       lastValidHoseAdapterValues={lastValidHoseAdapterRef.current}
+      lastValidTophatValues={lastValidTophatRef.current}
       showHookCallouts={showHookCallouts}
       activeHookFieldKey={activeHookFieldKey}
       displayUnit={displayUnit}

@@ -99,7 +99,7 @@ function buildHoleRings(
   return rings;
 }
 
-function clampBadgePos(
+export function clampBadgePos(
   proj: ScreenProjection | null,
   viewport: { readonly width: number; readonly height: number },
   fallbackLeft: number,

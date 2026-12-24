@@ -75,15 +75,17 @@ describe('Tophat Bracket definition', () => {
     expect(g.boltRadius).toBeLessThan(57.15 - 8);
     const res = plan({ bottomBoltCircle: 200 });
     expect(res.valid).toBe(true);
-    expect(res.warnings.join(' ')).toContain('auto-clamped');
+    expect(res.warnings.join(' ')).toContain('moved to a');
     const auto = computeTophatGeometry(readTophatDims({ bottomBoltCircle: 0 }));
     expect(auto.boltRadius).toBeCloseTo((31 + 57.15) / 2, 1);
   });
 
   it('rejects hubs or bores that cannot fit and flanges that are too narrow for the holes', () => {
-    expect(validateTophatDims(readTophatDims({ topOuterDiameter: 110 }))[0]).toContain('hub');
+    expect(validateTophatDims(readTophatDims({ topOuterDiameter: 110 }))[0]).toContain(
+      'top is too wide',
+    );
     expect(validateTophatDims(readTophatDims({ topOuterDiameter: 46 })).join(' ')).toContain(
-      'bore is too large',
+      'inside bore is too big',
     );
     expect(
       validateTophatDims(readTophatDims({ bottomDiameter: 70, topOuterDiameter: 62 })).length,

@@ -83,20 +83,24 @@ export function readLBracketDims(v: ParametricValues): LBracketDims {
 function validateLBracket(d: LBracketDims, unit: DisplayUnit): string[] {
   const errs: string[] = [];
   if (d.thickness * 2 >= d.legA || d.thickness * 2 >= d.legB) {
-    errs.push('Leg A and Leg B lengths must be more than twice the wall thickness.');
+    errs.push(
+      'The legs are too short for the wall thickness - make the legs longer or the wall thinner.',
+    );
   }
   errs.push(
     ...validateLegHoleConfig('Leg A', d.legA, d.width, d.thickness, d.legACfg, unit),
     ...validateLegHoleConfig('Leg B', d.legB, d.width, d.thickness, d.legBCfg, unit),
   );
   if (d.cornerGusset) {
-    if (d.gussetThickness > d.width) errs.push('Gusset thickness cannot exceed bracket width.');
+    if (d.gussetThickness > d.width) {
+      errs.push('The corner brace is thicker than the bracket is wide - make it thinner.');
+    }
     if (d.thickness + d.gussetSize >= Math.min(d.legA, d.legB)) {
-      errs.push('Corner gusset size must fit inside the shorter bracket leg.');
+      errs.push('The corner brace is too big for the shorter leg - make it smaller.');
     }
   }
   if (d.mountingDisc && d.discHoles > 0 && d.discHoleDia * 2.5 >= d.discDia) {
-    errs.push('Disc diameter is too small for the requested disc bolt holes.');
+    errs.push('The round mounting plate is too small for its bolt holes - make it wider.');
   }
   return errs;
 }
@@ -183,16 +187,16 @@ function collectLBracketWarnings(d: LBracketDims, unit: DisplayUnit): string[] {
   const outerB = outerFeatureDiaMm(d.legBCfg);
   if (d.legACfg.holes >= 2 && d.legACfg.spacingMm < outerA) {
     warnings.push(
-      `Leg A hole spacing (${fmt(d.legACfg.spacingMm)}) is smaller than hole diameter (${fmt(outerA)}); adjacent holes will overlap.`,
+      `Leg A holes are too close together (${fmt(d.legACfg.spacingMm)} apart for ${fmt(outerA)} holes) - they will overlap. Space them farther apart.`,
     );
   }
   if (d.legBCfg.holes >= 2 && d.legBCfg.spacingMm < outerB) {
     warnings.push(
-      `Leg B hole spacing (${fmt(d.legBCfg.spacingMm)}) is smaller than hole diameter (${fmt(outerB)}); adjacent holes will overlap.`,
+      `Leg B holes are too close together (${fmt(d.legBCfg.spacingMm)} apart for ${fmt(outerB)} holes) - they will overlap. Space them farther apart.`,
     );
   }
   if (d.legA > 256 || d.legB > 256) {
-    warnings.push(`Bracket exceeds ${fmt(256)} × ${fmt(256)} build plate.`);
+    warnings.push(`The bracket is bigger than the ${fmt(256)} × ${fmt(256)} print bed.`);
   }
   return warnings;
 }

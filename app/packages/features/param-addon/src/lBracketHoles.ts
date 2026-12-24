@@ -251,14 +251,14 @@ function validateSubtypeParams(
 ): void {
   if (cfg.holeType === 'counterbore' || cfg.holeType === 'counterdrill') {
     if (cfg.cbDiaMm <= cfg.diaMm) {
-      errs.push(`${legName} ${cfg.holeType} diameter must exceed through-hole diameter.`);
+      errs.push(`${legName} ${cfg.holeType} is not wider than the hole - make it wider.`);
     }
     if (cfg.cbDepthMm <= 0 || cfg.cbDepthMm >= thicknessMm) {
-      errs.push(`${legName} ${cfg.holeType} depth must be between 0 and wall thickness.`);
+      errs.push(`${legName} ${cfg.holeType} depth must be less than the wall thickness.`);
     }
   }
   if (cfg.holeType === 'countersink' && cfg.csDiaMm <= cfg.diaMm) {
-    errs.push(`${legName} countersink diameter must exceed through-hole diameter.`);
+    errs.push(`${legName} countersink is not wider than the hole - make it wider.`);
   }
   if (
     (cfg.holeType === 'countersink' || cfg.holeType === 'counterdrill') &&
@@ -266,7 +266,7 @@ function validateSubtypeParams(
       cfg.effectiveCsAngleDeg <= 0 ||
       cfg.effectiveCsAngleDeg >= 180)
   ) {
-    errs.push(`${legName} angle must be between 0° and 180°.`);
+    errs.push(`${legName} cone angle must be more than 0° and less than 180°.`);
   }
 }
 
@@ -292,14 +292,14 @@ export function validateLegHoleConfig(
 
   if (cfg.edgeOffsetMm < outerRad + MIN_EDGE_MARGIN_MM - 1e-4 || firstPos > maxPosAlong + 1e-4) {
     errs.push(
-      `${legName} holes edge offset (${fmt(cfg.edgeOffsetMm)}) must be at least ${fmt(outerRad + MIN_EDGE_MARGIN_MM)} to clear the outer edge.`,
+      `${legName} holes are too close to the end - move them in at least ${fmt(outerRad + MIN_EDGE_MARGIN_MM)} from the edge.`,
     );
   } else if (lastPos < minPosAlong - 1e-4) {
     const clearFromFirst = Math.max(0, firstPos - minPosAlong);
     const maxAtSpacing = Math.floor((clearFromFirst + 1e-4) / Math.max(0.5, cfg.spacingMm)) + 1;
     const neededSpan = (cfg.holes - 1) * cfg.spacingMm;
     errs.push(
-      `${legName} holes extend outside ${legName} clear span (need ${fmt(neededSpan)}, ${fmt(clearFromFirst)} available; max ${String(Math.max(1, maxAtSpacing))} fit at current spacing). Reduce count, spacing, or use Auto-fit.`,
+      `${legName} holes run off the leg (need ${fmt(neededSpan)}, only ${fmt(clearFromFirst)} free; max ${String(Math.max(1, maxAtSpacing))} fit at this spacing). Use fewer holes, tighter spacing, or Auto-fit.`,
     );
   }
 
@@ -307,12 +307,12 @@ export function validateLegHoleConfig(
   const neededRowsSpan = (cfg.rows - 1) * cfg.rowSpacingMm;
   if (outerDia >= widthMm - 2 * MIN_EDGE_MARGIN_MM + 1e-4) {
     errs.push(
-      `${legName} holes outer diameter (${fmt(outerDia)}) exceeds bracket width clear span (${fmt(Math.max(0, widthMm - 2 * MIN_EDGE_MARGIN_MM))}).`,
+      `${legName} holes are too wide for the bracket (${fmt(outerDia)} wide, only ${fmt(Math.max(0, widthMm - 2 * MIN_EDGE_MARGIN_MM))} free) - make the bracket wider or the holes smaller.`,
     );
   } else if (cfg.rows > 1 && neededRowsSpan > maxAcrossSpan + 1e-4) {
     const maxRows = Math.floor(maxAcrossSpan / Math.max(0.5, cfg.rowSpacingMm)) + 1;
     errs.push(
-      `${legName} holes (${String(cfg.rows)} rows) exceed width clear span (${fmt(maxAcrossSpan)} available; max ${String(Math.max(1, maxRows))} rows at current row spacing).`,
+      `${legName} rows of holes do not fit across the bracket (${fmt(maxAcrossSpan)} free; max ${String(Math.max(1, maxRows))} rows at this spacing) - use fewer rows or tighter spacing.`,
     );
   }
   return errs;

@@ -128,6 +128,62 @@ test.describe('Parametric Tophat Bracket', () => {
     expect(errors).toEqual([]);
   });
 
+  test('desktop: plain warnings clear live and the focused field draws a yellow highlight that follows zoom', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-mouse', 'Desktop-mouse journey.');
+    test.setTimeout(300_000);
+    await openTophatConfigure(page);
+    const panel = page.getByTestId('param-addon-panel');
+    await expect(panel.locator('.paddon-section-title')).toHaveText([
+      'Bottom',
+      'Bottom holes',
+      'Top',
+      'Side holes',
+      'Inside bore',
+    ]);
+
+    // Plain-language warning appears while typing and clears without Update & Regenerate.
+    const dia = page.getByTestId('param-addon-field-bottomDiameter');
+    await dia.fill('80');
+    await expect(page.getByTestId('param-addon-validation-error')).toContainText(
+      'Bottom holes do not fit - make the base wider or the holes smaller.',
+    );
+    await expect(page.getByTestId('param-addon-generate')).toBeDisabled();
+    await dia.fill('114.3');
+    await expect(page.getByTestId('param-addon-validation-error')).toHaveCount(0);
+    await expect(page.getByTestId('param-addon-generate')).toBeEnabled();
+    const height = page.getByTestId('param-addon-field-topSideHoleHeight');
+    await height.fill('17');
+    await expect(page.getByTestId('param-addon-validation-error')).toContainText(
+      'Side holes stick out of the top - make the top taller or the side holes smaller.',
+    );
+    await height.fill('9');
+    await expect(page.getByTestId('param-addon-validation-error')).toHaveCount(0);
+
+    // Yellow highlight follows the focused field and the camera (wheel zoom at the pointer).
+    await expect(page.getByTestId('tophat-ghost-overlay')).toHaveCount(0);
+    await page.getByTestId('param-addon-field-bottomHoleDia').focus();
+    const hl = page.getByTestId('tophat-highlight');
+    await expect(hl).toHaveAttribute('data-region', 'bottomHoles');
+    await expect(hl).toHaveAttribute('fill', '#facc15');
+    await expect(hl).toHaveAttribute('opacity', '0.4');
+    await expect(page.getByTestId('tophat-active-callout')).toContainText('Editing: Bottom holes');
+    const firstShape = page.getByTestId('tophat-highlight-shape').first();
+    const before = await firstShape.getAttribute('points');
+    const box = await page.getByTestId('viewport-overlay-layer').boundingBox();
+    const cx = box ? box.x + box.width * 0.7 : 900;
+    const cy = box ? box.y + box.height * 0.5 : 360;
+    await page.mouse.move(cx, cy);
+    await page.mouse.wheel(0, -400);
+    await expect
+      .poll(async () => page.getByTestId('tophat-highlight-shape').first().getAttribute('points'))
+      .not.toBe(before);
+    await page.getByTestId('param-addon-field-topHeight').focus();
+    await expect(page.getByTestId('tophat-highlight')).toHaveAttribute('data-region', 'hub');
+    await saveShot(page, 'app-tophat-bracket-highlight.png');
+  });
+
   test('inner-screen: crease-safe panel <= 376 px with >= 44 px touch targets builds watertight solid', async ({
     page,
   }, testInfo) => {

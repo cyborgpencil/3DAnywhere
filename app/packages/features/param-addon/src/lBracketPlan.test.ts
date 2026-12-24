@@ -84,7 +84,7 @@ describe('lBracketPlan', () => {
       { componentId: 'comp-1' },
     );
     expect(overflow.valid).toBe(false);
-    expect(overflow.errors[0]).toContain('max 4 fit at current spacing');
+    expect(overflow.errors[0]).toContain('max 4 fit at this spacing');
 
     const fitPatch = computeAutoFitLegValues(
       {
@@ -208,7 +208,7 @@ describe('lBracketPlan', () => {
     );
     expect(res.valid).toBe(true);
     expect(res.warnings).toHaveLength(1);
-    expect(res.warnings[0]).toContain('Leg A hole spacing (0.400 in)');
+    expect(res.warnings[0]).toContain('Leg A holes are too close together (0.400 in');
     expect(res.summaryLines[0]).toContain('4.000 × 4.000 × 2.000 in');
     expect(res.summaryLines[1]).toContain('Leg A: 2× Ø0.500 in');
     expect(res.summaryLines[1]).toContain('Leg B: 2× Ø0.250 in');

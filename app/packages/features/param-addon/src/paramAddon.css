@@ -846,3 +846,32 @@
     padding: 0 12px;
   }
 }
+
+.tophat-ghost-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 36;
+}
+
+.tophat-ghost-overlay svg {
+  display: block;
+}
+
+.tophat-active-callout {
+  position: fixed;
+  box-sizing: border-box;
+  max-width: min(360px, calc(100vw - 16px));
+  padding: 4px 10px;
+  border: 1.5px solid #facc15;
+  border-radius: 999px;
+  background: rgba(21, 24, 27, 0.94);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

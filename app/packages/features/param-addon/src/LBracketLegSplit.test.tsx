@@ -149,7 +149,7 @@ describe('Parametric L-Bracket Separate Leg A & Leg B UI', () => {
       renderUnit('mm');
       act(() => {
         queryByTestId(rootEl, 'param-addon-match-leg-a').click();
-        vi.advanceTimersByTime(80);
+        vi.advanceTimersByTime(120);
       });
       expect(queryInput(rootEl, 'param-addon-field-legB').value).toBe('120');
       expect(queryInput(rootEl, 'param-addon-field-legBHoles').value).toBe('3');

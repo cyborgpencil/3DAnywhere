@@ -334,35 +334,33 @@ export function validateTophatDims(d: TophatDims): string[] {
   const errs: string[] = [];
   const g = computeTophatGeometry(d);
   if (d.topOuterDiameter >= d.bottomDiameter - 6) {
-    errs.push('Top hub outer diameter must be at least 6 mm smaller than the bottom flange.');
+    errs.push('The top is too wide for the bottom - make the bottom wider or the top narrower.');
   }
   const bMax = Math.max(g.bore.rBottom, g.bore.rTop);
   if (g.rHubTop - bMax < 1.2 || g.rHubBase - bMax < 1.2) {
-    errs.push('Inside bore is too large: keep at least 1.2 mm of hub wall around the bore.');
+    errs.push('The inside bore is too big - make the top wider or the bore smaller.');
   }
   if (d.boreMode === 'smooth' && d.boreDiameter < 3) {
-    errs.push('Bore diameter must be at least 3 mm.');
+    errs.push('The inside bore must be at least 3 mm wide.');
   }
   if (!d.boreThrough && d.boreFloor < 1.5) {
-    errs.push('Blind bore floor must be at least 1.5 mm thick.');
+    errs.push('The closed end of the bore must be at least 1.5 mm thick.');
   }
   if (!d.boreThrough && d.boreFloor > d.bottomThickness + d.topHeight - 6) {
-    errs.push('Blind bore floor leaves less than 6 mm of bore depth.');
+    errs.push('The closed end of the bore is too thick - leave at least 6 mm of hole depth.');
   }
   if (d.bottomHoleType !== 'none' && d.bottomHoleCount > 0) {
     const headR = zHeadDia(d) / 2;
     if (g.rFlange - g.edgeFillet - (g.rHubBase + g.neckFillet) < 2 * headR + 1.5) {
-      errs.push(
-        'Bottom flange is too narrow for the Z-axis holes: enlarge it or reduce hole size.',
-      );
+      errs.push('Bottom holes do not fit - make the base wider or the holes smaller.');
     }
     if (d.bottomHoleType === 'counterbore' && d.bottomCboreDepth >= d.bottomThickness - 1) {
-      errs.push('Counterbore depth must leave at least 1 mm of flange thickness.');
+      errs.push('Bottom hole recess is too deep - leave at least 1 mm of base underneath.');
     }
     if (d.bottomHoleType === 'countersunk' && d.bottomCskDia > d.bottomHoleDia) {
       const cone = (d.bottomCskDia - d.bottomHoleDia) / 2;
       if (cone >= d.bottomThickness - 1) {
-        errs.push('Countersink is too deep for the flange thickness.');
+        errs.push('Bottom hole cone is too deep - make the base thicker or the cone smaller.');
       }
     }
   }
@@ -370,14 +368,14 @@ export function validateTophatDims(d: TophatDims): string[] {
     const rowD =
       d.topSideHoleType === 'threaded' ? sideThreadRow(d.topSideThread).dMm : d.topSideHoleDia;
     if (g.zHoleHeight - rowD / 2 < 0.8 || g.zHoleHeight + rowD / 2 > d.topHeight - 0.8) {
-      errs.push('Side holes must fit inside the hub height: lower the hole height or diameter.');
+      errs.push('Side holes stick out of the top - make the top taller or the side holes smaller.');
     }
     if (rowD > g.rHubTop - bMax + 40) {
-      errs.push('Side hole is too large for the hub.');
+      errs.push('Side holes are too big for the top - make the side holes smaller.');
     }
   }
   if (d.bottomShape === 'rounded-square' && d.bottomCornerRadius * 2 > d.bottomDiameter - 2) {
-    errs.push('Corner radius is too large for the flange width.');
+    errs.push('The rounded corners are too big for the base width - use a smaller corner size.');
   }
   return errs;
 }

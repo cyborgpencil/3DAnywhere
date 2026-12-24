@@ -1,24 +1,24 @@
 import type { ParamFieldSpec } from '@3da/core';
 import { TOPHAT_SIDE_THREAD_SIZES } from './tophatBracketDims';
 
-const S_ZHOLES = 'A · Bottom flange holes (Z axis)';
-const S_SIDE = 'B · Top hub side holes (X/Y radial)';
+const S_ZHOLES = 'Bottom holes';
+const S_SIDE = 'Side holes';
 
 const Z_HAS_HOLES = {
   key: 'bottomHoleType',
   equals: 'none',
-  reason: 'Set a Z-hole type other than None to edit holes.',
+  reason: 'Pick a bottom hole type other than None to edit these.',
 } as const;
 const SIDE_HAS_HOLES = {
   key: 'topSideHoleType',
   equals: 'none',
-  reason: 'Set a side-hole type other than None to edit holes.',
+  reason: 'Pick a side hole type other than None to edit these.',
 } as const;
 
 export const TOPHAT_Z_HOLE_FIELDS: readonly ParamFieldSpec[] = [
   {
     key: 'bottomHoleType',
-    label: 'Z-hole type',
+    label: 'Bottom hole type',
     kind: 'choice',
     section: S_ZHOLES,
     defaultValue: 'countersunk',
@@ -30,11 +30,11 @@ export const TOPHAT_Z_HOLE_FIELDS: readonly ParamFieldSpec[] = [
       { value: 'slotted', label: 'Slotted' },
       { value: 'keyhole', label: 'Keyhole' },
     ],
-    helpText: 'Hole style for the mounting holes drilled down through the flange face (Z axis).',
+    helpText: 'Hole style for the mounting holes drilled down through the bottom.',
   },
   {
     key: 'bottomHoleCount',
-    label: 'Z-hole count (0–12)',
+    label: 'Number of bottom holes (0–12)',
     kind: 'integer',
     section: S_ZHOLES,
     defaultValue: 4,
@@ -42,11 +42,11 @@ export const TOPHAT_Z_HOLE_FIELDS: readonly ParamFieldSpec[] = [
     max: 12,
     step: 1,
     disabledWhen: Z_HAS_HOLES,
-    helpText: 'Number of flange mounting holes spaced evenly around the bolt circle.',
+    helpText: 'Number of mounting holes spaced evenly around the bottom.',
   },
   {
     key: 'bottomHoleDia',
-    label: 'Z-hole diameter (mm)',
+    label: 'Bottom hole diameter (mm)',
     kind: 'length',
     section: S_ZHOLES,
     defaultValue: 8,
@@ -58,7 +58,7 @@ export const TOPHAT_Z_HOLE_FIELDS: readonly ParamFieldSpec[] = [
   },
   {
     key: 'bottomBoltCircle',
-    label: 'Bolt circle diameter (mm, 0 = auto)',
+    label: 'Hole circle diameter (mm, 0 = auto)',
     kind: 'length',
     section: S_ZHOLES,
     defaultValue: 91.4,
@@ -67,11 +67,11 @@ export const TOPHAT_Z_HOLE_FIELDS: readonly ParamFieldSpec[] = [
     step: 0.1,
     disabledWhen: Z_HAS_HOLES,
     helpText:
-      'Diameter of the circle through the hole centers. 0 = midway between hub and rim; values are clamped so holes stay inside the flange.',
+      'Diameter of the circle through the hole centers. 0 = midway between top and rim; values are moved inward if needed so holes stay on the bottom.',
   },
   {
     key: 'bottomHoleStartAngle',
-    label: 'Z-hole start angle (°)',
+    label: 'Bottom hole start angle (°)',
     kind: 'length',
     section: S_ZHOLES,
     defaultValue: 45,

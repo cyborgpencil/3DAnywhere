@@ -4,6 +4,7 @@ import { resolveDefinitionValues } from './builtinDefinitions';
 import { HookGhostCalloutOverlay } from './HookGhostCalloutOverlay';
 import { HoseAdapterGhostCalloutOverlay } from './HoseAdapterGhostCalloutOverlay';
 import { LBracketGhostOverlay, type WorldToScreenProjector } from './LBracketGhostOverlay';
+import { TophatGhostOverlay } from './TophatGhostOverlay';
 
 export type LiveOverlayProjectorWrapper = (
   render: (projectWorldToScreen: WorldToScreenProjector) => ReactElement | null,
@@ -17,6 +18,7 @@ export type ParamAddonGhostOverlayProps = {
   readonly lastValidLBracketValues: ParametricValues | null;
   readonly lastValidHookValues: ParametricValues | null;
   readonly lastValidHoseAdapterValues: ParametricValues | null;
+  readonly lastValidTophatValues?: ParametricValues | null | undefined;
   readonly showHookCallouts: boolean;
   readonly activeHookFieldKey: string | null;
   readonly displayUnit: DisplayUnit;
@@ -53,6 +55,21 @@ export function ParamAddonGhostOverlay(props: ParamAddonGhostOverlayProps): Reac
       <LBracketGhostOverlay
         values={overlayValues}
         displayUnit={props.displayUnit}
+        viewport={viewport}
+        projectWorldToScreen={project}
+      />
+    ));
+  }
+
+  if (selectedDef.generator === 'tophat-bracket' && tab === 'configure') {
+    const overlayValues = props.valid ? props.values : (props.lastValidTophatValues ?? null);
+    if (!overlayValues || !props.activeHookFieldKey) return null;
+    return renderWithProjector((project) => (
+      <TophatGhostOverlay
+        values={overlayValues}
+        definition={selectedDef}
+        displayUnit={props.displayUnit}
+        activeFieldKey={props.activeHookFieldKey}
         viewport={viewport}
         projectWorldToScreen={project}
       />

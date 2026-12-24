@@ -2,14 +2,14 @@ import type { ParamFieldSpec, ParametricObjectDefinition, ParametricValues } fro
 import { TOPHAT_SIDE_HOLE_FIELDS, TOPHAT_Z_HOLE_FIELDS } from './tophatBracketHoleFields';
 import { TOPHAT_METRIC_SIZES, TOPHAT_NPT_SIZES, TOPHAT_UNC_SIZES } from './tophatBracketDims';
 
-const S_FLANGE = 'A · Bottom flange';
-const S_HUB = 'B · Top hub';
-const S_BORE = 'C · Inside bore';
+const S_FLANGE = 'Bottom';
+const S_HUB = 'Top';
+const S_BORE = 'Inside bore';
 
 const FIELDS: readonly ParamFieldSpec[] = [
   {
     key: 'bottomShape',
-    label: 'Flange shape',
+    label: 'Bottom shape',
     kind: 'choice',
     section: S_FLANGE,
     defaultValue: 'round',
@@ -18,18 +18,18 @@ const FIELDS: readonly ParamFieldSpec[] = [
       { value: 'square', label: 'Square' },
       { value: 'rounded-square', label: 'Rounded square' },
     ],
-    helpText: 'Outline of the bottom flange that sits flat on the build plate (Z = 0).',
+    helpText: 'Outline of the bottom, the wide part that sits flat on the print bed.',
   },
   {
     key: 'bottomDiameter',
-    label: 'Flange diameter / width (mm)',
+    label: 'Bottom diameter / width (mm)',
     kind: 'length',
     section: S_FLANGE,
     defaultValue: 114.3,
     min: 25.4,
     max: 300,
     step: 0.1,
-    helpText: 'Outer diameter (round) or side width (square) of the flange, 25.4 to 300 mm.',
+    helpText: 'Outer diameter (round) or side width (square) of the bottom, 25.4 to 300 mm.',
   },
   {
     key: 'bottomCornerRadius',
@@ -41,18 +41,18 @@ const FIELDS: readonly ParamFieldSpec[] = [
     max: 60,
     step: 0.5,
     showWhen: { key: 'bottomShape', in: ['rounded-square'] },
-    helpText: 'Corner radius of the rounded-square flange.',
+    helpText: 'How round the corners of the bottom are.',
   },
   {
     key: 'bottomThickness',
-    label: 'Flange thickness (mm)',
+    label: 'Bottom thickness (mm)',
     kind: 'length',
     section: S_FLANGE,
     defaultValue: 12,
     min: 3,
     max: 40,
     step: 0.5,
-    helpText: 'Flange thickness measured from the build plate to the flange top face.',
+    helpText: 'How thick the bottom is, measured from the print bed up to its top face.',
   },
   {
     key: 'bottomEdgeFillet',
@@ -64,52 +64,52 @@ const FIELDS: readonly ParamFieldSpec[] = [
     max: 10,
     step: 0.25,
     showWhen: { key: 'bottomShape', in: ['round'] },
-    helpText: 'Rounds the top outer edge of a round flange (0 keeps a sharp edge).',
+    helpText: 'Rounds the top outer edge of a round bottom (0 keeps a sharp edge).',
   },
   ...TOPHAT_Z_HOLE_FIELDS,
   {
     key: 'topOuterDiameter',
-    label: 'Hub outer diameter (mm)',
+    label: 'Top outer diameter (mm)',
     kind: 'length',
     section: S_HUB,
     defaultValue: 62,
     min: 10,
     max: 200,
     step: 0.1,
-    helpText: 'Outer diameter of the raised hub at the flange.',
+    helpText: 'Outer diameter of the raised top where it meets the bottom.',
   },
   {
     key: 'topHeight',
-    label: 'Hub height (mm)',
+    label: 'Top height (mm)',
     kind: 'length',
     section: S_HUB,
     defaultValue: 18,
     min: 4,
     max: 120,
     step: 0.5,
-    helpText: 'Hub height above the flange top face.',
+    helpText: 'How tall the raised top is above the bottom.',
   },
   {
     key: 'topTaper',
-    label: 'Hub taper (°)',
+    label: 'Top taper (°)',
     kind: 'length',
     section: S_HUB,
     defaultValue: 0,
     min: 0,
     max: 15,
     step: 0.5,
-    helpText: 'Draft angle that narrows the hub toward its top (0 = straight).',
+    helpText: 'Slope that narrows the top toward its end (0 = straight sides).',
   },
   {
     key: 'topNeckFillet',
-    label: 'Neck fillet (mm)',
+    label: 'Top base rounding (mm)',
     kind: 'length',
     section: S_HUB,
     defaultValue: 3,
     min: 0,
     max: 15,
     step: 0.25,
-    helpText: 'Concave fillet where the hub meets the flange top face.',
+    helpText: 'Smooth curve where the top meets the bottom.',
   },
   ...TOPHAT_SIDE_HOLE_FIELDS,
   {
@@ -134,7 +134,7 @@ const FIELDS: readonly ParamFieldSpec[] = [
       { value: 'open', label: 'Open (through)' },
       { value: 'blind', label: 'Blind' },
     ],
-    helpText: 'Open bores pass through the flange; Blind leaves a floor above the build plate.',
+    helpText: 'Open bores go all the way through; Blind leaves a closed floor above the print bed.',
   },
   {
     key: 'boreFloor',

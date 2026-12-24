@@ -41,6 +41,9 @@ export function createCustomDefinitionFromValues(
   };
 }
 
+/** Debounce for the live 3D ghost preview while a parameter is being edited (warnings update at once). */
+export const PARAM_PREVIEW_DEBOUNCE_MS = 100;
+
 export function useDebouncedParamPreview(args: {
   readonly tab: 'library' | 'configure' | 'project';
   readonly selectedDef: ParametricObjectDefinition;
@@ -103,7 +106,7 @@ export function useDebouncedParamPreview(args: {
     if (!cb || isInvalidConfigure) return undefined;
     const timer = setTimeout(() => {
       cb(targetPlan);
-    }, 60);
+    }, PARAM_PREVIEW_DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
     };

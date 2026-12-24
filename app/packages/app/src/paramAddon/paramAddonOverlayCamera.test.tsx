@@ -90,7 +90,7 @@ describe('ParamAddon overlay live camera sync inside ImperativeCameraProvider', 
   });
 
   function mountWithProviderBelowSession(
-    definitionId: 'hook' | 'l-bracket' | 'vevor-hose-adapter-6in',
+    definitionId: 'hook' | 'l-bracket' | 'vevor-hose-adapter-6in' | 'tophat-bracket',
   ) {
     const runtime = createAppRuntime({ storage: createMemoryProjectStorage() });
     const initialCamera: CameraState = {
@@ -338,6 +338,87 @@ describe('ParamAddon overlay live camera sync inside ImperativeCameraProvider', 
     const afterTopMove = readAnchor(h.rootEl, 'hose-adapter-callout-spigot-tip');
     expect(afterTopMove.x).not.toBeCloseTo(afterPan.x, 0);
     expect(afterTopMove.y).not.toBeCloseTo(afterPan.y, 0);
+    expect(h.getParentRenders()).toBe(0);
+  });
+
+  it('tracks pan, zoom, and Top-locked Ortho moves on the Tophat yellow highlight and callout with 0 parent re-renders', async () => {
+    await paramAddonLoader.load();
+    const h = mountWithProviderBelowSession('tophat-bracket');
+    const field = await waitForTestId(h.rootEl, 'param-addon-field-bottomHoleDia');
+    act(() => {
+      field.focus();
+    });
+    const overlay = await waitForTestId(h.rootEl, 'tophat-ghost-overlay');
+    const layer = queryByTestId(h.rootEl, 'viewport-overlay-layer');
+    expect(layer.contains(overlay)).toBe(true);
+    const hl = queryByTestId(h.rootEl, 'tophat-highlight');
+    expect(hl.getAttribute('fill')).toBe('#facc15');
+    expect(hl.getAttribute('opacity')).toBe('0.4');
+
+    h.resetParentRenders();
+    const firstShapePoint = (): { x: number; y: number } => {
+      const pts = queryByTestId(h.rootEl, 'tophat-highlight-shape').getAttribute('points') ?? '';
+      const [x, y] = (pts.split(' ')[0] ?? '0,0').split(',').map(Number);
+      return { x: x ?? 0, y: y ?? 0 };
+    };
+    const initial = readAnchor(h.rootEl, 'tophat-active-callout');
+    const initialShape = firstShapePoint();
+    const shapeSpan = (): number => {
+      const pts = (queryByTestId(h.rootEl, 'tophat-highlight-shape').getAttribute('points') ?? '')
+        .split(' ')
+        .map((p) => p.split(',').map(Number));
+      const a = pts[0] ?? [0, 0];
+      const c = pts[2] ?? [0, 0];
+      return Math.hypot((c[0] ?? 0) - (a[0] ?? 0), (c[1] ?? 0) - (a[1] ?? 0));
+    };
+    const spanBefore = shapeSpan();
+
+    // 1. Batched pan
+    const cam0 = h.runtime.store.getCamera();
+    act(() => {
+      h.runtime.store.setCamera(
+        {
+          ...cam0,
+          position: { x: cam0.position.x + 25, y: cam0.position.y - 15, z: cam0.position.z },
+          target: { x: cam0.target.x + 25, y: cam0.target.y - 15, z: cam0.target.z },
+        },
+        { batch: true },
+      );
+      h.runtime.store.flushCameraNotifications();
+    });
+    const afterPan = readAnchor(h.rootEl, 'tophat-active-callout');
+    expect(afterPan.x).toBeCloseTo(initial.x - 50, 1);
+    expect(afterPan.y).toBeCloseTo(initial.y - 30, 1);
+    expect(firstShapePoint().x).toBeCloseTo(initialShape.x - 50, 1);
+    expect(h.getParentRenders()).toBe(0);
+
+    // 2. Batched zoom
+    const cam1 = h.runtime.store.getCamera();
+    act(() => {
+      h.runtime.store.setCamera({ ...cam1, zoom: 4 }, { batch: true });
+      h.runtime.store.flushCameraNotifications();
+    });
+    const spanAfter = shapeSpan();
+    expect(spanAfter).toBeGreaterThan(spanBefore * 1.8);
+    expect(h.getParentRenders()).toBe(0);
+
+    // 3. Batched Top-locked Ortho move
+    const cam2 = h.runtime.store.getCamera();
+    act(() => {
+      h.runtime.store.setCamera(
+        {
+          ...cam2,
+          projection: 'orthographic',
+          position: { x: cam2.target.x - 10, y: cam2.target.y + 12, z: 300 },
+          target: { x: cam2.target.x - 10, y: cam2.target.y + 12, z: 0 },
+        },
+        { batch: true },
+      );
+      h.runtime.store.flushCameraNotifications();
+    });
+    const afterTop = readAnchor(h.rootEl, 'tophat-active-callout');
+    expect(afterTop.x).not.toBeCloseTo(afterPan.x, 0);
+    expect(afterTop.y).not.toBeCloseTo(afterPan.y, 0);
     expect(h.getParentRenders()).toBe(0);
   });
 });
