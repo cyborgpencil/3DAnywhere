@@ -62,6 +62,7 @@ const VALID_GENERATORS = new Set<string>([
   'bolt',
   'l-bracket',
   'hose-connector',
+  'vevor-hose-adapter-6in',
   'clamp',
   'track-slide',
   'clip',

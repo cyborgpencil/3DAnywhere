@@ -44,6 +44,7 @@ const DECLARATIVE_TEST_DEF: ParametricObjectDefinition = {
  * in an active geometric configuration during the audit.
  */
 const CONTEXT_FOR_FIELD: Readonly<Record<string, ParametricValues>> = {
+  roundEndID: { endShape: 'round' },
   saeSize: { system: 'sae' },
   trSize: { system: 'tr', modelThreads: true },
   acmeSize: { system: 'acme', modelThreads: true },

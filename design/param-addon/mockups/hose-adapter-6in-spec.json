@@ -1,0 +1,26 @@
+{
+  "title": "6in VEVOR Fume Extractor Hose Adapter (VV-GDFJ-AC6)",
+  "notes": "B&W sketch specification for the 13-input parametric hose adapter (400 CFM, 300 Pa, 150 mm OD ports, upright Z=0 flange, 194 mm height, support-free 14-18.5 deg loft, +1.75 mm bead @ 18 mm from tip, 2x45 deg chamfer, optional 4x 5.5 mm M5 flange holes).",
+  "frames": [
+    {
+      "id": "01-hose-adapter-rect-orthographic",
+      "size": "1280x720",
+      "summary": "Dimensioned front elevation, hatched Section A-A with Detail B (3:1 chamfer/bead zoom), top plan view, and VEVOR VV-GDFJ-AC6 spec sheet."
+    },
+    {
+      "id": "02-hose-adapter-round-toggle",
+      "size": "1280x720",
+      "summary": "Side-by-side comparison of default rectangular flanged hood (200x150 mm, R12) vs round bellmouth toggle (200 mm ID, 257 mm flange OD) with optional 4x 5.5 mm M5 holes."
+    },
+    {
+      "id": "03-hose-adapter-parametric-panel-desktop",
+      "size": "1280x720",
+      "summary": "Desktop 1280x720 Part Mode parametric panel listing all 13 inputs with upright 3D wireframe preview and live dimension callouts."
+    },
+    {
+      "id": "04-hose-adapter-parametric-panel-zfold",
+      "size": "752x835",
+      "summary": "Inner-screen (752x835) crease-safe layout split at x=376 with >=44 px touch controls for all 13 inputs and preview."
+    }
+  ]
+}

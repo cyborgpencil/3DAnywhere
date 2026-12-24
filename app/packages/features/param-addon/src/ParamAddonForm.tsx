@@ -428,7 +428,9 @@ export function ParamAddonForm(props: ParamAddonFormProps): ReactElement {
           onApplyPreset={props.onApplyPreset}
         />
       ) : null}
-      {props.definition.generator === 'hook' && props.onToggleShowCallouts ? (
+      {(props.definition.generator === 'hook' ||
+        props.definition.generator === 'vevor-hose-adapter-6in') &&
+      props.onToggleShowCallouts ? (
         <HookShowCalloutsToggle
           checked={Boolean(props.showCallouts)}
           onToggle={props.onToggleShowCallouts}

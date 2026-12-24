@@ -5,6 +5,7 @@ import { makeBoxWindowFields } from './boxWindowHelper';
 import { CLAMPS_DEFINITION } from './clampsDefinition';
 import { CLIP_DEFINITION } from './clipDefinition';
 import { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
+import { VEVOR_HOSE_ADAPTER_DEFINITION } from './vevorHoseAdapterDefinition';
 import { L_BRACKET_DEFINITION, migrateLBracketValues } from './lBracketDefinition';
 import { PARAMETRIC_ENCLOSURE_DEFINITION } from './enclosure/enclosureDefinition';
 import { RUGGED_BOX_DEFINITION } from './ruggedBoxDefinition';
@@ -22,6 +23,7 @@ export { BOLT_DEFINITION, BOLT_TOOL_DEFINITION, NUT_DEFINITION } from './boltDef
 export { CLAMPS_DEFINITION } from './clampsDefinition';
 export { CLIP_DEFINITION } from './clipDefinition';
 export { HOSE_CONNECTOR_DEFINITION } from './hoseConnectorDefinition';
+export { VEVOR_HOSE_ADAPTER_DEFINITION } from './vevorHoseAdapterDefinition';
 export {
   L_BRACKET_DEFINITION,
   copyLegAToLegBValues,
@@ -291,6 +293,7 @@ export const BUILTIN_PARAMETRIC_DEFINITIONS: readonly ParametricObjectDefinition
   PARAMETRIC_ENCLOSURE_DEFINITION,
   L_BRACKET_DEFINITION,
   HOSE_CONNECTOR_DEFINITION,
+  VEVOR_HOSE_ADAPTER_DEFINITION,
   CLAMPS_DEFINITION,
   TRACK_SLIDES_DEFINITION,
   T_TRACK_DEFINITION,

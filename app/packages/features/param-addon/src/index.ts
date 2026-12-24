@@ -9,6 +9,7 @@ export {
   CLAMPS_DEFINITION,
   CLIP_DEFINITION,
   HOSE_CONNECTOR_DEFINITION,
+  VEVOR_HOSE_ADAPTER_DEFINITION,
   L_BRACKET_DEFINITION,
   LEGACY_PARAMETRIC_DEFINITIONS,
   NUT_DEFINITION,
@@ -71,6 +72,16 @@ export {
 export { buildClampsPlan } from './clampsPlan';
 export { buildClipPlan } from './clipPlan';
 export { buildHoseConnectorPlan } from './hoseConnectorPlan';
+export {
+  buildVevorHoseAdapterPlan,
+  computeVevorHoseAdapterGeometry,
+  readVevorHoseAdapterDims,
+  validateVevorHoseAdapterDims,
+  type VevorHoseAdapterDims,
+  type VevorHoseAdapterGeometry,
+  type VevorHoseEndShape,
+  type VevorHoseHoleSpec,
+} from './vevorHoseAdapterPlan';
 export { buildLBracketPlan, readLBracketDims, type LBracketDims } from './lBracketPlan';
 export { computeAutoFitLegValues } from './lBracketHoles';
 export { buildOrganizerBinPlan, readOrganizerBinDims } from './organizerBinPlan';
@@ -227,6 +238,10 @@ export {
   HookGhostCalloutOverlay,
   type HookGhostCalloutOverlayProps,
 } from './HookGhostCalloutOverlay';
+export {
+  HoseAdapterGhostCalloutOverlay,
+  type HoseAdapterGhostCalloutOverlayProps,
+} from './HoseAdapterGhostCalloutOverlay';
 export type { LiveOverlayProjectorWrapper } from './ParamAddonGhostOverlay';
 export {
   buildHookCalloutSpecs,

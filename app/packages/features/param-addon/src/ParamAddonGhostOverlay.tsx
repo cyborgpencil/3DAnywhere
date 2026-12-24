@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import type { DisplayUnit, ParametricObjectDefinition, ParametricValues } from '@3da/core';
 import { resolveDefinitionValues } from './builtinDefinitions';
 import { HookGhostCalloutOverlay } from './HookGhostCalloutOverlay';
+import { HoseAdapterGhostCalloutOverlay } from './HoseAdapterGhostCalloutOverlay';
 import { LBracketGhostOverlay, type WorldToScreenProjector } from './LBracketGhostOverlay';
 
 export type LiveOverlayProjectorWrapper = (
@@ -15,6 +16,7 @@ export type ParamAddonGhostOverlayProps = {
   readonly valid: boolean;
   readonly lastValidLBracketValues: ParametricValues | null;
   readonly lastValidHookValues: ParametricValues | null;
+  readonly lastValidHoseAdapterValues: ParametricValues | null;
   readonly showHookCallouts: boolean;
   readonly activeHookFieldKey: string | null;
   readonly displayUnit: DisplayUnit;
@@ -62,6 +64,24 @@ export function ParamAddonGhostOverlay(props: ParamAddonGhostOverlayProps): Reac
     if (!overlayValues) return null;
     return renderWithProjector((project) => (
       <HookGhostCalloutOverlay
+        values={overlayValues}
+        displayUnit={props.displayUnit}
+        activeFieldKey={props.activeHookFieldKey}
+        viewport={viewport}
+        projectWorldToScreen={project}
+      />
+    ));
+  }
+
+  if (
+    selectedDef.generator === 'vevor-hose-adapter-6in' &&
+    props.showHookCallouts &&
+    tab === 'configure'
+  ) {
+    const overlayValues = props.valid ? props.values : props.lastValidHoseAdapterValues;
+    if (!overlayValues) return null;
+    return renderWithProjector((project) => (
+      <HoseAdapterGhostCalloutOverlay
         values={overlayValues}
         displayUnit={props.displayUnit}
         activeFieldKey={props.activeHookFieldKey}

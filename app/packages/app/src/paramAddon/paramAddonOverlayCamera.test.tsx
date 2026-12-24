@@ -89,7 +89,9 @@ describe('ParamAddon overlay live camera sync inside ImperativeCameraProvider', 
     resetFeatureFlags();
   });
 
-  function mountWithProviderBelowSession(definitionId: 'hook' | 'l-bracket') {
+  function mountWithProviderBelowSession(
+    definitionId: 'hook' | 'l-bracket' | 'vevor-hose-adapter-6in',
+  ) {
     const runtime = createAppRuntime({ storage: createMemoryProjectStorage() });
     const initialCamera: CameraState = {
       ...runtime.store.getCamera(),
@@ -270,6 +272,72 @@ describe('ParamAddon overlay live camera sync inside ImperativeCameraProvider', 
     const afterTopB = readAnchor(h.rootEl, 'lbracket-ghost-badge-b');
     expect(afterTopB.x).not.toBeCloseTo(afterPanB.x, 0);
     expect(afterTopB.y).not.toBeCloseTo(afterPanB.y, 0);
+    expect(h.getParentRenders()).toBe(0);
+  });
+
+  it('tracks pan, zoom, and Top-locked Ortho moves on 6in VEVOR Hose Adapter callouts with 0 parent re-renders', async () => {
+    await paramAddonLoader.load();
+    const h = mountWithProviderBelowSession('vevor-hose-adapter-6in');
+    const overlay = await waitForTestId(h.rootEl, 'hose-adapter-ghost-callout-overlay');
+    const layer = queryByTestId(h.rootEl, 'viewport-overlay-layer');
+    expect(layer.contains(overlay)).toBe(true);
+
+    h.resetParentRenders();
+    const initialSpigot = readAnchor(h.rootEl, 'hose-adapter-callout-spigot-tip');
+    const initialFlange = readAnchor(h.rootEl, 'hose-adapter-callout-flange');
+    const initialDist = Math.hypot(
+      initialFlange.x - initialSpigot.x,
+      initialFlange.y - initialSpigot.y,
+    );
+
+    // 1. Batched pan
+    const cam0 = h.runtime.store.getCamera();
+    act(() => {
+      h.runtime.store.setCamera(
+        {
+          ...cam0,
+          position: { x: cam0.position.x + 25, y: cam0.position.y - 15, z: cam0.position.z },
+          target: { x: cam0.target.x + 25, y: cam0.target.y - 15, z: cam0.target.z },
+        },
+        { batch: true },
+      );
+      h.runtime.store.flushCameraNotifications();
+    });
+    const afterPan = readAnchor(h.rootEl, 'hose-adapter-callout-spigot-tip');
+    expect(afterPan.x).toBeCloseTo(initialSpigot.x - 50, 1);
+    expect(afterPan.y).toBeCloseTo(initialSpigot.y - 30, 1);
+    expect(h.getParentRenders()).toBe(0);
+
+    // 2. Batched zoom
+    const cam1 = h.runtime.store.getCamera();
+    act(() => {
+      h.runtime.store.setCamera({ ...cam1, zoom: 4 }, { batch: true });
+      h.runtime.store.flushCameraNotifications();
+    });
+    const zoomedSpigot = readAnchor(h.rootEl, 'hose-adapter-callout-spigot-tip');
+    const zoomedFlange = readAnchor(h.rootEl, 'hose-adapter-callout-flange');
+    expect(
+      Math.hypot(zoomedFlange.x - zoomedSpigot.x, zoomedFlange.y - zoomedSpigot.y),
+    ).toBeGreaterThan(initialDist * 1.5);
+    expect(h.getParentRenders()).toBe(0);
+
+    // 3. Batched Top-locked Ortho move
+    const cam2 = h.runtime.store.getCamera();
+    act(() => {
+      h.runtime.store.setCamera(
+        {
+          ...cam2,
+          projection: 'orthographic',
+          position: { x: cam2.target.x - 10, y: cam2.target.y + 12, z: 300 },
+          target: { x: cam2.target.x - 10, y: cam2.target.y + 12, z: 0 },
+        },
+        { batch: true },
+      );
+      h.runtime.store.flushCameraNotifications();
+    });
+    const afterTopMove = readAnchor(h.rootEl, 'hose-adapter-callout-spigot-tip');
+    expect(afterTopMove.x).not.toBeCloseTo(afterPan.x, 0);
+    expect(afterTopMove.y).not.toBeCloseTo(afterPan.y, 0);
     expect(h.getParentRenders()).toBe(0);
   });
 });
