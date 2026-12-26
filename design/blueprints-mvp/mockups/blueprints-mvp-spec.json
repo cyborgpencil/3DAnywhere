@@ -1,0 +1,368 @@
+{
+  "chunk": "blueprints-mvp",
+  "feature": "Part Mode Blueprints MVP - white sheet, up to 3 line-drawing model boxes, Outliner Blueprints folder",
+  "guesses": [
+    "BLUEPRINT-G1: a Blueprints button sits at the bottom of the Part left rail (below Sketch and More); tapping it swaps the viewport for a plain white sheet and swaps the Part tool buttons for the Blueprints rail (+ New blueprint, Add box, Back to Part); Back to Part restores the normal Part view, camera and tool.",
+    "BLUEPRINT-G2: new blueprints are named Blueprint 1, Blueprint 2 and so on, are saved with the project in their own Blueprints folder of the Outliner, and the + button creates one and makes it the active blueprint.",
+    "BLUEPRINT-G3: Add box draws an empty dashed model box; auto-arrange is the only layout today: 1 box centered, 2 side by side, 3 as 2 on top and 1 centered below; a 4th box shows a small 3-model cap notice.",
+    "BLUEPRINT-G4: press-and-hold (mouse about 500 ms, touch long-press about 500 ms) on a body row in the Outliner while the sheet is open adds that model to the selected empty box, otherwise the next empty box, otherwise a new auto-arranged box (up to 3).",
+    "BLUEPRINT-G5: a model in a box is drawn as a crisp black-on-white technical line drawing (feature edges over a white hidden-surface fill, so hidden edges are removed).",
+    "BLUEPRINT-G6: every box owns an independent 3D view; selecting a box snaps the main ViewCube to that box view, and orbiting or clicking the main ViewCube (or middle-drag orbit) moves only the selected box view.",
+    "BLUEPRINT-G7: inner screen keeps the Blueprints rail, the sheet and the Outliner Blueprints folder at 44 px targets with the rail and any panel left of the x = 376 fold crease."
+  ],
+  "frames": [
+    {
+      "name": "blueprints-mvp-01-desktop-entry",
+      "layout": "desktop",
+      "title": "Blueprints entry in the Part left rail (Desktop 1280x720)",
+      "caption": "Part mode: the left rail gets a Blueprints button below Sketch and More. The normal 3D part view stays until the button is pressed.",
+      "chrome": {
+        "subtitle": "Part Mode | Blueprints entry",
+        "right_label": "B\u0026W mockup: Blueprints MVP 1/4",
+        "mode": "Part",
+        "left_tools": [
+          "Extrude",
+          "Revolve",
+          "Hole",
+          "Fillet",
+          "Sketch",
+          "More",
+          "Blueprints"
+        ],
+        "active_left": "Blueprints",
+        "show_right_rail": true,
+        "show_view_cube": true,
+        "outliner_items": ["Body 1", "Body 2", "Body 3"],
+        "highlight_outliner_idx": 0,
+        "timeline_items": ["Sk1", "Ex1", "Ex2"]
+      },
+      "elements": [
+        {
+          "type": "oblique_box",
+          "x": 420,
+          "y": 240,
+          "w": 220,
+          "h": 150,
+          "label": "Body 1"
+        },
+        {
+          "type": "oblique_box",
+          "x": 720,
+          "y": 300,
+          "w": 130,
+          "h": 100,
+          "label": "Body 2"
+        },
+        {
+          "type": "callout",
+          "x": 230,
+          "y": 520,
+          "w": 330,
+          "h": 92,
+          "title": "New Blueprints button",
+          "lines": [
+            "Last button of the Part rail",
+            "Opens the white Blueprints sheet"
+          ]
+        },
+        {
+          "type": "arrow",
+          "x1": 230,
+          "y1": 566,
+          "x2": 66,
+          "y2": 450
+        }
+      ]
+    },
+    {
+      "name": "blueprints-mvp-02-desktop-empty-sheet",
+      "layout": "desktop",
+      "title": "Blueprints sheet with the Blueprints rail (Desktop 1280x720)",
+      "caption": "White sheet, Blueprints rail (+ New blueprint, Add box, Back to Part), Outliner Blueprints folder with Blueprint 1, one empty dashed model box and the hint to hold a model.",
+      "chrome": {
+        "subtitle": "Blueprints | Blueprint 1 | empty box",
+        "right_label": "B\u0026W mockup: Blueprints MVP 2/4",
+        "mode": "Part",
+        "left_tools": ["+ Blueprint", "Add box", "Back to Part"],
+        "active_left": "Add box",
+        "show_right_rail": true,
+        "show_view_cube": true,
+        "outliner_items": [
+          "Body 1",
+          "Body 2",
+          "Body 3",
+          "Blueprints",
+          "  Blueprint 1"
+        ],
+        "highlight_outliner_idx": 4,
+        "timeline_items": ["Blueprint 1"]
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 100,
+          "y": 54,
+          "w": 850,
+          "h": 612,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5
+        },
+        {
+          "type": "text",
+          "x": 116,
+          "y": 78,
+          "txt": "Blueprint 1",
+          "size": 13,
+          "bold": true
+        },
+        {
+          "type": "rect",
+          "x": 270,
+          "y": 190,
+          "w": 440,
+          "h": 330,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 2.0,
+          "dash": "8,6",
+          "rx": 4
+        },
+        {
+          "type": "centered_text",
+          "cx": 495,
+          "cy": 350,
+          "txt": "Empty box",
+          "size": 14,
+          "bold": true
+        },
+        {
+          "type": "centered_text",
+          "cx": 495,
+          "cy": 374,
+          "txt": "Hold a model in the Outliner to add it",
+          "size": 11.5
+        },
+        {
+          "type": "callout",
+          "x": 116,
+          "y": 560,
+          "w": 300,
+          "h": 86,
+          "title": "Blueprints rail",
+          "lines": ["+ New blueprint, Add box, Back to Part"]
+        },
+        {
+          "type": "arrow",
+          "x1": 116,
+          "y1": 600,
+          "x2": 66,
+          "y2": 330
+        }
+      ]
+    },
+    {
+      "name": "blueprints-mvp-03-desktop-three-boxes",
+      "layout": "desktop",
+      "title": "Three auto-arranged line-drawing boxes (Desktop 1280x720)",
+      "caption": "Three model boxes (2 on top, 1 centered below) with black-on-white line drawings. Box 2 is selected (heavy outline); the ViewCube shows that box view. Each box has its own view.",
+      "chrome": {
+        "subtitle": "Blueprints | Blueprint 1 | 3 boxes | box 2 selected",
+        "right_label": "B\u0026W mockup: Blueprints MVP 3/4",
+        "mode": "Part",
+        "left_tools": ["+ Blueprint", "Add box", "Back to Part"],
+        "active_left": "Add box",
+        "show_right_rail": true,
+        "show_view_cube": true,
+        "outliner_items": [
+          "Body 1",
+          "Body 2",
+          "Body 3",
+          "Blueprints",
+          "  Blueprint 1"
+        ],
+        "highlight_outliner_idx": 1,
+        "timeline_items": ["Blueprint 1"]
+      },
+      "elements": [
+        {
+          "w": 850,
+          "sw": 1.5,
+          "fill": "#ffffff",
+          "y": 54,
+          "type": "rect",
+          "x": 100,
+          "stroke": "#000000",
+          "h": 612
+        },
+        {
+          "x": 120,
+          "type": "rect",
+          "rx": 4,
+          "y": 80,
+          "w": 390,
+          "stroke": "#000000",
+          "sw": 1.2,
+          "h": 270,
+          "fill": "#ffffff"
+        },
+        {
+          "h": 130,
+          "label": "",
+          "y": 150,
+          "type": "oblique_box",
+          "x": 190,
+          "w": 220
+        },
+        {
+          "y": 100,
+          "txt": "Box 1  Body 1",
+          "size": 11.5,
+          "type": "text",
+          "x": 130
+        },
+        {
+          "x": 550,
+          "type": "rect",
+          "rx": 4,
+          "y": 80,
+          "w": 390,
+          "stroke": "#000000",
+          "sw": 3,
+          "h": 270,
+          "fill": "#ffffff"
+        },
+        {
+          "cx": 745,
+          "rx": 70,
+          "type": "oblique_cylinder",
+          "label": "",
+          "y_top": 160,
+          "ry": 20,
+          "height": 120
+        },
+        {
+          "bold": true,
+          "y": 100,
+          "type": "text",
+          "txt": "Box 2  Body 2  (selected)",
+          "x": 560,
+          "size": 11.5
+        },
+        {
+          "x": 335,
+          "type": "rect",
+          "rx": 4,
+          "y": 375,
+          "w": 390,
+          "stroke": "#000000",
+          "sw": 1.2,
+          "h": 270,
+          "fill": "#ffffff"
+        },
+        {
+          "h": 110,
+          "label": "",
+          "dash": "6,4",
+          "y": 450,
+          "type": "oblique_box",
+          "x": 410,
+          "w": 140
+        },
+        {
+          "y": 395,
+          "txt": "Box 3  Body 3",
+          "size": 11.5,
+          "type": "text",
+          "x": 345
+        },
+        {
+          "h": 130,
+          "lines": [
+            "Select a box: the",
+            "ViewCube snaps to it.",
+            "Orbit the cube: only",
+            "that box moves."
+          ],
+          "y": 400,
+          "type": "callout",
+          "x": 120,
+          "w": 200,
+          "title": "Per-box view"
+        }
+      ]
+    },
+    {
+      "name": "blueprints-mvp-04-inner-blueprints",
+      "layout": "inner",
+      "title": "Blueprints on the inner screen (752x835)",
+      "caption": "Inner screen: Blueprints rail, white sheet with two boxes and Outliner Blueprints folder; rail and panels stay left of the x = 376 fold, targets are 44 px or larger.",
+      "chrome": {
+        "mode": "Part",
+        "left_tools": ["+ Blueprint", "Add box", "Back to Part"],
+        "active_left": "Add box",
+        "show_crease": true
+      },
+      "elements": [
+        {
+          "type": "rect",
+          "x": 90,
+          "y": 80,
+          "w": 600,
+          "h": 640,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.5
+        },
+        {
+          "type": "rect",
+          "x": 110,
+          "y": 110,
+          "w": 270,
+          "h": 280,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 3.0,
+          "rx": 4
+        },
+        {
+          "type": "oblique_box",
+          "x": 150,
+          "y": 180,
+          "w": 190,
+          "h": 130,
+          "label": ""
+        },
+        {
+          "type": "rect",
+          "x": 400,
+          "y": 110,
+          "w": 270,
+          "h": 280,
+          "fill": "#ffffff",
+          "stroke": "#000000",
+          "sw": 1.2,
+          "rx": 4
+        },
+        {
+          "type": "oblique_cylinder",
+          "cx": 535,
+          "y_top": 190,
+          "rx": 60,
+          "ry": 18,
+          "height": 110,
+          "label": ""
+        },
+        {
+          "type": "callout",
+          "x": 110,
+          "y": 560,
+          "w": 250,
+          "h": 120,
+          "title": "Outliner \u003e Blueprints",
+          "lines": ["Blueprint 1", "Hold a body row to add it"]
+        }
+      ]
+    }
+  ]
+}

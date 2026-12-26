@@ -335,6 +335,10 @@ function OutlinerSearchAndFilters(props: {
 
 const OUTSIDE_CLOSE_EXCEPTIONS = [
   'rail-pull-right',
+  // Blueprints sheet: its rail and sheet keep the Outliner open so models can be held into boxes.
+  'rail-blueprint-new',
+  'rail-blueprint-add-box',
+  'blueprint-sheet',
   'rail-part-boolean',
   'boolean-panel',
   'rail-undo',

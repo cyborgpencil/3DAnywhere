@@ -504,10 +504,13 @@ export * from './document/electronicsTypes';
 export * from './document/electronicsLibraryTypes';
 export * from './document/electronicsValidation';
 export * from './document/pcb3dOverlayTypes';
+export * from './document/blueprintTypes';
+export * from './document/blueprintValidation';
 export * from './document/measureTypes';
 export * from './document/measureValidation';
 export * from './commands/drawCommands';
 export * from './commands/electronicsCommands';
+export * from './commands/blueprintCommands';
 export * from './commands/measureCommands';
 export {
   acquireGizmoCameraLock,

@@ -1,14 +1,20 @@
+import { useEffect, useRef } from 'react';
 import { type NodeId, type Tool } from '@3da/core';
 import type { CamSession } from './cam/useCamSession';
 import type { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
+import type { useConstructSession } from './construct/useConstructSession';
 import type { useDeviceUiSettings } from './deviceUiSettings';
 import type { MaterialsSession } from './materials/useMaterialsSession';
 import type { MeshModeSession } from './meshMode/useMeshModeSession';
+import type { useModelWorkspace } from './model/useModelWorkspace';
 import type { MotionModeSession } from './motion/useMotionModeSession';
 import type { MeasureModeSession } from './measure/useMeasureModeSession';
 import type { ElectronicsModeSession } from './electronics/useElectronicsModeSession';
+import { useOutliner } from './outliner/useOutliner';
+import { useSplitAndPatternFor } from './pattern/patternControllerHelpers';
 import type { RenderModeSession } from './renderMode/useRenderModeSession';
 import type { AppRuntime } from './runtime';
+import { outlinerWorkspaceCallbacks } from './useRailChromeFor';
 import type { ScanModeSession } from './scanMode/useScanModeSession';
 import type { SelectOtherWiring } from './selectOther/useSelectOther';
 import { buildSketchLayersProps } from './sketch/useSketchLayers';
@@ -109,4 +115,59 @@ export function assembleBaseScreenForController<
     selectOtherContext: deps.selectOther.contextOption,
     sketchLayers: buildSketchLayersProps(runtime, rt),
   });
+}
+
+/** Wires Outliner, Split, Pattern, and modeView sync for the root app controller. */
+export function useOutlinerAndSplitWorkspaces(args: {
+  readonly runtime: AppRuntime;
+  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
+  readonly modelUi: ReturnType<typeof useModelWorkspace>;
+  readonly construct: ReturnType<typeof useConstructSession>;
+  readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
+  readonly onEditSketch: (sketchId: NodeId) => void;
+  readonly onChangeSketchPlane?: ((sketchId: NodeId) => void) | undefined;
+  readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
+}) {
+  const {
+    runtime,
+    rt,
+    modelUi,
+    construct,
+    showToast,
+    onEditSketch,
+    onChangeSketchPlane,
+    onEditFeature,
+  } = args;
+  const outlinerCallbacks = outlinerWorkspaceCallbacks(
+    runtime,
+    rt,
+    modelUi,
+    construct,
+    showToast,
+    onChangeSketchPlane,
+    onEditFeature,
+  );
+  const outliner = useOutliner(
+    runtime,
+    (id: NodeId) => {
+      modelUi.booleanSession.pickBody(id);
+    },
+    onEditSketch,
+    outlinerCallbacks,
+  );
+  const cancelMoveRef = useRef<() => boolean>(() => false);
+  const { split, pattern, uiMode } = useSplitAndPatternFor(
+    runtime,
+    rt.doc,
+    modelUi,
+    outliner,
+    showToast,
+    cancelMoveRef,
+    rt.camera,
+    rt.viewport,
+  );
+  useEffect(() => {
+    runtime.modeView.setMode(uiMode);
+  }, [runtime, uiMode]);
+  return { outliner, cancelMoveRef, split, pattern, uiMode };
 }

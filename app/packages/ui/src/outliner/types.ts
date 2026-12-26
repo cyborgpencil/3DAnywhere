@@ -33,8 +33,9 @@ export type OutlinerRow = {
     | 'image'
     | 'scan'
     | 'draw-layer'
-    | 'svg-document';
-  readonly role?: 'images' | '2d' | undefined;
+    | 'svg-document'
+    | 'blueprint';
+  readonly role?: 'images' | '2d' | 'blueprints' | undefined;
   readonly depth: number;
   readonly visible: boolean;
   readonly ownVisible?: boolean | undefined;
@@ -69,6 +70,8 @@ export type OutlinerRow = {
         readonly onClick: () => void;
       }
     | undefined;
+  /** Press-and-hold (mouse about 500 ms, touch long-press) runs this instead of opening the row menu. */
+  readonly onHold?: (() => void) | undefined;
   readonly menuActions?: readonly OutlinerMenuAction[] | undefined;
   readonly extraMenuActions?: readonly OutlinerMenuAction[] | undefined;
 };

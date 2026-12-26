@@ -228,3 +228,13 @@ export {
 } from './scene/renderModeLook';
 export { captureActiveWorldSnapshot } from './scene/worldCanvasMount';
 export { paintRenderModeHeightfieldCells } from './scene/camHeightfieldRenderShading';
+export {
+  computeBlueprintBounds,
+  computeBlueprintFit,
+  disposeBlueprintLineDrawing,
+  drawBlueprintLineDrawing,
+  type BlueprintBounds,
+  type BlueprintDrawingView,
+  type BlueprintFit,
+  type BlueprintLineDrawingInput,
+} from './scene/blueprintLineDrawing';

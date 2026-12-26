@@ -157,6 +157,7 @@ function SketchScreenRails(props: SketchScreenProps): ReactElement {
         partActions={props.partActions ?? []}
         partSketchItems={props.partSketchItems}
         partMoreItems={props.partMoreItems}
+        blueprints={props.blueprints}
         meshActions={props.meshActions}
         modeActions={props.modeActions}
         shapesItems={props.shapesItems}

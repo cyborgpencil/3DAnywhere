@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { type MotionProjectData, type NodeId, type Tool } from '@3da/core';
 import type { SketchScreenProps } from '@3da/ui';
 import { useCamAndMaterialsController } from './cam/useCamAndMaterialsController';
@@ -14,9 +14,7 @@ import {
   useRailChromeFor,
   useViewportModelFor,
 } from './sketchControllerWiring';
-import { outlinerWorkspaceCallbacks } from './useRailChromeFor';
 import { createExtrudeShortcutRunner } from './split/splitControllerHelpers';
-import { useSplitAndPatternFor } from './pattern/patternControllerHelpers';
 import { useModelWorkspace } from './model/useModelWorkspace';
 import { useFeaturePopupAndDelete } from './model/useFeaturePopupAndDelete';
 import { useWithEditContextScreenProps } from './model/useEditContextState';
@@ -24,7 +22,7 @@ import { railCallbacksFor, withAlignLayer, withAlignModelUi } from './align/alig
 import { withMeasureLayer, withPartMeasureModelUi } from './measure/measureChrome';
 import { withImageModelUi, withProjectImagesScreenProps } from './images/useProjectImageSessions';
 import { withArtworkScreenProps } from './machine/artworkSessions';
-import { useOutliner } from './outliner/useOutliner';
+import { useBlueprintsSession, withBlueprintsScreen } from './blueprints/useBlueprintsSession';
 import { useConstructSession } from './construct/useConstructSession';
 import { useParamAddonSession } from './paramAddon/useParamAddonSession';
 import { useWithSolidTools, type SolidToolsSession } from './solid-tools/useSolidToolsSession';
@@ -42,6 +40,7 @@ import {
 } from './sketchSubToolWorkspaces';
 import {
   assembleBaseScreenForController,
+  useOutlinerAndSplitWorkspaces,
   type BaseScreenPropsDeps,
 } from './useSketchAppControllerBase';
 import { useWiredSketch3DSession } from './sketch3d/useSketch3DSession';
@@ -246,60 +245,6 @@ function useControllerScreenProps(
   );
 }
 
-function useOutlinerAndSplitWorkspaces(args: {
-  readonly runtime: AppRuntime;
-  readonly rt: ReturnType<typeof useRuntimeSubscriptions>;
-  readonly modelUi: ReturnType<typeof useModelWorkspace>;
-  readonly construct: ReturnType<typeof useConstructSession>;
-  readonly showToast: ReturnType<typeof useToastNotifier>['showToast'];
-  readonly onEditSketch: (sketchId: NodeId) => void;
-  readonly onChangeSketchPlane?: ((sketchId: NodeId) => void) | undefined;
-  readonly onEditFeature?: ((featureId: NodeId) => void) | undefined;
-}) {
-  const {
-    runtime,
-    rt,
-    modelUi,
-    construct,
-    showToast,
-    onEditSketch,
-    onChangeSketchPlane,
-    onEditFeature,
-  } = args;
-  const outlinerCallbacks = outlinerWorkspaceCallbacks(
-    runtime,
-    rt,
-    modelUi,
-    construct,
-    showToast,
-    onChangeSketchPlane,
-    onEditFeature,
-  );
-  const outliner = useOutliner(
-    runtime,
-    (id: NodeId) => {
-      modelUi.booleanSession.pickBody(id);
-    },
-    onEditSketch,
-    outlinerCallbacks,
-  );
-  const cancelMoveRef = useRef<() => boolean>(() => false);
-  const { split, pattern, uiMode } = useSplitAndPatternFor(
-    runtime,
-    rt.doc,
-    modelUi,
-    outliner,
-    showToast,
-    cancelMoveRef,
-    rt.camera,
-    rt.viewport,
-  );
-  useEffect(() => {
-    runtime.modeView.setMode(uiMode);
-  }, [runtime, uiMode]);
-  return { outliner, cancelMoveRef, split, pattern, uiMode };
-}
-
 export function useControllerWorkspaces(
   runtime: AppRuntime,
   rt: ReturnType<typeof useRuntimeSubscriptions>,
@@ -492,7 +437,14 @@ export function useSketchAppController(
   const wired = useWiredControllerModes(runtime, rt, ws, ui, refs, showToast, clearToast);
   const deviceUi = useDeviceUiSettings(runtime);
   useWorkspacePersistence(runtime, rt, ws, ui, showToast);
-  return useControllerScreenProps({
+  const blueprints = useBlueprintsSession({
+    runtime,
+    doc: rt.doc,
+    solids: ws.modelUi.solids,
+    uiMode: ws.uiMode,
+    showToast,
+  });
+  const screen = useControllerScreenProps({
     runtime,
     rt,
     toast,
@@ -506,4 +458,5 @@ export function useSketchAppController(
     deleteSelectedFeatureRef: refs.deleteSelectedFeatureRef,
     editFeatureRef,
   });
+  return withBlueprintsScreen(screen, blueprints);
 }

@@ -1,0 +1,26 @@
+# design/blueprints-mvp
+
+**Part Mode Blueprints MVP (built 2026-12-26)** adds a `Blueprints` section to the left rail of Part mode. It swaps the viewport for a plain white sheet where each blueprint shows up to three model boxes drawn as crisp black-on-white technical line drawings, each box with its own independent 3D view driven by the main ViewCube. Blueprints are saved with the project and listed in their own Outliner `Blueprints` folder.
+
+Black-and-white sketch mockups (`1280 × 720` desktop, `752 × 835` inner screen with the fold crease at `x = 376`) are defined in `design/blueprints-mvp/mockups/blueprints-mvp-spec.json` (generated PNGs are git-ignored).
+
+## Frames
+
+| Frame                                   | Viewport           | Status                       | Shows                                                                                                                                                   |
+| --------------------------------------- | ------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blueprints-mvp-01-desktop-entry`       | `1280 × 720`       | built (`blueprints.spec.ts`) | Part left rail with the new `Blueprints` button below `Sketch` and `More`; the normal 3D part view stays until the button is pressed.                   |
+| `blueprints-mvp-02-desktop-empty-sheet` | `1280 × 720`       | built (`blueprints.spec.ts`) | White sheet, Blueprints rail (`New` (`+` icon), `Add box`, `Back`), Outliner `Blueprints` folder with `Blueprint 1`, one empty dashed box and the hold hint. |
+| `blueprints-mvp-03-desktop-three-boxes` | `1280 × 720`       | built (`blueprints.spec.ts`) | Three auto-arranged boxes (2 on top, 1 centered below) with line drawings; box 2 selected (heavy outline) and the ViewCube showing that box view.       |
+| `blueprints-mvp-04-inner-blueprints`    | `752 × 835` (`3x`) | built (`blueprints.spec.ts`) | Inner screen: rail and Outliner folder left of `x = 376`, `>= 44 px` targets, sheet with two boxes.                                                     |
+
+## Decided behaviour (`BLUEPRINT-G1`..`G9`, RESOLVED 2026-12-26 by the project agent, self-approve rule)
+
+- **`BLUEPRINT-G1` (Entry and exit):** a `Blueprints` button is the last button of the Part left rail. Pressing it opens the white sheet and swaps the Part tool buttons for the Blueprints rail: `New` (`+` icon, tooltip `New blueprint`), `Add box`, `Back` (tooltip `Back to Part`). `Back` restores the normal Part view and the Part camera that was active on entry. The section exists in Part mode only; switching to another mode closes the sheet.
+- **`BLUEPRINT-G2` (Blueprints and the Outliner):** blueprints are named `Blueprint 1`, `Blueprint 2`, and so on (smallest unused number) and are saved with the project (`ProjectDocument.blueprints`, additive optional field, Schema 18 compatible, no version bump, at most 50). The Outliner shows them in its own `Blueprints` folder (with a `+ Add blueprint` button); clicking a blueprint row opens it, and its row menu offers `Open` and `Delete`.
+- **`BLUEPRINT-G3` (Boxes and auto-arrange):** `Add box` adds an empty dashed model box. Auto-arrange is the only layout: `1` box centered, `2` side by side, `3` as two on top and one centered below. A 4th box or model shows a small `A blueprint shows 3 models at most` notice (and toast) instead of being added.
+- **`BLUEPRINT-G4` (Hold a model to add it):** while the sheet is open, pressing and holding (mouse about 500 ms, touch or pen long-press about 500 ms) a model row (`body`, parametric group or component) in the Outliner adds that model to the selected empty box, otherwise the first empty box, otherwise a new auto-arranged box (up to 3); with no blueprint yet one is created. While the sheet is closed the hold keeps its normal behaviour (touch long-press opens the row menu).
+- **`BLUEPRINT-G5` (Line drawing):** a box draws its model as black strokes on white paper: feature edges and a thin silhouette outline over a white hidden-surface fill, so hidden edges are removed. The drawing is an orthographic view fitted to the box.
+- **`BLUEPRINT-G6` (Per-box view and the main ViewCube):** each box owns an independent view (direction, up, zoom). Selecting a box snaps the main camera and ViewCube to that box's current view; any camera move (ViewCube click or drag, middle-drag orbit, wheel zoom) updates only the selected box. The view is saved into the document about 400 ms after the move as a transient change (no undo step).
+- **`BLUEPRINT-G7` (Removing and missing models):** each box has a small `×` that removes the box (one undo step). A box whose model no longer exists keeps its saved name and shows `Model not found`.
+- **`BLUEPRINT-G8` (Inner screen):** on screens below `1000 px` the sheet keeps its drawing area clear of the side rails; the rail buttons and Outliner rows keep their `>= 44 px` touch targets and the Outliner dock stays left of the fold crease.
+- **`BLUEPRINT-G9` (Scope held for later):** manual box placement or resize, more than three boxes, dimensions, title blocks, sheet sizes, PDF/SVG export of a blueprint and renaming a blueprint are not part of this MVP.

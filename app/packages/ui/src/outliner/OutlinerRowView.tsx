@@ -8,7 +8,7 @@ import {
 import type { NodeId } from '@3da/core';
 import type { OutlinerRow } from './types';
 import { UiIcon } from '../components/Icons';
-import { useTouchLongPress } from '../shell/useTouchLongPress';
+import { ROW_HOLD_OPTIONS, useTouchLongPress } from '../shell/useTouchLongPress';
 import type { OutlinerPanelProps } from './OutlinerPanel';
 import { ConstraintRows, RowName } from './OutlinerRowName';
 import { createOutlinerTapTracker, type OutlinerTapTracker } from './outlinerTapTracker';
@@ -23,10 +23,17 @@ function RowLockOrFolder({
   readonly row: OutlinerRow;
   readonly panel: OutlinerPanelProps;
 }): ReactElement {
-  if (row.role === 'images' || row.role === '2d') {
+  if (row.role === 'images' || row.role === '2d' || row.role === 'blueprints') {
     return (
       <span className="outliner-row__folder-icon" aria-hidden="true">
         <UiIcon name="folder" size={13} />
+      </span>
+    );
+  }
+  if (row.kind === 'blueprint') {
+    return (
+      <span className="outliner-row__folder-icon" aria-hidden="true">
+        <UiIcon name="rect" size={13} />
       </span>
     );
   }
@@ -109,7 +116,7 @@ function RowTrailingControls({
           {row.extraButton.label}
         </button>
       ) : null}
-      {row.role === 'images' ? null : (
+      {row.role === 'images' || row.role === 'blueprints' ? null : (
         <button
           type="button"
           className="outliner-row__icon"
@@ -275,6 +282,40 @@ function RowVisibilityButton({
   );
 }
 
+function RowLeadingIcons({
+  row,
+  panel,
+}: {
+  readonly row: OutlinerRow;
+  readonly panel: OutlinerPanelProps;
+}): ReactElement {
+  return (
+    <>
+      <span className="outliner-row__handle" aria-hidden="true">
+        ⋮⋮
+      </span>
+      {row.kind === 'blueprint' || row.role === 'blueprints' ? (
+        <span className="outliner-row__icon" aria-hidden="true" />
+      ) : (
+        <RowVisibilityButton row={row} panel={panel} />
+      )}
+      <RowLockOrFolder row={row} panel={panel} />
+      <RowCaret row={row} panel={panel} />
+      <RowExtraVisual row={row} />
+    </>
+  );
+}
+
+function rowClassName(
+  row: OutlinerRow,
+  selected: boolean,
+  ghostOutlined: boolean,
+  dropZone: string | null,
+): string {
+  const dropCls = dropZone ? ` outliner-row--drop-${dropZone}` : '';
+  return `outliner-row${selected ? ' is-selected' : ''}${ghostOutlined ? ' outliner-row--ghost-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}${!row.visible ? ' outliner-row--hidden' : ''}${row.modeTag === 'auto-hidden' ? ' outliner-row--auto-hidden' : ''}${dropCls}`;
+}
+
 /** One Outliner row with collapse caret, visibility, lock, name, drag drop, and menu. */
 export function OutlinerRowView(props: {
   readonly row: OutlinerRow;
@@ -292,11 +333,14 @@ export function OutlinerRowView(props: {
   const ghostOutlined = panel.ghostOutlinedIds?.has(row.id) ?? false;
   useRowScrollIntoView(rowRef, panel, row.id);
   const drop = useRowDropBindings(row, panel);
-  const touch = useTouchLongPress(() => {
-    panel.onToggleMenu(row.id);
-  }, isTouchLongPressTarget);
-  const dropCls = drop.dropZone ? ` outliner-row--drop-${drop.dropZone}` : '';
-  const rowClass = `outliner-row${selected ? ' is-selected' : ''}${ghostOutlined ? ' outliner-row--ghost-selected' : ''}${row.locked ? ' outliner-row--locked' : ''}${!row.visible ? ' outliner-row--hidden' : ''}${row.modeTag === 'auto-hidden' ? ' outliner-row--auto-hidden' : ''}${dropCls}`;
+  const touch = useTouchLongPress(
+    () => {
+      if (row.onHold) row.onHold();
+      else panel.onToggleMenu(row.id);
+    },
+    isTouchLongPressTarget,
+    row.onHold ? ROW_HOLD_OPTIONS : undefined,
+  );
   return (
     <div>
       <div
@@ -305,7 +349,7 @@ export function OutlinerRowView(props: {
         role="treeitem"
         aria-level={row.depth + 1}
         aria-expanded={row.hasChildren ? !row.collapsed : undefined}
-        className={rowClass}
+        className={rowClassName(row, selected, ghostOutlined, drop.dropZone)}
         style={{ '--row-depth': row.depth } as Record<string, string | number>}
         data-testid={`outliner-row-${row.id}`}
         data-kind={row.kind}
@@ -317,7 +361,10 @@ export function OutlinerRowView(props: {
         aria-selected={selected}
         data-drop-zone={drop.dropZone ?? undefined}
         draggable={row.canReparent}
-        onDragStart={drop.onDragStart}
+        onDragStart={(e) => {
+          touch.onPointerEnd();
+          drop.onDragStart(e);
+        }}
         onDragOver={drop.onDragOver}
         onDragLeave={drop.onDragLeave}
         onDrop={drop.onDrop}
@@ -334,13 +381,7 @@ export function OutlinerRowView(props: {
           panel.onToggleMenu(row.id);
         }}
       >
-        <span className="outliner-row__handle" aria-hidden="true">
-          ⋮⋮
-        </span>
-        <RowVisibilityButton row={row} panel={panel} />
-        <RowLockOrFolder row={row} panel={panel} />
-        <RowCaret row={row} panel={panel} />
-        <RowExtraVisual row={row} />
+        <RowLeadingIcons row={row} panel={panel} />
         {viewportSelected ? (
           <span
             className="outliner-row__sel-dot"

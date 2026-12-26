@@ -29,6 +29,7 @@ import type {
 import type {
   ActiveSessionPill,
   BottomTabItem,
+  BlueprintsRailProps,
   BottomTimelineData,
   LeftRailPartAction,
   ModeOption,
@@ -147,6 +148,7 @@ export type SketchScreenProps = Omit<
   readonly showSketchDimensions: boolean;
   readonly leftTools: readonly RailToolItem[];
   readonly partActions?: readonly LeftRailPartAction[] | undefined;
+  readonly blueprints?: BlueprintsRailProps | undefined;
   readonly partSketchItems?: readonly RailFlyoutItem[] | undefined;
   readonly partMoreItems?: readonly RailFlyoutItem[] | undefined;
   readonly meshActions?: readonly LeftRailPartAction[] | undefined;

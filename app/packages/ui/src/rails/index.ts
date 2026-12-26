@@ -11,6 +11,7 @@ export { ModeDropdown, type ModeDropdownProps } from './ModeDropdown';
 export { MODE_OPTIONS, type ModeId, type ModeOption } from './modeDropdownModel';
 export {
   LeftRail,
+  type BlueprintsRailProps,
   type LeftRailPartAction,
   type LeftRailProps,
   type RailToolItem,

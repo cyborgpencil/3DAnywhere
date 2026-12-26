@@ -33,6 +33,11 @@ import {
   subscribeDrawLayersUi,
 } from '../draw/drawLayersState';
 import { decorateDrawOutlinerRows } from '../draw/drawOutlinerHelpers';
+import {
+  buildBlueprintOutlinerRows,
+  handleBlueprintRowSelect,
+} from '../blueprints/blueprintOutliner';
+import { getBlueprintUiState, subscribeBlueprintUi } from '../blueprints/blueprintUiState';
 import { buildOutlinerActions } from './outlinerActions';
 import { addNodesHere, bindOutlinerHeaderDrag, canAddNodesHere } from './outlinerAddHere';
 
@@ -123,10 +128,12 @@ function buildWorkspaceOutlinerActions(
     setOpen: props.setOpen,
     setDocked: props.setDocked,
     selectNode: (_rt, id, modifiers) => {
+      if (handleBlueprintRowSelect(id)) return;
       if (props.onSelectNodeOverride?.(id)) return;
       props.onSelectRow?.(id, modifiers);
     },
     doubleSelectNode: (_rt, id, modifiers) => {
+      if (handleBlueprintRowSelect(id)) return;
       if (props.onSelectNodeOverride?.(id)) return;
       props.onDoubleSelectRow?.(id, modifiers);
     },
@@ -381,6 +388,32 @@ function useAddHereHandlers(
   return { canAddHere, onAddHere };
 }
 
+function useBlueprintAnnotatedRows(
+  props: OutlinerWorkspacePanelProps,
+  baseRows: readonly OutlinerRow[],
+): readonly OutlinerRow[] {
+  const blueprintUi = useSyncExternalStore(subscribeBlueprintUi, getBlueprintUiState);
+  return useMemo(
+    (): readonly OutlinerRow[] =>
+      buildBlueprintOutlinerRows(props.doc, baseRows, {
+        search: props.search,
+        filter: props.filter,
+        collapsedIds: props.collapsedIds,
+        runtime: props.runtime,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- blueprintUi re-derives the hold rows and the active blueprint
+    [
+      props.doc,
+      baseRows,
+      props.search,
+      props.filter,
+      props.collapsedIds,
+      props.runtime,
+      blueprintUi,
+    ],
+  );
+}
+
 /** Lazy-loaded Outliner panel wired to document tree rows and actions. */
 export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): ReactElement {
   const imageEntries = useSyncExternalStore(subscribeImages, getImageEntriesSnapshot);
@@ -392,7 +425,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
   const imagesMod = useOutlinerImageFeature();
   const [removeImageId, setRemoveImageId] = useState<NodeId | null>(null);
   const [newCompParentId, setNewCompParentId] = useState<NodeId | null>(null);
-  const rows = useOutlinerRows(
+  const baseRows = useOutlinerRows(
     props,
     imagesMod,
     imageEntries,
@@ -400,6 +433,7 @@ export function OutlinerWorkspacePanel(props: OutlinerWorkspacePanelProps): Reac
     drawLayersUi.activeLayerId,
     drawLayersUi.activeDocumentId,
   );
+  const rows = useBlueprintAnnotatedRows(props, baseRows);
   const actions = buildWorkspaceOutlinerActions(props, setNewCompParentId);
   const docHasHidden = useMemo(() => hasHiddenNodes(props.doc), [props.doc]);
   const addHere = useAddHereHandlers(props, sketchSelection.entityIds);

@@ -29,10 +29,12 @@ import type { EdgeRef, FacePlaneSource } from './topoTypes';
  * Schema 15: additive `TopoSignature` on `FacePlaneSource` & `EdgeRef` for stable topological naming and parametric DAG;
  * Schema 16: `FolderNode.role = '2d'`, `DrawLayerNode`, and `SvgDocumentNode` for unified Draw Mode;
  * Schema 17: optional `ProjectDocument.parameters` and `ProjectDocument.measureSets` for Measure Mode Phase 2;
- * Schema 18: optional `ProjectDocument.electronics` for unified Electronics Mode (Schematic, Netlist, 2D/3D PCB).
+ * Schema 18: optional `ProjectDocument.electronics` for unified Electronics Mode (Schematic, Netlist, 2D/3D PCB);
+ * additive optional `ProjectDocument.blueprints` (Part Mode Blueprints sheets) needs no version bump.
  */
 export const CURRENT_SCHEMA_VERSION = 18;
 
+import type { DocumentBlueprint } from './blueprintTypes';
 import type { ConstructionAxisFields, ConstructionPointFields } from './constructionNodeTypes';
 import type { DrawLayerNode, SvgDocumentNode } from './drawTypes';
 import type { SketchConstraint, SketchDimension, SketchEntity } from './sketchEntityTypes';
@@ -40,6 +42,7 @@ import type { SketchSpace } from './sketch3dTypes';
 export * from './constructionNodeTypes';
 export * from './drawTypes';
 export * from './electronicsTypes';
+export * from './blueprintTypes';
 export * from './measureTypes';
 export * from './sketchEntityTypes';
 export type { Sketch3DConstraintKind, Sketch3DDimensionKind, SketchSpace } from './sketch3dTypes';
@@ -473,6 +476,8 @@ export type ProjectDocument = {
   readonly measureSets?: readonly DocumentMeasureSet[] | undefined;
   /** Optional unified Electronics Mode model: schematics, netlist, 2D PCB, and 3D PCB (Schema 18). */
   readonly electronics?: ElectronicsProjectData | undefined;
+  /** Part Mode Blueprints sheets with up to 3 model boxes each (additive, Schema 18 compatible). */
+  readonly blueprints?: readonly DocumentBlueprint[] | undefined;
 };
 
 export type { CameraProjection, CameraState } from './cameraTypes';

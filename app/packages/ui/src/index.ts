@@ -160,6 +160,7 @@ export {
   type BottomTimelineData,
   type BottomTimelineEntry,
   type BottomTimelineStatus,
+  type BlueprintsRailProps,
   type LeftRailPartAction,
   type LeftRailProps,
   type ModeDropdownProps,

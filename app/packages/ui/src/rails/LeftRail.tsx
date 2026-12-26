@@ -29,6 +29,13 @@ export type LeftRailPartAction = {
   readonly onTap?: (() => void) | undefined;
 };
 
+/** Part Mode Blueprints entry: a rail button, and (while the sheet is open) its own rail actions. */
+export type BlueprintsRailProps = {
+  readonly active: boolean;
+  readonly onToggle: () => void;
+  readonly actions: readonly LeftRailPartAction[];
+};
+
 export type LeftRailProps = {
   readonly uiMode: ModeId;
   readonly modes?: readonly ModeOption[] | undefined;
@@ -36,6 +43,7 @@ export type LeftRailProps = {
   readonly partActions: readonly LeftRailPartAction[];
   readonly partSketchItems?: readonly RailFlyoutItem[] | undefined;
   readonly partMoreItems?: readonly RailFlyoutItem[] | undefined;
+  readonly blueprints?: BlueprintsRailProps | undefined;
   readonly meshActions?: readonly LeftRailPartAction[] | undefined;
   readonly modeActions?: readonly LeftRailPartAction[] | undefined;
   readonly shapesItems?: readonly RailFlyoutItem[] | undefined;
@@ -275,6 +283,61 @@ function RailActionList(props: {
   );
 }
 
+function PartModeTools(props: LeftRailProps): ReactElement {
+  if (props.blueprints?.active) {
+    return (
+      <RailActionList
+        actions={props.blueprints.actions}
+        prefix="rail-blueprints"
+        onButtonHint={props.onButtonHint}
+      />
+    );
+  }
+  return (
+    <>
+      <RailActionList
+        actions={props.partActions}
+        prefix="rail-part"
+        onButtonHint={props.onButtonHint}
+      />
+      {props.partSketchItems && props.partSketchItems.length > 0 ? (
+        <RailFlyout
+          testId="rail-part-sketch"
+          menuTestId="part-sketch-flyout"
+          label="Sketch"
+          tooltip="Start sketching on any surface"
+          icon="line"
+          items={props.partSketchItems}
+          onButtonHint={props.onButtonHint}
+        />
+      ) : null}
+      {props.partMoreItems && props.partMoreItems.length > 0 ? (
+        <RailFlyout
+          testId="rail-part-more"
+          menuTestId="part-more-flyout"
+          label="More"
+          tooltip="More solid & direct-edit tools"
+          icon="modify"
+          items={props.partMoreItems}
+          onButtonHint={props.onButtonHint}
+        />
+      ) : null}
+      {props.blueprints ? (
+        <RailButton
+          testId="rail-blueprints"
+          icon="layers"
+          label="Blueprints"
+          tooltip="Blueprints: line-drawing sheets of your models"
+          active={false}
+          ariaPressed={false}
+          onClick={props.blueprints.onToggle}
+          onButtonHint={props.onButtonHint}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** Main UI v2 left rail: Mode drop-down, mode tools, and Features button. */
 export function LeftRail(props: LeftRailProps): ReactElement {
   return (
@@ -296,35 +359,7 @@ export function LeftRail(props: LeftRailProps): ReactElement {
           onButtonHint={props.onButtonHint}
         />
       ) : props.uiMode === 'part' ? (
-        <>
-          <RailActionList
-            actions={props.partActions}
-            prefix="rail-part"
-            onButtonHint={props.onButtonHint}
-          />
-          {props.partSketchItems && props.partSketchItems.length > 0 ? (
-            <RailFlyout
-              testId="rail-part-sketch"
-              menuTestId="part-sketch-flyout"
-              label="Sketch"
-              tooltip="Start sketching on any surface"
-              icon="line"
-              items={props.partSketchItems}
-              onButtonHint={props.onButtonHint}
-            />
-          ) : null}
-          {props.partMoreItems && props.partMoreItems.length > 0 ? (
-            <RailFlyout
-              testId="rail-part-more"
-              menuTestId="part-more-flyout"
-              label="More"
-              tooltip="More solid & direct-edit tools"
-              icon="modify"
-              items={props.partMoreItems}
-              onButtonHint={props.onButtonHint}
-            />
-          ) : null}
-        </>
+        <PartModeTools {...props} />
       ) : (
         <RailActionList
           actions={props.modeActions ?? []}
