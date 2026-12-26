@@ -15,7 +15,7 @@ import {
   type DocumentBlueprintBox,
   type ProjectDocument,
 } from '@3da/core';
-import { drawBlueprintLineDrawing, type WorldSolidMesh } from '@3da/render';
+import type { WorldSolidMesh } from '@3da/render';
 import type { BlueprintsRailProps, LeftRailPartAction } from '@3da/ui';
 import type { BlueprintBoxDrawRequest } from '../../../features/blueprints/src/BlueprintSheet';
 import { findSolidsForOutlinerRow } from '../outliner/outlinerSelectionSync';
@@ -30,6 +30,7 @@ import {
   resetBlueprintUi,
   subscribeBlueprintUi,
 } from './blueprintUiState';
+import { getLoadedBlueprintsFeature } from './blueprintsLoader';
 import { LazyBlueprintSheet } from './LazyBlueprintSheet';
 
 export type BlueprintsSession = {
@@ -169,7 +170,9 @@ function useBlueprintDrawBox(
       );
       if (!box?.modelRowId) return false;
       const meshes = resolveBlueprintBoxMeshes(d, solidsRef.current, box.modelRowId);
-      return drawBlueprintLineDrawing(canvas, {
+      const drawFn = getLoadedBlueprintsFeature()?.drawBlueprintLineDrawing;
+      if (!drawFn) return false;
+      return drawFn(canvas, {
         meshes,
         view: state.liveViews[box.id] ?? box.view,
         widthPx: req.widthPx,
