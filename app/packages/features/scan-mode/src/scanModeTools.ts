@@ -17,12 +17,16 @@ export type ScanToolId =
   | 'slice'
   | 'sketch-fit'
   | 'sketch-3d'
-  | 'surface';
+  | 'surface'
+  | 'solids'
+  | 'hybrid-boolean';
 
 export type ScanModeRailHandlers = {
   readonly activeTool: ScanToolId | null;
   readonly hasScan: boolean;
   readonly hasMesh: boolean;
+  readonly hasSolidsContext?: boolean | undefined;
+  readonly hasHybridOperands?: boolean | undefined;
   readonly onOpenImport: () => void;
   readonly onOpenLayers?: (() => void) | undefined;
   readonly onOpenSelect?: (() => void) | undefined;
@@ -40,6 +44,8 @@ export type ScanModeRailHandlers = {
   readonly onOpenSlice: () => void;
   readonly onOpenSketch3d?: (() => void) | undefined;
   readonly onOpenSurface?: (() => void) | undefined;
+  readonly onOpenSolids?: (() => void) | undefined;
+  readonly onOpenHybridBoolean?: (() => void) | undefined;
   readonly onConvertToMesh: () => void;
 };
 
@@ -298,6 +304,36 @@ function makeSurfaceScanActions(
         h.activeTool === 'surface',
         noMesh,
         h.onOpenSurface,
+      ),
+    );
+  }
+  if (h.onOpenSolids) {
+    out.push(
+      scanAction(
+        'scan.solids',
+        'rail-scan-solids',
+        'Solids',
+        'Create Parts solids, holes, slots, bosses, bridge, loft, or fillet',
+        'extrude',
+        h.hasSolidsContext ?? h.hasScan,
+        h.activeTool === 'solids',
+        'Import a scan or add a sketch/body first',
+        h.onOpenSolids,
+      ),
+    );
+  }
+  if (h.onOpenHybridBoolean) {
+    out.push(
+      scanAction(
+        'scan.hybridBoolean',
+        'rail-scan-boolean',
+        'Hybrid Bool',
+        'Union, subtract, or intersect solids, meshes, and scans with clearance cuts',
+        'boolean',
+        h.hasHybridOperands ?? false,
+        h.activeTool === 'hybrid-boolean',
+        'Add at least 2 solids, meshes, or reconstructed scans first',
+        h.onOpenHybridBoolean,
       ),
     );
   }

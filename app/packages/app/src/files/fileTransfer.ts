@@ -53,6 +53,8 @@ import type { ShowToast } from './projectFileActions';
 import {
   buildStepExport,
   clearStepExportCacheForTests,
+  collectVisibleMeshOnlyBodyNames,
+  formatStepPartialMeshWarning,
   getCachedStepExport,
   prewarmStepExport,
   showStepMissingToast,
@@ -481,12 +483,27 @@ export async function exportStepFile(
     showStepMissingToast(runtime, showToast);
     return 'empty';
   }
+  const meshOnlyNames = collectVisibleMeshOnlyBodyNames(runtime.store.getDocument());
   if (options?.share) {
     const res = await shareExportFile(file);
-    return emitShareResultToast(showToast, file.name, res, false, options.suppressUnavailableToast);
+    const outcome = emitShareResultToast(
+      showToast,
+      file.name,
+      res,
+      false,
+      options.suppressUnavailableToast,
+    );
+    if (meshOnlyNames.length > 0 && res !== 'aborted') {
+      showToast(formatStepPartialMeshWarning(file.name, meshOnlyNames), 'warn');
+    }
+    return outcome;
   }
   downloadFile(file);
-  showToast(`Exported ${file.name}`);
+  if (meshOnlyNames.length > 0) {
+    showToast(formatStepPartialMeshWarning(file.name, meshOnlyNames), 'warn');
+  } else {
+    showToast(`Exported ${file.name}`);
+  }
   return 'exported';
 }
 
@@ -500,5 +517,10 @@ export async function saveStepToGoogleDrive(
     showStepMissingToast(runtime, showToast);
     return false;
   }
-  return finishDriveSave(file, showToast);
+  const meshOnlyNames = collectVisibleMeshOnlyBodyNames(runtime.store.getDocument());
+  const ok = finishDriveSave(file, showToast);
+  if (meshOnlyNames.length > 0) {
+    showToast(formatStepPartialMeshWarning(file.name, meshOnlyNames), 'warn');
+  }
+  return ok;
 }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  addMeshBodyCommand,
   addScanNodeCommand,
   createDocument,
   createDocumentStore,
@@ -563,5 +564,75 @@ describe('fileTransfer Share integration (Chromium allowlist)', () => {
     );
     const localArchive = unpackProjectArchive(localBackupBytes);
     expect(localArchive.document.nodes['scan-priv-1']).toBeDefined();
+  });
+
+  it('warns clearly when STEP export encounters mesh-only bodies (mixed or mesh-only project)', async () => {
+    const { runtime } = makeStubRuntime();
+    const showToast = vi.fn();
+    installShareMock(() => Promise.resolve());
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+
+    runtime.store.dispatch(
+      addMeshBodyCommand({
+        id: 'mesh-hybrid-1',
+        kind: 'body',
+        name: 'Hybrid Subtract (Mesh)',
+        parentId: runtime.store.getDocument().activeComponentId,
+        visible: true,
+        locked: false,
+        geometry: 'mesh',
+        meshRef: { id: 'mref-1', version: 1 },
+        sourceKind: 'converted',
+        sourceFeatureId: null,
+      }),
+    );
+
+    // Mixed B-rep + mesh-only: exports solids and warns clearly about skipped mesh body.
+    expect(await exportStepFile(runtime, showToast)).toBe('exported');
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/STEP skipped 1 mesh-only body.*Hybrid Subtract \(Mesh\).*STL or 3MF/i),
+      'warn',
+    );
+
+    // Share with mixed project also surfaces the mesh-only warning.
+    showToast.mockClear();
+    await exportStepFile(runtime, showToast, { share: true });
+    expect(showToast).toHaveBeenCalledWith(
+      expect.stringMatching(/STEP skipped 1 mesh-only body.*STL or 3MF/i),
+      'warn',
+    );
+
+    // Drive save with mixed project also surfaces the mesh-only warning.
+    showToast.mockClear();
+    expect(await saveStepToGoogleDrive(runtime, showToast)).toBe(true);
+    expect(showToast).toHaveBeenCalledWith(
+      expect.stringMatching(/STEP skipped 1 mesh-only body.*STL or 3MF/i),
+      'warn',
+    );
+
+    // Mesh-only project (no B-rep solids): blocks STEP export with clear message.
+    const meshOnlyRuntime = makeStubRuntime().runtime;
+    vi.spyOn(meshOnlyRuntime.model.rebuild, 'getMeshes').mockReturnValue([]);
+    meshOnlyRuntime.store.dispatch(
+      addMeshBodyCommand({
+        id: 'mesh-only-1',
+        kind: 'body',
+        name: 'Pad Result (Mesh)',
+        parentId: meshOnlyRuntime.store.getDocument().activeComponentId,
+        visible: true,
+        locked: false,
+        geometry: 'mesh',
+        meshRef: { id: 'mref-2', version: 1 },
+        sourceKind: 'converted',
+        sourceFeatureId: null,
+      }),
+    );
+    showToast.mockClear();
+    expect(await exportStepFile(meshOnlyRuntime, showToast)).toBe('empty');
+    expect(showToast).toHaveBeenLastCalledWith(
+      expect.stringMatching(/STEP skipped: Pad Result \(Mesh\) is mesh-only.*STL or 3MF/i),
+      'warn',
+    );
+    openSpy.mockRestore();
   });
 });

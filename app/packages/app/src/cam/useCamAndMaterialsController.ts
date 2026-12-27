@@ -242,6 +242,21 @@ function useOtherModeSessions(
   return { measureMode, electronicsMode };
 }
 
+function createOpenPartsToolHandler(
+  ws: ReturnType<typeof useWithSolidTools<ReturnType<typeof useControllerWorkspaces>>>,
+) {
+  return (tool: string) => {
+    ws.modelUi.setAppMode('model');
+    if (tool === 'extrude') ws.modelUi.onExtrudeTap();
+    else if (tool === 'revolve') ws.modelUi.onRevolveTap();
+    else if (tool === 'hole') ws.modelUi.onHoleTap();
+    else if (tool === 'bridge') ws.modelUi.onBridgeTap();
+    else if (tool === 'fillet') ws.modelUi.onFilletTap();
+    else if (tool === 'loft') ws.solidTools.openTool('loft');
+    else ws.modelUi.booleanSession.openBoolean();
+  };
+}
+
 function useCoreModeSessions(deps: {
   readonly runtime: AppRuntime;
   readonly doc: ProjectDocument;
@@ -284,6 +299,7 @@ function useCoreModeSessions(deps: {
     onExitToSketch: () => {
       ws.modelUi.setAppMode('sketch');
     },
+    onOpenPartsTool: createOpenPartsToolHandler(ws),
   });
   const motionMode = useMotionModeSession({ runtime, doc, solids: ws.modelUi.solids, showToast });
   const meshMode = useMeshModeSession({

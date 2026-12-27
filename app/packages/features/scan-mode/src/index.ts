@@ -254,3 +254,52 @@ export {
   type ScanPrimitivesPanelProps,
 } from './ui/ScanPrimitivesPanel';
 export { ScanSketchFitPanel, type ScanSketchFitPanelProps } from './ui/ScanSketchFitPanel';
+export {
+  HOLE_METRIC_CLEARANCE_MM,
+  buildMountingBossCommands,
+  buildMountingHoleCommands,
+  buildMountingSlotCommands,
+  buildScanBridgeCommands,
+  buildScanExtrudeCommands,
+  buildScanFilletCommands,
+  buildScanLoftCommands,
+  buildScanRevolveCommands,
+  collectClosedProjectSketches,
+  collectExactScanBridgePoints,
+  collectFittedMountReferences,
+  collectSolidTargetChoices,
+  validateSafeFilletResult,
+  type PlaneFrameResolver,
+} from './scanSolidCommands';
+export {
+  applyScanTransformToPositions,
+  applySolidMovesToPositions,
+  buildClosedCutterFromOpenMesh,
+  classifyBooleanRoute,
+  inspectTriangleMeshWatertight,
+  offsetWatertightMeshOutward,
+  weldTriangleMesh,
+  type MeshWatertightReport,
+  type OffsetMeshResult,
+  type WeldedTriangleMesh,
+} from './scanHybridBoolean';
+export type {
+  HybridBooleanBodyKind,
+  HybridBooleanBodyRef,
+  HybridBooleanExecutionRequest,
+  HybridBooleanExecutionResult,
+  HybridBooleanOp,
+  HybridBooleanRoute,
+  ScanBuildKind,
+  ScanClosedSketchChoice,
+  ScanExactBridgePointChoice,
+  ScanHybridBooleanChromeProps,
+  ScanJoinKind,
+  ScanMountReferenceChoice,
+  ScanSolidTab,
+  ScanSolidsChromeProps,
+  ScanSolidsOverlayPayload,
+  ScanTargetSolidChoice,
+} from './scanSolidTypes';
+export { ScanSolidsPanel } from './ui/ScanSolidsPanel';
+export { ScanHybridBooleanPanel } from './ui/ScanHybridBooleanPanel';

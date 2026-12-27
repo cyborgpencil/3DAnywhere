@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import type { BooleanOperation, NodeId } from '@3da/core';
 import {
   DialogActionButtons,
@@ -28,6 +28,8 @@ export type BooleanPanelProps = {
   readonly onRemoveTool: (bodyId: NodeId) => void;
   readonly onSetPickSlot: (slot: BooleanPickSlot) => void;
   readonly onKeepTools: (keep: boolean) => void;
+  readonly onClearanceMm?: ((clearanceMm: number) => void) | undefined;
+  readonly isHybrid?: boolean | undefined;
   readonly onApply: () => void;
   readonly onCancel: () => void;
 };
@@ -51,8 +53,62 @@ function formatVolume(mm3: number): string {
   return Math.round(mm3).toLocaleString('en-US');
 }
 
-function bodyName(bodies: readonly BooleanBodyOption[], id: NodeId): string {
-  return bodies.find((body) => body.featureId === id)?.name ?? id;
+function bodyKindTag(bodies: readonly BooleanBodyOption[], id: NodeId): string | null {
+  const kind = bodies.find((body) => body.featureId === id)?.bodyKind;
+  if (kind === 'mesh') return 'Mesh';
+  if (kind === 'scan') return 'Scan';
+  return null;
+}
+
+function ClearanceInputRow(props: {
+  readonly value: number;
+  readonly onCommit: (val: number) => void;
+}): ReactElement {
+  const [draft, setDraft] = useState(() => String(props.value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setDraft(String(props.value));
+  }, [props.value, focused]);
+  const commit = (): void => {
+    const parsed = Number(draft.trim());
+    if (!Number.isFinite(parsed) || draft.trim() === '') {
+      setDraft(String(props.value));
+      return;
+    }
+    const clamped = Math.min(10, Math.max(0, parsed));
+    setDraft(String(clamped));
+    if (clamped !== props.value) props.onCommit(clamped);
+  };
+  return (
+    <label className="bool-clearance">
+      <span>Clearance (mm)</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label="Clearance cut offset mm"
+        data-testid="boolean-clearance-input"
+        className="bool-clearance__input"
+        value={draft}
+        onFocus={() => {
+          setFocused(true);
+        }}
+        onChange={(e) => {
+          setDraft(e.target.value);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          commit();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            commit();
+          }
+        }}
+      />
+    </label>
+  );
 }
 
 function OperationRow(props: {
@@ -87,6 +143,10 @@ function OperationRow(props: {
   );
 }
 
+function bodyName(bodies: readonly BooleanBodyOption[], id: NodeId): string {
+  return bodies.find((body) => body.featureId === id)?.name ?? id;
+}
+
 function TargetRow(props: {
   readonly targetBodyId: NodeId | null;
   readonly bodies: readonly BooleanBodyOption[];
@@ -102,6 +162,9 @@ function TargetRow(props: {
           <span className="bool-pk" data-testid="boolean-target-chip">
             <i className="bool-pk__dot bool-pk__dot--target" aria-hidden="true" />
             <span>{bodyName(props.bodies, props.targetBodyId)}</span>
+            {bodyKindTag(props.bodies, props.targetBodyId) ? (
+              <span className="bool-pk__tag">{bodyKindTag(props.bodies, props.targetBodyId)}</span>
+            ) : null}
             <button
               type="button"
               className="bool-pk__rm"
@@ -146,6 +209,9 @@ function ToolRow(props: {
           <span className="bool-pk" key={toolId} data-testid={`boolean-tool-chip-${toolId}`}>
             <i className="bool-pk__dot bool-pk__dot--tool" aria-hidden="true" />
             <span>{bodyName(props.bodies, toolId)}</span>
+            {bodyKindTag(props.bodies, toolId) ? (
+              <span className="bool-pk__tag">{bodyKindTag(props.bodies, toolId)}</span>
+            ) : null}
             <button
               type="button"
               className="bool-pk__rm"
@@ -222,6 +288,49 @@ function handleBooleanPanelKeyDown(
   handleDialogContainerKeyDown(e, applyDisabled, onApply);
 }
 
+function BooleanPanelOptions(props: BooleanPanelProps): ReactElement {
+  return (
+    <>
+      <OperationRow operation={props.draft.operation} onOperation={props.onOperation} />
+      <TargetRow
+        targetBodyId={props.draft.targetBodyId}
+        bodies={props.bodies}
+        active={props.activePickSlot === 'target'}
+        onClearTarget={props.onClearTarget}
+        onActivatePick={() => {
+          props.onSetPickSlot('target');
+        }}
+      />
+      <ToolRow
+        draft={props.draft}
+        bodies={props.bodies}
+        active={props.activePickSlot === 'tool'}
+        onRemoveTool={props.onRemoveTool}
+        onActivatePick={() => {
+          props.onSetPickSlot('tool');
+        }}
+      />
+      {props.draft.operation === 'subtract' && props.onClearanceMm ? (
+        <ClearanceInputRow value={props.draft.clearanceMm ?? 0} onCommit={props.onClearanceMm} />
+      ) : null}
+      <DialogSegmentedRow
+        label="Keep tools"
+        testId="boolean-keep-tools"
+        options={KEEP_OPTIONS}
+        selectedValue={props.draft.keepTools ? 'on' : 'off'}
+        onSelect={(val) => {
+          props.onKeepTools(val === 'on');
+        }}
+      />
+      {props.isHybrid ? (
+        <div className="bool-hybrid-notice" data-testid="boolean-hybrid-notice">
+          Hybrid Boolean: output will be a Mesh-only body (export as STL or 3MF).
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** Floating Part-mode Boolean card matching design/solid-tools/mockups/solid-02 (no title heading). */
 export function BooleanPanel(props: BooleanPanelProps): ReactElement {
   const dialogRef = useRef<HTMLElement>(null);
@@ -230,7 +339,6 @@ export function BooleanPanel(props: BooleanPanelProps): ReactElement {
     trapFocus: props.isDesktopInput,
     onEscape: props.onCancel,
   });
-  // Picking a body in the Outliner or on the canvas moves focus away; bring it back so Enter applies and Esc discards.
   const pickKey = `${props.draft.targetBodyId ?? ''}|${props.draft.toolBodyIds.join(',')}`;
   useEffect(() => {
     const el = dialogRef.current;
@@ -262,34 +370,7 @@ export function BooleanPanel(props: BooleanPanelProps): ReactElement {
         </span>
         <span>{props.featureLabel}</span>
       </div>
-      <OperationRow operation={props.draft.operation} onOperation={props.onOperation} />
-      <TargetRow
-        targetBodyId={props.draft.targetBodyId}
-        bodies={props.bodies}
-        active={props.activePickSlot === 'target'}
-        onClearTarget={props.onClearTarget}
-        onActivatePick={() => {
-          props.onSetPickSlot('target');
-        }}
-      />
-      <ToolRow
-        draft={props.draft}
-        bodies={props.bodies}
-        active={props.activePickSlot === 'tool'}
-        onRemoveTool={props.onRemoveTool}
-        onActivatePick={() => {
-          props.onSetPickSlot('tool');
-        }}
-      />
-      <DialogSegmentedRow
-        label="Keep tools"
-        testId="boolean-keep-tools"
-        options={KEEP_OPTIONS}
-        selectedValue={props.draft.keepTools ? 'on' : 'off'}
-        onSelect={(val) => {
-          props.onKeepTools(val === 'on');
-        }}
-      />
+      <BooleanPanelOptions {...props} />
       <ResultSummary stats={props.previewStats} />
       <DialogActionButtons
         cancelTestId="boolean-cancel"

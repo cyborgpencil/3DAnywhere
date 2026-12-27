@@ -225,12 +225,15 @@ export function pickBridgeSketchNodeAt(
   return best;
 }
 
-/** Lists component sketches containing a closed loop for custom Bridge profiles (`G6`). */
+/** Lists component and 2D-folder sketches containing a closed loop for custom Bridge profiles (`G6`). */
 export function collectClosedBridgeSketches(doc: ProjectDocument): BridgeSketchOption[] {
   const comp = doc.nodes[doc.activeComponentId];
   if (comp?.kind !== 'component') return [];
   const out: BridgeSketchOption[] = [];
-  for (const id of comp.childIds) {
+  const seen = new Set<NodeId>();
+  for (const id of collectComponentAnd2DSketchIds(doc)) {
+    if (seen.has(id)) continue;
+    seen.add(id);
     const sk = doc.nodes[id];
     if (sk?.kind !== 'sketch') continue;
     if (detectSketchProfiles(sk).profiles.length > 0) {

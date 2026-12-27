@@ -1,4 +1,4 @@
-import { getMeshBodies } from '@3da/core';
+import { getMeshBodies, type ProjectDocument } from '@3da/core';
 import type { ExportStepTransform } from '@3da/kernel';
 import { fileNameWithExtension } from '@3da/io';
 import {
@@ -110,12 +110,36 @@ export function prewarmStepExport(runtime: AppRuntime): void {
     });
 }
 
+export function collectVisibleMeshOnlyBodyNames(doc: ProjectDocument): readonly string[] {
+  return getMeshBodies(doc)
+    .filter((b) => b.visible)
+    .map((b) => b.name);
+}
+
+function summarizeMeshNames(meshNames: readonly string[], maxLen: number): string {
+  const joined =
+    meshNames.length <= 2
+      ? meshNames.join(', ')
+      : `${meshNames.slice(0, 2).join(', ')} +${String(meshNames.length - 2)}`;
+  return joined.length <= maxLen ? joined : `${joined.slice(0, maxLen - 1)}…`;
+}
+
+export function formatStepPartialMeshWarning(
+  _fileName: string,
+  meshOnlyNames: readonly string[],
+): string {
+  const noun = meshOnlyNames.length === 1 ? 'body' : 'bodies';
+  const preview = summarizeMeshNames(meshOnlyNames, 22);
+  return `STEP skipped ${String(meshOnlyNames.length)} mesh-only ${noun} (${preview}). Export STL or 3MF.`;
+}
+
 export function showStepMissingToast(runtime: AppRuntime, showToast: ShowToast): void {
-  const hasMesh = getMeshBodies(runtime.store.getDocument()).length > 0;
-  showToast(
-    hasMesh
-      ? 'STEP export only supports solid bodies (mesh bodies export as STL or 3MF).'
-      : 'STEP export needs a solid body (Extrude, imported STEP, or IGES).',
-    'warn',
-  );
+  const meshNames = collectVisibleMeshOnlyBodyNames(runtime.store.getDocument());
+  if (meshNames.length > 0) {
+    const preview = summarizeMeshNames(meshNames, 26);
+    const verb = meshNames.length === 1 ? 'is' : 'are';
+    showToast(`STEP skipped: ${preview} ${verb} mesh-only. Export STL or 3MF.`, 'warn');
+    return;
+  }
+  showToast('STEP export needs a solid body (Extrude, imported STEP, or IGES).', 'warn');
 }

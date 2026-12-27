@@ -156,3 +156,45 @@
 .bool-res__note--warn {
   color: var(--color-accent-minor);
 }
+
+.bool-pk__tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-accent-minor);
+  background: rgba(255, 159, 28, 0.14);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.bool-clearance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.bool-clearance__input {
+  width: 78px;
+  min-height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12px;
+  text-align: right;
+  padding: 2px 6px;
+}
+
+.bool-hybrid-notice {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 159, 28, 0.45);
+  background: rgba(255, 159, 28, 0.12);
+  color: #ffd166;
+  font-size: 11px;
+  line-height: 1.35;
+}

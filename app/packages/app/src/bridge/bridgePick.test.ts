@@ -11,7 +11,11 @@ import { tessellateBox } from '../../../kernel/src/fake/geometry';
 import type { BodyMeshView } from '../model/rebuildController';
 import { frameForSketch } from '../model/buildKernelProfiles';
 import { resolveBridgePoint } from './bridgeKernelPoints';
-import { collectAllBridgeNodes, collectVisibleBridgeNodes } from './bridgePick';
+import {
+  collectAllBridgeNodes,
+  collectClosedBridgeSketches,
+  collectVisibleBridgeNodes,
+} from './bridgePick';
 import { resolveBridgeTargetBodyIds } from './bridgeSessionHelpers';
 import { isSameBodyBridge } from './bridgeSupportHelpers';
 
@@ -201,5 +205,43 @@ describe('bridgePick geometric ownership, 3D sketch, and hidden sketch edit', ()
     );
     expect(kernelPt3d?.pointMm).toEqual({ x: 55, y: 20, z: 30 });
     expect(kernelPt3d?.ownerBodyId).toBeUndefined();
+  });
+
+  it('includes closed sketches inside the 2D folder for custom Bridge profiles', () => {
+    const { doc } = buildLBracketDoc();
+    const sk2d: SketchNode = {
+      id: 'sk-in-2d',
+      kind: 'sketch',
+      name: 'Fitted 2D Profile',
+      parentId: 'folder-2d',
+      visible: true,
+      locked: false,
+      planeId: 'plane-xy',
+      entities: {
+        p0: { id: 'p0', kind: 'point', xMm: 0, yMm: 0, construction: false },
+        c0: { id: 'c0', kind: 'circle', centerPointId: 'p0', diameterMm: 10, construction: false },
+      },
+      constraints: {},
+      dimensions: {},
+    };
+    const nextDoc: ProjectDocument = {
+      ...doc,
+      nodes: {
+        ...doc.nodes,
+        'folder-2d': {
+          id: 'folder-2d',
+          kind: 'folder',
+          name: '2D',
+          role: '2d',
+          parentId: null,
+          visible: true,
+          locked: false,
+          childIds: ['sk-in-2d'],
+        },
+        'sk-in-2d': sk2d,
+      },
+    };
+    const profiles = collectClosedBridgeSketches(nextDoc);
+    expect(profiles.some((p) => p.id === 'sk-in-2d')).toBe(true);
   });
 });

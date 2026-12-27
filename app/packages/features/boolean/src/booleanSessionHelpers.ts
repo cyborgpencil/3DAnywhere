@@ -1,5 +1,7 @@
 import {
   findBodyForFeature,
+  getMeshBodies,
+  getScanNodes,
   type BooleanFeature,
   type BooleanOperation,
   type Feature,
@@ -82,7 +84,14 @@ export function collectAvailableBodies(
   const add = (featureId: NodeId, volumeMm3: number) => {
     if (seen.has(featureId)) return;
     seen.add(featureId);
-    list.push({ featureId, name: bodyDisplayName(doc, features, featureId), volumeMm3 });
+    const body = findBodyForFeature(doc, featureId);
+    list.push({
+      featureId,
+      name: bodyDisplayName(doc, features, featureId),
+      volumeMm3,
+      bodyKind: 'brep',
+      bodyId: body?.id ?? null,
+    });
   };
   for (const shape of shapes) {
     if (shape.featureId && shape.volumeMm3 > 0) add(shape.featureId, shape.volumeMm3);
@@ -92,12 +101,54 @@ export function collectAvailableBodies(
       if (view.featureId) add(view.featureId, 1);
     }
   }
+  for (const meshBody of getMeshBodies(doc)) {
+    if (!meshBody.visible) continue;
+    const id = `mesh:${meshBody.id}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    list.push({
+      featureId: id,
+      name: meshBody.name,
+      volumeMm3: 0,
+      bodyKind: 'mesh',
+      bodyId: meshBody.id,
+    });
+  }
+  for (const scan of getScanNodes(doc)) {
+    if (!scan.visible || scan.triangleCount <= 0) continue;
+    const id = `scan:${scan.id}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    list.push({
+      featureId: id,
+      name: scan.name,
+      volumeMm3: 0,
+      bodyKind: 'scan',
+      scanId: scan.id,
+    });
+  }
   if (editingFeature) {
     for (const id of [editingFeature.targetBodyId, ...editingFeature.toolBodyIds]) {
       if (!seen.has(id)) add(id, 0);
     }
   }
   return list;
+}
+
+/** True when a Boolean draft requires the hybrid `manifold-3d` mesh worker route. */
+export function isHybridBooleanDraft(
+  draft: BooleanDraft,
+  bodies: readonly BooleanBodyOption[],
+): boolean {
+  if (draft.operation === 'subtract' && (draft.clearanceMm ?? 0) > 0) return true;
+  const byId = new Map(bodies.map((b) => [b.featureId, b]));
+  const target = draft.targetBodyId ? byId.get(draft.targetBodyId) : undefined;
+  if (target?.bodyKind === 'mesh' || target?.bodyKind === 'scan') return true;
+  for (const toolId of draft.toolBodyIds) {
+    const tool = byId.get(toolId);
+    if (tool?.bodyKind === 'mesh' || tool?.bodyKind === 'scan') return true;
+  }
+  return false;
 }
 
 export function preselectedFeatureIds(
@@ -147,6 +198,20 @@ export function computePreviewStats(
   const expectedAfter = draft.keepTools
     ? beforeCount
     : Math.max(1, beforeCount - draft.toolBodyIds.length);
+  if (isHybridBooleanDraft(draft, bodies)) {
+    const clearanceNote =
+      draft.operation === 'subtract' && (draft.clearanceMm ?? 0) > 0
+        ? ` (+${String(draft.clearanceMm)} mm clearance)`
+        : '';
+    return {
+      status: 'ok',
+      bodyCountBefore: beforeCount,
+      bodyCountAfter: expectedAfter,
+      volumeBeforeMm3: targetVol,
+      volumeAfterMm3: null,
+      message: `Hybrid route: output will be a Mesh-only body${clearanceNote} (STL/3MF; not smooth STEP).`,
+    };
+  }
   const previewId = editingFeatureId ?? BOOLEAN_PREVIEW_ID;
   const report = previewResult?.featureReports.find((r) => r.featureId === previewId);
   if (previewResult?.status === 'rolled-back' || report?.status === 'failed') {

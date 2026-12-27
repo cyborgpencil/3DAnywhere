@@ -202,4 +202,35 @@ describe('buildScanModeRailActions', () => {
     expect(onOpenPrimitives).toHaveBeenCalledTimes(1);
     expect(onOpenSketchFit).toHaveBeenCalledTimes(1);
   });
+
+  it('includes Solids and Hybrid Bool buttons when handlers are provided', () => {
+    const onOpenSolids = vi.fn();
+    const onOpenHybridBoolean = vi.fn();
+    const actions = buildScanModeRailActions({
+      activeTool: 'solids',
+      hasScan: true,
+      hasMesh: true,
+      hasSolidsContext: true,
+      hasHybridOperands: true,
+      onOpenImport: vi.fn(),
+      onOpenSolids,
+      onOpenHybridBoolean,
+      onOpenCrop: vi.fn(),
+      onOpenClean: vi.fn(),
+      onOpenDecimate: vi.fn(),
+      onOpenRemesh: vi.fn(),
+      onOpenReconstruct: vi.fn(),
+      onOpenSlice: vi.fn(),
+      onConvertToMesh: vi.fn(),
+    });
+    const solids = actions.find((a) => a.testId === 'rail-scan-solids');
+    const hbool = actions.find((a) => a.testId === 'rail-scan-boolean');
+    expect(solids?.active).toBe(true);
+    expect(solids?.enabled).toBe(true);
+    expect(hbool?.enabled).toBe(true);
+    solids?.onTap?.();
+    hbool?.onTap?.();
+    expect(onOpenSolids).toHaveBeenCalledTimes(1);
+    expect(onOpenHybridBoolean).toHaveBeenCalledTimes(1);
+  });
 });

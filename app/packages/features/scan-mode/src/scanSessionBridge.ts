@@ -21,6 +21,13 @@ import type { ScanSlicePanelProps } from './ui/ScanSlicePanel';
 import type { ScanViewportOverlayState } from './useScanAlignMeasureActions';
 import type { ScanSketch3dChromeProps, ScanSurfaceChromeProps } from './scanSurfaceTypes';
 import type { ScanSurfaceOverlayPayload } from './useScanSurfaceActions';
+import type {
+  HybridBooleanExecutionRequest,
+  HybridBooleanExecutionResult,
+  ScanHybridBooleanChromeProps,
+  ScanSolidsChromeProps,
+  ScanSolidsOverlayPayload,
+} from './scanSolidTypes';
 
 export type ScanModeFeatureApi = Pick<
   typeof ScanModeApi,
@@ -119,6 +126,8 @@ export type ScanChromeRenderProps = {
   readonly measurePanelProps?: ScanMeasurePanelProps | undefined;
   readonly sketch3dPanelProps?: ScanSketch3dChromeProps | undefined;
   readonly surfacePanelProps?: ScanSurfaceChromeProps | undefined;
+  readonly solidsPanelProps?: ScanSolidsChromeProps | undefined;
+  readonly hybridBooleanPanelProps?: ScanHybridBooleanChromeProps | undefined;
   readonly sliceExtraProps?: Partial<ScanSlicePanelProps> | undefined;
   readonly overlayState?: ScanViewportOverlayState | undefined;
   readonly onPickViewportRay?:
@@ -161,6 +170,25 @@ export type ScanSessionBridge = {
   readonly getScanRecord: (scan: ScanNode) => { readonly cloud: ScanPointCloudData } | undefined;
   readonly setPreviewOverlay: (overlay: ScanPreviewOverlaySpec | null) => void;
   readonly setSurfaceOverlay?: ((overlay: ScanSurfaceOverlayPayload | null) => void) | undefined;
+  readonly setSolidsOverlay?: ((overlay: ScanSolidsOverlayPayload | null) => void) | undefined;
+  readonly resolvePlaneFrame?:
+    | ((planeId: NodeId) => {
+        readonly origin: { x: number; y: number; z: number };
+        readonly xAxis: { x: number; y: number; z: number };
+        readonly yAxis: { x: number; y: number; z: number };
+        readonly normal: { x: number; y: number; z: number };
+      })
+    | undefined;
+  readonly executeHybridBoolean?:
+    | ((
+        req: HybridBooleanExecutionRequest,
+        onProgress?: (pct: number) => void,
+      ) => Promise<HybridBooleanExecutionResult>)
+    | undefined;
+  readonly cancelHybridBoolean?: (() => void) | undefined;
+  readonly openPartsTool?:
+    | ((tool: 'extrude' | 'revolve' | 'hole' | 'bridge' | 'loft' | 'fillet' | 'boolean') => void)
+    | undefined;
   readonly commitSurfaceMeshBody?:
     | ((name: string, mesh: ScanMeshData, existingBodyId?: NodeId | null) => Promise<NodeId>)
     | undefined;

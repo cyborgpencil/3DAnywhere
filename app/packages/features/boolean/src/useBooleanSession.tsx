@@ -30,6 +30,7 @@ import {
   computePreviewStats,
   EMPTY_PREVIEW_STATS,
   formatFallbackHint,
+  isHybridBooleanDraft,
   preselectedFeatureIds,
 } from './booleanSessionHelpers';
 
@@ -39,6 +40,8 @@ export type BooleanFeatureBridge = {
   readonly load: () => Promise<BooleanFeatureApi>;
   readonly getLoaded: () => BooleanFeatureApi | null;
   readonly renderPanel: (props: BooleanPanelProps) => ReactElement;
+  readonly runHybridBoolean?:
+    ((draft: BooleanDraft, bodies: readonly BooleanBodyOption[]) => Promise<void>) | undefined;
 };
 
 export type BooleanFeatureSessionDeps = {
@@ -75,8 +78,14 @@ function syncDraftPreview(
   deps: BooleanFeatureSessionDeps,
   next: BooleanDraft,
   editingId: NodeId | null,
+  bodies: readonly BooleanBodyOption[],
   pendingRef: { current: Promise<void> | null },
 ): void {
+  if (isHybridBooleanDraft(next, bodies)) {
+    pendingRef.current = null;
+    deps.host.kernel.clearPreview();
+    return;
+  }
   const previewFeat = mod.buildBooleanPreviewFeature(next, editingId);
   if (previewFeat === null) {
     pendingRef.current = null;
@@ -133,9 +142,9 @@ function useBooleanLifecycle(
     (mod: BooleanFeatureApi, next: BooleanDraft, editingId: NodeId | null) => {
       draftRef.current = next;
       setDraft(next);
-      syncDraftPreview(mod, deps, next, editingId, pendingRef);
+      syncDraftPreview(mod, deps, next, editingId, bodies, pendingRef);
     },
-    [deps, draftRef, setDraft],
+    [bodies, deps, draftRef, setDraft],
   );
 
   const openBoolean = useCallback(
@@ -246,6 +255,10 @@ function buildBooleanPanelElement(args: BuildBooleanPanelArgs): ReactElement | n
     onKeepTools: (keepTools: boolean) => {
       args.withDraft((_, current) => ({ ...current, keepTools }));
     },
+    onClearanceMm: (clearanceMm: number) => {
+      args.withDraft((_, current) => ({ ...current, clearanceMm }));
+    },
+    isHybrid: isHybridBooleanDraft(draft, bodies),
     onApply: args.applyBoolean,
     onCancel: args.cancelBoolean,
   });
@@ -253,6 +266,7 @@ function buildBooleanPanelElement(args: BuildBooleanPanelArgs): ReactElement | n
 
 function useBooleanCommit(
   deps: BooleanFeatureSessionDeps,
+  bodies: readonly BooleanBodyOption[],
   draftRef: { readonly current: BooleanDraft | null },
   pendingRef: { readonly current: Promise<void> | null },
   canApply: boolean,
@@ -265,6 +279,20 @@ function useBooleanCommit(
     const commit = (): void => {
       const current = draftRef.current;
       if (!current) return;
+      if (isHybridBooleanDraft(current, bodies)) {
+        if (!deps.featureBridge.runHybridBoolean) {
+          deps.host.toast.show('Hybrid Boolean runner is unavailable.', 'warn');
+          return;
+        }
+        cancelBoolean();
+        void deps.featureBridge.runHybridBoolean(current, bodies).catch((err: unknown) => {
+          deps.host.toast.show(
+            err instanceof Error ? err.message : 'Hybrid Boolean failed.',
+            'warn',
+          );
+        });
+        return;
+      }
       const failed = booleanPreviewError(
         deps.host.kernel.getPreviewResult(),
         editingFeatureId,
@@ -303,7 +331,7 @@ function useBooleanCommit(
     const pending = pendingRef.current;
     if (pending) void pending.then(commit);
     else commit();
-  }, [canApply, cancelBoolean, deps, draftRef, editingFeatureId, pendingRef, previewStats]);
+  }, [bodies, canApply, cancelBoolean, deps, draftRef, editingFeatureId, pendingRef, previewStats]);
 }
 
 /** Feature-owned Part Boolean session consuming `FeatureHostContext`. */
@@ -331,21 +359,15 @@ export function useBooleanFeatureSession(deps: BooleanFeatureSessionDeps): Boole
     draftRef,
     setDraft,
   );
-  const previewStats = useMemo(
-    () =>
-      draft
-        ? computePreviewStats(draft, bodies, deps.previewResult, editingFeatureId)
-        : EMPTY_PREVIEW_STATS(bodies.length),
-    [bodies, deps.previewResult, draft, editingFeatureId],
-  );
+  const previewStats = draft
+    ? computePreviewStats(draft, bodies, deps.previewResult, editingFeatureId)
+    : EMPTY_PREVIEW_STATS(bodies.length);
   const canApply = Boolean(
-    draft &&
-    draft.targetBodyId !== null &&
-    draft.toolBodyIds.length > 0 &&
-    previewStats.status !== 'error',
+    draft && draft.targetBodyId && draft.toolBodyIds.length > 0 && previewStats.status !== 'error',
   );
   const applyBoolean = useBooleanCommit(
     deps,
+    bodies,
     draftRef,
     pendingRef,
     canApply,
@@ -354,13 +376,12 @@ export function useBooleanFeatureSession(deps: BooleanFeatureSessionDeps): Boole
     cancelBoolean,
   );
   const toolPreviewTone = booleanToolPreviewTone(draft, previewStats);
-  const statusHint = useMemo(() => {
-    if (!draft) return '';
-    const loaded = deps.featureBridge.getLoaded();
-    return loaded
-      ? loaded.formatBooleanStatusHint(draft, bodies)
-      : formatFallbackHint(draft, bodies);
-  }, [bodies, deps.featureBridge, draft]);
+  const loadedMod = deps.featureBridge.getLoaded();
+  const statusHint = draft
+    ? loadedMod
+      ? loadedMod.formatBooleanStatusHint(draft, bodies)
+      : formatFallbackHint(draft, bodies)
+    : '';
   const panelArgs: BuildBooleanPanelArgs = {
     deps,
     draft,

@@ -12,6 +12,9 @@ export type ScanModeSessionDeps = {
   readonly doc: ProjectDocument;
   readonly showToast: ShowToast;
   readonly onExitToSketch: (sketchId: NodeId) => void;
+  readonly onOpenPartsTool?:
+    | ((tool: 'extrude' | 'revolve' | 'hole' | 'bridge' | 'loft' | 'fillet' | 'boolean') => void)
+    | undefined;
 };
 
 /** Adapts screen props when Scan Mode (Alt+5) is active. */

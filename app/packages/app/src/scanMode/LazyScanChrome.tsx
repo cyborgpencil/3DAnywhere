@@ -2,6 +2,7 @@ import { Suspense, lazy, type ReactElement } from 'react';
 import type { ScanNode } from '@3da/core';
 import type { ScanChromeRenderProps } from '../../../features/scan-mode/src/scanSessionBridge';
 import { ScanAlignMeasureOverlay } from './ScanAlignMeasureOverlay';
+import { ScanSolidsOverlay } from './ScanSolidsOverlay';
 import { loadScanModeFeature } from './scanModeLoader';
 
 const LazyImport = lazy(() =>
@@ -48,6 +49,12 @@ const LazySketch3d = lazy(() =>
 );
 const LazySurface = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanSurfacePanel })),
+);
+const LazySolids = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanSolidsPanel })),
+);
+const LazyHybridBool = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanHybridBooleanPanel })),
 );
 
 export type LazyScanChromeProps = ScanChromeRenderProps;
@@ -165,6 +172,12 @@ function renderScanReconSliceBody(props: LazyScanChromeProps, scan: ScanNode): R
 }
 
 function renderScanToolBody(props: LazyScanChromeProps): ReactElement | null {
+  if (props.activeTool === 'solids' && props.solidsPanelProps) {
+    return <LazySolids {...props.solidsPanelProps} />;
+  }
+  if (props.activeTool === 'hybrid-boolean' && props.hybridBooleanPanelProps) {
+    return <LazyHybridBool {...props.hybridBooleanPanelProps} />;
+  }
   const scan = props.activeScan;
   if (!scan) return null;
   const subBody = renderScanCleanupBody(props, scan) ?? renderScanAlignMeasureBody(props);
@@ -235,13 +248,18 @@ export function LazyScanChrome(props: LazyScanChromeProps): ReactElement | null 
       props.activeTool === 'measure' ||
       props.activeTool === 'slice');
 
-  const overlay = showOverlay ? (
-    <ScanAlignMeasureOverlay
-      state={props.overlayState}
-      onPickRay={props.onPickViewportRay ?? (() => undefined)}
-      onDragSliceOffset={props.onDragSliceOffset ?? (() => undefined)}
-    />
-  ) : null;
+  const overlay = (
+    <>
+      {showOverlay ? (
+        <ScanAlignMeasureOverlay
+          state={props.overlayState}
+          onPickRay={props.onPickViewportRay ?? (() => undefined)}
+          onDragSliceOffset={props.onDragSliceOffset ?? (() => undefined)}
+        />
+      ) : null}
+      <ScanSolidsOverlay />
+    </>
+  );
 
   if (!props.activeTool) return overlay;
   if (props.activeTool === 'import') {

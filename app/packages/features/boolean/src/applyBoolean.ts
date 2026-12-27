@@ -15,6 +15,9 @@ export type BooleanBodyOption = {
   readonly featureId: NodeId;
   readonly name: string;
   readonly volumeMm3: number;
+  readonly bodyKind?: 'brep' | 'mesh' | 'scan' | undefined;
+  readonly bodyId?: NodeId | null | undefined;
+  readonly scanId?: NodeId | null | undefined;
 };
 
 export type BooleanDraft = {
@@ -22,6 +25,7 @@ export type BooleanDraft = {
   readonly targetBodyId: NodeId | null;
   readonly toolBodyIds: readonly NodeId[];
   readonly keepTools: boolean;
+  readonly clearanceMm?: number | undefined;
 };
 
 export type BooleanPreviewStats = {

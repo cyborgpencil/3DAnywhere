@@ -97,6 +97,8 @@ function buildScanRailActionHandlers(
   activeTool: ScanToolId | null,
   hasScan: boolean,
   hasMesh: boolean,
+  hasSolidsContext: boolean,
+  hasHybridOperands: boolean,
   openTool: (tool: ScanToolId) => void,
   convertToMesh: () => Promise<void>,
 ) {
@@ -104,6 +106,8 @@ function buildScanRailActionHandlers(
     activeTool,
     hasScan,
     hasMesh,
+    hasSolidsContext,
+    hasHybridOperands,
     onOpenImport: () => {
       openTool('import');
     },
@@ -155,6 +159,12 @@ function buildScanRailActionHandlers(
     onOpenSurface: () => {
       openTool('surface');
     },
+    onOpenSolids: () => {
+      openTool('solids');
+    },
+    onOpenHybridBoolean: () => {
+      openTool('hybrid-boolean');
+    },
     onConvertToMesh: () => {
       void convertToMesh();
     },
@@ -171,6 +181,8 @@ export function useScanRailAndChrome(deps: {
   readonly sendSliceToSketch: () => void;
   readonly actions: Parameters<typeof buildLazyScanChromeProps>[2];
   readonly cleanup: ScanCleanupChromeProps;
+  readonly hasSolidsContext?: boolean | undefined;
+  readonly hasHybridOperands?: boolean | undefined;
 }) {
   const {
     bridge,
@@ -182,6 +194,8 @@ export function useScanRailAndChrome(deps: {
     sendSliceToSketch,
     actions,
     cleanup,
+    hasSolidsContext = false,
+    hasHybridOperands = false,
   } = deps;
   const railActions = useMemo<readonly LeftRailPartAction[]>(() => {
     if (!s.feature) return [];
@@ -192,11 +206,22 @@ export function useScanRailAndChrome(deps: {
         s.activeTool,
         Boolean(s.activeScan),
         hasMesh,
+        hasSolidsContext,
+        hasHybridOperands,
         openTool,
         convertToMesh,
       ),
     );
-  }, [bridge, convertToMesh, openTool, s.activeScan, s.activeTool, s.feature]);
+  }, [
+    bridge,
+    convertToMesh,
+    hasHybridOperands,
+    hasSolidsContext,
+    openTool,
+    s.activeScan,
+    s.activeTool,
+    s.feature,
+  ]);
 
   const chromeProps = useMemo(
     () =>

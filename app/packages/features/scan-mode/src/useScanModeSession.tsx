@@ -8,7 +8,6 @@ import {
   type ScanNode,
   type ScanUnit,
 } from '@3da/core';
-import { buildEnrichedScanChromeProps } from './buildScanChromeProps';
 import type { ScanToolId } from './scanModeTools';
 import {
   type ScanModeFeatureApi,
@@ -19,6 +18,7 @@ import {
 import type { ScanReconstructOptions, ScanSliceOptions, ScanSliceResult } from './scanTypes';
 import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 import { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
+import { useScanSolidsAndChrome } from './useScanChromeAssembly';
 import { useScanSurfaceActions } from './useScanSurfaceActions';
 import { useScanPhase3FitActions } from './useScanPhase3FitActions';
 import { useScanCleanupActions, useScanCleanupState } from './useScanCleanupActions';
@@ -27,11 +27,7 @@ import {
   useScanDecimateAndRemesh,
   useScanReconAndConvert,
 } from './useScanEditActions';
-import {
-  useScanLayerActions,
-  useScanRailAndChrome,
-  useScanViewportRayPicker,
-} from './useScanLayerActions';
+import { useScanLayerActions } from './useScanLayerActions';
 
 const SCAN_UNIT_MM: Readonly<Record<ScanUnit, number>> = { mm: 1, cm: 10, m: 1000, in: 25.4 };
 
@@ -452,40 +448,22 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
   });
   const phase3 = useScanPhase3FitActions(host, bridge, s, core.sliceResult, lifecycle.exit);
   const { openTool, actions } = useScanOpenAndActions(core, s, am);
-  const { railActions, chromeProps } = useScanRailAndChrome({
+  const { railActions, chromeProps } = useScanSolidsAndChrome({
+    host,
     bridge,
     s,
     runner,
+    am,
+    surf,
+    phase3,
     openTool,
     convertToMesh: core.convertToMesh,
-    sliceLoopCount: core.sliceResult?.loops2D.length ?? 0,
+    sliceResult: core.sliceResult,
     sendSliceToSketch: core.sendSliceToSketch,
     actions,
     cleanup,
+    onExitToParts: lifecycle.exit,
   });
-  const onPickViewportPoint = useCallback(
-    (pt: { x: number; y: number; z: number }) => {
-      if (s.activeTool === 'register' && phase3.reg.handleRegPick(pt)) return;
-      am.onViewportPickPoint(pt);
-    },
-    [am, phase3.reg, s.activeTool],
-  );
-  const onPickViewportRay = useScanViewportRayPicker(bridge, s, onPickViewportPoint);
-  const enrichedChromeProps = useMemo(() => {
-    const base = buildEnrichedScanChromeProps({
-      base: chromeProps,
-      host,
-      s,
-      am,
-      phase3,
-      sliceResult: core.sliceResult,
-      busy: runner.busy,
-      onPickViewportRay,
-    });
-    return base
-      ? { ...base, sketch3dPanelProps: surf.sketch3dProps, surfacePanelProps: surf.surfaceProps }
-      : null;
-  }, [am, chromeProps, core.sliceResult, host, onPickViewportRay, phase3, runner.busy, s, surf]);
   return {
     active: s.active,
     activeTool: s.activeTool,
@@ -494,6 +472,6 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     enter: lifecycle.enter,
     exit: lifecycle.exit,
     openTool,
-    chromeProps: enrichedChromeProps,
+    chromeProps,
   };
 }

@@ -1,6 +1,8 @@
 import {
   addFeatureCommand,
+  addMeshBodyCommand,
   addNodeCommand,
+  addScanNodeCommand,
   createDocument,
   createDocumentStore,
   createId,
@@ -20,6 +22,7 @@ import {
   draftFromBooleanFeature,
   removeToolBody,
 } from './index';
+import { collectAvailableBodies, isHybridBooleanDraft } from './booleanSessionHelpers';
 
 function setupTwoBodyStore() {
   const doc = createDocument({ name: 'Bool.3da' });
@@ -173,5 +176,135 @@ describe('Boolean document command and undo/redo', () => {
         expect(clonedBool.toolBodyIds).toEqual([clonedComp.features[1]?.id]);
       }
     }
+  });
+
+  it('includes mesh bodies and reconstructed scans and classifies hybrid Boolean drafts', () => {
+    const { store, compId, nextId } = setupTwoBodyStore();
+    const meshId = nextId();
+    store.dispatch(
+      addMeshBodyCommand({
+        id: meshId,
+        kind: 'body',
+        name: 'Scanned Patch',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        geometry: 'mesh',
+        meshRef: { id: 'm1', version: 1 },
+        sourceKind: 'converted',
+        sourceFeatureId: null,
+      }),
+    );
+    const scanId = nextId();
+    store.dispatch(
+      addScanNodeCommand({
+        id: scanId,
+        kind: 'scan',
+        name: 'Collar Scan',
+        parentId: compId,
+        visible: true,
+        locked: false,
+        fileName: 'collar.stl',
+        format: 'stl',
+        sourceUnits: 'mm',
+        pointCount: 100,
+        displayedPointCount: 100,
+        hasNormals: true,
+        hasColors: false,
+        triangleCount: 120,
+        boundsMm: { minX: -10, minY: -10, maxX: 10, maxY: 10, minZ: 0, maxZ: 10 },
+        cropBoxMm: null,
+        outlierSigma: null,
+        decimationTargetFaces: null,
+        reconstructed: true,
+        byteLength: 5000,
+      }),
+    );
+    const doc = store.getDocument();
+    const comp = doc.nodes[compId];
+    const features = comp?.kind === 'component' ? comp.features : [];
+    const f0 = features[0];
+    const f1 = features[1];
+    if (!f0 || !f1) throw new Error('Expected two extrude features');
+    const bodies = collectAvailableBodies(
+      doc,
+      features,
+      [],
+      {
+        status: 'ok',
+        rolledBackToLastGood: false,
+        shapes: [
+          {
+            handleId: 'h1',
+            featureId: f0.id,
+            volumeMm3: 1000,
+            faceCount: 6,
+            edgeCount: 12,
+            boundingBoxMm: { min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 10, z: 10 } },
+          },
+          {
+            handleId: 'h2',
+            featureId: f1.id,
+            volumeMm3: 800,
+            faceCount: 6,
+            edgeCount: 12,
+            boundingBoxMm: { min: { x: 0, y: 0, z: 0 }, max: { x: 8, y: 10, z: 10 } },
+          },
+        ],
+        featureReports: [],
+      },
+      null,
+    );
+
+    expect(bodies.find((b) => b.featureId === f0.id)?.bodyKind).toBe('brep');
+    expect(bodies.find((b) => b.featureId === `mesh:${meshId}`)?.bodyKind).toBe('mesh');
+    expect(bodies.find((b) => b.featureId === `scan:${scanId}`)?.bodyKind).toBe('scan');
+
+    expect(
+      isHybridBooleanDraft(
+        {
+          operation: 'union',
+          targetBodyId: f0.id,
+          toolBodyIds: [f1.id],
+          keepTools: false,
+          clearanceMm: 0,
+        },
+        bodies,
+      ),
+    ).toBe(false);
+    expect(
+      isHybridBooleanDraft(
+        {
+          operation: 'subtract',
+          targetBodyId: f0.id,
+          toolBodyIds: [f1.id],
+          keepTools: false,
+          clearanceMm: 0.25,
+        },
+        bodies,
+      ),
+    ).toBe(true);
+    expect(
+      isHybridBooleanDraft(
+        {
+          operation: 'union',
+          targetBodyId: f0.id,
+          toolBodyIds: [`mesh:${meshId}`],
+          keepTools: false,
+        },
+        bodies,
+      ),
+    ).toBe(true);
+    expect(
+      isHybridBooleanDraft(
+        {
+          operation: 'subtract',
+          targetBodyId: f0.id,
+          toolBodyIds: [`scan:${scanId}`],
+          keepTools: true,
+        },
+        bodies,
+      ),
+    ).toBe(true);
   });
 });

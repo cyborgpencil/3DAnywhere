@@ -12,5 +12,7 @@ export const SCAN_MODE_COMMAND_ENTRIES: readonly ModeCommandContribution[] = [
   { id: 'tool.scanSlice', label: 'Section Slice to Sketch' },
   { id: 'tool.scanSketch3d', label: '3D Sketch Snap to Mesh' },
   { id: 'tool.scanSurface', label: 'Organic Surface Patch / Trim / Thicken' },
+  { id: 'tool.scanSolids', label: 'Scan Solids (Extrude, Hole, Slot, Boss, Bridge, Loft)' },
+  { id: 'tool.scanHybridBoolean', label: 'Hybrid Boolean (Solid / Mesh / Scan)' },
   { id: 'tool.scanToMesh', label: 'Convert Scan to Mesh (.stl/.3mf)' },
 ];

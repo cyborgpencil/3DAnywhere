@@ -43,6 +43,50 @@ const APP_BOOLEAN_BRIDGE: BooleanFeatureBridge = {
   renderPanel: (props) => createElement(LazyBooleanPanel, props),
 };
 
+function createHybridBooleanRunner(
+  runtime: AppRuntime,
+  showToast: (text: string, tone?: 'success' | 'warn') => void,
+): NonNullable<BooleanFeatureBridge['runHybridBoolean']> {
+  return async (draft, bodies) => {
+    if (!draft.targetBodyId || draft.toolBodyIds.length === 0) return;
+    const { executeHybridBooleanDynamic } = await import('../scanMode/scanSolidsBridge');
+    const byId = new Map(bodies.map((b) => [b.featureId, b]));
+    const toRef = (id: NodeId) => {
+      const b = byId.get(id);
+      const kind = b?.bodyKind ?? 'brep';
+      return {
+        id: `${kind}:${id}`,
+        kind,
+        name: b?.name ?? id,
+        featureId: kind === 'brep' ? id : null,
+        bodyId: b?.bodyId ?? null,
+        scanId: b?.scanId ?? null,
+      };
+    };
+    let targetRef = toRef(draft.targetBodyId);
+    for (const toolId of draft.toolBodyIds) {
+      const res = await executeHybridBooleanDynamic(runtime, {
+        operation: draft.operation,
+        target: targetRef,
+        tool: toRef(toolId),
+        clearanceMm: draft.operation === 'subtract' ? (draft.clearanceMm ?? 0) : 0,
+        keepTools: draft.keepTools,
+      });
+      showToast(res.message);
+      if (res.resultBodyId) {
+        targetRef = {
+          id: `mesh:${res.resultBodyId}`,
+          kind: 'mesh',
+          name: 'Hybrid Result',
+          featureId: null,
+          bodyId: res.resultBodyId,
+          scanId: null,
+        };
+      }
+    }
+  };
+}
+
 /** App compat host connecting `useBooleanFeatureSession` onto `AppRuntime` ports. */
 export function useBooleanSession(deps: BooleanSessionDeps): BooleanSession {
   const host = useAppFeatureHost({
@@ -53,6 +97,14 @@ export function useBooleanSession(deps: BooleanSessionDeps): BooleanSession {
     },
     showToast: deps.showToast,
   });
+
+  const featureBridge = useMemo<BooleanFeatureBridge>(
+    () => ({
+      ...APP_BOOLEAN_BRIDGE,
+      runHybridBoolean: createHybridBooleanRunner(deps.runtime, deps.showToast),
+    }),
+    [deps.runtime, deps.showToast],
+  );
 
   const session = useBooleanFeatureSession(
     useMemo(
@@ -67,7 +119,7 @@ export function useBooleanSession(deps: BooleanSessionDeps): BooleanSession {
         isDesktopInput: deps.isDesktopInput,
         onBeforeOpen: deps.onBeforeOpen,
         onSelectFeature: deps.onSelectFeature,
-        featureBridge: APP_BOOLEAN_BRIDGE,
+        featureBridge,
       }),
       [
         deps.doc,
@@ -79,6 +131,7 @@ export function useBooleanSession(deps: BooleanSessionDeps): BooleanSession {
         deps.onSelectFeature,
         deps.previewResult,
         deps.selectedSolids,
+        featureBridge,
         host,
       ],
     ),
