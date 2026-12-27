@@ -36,6 +36,12 @@ export function useScanWorldClouds(
         cropBox: isOverlaid ? (overlay.cropBox ?? node.cropBoxMm) : node.cropBoxMm,
         trimmedPositions: isOverlaid ? overlay.trimmedPositions : null,
         sectionSlice: isOverlaid ? overlay.sectionSlice : null,
+        selectedTriangleIndices: isOverlaid
+          ? (overlay.selectedTriangleIndices ?? undefined)
+          : undefined,
+        hiddenTriangleIndices: isOverlaid
+          ? (overlay.hiddenTriangleIndices ?? undefined)
+          : undefined,
         reconstructedMesh: rec.cloud.mesh
           ? {
               positions: rec.cloud.mesh.positions,

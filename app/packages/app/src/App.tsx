@@ -43,6 +43,7 @@ import {
 import { AppProjectScreenOverlay } from './projectScreen/AppProjectScreenOverlay';
 import { AppDrawLayersOverlay } from './draw/AppDrawLayersOverlay';
 import { DrawPhotoTraceHost } from './draw/LazyPhotoTraceChrome';
+import { ScanCleanupOverlay } from './scanMode/ScanCleanupOverlay';
 import { useProjectThumbnailAutosave } from './projectScreen/useProjectThumbnailAutosave';
 import { AppSettingsOverlay } from './settings/AppSettingsOverlay';
 import {
@@ -331,6 +332,7 @@ function renderAppExtraChildren(args: {
         <AppDrawLayersOverlay runtime={args.activeRuntime} onFocusDraw={args.onFocusDraw} />
       </PanelErrorBoundary>
       <DrawPhotoTraceHost runtime={args.activeRuntime} isDrawMode={args.isDrawMode} />
+      <ScanCleanupOverlay />
       {args.enableTestHarness ? <LazyTestHarnessBridge runtime={args.activeRuntime} /> : null}
     </>
   );

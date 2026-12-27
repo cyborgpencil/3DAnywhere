@@ -6,6 +6,7 @@ import {
   type NodeId,
 } from '@3da/core';
 import type { LeftRailPartAction } from '@3da/ui';
+import type { ScanCleanupChromeProps } from './scanCleanupTypes';
 import type { ScanToolId } from './scanModeTools';
 import {
   buildLazyScanChromeProps,
@@ -101,9 +102,19 @@ export function useScanRailAndChrome(deps: {
   readonly sliceLoopCount: number;
   readonly sendSliceToSketch: () => void;
   readonly actions: Parameters<typeof buildLazyScanChromeProps>[2];
+  readonly cleanup: ScanCleanupChromeProps;
 }) {
-  const { bridge, s, runner, openTool, convertToMesh, sliceLoopCount, sendSliceToSketch, actions } =
-    deps;
+  const {
+    bridge,
+    s,
+    runner,
+    openTool,
+    convertToMesh,
+    sliceLoopCount,
+    sendSliceToSketch,
+    actions,
+    cleanup,
+  } = deps;
   const railActions = useMemo<readonly LeftRailPartAction[]>(() => {
     if (!s.feature) return [];
     const rec = s.activeScan ? bridge.getScanRecord(s.activeScan) : undefined;
@@ -117,11 +128,17 @@ export function useScanRailAndChrome(deps: {
       onOpenLayers: () => {
         openTool('layers');
       },
+      onOpenSelect: () => {
+        openTool('select');
+      },
       onOpenCrop: () => {
         openTool('crop');
       },
       onOpenClean: () => {
         openTool('clean');
+      },
+      onOpenRepair: () => {
+        openTool('repair');
       },
       onOpenDecimate: () => {
         openTool('decimate');
@@ -144,9 +161,9 @@ export function useScanRailAndChrome(deps: {
   const chromeProps = useMemo(
     () =>
       s.active
-        ? buildLazyScanChromeProps(s, runner, actions, sliceLoopCount, sendSliceToSketch)
+        ? buildLazyScanChromeProps(s, runner, actions, sliceLoopCount, sendSliceToSketch, cleanup)
         : null,
-    [actions, runner, s, sendSliceToSketch, sliceLoopCount],
+    [actions, cleanup, runner, s, sendSliceToSketch, sliceLoopCount],
   );
 
   return { railActions, chromeProps };

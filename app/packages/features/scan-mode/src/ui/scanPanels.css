@@ -361,6 +361,21 @@
   width: 64px;
 }
 
+.scan-panel__divider {
+  border-top: 1px solid var(--color-line);
+  margin: 10px 0 6px;
+  padding-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.scan-repair__stats {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
 @media (max-width: 999px), (pointer: coarse) {
   .scan-panel {
     left: 84px;

@@ -2,8 +2,10 @@ import type { ModeCommandContribution } from '@3da/core';
 
 export const SCAN_MODE_COMMAND_ENTRIES: readonly ModeCommandContribution[] = [
   { id: 'tool.scanImport', label: 'Import Scan (PLY/OBJ/XYZ)' },
+  { id: 'tool.scanSelect', label: 'Select Scan Regions' },
   { id: 'tool.scanCrop', label: 'Crop Scan Box' },
   { id: 'tool.scanClean', label: 'Clean Scan Outliers' },
+  { id: 'tool.scanRepair', label: 'Repair Scan Mesh' },
   { id: 'tool.scanDecimate', label: 'Decimate Scan' },
   { id: 'tool.scanRemesh', label: 'Isotropic Remesh Scan' },
   { id: 'tool.scanReconstruct', label: 'Reconstruct Surface Mesh' },

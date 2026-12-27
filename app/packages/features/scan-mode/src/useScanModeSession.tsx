@@ -16,6 +16,7 @@ import {
   useScanDecimateAndRemesh,
   useScanReconAndConvert,
 } from './useScanEditActions';
+import { useScanCleanupActions, useScanCleanupState } from './useScanCleanupActions';
 import { useScanLayerActions, useScanRailAndChrome } from './useScanLayerActions';
 import {
   type ScanModeFeatureApi,
@@ -143,7 +144,7 @@ function useScanOverlayAndSlice(
           loops: sliceResult.loops3D,
         },
       });
-    } else {
+    } else if (s.activeTool !== 'select' && s.activeTool !== 'clean' && s.activeTool !== 'repair') {
       bridgeRef.current.setPreviewOverlay(null);
     }
   }, [s.active, s.activeScan, s.activeTool, s.cropBox, sliceResult]);
@@ -298,13 +299,23 @@ export type ScanFeatureSessionDeps = {
   readonly bridge: ScanSessionBridge;
 };
 
-/** Feature-owned Scan Mode (`Alt+5`) session hook using `FeatureHostContext`. */
-export function useScanModeSession(deps: ScanFeatureSessionDeps) {
-  const { host, state: s, runner, bridge } = deps;
-  const { exit, enter, importScanBytes, importScanFiles, confirmUnitsAndScale, importSample } =
-    useScanModeLifecycle(host, bridge, s, runner);
+function useScanCoreSessionActions(
+  host: FeatureHostContext,
+  bridge: ScanSessionBridge,
+  s: ScanSessionUiState,
+  runner: ScanWorkerRunnerSlice,
+) {
+  const lifecycle = useScanModeLifecycle(host, bridge, s, runner);
+  const cleanupState = useScanCleanupState();
+  const cleanup = useScanCleanupActions(host, bridge, s, cleanupState, runner.runWorkerJob);
   const { applyCrop, applyClean } = useScanCropCleanActions(host, bridge, s, runner.runWorkerJob);
-  const applyDecimateOrRemesh = useScanDecimateAndRemesh(host, bridge, s, runner.runWorkerJob);
+  const applyDecimateOrRemesh = useScanDecimateAndRemesh(
+    host,
+    bridge,
+    s,
+    runner.runWorkerJob,
+    cleanupState,
+  );
   const { applyReconstruct, convertToMesh } = useScanReconAndConvert(
     host,
     bridge,
@@ -312,7 +323,34 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     runner.runWorkerJob,
   );
   const layerActions = useScanLayerActions(host, s);
-  const { sliceResult, sendSliceToSketch } = useScanOverlayAndSlice(host, bridge, s, exit);
+  const { sliceResult, sendSliceToSketch } = useScanOverlayAndSlice(
+    host,
+    bridge,
+    s,
+    lifecycle.exit,
+  );
+  return {
+    lifecycle,
+    cleanupState,
+    cleanup,
+    convertToMesh,
+    sliceResult,
+    sendSliceToSketch,
+    editActions: {
+      applyCrop,
+      applyClean,
+      applyDecimateOrRemesh,
+      applyReconstruct,
+      layerActions,
+    },
+  };
+}
+
+/** Feature-owned Scan Mode (`Alt+5`) session hook using `FeatureHostContext`. */
+export function useScanModeSession(deps: ScanFeatureSessionDeps) {
+  const { host, state: s, runner, bridge } = deps;
+  const core = useScanCoreSessionActions(host, bridge, s, runner);
+  const { lifecycle, cleanupState, cleanup, editActions } = core;
 
   const openTool = useCallback(
     (tool: ScanToolId) => {
@@ -324,34 +362,25 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
           offsetMm: Number(((scan.boundsMm.minZ + scan.boundsMm.maxZ) * 0.5).toFixed(2)),
         }));
       }
+      if (tool === 'repair' && scan && !cleanupState.repairReport) cleanup.onAnalyzeRepair();
       s.setActiveTool((cur) => (cur === tool ? null : tool));
     },
-    [s],
+    [cleanup, cleanupState.repairReport, s],
   );
 
   const actions = useMemo(
     () => ({
-      importScanBytes,
-      importScanFiles,
-      confirmUnitsAndScale,
-      importSample,
-      ...layerActions,
-      applyCrop,
-      applyClean,
-      applyDecimateOrRemesh,
-      applyReconstruct,
+      importScanBytes: lifecycle.importScanBytes,
+      importScanFiles: lifecycle.importScanFiles,
+      confirmUnitsAndScale: lifecycle.confirmUnitsAndScale,
+      importSample: lifecycle.importSample,
+      ...editActions.layerActions,
+      applyCrop: editActions.applyCrop,
+      applyClean: editActions.applyClean,
+      applyDecimateOrRemesh: editActions.applyDecimateOrRemesh,
+      applyReconstruct: editActions.applyReconstruct,
     }),
-    [
-      applyClean,
-      applyCrop,
-      applyDecimateOrRemesh,
-      applyReconstruct,
-      confirmUnitsAndScale,
-      importSample,
-      importScanBytes,
-      importScanFiles,
-      layerActions,
-    ],
+    [editActions, lifecycle],
   );
 
   const { railActions, chromeProps } = useScanRailAndChrome({
@@ -359,10 +388,11 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     s,
     runner,
     openTool,
-    convertToMesh,
-    sliceLoopCount: sliceResult?.loops2D.length ?? 0,
-    sendSliceToSketch,
+    convertToMesh: core.convertToMesh,
+    sliceLoopCount: core.sliceResult?.loops2D.length ?? 0,
+    sendSliceToSketch: core.sendSliceToSketch,
     actions,
+    cleanup,
   });
 
   return {
@@ -370,8 +400,8 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     activeTool: s.activeTool,
     activeScan: s.activeScan,
     railActions,
-    enter,
-    exit,
+    enter: lifecycle.enter,
+    exit: lifecycle.exit,
     openTool,
     chromeProps,
   };

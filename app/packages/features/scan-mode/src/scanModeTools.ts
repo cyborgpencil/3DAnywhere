@@ -1,7 +1,16 @@
 import type { LeftRailPartAction } from '@3da/ui';
 
 export type ScanToolId =
-  'import' | 'layers' | 'crop' | 'clean' | 'decimate' | 'remesh' | 'reconstruct' | 'slice';
+  | 'import'
+  | 'layers'
+  | 'select'
+  | 'crop'
+  | 'clean'
+  | 'repair'
+  | 'decimate'
+  | 'remesh'
+  | 'reconstruct'
+  | 'slice';
 
 export type ScanModeRailHandlers = {
   readonly activeTool: ScanToolId | null;
@@ -9,8 +18,10 @@ export type ScanModeRailHandlers = {
   readonly hasMesh: boolean;
   readonly onOpenImport: () => void;
   readonly onOpenLayers?: (() => void) | undefined;
+  readonly onOpenSelect?: (() => void) | undefined;
   readonly onOpenCrop: () => void;
   readonly onOpenClean: () => void;
+  readonly onOpenRepair?: (() => void) | undefined;
   readonly onOpenDecimate: () => void;
   readonly onOpenRemesh: () => void;
   readonly onOpenReconstruct: () => void;
@@ -42,6 +53,44 @@ function scanAction(
   };
 }
 
+function makeOptionalTopActions(
+  h: ScanModeRailHandlers,
+  noScan: string,
+): readonly LeftRailPartAction[] {
+  const out: LeftRailPartAction[] = [];
+  if (h.onOpenLayers) {
+    out.push(
+      scanAction(
+        'scan.layers',
+        'rail-scan-layers',
+        'Layers',
+        'Manage scan visibility, lock, color, and opacity',
+        'layers',
+        true,
+        h.activeTool === 'layers',
+        noScan,
+        h.onOpenLayers,
+      ),
+    );
+  }
+  if (h.onOpenSelect) {
+    out.push(
+      scanAction(
+        'scan.select',
+        'rail-scan-select',
+        'Select',
+        'Select scan regions (grow, brush, lasso, piece)',
+        'lasso',
+        h.hasScan,
+        h.activeTool === 'select',
+        noScan,
+        h.onOpenSelect,
+      ),
+    );
+  }
+  return out;
+}
+
 function makePrimaryScanActions(
   h: ScanModeRailHandlers,
   noScan: string,
@@ -58,21 +107,7 @@ function makePrimaryScanActions(
       noScan,
       h.onOpenImport,
     ),
-    ...(h.onOpenLayers
-      ? [
-          scanAction(
-            'scan.layers',
-            'rail-scan-layers',
-            'Layers',
-            'Manage scan visibility, lock, color, and opacity',
-            'layers',
-            true,
-            h.activeTool === 'layers',
-            noScan,
-            h.onOpenLayers,
-          ),
-        ]
-      : []),
+    ...makeOptionalTopActions(h, noScan),
     scanAction(
       'scan.crop',
       'rail-scan-crop',
@@ -95,6 +130,21 @@ function makePrimaryScanActions(
       noScan,
       h.onOpenClean,
     ),
+    ...(h.onOpenRepair
+      ? [
+          scanAction(
+            'scan.repair',
+            'rail-scan-repair',
+            'Repair',
+            'Analyze and repair holes, normals, and smoothing',
+            'modify',
+            h.hasScan && h.hasMesh,
+            h.activeTool === 'repair',
+            h.hasScan ? 'Reconstruct surface mesh first' : noScan,
+            h.onOpenRepair,
+          ),
+        ]
+      : []),
     scanAction(
       'scan.decimate',
       'rail-scan-decimate',

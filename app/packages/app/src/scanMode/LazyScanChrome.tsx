@@ -1,6 +1,7 @@
 import { Suspense, lazy, type ReactElement } from 'react';
 import type { NodeId, ScanCropBoxMm, ScanNode, ScanUnit } from '@3da/core';
 import type {
+  ScanCleanupChromeProps,
   ScanImportFileEntry,
   ScanReconstructOptions,
   ScanSliceOptions,
@@ -14,8 +15,14 @@ const LazyImport = lazy(() =>
 const LazyLayers = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanLayersPanel })),
 );
+const LazySelect = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanSelectPanel })),
+);
 const LazyCropClean = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanCropCleanPanel })),
+);
+const LazyRepair = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanRepairPanel })),
 );
 const LazyDecimate = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanDecimatePanel })),
@@ -78,9 +85,70 @@ export type LazyScanChromeProps = {
   readonly onSendSliceToSketch: () => void;
   readonly onCancelJob: () => void;
   readonly onClose: () => void;
+  readonly cleanup: ScanCleanupChromeProps;
 };
 
+function renderScanCleanupBody(props: LazyScanChromeProps, scan: ScanNode): ReactElement | null {
+  const c = props.cleanup;
+  if (props.activeTool === 'select') {
+    return (
+      <LazySelect
+        scan={scan}
+        mode={c.selectMode}
+        op={c.selectOp}
+        visibleOnly={c.selectVisibleOnly}
+        angleDeg={c.selectAngleDeg}
+        radiusMm={c.selectRadiusMm}
+        selectedCount={c.selectedCount}
+        hiddenCount={c.hiddenCount}
+        busy={props.busy}
+        onChangeMode={c.onChangeSelectMode}
+        onChangeOp={c.onChangeSelectOp}
+        onChangeVisibleOnly={c.onChangeSelectVisibleOnly}
+        onChangeAngleDeg={c.onChangeSelectAngleDeg}
+        onChangeRadiusMm={c.onChangeSelectRadiusMm}
+        onSeedCenter={c.onSeedSelectCenter}
+        onSeedLargest={c.onSeedSelectLargest}
+        onSeedSmallPieces={c.onSeedSelectSmallPieces}
+        onGrow={c.onGrowSelection}
+        onShrink={c.onShrinkSelection}
+        onInvert={c.onInvertSelection}
+        onHide={c.onHideSelection}
+        onIsolate={c.onIsolateSelection}
+        onShowAll={c.onShowAllTriangles}
+        onClear={c.onClearSelection}
+        onSaveSet={c.onSaveSelectionSet}
+        onDeleteSelected={c.onDeleteSelectedTriangles}
+        onClose={props.onClose}
+      />
+    );
+  }
+  if (props.activeTool === 'repair') {
+    return (
+      <LazyRepair
+        scan={scan}
+        report={c.repairReport}
+        maxHoleEdges={c.maxHoleEdges}
+        smoothIterations={c.smoothIterations}
+        busy={props.busy}
+        onAnalyze={c.onAnalyzeRepair}
+        onChangeMaxHoleEdges={c.onChangeMaxHoleEdges}
+        onFillSmallHoles={c.onFillSmallHoles}
+        onFillSingleHole={c.onFillSingleHole}
+        onFixNormals={c.onFixNormals}
+        onChangeSmoothIterations={c.onChangeSmoothIterations}
+        onApplySmooth={c.onApplySmooth}
+        onClose={props.onClose}
+      />
+    );
+  }
+  return null;
+}
+
 function renderScanToolBody(props: LazyScanChromeProps, scan: ScanNode): ReactElement | null {
+  const cleanupBody = renderScanCleanupBody(props, scan);
+  if (cleanupBody) return cleanupBody;
+  const c = props.cleanup;
   if ((props.activeTool === 'crop' || props.activeTool === 'clean') && props.cropBox) {
     return (
       <LazyCropClean
@@ -88,10 +156,18 @@ function renderScanToolBody(props: LazyScanChromeProps, scan: ScanNode): ReactEl
         scan={scan}
         cropBox={props.cropBox}
         sigma={props.sigma}
+        clipState={c.clipState}
+        fragMaxTris={c.fragMaxTris}
+        fragPreviewCount={c.fragPreviewCount}
         busy={props.busy}
         onChangeMode={props.onSwitchTool}
         onChangeCropBox={props.onChangeCropBox}
         onChangeSigma={props.onChangeSigma}
+        onChangeClipState={c.onChangeClipState}
+        onApplyClipPlane={c.onApplyClipPlane}
+        onChangeFragMaxTris={c.onChangeFragMaxTris}
+        onPreviewFragments={c.onPreviewFragments}
+        onRemoveFragments={c.onRemoveFragments}
         onResetBox={props.onResetCropBox}
         onApplyCrop={props.onApplyCrop}
         onApplyClean={props.onApplyClean}
@@ -106,11 +182,18 @@ function renderScanToolBody(props: LazyScanChromeProps, scan: ScanNode): ReactEl
         scan={scan}
         targetCount={props.decimateTarget}
         targetEdgeMm={props.remeshEdgeMm}
+        preset={c.decimatePreset}
+        toleranceMm={c.decimateToleranceMm}
+        deviation={c.decimateDeviation}
+        previewTris={c.decimatePreviewTris}
         busy={props.busy}
         progressPct={props.progressPct}
         onChangeMode={props.onSwitchTool}
         onChangeTargetCount={props.onChangeDecimateTarget}
         onChangeTargetEdgeMm={props.onChangeRemeshEdgeMm}
+        onSelectPreset={c.onSelectDecimatePreset}
+        onChangeToleranceMm={c.onChangeDecimateToleranceMm}
+        onPreview={c.onPreviewDecimate}
         onApply={props.onApplyDecimateOrRemesh}
         onCancelJob={props.onCancelJob}
         onClose={props.onClose}

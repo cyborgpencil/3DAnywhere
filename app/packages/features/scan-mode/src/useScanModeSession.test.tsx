@@ -9,6 +9,16 @@ import {
   type ScanNode,
 } from '@3da/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { detectFloatingFragments } from './scanCleanupOps';
+import {
+  applySelectionOp,
+  buildTriangleAdjacency,
+  findConnectedComponents,
+  growSelection,
+  invertSelection,
+  selectTapToGrow,
+  shrinkSelection,
+} from './scanRegionSelect';
 import { buildScanModeRailActions } from './scanModeTools';
 import { buildPointCloudData, buildSampleScanPly, parseScanBytes } from './scanParsers';
 import type {
@@ -82,11 +92,19 @@ function createScanTestFixture() {
   };
 
   const featureApi: ScanModeFeatureApi = {
+    applySelectionOp,
     buildPointCloudData,
     buildSampleScanPly,
     buildScanModeRailActions,
     buildSliceSketchCommands,
+    buildTriangleAdjacency,
     computeSectionSlice,
+    detectFloatingFragments,
+    findConnectedComponents,
+    growSelection,
+    invertSelection,
+    selectTapToGrow,
+    shrinkSelection,
   };
 
   return { store, sample, host, featureApi };

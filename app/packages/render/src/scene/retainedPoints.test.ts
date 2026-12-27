@@ -108,4 +108,44 @@ describe('createRetainedPoints', () => {
 
     layer.dispose();
   });
+
+  it('renders amber selection overlay and hides masked triangles cleanly', () => {
+    const group = new Group();
+    const layer = createRetainedPoints(group);
+    const mesh = {
+      positions: new Float32Array([0, 0, 0, 10, 0, 0, 10, 10, 0, 0, 10, 0]),
+      indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+    };
+
+    expect(
+      layer.update([
+        makeCloud({
+          reconstructedMesh: mesh,
+          selectedTriangleIndices: [0],
+          hiddenTriangleIndices: [1],
+        }),
+      ]),
+    ).toEqual({ created: 1, removed: 0, updated: 0 });
+
+    const entryGroup = group.children[0] as Group;
+    const meshes = entryGroup.children.filter((c): c is Mesh => c instanceof Mesh);
+    expect(meshes).toHaveLength(2);
+    const baseMesh = meshes.find((m) => m.name !== 'scan-selection-overlay');
+    const selMesh = meshes.find((m) => m.name === 'scan-selection-overlay');
+    expect(baseMesh?.geometry.getIndex()?.count).toBe(3); // 1 visible tri
+    expect(selMesh?.geometry.getIndex()?.count).toBe(3); // 1 selected tri
+
+    const disposeSel = selMesh ? vi.spyOn(selMesh.geometry, 'dispose') : null;
+    expect(
+      layer.update([
+        makeCloud({
+          reconstructedMesh: mesh,
+          selectedTriangleIndices: [],
+          hiddenTriangleIndices: [],
+        }),
+      ]),
+    ).toEqual({ created: 0, removed: 0, updated: 1 });
+    expect(disposeSel).toHaveBeenCalledTimes(1);
+    layer.dispose();
+  });
 });

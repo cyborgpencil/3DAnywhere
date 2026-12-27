@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { compactIndexedMesh, simplifyScanMesh } from './scanMeshopt';
+import {
+  DECIMATE_PRESET_RATIO,
+  compactIndexedMesh,
+  measureMeshDeviationMm,
+  simplifyScanMesh,
+} from './scanMeshopt';
 import { parseAndAutoSimplifyScan } from './scanParsers';
 import type { ScanMeshData } from './scanTypes';
 
@@ -76,5 +81,21 @@ describe('scanMeshopt', () => {
     expect(parsed.autoSimplified).toBe(true);
     expect(parsed.originalTriangleCount).toBe(288);
     expect(parsed.cloud.mesh ? parsed.cloud.mesh.indices.length / 3 : 0).toBeLessThan(288);
+  });
+
+  it('supports presets, tolerance-bounded simplification, and BVH deviation report', async () => {
+    expect(DECIMATE_PRESET_RATIO.low).toBeLessThan(DECIMATE_PRESET_RATIO.medium);
+    expect(DECIMATE_PRESET_RATIO.medium).toBeLessThan(DECIMATE_PRESET_RATIO.high);
+
+    const grid = makeGridMesh(16); // 512 tris
+    const res = await simplifyScanMesh(grid, 180, 0.05, 0.5);
+    expect(res.usedMeshoptimizer).toBe(true);
+
+    const dev = measureMeshDeviationMm(grid, res.mesh, 0.5);
+    expect(dev.sampleCount).toBeGreaterThan(0);
+    expect(dev.maxErrorMm).toBeGreaterThanOrEqual(0);
+    expect(dev.rmsErrorMm).toBeGreaterThanOrEqual(0);
+    expect(dev.pctWithinTolerance).toBeGreaterThanOrEqual(0);
+    expect(dev.pctWithinTolerance).toBeLessThanOrEqual(100);
   });
 });

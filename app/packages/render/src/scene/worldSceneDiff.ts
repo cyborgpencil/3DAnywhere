@@ -136,6 +136,11 @@ function scanTransformEq(a: WorldScanCloud['transform'], b: WorldScanCloud['tran
   );
 }
 
+function triMaskKey(list: readonly number[] | undefined): string {
+  if (!list || list.length === 0) return '';
+  return `${String(list.length)}:${String(list[0] ?? 0)}:${String(list[list.length - 1] ?? 0)}`;
+}
+
 function scanEq(a: WorldScanCloud, b: WorldScanCloud): boolean {
   return (
     a === b ||
@@ -144,6 +149,9 @@ function scanEq(a: WorldScanCloud, b: WorldScanCloud): boolean {
       a.visible === b.visible &&
       a.colorHex === b.colorHex &&
       a.opacity === b.opacity &&
+      a.highlightColorHex === b.highlightColorHex &&
+      triMaskKey(a.selectedTriangleIndices) === triMaskKey(b.selectedTriangleIndices) &&
+      triMaskKey(a.hiddenTriangleIndices) === triMaskKey(b.hiddenTriangleIndices) &&
       scanTransformEq(a.transform, b.transform))
   );
 }

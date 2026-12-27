@@ -80,4 +80,35 @@ describe('buildScanModeRailActions', () => {
     layers?.onTap?.();
     expect(onOpenLayers).toHaveBeenCalledTimes(1);
   });
+
+  it('includes Select (lasso) and Repair (modify) buttons when handlers are provided', () => {
+    const onOpenSelect = vi.fn();
+    const onOpenRepair = vi.fn();
+    const actions = buildScanModeRailActions({
+      activeTool: 'repair',
+      hasScan: true,
+      hasMesh: true,
+      onOpenImport: vi.fn(),
+      onOpenSelect,
+      onOpenCrop: vi.fn(),
+      onOpenClean: vi.fn(),
+      onOpenRepair,
+      onOpenDecimate: vi.fn(),
+      onOpenRemesh: vi.fn(),
+      onOpenReconstruct: vi.fn(),
+      onOpenSlice: vi.fn(),
+      onConvertToMesh: vi.fn(),
+    });
+    const sel = actions.find((a) => a.testId === 'rail-scan-select');
+    const rep = actions.find((a) => a.testId === 'rail-scan-repair');
+    expect(sel?.icon).toBe('lasso');
+    expect(sel?.enabled).toBe(true);
+    expect(rep?.icon).toBe('modify');
+    expect(rep?.enabled).toBe(true);
+    expect(rep?.active).toBe(true);
+    sel?.onTap?.();
+    rep?.onTap?.();
+    expect(onOpenSelect).toHaveBeenCalledTimes(1);
+    expect(onOpenRepair).toHaveBeenCalledTimes(1);
+  });
 });

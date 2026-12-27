@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { FeatureHostContext } from '@3da/core';
+import type { ScanCleanupStateSlice } from './scanCleanupState';
 import type {
   ScanSessionBridge,
   ScanSessionUiState,
@@ -75,6 +76,7 @@ export function useScanDecimateAndRemesh(
   bridge: ScanSessionBridge,
   s: ScanSessionUiState,
   runWorkerJob: ScanWorkerRunnerSlice['runWorkerJob'],
+  cleanup?: ScanCleanupStateSlice,
 ) {
   return useCallback(async () => {
     if (!s.activeScan) return;
@@ -106,15 +108,20 @@ export function useScanDecimateAndRemesh(
       );
       return;
     }
-    const res = await runWorkerJob(`decimate:${s.activeScan.id}`, {
+    const res = await runWorkerJob(`decimate:${s.activeScan.id}:${String(Date.now())}`, {
       op: 'decimate',
       positions: rec.cloud.positions,
       normals: rec.cloud.normals,
       colors: rec.cloud.colors,
       mesh: rec.cloud.mesh,
       targetCount: s.decimateTarget,
+      toleranceMm: cleanup?.decimateToleranceMm,
     });
     if (res?.op !== 'decimate') return;
+    if (cleanup) {
+      cleanup.setDecimateDeviation(res.deviation ?? null);
+      cleanup.setDecimatePreviewTris(null);
+    }
     bridge.applyCloudUpdate(
       mod,
       s.activeScan,
@@ -125,7 +132,7 @@ export function useScanDecimateAndRemesh(
         ? `Decimated mesh to ${String(res.cloud.mesh.indices.length / 3)} tris`
         : `Downsampled to ${String(res.cloud.pointCount)} pts`,
     );
-  }, [bridge, host.toast, runWorkerJob, s]);
+  }, [bridge, cleanup, host.toast, runWorkerJob, s]);
 }
 
 export function useScanReconAndConvert(

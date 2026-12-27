@@ -151,6 +151,9 @@ export type WorldScanCloud = {
   readonly trimmedPositions?: Float32Array | null | undefined;
   readonly sectionSlice?: WorldScanSectionSlice | null | undefined;
   readonly reconstructedMesh?: WorldScanMesh | null | undefined;
+  readonly selectedTriangleIndices?: readonly number[] | undefined;
+  readonly hiddenTriangleIndices?: readonly number[] | undefined;
+  readonly highlightColorHex?: string | undefined;
 };
 
 export type GizmoMode = 'move' | 'rotate' | 'scale';

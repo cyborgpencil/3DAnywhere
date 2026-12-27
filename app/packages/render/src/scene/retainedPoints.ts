@@ -58,12 +58,21 @@ function clampOpacity(value: number | undefined): number {
   return Math.max(0.05, Math.min(1, value));
 }
 
+function triMaskFingerprint(list: readonly number[] | undefined): string {
+  if (!list || list.length === 0) return '';
+  let sum = 0;
+  for (let i = 0; i < list.length; i += Math.max(1, Math.floor(list.length / 16))) {
+    sum = (sum * 31 + (list[i] ?? 0)) | 0;
+  }
+  return `${String(list.length)}:${String(sum)}`;
+}
+
 function buildVisualKey(cloud: WorldScanCloud): string {
   const t = cloud.transform;
   const tk = t
     ? `${String(t.positionMm.x)},${String(t.positionMm.y)},${String(t.positionMm.z)}|${String(t.rotationDeg.x)},${String(t.rotationDeg.y)},${String(t.rotationDeg.z)}|${String(t.scale.x)},${String(t.scale.y)},${String(t.scale.z)}`
     : '';
-  return `${cloud.colorHex ?? ''}|${String(clampOpacity(cloud.opacity))}|${tk}`;
+  return `${cloud.colorHex ?? ''}|${String(clampOpacity(cloud.opacity))}|${tk}|${cloud.highlightColorHex ?? ''}|s=${triMaskFingerprint(cloud.selectedTriangleIndices)}|h=${triMaskFingerprint(cloud.hiddenTriangleIndices)}`;
 }
 
 function applyTransform(group: Group, transform: ScanTransform | undefined): void {
@@ -209,15 +218,67 @@ function buildSliceVisuals(group: Group, slice: WorldScanSectionSlice): void {
   }
 }
 
+function filterIndices(indices: Uint32Array, hiddenTriangles?: readonly number[]): Uint32Array {
+  if (!hiddenTriangles || hiddenTriangles.length === 0) return indices;
+  const hideSet = new Set(hiddenTriangles);
+  const kept: number[] = [];
+  const triCount = Math.floor(indices.length / 3);
+  for (let t = 0; t < triCount; t += 1) {
+    if (hideSet.has(t)) continue;
+    kept.push(indices[t * 3] ?? 0, indices[t * 3 + 1] ?? 0, indices[t * 3 + 2] ?? 0);
+  }
+  return new Uint32Array(kept);
+}
+
+function buildSelectionOverlayMesh(
+  meshData: WorldScanMesh,
+  selectedTriangles: readonly number[],
+  hiddenTriangles: readonly number[] | undefined,
+  highlightColorHex: string | undefined,
+): Mesh | null {
+  if (selectedTriangles.length === 0) return null;
+  const hideSet = hiddenTriangles && hiddenTriangles.length > 0 ? new Set(hiddenTriangles) : null;
+  const triCount = Math.floor(meshData.indices.length / 3);
+  const selIdx: number[] = [];
+  for (const t of selectedTriangles) {
+    if (t < 0 || t >= triCount || hideSet?.has(t)) continue;
+    selIdx.push(
+      meshData.indices[t * 3] ?? 0,
+      meshData.indices[t * 3 + 1] ?? 0,
+      meshData.indices[t * 3 + 2] ?? 0,
+    );
+  }
+  if (selIdx.length < 3) return null;
+  const geom = new BufferGeometry();
+  geom.setAttribute('position', new Float32BufferAttribute(meshData.positions, 3));
+  geom.setIndex(new Uint32BufferAttribute(new Uint32Array(selIdx), 1));
+  const mat = new MeshBasicMaterial({
+    color: parseColorHex(highlightColorHex, 0xff9f1c),
+    transparent: true,
+    opacity: 0.55,
+    side: DoubleSide,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const mesh = new Mesh(geom, mat);
+  mesh.name = 'scan-selection-overlay';
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
 function buildReconstructedMesh(
   meshData: WorldScanMesh,
   colorHex: string | undefined,
   opacity: number,
+  hiddenTriangles?: readonly number[],
 ): Mesh | null {
-  if (meshData.positions.length < 9 || meshData.indices.length < 3) return null;
+  const drawIndices = filterIndices(meshData.indices, hiddenTriangles);
+  if (meshData.positions.length < 9 || drawIndices.length < 3) return null;
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute(meshData.positions, 3));
-  geom.setIndex(new Uint32BufferAttribute(meshData.indices, 1));
+  geom.setIndex(new Uint32BufferAttribute(drawIndices, 1));
   if (meshData.normals && meshData.normals.length === meshData.positions.length) {
     geom.setAttribute('normal', new BufferAttribute(meshData.normals, 3));
   } else {
@@ -263,8 +324,22 @@ function populateCloudGroup(group: Group, cloud: WorldScanCloud): void {
   }
   if (cloud.cropBox) group.add(buildCropBoxLines(cloud.cropBox));
   if (cloud.reconstructedMesh) {
-    const mesh = buildReconstructedMesh(cloud.reconstructedMesh, cloud.colorHex, opacity);
+    const mesh = buildReconstructedMesh(
+      cloud.reconstructedMesh,
+      cloud.colorHex,
+      opacity,
+      cloud.hiddenTriangleIndices,
+    );
     if (mesh) group.add(mesh);
+    if (cloud.selectedTriangleIndices && cloud.selectedTriangleIndices.length > 0) {
+      const overlayMesh = buildSelectionOverlayMesh(
+        cloud.reconstructedMesh,
+        cloud.selectedTriangleIndices,
+        cloud.hiddenTriangleIndices,
+        cloud.highlightColorHex,
+      );
+      if (overlayMesh) group.add(overlayMesh);
+    }
   }
   if (cloud.sectionSlice) buildSliceVisuals(group, cloud.sectionSlice);
 }

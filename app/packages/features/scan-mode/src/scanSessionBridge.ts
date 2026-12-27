@@ -1,5 +1,6 @@
 import type { NodeId, ScanCropBoxMm, ScanNode, ScanUnit } from '@3da/core';
 import type * as ScanModeApi from './index';
+import type { ScanCleanupChromeProps, ScanCleanupOverlayMarker } from './scanCleanupTypes';
 import type { ScanToolId } from './scanModeTools';
 import type {
   ScanMeshData,
@@ -14,11 +15,19 @@ import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 
 export type ScanModeFeatureApi = Pick<
   typeof ScanModeApi,
+  | 'applySelectionOp'
   | 'buildPointCloudData'
   | 'buildSampleScanPly'
   | 'buildScanModeRailActions'
   | 'buildSliceSketchCommands'
+  | 'buildTriangleAdjacency'
   | 'computeSectionSlice'
+  | 'detectFloatingFragments'
+  | 'findConnectedComponents'
+  | 'growSelection'
+  | 'invertSelection'
+  | 'selectTapToGrow'
+  | 'shrinkSelection'
 >;
 
 export type ScanChromeRenderProps = {
@@ -72,6 +81,7 @@ export type ScanChromeRenderProps = {
   readonly onSendSliceToSketch: () => void;
   readonly onCancelJob: () => void;
   readonly onClose: () => void;
+  readonly cleanup: ScanCleanupChromeProps;
 };
 
 export type ScanWorkerRunnerSlice = {
@@ -88,6 +98,9 @@ export type ScanWorkerRunnerSlice = {
 export type ScanPreviewOverlaySpec = {
   readonly scanId: NodeId;
   readonly cropBox?: ScanCropBoxMm | undefined;
+  readonly selectedTriangleIndices?: readonly number[] | null | undefined;
+  readonly hiddenTriangleIndices?: readonly number[] | null | undefined;
+  readonly markers?: readonly ScanCleanupOverlayMarker[] | null | undefined;
   readonly sectionSlice?:
     | {
         readonly plane: ScanSliceResult['plane'];
@@ -190,6 +203,7 @@ export function buildLazyScanChromeProps(
   actions: ScanChromeActions,
   sliceLoopCount: number,
   sendSliceToSketch: () => void,
+  cleanup: ScanCleanupChromeProps,
 ): ScanChromeRenderProps {
   return {
     activeTool: s.activeTool,
@@ -253,5 +267,6 @@ export function buildLazyScanChromeProps(
     onClose: () => {
       s.setActiveTool(null);
     },
+    cleanup,
   };
 }

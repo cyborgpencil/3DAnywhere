@@ -12,6 +12,7 @@ import { isComputeJobCancelledError, type ComputeWorkerLike, type JobHandle } fr
 import type { ShowToast } from '../files/projectFileActions';
 import type { AppRuntime } from '../runtime';
 import type {
+  ScanMeshData,
   ScanPointCloudData,
   ScanWorkerJobInput,
   ScanWorkerJobOutput,
@@ -148,6 +149,61 @@ export function commitImportedScanNode(
   return { scanId, cloud };
 }
 
+function cloneMeshForWorker(mesh: ScanMeshData): ScanMeshData {
+  return {
+    positions: mesh.positions.slice(),
+    indices: mesh.indices.slice(),
+    normals: mesh.normals?.slice(),
+  };
+}
+
+/**
+ * Clones typed-array payloads before `JobManager` transfers them to the Web Worker so live
+ * `ScanRegistry` and Three.js buffers are never detached.
+ */
+function cloneScanWorkerInput(input: ScanWorkerJobInput): ScanWorkerJobInput {
+  switch (input.op) {
+    case 'parse':
+      return { ...input, bytes: input.bytes.slice() };
+    case 'rescale':
+    case 'crop':
+    case 'clean':
+    case 'reconstruct':
+      return {
+        ...input,
+        positions: input.positions.slice(),
+        normals: input.normals?.slice(),
+        colors: input.colors?.slice(),
+        ...('mesh' in input && input.mesh ? { mesh: cloneMeshForWorker(input.mesh) } : {}),
+      };
+    case 'decimate':
+      return {
+        ...input,
+        positions: input.positions.slice(),
+        normals: input.normals?.slice(),
+        colors: input.colors?.slice(),
+        mesh: input.mesh ? cloneMeshForWorker(input.mesh) : undefined,
+        originalMesh: input.originalMesh ? cloneMeshForWorker(input.originalMesh) : undefined,
+      };
+    case 'remesh':
+      return {
+        ...input,
+        positions: input.positions.slice(),
+        normals: input.normals?.slice(),
+        colors: input.colors?.slice(),
+        mesh: cloneMeshForWorker(input.mesh),
+      };
+    case 'deleteSelection':
+    case 'clipPlane':
+    case 'removeFragments':
+    case 'analyzeRepair':
+    case 'fillHoles':
+    case 'fixNormals':
+    case 'smooth':
+      return { ...input, mesh: cloneMeshForWorker(input.mesh) };
+  }
+}
+
 export function useScanWorkerRunner(
   runtime: AppRuntime,
   ensureLoaded: () => Promise<ScanModeFeatureModule>,
@@ -173,9 +229,11 @@ export function useScanWorkerRunner(
       setBusy(true);
       setError(null);
       setProgressPct(5);
-      const handle = mod.createScanJobRunner(runtime.compute).run(key, input, (prog) => {
-        setProgressPct(prog.total > 0 ? Math.round((prog.done / prog.total) * 100) : 0);
-      });
+      const handle = mod
+        .createScanJobRunner(runtime.compute)
+        .run(key, cloneScanWorkerInput(input), (prog) => {
+          setProgressPct(prog.total > 0 ? Math.round((prog.done / prog.total) * 100) : 0);
+        });
       jobRef.current = handle;
       try {
         return await handle.promise;

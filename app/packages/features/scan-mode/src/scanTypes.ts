@@ -108,6 +108,9 @@ export type ScanWorkerJobInput =
       readonly colors?: Uint8Array | undefined;
       readonly mesh?: ScanMeshData | undefined;
       readonly targetCount: number;
+      readonly toleranceMm?: number | undefined;
+      readonly previewOnly?: boolean | undefined;
+      readonly originalMesh?: ScanMeshData | undefined;
     }
   | {
       readonly op: 'remesh';
@@ -125,16 +128,105 @@ export type ScanWorkerJobInput =
       readonly colors?: Uint8Array | undefined;
       readonly boundsMm: ScanBoundsMm;
       readonly options: ScanReconstructOptions;
+    }
+  | {
+      readonly op: 'deleteSelection';
+      readonly mesh: ScanMeshData;
+      readonly selectedTriangles: readonly number[];
+    }
+  | {
+      readonly op: 'clipPlane';
+      readonly mesh: ScanMeshData;
+      readonly axis: BasePlaneName;
+      readonly offsetMm: number;
+      readonly keepSide: 'positive' | 'negative';
+    }
+  | {
+      readonly op: 'removeFragments';
+      readonly mesh: ScanMeshData;
+      readonly maxTriCount: number;
+    }
+  | {
+      readonly op: 'analyzeRepair';
+      readonly mesh: ScanMeshData;
+    }
+  | {
+      readonly op: 'fillHoles';
+      readonly mesh: ScanMeshData;
+      readonly maxHoleEdges?: number | undefined;
+      readonly holeIndex?: number | undefined;
+    }
+  | {
+      readonly op: 'fixNormals';
+      readonly mesh: ScanMeshData;
+    }
+  | {
+      readonly op: 'smooth';
+      readonly mesh: ScanMeshData;
+      readonly iterations: number;
+      readonly selectedTriangles?: readonly number[] | undefined;
     };
+
+export type ScanWorkerDeviation = {
+  readonly maxErrorMm: number;
+  readonly rmsErrorMm: number;
+  readonly pctWithinTolerance: number;
+  readonly sampleCount: number;
+};
+
+export type ScanWorkerHoleInfo = {
+  readonly id: number;
+  readonly edgeCount: number;
+  readonly perimeterMm: number;
+  readonly centroidMm: Vec3;
+};
+
+export type ScanWorkerRepairReport = {
+  readonly holes: readonly ScanWorkerHoleInfo[];
+  readonly nonManifoldEdges: number;
+  readonly flippedEdges: number;
+  readonly componentCount: number;
+  readonly isWatertight: boolean;
+};
 
 export type ScanWorkerJobOutput =
   | { readonly op: 'parse'; readonly result: ScanParseResult }
   | { readonly op: 'rescale'; readonly cloud: ScanPointCloudData }
   | { readonly op: 'crop'; readonly result: ScanCropResult }
   | { readonly op: 'clean'; readonly result: ScanOutlierResult }
-  | { readonly op: 'decimate'; readonly cloud: ScanPointCloudData }
+  | {
+      readonly op: 'decimate';
+      readonly cloud: ScanPointCloudData;
+      readonly previewOnly?: boolean | undefined;
+      readonly deviation?: ScanWorkerDeviation | undefined;
+    }
   | { readonly op: 'remesh'; readonly cloud: ScanPointCloudData }
-  | { readonly op: 'reconstruct'; readonly cloud: ScanPointCloudData };
+  | { readonly op: 'reconstruct'; readonly cloud: ScanPointCloudData }
+  | {
+      readonly op: 'deleteSelection';
+      readonly cloud: ScanPointCloudData;
+      readonly removedTriangles: number;
+    }
+  | {
+      readonly op: 'clipPlane';
+      readonly cloud: ScanPointCloudData;
+      readonly clippedTriangles: number;
+    }
+  | {
+      readonly op: 'removeFragments';
+      readonly cloud: ScanPointCloudData;
+      readonly removedFragments: number;
+      readonly removedTriangles: number;
+    }
+  | { readonly op: 'analyzeRepair'; readonly report: ScanWorkerRepairReport }
+  | {
+      readonly op: 'fillHoles';
+      readonly cloud: ScanPointCloudData;
+      readonly filledHoleCount: number;
+      readonly addedTriangles: number;
+    }
+  | { readonly op: 'fixNormals'; readonly cloud: ScanPointCloudData; readonly flippedCount: number }
+  | { readonly op: 'smooth'; readonly cloud: ScanPointCloudData };
 
 export interface ScanComputeEngine {
   readonly run: (

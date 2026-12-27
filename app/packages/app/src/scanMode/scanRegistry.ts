@@ -4,11 +4,19 @@ import {
   type ProjectDocument,
   type ScanCropBoxMm,
   type ScanNode,
+  type Vec3,
 } from '@3da/core';
 import type { ProjectStorage } from '@3da/io';
 import type { WorldScanSectionSlice } from '@3da/render';
 import type { ScanPointCloudData } from './scanModeFeature';
 import { loadScanModeFeature } from './scanModeLoader';
+
+export type ScanOverlayMarker = {
+  readonly id: number;
+  readonly positionMm: Vec3;
+  readonly label: string;
+  readonly kind?: 'hole' | 'fragment' | undefined;
+};
 
 export type ScanRegistryRecord = {
   readonly id: NodeId;
@@ -25,6 +33,9 @@ export type ScanPreviewOverlay = {
   readonly cropBox?: ScanCropBoxMm | null | undefined;
   readonly trimmedPositions?: Float32Array | null | undefined;
   readonly sectionSlice?: WorldScanSectionSlice | null | undefined;
+  readonly selectedTriangleIndices?: readonly number[] | null | undefined;
+  readonly hiddenTriangleIndices?: readonly number[] | null | undefined;
+  readonly markers?: readonly ScanOverlayMarker[] | null | undefined;
 };
 
 const MAX_VERSION_RECORDS = 24;

@@ -5,8 +5,9 @@ import {
   type JobManager,
   type JobProgress,
 } from '@3da/compute';
+import { runScanCleanupWorkerOp } from './scanCleanupWorkerOps';
 import { isotropicRemesh, voxelDecimatePoints } from './scanDecimate';
-import { simplifyScanMesh } from './scanMeshopt';
+import { measureMeshDeviationMm, simplifyScanMesh } from './scanMeshopt';
 import { cropPointCloud, removeOutliers } from './scanOps';
 import { buildPointCloudData, parseAndAutoSimplifyScan, scalePointCloudData } from './scanParsers';
 import { reconstructSurface } from './scanReconstruct';
@@ -20,10 +21,17 @@ async function runMeshOrReconOp(
   checkCancelled: () => void,
 ): Promise<ScanWorkerJobOutput> {
   if (input.op === 'decimate') {
-    onProgress(40, 'Decimating scan');
+    onProgress(40, input.previewOnly ? 'Previewing decimation' : 'Decimating scan');
     checkCancelled();
     if (input.mesh) {
-      const simplified = await simplifyScanMesh(input.mesh, input.targetCount);
+      const simplified = await simplifyScanMesh(
+        input.mesh,
+        input.targetCount,
+        0.05,
+        input.toleranceMm,
+      );
+      const refMesh = input.originalMesh ?? input.mesh;
+      const deviation = measureMeshDeviationMm(refMesh, simplified.mesh, input.toleranceMm ?? 0.1);
       return {
         op: 'decimate',
         cloud: buildPointCloudData(
@@ -32,11 +40,14 @@ async function runMeshOrReconOp(
           undefined,
           simplified.mesh,
         ),
+        previewOnly: input.previewOnly,
+        deviation,
       };
     }
     return {
       op: 'decimate',
       cloud: voxelDecimatePoints(input.positions, input.normals, input.colors, input.targetCount),
+      previewOnly: input.previewOnly,
     };
   }
   if (input.op === 'remesh') {
@@ -124,6 +135,14 @@ export const scanComputeEngine: ScanComputeEngine = {
       case 'remesh':
       case 'reconstruct':
         return runMeshOrReconOp(input, onProgress, checkCancelled);
+      case 'deleteSelection':
+      case 'clipPlane':
+      case 'removeFragments':
+      case 'analyzeRepair':
+      case 'fillHoles':
+      case 'fixNormals':
+      case 'smooth':
+        return runScanCleanupWorkerOp(input, onProgress, checkCancelled);
     }
   },
 };
