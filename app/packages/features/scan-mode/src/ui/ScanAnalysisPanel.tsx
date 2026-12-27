@@ -1,5 +1,6 @@
 import './scanPanels.css';
 import type { ReactElement } from 'react';
+import { ScanAnalysisQualitySection } from './ScanAnalysisQualitySection';
 import { ScanDraftNumberInput } from './ScanDraftNumberInput';
 import type { BasePlaneName } from '@3da/core';
 import type {
@@ -14,6 +15,15 @@ const TABS: readonly { readonly id: ScanAnalysisTab; readonly label: string }[] 
   { id: 'interference', label: 'Int' },
   { id: 'thickness', label: 'Wall' },
 ];
+const QUALITY_TABS: readonly { readonly id: ScanAnalysisTab; readonly label: string }[] = [
+  { id: 'zebra', label: 'Zebra' },
+  { id: 'curvature', label: 'Curv' },
+  { id: 'draft', label: 'Draft' },
+  { id: 'undercut', label: 'Under' },
+  { id: 'overhang', label: 'Over' },
+];
+const isQualityTab = (t: ScanAnalysisTab): boolean =>
+  t === 'zebra' || t === 'curvature' || t === 'draft' || t === 'undercut' || t === 'overhang';
 
 const PLANES: readonly BasePlaneName[] = ['XY', 'XZ', 'YZ'];
 
@@ -127,7 +137,7 @@ function AnalysisSourceSection(props: ScanAnalysisChromeProps): ReactElement {
           ))}
         </select>
       </div>
-      {props.tab !== 'thickness' ? (
+      {props.tab !== 'thickness' && !isQualityTab(props.tab) ? (
         <div className="scan-panel__row">
           <span>Ref</span>
           <select
@@ -322,32 +332,53 @@ function SectionCutControls(props: ScanAnalysisChromeProps): ReactElement {
   );
 }
 
-/** Non-destructive deviation, clearance, interference, and wall-thickness analysis panel (F6.1, F6.2). */
+function AnalysisTabStrip(props: {
+  readonly items: readonly { readonly id: ScanAnalysisTab; readonly label: string }[];
+  readonly activeTab: ScanAnalysisTab;
+  readonly onChangeTab: ScanAnalysisChromeProps['onChangeTab'];
+}): ReactElement {
+  return (
+    <div className="scan-panel__seg" style={{ marginBottom: '4px' }}>
+      {props.items.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          className={`scan-panel__segbtn${props.activeTab === t.id ? ' scan-panel__segbtn--active' : ''}`}
+          data-testid={`scan-analysis-tab-${t.id}`}
+          onClick={() => {
+            props.onChangeTab(t.id);
+          }}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Non-destructive deviation, clearance, interference, wall-thickness & quality/mfg analysis panel (F6.1, F6.2, F6.6). */
 export function ScanAnalysisPanel(props: ScanAnalysisChromeProps): ReactElement {
   return (
     <aside className="scan-panel" data-testid="scan-analysis-panel" aria-label="Analyze Scan">
       <div className="scan-panel__hd">
         <span className="scan-panel__title">Scan · Analyze</span>
-        <span className="scan-panel__sub">F6.1 / F6.2</span>
+        <span className="scan-panel__sub">F6.1–F6.6</span>
       </div>
-      <div className="scan-panel__seg" style={{ marginBottom: '6px' }}>
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`scan-panel__segbtn${props.tab === t.id ? ' scan-panel__segbtn--active' : ''}`}
-            data-testid={`scan-analysis-tab-${t.id}`}
-            onClick={() => {
-              props.onChangeTab(t.id);
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <AnalysisTabStrip items={TABS} activeTab={props.tab} onChangeTab={props.onChangeTab} />
+      <AnalysisTabStrip
+        items={QUALITY_TABS}
+        activeTab={props.tab}
+        onChangeTab={props.onChangeTab}
+      />
       <AnalysisSourceSection {...props} />
-      <AnalysisParamControls {...props} />
-      <AnalysisStatsSection {...props} />
+      {isQualityTab(props.tab) ? (
+        <ScanAnalysisQualitySection {...props} />
+      ) : (
+        <>
+          <AnalysisParamControls {...props} />
+          <AnalysisStatsSection {...props} />
+        </>
+      )}
       {props.error ? (
         <div className="scan-panel__error" data-testid="scan-analysis-error">
           {props.error}

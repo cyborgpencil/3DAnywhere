@@ -13,7 +13,22 @@ export type ScanModeSessionDeps = {
   readonly showToast: ShowToast;
   readonly onExitToSketch: (sketchId: NodeId) => void;
   readonly onOpenPartsTool?:
-    | ((tool: 'extrude' | 'revolve' | 'hole' | 'bridge' | 'loft' | 'fillet' | 'boolean') => void)
+    | ((
+        tool:
+          | 'extrude'
+          | 'revolve'
+          | 'hole'
+          | 'bridge'
+          | 'loft'
+          | 'fillet'
+          | 'boolean'
+          | 'sweep'
+          | 'shell'
+          | 'split'
+          | 'mirror-body'
+          | 'circular-pattern'
+          | 'pattern',
+      ) => void)
     | undefined;
 };
 

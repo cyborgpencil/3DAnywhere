@@ -24,6 +24,7 @@ import type {
 } from './scanSolidTypes';
 import { useScanHybridBoolActions } from './useScanHybridBoolActions';
 import { buildSolidsProps, useBuildFormState, useJoinFormState } from './useScanSolidsFormState';
+import { useScanSolidsP1Actions } from './useScanSolidsP1Actions';
 
 export type ScanSolidsActionsDeps = {
   readonly host: FeatureHostContext;
@@ -76,6 +77,16 @@ function useSolidsOverlaySync(
   mountRefObj: ScanMountReferenceChoice | null,
   route: 'brep-native' | 'hybrid-mesh',
   clearanceMm: number,
+  reliefPins: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly positionMm: { readonly x: number; readonly y: number; readonly z: number };
+  }[],
+  patternGhosts: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly positionMm: { readonly x: number; readonly y: number; readonly z: number };
+  }[],
 ): void {
   useEffect(() => {
     if (!bridge.setSolidsOverlay) return;
@@ -112,6 +123,8 @@ function useSolidsOverlaySync(
           ? { originMm: mountRefObj.originMm, normal: mountRefObj.normal, label: mountRefObj.name }
           : null,
       hybridBadge,
+      reliefPins,
+      patternGhosts,
     });
   }, [
     bridge,
@@ -121,6 +134,8 @@ function useSolidsOverlaySync(
     clearanceMm,
     joinKind,
     mountRefObj,
+    patternGhosts,
+    reliefPins,
     route,
     s.active,
     s.activeScan,
@@ -213,82 +228,147 @@ function useSolidsApplyCallback(args: {
   ]);
 }
 
-/** Feature hook backing Scan Mode Phase 4 `Solids` and `Hybrid Bool` panels + overlay. */
-export function useScanSolidsActions(deps: ScanSolidsActionsDeps): {
-  readonly solidsProps: ScanSolidsChromeProps;
-  readonly hybridBooleanProps: ScanHybridBooleanChromeProps;
-  readonly hybridBodyCount: number;
-} {
-  const { host, bridge, s, onExitToParts } = deps;
+function useSolidsBaseContext(deps: ScanSolidsActionsDeps) {
+  const { host, bridge } = deps;
   const [tab, setTab] = useState<ScanSolidTab>('build');
   const [lastStatus, setLastStatus] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const b = useBuildFormState();
   const j = useJoinFormState();
   const hybrid = useScanHybridBoolActions(deps);
-  const { closedSketches, mountRefs, solidTargets, bridgePoints } = useSolidsCollections(
+  const cols = useSolidsCollections(host, bridge);
+  return { tab, setTab, lastStatus, setLastStatus, lastError, setLastError, b, j, hybrid, ...cols };
+}
+
+function buildMergedSolidsProps(
+  ctx: ReturnType<typeof useSolidsBaseContext>,
+  p1: ReturnType<typeof useScanSolidsP1Actions>,
+  effectiveSketchId: string | null,
+  effectiveMountRefId: string | null,
+  onApply: () => void,
+  bridge: ScanSolidsActionsDeps['bridge'],
+  s: ScanSolidsActionsDeps['s'],
+  onExitToParts: () => void,
+): ScanSolidsChromeProps {
+  return {
+    ...buildSolidsProps({
+      tab: ctx.tab,
+      setTab: ctx.setTab,
+      b: ctx.b,
+      j: ctx.j,
+      closedSketches: ctx.closedSketches,
+      mountRefs: ctx.mountRefs,
+      bridgePoints: ctx.bridgePoints,
+      solidTargets: ctx.solidTargets,
+      effectiveSketchId,
+      effectiveMountRefId,
+      lastStatus: ctx.lastStatus,
+      lastError: ctx.lastError,
+      busy: ctx.hybrid.busy,
+      onApply,
+      onOpenInParts: (tool) => {
+        onExitToParts();
+        bridge.openPartsTool?.(tool);
+      },
+      onClose: () => {
+        s.setActiveTool(null);
+      },
+    }),
+    p1: p1.p1Slice,
+  };
+}
+
+function useMergedApplyCallback(
+  ctx: ReturnType<typeof useSolidsBaseContext>,
+  onApplyBase: () => void,
+  applyP1Action: ReturnType<typeof useScanSolidsP1Actions>['applyP1Action'],
+): () => void {
+  return useCallback(() => {
+    if (ctx.tab !== 'carry' && ctx.tab !== 'relief') {
+      onApplyBase();
+      return;
+    }
+    ctx.setLastError(null);
+    ctx.setLastStatus(null);
+    void applyP1Action().then((res) => {
+      if (res.ok) ctx.setLastStatus(res.status);
+      else ctx.setLastError(res.error);
+    });
+  }, [applyP1Action, ctx, onApplyBase]);
+}
+
+/** Feature hook backing Scan Mode Solids (`Build`, `Join`, `Parts+`, `Relief`) and `Hybrid Bool`. */
+export function useScanSolidsActions(deps: ScanSolidsActionsDeps): {
+  readonly solidsProps: ScanSolidsChromeProps;
+  readonly hybridBooleanProps: ScanHybridBooleanChromeProps;
+  readonly hybridBodyCount: number;
+  readonly reliefBrushActive: boolean;
+  readonly handleReliefBrushPick: (
+    pt: { readonly x: number; readonly y: number; readonly z: number },
+    pressure?: number,
+  ) => boolean;
+} {
+  const { host, bridge, s, onExitToParts } = deps;
+  const ctx = useSolidsBaseContext(deps);
+  const effectiveSketchId = ctx.b.sketchId ?? ctx.closedSketches[0]?.id ?? null;
+  const effectiveMountRefId = ctx.b.mountRefId ?? ctx.mountRefs[0]?.id ?? null;
+  const bridgeStartObj = ctx.bridgePoints.find((p) => p.key === ctx.j.bridgeStartKey) ?? null;
+  const bridgeEndObj = ctx.bridgePoints.find((p) => p.key === ctx.j.bridgeEndKey) ?? null;
+  const mountRefObj = ctx.mountRefs.find((r) => r.id === effectiveMountRefId) ?? null;
+  const p1 = useScanSolidsP1Actions({
     host,
     bridge,
-  );
-  const effectiveSketchId = b.sketchId ?? closedSketches[0]?.id ?? null;
-  const effectiveMountRefId = b.mountRefId ?? mountRefs[0]?.id ?? null;
-  const bridgeStartObj = bridgePoints.find((p) => p.key === j.bridgeStartKey) ?? null;
-  const bridgeEndObj = bridgePoints.find((p) => p.key === j.bridgeEndKey) ?? null;
-  const mountRefObj = mountRefs.find((r) => r.id === effectiveMountRefId) ?? null;
+    s,
+    tab: ctx.tab,
+    effectiveSketchId,
+    targetSolidId: ctx.b.targetSolidId,
+  });
   useSolidsOverlaySync(
     bridge,
     s,
-    tab,
-    b.buildKind,
-    j.joinKind,
+    ctx.tab,
+    ctx.b.buildKind,
+    ctx.j.joinKind,
     bridgeStartObj,
     bridgeEndObj,
     mountRefObj,
-    hybrid.route,
-    hybrid.clearanceMm,
+    ctx.hybrid.route,
+    ctx.hybrid.clearanceMm,
+    p1.reliefPins,
+    p1.patternGhosts,
   );
-  const onApply = useSolidsApplyCallback({
+  const onApplyBase = useSolidsApplyCallback({
     host,
     bridge,
     scanId: s.activeScan?.id ?? null,
-    tab,
-    closedSketches,
+    tab: ctx.tab,
+    closedSketches: ctx.closedSketches,
     effectiveSketchId,
     mountRefObj,
     bridgeStartObj,
     bridgeEndObj,
     onExitToParts,
-    b,
-    j,
-    setLastStatus,
-    setLastError,
+    b: ctx.b,
+    j: ctx.j,
+    setLastStatus: ctx.setLastStatus,
+    setLastError: ctx.setLastError,
   });
-  const solidsProps = buildSolidsProps({
-    tab,
-    setTab,
-    b,
-    j,
-    closedSketches,
-    mountRefs,
-    bridgePoints,
-    solidTargets,
+  const onApply = useMergedApplyCallback(ctx, onApplyBase, p1.applyP1Action);
+  const solidsProps = buildMergedSolidsProps(
+    ctx,
+    p1,
     effectiveSketchId,
     effectiveMountRefId,
-    lastStatus,
-    lastError,
-    busy: hybrid.busy,
     onApply,
-    onOpenInParts: (tool) => {
-      onExitToParts();
-      bridge.openPartsTool?.(tool);
-    },
-    onClose: () => {
-      s.setActiveTool(null);
-    },
-  });
+    bridge,
+    s,
+    onExitToParts,
+  );
   return {
     solidsProps,
-    hybridBooleanProps: hybrid.hybridBooleanProps,
-    hybridBodyCount: hybrid.hybridBodyCount,
+    hybridBooleanProps: ctx.hybrid.hybridBooleanProps,
+    hybridBodyCount: ctx.hybrid.hybridBodyCount,
+    reliefBrushActive: p1.reliefBrushActive,
+    handleReliefBrushPick: p1.handleReliefBrushPick,
   };
 }

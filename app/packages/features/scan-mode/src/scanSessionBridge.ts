@@ -112,6 +112,25 @@ export type ScanModeFeatureApi = Pick<
       | 'applyPrimitiveConstraint'
       | 'buildConstrainedPrimitiveUpdateCommands'
       | 'evaluatePrimitiveRms'
+      | 'applyVariableOffsetRelief'
+      | 'buildScanPipeMesh'
+      | 'buildScan3DSweepMesh'
+      | 'buildScanSweepCommands'
+      | 'buildMeshShell'
+      | 'buildScanShellCommands'
+      | 'buildScanSplitCommands'
+      | 'splitMeshByPlaneWithCap'
+      | 'buildScanMirrorCommands'
+      | 'buildScanLinearPatternCommands'
+      | 'buildScanCircularPatternCommands'
+      | 'mirrorMeshAcrossPlane'
+      | 'buildLinearPatternMeshes'
+      | 'buildCircularPatternMeshes'
+      | 'computeZebraQualityMetrics'
+      | 'computeCurvatureHeatmap'
+      | 'computeDraftAnalysis'
+      | 'computeUndercutAnalysis'
+      | 'computePrintOverhangAnalysis'
     >
   >;
 
@@ -256,7 +275,22 @@ export type ScanSessionBridge = {
     | undefined;
   readonly cancelHybridBoolean?: (() => void) | undefined;
   readonly openPartsTool?:
-    | ((tool: 'extrude' | 'revolve' | 'hole' | 'bridge' | 'loft' | 'fillet' | 'boolean') => void)
+    | ((
+        tool:
+          | 'extrude'
+          | 'revolve'
+          | 'hole'
+          | 'bridge'
+          | 'loft'
+          | 'fillet'
+          | 'boolean'
+          | 'sweep'
+          | 'shell'
+          | 'split'
+          | 'mirror-body'
+          | 'circular-pattern'
+          | 'pattern',
+      ) => void)
     | undefined;
   readonly commitSurfaceMeshBody?:
     | ((name: string, mesh: ScanMeshData, existingBodyId?: NodeId | null) => Promise<NodeId>)

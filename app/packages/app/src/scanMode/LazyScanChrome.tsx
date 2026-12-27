@@ -268,11 +268,13 @@ function renderScanOverlays(props: LazyScanChromeProps): ReactElement {
       props.activeTool === 'sketch-fit' ||
       props.activeTool === 'measure' ||
       props.activeTool === 'slice' ||
-      (props.activeTool === 'analyze' && Boolean(props.analysisOverlayState?.probeActive)));
+      (props.activeTool === 'analyze' && Boolean(props.analysisOverlayState?.probeActive)) ||
+      (props.activeTool === 'solids' && props.overlayState.pickingActive));
   const analysisOverlay =
     props.analysisOverlayState &&
     (props.analysisOverlayState.pins.length > 0 ||
-      props.analysisOverlayState.cutHandle !== null) ? (
+      props.analysisOverlayState.cutHandle !== null ||
+      Boolean(props.analysisOverlayState.directionHandle)) ? (
       <ScanAnalysisOverlay
         state={props.analysisOverlayState}
         onDragCutOffset={props.onDragAnalysisCutOffset ?? (() => undefined)}

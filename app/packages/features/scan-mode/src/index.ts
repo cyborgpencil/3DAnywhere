@@ -465,3 +465,4 @@ export {
   type SurfaceExtendResult,
   type SurfaceFillResult,
 } from './scanSurfaceOps';
+export * from './p1PartsExports';

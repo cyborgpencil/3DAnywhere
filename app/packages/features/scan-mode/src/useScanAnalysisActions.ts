@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FeatureHostContext, Vec3, Vec3Mm, WorldScanClipPlane } from '@3da/core';
+import type { FeatureHostContext, Vec3Mm, WorldScanClipPlane } from '@3da/core';
 import type {
   ScanAnalysisChromeProps,
-  ScanAnalysisOverlayState,
   ScanAnalysisPin,
   ScanAnalysisSourceItem,
   ScanAnalysisTab,
@@ -12,7 +11,16 @@ import type {
   ScanSectionCutSpec,
   ScanWallThicknessResult,
 } from './scanAnalysisTypes';
+import {
+  buildAnalysisOverlayState,
+  useAnalysisProbeHandler,
+  worldPositionsForSource,
+} from './scanAnalysisHelpers';
 import type { ScanSessionBridge, ScanSessionUiState } from './scanSessionBridge';
+import {
+  isQualityAnalysisTab,
+  useScanAnalysisQualityActions,
+} from './useScanAnalysisQualityActions';
 
 function toClipPlane(cut: ScanSectionCutSpec): WorldScanClipPlane | null {
   if (!cut.enabled) return null;
@@ -115,7 +123,7 @@ function useAnalysisComputed(
 ) {
   return useMemo(() => {
     const api = s.feature;
-    if (s.activeTool !== 'analyze' || !src || !api) {
+    if (s.activeTool !== 'analyze' || !src || !api || isQualityAnalysisTab(opts.tab)) {
       return { dev: null, clr: null, thick: null, colors: null, error: null };
     }
     const selSet = opts.regionSetId
@@ -224,56 +232,18 @@ function useAnalysisState() {
   };
 }
 
-function worldPositionsForSource(src: ScanAnalysisSourceItem): Float32Array {
-  const tf = src.transform;
-  const p = src.mesh.positions;
-  if (!tf) return p;
-  const rx = (tf.rotationDeg.x * Math.PI) / 180;
-  const ry = (tf.rotationDeg.y * Math.PI) / 180;
-  const rz = (tf.rotationDeg.z * Math.PI) / 180;
-  const hasRot = Math.abs(rx) > 1e-6 || Math.abs(ry) > 1e-6 || Math.abs(rz) > 1e-6;
-  const tx = tf.positionMm.x;
-  const ty = tf.positionMm.y;
-  const tz = tf.positionMm.z;
-  if (!hasRot && Math.abs(tx) < 1e-6 && Math.abs(ty) < 1e-6 && Math.abs(tz) < 1e-6) return p;
-  const out = new Float32Array(p.length);
-  const cx = Math.cos(rx);
-  const sx = Math.sin(rx);
-  const cy = Math.cos(ry);
-  const sy = Math.sin(ry);
-  const cz = Math.cos(rz);
-  const sz = Math.sin(rz);
-  for (let i = 0; i < p.length; i += 3) {
-    let x = p[i] ?? 0;
-    let y = p[i + 1] ?? 0;
-    let z = p[i + 2] ?? 0;
-    if (hasRot) {
-      const y1 = y * cx - z * sx;
-      const z1 = y * sx + z * cx;
-      const x2 = x * cy + z1 * sy;
-      const z2 = -x * sy + z1 * cy;
-      x = x2 * cz - y1 * sz;
-      y = x2 * sz + y1 * cz;
-      z = z2;
-    }
-    out[i] = x + tx;
-    out[i + 1] = y + ty;
-    out[i + 2] = z + tz;
-  }
-  return out;
-}
-
 function useAnalysisHeatmapSync(
   bridge: ScanSessionBridge,
   s: ScanSessionUiState,
   src: ScanAnalysisSourceItem | null,
   colors: Float32Array | null,
+  zebraShader: { readonly stripeCount: number; readonly angleDeg: number } | null,
   heatmapCleared: boolean,
   sectionCut: ScanSectionCutSpec,
 ) {
   const publishedRef = useRef(false);
   useEffect(() => {
-    if (s.activeTool !== 'analyze' || !src || !colors || heatmapCleared) {
+    if (s.activeTool !== 'analyze' || !src || (!colors && !zebraShader) || heatmapCleared) {
       if (publishedRef.current) {
         publishedRef.current = false;
         bridge.setPreviewOverlay(null);
@@ -288,11 +258,21 @@ function useAnalysisHeatmapSync(
       positions: wp,
       indices: src.mesh.indices,
       ...(wn ? { normals: wn } : {}),
-      vertexColors: colors,
+      ...(colors ? { vertexColors: colors } : {}),
+      ...(zebraShader ? { zebraShader } : {}),
       clipPlane: toClipPlane(sectionCut),
     };
     bridge.setPreviewOverlay({ scanId: scanNodeId, heatmapMesh: hm });
-  }, [bridge, colors, heatmapCleared, s.activeScan?.id, s.activeTool, sectionCut, src]);
+  }, [
+    bridge,
+    colors,
+    heatmapCleared,
+    s.activeScan?.id,
+    s.activeTool,
+    sectionCut,
+    src,
+    zebraShader,
+  ]);
 }
 
 function makePanelProps(
@@ -407,28 +387,48 @@ function useAnalysisDerived(
   return { sources, src, target, computed, bounds, selectionSets };
 }
 
-function buildAnalysisOverlayState(
-  activeTool: ScanSessionUiState['activeTool'],
+function useAnalysisPanelProps(
   st: ReturnType<typeof useAnalysisState>,
-  originMm: Vec3Mm,
-): ScanAnalysisOverlayState {
-  const normal: Vec3 =
-    st.sectionCut.plane === 'XY'
-      ? { x: 0, y: 0, z: 1 }
-      : st.sectionCut.plane === 'XZ'
-        ? { x: 0, y: 1, z: 0 }
-        : { x: 1, y: 0, z: 0 };
-  return {
-    pins: st.pins,
-    probeActive: activeTool === 'analyze' && st.probeActive,
-    cutHandle:
-      activeTool === 'analyze' && st.sectionCut.enabled
-        ? { originMm, normal, offsetMm: st.sectionCut.offsetMm, plane: st.sectionCut.plane }
-        : null,
-  };
+  derived: ReturnType<typeof useAnalysisDerived>,
+  quality: ReturnType<typeof useScanAnalysisQualityActions>,
+  activeColors: Float32Array | null,
+  bridge: ScanSessionBridge,
+  s: ScanSessionUiState,
+  pinWorst: () => void,
+  onExitToParts: () => void,
+) {
+  return useMemo(
+    () => ({
+      ...makePanelProps(
+        st,
+        derived.sources,
+        derived.src,
+        derived.target,
+        derived.selectionSets,
+        derived.bounds,
+        derived.computed,
+        {
+          onPinWorst: pinWorst,
+          onClearHeatmap: () => {
+            st.setHeatmapCleared(true);
+            bridge.setPreviewOverlay(null);
+          },
+          onOpenInParts: onExitToParts,
+          onClose: () => {
+            s.setActiveTool(null);
+          },
+        },
+      ),
+      hasActiveHeatmap:
+        Boolean(activeColors || quality.qualityOut.zebraShader) && !st.heatmapCleared,
+      error: quality.qualityOut.error ?? derived.computed.error,
+      quality: quality.qualitySlice,
+    }),
+    [activeColors, bridge, derived, onExitToParts, pinWorst, quality, s, st],
+  );
 }
 
-/** Non-destructive Deviation, Clearance, Interference & Wall-Thickness analysis hook (F6.1, F6.2). */
+/** Non-destructive Deviation, Clearance, Interference, Wall-Thickness & Quality/Mfg analysis hook (F6.1, F6.2, F6.6). */
 export function useScanAnalysisActions(
   host: FeatureHostContext,
   bridge: ScanSessionBridge,
@@ -436,62 +436,55 @@ export function useScanAnalysisActions(
   onExitToParts: () => void,
 ) {
   const st = useAnalysisState();
-  const { sources, src, target, computed, bounds, selectionSets } = useAnalysisDerived(
-    host,
+  const derived = useAnalysisDerived(host, bridge, s, st);
+  const quality = useScanAnalysisQualityActions(host, s, st.tab, derived.src);
+  const activeColors = quality.qualityOut.colors ?? derived.computed.colors;
+  useAnalysisHeatmapSync(
     bridge,
     s,
-    st,
+    derived.src,
+    activeColors,
+    quality.qualityOut.zebraShader,
+    st.heatmapCleared,
+    st.sectionCut,
   );
-  useAnalysisHeatmapSync(bridge, s, src, computed.colors, st.heatmapCleared, st.sectionCut);
-
   const pinWorst = useCallback(() => {
-    const pin = buildWorstPin(st.tab, computed.dev, computed.clr, computed.thick);
-    if (!pin) return;
-    st.setPins((cur) => [...cur.filter((p) => p.id !== pin.id), pin]);
-  }, [computed.clr, computed.dev, computed.thick, st]);
-
-  const handleProbePoint = useCallback(
-    (worldPt: Vec3Mm): boolean => {
-      if (!st.probeActive || !target || !s.feature?.probeDeviationAtPoint) return false;
-      const hit = s.feature.probeDeviationAtPoint(worldPt, target.mesh, {
-        targetTransform: target.transform,
-      });
-      st.setPins((cur) => [
-        ...cur,
-        {
-          id: `probe-${String(cur.length + 1)}`,
-          positionMm: worldPt,
-          label: `${hit.valueMm >= 0 ? '+' : ''}${hit.valueMm.toFixed(2)} mm`,
-          valueMm: hit.valueMm,
-          kind: 'probe',
-        },
-      ]);
-      return true;
-    },
-    [s.feature, st, target],
-  );
-
+    const pin =
+      quality.qualityOut.worstPin ??
+      buildWorstPin(st.tab, derived.computed.dev, derived.computed.clr, derived.computed.thick);
+    if (pin) st.setPins((cur) => [...cur.filter((p) => p.id !== pin.id), pin]);
+  }, [derived.computed, quality.qualityOut.worstPin, st]);
+  const handleProbePoint = useAnalysisProbeHandler(st.probeActive, st.setPins, s, derived.target);
   const overlayState = useMemo(
-    () => buildAnalysisOverlayState(s.activeTool, st, bounds.originMm),
-    [bounds.originMm, s.activeTool, st],
+    () => ({
+      ...buildAnalysisOverlayState(
+        s.activeTool,
+        st.pins,
+        st.probeActive,
+        st.sectionCut,
+        derived.bounds.originMm,
+      ),
+      directionHandle: quality.directionHandle,
+    }),
+    [
+      derived.bounds.originMm,
+      quality.directionHandle,
+      s.activeTool,
+      st.pins,
+      st.probeActive,
+      st.sectionCut,
+    ],
   );
-
-  const panelProps = useMemo(
-    () =>
-      makePanelProps(st, sources, src, target, selectionSets, bounds, computed, {
-        onPinWorst: pinWorst,
-        onClearHeatmap: () => {
-          st.setHeatmapCleared(true);
-          bridge.setPreviewOverlay(null);
-        },
-        onOpenInParts: onExitToParts,
-        onClose: () => {
-          s.setActiveTool(null);
-        },
-      }),
-    [bounds, bridge, computed, onExitToParts, pinWorst, s, selectionSets, sources, src, st, target],
+  const panelProps = useAnalysisPanelProps(
+    st,
+    derived,
+    quality,
+    activeColors,
+    bridge,
+    s,
+    pinWorst,
+    onExitToParts,
   );
-
   return {
     panelProps,
     overlayState,

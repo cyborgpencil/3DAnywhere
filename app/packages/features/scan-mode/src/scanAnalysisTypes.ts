@@ -1,8 +1,22 @@
 import type { BasePlaneName, NodeId, ScanTransform, Vec3, Vec3Mm } from '@3da/core';
 import type { ScanMeshData } from './scanTypes';
 
-export type ScanAnalysisTab = 'deviation' | 'clearance' | 'interference' | 'thickness';
+export type ScanAnalysisTab =
+  | 'deviation'
+  | 'clearance'
+  | 'interference'
+  | 'thickness'
+  | 'zebra'
+  | 'curvature'
+  | 'draft'
+  | 'undercut'
+  | 'overhang';
 export type ScanHeatmapPalette = 'cb-diverging' | 'high-contrast';
+export type ScanDirectionChoice = {
+  readonly id: string;
+  readonly label: string;
+  readonly dir: Vec3;
+};
 
 export type ScanAnalysisSourceItem = {
   readonly id: string;
@@ -123,6 +137,14 @@ export type ScanAnalysisOverlayState = {
     readonly offsetMm: number;
     readonly plane: BasePlaneName;
   } | null;
+  readonly directionHandle?:
+    | {
+        readonly originMm: Vec3Mm;
+        readonly dir: Vec3;
+        readonly label: string;
+      }
+    | null
+    | undefined;
 };
 
 export type ScanAnalysisChromeProps = {
@@ -161,6 +183,30 @@ export type ScanAnalysisChromeProps = {
   readonly onClearHeatmap: () => void;
   readonly onOpenInParts: () => void;
   readonly onClose: () => void;
+  // F6.6 Quality & Manufacturability Analysis props
+  readonly quality?: ScanAnalysisQualitySlice | undefined;
+};
+
+export type ScanAnalysisQualitySlice = {
+  readonly zebraStripeCount: number;
+  readonly zebraAngleDeg: number;
+  readonly zebraCreaseDeg: number;
+  readonly curvatureMode: 'mean' | 'gaussian';
+  readonly directionChoices: readonly ScanDirectionChoice[];
+  readonly directionId: string;
+  readonly directionFlip: boolean;
+  readonly draftThresholdDeg: number;
+  readonly overhangThresholdDeg: number;
+  readonly summaryText: string | null;
+  readonly legendStops: readonly ScanLegendStop[];
+  readonly onChangeZebraStripeCount: (v: number) => void;
+  readonly onChangeZebraAngleDeg: (v: number) => void;
+  readonly onChangeZebraCreaseDeg: (v: number) => void;
+  readonly onChangeCurvatureMode: (v: 'mean' | 'gaussian') => void;
+  readonly onChangeDirectionId: (id: string) => void;
+  readonly onToggleDirectionFlip: () => void;
+  readonly onChangeDraftThresholdDeg: (v: number) => void;
+  readonly onChangeOverhangThresholdDeg: (v: number) => void;
 };
 
 export type ScanAnalysisComputeMeta = {

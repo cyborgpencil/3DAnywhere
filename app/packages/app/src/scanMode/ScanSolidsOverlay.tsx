@@ -146,6 +146,25 @@ export function ScanSolidsOverlay(): ReactElement | null {
             lift
           />
         ) : null}
+        {(state.reliefPins ?? []).map((pin) => (
+          <SolidsOverlayPin
+            key={pin.id}
+            testId={`scan-relief-pin-${pin.id}`}
+            point={proj(pin.positionMm)}
+            label={pin.label}
+            tone="cyan"
+            lift
+          />
+        ))}
+        {(state.patternGhosts ?? []).map((g) => (
+          <SolidsOverlayPin
+            key={g.id}
+            testId={`scan-pattern-ghost-${g.id}`}
+            point={proj(g.positionMm)}
+            label={g.label}
+            tone="amber"
+          />
+        ))}
       </div>
     </ViewportOverlayPortal>
   );

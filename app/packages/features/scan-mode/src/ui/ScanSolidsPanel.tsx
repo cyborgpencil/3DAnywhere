@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react';
 import type { ScanBuildKind, ScanJoinKind, ScanSolidsChromeProps } from '../scanSolidTypes';
+import { SolidsCarryTabFields } from './ScanSolidsCarrySections';
+import { SolidsReliefTabFields } from './ScanSolidsReliefSection';
 import { BuildExtrudeRevolveFields, BuildMountFields, JoinTabFields } from './ScanSolidsSections';
 import './scanPanels.css';
 
@@ -62,7 +64,31 @@ function SolidsTabs(props: {
           props.onChangeTab('join');
         }}
       >
-        Join / Finish
+        Join
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.tab === 'carry'}
+        className={`scan-panel__segbtn${props.tab === 'carry' ? ' scan-panel__segbtn--active' : ''}`}
+        data-testid="scan-solids-tab-carry"
+        onClick={() => {
+          props.onChangeTab('carry');
+        }}
+      >
+        Parts+
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={props.tab === 'relief'}
+        className={`scan-panel__segbtn${props.tab === 'relief' ? ' scan-panel__segbtn--active' : ''}`}
+        data-testid="scan-solids-tab-relief"
+        onClick={() => {
+          props.onChangeTab('relief');
+        }}
+      >
+        Relief
       </button>
     </div>
   );
@@ -118,19 +144,41 @@ function SolidsJoinBody(p: ScanSolidsChromeProps): ReactElement {
   );
 }
 
-/** Scan Mode Phase 4 Solids panel (`F5.1`, `F5.4`, `F5.6`) emitting native Parts features. */
+/** Scan Mode Solids panel (`F5.1`, `F5.3`, `F5.4`, `F5.6`–`F5.9`) emitting native Parts & mesh features. */
 export function ScanSolidsPanel(props: ScanSolidsChromeProps): ReactElement {
+  const carryTool =
+    props.p1?.carryKind === 'sweep' || props.p1?.carryKind === 'pipe'
+      ? 'sweep'
+      : props.p1?.carryKind === 'shell'
+        ? 'shell'
+        : props.p1?.carryKind === 'split'
+          ? 'split'
+          : props.p1?.carryKind === 'mirror'
+            ? 'mirror-body'
+            : props.p1?.patternMode === 'circular'
+              ? 'circular-pattern'
+              : 'pattern';
   const partsTool =
     props.tab === 'build'
       ? props.buildKind === 'slot' || props.buildKind === 'boss'
         ? 'extrude'
         : props.buildKind
-      : props.joinKind;
+      : props.tab === 'join'
+        ? props.joinKind
+        : carryTool;
   return (
     <section className="scan-panel" aria-label="Scan Solids" data-testid="scan-solids-panel">
       <SolidsHeader onClose={props.onClose} />
       <SolidsTabs tab={props.tab} onChangeTab={props.onChangeTab} />
-      {props.tab === 'build' ? <SolidsBuildBody {...props} /> : <SolidsJoinBody {...props} />}
+      {props.tab === 'build' ? (
+        <SolidsBuildBody {...props} />
+      ) : props.tab === 'join' ? (
+        <SolidsJoinBody {...props} />
+      ) : props.tab === 'carry' ? (
+        <SolidsCarryTabFields {...props} />
+      ) : (
+        <SolidsReliefTabFields {...props} />
+      )}
       {props.lastStatus ? (
         <div className="scan-panel__badge" data-testid="scan-solids-status">
           {props.lastStatus}

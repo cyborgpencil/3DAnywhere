@@ -253,6 +253,12 @@ function createOpenPartsToolHandler(
     else if (tool === 'bridge') ws.modelUi.onBridgeTap();
     else if (tool === 'fillet') ws.modelUi.onFilletTap();
     else if (tool === 'loft') ws.solidTools.openTool('loft');
+    else if (tool === 'sweep') ws.solidTools.openTool('sweep');
+    else if (tool === 'shell') ws.solidTools.openTool('shell');
+    else if (tool === 'mirror-body') ws.solidTools.openTool('mirror-body');
+    else if (tool === 'circular-pattern') ws.solidTools.openTool('circular-pattern');
+    else if (tool === 'split') ws.split.openSplit();
+    else if (tool === 'pattern') ws.pattern.openPattern();
     else ws.modelUi.booleanSession.openBoolean();
   };
 }

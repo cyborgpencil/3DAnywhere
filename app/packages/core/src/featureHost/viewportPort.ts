@@ -137,12 +137,18 @@ export type WorldScanClipPlane = {
   readonly flip?: boolean | undefined;
 };
 
+export type WorldScanZebraShader = {
+  readonly stripeCount: number;
+  readonly angleDeg: number;
+};
+
 export type WorldScanMesh = {
   readonly positions: Float32Array;
   readonly indices: Uint32Array;
   readonly normals?: Float32Array | undefined;
   readonly vertexColors?: Float32Array | null | undefined;
   readonly clipPlane?: WorldScanClipPlane | null | undefined;
+  readonly zebraShader?: WorldScanZebraShader | null | undefined;
 };
 
 export type WorldScanCloud = {

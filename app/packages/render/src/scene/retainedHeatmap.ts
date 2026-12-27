@@ -8,23 +8,62 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  ShaderMaterial,
   Uint32BufferAttribute,
 } from 'three';
 import type { WorldScanMesh } from '@3da/core';
 
-/** Short hash fingerprint for retained diffing of vertex-colored heatmaps + clip planes. */
+const ZEBRA_VERT = `
+varying vec3 vViewPos;
+varying vec3 vViewNormal;
+void main() {
+  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+  vViewPos = mvPos.xyz;
+  vViewNormal = normalize(normalMatrix * normal);
+  gl_Position = projectionMatrix * mvPos;
+}
+`;
+
+const ZEBRA_FRAG = `
+uniform float uStripeCount;
+uniform float uAngleRad;
+varying vec3 vViewPos;
+varying vec3 vViewNormal;
+void main() {
+  vec3 vDir = normalize(-vViewPos);
+  vec3 nDir = normalize(gl_FrontFacing ? vViewNormal : -vViewNormal);
+  vec3 r = reflect(-vDir, nDir);
+  float ca = cos(uAngleRad);
+  float sa = sin(uAngleRad);
+  float proj = r.x * ca + r.y * sa;
+  float band = sin(uStripeCount * 3.14159265 * proj);
+  float shade = smoothstep(-0.18, 0.18, band);
+  vec3 col = mix(vec3(0.08, 0.10, 0.12), vec3(0.95, 0.97, 0.99), shade);
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+/** Short hash fingerprint for retained diffing of vertex-colored heatmaps, zebra shader & clip planes. */
 export function heatmapFingerprint(hm: WorldScanMesh | null | undefined): string {
-  if (!hm?.vertexColors || hm.vertexColors.length === 0) return '';
-  const c = hm.vertexColors;
-  const step = Math.max(1, Math.floor(c.length / 12));
+  if (!hm) return '';
+  const hasColors = Boolean(hm.vertexColors && hm.vertexColors.length > 0);
+  const hasZebra = Boolean(hm.zebraShader);
+  if (!hasColors && !hasZebra) return '';
   let acc = 0;
-  for (let i = 0; i < c.length; i += step) {
-    acc = (acc * 31 + Math.round((c[i] ?? 0) * 255)) | 0;
+  if (hm.vertexColors && hm.vertexColors.length > 0) {
+    const c = hm.vertexColors;
+    const step = Math.max(1, Math.floor(c.length / 12));
+    for (let i = 0; i < c.length; i += step) {
+      acc = (acc * 31 + Math.round((c[i] ?? 0) * 255)) | 0;
+    }
   }
+  const zb = hm.zebraShader
+    ? `z:${String(hm.zebraShader.stripeCount)}:${String(hm.zebraShader.angleDeg)}`
+    : '';
   const cp = hm.clipPlane
     ? `${hm.clipPlane.axis}:${String(hm.clipPlane.offsetMm)}:${hm.clipPlane.flip ? '1' : '0'}`
     : '';
-  return `${String(hm.indices.length)}:${String(acc)}:${cp}`;
+  return `${String(hm.indices.length)}:${String(acc)}:${zb}:${cp}`;
 }
 
 function filterIndicesByClipPlane(meshData: WorldScanMesh): Uint32Array {
@@ -96,35 +135,51 @@ function buildClipPlaneIndicator(meshData: WorldScanMesh): Mesh | null {
   return quad;
 }
 
-/** Builds a vertex-colored heatmap overlay mesh with optional centroid-based section clipping. */
+/** Builds a vertex-colored heatmap or WebGL zebra-stripe reflection shader overlay mesh with optional section clipping. */
 export function buildHeatmapOverlayMesh(meshData: WorldScanMesh): Group | null {
-  if (!meshData.vertexColors || meshData.positions.length < 9) return null;
+  const hasZebra = Boolean(meshData.zebraShader);
+  const hasColors = Boolean(meshData.vertexColors && meshData.vertexColors.length > 0);
+  if ((!hasZebra && !hasColors) || meshData.positions.length < 9) return null;
   const drawIndices = filterIndicesByClipPlane(meshData);
   const g = new Group();
   g.name = 'scan-heatmap-group';
   if (drawIndices.length >= 3) {
     const geom = new BufferGeometry();
     geom.setAttribute('position', new Float32BufferAttribute(meshData.positions, 3));
-    geom.setAttribute('color', new Float32BufferAttribute(meshData.vertexColors, 3));
+    if (!hasZebra && meshData.vertexColors) {
+      geom.setAttribute('color', new Float32BufferAttribute(meshData.vertexColors, 3));
+    }
     geom.setIndex(new Uint32BufferAttribute(drawIndices, 1));
     if (meshData.normals && meshData.normals.length === meshData.positions.length) {
       geom.setAttribute('normal', new BufferAttribute(meshData.normals, 3));
     } else {
       geom.computeVertexNormals();
     }
-    const mesh = new Mesh(
-      geom,
-      new MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.65,
-        metalness: 0.05,
-        side: DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      }),
-    );
-    mesh.name = 'scan-heatmap-overlay';
+    const material =
+      hasZebra && meshData.zebraShader
+        ? new ShaderMaterial({
+            uniforms: {
+              uStripeCount: { value: Math.max(2, meshData.zebraShader.stripeCount) },
+              uAngleRad: { value: (meshData.zebraShader.angleDeg * Math.PI) / 180 },
+            },
+            vertexShader: ZEBRA_VERT,
+            fragmentShader: ZEBRA_FRAG,
+            side: DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2,
+          })
+        : new MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.65,
+            metalness: 0.05,
+            side: DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2,
+          });
+    const mesh = new Mesh(geom, material);
+    mesh.name = hasZebra ? 'scan-zebra-overlay' : 'scan-heatmap-overlay';
     mesh.renderOrder = 3;
     g.add(mesh);
   }

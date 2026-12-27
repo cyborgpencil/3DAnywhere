@@ -10,9 +10,23 @@ import type {
   Vec3Mm,
 } from '@3da/core';
 
-export type ScanSolidTab = 'build' | 'join';
+export type ScanSolidTab = 'build' | 'join' | 'carry' | 'relief';
 export type ScanBuildKind = 'extrude' | 'revolve' | 'hole' | 'slot' | 'boss';
 export type ScanJoinKind = 'bridge' | 'loft' | 'fillet';
+export type ScanCarryKind = 'sweep' | 'pipe' | 'shell' | 'split' | 'mirror' | 'pattern';
+export type ScanPartsHandoffTool =
+  | 'extrude'
+  | 'revolve'
+  | 'hole'
+  | 'bridge'
+  | 'loft'
+  | 'fillet'
+  | 'sweep'
+  | 'shell'
+  | 'split'
+  | 'mirror-body'
+  | 'circular-pattern'
+  | 'pattern';
 
 export type HybridBooleanBodyKind = 'brep' | 'mesh' | 'scan';
 export type HybridBooleanOp = 'union' | 'subtract' | 'intersect';
@@ -97,6 +111,20 @@ export type ScanSolidsOverlayPayload = {
     readonly positionMm: Vec3Mm;
     readonly label: string;
   } | null;
+  readonly reliefPins?:
+    | readonly {
+        readonly id: string;
+        readonly label: string;
+        readonly positionMm: Vec3Mm;
+      }[]
+    | undefined;
+  readonly patternGhosts?:
+    | readonly {
+        readonly id: string;
+        readonly label: string;
+        readonly positionMm: Vec3Mm;
+      }[]
+    | undefined;
 };
 
 export type ScanSolidsChromeProps = {
@@ -185,10 +213,96 @@ export type ScanSolidsChromeProps = {
   readonly onChangeFilletMode: (m: FilletMode) => void;
   readonly onChangeFilletRadius: (v: number) => void;
   readonly onApply: () => void;
-  readonly onOpenInParts: (
-    tool: 'extrude' | 'revolve' | 'hole' | 'bridge' | 'loft' | 'fillet',
-  ) => void;
+  readonly onOpenInParts: (tool: ScanPartsHandoffTool) => void;
   readonly onClose: () => void;
+  // P1 Carry-Over & Relief props (F5.3, F5.7, F5.8, F5.9)
+  readonly p1?: ScanSolidsP1ChromeSlice | undefined;
+};
+
+export type ScanSolidsP1ChromeSlice = {
+  readonly carryKind: ScanCarryKind;
+  readonly onChangeCarryKind: (k: ScanCarryKind) => void;
+  readonly pathChoices: readonly {
+    readonly id: NodeId;
+    readonly name: string;
+    readonly is3D: boolean;
+    readonly pointCount: number;
+  }[];
+  readonly pathSketchId: NodeId | null;
+  readonly onChangePathSketchId: (id: NodeId | null) => void;
+  readonly sweepOp: 'new-body' | 'join' | 'cut';
+  readonly onChangeSweepOp: (v: 'new-body' | 'join' | 'cut') => void;
+  readonly pipeOuterDiaMm: number;
+  readonly onChangePipeOuterDia: (v: number) => void;
+  readonly pipeInnerDiaMm: number;
+  readonly onChangePipeInnerDia: (v: number) => void;
+  readonly pipeTwistDeg: number;
+  readonly onChangePipeTwist: (v: number) => void;
+  readonly pipeSegments: number;
+  readonly onChangePipeSegments: (v: number) => void;
+  readonly shellThicknessMm: number;
+  readonly onChangeShellThickness: (v: number) => void;
+  readonly shellDirection: 'inside' | 'outside';
+  readonly onChangeShellDirection: (v: 'inside' | 'outside') => void;
+  readonly shellOpenFaces: 'none' | 'top' | 'bottom' | 'both';
+  readonly onChangeShellOpenFaces: (v: 'none' | 'top' | 'bottom' | 'both') => void;
+  readonly splitPlane: 'XY' | 'XZ' | 'YZ';
+  readonly onChangeSplitPlane: (v: 'XY' | 'XZ' | 'YZ') => void;
+  readonly splitOffsetMm: number;
+  readonly onChangeSplitOffset: (v: number) => void;
+  readonly splitKeep: 'both' | 'a' | 'b';
+  readonly onChangeSplitKeep: (v: 'both' | 'a' | 'b') => void;
+  readonly planeChoices: readonly { readonly id: string; readonly label: string }[];
+  readonly mirrorPlaneId: string;
+  readonly onChangeMirrorPlaneId: (id: string) => void;
+  readonly mirrorResult: 'new-body' | 'join';
+  readonly onChangeMirrorResult: (v: 'new-body' | 'join') => void;
+  readonly patternMode: 'linear' | 'circular';
+  readonly onChangePatternMode: (v: 'linear' | 'circular') => void;
+  readonly patternCount: number;
+  readonly onChangePatternCount: (v: number) => void;
+  readonly patternSpacingMm: number;
+  readonly onChangePatternSpacing: (v: number) => void;
+  readonly patternAngleDeg: number;
+  readonly onChangePatternAngle: (v: number) => void;
+  readonly patternLinearDir: 'X' | 'Y' | 'Z';
+  readonly onChangePatternLinearDir: (v: 'X' | 'Y' | 'Z') => void;
+  readonly axisChoices: readonly { readonly id: string; readonly label: string }[];
+  readonly patternAxisId: string;
+  readonly onChangePatternAxisId: (id: string) => void;
+  readonly reliefBrushActive: boolean;
+  readonly onToggleReliefBrush: () => void;
+  readonly reliefMode: 'gap' | 'thickness';
+  readonly onChangeReliefMode: (v: 'gap' | 'thickness') => void;
+  readonly reliefRadiusMm: number;
+  readonly onChangeReliefRadius: (v: number) => void;
+  readonly reliefDeltaMm: number;
+  readonly onChangeReliefDelta: (v: number) => void;
+  readonly reliefUsePressure: boolean;
+  readonly onChangeReliefUsePressure: (v: boolean) => void;
+  readonly reliefBaseOffsetMm: number;
+  readonly onChangeReliefBaseOffset: (v: number) => void;
+  readonly reliefBaseThicknessMm: number;
+  readonly onChangeReliefBaseThickness: (v: number) => void;
+  readonly reliefMinThicknessMm: number;
+  readonly onChangeReliefMinThickness: (v: number) => void;
+  readonly reliefSmoothIters: number;
+  readonly onChangeReliefSmoothIters: (v: number) => void;
+  readonly reliefDirection: 'outside' | 'inside' | 'both';
+  readonly onChangeReliefDirection: (v: 'outside' | 'inside' | 'both') => void;
+  readonly reliefZones: readonly {
+    readonly id: string;
+    readonly mode: 'gap' | 'thickness';
+    readonly radiusMm: number;
+    readonly deltaMm: number;
+  }[];
+  readonly onAddCenterReliefZone: () => void;
+  readonly onRemoveReliefZone: (id: string) => void;
+  readonly onClearReliefZones: () => void;
+  readonly reliefPreviewStats: string | null;
+  readonly reliefLegendStops: readonly { readonly valueLabel: string; readonly colorHex: string }[];
+  readonly reliefPreviewEnabled: boolean;
+  readonly onToggleReliefPreview: () => void;
 };
 
 export type ScanHybridBooleanChromeProps = {

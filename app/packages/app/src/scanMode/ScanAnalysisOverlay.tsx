@@ -104,9 +104,62 @@ function CutHandle(props: {
   );
 }
 
+function DirectionArrow(props: {
+  readonly handle: NonNullable<ScanAnalysisOverlayState['directionHandle']>;
+  readonly proj: ProjFn;
+}): ReactElement | null {
+  const p0 = props.proj(props.handle.originMm);
+  const p1 = props.proj(axisEnd(props.handle.originMm, props.handle.dir, 26));
+  if (!p0?.visible || !p1?.visible) return null;
+  return (
+    <>
+      <svg
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          overflow: 'visible',
+        }}
+      >
+        <line
+          data-testid="scan-analysis-dir-line"
+          x1={fmtCoord(p0.x)}
+          y1={fmtCoord(p0.y)}
+          x2={fmtCoord(p1.x)}
+          y2={fmtCoord(p1.y)}
+          stroke="#ff9f1c"
+          strokeWidth={2.5}
+        />
+      </svg>
+      <div
+        data-testid="scan-analysis-dir-badge"
+        data-screen-x={fmtCoord(p1.x)}
+        data-screen-y={fmtCoord(p1.y)}
+        style={{
+          position: 'absolute',
+          left: `${fmtCoord(p1.x)}px`,
+          top: `${fmtCoord(p1.y)}px`,
+          transform: 'translate(-50%, -120%)',
+          padding: '2px 7px',
+          borderRadius: '10px',
+          background: 'rgba(18, 22, 27, 0.94)',
+          border: '1px solid #ff9f1c',
+          color: '#ffd166',
+          fontSize: '11px',
+          fontWeight: 700,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {props.handle.label}
+      </div>
+    </>
+  );
+}
+
 /**
- * Viewport-synced overlay for Scan Mode Analysis pins (deviation/clearance/wall probes)
- * and draggable section-cut handle. Always calls `useViewportProjector()` (fail-fast outside provider).
+ * Viewport-synced overlay for Scan Mode Analysis pins (deviation/clearance/wall probes),
+ * draggable section-cut handle, and pull/build direction arrow.
  */
 export function ScanAnalysisOverlay(props: {
   readonly state: ScanAnalysisOverlayState;
@@ -155,6 +208,9 @@ export function ScanAnalysisOverlay(props: {
             proj={proj}
             onDragOffset={props.onDragCutOffset}
           />
+        ) : null}
+        {props.state.directionHandle ? (
+          <DirectionArrow handle={props.state.directionHandle} proj={proj} />
         ) : null}
       </div>
     </ViewportOverlayPortal>

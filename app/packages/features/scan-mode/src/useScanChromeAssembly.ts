@@ -48,7 +48,9 @@ function mergeAllScanChromeProps(
   meshOps: ReturnType<typeof useScanMeshOpsActions>,
 ) {
   if (!base) return null;
-  const probePicking = s.activeTool === 'analyze' && analysis.overlayState.probeActive;
+  const probePicking =
+    (s.activeTool === 'analyze' && analysis.overlayState.probeActive) ||
+    (s.activeTool === 'solids' && solids.reliefBrushActive);
   return {
     ...base,
     overlayState: base.overlayState
@@ -97,11 +99,12 @@ export function useScanSolidsAndChrome(args: ScanSolidsChromeArgs) {
   });
   const onPickViewportPoint = useCallback(
     (pt: { x: number; y: number; z: number }) => {
+      if (s.activeTool === 'solids' && solids.handleReliefBrushPick(pt)) return;
       if (s.activeTool === 'analyze' && analysis.handleProbePoint(pt)) return;
       if (s.activeTool === 'register' && phase3.reg.handleRegPick(pt)) return;
       am.onViewportPickPoint(pt);
     },
-    [am, analysis, phase3.reg, s.activeTool],
+    [am, analysis, phase3.reg, s.activeTool, solids],
   );
   const onPickViewportRay = useScanViewportRayPicker(bridge, s, onPickViewportPoint);
   const enrichedChromeProps = useMemo(

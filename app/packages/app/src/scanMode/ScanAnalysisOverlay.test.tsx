@@ -113,6 +113,11 @@ describe('ScanAnalysisOverlay', () => {
                   offsetMm: 10,
                   plane: 'XY',
                 },
+                directionHandle: {
+                  originMm: { x: 0, y: 0, z: 0 },
+                  dir: { x: 1, y: 0, z: 0 },
+                  label: 'Pull +X',
+                },
               }}
               onDragCutOffset={() => undefined}
             />
@@ -122,8 +127,10 @@ describe('ScanAnalysisOverlay', () => {
     });
     const getPin = () => findByTestId(hostEl, 'scan-analysis-pin-worst-pos');
     const getHandle = () => findByTestId(hostEl, 'scan-analysis-cut-handle');
+    const getDirBadge = () => findByTestId(hostEl, 'scan-analysis-dir-badge');
     expect(getPin()?.getAttribute('data-screen-x')).toBe('660.0');
     expect(getHandle()?.getAttribute('data-screen-x')).toBe('640.0');
+    expect(getDirBadge()?.getAttribute('data-screen-x')).toBe('692.0');
 
     // Pan
     act(() => {
@@ -131,12 +138,14 @@ describe('ScanAnalysisOverlay', () => {
     });
     expect(getPin()?.getAttribute('data-screen-x')).toBe('650.0');
     expect(getHandle()?.getAttribute('data-screen-x')).toBe('630.0');
+    expect(getDirBadge()?.getAttribute('data-screen-x')).toBe('682.0');
 
     // Zoom
     act(() => {
       runtime.store.setCamera({ ...cam0, zoom: 2 });
     });
     expect(getPin()?.getAttribute('data-screen-x')).toBe('680.0');
+    expect(getDirBadge()?.getAttribute('data-screen-x')).toBe('744.0');
 
     // Top-locked Ortho
     act(() => {
@@ -149,5 +158,6 @@ describe('ScanAnalysisOverlay', () => {
     });
     expect(getPin()?.getAttribute('data-screen-x')).toBe('670.0');
     expect(getHandle()?.getAttribute('data-screen-x')).toBe('640.0');
+    expect(getDirBadge()?.getAttribute('data-screen-x')).toBe('718.0');
   });
 });

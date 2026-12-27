@@ -52,6 +52,8 @@ describe('ScanSolidsOverlay', () => {
         label: 'Cyl Axis 1',
       },
       hybridBadge: { positionMm: { x: 0, y: 12, z: 10 }, label: 'Mesh-only (+0.2 mm)' },
+      reliefPins: [{ id: 'rel-1', label: 'R1 +0.6', positionMm: { x: 8, y: 4, z: 12 } }],
+      patternGhosts: [{ id: 'ghost-2', label: '#2', positionMm: { x: 30, y: 0, z: 5 } }],
     });
   });
 
@@ -126,6 +128,8 @@ describe('ScanSolidsOverlay', () => {
     const p1Base = readCoords('scan-solids-bridge-p1-pin');
     const axisBase = readCoords('scan-solids-axis-pin');
     const badgeBase = readCoords('scan-solids-hybrid-badge');
+    const reliefBase = readCoords('scan-relief-pin-rel-1');
+    const ghostBase = readCoords('scan-pattern-ghost-ghost-2');
 
     // Pan
     act(() => {
@@ -134,6 +138,8 @@ describe('ScanSolidsOverlay', () => {
     const p1Pan = readCoords('scan-solids-bridge-p1-pin');
     expect(p1Pan.x).toBeLessThan(p1Base.x);
     expect(p1Pan.y).toBeLessThan(p1Base.y);
+    expect(readCoords('scan-relief-pin-rel-1').x).toBeLessThan(reliefBase.x);
+    expect(readCoords('scan-pattern-ghost-ghost-2').y).toBeLessThan(ghostBase.y);
 
     // Zoom
     act(() => {
@@ -141,6 +147,7 @@ describe('ScanSolidsOverlay', () => {
     });
     const p1Zoom = readCoords('scan-solids-bridge-p1-pin');
     expect(p1Zoom.x - 400).toBeCloseTo((p1Base.x - 400) * 2, 1);
+    expect(readCoords('scan-relief-pin-rel-1').x - 400).toBeCloseTo((reliefBase.x - 400) * 2, 1);
 
     // Top-locked Ortho
     act(() => {
@@ -150,5 +157,6 @@ describe('ScanSolidsOverlay', () => {
     const badgeOrtho = readCoords('scan-solids-hybrid-badge');
     expect(axisOrtho.x).not.toBeCloseTo(axisBase.x, 1);
     expect(badgeOrtho.y).not.toBeCloseTo(badgeBase.y, 1);
+    expect(readCoords('scan-pattern-ghost-ghost-2').x).not.toBeCloseTo(ghostBase.x, 1);
   });
 });
