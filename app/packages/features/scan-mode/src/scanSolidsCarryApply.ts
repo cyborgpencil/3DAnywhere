@@ -43,7 +43,7 @@ export type CarryApplyArgs = {
 
 export function getActiveScanMesh(
   bridge: ScanSessionBridge,
-  s: ScanSessionUiState,
+  s: { readonly activeScan: ScanSessionUiState['activeScan'] },
 ): ScanMeshData | null {
   if (!s.activeScan) return null;
   const rec = bridge.getScanRecord(s.activeScan);

@@ -37,7 +37,7 @@ function useReliefOverlaySync(
   activeMesh: ReturnType<typeof getActiveScanMesh>,
   reliefResult: ReturnType<typeof applyVariableOffsetRelief> | null,
 ): void {
-  const publishedRef = useRef(false);
+  const lastPublishedRef = useRef<{ scanId: string; result: unknown } | null>(null);
   useEffect(() => {
     if (
       !s.active ||
@@ -48,10 +48,17 @@ function useReliefOverlaySync(
       !s.activeScan ||
       !activeMesh
     ) {
-      if (publishedRef.current) {
-        publishedRef.current = false;
+      if (lastPublishedRef.current !== null) {
+        lastPublishedRef.current = null;
         bridge.setPreviewOverlay(null);
       }
+      return;
+    }
+    const scanId = s.activeScan.id;
+    if (
+      lastPublishedRef.current?.scanId === scanId &&
+      lastPublishedRef.current.result === reliefResult
+    ) {
       return;
     }
     const vCount = Math.floor(activeMesh.positions.length / 3);
@@ -60,9 +67,9 @@ function useReliefOverlaySync(
         ? reliefResult.vertexColors.slice(0, vCount * 3)
         : null;
     if (!colSlice) return;
-    publishedRef.current = true;
+    lastPublishedRef.current = { scanId, result: reliefResult };
     bridge.setPreviewOverlay({
-      scanId: s.activeScan.id,
+      scanId,
       heatmapMesh: {
         positions: activeMesh.positions,
         indices: activeMesh.indices,
@@ -326,9 +333,11 @@ export function useScanSolidsP1Actions(deps: {
   const pathChoices = useMemo(() => collectScanPathChoices(doc), [doc]);
   const planeChoices = useMemo(() => collectMirrorPlaneChoices(doc), [doc]);
   const axisChoices = useMemo(() => collectPatternAxisChoices(doc), [doc]);
+  const activeScan = s.activeScan;
   const activeMesh = useMemo(
-    () => (s.active && s.activeTool === 'solids' ? getActiveScanMesh(bridge, s) : null),
-    [bridge, s],
+    () =>
+      s.active && s.activeTool === 'solids' ? getActiveScanMesh(bridge, { activeScan }) : null,
+    [activeScan, bridge, s.active, s.activeTool],
   );
   const rd = useReliefDerived(bridge, s, tab, r, activeMesh);
   const patternGhosts = usePatternGhosts(s, tab, c, activeMesh, axisChoices);
