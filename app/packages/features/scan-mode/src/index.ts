@@ -328,3 +328,28 @@ export type {
   ScanWallThicknessResult,
 } from './scanAnalysisTypes';
 export { ScanAnalysisPanel } from './ui/ScanAnalysisPanel';
+export {
+  buildHistoryParamEditCommand,
+  collectLinkedReHistory,
+  runSafeHistoryRebuild,
+  validateFinishedPartBodies,
+} from './scanSolidValidation';
+export type {
+  ScanExportFormat,
+  ScanExportOptions,
+  ScanExportResolution,
+  ScanExportUnits,
+  ScanHistoryEntry,
+  ScanHistoryEntrySource,
+  ScanPartBodyKind,
+  ScanPartCheckSource,
+  ScanPartValidationReport,
+  ScanStepExportKind,
+  ScanValidateChromeProps,
+  ScanValidateExportTab,
+  ScanValidationChecklistSummary,
+  ScanValidationIssue,
+  ScanValidationIssueKind,
+  ScanValidationOverlayState,
+} from './scanValidationTypes';
+export { ScanValidateExportPanel } from './ui/ScanValidateExportPanel';

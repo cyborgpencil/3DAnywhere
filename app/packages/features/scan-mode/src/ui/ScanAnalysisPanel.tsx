@@ -1,5 +1,6 @@
 import './scanPanels.css';
 import type { ReactElement } from 'react';
+import { ScanDraftNumberInput } from './ScanDraftNumberInput';
 import type { BasePlaneName } from '@3da/core';
 import type {
   ScanAnalysisChromeProps,
@@ -178,17 +179,14 @@ function AnalysisParamControls(props: ScanAnalysisChromeProps): ReactElement {
         <>
           <div className="scan-panel__row">
             <span>Tol (mm)</span>
-            <input
-              type="number"
-              step={0.05}
-              min={0.01}
-              className="scan-panel__input"
-              data-testid="scan-analysis-tol"
+            <ScanDraftNumberInput
+              testId="scan-analysis-tol"
+              ariaLabel="Deviation tolerance in mm"
               value={props.toleranceMm}
-              onChange={(e) => {
-                const v = Number.parseFloat(e.target.value);
-                if (Number.isFinite(v) && v >= 0.01) props.onChangeToleranceMm(v);
-              }}
+              min={0.01}
+              max={50}
+              step={0.05}
+              onCommit={props.onChangeToleranceMm}
             />
           </div>
           <div className="scan-panel__row">
@@ -214,34 +212,28 @@ function AnalysisParamControls(props: ScanAnalysisChromeProps): ReactElement {
       {props.tab === 'clearance' || props.tab === 'interference' ? (
         <div className="scan-panel__row">
           <span>Target clr</span>
-          <input
-            type="number"
-            step={0.05}
-            min={0.01}
-            className="scan-panel__input"
-            data-testid="scan-analysis-clr"
+          <ScanDraftNumberInput
+            testId="scan-analysis-clr"
+            ariaLabel="Target clearance in mm"
             value={props.targetClearanceMm}
-            onChange={(e) => {
-              const v = Number.parseFloat(e.target.value);
-              if (Number.isFinite(v) && v >= 0.01) props.onChangeTargetClearanceMm(v);
-            }}
+            min={0.01}
+            max={50}
+            step={0.05}
+            onCommit={props.onChangeTargetClearanceMm}
           />
         </div>
       ) : null}
       {props.tab === 'thickness' ? (
         <div className="scan-panel__row">
           <span>Min wall</span>
-          <input
-            type="number"
-            step={0.2}
-            min={0.1}
-            className="scan-panel__input"
-            data-testid="scan-analysis-minwall"
+          <ScanDraftNumberInput
+            testId="scan-analysis-minwall"
+            ariaLabel="Minimum wall thickness in mm"
             value={props.minWallMm}
-            onChange={(e) => {
-              const v = Number.parseFloat(e.target.value);
-              if (Number.isFinite(v) && v >= 0.1) props.onChangeMinWallMm(v);
-            }}
+            min={0.1}
+            max={100}
+            step={0.2}
+            onCommit={props.onChangeMinWallMm}
           />
         </div>
       ) : null}

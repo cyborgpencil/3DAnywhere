@@ -1,5 +1,6 @@
 import './scanPanels.css';
 import type { ReactElement } from 'react';
+import { ScanDraftNumberInput } from './ScanDraftNumberInput';
 import type { ScanNode } from '@3da/core';
 import type { ClearanceOffsetResult } from '../scanClearanceOffset';
 import { CLEARANCE_PRESETS, type ClearancePresetId } from '../scanClearancePresets';
@@ -65,31 +66,26 @@ function ClearanceSection(props: ScanSketchFitPanelProps): ReactElement {
       </div>
       <div className="scan-panel__row">
         <span>Offset (mm)</span>
-        <input
-          type="number"
-          step={0.05}
-          className="scan-panel__input"
-          data-testid="scan-fit-offset-mm"
+        <ScanDraftNumberInput
+          testId="scan-fit-offset-mm"
+          ariaLabel="Clearance offset in mm"
           value={props.offsetMm}
-          onChange={(e) => {
-            const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v)) props.onChangeOffsetMm(v);
-          }}
+          min={-50}
+          max={50}
+          step={0.05}
+          onCommit={props.onChangeOffsetMm}
         />
       </div>
       <div className="scan-panel__row">
         <span>Wall (mm)</span>
-        <input
-          type="number"
-          step={0.1}
-          min={0}
-          className="scan-panel__input"
-          data-testid="scan-fit-wall-mm"
+        <ScanDraftNumberInput
+          testId="scan-fit-wall-mm"
+          ariaLabel="Outer wall thickness in mm"
           value={props.wallThicknessMm}
-          onChange={(e) => {
-            const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v) && v >= 0) props.onChangeWallMm(v);
-          }}
+          min={0}
+          max={50}
+          step={0.1}
+          onCommit={props.onChangeWallMm}
         />
       </div>
       {props.offsetEnabled && props.offsetResult ? (
@@ -120,17 +116,14 @@ export function ScanSketchFitPanel(props: ScanSketchFitPanelProps): ReactElement
       </div>
       <div className="scan-panel__row">
         <span>Fit tol (mm)</span>
-        <input
-          type="number"
-          step={0.05}
-          min={0.02}
-          className="scan-panel__input"
-          data-testid="scan-fit-tol"
+        <ScanDraftNumberInput
+          testId="scan-fit-tol"
+          ariaLabel="Sketch fit tolerance in mm"
           value={props.fitToleranceMm}
-          onChange={(e) => {
-            const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v) && v >= 0.02) props.onChangeFitTolerance(v);
-          }}
+          min={0.02}
+          max={10}
+          step={0.05}
+          onCommit={props.onChangeFitTolerance}
         />
       </div>
       {c ? (

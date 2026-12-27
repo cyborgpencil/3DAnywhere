@@ -1,4 +1,13 @@
-import { EndType, JoinType, areaD, inflatePathsD, type PathD, type PathsD } from 'clipper2-ts';
+import {
+  EndType,
+  FillRule,
+  JoinType,
+  areaD,
+  inflatePathsD,
+  unionD,
+  type PathD,
+  type PathsD,
+} from 'clipper2-ts';
 import {
   addSketchEntityCommand,
   upsertScanReFeatureCommand,
@@ -82,8 +91,9 @@ export function computeClearanceOffset(
       collapsedCount: 0,
     };
   }
-  const srcPaths: PathsD = valid.map(toPathD);
-  // Ensure outer loop has positive CCW winding and nested holes keep opposite CW winding.
+  const rawPaths: PathsD = valid.map(toPathD);
+  // Normalize winding via EvenOdd union so same-wound outer+hole rings keep inner holes.
+  const srcPaths: PathsD = unionD(rawPaths, FillRule.EvenOdd, 4);
   const srcArea = sumAbsArea(srcPaths);
   const offPaths = runInflate(srcPaths, opts.offsetMm, opts);
   const collapsedCount = Math.max(0, srcPaths.length - offPaths.length);

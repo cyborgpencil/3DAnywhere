@@ -166,9 +166,12 @@ describe('createRetainedPoints', () => {
       removed: 0,
       updated: 0,
     });
-    const entryGroup = group.children[0] as Group;
-    const hmGroup = entryGroup.children.find((c) => c.name === 'scan-heatmap-group') as Group;
+    // Heatmap group attaches to world-space root (not entryGroup) to prevent double-transform by cloud.transform.
+    const hmGroup = group.children.find((c) => c.name === 'scan-heatmap-group') as Group;
     expect(hmGroup).toBeDefined();
+    expect(
+      (group.children[0] as Group).children.find((c) => c.name === 'scan-heatmap-group'),
+    ).toBeUndefined();
     const hmMesh = hmGroup.children.find((c): c is Mesh => c.name === 'scan-heatmap-overlay');
     const clipQuad = hmGroup.children.find((c): c is Mesh => c.name === 'scan-heatmap-clip-plane');
     expect(hmMesh?.geometry.getAttribute('color')).toBeDefined();

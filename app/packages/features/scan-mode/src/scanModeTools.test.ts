@@ -234,10 +234,11 @@ describe('buildScanModeRailActions', () => {
     expect(onOpenHybridBoolean).toHaveBeenCalledTimes(1);
   });
 
-  it('includes Analyze button on the Scan rail when onOpenAnalyze is provided', () => {
+  it('includes Analyze and Validate buttons on the Scan rail when handlers are provided', () => {
     const onOpenAnalyze = vi.fn();
+    const onOpenValidate = vi.fn();
     const actions = buildScanModeRailActions({
-      activeTool: 'analyze',
+      activeTool: 'validate',
       hasScan: true,
       hasMesh: true,
       onOpenImport: vi.fn(),
@@ -248,12 +249,17 @@ describe('buildScanModeRailActions', () => {
       onOpenReconstruct: vi.fn(),
       onOpenSlice: vi.fn(),
       onOpenAnalyze,
+      onOpenValidate,
       onConvertToMesh: vi.fn(),
     });
     const analyze = actions.find((a) => a.testId === 'rail-scan-analyze');
+    const validate = actions.find((a) => a.testId === 'rail-scan-validate');
     expect(analyze?.enabled).toBe(true);
-    expect(analyze?.active).toBe(true);
+    expect(validate?.enabled).toBe(true);
+    expect(validate?.active).toBe(true);
     analyze?.onTap?.();
+    validate?.onTap?.();
     expect(onOpenAnalyze).toHaveBeenCalledTimes(1);
+    expect(onOpenValidate).toHaveBeenCalledTimes(1);
   });
 });

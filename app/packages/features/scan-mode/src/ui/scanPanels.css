@@ -531,3 +531,10 @@
     min-height: 44px;
   }
 }
+
+@media (max-width: 1000px), (pointer: coarse) {
+  .scan-gizmo-handle {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+}

@@ -12,6 +12,7 @@ import { LazyScanChrome } from './LazyScanChrome';
 import type { ScanModeFeatureModule } from './scanModeLoader';
 import { getLoadedScanModeFeature, loadScanModeFeature } from './scanModeLoader';
 import { listAnalysisSources } from './scanAnalysisBridge';
+import { listFinishedPartCheckSources, zoomCameraToIssuePoint } from './scanValidateBridge';
 import { getScanRecordForNode, setScanPreviewOverlay } from './scanRegistry';
 import { commitSurfaceMeshBodyDynamic } from './scanSurfaceBridge';
 import { setScanSurfaceOverlayState } from './scanSurfaceOverlayStore';
@@ -36,6 +37,24 @@ async function resolveLoadedScanFeature(loadedRef: {
   return loaded;
 }
 
+function createValidateBridgeSlice(
+  runtime: ScanModeSessionDeps['runtime'],
+  showToastRef: { current: ScanModeSessionDeps['showToast'] },
+): Partial<ScanSessionBridge> {
+  return {
+    listFinishedPartCheckSources: () =>
+      listFinishedPartCheckSources(runtime, runtime.store.getDocument()),
+    zoomCameraToIssuePoint: (ptMm) => {
+      zoomCameraToIssuePoint(runtime, ptMm);
+    },
+    rebuildFinishedPart: async () => !(await runtime.model.rebuild.rebuild()).error,
+    exportFinishedPartFromScan: async (opts, mode) => {
+      const { exportFinishedPartFromScan } = await import('./scanValidateExport');
+      return exportFinishedPartFromScan(runtime, showToastRef.current, opts, mode);
+    },
+  };
+}
+
 function createScanSessionBridge(args: {
   readonly runtime: ScanModeSessionDeps['runtime'];
   readonly loadedRef: { current: ScanModeFeatureModule | null };
@@ -47,6 +66,7 @@ function createScanSessionBridge(args: {
   return {
     getScanRecord: (scan) => getScanRecordForNode(scan),
     listAnalysisSources: () => listAnalysisSources(runtime, runtime.store.getDocument()),
+    ...createValidateBridgeSlice(runtime, showToastRef),
     setPreviewOverlay: (overlay) => {
       setScanPreviewOverlay(overlay);
     },

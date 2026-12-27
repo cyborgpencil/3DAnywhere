@@ -20,6 +20,7 @@ import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 import { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
 import { useScanSolidsAndChrome } from './useScanChromeAssembly';
 import { useScanAnalysisActions } from './useScanAnalysisActions';
+import { useScanValidateExportActions } from './useScanValidateExportActions';
 import { useScanSurfaceActions } from './useScanSurfaceActions';
 import { useScanPhase3FitActions } from './useScanPhase3FitActions';
 import { useScanCleanupActions, useScanCleanupState } from './useScanCleanupActions';
@@ -366,9 +367,18 @@ function useScanOpenAndActions(
       const scan = s.activeScan;
       if (tool === 'crop' && scan) s.setCropBox(scan.cropBoxMm ?? scan.boundsMm);
       if (tool === 'align') am.syncManualFromActive(scan);
-      if ((tool === 'slice' || tool === 'sketch-fit') && scan) {
-        const midZ = Number(((scan.boundsMm.minZ + scan.boundsMm.maxZ) * 0.5).toFixed(2));
+      if (tool === 'slice' && scan) {
+        const tz = scan.transform?.positionMm.z ?? 0;
+        const midZ = Number(((scan.boundsMm.minZ + scan.boundsMm.maxZ) * 0.5 + tz).toFixed(2));
         s.setSliceOpts((cur) => ({ ...cur, offsetMm: midZ }));
+      }
+      if (tool === 'sketch-fit' && scan) {
+        const tz = scan.transform?.positionMm.z ?? 0;
+        const worldMidZ = Number(((scan.boundsMm.minZ + scan.boundsMm.maxZ) * 0.5 + tz).toFixed(2));
+        const inWorldRange =
+          s.sliceOpts.offsetMm >= scan.boundsMm.minZ + tz &&
+          s.sliceOpts.offsetMm <= scan.boundsMm.maxZ + tz;
+        if (!inWorldRange) s.setSliceOpts((cur) => ({ ...cur, offsetMm: worldMidZ }));
       }
       if (tool === 'repair' && scan && !cleanupState.repairReport) cleanup.onAnalyzeRepair();
       s.setActiveTool((cur) => (cur === tool ? null : tool));
@@ -409,6 +419,7 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
   });
   const phase3 = useScanPhase3FitActions(host, bridge, s, core.sliceResult, lifecycle.exit);
   const analysis = useScanAnalysisActions(host, bridge, s, lifecycle.exit);
+  const validate = useScanValidateExportActions(host, bridge, s, lifecycle.exit);
   const { openTool, actions } = useScanOpenAndActions(core, s, am);
   const { railActions, chromeProps } = useScanSolidsAndChrome({
     host,
@@ -418,6 +429,7 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     am,
     surf,
     analysis,
+    validate,
     phase3,
     openTool,
     convertToMesh: core.convertToMesh,

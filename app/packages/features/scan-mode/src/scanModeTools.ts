@@ -20,7 +20,8 @@ export type ScanToolId =
   | 'surface'
   | 'solids'
   | 'hybrid-boolean'
-  | 'analyze';
+  | 'analyze'
+  | 'validate';
 
 export type ScanModeRailHandlers = {
   readonly activeTool: ScanToolId | null;
@@ -48,6 +49,7 @@ export type ScanModeRailHandlers = {
   readonly onOpenSolids?: (() => void) | undefined;
   readonly onOpenHybridBoolean?: (() => void) | undefined;
   readonly onOpenAnalyze?: (() => void) | undefined;
+  readonly onOpenValidate?: (() => void) | undefined;
   readonly onConvertToMesh: () => void;
 };
 
@@ -320,6 +322,21 @@ function makeSolidsAndAnalysisScanActions(
         h.activeTool === 'analyze',
         noMesh,
         h.onOpenAnalyze,
+      ),
+    );
+  }
+  if (h.onOpenValidate) {
+    out.push(
+      scanAction(
+        'scan.validate',
+        'rail-scan-validate',
+        'Validate',
+        'Watertight checklist, linked history, and CAD/print export',
+        'check',
+        true,
+        h.activeTool === 'validate',
+        '',
+        h.onOpenValidate,
       ),
     );
   }

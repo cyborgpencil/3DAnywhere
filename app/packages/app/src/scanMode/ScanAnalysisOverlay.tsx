@@ -64,6 +64,8 @@ function CutHandle(props: {
   };
   return (
     <div
+      data-gizmo-handle="true"
+      className="scan-gizmo-handle"
       data-testid="scan-analysis-cut-handle"
       data-screen-x={fmtCoord(tip.x)}
       data-screen-y={fmtCoord(tip.y)}

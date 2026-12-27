@@ -1,5 +1,6 @@
 import './scanPanels.css';
 import type { ReactElement } from 'react';
+import { ScanDraftNumberInput } from './ScanDraftNumberInput';
 import type { NodeId, ScanNode, ScanSelectionSet } from '@3da/core';
 import type {
   IcpRegistrationResult,
@@ -169,17 +170,14 @@ function RegisterControlsSection(props: ScanRegisterPanelProps): ReactElement {
       <RegisterRegionRow {...props} />
       <div className="scan-panel__row">
         <span>Max dist (mm)</span>
-        <input
-          type="number"
-          step={1}
-          min={0.5}
-          className="scan-panel__input"
-          data-testid="scan-reg-max-dist"
+        <ScanDraftNumberInput
+          testId="scan-reg-max-dist"
+          ariaLabel="Max ICP distance in mm"
           value={props.maxDistanceMm}
-          onChange={(e) => {
-            const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v) && v >= 0.5) props.onChangeMaxDistance(v);
-          }}
+          min={0.5}
+          max={500}
+          step={1}
+          onCommit={props.onChangeMaxDistance}
         />
       </div>
     </>

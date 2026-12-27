@@ -13,9 +13,23 @@ let cachedStepExport: { readonly key: string; readonly file: File } | null = nul
 let stepPrewarmInFlight: string | null = null;
 
 export function collectStepHandleIds(runtime: AppRuntime): string[] {
+  const doc = runtime.store.getDocument();
+  const byFeature = new Map<string, boolean>();
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'body' && node.sourceFeatureId) {
+      byFeature.set(node.sourceFeatureId, node.visible);
+    }
+  }
   return [
-    ...runtime.model.rebuild.getMeshes().map((view) => view.handleId),
+    ...runtime.model.rebuild
+      .getMeshes()
+      .filter((view) => !view.featureId || byFeature.get(view.featureId) !== false)
+      .map((view) => view.handleId),
     ...getImportedBodies()
+      .filter((record) => {
+        const node = doc.nodes[record.bodyId];
+        return !(node?.kind === 'body' && !node.visible);
+      })
       .map((record) => record.kernelHandleId)
       .filter((id): id is string => id !== undefined),
   ];
@@ -111,9 +125,16 @@ export function prewarmStepExport(runtime: AppRuntime): void {
 }
 
 export function collectVisibleMeshOnlyBodyNames(doc: ProjectDocument): readonly string[] {
-  return getMeshBodies(doc)
+  const names = getMeshBodies(doc)
     .filter((b) => b.visible)
     .map((b) => b.name);
+  for (const record of getImportedBodies()) {
+    if (record.kernelHandleId) continue;
+    const node = doc.nodes[record.bodyId];
+    if (node?.kind === 'body' && !node.visible) continue;
+    names.push(node?.name ?? record.fileName);
+  }
+  return names;
 }
 
 function summarizeMeshNames(meshNames: readonly string[], maxLen: number): string {

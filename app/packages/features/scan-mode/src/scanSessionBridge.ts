@@ -24,6 +24,13 @@ import type {
   ScanAnalysisOverlayState,
   ScanAnalysisSourceItem,
 } from './scanAnalysisTypes';
+import type {
+  ScanExportOptions,
+  ScanPartCheckSource,
+  ScanValidateChromeProps,
+  ScanValidationIssue,
+  ScanValidationOverlayState,
+} from './scanValidationTypes';
 import type { ScanSketch3dChromeProps, ScanSurfaceChromeProps } from './scanSurfaceTypes';
 import type { ScanSurfaceOverlayPayload } from './useScanSurfaceActions';
 import type {
@@ -54,11 +61,13 @@ export type ScanModeFeatureApi = Pick<
     Pick<
       typeof ScanModeApi,
       | 'buildFittedSketchCommands'
+      | 'buildHistoryParamEditCommand'
       | 'buildPrimitiveCircleCommands'
       | 'buildPrimitiveCylinderCommands'
       | 'buildPrimitivePlaneCommands'
       | 'buildRegistrationRecordCommand'
       | 'buildSnapped3DSketchCommands'
+      | 'collectLinkedReHistory'
       | 'computeClearanceAndInterference'
       | 'computeClearanceOffset'
       | 'computeDeviationHeatmap'
@@ -71,8 +80,10 @@ export type ScanModeFeatureApi = Pick<
       | 'pickScanSurfacePoint'
       | 'probeDeviationAtPoint'
       | 'refineRegistrationIcp'
+      | 'runSafeHistoryRebuild'
       | 'snapStrokeToScanMesh'
       | 'solveKabschRigidTransform'
+      | 'validateFinishedPartBodies'
     >
   >;
 
@@ -140,6 +151,9 @@ export type ScanChromeRenderProps = {
   readonly analysisPanelProps?: ScanAnalysisChromeProps | undefined;
   readonly analysisOverlayState?: ScanAnalysisOverlayState | undefined;
   readonly onDragAnalysisCutOffset?: ((nextOffsetMm: number) => void) | undefined;
+  readonly validatePanelProps?: ScanValidateChromeProps | undefined;
+  readonly validationOverlayState?: ScanValidationOverlayState | undefined;
+  readonly onZoomToValidationIssue?: ((issue: ScanValidationIssue) => void) | undefined;
   readonly sliceExtraProps?: Partial<ScanSlicePanelProps> | undefined;
   readonly overlayState?: ScanViewportOverlayState | undefined;
   readonly onPickViewportRay?:
@@ -182,6 +196,16 @@ export type ScanPreviewOverlaySpec = {
 export type ScanSessionBridge = {
   readonly getScanRecord: (scan: ScanNode) => { readonly cloud: ScanPointCloudData } | undefined;
   readonly listAnalysisSources?: (() => readonly ScanAnalysisSourceItem[]) | undefined;
+  readonly listFinishedPartCheckSources?: (() => readonly ScanPartCheckSource[]) | undefined;
+  readonly zoomCameraToIssuePoint?:
+    ((ptMm: { x: number; y: number; z: number }) => void) | undefined;
+  readonly rebuildFinishedPart?: (() => Promise<boolean>) | undefined;
+  readonly exportFinishedPartFromScan?:
+    | ((
+        opts: ScanExportOptions,
+        mode: 'download' | 'share',
+      ) => Promise<'exported' | 'shared' | 'blocked-mesh-only' | 'empty' | 'unavailable'>)
+    | undefined;
   readonly setPreviewOverlay: (overlay: ScanPreviewOverlaySpec | null) => void;
   readonly setSurfaceOverlay?: ((overlay: ScanSurfaceOverlayPayload | null) => void) | undefined;
   readonly setSolidsOverlay?: ((overlay: ScanSolidsOverlayPayload | null) => void) | undefined;

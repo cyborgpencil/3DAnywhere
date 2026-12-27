@@ -11,6 +11,7 @@ import type { ScanSliceResult } from './scanTypes';
 import type { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
 import type { useScanAnalysisActions } from './useScanAnalysisActions';
 import type { useScanCleanupActions } from './useScanCleanupActions';
+import type { useScanValidateExportActions } from './useScanValidateExportActions';
 import { useScanRailAndChrome, useScanViewportRayPicker } from './useScanLayerActions';
 import type { useScanPhase3FitActions } from './useScanPhase3FitActions';
 import { useScanSolidsActions } from './useScanSolidsActions';
@@ -24,6 +25,7 @@ type ScanSolidsChromeArgs = {
   readonly am: ReturnType<typeof useScanAlignMeasureActions>;
   readonly surf: ReturnType<typeof useScanSurfaceActions>;
   readonly analysis: ReturnType<typeof useScanAnalysisActions>;
+  readonly validate: ReturnType<typeof useScanValidateExportActions>;
   readonly phase3: ReturnType<typeof useScanPhase3FitActions>;
   readonly openTool: (tool: ScanToolId) => void;
   readonly convertToMesh: () => Promise<void>;
@@ -40,6 +42,7 @@ function mergeAllScanChromeProps(
   surf: ReturnType<typeof useScanSurfaceActions>,
   solids: ReturnType<typeof useScanSolidsActions>,
   analysis: ReturnType<typeof useScanAnalysisActions>,
+  validate: ReturnType<typeof useScanValidateExportActions>,
 ) {
   if (!base) return null;
   const probePicking = s.activeTool === 'analyze' && analysis.overlayState.probeActive;
@@ -58,11 +61,14 @@ function mergeAllScanChromeProps(
     analysisPanelProps: analysis.panelProps,
     analysisOverlayState: analysis.overlayState,
     onDragAnalysisCutOffset: analysis.setCutOffsetMm,
+    validatePanelProps: validate.panelProps,
+    validationOverlayState: validate.overlayState,
+    onZoomToValidationIssue: validate.onZoomToIssue,
   };
 }
 
 export function useScanSolidsAndChrome(args: ScanSolidsChromeArgs) {
-  const { host, bridge, s, runner, am, surf, analysis, phase3, onExitToParts } = args;
+  const { host, bridge, s, runner, am, surf, analysis, validate, phase3, onExitToParts } = args;
   const solids = useScanSolidsActions({ host, bridge, s, onExitToParts });
   const hasSolidsContext =
     solids.solidsProps.closedSketches.length > 0 ||
@@ -108,6 +114,7 @@ export function useScanSolidsAndChrome(args: ScanSolidsChromeArgs) {
         surf,
         solids,
         analysis,
+        validate,
       ),
     [
       am,
@@ -121,6 +128,7 @@ export function useScanSolidsAndChrome(args: ScanSolidsChromeArgs) {
       s,
       solids,
       surf,
+      validate,
     ],
   );
   return { railActions, chromeProps: enrichedChromeProps };

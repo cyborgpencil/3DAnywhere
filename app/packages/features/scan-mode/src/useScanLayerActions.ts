@@ -105,72 +105,36 @@ function buildScanRailActionHandlers(
   openTool: (tool: ScanToolId) => void,
   convertToMesh: () => Promise<void>,
 ) {
+  const open = (t: ScanToolId) => () => {
+    openTool(t);
+  };
   return {
     activeTool,
     hasScan,
     hasMesh,
     hasSolidsContext,
     hasHybridOperands,
-    onOpenImport: () => {
-      openTool('import');
-    },
-    onOpenLayers: () => {
-      openTool('layers');
-    },
-    onOpenSelect: () => {
-      openTool('select');
-    },
-    onOpenAlign: () => {
-      openTool('align');
-    },
-    onOpenMeasure: () => {
-      openTool('measure');
-    },
-    onOpenRegister: () => {
-      openTool('register');
-    },
-    onOpenPrimitives: () => {
-      openTool('primitives');
-    },
-    onOpenSketchFit: () => {
-      openTool('sketch-fit');
-    },
-    onOpenCrop: () => {
-      openTool('crop');
-    },
-    onOpenClean: () => {
-      openTool('clean');
-    },
-    onOpenRepair: () => {
-      openTool('repair');
-    },
-    onOpenDecimate: () => {
-      openTool('decimate');
-    },
-    onOpenRemesh: () => {
-      openTool('remesh');
-    },
-    onOpenReconstruct: () => {
-      openTool('reconstruct');
-    },
-    onOpenSlice: () => {
-      openTool('slice');
-    },
-    onOpenSketch3d: () => {
-      openTool('sketch-3d');
-    },
-    onOpenSurface: () => {
-      openTool('surface');
-    },
-    onOpenSolids: () => {
-      openTool('solids');
-    },
-    onOpenHybridBoolean: () => {
-      openTool('hybrid-boolean');
-    },
-    onOpenAnalyze: () => {
-      openTool('analyze');
-    },
+    onOpenImport: open('import'),
+    onOpenLayers: open('layers'),
+    onOpenSelect: open('select'),
+    onOpenAlign: open('align'),
+    onOpenMeasure: open('measure'),
+    onOpenRegister: open('register'),
+    onOpenPrimitives: open('primitives'),
+    onOpenSketchFit: open('sketch-fit'),
+    onOpenCrop: open('crop'),
+    onOpenClean: open('clean'),
+    onOpenRepair: open('repair'),
+    onOpenDecimate: open('decimate'),
+    onOpenRemesh: open('remesh'),
+    onOpenReconstruct: open('reconstruct'),
+    onOpenSlice: open('slice'),
+    onOpenSketch3d: open('sketch-3d'),
+    onOpenSurface: open('surface'),
+    onOpenSolids: open('solids'),
+    onOpenHybridBoolean: open('hybrid-boolean'),
+    onOpenAnalyze: open('analyze'),
+    onOpenValidate: open('validate'),
     onConvertToMesh: () => {
       void convertToMesh();
     },

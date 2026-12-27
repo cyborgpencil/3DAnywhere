@@ -199,7 +199,7 @@ export function computeWallThicknessHeatmap(
   const normals = prepared.vertexNormals;
   const activeMask = buildActiveMask(vCount, sourceMesh.indices, opts.sourceTriangleFilter);
   const valuesMm = new Float32Array(vCount);
-  const eps = 0.05;
+  const eps = Math.min(0.05, Math.max(1e-3, opts.minWallMm * 0.05));
   const ray = new Ray();
   let minT = Number.POSITIVE_INFINITY;
   let maxT = 0;

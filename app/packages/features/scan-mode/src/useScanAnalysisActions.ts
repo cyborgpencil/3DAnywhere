@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureHostContext, Vec3, Vec3Mm, WorldScanClipPlane } from '@3da/core';
 import type {
   ScanAnalysisChromeProps,
@@ -224,6 +224,45 @@ function useAnalysisState() {
   };
 }
 
+function worldPositionsForSource(src: ScanAnalysisSourceItem): Float32Array {
+  const tf = src.transform;
+  const p = src.mesh.positions;
+  if (!tf) return p;
+  const rx = (tf.rotationDeg.x * Math.PI) / 180;
+  const ry = (tf.rotationDeg.y * Math.PI) / 180;
+  const rz = (tf.rotationDeg.z * Math.PI) / 180;
+  const hasRot = Math.abs(rx) > 1e-6 || Math.abs(ry) > 1e-6 || Math.abs(rz) > 1e-6;
+  const tx = tf.positionMm.x;
+  const ty = tf.positionMm.y;
+  const tz = tf.positionMm.z;
+  if (!hasRot && Math.abs(tx) < 1e-6 && Math.abs(ty) < 1e-6 && Math.abs(tz) < 1e-6) return p;
+  const out = new Float32Array(p.length);
+  const cx = Math.cos(rx);
+  const sx = Math.sin(rx);
+  const cy = Math.cos(ry);
+  const sy = Math.sin(ry);
+  const cz = Math.cos(rz);
+  const sz = Math.sin(rz);
+  for (let i = 0; i < p.length; i += 3) {
+    let x = p[i] ?? 0;
+    let y = p[i + 1] ?? 0;
+    let z = p[i + 2] ?? 0;
+    if (hasRot) {
+      const y1 = y * cx - z * sx;
+      const z1 = y * sx + z * cx;
+      const x2 = x * cy + z1 * sy;
+      const z2 = -x * sy + z1 * cy;
+      x = x2 * cz - y1 * sz;
+      y = x2 * sz + y1 * cz;
+      z = z2;
+    }
+    out[i] = x + tx;
+    out[i + 1] = y + ty;
+    out[i + 2] = z + tz;
+  }
+  return out;
+}
+
 function useAnalysisHeatmapSync(
   bridge: ScanSessionBridge,
   s: ScanSessionUiState,
@@ -232,19 +271,27 @@ function useAnalysisHeatmapSync(
   heatmapCleared: boolean,
   sectionCut: ScanSectionCutSpec,
 ) {
+  const publishedRef = useRef(false);
   useEffect(() => {
-    if (s.activeTool !== 'analyze' || !src || !colors || heatmapCleared) return;
+    if (s.activeTool !== 'analyze' || !src || !colors || heatmapCleared) {
+      if (publishedRef.current) {
+        publishedRef.current = false;
+        bridge.setPreviewOverlay(null);
+      }
+      return;
+    }
+    publishedRef.current = true;
     const scanNodeId = src.id.startsWith('scan:') ? src.id.slice(5) : (s.activeScan?.id ?? src.id);
-    bridge.setPreviewOverlay({
-      scanId: scanNodeId,
-      heatmapMesh: {
-        positions: src.mesh.positions,
-        indices: src.mesh.indices,
-        normals: src.mesh.normals,
-        vertexColors: colors,
-        clipPlane: toClipPlane(sectionCut),
-      },
-    });
+    const wp = worldPositionsForSource(src);
+    const wn = src.transform ? undefined : src.mesh.normals;
+    const hm = {
+      positions: wp,
+      indices: src.mesh.indices,
+      ...(wn ? { normals: wn } : {}),
+      vertexColors: colors,
+      clipPlane: toClipPlane(sectionCut),
+    };
+    bridge.setPreviewOverlay({ scanId: scanNodeId, heatmapMesh: hm });
   }, [bridge, colors, heatmapCleared, s.activeScan?.id, s.activeTool, sectionCut, src]);
 }
 

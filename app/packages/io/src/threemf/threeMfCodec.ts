@@ -229,11 +229,12 @@ function buildThreeMfPalette(
   return { palette, objectMaterials };
 }
 
-/** Packs one or more millimetre meshes into a 3MF zip, optionally with `<basematerials>` colors. */
+/** Packs one or more meshes into a 3MF zip, optionally with `<basematerials>` colors and unit header. */
 export function writeThreeMf(
   meshes: readonly ImportedMesh[],
   objectName = 'Part',
   colorsHex?: readonly (string | undefined)[],
+  unit: 'millimeter' | 'inch' = 'millimeter',
 ): Uint8Array {
   const { palette, objectMaterials } = buildThreeMfPalette(meshes.length, colorsHex);
   const hasMaterials = palette.length > 0;
@@ -289,7 +290,7 @@ ${triangles.join('\n')}
   }
   assertTriangleCount(totalTriangles);
   const model = `<?xml version="1.0" encoding="UTF-8"?>
-<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+<model unit="${unit}" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
   <resources>
 ${baseMaterialsBlock}${objects.join('\n')}
   </resources>

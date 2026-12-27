@@ -4,6 +4,7 @@ import type { ScanChromeRenderProps } from '../../../features/scan-mode/src/scan
 import { ScanAlignMeasureOverlay } from './ScanAlignMeasureOverlay';
 import { ScanSolidsOverlay } from './ScanSolidsOverlay';
 import { ScanAnalysisOverlay } from './ScanAnalysisOverlay';
+import { ScanValidationOverlay } from './ScanValidationOverlay';
 import { loadScanModeFeature } from './scanModeLoader';
 
 const LazyImport = lazy(() =>
@@ -59,6 +60,9 @@ const LazyHybridBool = lazy(() =>
 );
 const LazyAnalyze = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanAnalysisPanel })),
+);
+const LazyValidate = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanValidateExportPanel })),
 );
 
 export type LazyScanChromeProps = ScanChromeRenderProps;
@@ -185,6 +189,9 @@ function renderScanToolBody(props: LazyScanChromeProps): ReactElement | null {
   if (props.activeTool === 'hybrid-boolean' && props.hybridBooleanPanelProps) {
     return <LazyHybridBool {...props.hybridBooleanPanelProps} />;
   }
+  if (props.activeTool === 'validate' && props.validatePanelProps) {
+    return <LazyValidate {...props.validatePanelProps} />;
+  }
   const scan = props.activeScan;
   if (!scan) return null;
   const subBody = renderScanCleanupBody(props, scan) ?? renderScanAlignMeasureBody(props);
@@ -264,6 +271,13 @@ function renderScanOverlays(props: LazyScanChromeProps): ReactElement {
         onDragCutOffset={props.onDragAnalysisCutOffset ?? (() => undefined)}
       />
     ) : null;
+  const validationOverlay =
+    props.validationOverlayState && props.validationOverlayState.issues.length > 0 ? (
+      <ScanValidationOverlay
+        state={props.validationOverlayState}
+        onZoomToIssue={props.onZoomToValidationIssue ?? (() => undefined)}
+      />
+    ) : null;
   return (
     <>
       {showOverlay ? (
@@ -274,6 +288,7 @@ function renderScanOverlays(props: LazyScanChromeProps): ReactElement {
         />
       ) : null}
       {analysisOverlay}
+      {validationOverlay}
       <ScanSolidsOverlay />
     </>
   );

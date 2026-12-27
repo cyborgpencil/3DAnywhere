@@ -1,5 +1,6 @@
 import './scanPanels.css';
 import type { ReactElement } from 'react';
+import { ScanDraftNumberInput } from './ScanDraftNumberInput';
 import type { ScanNode, ScanSelectionSet } from '@3da/core';
 import type { FittedPrimitive } from '../scanPrimitives';
 
@@ -109,17 +110,14 @@ export function ScanPrimitivesPanel(props: ScanPrimitivesPanelProps): ReactEleme
       <PrimitiveRegionRow {...props} />
       <div className="scan-panel__row">
         <span>Tol (mm)</span>
-        <input
-          type="number"
-          step={0.1}
-          min={0.05}
-          className="scan-panel__input"
-          data-testid="scan-prim-tol"
+        <ScanDraftNumberInput
+          testId="scan-prim-tol"
+          ariaLabel="Primitive fit tolerance in mm"
           value={props.toleranceMm}
-          onChange={(e) => {
-            const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v) && v >= 0.05) props.onChangeTolerance(v);
-          }}
+          min={0.05}
+          max={50}
+          step={0.1}
+          onCommit={props.onChangeTolerance}
         />
       </div>
       <PrimitiveReadout result={props.result} />

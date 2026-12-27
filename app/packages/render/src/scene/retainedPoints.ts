@@ -45,6 +45,7 @@ type PointEntry = {
   revision: number;
   visualKey: string;
   readonly group: Group;
+  hmGroup: Group | null;
 };
 
 function parseColorHex(hex: string | undefined, fallback: number): number {
@@ -342,11 +343,21 @@ function populateCloudGroup(group: Group, cloud: WorldScanCloud): void {
       if (overlayMesh) group.add(overlayMesh);
     }
   }
-  if (cloud.heatmapMesh) {
-    const hmGroup = buildHeatmapOverlayMesh(cloud.heatmapMesh);
-    if (hmGroup) group.add(hmGroup);
-  }
   if (cloud.sectionSlice) buildSliceVisuals(group, cloud.sectionSlice);
+}
+
+function syncHeatmapGroup(parent: Object3D, entry: PointEntry, cloud: WorldScanCloud): void {
+  if (entry.hmGroup) {
+    parent.remove(entry.hmGroup);
+    disposeObject(entry.hmGroup);
+    entry.hmGroup = null;
+  }
+  if (!cloud.visible || !cloud.heatmapMesh) return;
+  const hmGroup = buildHeatmapOverlayMesh(cloud.heatmapMesh);
+  if (hmGroup) {
+    parent.add(hmGroup);
+    entry.hmGroup = hmGroup;
+  }
 }
 
 function clearGroup(group: Group): void {
@@ -372,6 +383,10 @@ export function createRetainedPoints(group: Object3D): RetainedPoints {
         if (!wanted.has(id)) {
           group.remove(entry.group);
           disposeObject(entry.group);
+          if (entry.hmGroup) {
+            group.remove(entry.hmGroup);
+            disposeObject(entry.hmGroup);
+          }
           entries.delete(id);
           removed += 1;
         }
@@ -384,7 +399,14 @@ export function createRetainedPoints(group: Object3D): RetainedPoints {
           child.name = `world-scan-${cloud.id}`;
           populateCloudGroup(child, cloud);
           group.add(child);
-          entries.set(cloud.id, { revision: cloud.revision, visualKey, group: child });
+          const nextEntry: PointEntry = {
+            revision: cloud.revision,
+            visualKey,
+            group: child,
+            hmGroup: null,
+          };
+          syncHeatmapGroup(group, nextEntry, cloud);
+          entries.set(cloud.id, nextEntry);
           created += 1;
         } else if (
           existing.revision !== cloud.revision ||
@@ -393,6 +415,7 @@ export function createRetainedPoints(group: Object3D): RetainedPoints {
         ) {
           clearGroup(existing.group);
           populateCloudGroup(existing.group, cloud);
+          syncHeatmapGroup(group, existing, cloud);
           existing.revision = cloud.revision;
           existing.visualKey = visualKey;
           updated += 1;
@@ -404,6 +427,10 @@ export function createRetainedPoints(group: Object3D): RetainedPoints {
       for (const entry of entries.values()) {
         group.remove(entry.group);
         disposeObject(entry.group);
+        if (entry.hmGroup) {
+          group.remove(entry.hmGroup);
+          disposeObject(entry.hmGroup);
+        }
       }
       entries.clear();
     },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
 import { parseObjMesh, writeObjMesh } from '../mesh/objCodec';
-import { parseThreeMf, writeThreeMf } from './threeMfCodec';
+import { detectThreeMfUnit, parseThreeMf, writeThreeMf } from './threeMfCodec';
 
 const TRI = {
   positionsMm: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
@@ -117,5 +117,33 @@ describe('threeMfCodec (Item 16 colour export)', () => {
     expect(objParsed.positionsMm.length / 3).toBe(4);
     expect(objParsed.triangleCount).toBe(4);
     expect(countRawBadEdges(objParsed.indices)).toBe(0);
+  });
+
+  it('preserves inch units on writeThreeMf and round-trips to millimetres on parseThreeMf', () => {
+    const unitInchCube = {
+      positionsMm: new Float32Array([
+        0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1,
+      ]),
+      indices: new Uint32Array([
+        0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 0, 4, 7, 0, 7, 3, 1,
+        2, 6, 1, 6, 5,
+      ]),
+      triangleCount: 12,
+      unitsAssumed: 'mm' as const,
+    };
+    const bytes = writeThreeMf([unitInchCube], 'InchBox', undefined, 'inch');
+    expect(detectThreeMfUnit(bytes)).toBe('in');
+    const parsed = parseThreeMf(bytes);
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < parsed.positionsMm.length; i += 3) {
+      maxX = Math.max(maxX, parsed.positionsMm[i] ?? 0);
+      maxY = Math.max(maxY, parsed.positionsMm[i + 1] ?? 0);
+      maxZ = Math.max(maxZ, parsed.positionsMm[i + 2] ?? 0);
+    }
+    expect(maxX).toBeCloseTo(25.4, 3);
+    expect(maxY).toBeCloseTo(25.4, 3);
+    expect(maxZ).toBeCloseTo(25.4, 3);
   });
 });
