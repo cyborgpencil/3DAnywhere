@@ -207,4 +207,144 @@ describe('ScanAlignMeasureOverlay (R22 fail-fast & live camera sync)', () => {
     expect(getRegM1()?.getAttribute('data-screen-x')).toBe('700.0');
     expect(getPrimPin()?.getAttribute('data-screen-y')).toBe('330.0');
   });
+
+  it('updates Phase 6 symmetry, multi-section, cone, sphere & torus badges after pan, zoom & Top-locked Ortho', () => {
+    const runtime = createAppRuntime({ storage: createMemoryProjectStorage() });
+    const cam0: CameraState = {
+      ...runtime.store.getCamera(),
+      projection: 'perspective',
+      position: { x: 0, y: -120, z: 90 },
+      target: { x: 0, y: 0, z: 0 },
+      up: { x: 0, y: 0, z: 1 },
+      zoom: 1,
+    };
+    runtime.store.setCamera(cam0);
+    const vp = { width: 1280, height: 720 };
+
+    const findByTestId = (rootEl: Element | null, id: string): Element | null => {
+      if (!rootEl) return null;
+      if (rootEl.getAttribute('data-testid') === id) return rootEl;
+      for (const child of Array.from(rootEl.children)) {
+        const hit = findByTestId(child, id);
+        if (hit) return hit;
+      }
+      return null;
+    };
+
+    const renderWithPrim = (primitivePreview: ScanViewportOverlayState['primitivePreview']) => {
+      const state: ScanViewportOverlayState = {
+        ...makeOverlayState(),
+        symmetryPreview: {
+          plane: {
+            originMm: { x: 10, y: 0, z: 0 },
+            normal: { x: 1, y: 0, z: 0 },
+            xAxis: { x: 0, y: 1, z: 0 },
+            yAxis: { x: 0, y: 0, z: 1 },
+          },
+          rmsErrorMm: 0.12,
+        },
+        multiSectionBadge: { anchorMm: { x: 0, y: 10, z: 5 }, label: '4 planes · 8 loops' },
+        primitivePreview,
+      };
+      act(() => {
+        root?.render(
+          <ImperativeCameraProvider host={runtime.imperativeCamera}>
+            <ViewportOverlayLayer fallbackCamera={cam0} viewport={vp}>
+              <ScanAlignMeasureOverlay
+                state={state}
+                onPickRay={vi.fn()}
+                onDragSliceOffset={vi.fn()}
+              />
+            </ViewportOverlayLayer>
+          </ImperativeCameraProvider>,
+        );
+      });
+    };
+
+    hostEl = document.createElement('div');
+    document.body.appendChild(hostEl);
+    root = createRoot(hostEl);
+
+    renderWithPrim({
+      kind: 'cone',
+      originMm: { x: 0, y: 0, z: 10 },
+      apexMm: { x: -5, y: 15, z: 25 },
+      axis: { x: 0, y: 0, z: 1 },
+      halfAngleDeg: 18,
+      minRadiusMm: 4,
+      maxRadiusMm: 10,
+      heightMm: 16,
+      rmsErrorMm: 0.03,
+      maxErrorMm: 0.05,
+      inlierPct: 95,
+      inlierCount: 30,
+    });
+    expect(findByTestId(hostEl, 'scan-symmetry-badge')?.getAttribute('data-screen-x')).toBe(
+      '660.0',
+    );
+    expect(findByTestId(hostEl, 'scan-multisection-badge')?.getAttribute('data-screen-y')).toBe(
+      '340.0',
+    );
+    expect(findByTestId(hostEl, 'scan-prim-cone-pin')?.getAttribute('data-screen-x')).toBe('630.0');
+
+    // Pan + Zoom + Top-locked Ortho.
+    act(() => {
+      runtime.store.setCamera({ ...cam0, target: { x: 5, y: 5, z: 0 }, zoom: 2 });
+    });
+    expect(findByTestId(hostEl, 'scan-symmetry-badge')?.getAttribute('data-screen-x')).toBe(
+      '660.0',
+    );
+    expect(findByTestId(hostEl, 'scan-multisection-badge')?.getAttribute('data-screen-y')).toBe(
+      '340.0',
+    );
+    expect(findByTestId(hostEl, 'scan-prim-cone-pin')?.getAttribute('data-screen-x')).toBe('600.0');
+
+    act(() => {
+      runtime.store.setCamera({
+        ...cam0,
+        projection: 'orthographic',
+        position: { x: 0, y: 0, z: 200 },
+        target: { x: 0, y: 0, z: 0 },
+        up: { x: 0, y: 1, z: 0 },
+        zoom: 1.5,
+      });
+    });
+    expect(findByTestId(hostEl, 'scan-symmetry-badge')?.getAttribute('data-screen-x')).toBe(
+      '670.0',
+    );
+    expect(findByTestId(hostEl, 'scan-multisection-badge')?.getAttribute('data-screen-y')).toBe(
+      '330.0',
+    );
+    expect(findByTestId(hostEl, 'scan-prim-cone-pin')?.getAttribute('data-screen-x')).toBe('625.0');
+
+    // Verify sphere & torus badges track live camera too.
+    renderWithPrim({
+      kind: 'sphere',
+      centerMm: { x: 10, y: 0, z: 0 },
+      radiusMm: 8,
+      diameterMm: 16,
+      rmsErrorMm: 0.02,
+      maxErrorMm: 0.04,
+      inlierPct: 99,
+      inlierCount: 50,
+    });
+    expect(findByTestId(hostEl, 'scan-prim-sphere-pin')?.getAttribute('data-screen-x')).toBe(
+      '670.0',
+    );
+
+    renderWithPrim({
+      kind: 'torus',
+      centerMm: { x: -10, y: 0, z: 0 },
+      axis: { x: 0, y: 0, z: 1 },
+      majorRadiusMm: 14,
+      minorRadiusMm: 3,
+      rmsErrorMm: 0.04,
+      maxErrorMm: 0.08,
+      inlierPct: 97,
+      inlierCount: 60,
+    });
+    expect(findByTestId(hostEl, 'scan-prim-torus-pin')?.getAttribute('data-screen-x')).toBe(
+      '610.0',
+    );
+  });
 });

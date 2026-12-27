@@ -22,7 +22,16 @@ function buildSliceRange(scan: ScanNode, plane: string) {
   };
 }
 
-function makeAlignProps(scan: ScanNode, am: AlignMeasureApi, onClose: () => void) {
+function makeAlignProps(
+  scan: ScanNode,
+  am: AlignMeasureApi,
+  selectionSets: ReturnType<FeatureHostContext['document']['getDocument']>['scanRe'] extends infer R
+    ? R extends { readonly selections?: infer S }
+      ? NonNullable<S>
+      : readonly []
+    : readonly [],
+  onClose: () => void,
+) {
   return {
     scan,
     tab: am.alignTab,
@@ -59,6 +68,32 @@ function makeAlignProps(scan: ScanNode, am: AlignMeasureApi, onClose: () => void
     onClearTertiary: am.clearTertiary,
     onCreateDatumPlane: am.createDatumPlane,
     onApplyDatum321: am.applyDatum321,
+    symmetryProps: {
+      seedMode: am.sym.symSeedMode,
+      selectionSets,
+      regionSetId: am.sym.symRegionSetId,
+      toleranceMm: am.sym.symTolMm,
+      offsetDeltaMm: am.sym.symOffsetDeltaMm,
+      tiltXDeg: am.sym.symTiltXDeg,
+      tiltYDeg: am.sym.symTiltYDeg,
+      showMirror: am.sym.symShowMirror,
+      pickActive: am.sym.symPickActive,
+      pickCount: am.sym.symPickPts.length,
+      result: am.sym.symResult,
+      error: am.sym.symError,
+      onChangeSeedMode: am.sym.setSymSeedMode,
+      onChangeRegionSet: am.sym.setSymRegionSetId,
+      onChangeTolerance: am.sym.setSymTolMm,
+      onChangeAdjustment: am.sym.applySymAdjustment,
+      onToggleMirror: am.sym.toggleMirroredOverlay,
+      onTogglePick: am.sym.toggleSymPick,
+      onSeed: () => {
+        am.sym.runSeedSymmetry();
+      },
+      onOptimize: am.sym.runOptimizeSymmetry,
+      onCreateDatumPlane: am.sym.createSymmetryDatumPlane,
+      onClose,
+    },
     onClose,
   };
 }
@@ -103,6 +138,60 @@ function makeMeasureProps(
   };
 }
 
+function makeRegisterPanelProps(
+  s: ScanSessionUiState,
+  p3: Phase3FitApi,
+  regSets: ReturnType<FeatureHostContext['document']['getDocument']>['scanRe'] extends infer R
+    ? R extends { readonly selections?: infer S }
+      ? NonNullable<S>
+      : readonly []
+    : readonly [],
+  onClose: () => void,
+) {
+  return {
+    scans: s.scans,
+    movingScanId: p3.reg.movingScanId,
+    fixedScanId: p3.reg.fixedScanId,
+    pickMode: p3.reg.pickMode,
+    pairs: p3.reg.pairs,
+    selectionSets: regSets,
+    regionSetId: p3.reg.regionSetId,
+    maxDistanceMm: p3.reg.maxDistanceMm,
+    kabschResult: p3.reg.kabschResult,
+    icpResult: p3.reg.icpResult,
+    error: p3.reg.regError,
+    onChangeMovingScan: p3.reg.setMovingScanId,
+    onChangeFixedScan: p3.reg.setFixedScanId,
+    onChangePickMode: p3.reg.setPickMode,
+    onAutoSeedPairs: p3.reg.autoSeedPairs,
+    onClearPairs: p3.reg.clearPairs,
+    onChangeRegionSet: p3.reg.setRegionSetId,
+    onChangeMaxDistance: p3.reg.setMaxDistanceMm,
+    onRunKabsch: p3.reg.runKabsch,
+    onRunIcp: p3.reg.runIcp,
+    onApply: p3.reg.applyRegistration,
+    tab: p3.reg.regTab,
+    onChangeTab: p3.reg.setRegTab,
+    globalProps: {
+      scans: s.scans,
+      includedScanIds: p3.reg.globalIncludedIds,
+      fixedScanId: p3.reg.globalFixedScanId,
+      maxDistanceMm: p3.reg.globalMaxDistMm,
+      minOverlapPct: p3.reg.globalMinOverlapPct,
+      result: p3.reg.globalResult,
+      error: p3.reg.globalError,
+      onToggleIncludeScan: p3.reg.toggleIncludeScan,
+      onChangeFixedScan: p3.reg.setGlobalFixedScanId,
+      onChangeMaxDistance: p3.reg.setGlobalMaxDistMm,
+      onChangeMinOverlap: p3.reg.setGlobalMinOverlapPct,
+      onRunGlobal: p3.reg.runGlobalAlign,
+      onApplyGlobal: p3.reg.applyGlobalAlign,
+      onClose,
+    },
+    onClose,
+  };
+}
+
 function makePhase3Props(
   scan: ScanNode,
   host: FeatureHostContext,
@@ -116,30 +205,7 @@ function makePhase3Props(
   const regSets = movingId ? allSets.filter((x) => x.scanId === movingId) : [];
   const primSets = allSets.filter((x) => x.scanId === scan.id);
   return {
-    registerPanelProps: {
-      scans: s.scans,
-      movingScanId: p3.reg.movingScanId,
-      fixedScanId: p3.reg.fixedScanId,
-      pickMode: p3.reg.pickMode,
-      pairs: p3.reg.pairs,
-      selectionSets: regSets,
-      regionSetId: p3.reg.regionSetId,
-      maxDistanceMm: p3.reg.maxDistanceMm,
-      kabschResult: p3.reg.kabschResult,
-      icpResult: p3.reg.icpResult,
-      error: p3.reg.regError,
-      onChangeMovingScan: p3.reg.setMovingScanId,
-      onChangeFixedScan: p3.reg.setFixedScanId,
-      onChangePickMode: p3.reg.setPickMode,
-      onAutoSeedPairs: p3.reg.autoSeedPairs,
-      onClearPairs: p3.reg.clearPairs,
-      onChangeRegionSet: p3.reg.setRegionSetId,
-      onChangeMaxDistance: p3.reg.setMaxDistanceMm,
-      onRunKabsch: p3.reg.runKabsch,
-      onRunIcp: p3.reg.runIcp,
-      onApply: p3.reg.applyRegistration,
-      onClose,
-    },
+    registerPanelProps: makeRegisterPanelProps(s, p3, regSets, onClose),
     primitivesPanelProps: {
       scan,
       kind: p3.prim.primKind,
@@ -153,6 +219,23 @@ function makePhase3Props(
       onChangeRegionSet: p3.prim.setPrimRegionSetId,
       onFit: p3.prim.runFitPrimitive,
       onCreateReference: p3.prim.createPrimitiveReference,
+      tab: p3.prim.primTab,
+      onChangeTab: p3.prim.setPrimTab,
+      constraintsProps: {
+        fittedList: p3.prim.fittedList,
+        anchorId: p3.prim.conAnchorId,
+        targetId: p3.prim.conTargetId,
+        constraintKind: p3.prim.conKind,
+        distanceMm: p3.prim.conDistMm,
+        lastResult: p3.prim.conResult,
+        error: p3.prim.conError,
+        onChangeAnchor: p3.prim.setConAnchorId,
+        onChangeTarget: p3.prim.setConTargetId,
+        onChangeKind: p3.prim.setConKind,
+        onChangeDistance: p3.prim.setConDistMm,
+        onApply: p3.prim.applyConstraint,
+        onResetTarget: p3.prim.resetTargetConstraint,
+      },
       onClose,
     },
     sketchFitPanelProps: {
@@ -206,7 +289,8 @@ export function buildEnrichedScanChromeProps(params: {
         primitivePreview: s.activeTool === 'primitives' ? phase3.prim.primResult : null,
         offsetLoops3D: s.activeTool === 'sketch-fit' ? phase3.fit.offsetPreview3D : [],
         sliceLoops3D:
-          s.activeTool === 'slice' || s.activeTool === 'sketch-fit'
+          (s.activeTool === 'slice' && am.multiSec.sectionMode === 'single') ||
+          s.activeTool === 'sketch-fit'
             ? (sliceResult?.loops3D ?? [])
             : [],
       }
@@ -214,7 +298,7 @@ export function buildEnrichedScanChromeProps(params: {
   return {
     ...base,
     ...p3Props,
-    alignPanelProps: makeAlignProps(scan, am, onClose),
+    alignPanelProps: makeAlignProps(scan, am, scanSelSets, onClose),
     measurePanelProps: makeMeasureProps(scan, s.scans, am, busy, onClose),
     sliceExtraProps: {
       openChainCount: sliceResult?.openChains2D?.length ?? 0,
@@ -225,6 +309,22 @@ export function buildEnrichedScanChromeProps(params: {
       linkedSketchName: am.linkedSketchName,
       onTogglePickNormal: am.togglePickSliceNormal,
       onUpdateLinkedSketch: am.updateLinkedSliceSketch,
+      multiSectionProps: {
+        mode: am.multiSec.sectionMode,
+        startOffsetMm: am.multiSec.rangeStartMm,
+        endOffsetMm: am.multiSec.rangeEndMm,
+        count: am.multiSec.sectionCount,
+        radialAxis: am.multiSec.radialAxis,
+        radialSweepDeg: am.multiSec.radialSweepDeg,
+        result: am.multiSec.multiResult,
+        onChangeMode: am.multiSec.setSectionMode,
+        onChangeStartOffset: am.multiSec.setRangeStartMm,
+        onChangeEndOffset: am.multiSec.setRangeEndMm,
+        onChangeCount: am.multiSec.setSectionCount,
+        onChangeRadialAxis: am.multiSec.setRadialAxis,
+        onChangeRadialSweep: am.multiSec.setRadialSweepDeg,
+      },
+      onSendMultiSection: am.multiSec.sendMultiSectionSketches,
     },
     overlayState: mergedOverlay,
     onPickViewportRay,

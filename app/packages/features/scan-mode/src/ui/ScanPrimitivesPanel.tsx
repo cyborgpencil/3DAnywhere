@@ -2,9 +2,14 @@ import './scanPanels.css';
 import type { ReactElement } from 'react';
 import { ScanDraftNumberInput } from './ScanDraftNumberInput';
 import type { ScanNode, ScanSelectionSet } from '@3da/core';
-import type { FittedPrimitive } from '../scanPrimitives';
+import type { ExtendedFittedPrimitive, ExtendedScanPrimitiveKind } from '../scanExtendedPrimitives';
+import {
+  ScanPrimitivesConstraintsSection,
+  type ScanPrimitivesConstraintsSectionProps,
+} from './ScanPrimitivesConstraintsSection';
 
-export type ScanPrimitiveKind = 'plane' | 'cylinder' | 'circle';
+export type ScanPrimitiveKind = ExtendedScanPrimitiveKind;
+export type ScanPrimitivesTab = 'fit' | 'constraints';
 
 export type ScanPrimitivesPanelProps = {
   readonly scan: ScanNode;
@@ -12,17 +17,22 @@ export type ScanPrimitivesPanelProps = {
   readonly toleranceMm: number;
   readonly selectionSets: readonly ScanSelectionSet[];
   readonly regionSetId: string | null;
-  readonly result: FittedPrimitive | null;
+  readonly result: ExtendedFittedPrimitive | null;
   readonly error: string | null;
   readonly onChangeKind: (k: ScanPrimitiveKind) => void;
   readonly onChangeTolerance: (mm: number) => void;
   readonly onChangeRegionSet: (id: string | null) => void;
   readonly onFit: () => void;
   readonly onCreateReference: () => void;
+  readonly tab?: ScanPrimitivesTab | undefined;
+  readonly onChangeTab?: ((t: ScanPrimitivesTab) => void) | undefined;
+  readonly constraintsProps?: ScanPrimitivesConstraintsSectionProps | undefined;
   readonly onClose: () => void;
 };
 
-function PrimitiveReadout(props: { readonly result: FittedPrimitive | null }): ReactElement | null {
+function PrimitiveReadout(props: {
+  readonly result: ExtendedFittedPrimitive | null;
+}): ReactElement | null {
   const r = props.result;
   if (!r) return null;
   if (r.kind === 'plane') {
@@ -39,6 +49,31 @@ function PrimitiveReadout(props: { readonly result: FittedPrimitive | null }): R
         Radius {r.radiusMm.toFixed(2)} mm · Ø {r.diameterMm.toFixed(2)} mm · H{' '}
         {r.heightMm.toFixed(1)} mm · RMS {r.rmsErrorMm.toFixed(3)} mm · Inliers{' '}
         {r.inlierPct.toFixed(0)}%
+      </div>
+    );
+  }
+  if (r.kind === 'cone') {
+    return (
+      <div className="scan-panel__hint" data-testid="scan-prim-readout">
+        Half-angle {r.halfAngleDeg.toFixed(1)}° · R {r.minRadiusMm.toFixed(1)}–
+        {r.maxRadiusMm.toFixed(1)} mm · H {r.heightMm.toFixed(1)} mm · RMS {r.rmsErrorMm.toFixed(3)}{' '}
+        mm
+      </div>
+    );
+  }
+  if (r.kind === 'sphere') {
+    return (
+      <div className="scan-panel__hint" data-testid="scan-prim-readout">
+        Sphere R {r.radiusMm.toFixed(2)} mm · Ø {r.diameterMm.toFixed(2)} mm · RMS{' '}
+        {r.rmsErrorMm.toFixed(3)} mm · Inliers {r.inlierPct.toFixed(0)}%
+      </div>
+    );
+  }
+  if (r.kind === 'torus') {
+    return (
+      <div className="scan-panel__hint" data-testid="scan-prim-readout">
+        Torus R {r.majorRadiusMm.toFixed(2)} mm · r {r.minorRadiusMm.toFixed(2)} mm · RMS{' '}
+        {r.rmsErrorMm.toFixed(3)} mm · Inliers {r.inlierPct.toFixed(0)}%
       </div>
     );
   }
@@ -75,37 +110,44 @@ function PrimitiveRegionRow(props: ScanPrimitivesPanelProps): ReactElement | nul
   );
 }
 
-/** Basic primitive & axis extraction panel (F3.4): Plane, Cylinder, Circle -> native Parts nodes. */
-export function ScanPrimitivesPanel(props: ScanPrimitivesPanelProps): ReactElement {
+const SHAPE_ITEMS: readonly { readonly id: ScanPrimitiveKind; readonly lbl: string }[] = [
+  { id: 'plane', lbl: 'Plane' },
+  { id: 'cylinder', lbl: 'Cyl' },
+  { id: 'circle', lbl: 'Circle' },
+  { id: 'cone', lbl: 'Cone' },
+  { id: 'sphere', lbl: 'Sphere' },
+  { id: 'torus', lbl: 'Torus' },
+];
+
+function PrimitivesFitBody(props: ScanPrimitivesPanelProps): ReactElement {
   const createLabel =
     props.kind === 'plane'
       ? 'Create Plane'
       : props.kind === 'cylinder'
         ? 'Create Axis & Pt'
-        : 'Create Circle';
+        : props.kind === 'circle'
+          ? 'Create Circle'
+          : props.kind === 'cone'
+            ? 'Create Cone Refs'
+            : props.kind === 'sphere'
+              ? 'Create Sphere Refs'
+              : 'Create Torus Refs';
   return (
-    <aside className="scan-panel" data-testid="scan-primitives-panel" aria-label="Fit Primitives">
-      <div className="scan-panel__hd">
-        <span className="scan-panel__title">Primitives &amp; Axes</span>
-        <span className="scan-panel__sub">{props.scan.name}</span>
-      </div>
-      <div className="scan-panel__row">
-        <span>Shape</span>
-        <div className="scan-panel__seg">
-          {(['plane', 'cylinder', 'circle'] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`scan-panel__segbtn${props.kind === k ? ' scan-panel__segbtn--active' : ''}`}
-              data-testid={`scan-prim-tab-${k}`}
-              onClick={() => {
-                props.onChangeKind(k);
-              }}
-            >
-              {k === 'plane' ? 'Plane' : k === 'cylinder' ? 'Cyl' : 'Circle'}
-            </button>
-          ))}
-        </div>
+    <>
+      <div className="scan-p6__grid-3">
+        {SHAPE_ITEMS.map((sh) => (
+          <button
+            key={sh.id}
+            type="button"
+            className={`scan-panel__segbtn${props.kind === sh.id ? ' scan-panel__segbtn--active' : ''}`}
+            data-testid={`scan-prim-tab-${sh.id}`}
+            onClick={() => {
+              props.onChangeKind(sh.id);
+            }}
+          >
+            {sh.lbl}
+          </button>
+        ))}
       </div>
       <PrimitiveRegionRow {...props} />
       <div className="scan-panel__row">
@@ -145,6 +187,51 @@ export function ScanPrimitivesPanel(props: ScanPrimitivesPanelProps): ReactEleme
           {createLabel}
         </button>
       </div>
+    </>
+  );
+}
+
+/** Primitive, extended primitive & design-intent constraint panel (F3.4 + F3.7). */
+export function ScanPrimitivesPanel(props: ScanPrimitivesPanelProps): ReactElement {
+  const activeTab = props.tab ?? 'fit';
+  return (
+    <aside className="scan-panel" data-testid="scan-primitives-panel" aria-label="Fit Primitives">
+      <div className="scan-panel__hd">
+        <span className="scan-panel__title">Primitives &amp; Axes</span>
+        <span className="scan-panel__sub">{props.scan.name}</span>
+      </div>
+      {props.onChangeTab && props.constraintsProps ? (
+        <div className="scan-panel__row">
+          <span>Mode</span>
+          <div className="scan-panel__seg">
+            <button
+              type="button"
+              className={`scan-panel__segbtn${activeTab === 'fit' ? ' scan-panel__segbtn--active' : ''}`}
+              data-testid="scan-prim-mode-fit"
+              onClick={() => {
+                props.onChangeTab?.('fit');
+              }}
+            >
+              Fit
+            </button>
+            <button
+              type="button"
+              className={`scan-panel__segbtn${activeTab === 'constraints' ? ' scan-panel__segbtn--active' : ''}`}
+              data-testid="scan-prim-mode-constraints"
+              onClick={() => {
+                props.onChangeTab?.('constraints');
+              }}
+            >
+              Rules ({String(props.constraintsProps.fittedList.length)})
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {activeTab === 'constraints' && props.constraintsProps ? (
+        <ScanPrimitivesConstraintsSection {...props.constraintsProps} />
+      ) : (
+        <PrimitivesFitBody {...props} />
+      )}
       <div className="scan-panel__actions">
         <button type="button" className="scan-panel__btn" onClick={props.onClose}>
           Close

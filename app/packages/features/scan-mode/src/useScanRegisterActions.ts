@@ -13,8 +13,10 @@ import type {
   KabschRegistrationResult,
   ScanPointPair,
 } from './scanRegistration';
+import type { GlobalAlignResult, GlobalAlignScanEntry } from './scanGlobalAlign';
+import { IDENTITY_SCAN_TRANSFORM } from './scanAlignmentMath';
 import type { ScanSessionBridge, ScanSessionUiState } from './scanSessionBridge';
-import type { RegisterPickMode } from './ui/ScanRegisterPanel';
+import type { RegisterPickMode, RegisterTab } from './ui/ScanRegisterPanel';
 
 function transformLocalPoint(p: Vec3, t?: ScanTransform): Vec3 {
   if (!t) return p;
@@ -49,12 +51,41 @@ function useRegisterState(s: ScanSessionUiState) {
   const [kabschResult, setKabschResult] = useState<KabschRegistrationResult | null>(null);
   const [icpResult, setIcpResult] = useState<IcpRegistrationResult | null>(null);
   const [regError, setRegError] = useState<string | null>(null);
+  const [regTab, setRegTab] = useState<RegisterTab>('pairwise');
+  const [globalIncludedOverride, setGlobalIncludedOverride] = useState<readonly NodeId[] | null>(
+    null,
+  );
+  const [globalFixedId, setGlobalFixedId] = useState<NodeId | null>(null);
+  const [globalMaxDistMm, setGlobalMaxDistMm] = useState(10);
+  const [globalMinOverlapPct, setGlobalMinOverlapPct] = useState(15);
+  const [globalResult, setGlobalResult] = useState<GlobalAlignResult | null>(null);
+  const [globalError, setGlobalError] = useState<string | null>(null);
   const effMovingId = movingScanId ?? s.activeScan?.id ?? s.scans[1]?.id ?? s.scans[0]?.id ?? null;
   const effFixedId =
     fixedScanId ?? s.scans.find((sc) => sc.id !== effMovingId)?.id ?? s.scans[0]?.id ?? null;
   const movingScan = s.scans.find((sc) => sc.id === effMovingId) ?? null;
   const fixedScan = s.scans.find((sc) => sc.id === effFixedId) ?? null;
+  const includedIds =
+    globalIncludedOverride ?? s.scans.filter((sc) => sc.visible).map((sc) => sc.id);
+  const effGlobalFixedId =
+    globalFixedId && includedIds.includes(globalFixedId)
+      ? globalFixedId
+      : (includedIds[0] ?? s.scans[0]?.id ?? null);
   return {
+    regTab,
+    setRegTab,
+    includedIds,
+    setGlobalIncludedOverride,
+    effGlobalFixedId,
+    setGlobalFixedId,
+    globalMaxDistMm,
+    setGlobalMaxDistMm,
+    globalMinOverlapPct,
+    setGlobalMinOverlapPct,
+    globalResult,
+    setGlobalResult,
+    globalError,
+    setGlobalError,
     effMovingId,
     effFixedId,
     movingScan,
@@ -210,7 +241,73 @@ function useRegisterSolvers(
   return { runKabsch, runIcp, applyRegistration };
 }
 
-/** State and handlers for multi-scan registration (F2.2), calling lazy `s.feature` APIs. */
+function useGlobalAlignHandlers(
+  host: FeatureHostContext,
+  bridge: ScanSessionBridge,
+  s: ScanSessionUiState,
+  st: ReturnType<typeof useRegisterState>,
+) {
+  const toggleIncludeScan = useCallback(
+    (id: NodeId) => {
+      st.setGlobalIncludedOverride((cur) => {
+        const base = cur ?? s.scans.filter((sc) => sc.visible).map((sc) => sc.id);
+        return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+      });
+      st.setGlobalResult(null);
+    },
+    [s.scans, st],
+  );
+
+  const buildEntries = useCallback((): GlobalAlignScanEntry[] => {
+    const out: GlobalAlignScanEntry[] = [];
+    for (const id of st.includedIds) {
+      const node = s.scans.find((sc) => sc.id === id);
+      const rec = node ? bridge.getScanRecord(node) : undefined;
+      if (!node || !rec) continue;
+      out.push({
+        scanId: node.id,
+        name: node.name,
+        cloud: rec.cloud,
+        transform: node.transform ?? IDENTITY_SCAN_TRANSFORM,
+        locked: node.locked,
+      });
+    }
+    return out;
+  }, [bridge, s.scans, st.includedIds]);
+
+  const runGlobalAlign = useCallback(() => {
+    const fn = s.feature?.runGlobalMultiScanAlignment;
+    if (!fn || !st.effGlobalFixedId) return;
+    const entries = buildEntries();
+    try {
+      const res = fn(entries, {
+        fixedScanId: st.effGlobalFixedId,
+        maxDistanceMm: st.globalMaxDistMm,
+        minOverlapPct: st.globalMinOverlapPct,
+      });
+      st.setGlobalResult(res);
+      st.setGlobalError(null);
+    } catch (err: unknown) {
+      st.setGlobalResult(null);
+      st.setGlobalError(err instanceof Error ? err.message : 'Global alignment failed.');
+    }
+  }, [buildEntries, s.feature, st]);
+
+  const applyGlobalAlign = useCallback(() => {
+    const buildCmds = s.feature?.buildGlobalAlignCommands;
+    if (!buildCmds || !st.globalResult) return;
+    const cmds = buildCmds(buildEntries(), st.globalResult, host.document.nextId);
+    if (cmds.length === 0) return;
+    host.document.store.dispatchBatch('Global align scans', cmds);
+    host.toast.show(
+      `Globally aligned ${String(st.includedIds.length)} scans (RMS ${st.globalResult.finalMeanRmsMm.toFixed(3)} mm)`,
+    );
+  }, [buildEntries, host.document, host.toast, s.feature, st]);
+
+  return { toggleIncludeScan, runGlobalAlign, applyGlobalAlign };
+}
+
+/** State and handlers for pairwise & global multi-scan registration (F2.2 + F2.4). */
 export function useScanRegisterActions(
   host: FeatureHostContext,
   bridge: ScanSessionBridge,
@@ -219,7 +316,10 @@ export function useScanRegisterActions(
   const st = useRegisterState(s);
   const { autoSeedPairs, handleRegPick } = useRegisterPairHandlers(st);
   const { runKabsch, runIcp, applyRegistration } = useRegisterSolvers(host, bridge, s, st);
+  const global = useGlobalAlignHandlers(host, bridge, s, st);
   return {
+    regTab: st.regTab,
+    setRegTab: st.setRegTab,
     movingScanId: st.effMovingId,
     fixedScanId: st.effFixedId,
     setMovingScanId: st.setMovingScanId,
@@ -246,5 +346,17 @@ export function useScanRegisterActions(
     runKabsch,
     runIcp,
     applyRegistration,
+    globalIncludedIds: st.includedIds,
+    globalFixedScanId: st.effGlobalFixedId,
+    setGlobalFixedScanId: st.setGlobalFixedId,
+    globalMaxDistMm: st.globalMaxDistMm,
+    setGlobalMaxDistMm: st.setGlobalMaxDistMm,
+    globalMinOverlapPct: st.globalMinOverlapPct,
+    setGlobalMinOverlapPct: st.setGlobalMinOverlapPct,
+    globalResult: st.globalResult,
+    globalError: st.globalError,
+    toggleIncludeScan: global.toggleIncludeScan,
+    runGlobalAlign: global.runGlobalAlign,
+    applyGlobalAlign: global.applyGlobalAlign,
   };
 }

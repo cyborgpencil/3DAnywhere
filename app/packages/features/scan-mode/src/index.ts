@@ -379,3 +379,56 @@ export type {
   ScanSegmentationResult,
 } from './scanMeshOpsTypes';
 export { ScanMeshOpsPanel } from './ui/ScanMeshOpsPanel';
+export {
+  adjustSymmetryPlane,
+  buildMirroredOverlayMesh,
+  buildSymmetryDatumPlaneCommands,
+  evaluateSymmetryPlane,
+  optimizeSymmetryPlane,
+  reflectPointAcrossPlane,
+  seedSymmetryPlane,
+  type SymmetryEvalOptions,
+  type SymmetryPlaneResult,
+  type SymmetryPlaneSpec,
+  type SymmetrySeedMode,
+} from './scanSymmetry';
+export {
+  buildGlobalAlignCommands,
+  runGlobalMultiScanAlignment,
+  type GlobalAlignOptions,
+  type GlobalAlignPairEdge,
+  type GlobalAlignResult,
+  type GlobalAlignScanEntry,
+} from './scanGlobalAlign';
+export {
+  buildMultiSectionSketchCommands,
+  computeParallelSections,
+  computeRadialSections,
+  computeSilhouetteOutline,
+  computeStackedSections,
+  type MultiSectionResult,
+  type MultiSectionScanEntry,
+  type MultiSectionSliceItem,
+  type ScanSectionSeriesMode,
+} from './scanMultiSection';
+export {
+  buildPrimitiveConeCommands,
+  buildPrimitiveSphereCommands,
+  buildPrimitiveTorusCommands,
+  fitPrimitiveCone,
+  fitPrimitiveSphere,
+  fitPrimitiveTorus,
+  type ExtendedFittedPrimitive,
+  type ExtendedScanPrimitiveKind,
+  type FittedConePrimitive,
+  type FittedSpherePrimitive,
+  type FittedTorusPrimitive,
+} from './scanExtendedPrimitives';
+export {
+  applyPrimitiveConstraint,
+  buildConstrainedPrimitiveUpdateCommands,
+  evaluatePrimitiveRms,
+  type FittedPrimitiveEntry,
+  type PrimitiveConstraintKind,
+  type PrimitiveConstraintResult,
+} from './scanPrimitiveConstraints';

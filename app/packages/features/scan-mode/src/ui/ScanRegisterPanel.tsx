@@ -7,8 +7,13 @@ import type {
   KabschRegistrationResult,
   ScanPointPair,
 } from '../scanRegistration';
+import {
+  ScanGlobalRegisterSection,
+  type ScanGlobalRegisterSectionProps,
+} from './ScanGlobalRegisterSection';
 
 export type RegisterPickMode = 'off' | 'moving' | 'fixed';
+export type RegisterTab = 'pairwise' | 'global';
 
 export type ScanRegisterPanelProps = {
   readonly scans: readonly ScanNode[];
@@ -32,6 +37,9 @@ export type ScanRegisterPanelProps = {
   readonly onRunKabsch: () => void;
   readonly onRunIcp: () => void;
   readonly onApply: () => void;
+  readonly tab?: RegisterTab | undefined;
+  readonly onChangeTab?: ((tab: RegisterTab) => void) | undefined;
+  readonly globalProps?: ScanGlobalRegisterSectionProps | undefined;
   readonly onClose: () => void;
 };
 
@@ -185,14 +193,10 @@ function RegisterControlsSection(props: ScanRegisterPanelProps): ReactElement {
 }
 
 /** Multi-scan registration panel (F2.2): 3+ point-pair Kabsch + region-filtered point-to-plane ICP. */
-export function ScanRegisterPanel(props: ScanRegisterPanelProps): ReactElement {
+function RegisterPairwiseBody(props: ScanRegisterPanelProps): ReactElement {
   const canApply = Boolean(props.icpResult ?? props.kabschResult);
   return (
-    <aside className="scan-panel" data-testid="scan-register-panel" aria-label="Register Scans">
-      <div className="scan-panel__hd">
-        <span className="scan-panel__title">Register &amp; ICP</span>
-        <span className="scan-panel__sub">Rigid</span>
-      </div>
+    <>
       <RegisterPairSelectors {...props} />
       <RegisterControlsSection {...props} />
       <RegisterReadout {...props} />
@@ -233,6 +237,51 @@ export function ScanRegisterPanel(props: ScanRegisterPanelProps): ReactElement {
           Apply
         </button>
       </div>
+    </>
+  );
+}
+
+/** Multi-scan registration panel (F2.2 + F2.4): Pairwise Kabsch/ICP & Global (3+) pose graph. */
+export function ScanRegisterPanel(props: ScanRegisterPanelProps): ReactElement {
+  const activeTab = props.tab ?? 'pairwise';
+  return (
+    <aside className="scan-panel" data-testid="scan-register-panel" aria-label="Register Scans">
+      <div className="scan-panel__hd">
+        <span className="scan-panel__title">Register &amp; ICP</span>
+        <span className="scan-panel__sub">Rigid</span>
+      </div>
+      {props.onChangeTab && props.globalProps ? (
+        <div className="scan-panel__row">
+          <span>Mode</span>
+          <div className="scan-panel__seg">
+            <button
+              type="button"
+              className={`scan-panel__segbtn${activeTab === 'pairwise' ? ' scan-panel__segbtn--active' : ''}`}
+              data-testid="scan-reg-tab-pairwise"
+              onClick={() => {
+                props.onChangeTab?.('pairwise');
+              }}
+            >
+              Pairwise
+            </button>
+            <button
+              type="button"
+              className={`scan-panel__segbtn${activeTab === 'global' ? ' scan-panel__segbtn--active' : ''}`}
+              data-testid="scan-reg-tab-global"
+              onClick={() => {
+                props.onChangeTab?.('global');
+              }}
+            >
+              Global (3+)
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {activeTab === 'global' && props.globalProps ? (
+        <ScanGlobalRegisterSection {...props.globalProps} />
+      ) : (
+        <RegisterPairwiseBody {...props} />
+      )}
     </aside>
   );
 }

@@ -2,6 +2,11 @@ import './scanPanels.css';
 import type { ReactElement } from 'react';
 import type { BasePlaneName, PlaneNode, ScanSelectionSet } from '@3da/core';
 import type { ScanSliceOptions } from '../scanTypes';
+import { ScanDraftNumberInput } from './ScanDraftNumberInput';
+import {
+  ScanMultiSectionControls,
+  type ScanMultiSectionControlsProps,
+} from './ScanMultiSectionControls';
 
 export type ScanSlicePanelProps = {
   readonly options: ScanSliceOptions;
@@ -17,6 +22,8 @@ export type ScanSlicePanelProps = {
   readonly onTogglePickNormal?: (() => void) | undefined;
   readonly onSendToSketch: () => void;
   readonly onUpdateLinkedSketch?: (() => void) | undefined;
+  readonly multiSectionProps?: ScanMultiSectionControlsProps | undefined;
+  readonly onSendMultiSection?: (() => void) | undefined;
   readonly onClose: () => void;
 };
 
@@ -90,15 +97,15 @@ function SliceOffsetControls(props: ScanSlicePanelProps): ReactElement {
     <>
       <div className="scan-panel__row">
         <span>Offset (mm)</span>
-        <input
-          type="number"
-          step={0.5}
-          className="scan-panel__input"
-          data-testid="scan-slice-offset"
+        <ScanDraftNumberInput
+          testId="scan-slice-offset"
+          ariaLabel="Section slice offset mm"
           value={Number(props.options.offsetMm.toFixed(2))}
-          onChange={(e) => {
-            const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v)) props.onChangeOptions({ ...props.options, offsetMm: v });
+          min={-5000}
+          max={5000}
+          step={0.5}
+          onCommit={(v) => {
+            props.onChangeOptions({ ...props.options, offsetMm: v });
           }}
         />
       </div>
@@ -209,8 +216,68 @@ function DatumSelectRow(props: ScanSlicePanelProps): ReactElement | null {
 }
 
 /** Interactive cross-section slice panel supporting world/datum/2-pt planes and linked sketches. */
+function SliceActionsRow(props: {
+  readonly panel: ScanSlicePanelProps;
+  readonly multiMode: string;
+  readonly hasContours: boolean;
+  readonly sendLabel: string;
+  readonly onSend: () => void;
+}): ReactElement {
+  const p = props.panel;
+  return (
+    <div className="scan-panel__actions">
+      <button
+        type="button"
+        className="scan-panel__btn"
+        data-testid="scan-slice-flip"
+        onClick={() => {
+          p.onChangeOptions({ ...p.options, flip: !p.options.flip });
+        }}
+      >
+        Flip
+      </button>
+      {props.multiMode === 'single' && p.linkedSketchName && p.onUpdateLinkedSketch ? (
+        <button
+          type="button"
+          className="scan-panel__btn"
+          data-testid="scan-slice-update-linked"
+          disabled={!props.hasContours}
+          onClick={p.onUpdateLinkedSketch}
+        >
+          Update Sketch
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className="scan-panel__btn scan-panel__btn--primary"
+        data-testid="scan-slice-send"
+        disabled={!props.hasContours}
+        onClick={props.onSend}
+      >
+        {props.sendLabel}
+      </button>
+    </div>
+  );
+}
+
+/** Interactive cross-section slice panel supporting single/parallel/radial/silhouette/stacked modes. */
 export function ScanSlicePanel(props: ScanSlicePanelProps): ReactElement {
-  const hasContours = props.loopCount + (props.openChainCount ?? 0) > 0;
+  const multiMode = props.multiSectionProps?.mode ?? 'single';
+  const multiCount = props.multiSectionProps?.result?.totalLoopCount ?? 0;
+  const hasContours =
+    multiMode === 'single' ? props.loopCount + (props.openChainCount ?? 0) > 0 : multiCount > 0;
+  const sendLabel =
+    multiMode === 'single'
+      ? 'Send to Sketch'
+      : multiMode === 'silhouette'
+        ? 'Create Silhouette'
+        : multiMode === 'stacked'
+          ? 'Create Stacked'
+          : `Create ${String(props.multiSectionProps?.result?.slices.length ?? 0)} Sketches`;
+  const handleSend = () => {
+    if (multiMode !== 'single' && props.onSendMultiSection) props.onSendMultiSection();
+    else props.onSendToSketch();
+  };
   return (
     <section
       className="scan-panel"
@@ -223,7 +290,7 @@ export function ScanSlicePanel(props: ScanSlicePanelProps): ReactElement {
         } else if (e.key === 'Enter') {
           e.preventDefault();
           e.stopPropagation();
-          if (hasContours) props.onSendToSketch();
+          if (hasContours) handleSend();
         }
       }}
     >
@@ -231,42 +298,24 @@ export function ScanSlicePanel(props: ScanSlicePanelProps): ReactElement {
         <h3 className="scan-panel__title">Section Slice</h3>
         <span className="scan-panel__sub">To Sketch</span>
       </div>
-      <PlaneSourceRow {...props} />
-      <DatumSelectRow {...props} />
-      <SliceOffsetControls {...props} />
+      {props.multiSectionProps ? <ScanMultiSectionControls {...props.multiSectionProps} /> : null}
+      {multiMode !== 'radial' ? (
+        <>
+          <PlaneSourceRow {...props} />
+          <DatumSelectRow {...props} />
+        </>
+      ) : null}
+      {multiMode === 'single' || multiMode === 'silhouette' ? (
+        <SliceOffsetControls {...props} />
+      ) : null}
       <SliceFiltersRow {...props} />
-      <div className="scan-panel__actions">
-        <button
-          type="button"
-          className="scan-panel__btn"
-          data-testid="scan-slice-flip"
-          onClick={() => {
-            props.onChangeOptions({ ...props.options, flip: !props.options.flip });
-          }}
-        >
-          Flip
-        </button>
-        {props.linkedSketchName && props.onUpdateLinkedSketch ? (
-          <button
-            type="button"
-            className="scan-panel__btn"
-            data-testid="scan-slice-update-linked"
-            disabled={!hasContours}
-            onClick={props.onUpdateLinkedSketch}
-          >
-            Update Sketch
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="scan-panel__btn scan-panel__btn--primary"
-          data-testid="scan-slice-send"
-          disabled={!hasContours}
-          onClick={props.onSendToSketch}
-        >
-          Send to Sketch
-        </button>
-      </div>
+      <SliceActionsRow
+        panel={props}
+        multiMode={multiMode}
+        hasContours={hasContours}
+        sendLabel={sendLabel}
+        onSend={handleSend}
+      />
     </section>
   );
 }

@@ -2,8 +2,10 @@ import './scanPanels.css';
 import type { ReactElement } from 'react';
 import type { ScanNode, ScanTransform, Vec3 } from '@3da/core';
 import type { Datum321Result, DatumAxisName } from '../scanAlignment';
+import { ScanDraftNumberInput } from './ScanDraftNumberInput';
+import { ScanSymmetrySection, type ScanSymmetrySectionProps } from './ScanSymmetrySection';
 
-export type ScanAlignTab = 'manual' | 'datum';
+export type ScanAlignTab = 'manual' | 'datum' | 'symmetry';
 export type ScanDatumPickTarget = 'primary' | 'secondary' | 'tertiary' | null;
 
 export type ScanAlignPanelProps = {
@@ -42,6 +44,7 @@ export type ScanAlignPanelProps = {
   readonly onClearTertiary: () => void;
   readonly onCreateDatumPlane: () => void;
   readonly onApplyDatum321: () => void;
+  readonly symmetryProps?: ScanSymmetrySectionProps | undefined;
   readonly onClose: () => void;
 };
 
@@ -60,15 +63,16 @@ function AxisFieldRow(props: {
       {(['x', 'y', 'z'] as const).map((k) => (
         <label key={k} className="scan-align__axis-field">
           <span>{k.toUpperCase()}</span>
-          <input
-            type="number"
-            step={props.step}
+          <ScanDraftNumberInput
+            testId={`${props.testPrefix}-${k}`}
+            ariaLabel={`${props.label} ${k.toUpperCase()}`}
             className="scan-panel__input scan-align__input-sm"
-            data-testid={`${props.testPrefix}-${k}`}
             value={Number(props.value[k].toFixed(2))}
-            onChange={(e) => {
-              const v = Number.parseFloat(e.target.value);
-              if (Number.isFinite(v)) props.onChange({ ...props.value, [k]: v });
+            min={-5000}
+            max={5000}
+            step={props.step}
+            onCommit={(v) => {
+              props.onChange({ ...props.value, [k]: v });
             }}
           />
         </label>
@@ -227,16 +231,14 @@ function DatumStepPrimary(props: ScanAlignPanelProps): ReactElement {
       </div>
       <div className="scan-panel__row">
         <span>Offset (mm)</span>
-        <input
-          type="number"
-          step={0.5}
-          className="scan-panel__input"
-          data-testid="scan-datum-primary-offset"
+        <ScanDraftNumberInput
+          testId="scan-datum-primary-offset"
+          ariaLabel="Primary plane offset in mm"
           value={props.primaryOffsetMm}
-          onChange={(e) => {
-            const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v)) props.onChangePrimaryOffset(v);
-          }}
+          min={-5000}
+          max={5000}
+          step={0.5}
+          onCommit={props.onChangePrimaryOffset}
         />
       </div>
       <div className="scan-align__step-btns">
@@ -317,17 +319,15 @@ function DatumStepSecondary(props: ScanAlignPanelProps): ReactElement {
         >
           {active ? 'Picking…' : 'Pick 2'}
         </button>
-        <input
-          type="number"
-          step={0.5}
-          aria-label="Secondary axis offset mm"
+        <ScanDraftNumberInput
+          testId="scan-datum-secondary-offset"
+          ariaLabel="Secondary axis offset mm"
           className="scan-panel__input scan-align__input-sm"
-          data-testid="scan-datum-secondary-offset"
           value={props.secondaryOffsetMm}
-          onChange={(e) => {
-            const v = Number.parseFloat(e.target.value);
-            if (Number.isFinite(v)) props.onChangeSecondaryOffset(v);
-          }}
+          min={-5000}
+          max={5000}
+          step={0.5}
+          onCommit={props.onChangeSecondaryOffset}
         />
         <button
           type="button"
@@ -452,16 +452,32 @@ export function ScanAlignPanel(props: ScanAlignPanelProps): ReactElement {
               props.onChangeTab('datum');
             }}
           >
-            3-2-1 Datum
+            3-2-1
+          </button>
+          <button
+            type="button"
+            className={`scan-panel__segbtn${props.tab === 'symmetry' ? ' scan-panel__segbtn--active' : ''}`}
+            data-testid="scan-align-tab-symmetry"
+            onClick={() => {
+              props.onChangeTab('symmetry');
+            }}
+          >
+            Sym
           </button>
         </div>
       </div>
-      {props.scan.locked ? (
+      {props.scan.locked && props.tab !== 'symmetry' ? (
         <div className="scan-panel__error" data-testid="scan-align-locked-warn">
           Scan is locked. Unlock it in Layers before transforming.
         </div>
       ) : null}
-      {props.tab === 'manual' ? <ManualAlignBody {...props} /> : <DatumAlignBody {...props} />}
+      {props.tab === 'manual' ? (
+        <ManualAlignBody {...props} />
+      ) : props.tab === 'symmetry' && props.symmetryProps ? (
+        <ScanSymmetrySection {...props.symmetryProps} />
+      ) : (
+        <DatumAlignBody {...props} />
+      )}
     </section>
   );
 }

@@ -509,6 +509,73 @@
   width: 100%;
 }
 
+.scan-p6__grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 4px 0;
+}
+
+.scan-p6__grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  margin: 4px 0;
+}
+
+.scan-p6__matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin: 6px 0;
+}
+
+.scan-p6__matrix th,
+.scan-p6__matrix td {
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+}
+
+.scan-p6__status-on {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.scan-p6__status-off {
+  color: #ff8a3d;
+  font-weight: 600;
+}
+
+.scan-p6__check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 92px;
+  overflow-y: auto;
+  margin: 4px 0;
+}
+
+.scan-p6__pair-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.scan-p6__pair-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.scan-p6__pair-row .scan-panel__input {
+  width: 100%;
+  min-width: 0;
+}
+
 @media (max-width: 999px), (pointer: coarse) {
   .scan-panel {
     left: 84px;

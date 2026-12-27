@@ -4,11 +4,14 @@ import type { Datum321Result } from './scanAlignment';
 import type { PinnedScanMeasurement } from './scanMeasure';
 import type { ScanSessionBridge, ScanSessionUiState } from './scanSessionBridge';
 import { buildUpdateLinkedSliceSketchCommands } from './scanSlice';
-import type { FittedPrimitive } from './scanPrimitives';
+import type { ExtendedFittedPrimitive } from './scanExtendedPrimitives';
 import type { ScanPointPair } from './scanRegistration';
+import type { SymmetryPlaneSpec } from './scanSymmetry';
 import type { ScanSliceResult } from './scanTypes';
 import { useScanAlignActions } from './useScanAlignActions';
 import { useScanMeasureActions } from './useScanMeasureActions';
+import { useScanMultiSectionActions } from './useScanMultiSectionActions';
+import { useScanSymmetryActions } from './useScanSymmetryActions';
 
 export type ScanViewportOverlayState = {
   readonly activeTool: ScanSessionUiState['activeTool'];
@@ -27,8 +30,21 @@ export type ScanViewportOverlayState = {
   readonly sliceLoops3D: readonly (readonly Vec3[])[];
   readonly sliceOpenChains3D: readonly (readonly Vec3[])[];
   readonly registerPairs?: readonly ScanPointPair[] | undefined;
-  readonly primitivePreview?: FittedPrimitive | null | undefined;
+  readonly primitivePreview?: ExtendedFittedPrimitive | null | undefined;
   readonly offsetLoops3D?: readonly (readonly Vec3[])[] | undefined;
+  readonly symmetryPreview?:
+    | {
+        readonly plane: SymmetryPlaneSpec;
+        readonly rmsErrorMm: number;
+        readonly halfSpanMm?: number | undefined;
+      }
+    | null
+    | undefined;
+  readonly symmetryPicks?: readonly Vec3Mm[] | undefined;
+  readonly multiSectionLoops3D?: readonly (readonly Vec3[])[] | undefined;
+  readonly silhouetteLoops3D?: readonly (readonly Vec3[])[] | undefined;
+  readonly multiSectionBadge?:
+    { readonly anchorMm: Vec3Mm; readonly label: string } | null | undefined;
 };
 
 function useLinkedSliceInfo(
@@ -126,7 +142,77 @@ function useSliceNormalAndLink(
   };
 }
 
-/** Composes Scan Mode Align (F2.1), Measure/Caliper (F3.5), and Linked Slice (F3.1) session hooks. */
+function buildCombinedOverlayState(
+  s: ScanSessionUiState,
+  align: ReturnType<typeof useScanAlignActions>,
+  sym: ReturnType<typeof useScanSymmetryActions>,
+  measure: ReturnType<typeof useScanMeasureActions>,
+  sliceLink: ReturnType<typeof useSliceNormalAndLink>,
+  multiSec: ReturnType<typeof useScanMultiSectionActions>,
+  sliceResult: ScanSliceResult | null,
+): ScanViewportOverlayState {
+  const datumPicks: { readonly label: string; readonly point: Vec3Mm }[] = [];
+  align.primaryPts.forEach((p, i) => datumPicks.push({ label: `P${String(i + 1)}`, point: p }));
+  align.secondaryPts.forEach((p, i) => datumPicks.push({ label: `A${String(i + 1)}`, point: p }));
+  if (align.tertiaryPt) datumPicks.push({ label: 'O1', point: align.tertiaryPt });
+  const isSingleSlice = s.activeTool === 'slice' && multiSec.sectionMode === 'single';
+  const sliceHandle =
+    isSingleSlice && sliceResult?.frame
+      ? {
+          originMm: sliceResult.frame.originMm,
+          normal: sliceResult.frame.normal,
+          offsetMm: sliceResult.offsetMm,
+        }
+      : null;
+  const msRes = s.activeTool === 'slice' ? multiSec.multiResult : null;
+  const msBadge =
+    msRes && msRes.totalLoopCount > 0
+      ? {
+          anchorMm: msRes.baseFrame.originMm,
+          label:
+            msRes.mode === 'silhouette'
+              ? `Sil ${String(msRes.outerLoopCount)} outer / ${String(msRes.holeLoopCount)} hole`
+              : `${String(msRes.slices.length)} planes · ${String(msRes.totalLoopCount)} loops`,
+        }
+      : null;
+  return {
+    activeTool: s.activeTool,
+    datumOriginMm: align.datumPreview?.datumFrame.originMm ?? null,
+    datumFrame: align.datumPreview?.datumFrame ?? null,
+    datumPicks,
+    measurePicks: measure.measurePicks,
+    pinnedMeasures: measure.pinnedMeasures,
+    gapPair: measure.gapResult
+      ? {
+          a: measure.gapResult.pointAMm,
+          b: measure.gapResult.pointBMm,
+          label: `Gap ${measure.gapResult.minGapMm.toFixed(2)} mm`,
+        }
+      : null,
+    pickingActive:
+      (s.activeTool === 'align' && align.alignTab === 'datum' && align.datumPickTarget !== null) ||
+      (s.activeTool === 'align' && align.alignTab === 'symmetry' && sym.symPickActive) ||
+      (s.activeTool === 'measure' && measure.measureTool !== 'gap') ||
+      (s.activeTool === 'slice' && sliceLink.pickingSliceNormal),
+    sliceHandle,
+    sliceLoops3D: isSingleSlice ? (sliceResult?.loops3D ?? []) : [],
+    sliceOpenChains3D: isSingleSlice ? (sliceResult?.openChains3D ?? []) : [],
+    symmetryPreview:
+      s.activeTool === 'align' && align.alignTab === 'symmetry' && sym.symResult
+        ? {
+            plane: sym.symResult.plane,
+            rmsErrorMm: sym.symResult.rmsErrorMm,
+            halfSpanMm: sym.symHalfSpanMm,
+          }
+        : null,
+    symmetryPicks: s.activeTool === 'align' && align.alignTab === 'symmetry' ? sym.symPickPts : [],
+    multiSectionLoops3D: msRes && msRes.mode !== 'silhouette' ? msRes.combinedLoops3D : [],
+    silhouetteLoops3D: msRes && msRes.mode === 'silhouette' ? msRes.combinedLoops3D : [],
+    multiSectionBadge: msBadge,
+  };
+}
+
+/** Composes Scan Mode Align (F2.1), Symmetry (F2.3), Measure (F3.5), and Slice/Multi (F3.1/F3.6). */
 export function useScanAlignMeasureActions(
   host: FeatureHostContext,
   bridge: ScanSessionBridge,
@@ -134,56 +220,33 @@ export function useScanAlignMeasureActions(
   sliceResult: ScanSliceResult | null,
 ) {
   const align = useScanAlignActions(host, bridge, s);
+  const sym = useScanSymmetryActions(host, bridge, s);
   const measure = useScanMeasureActions(host, bridge, s);
   const sliceLink = useSliceNormalAndLink(host, s, sliceResult);
+  const multiSec = useScanMultiSectionActions(host, bridge, s);
 
   const onViewportPickPoint = useCallback(
     (ptWorldMm: Vec3Mm) => {
+      if (
+        s.activeTool === 'align' &&
+        align.alignTab === 'symmetry' &&
+        sym.handleSymmetryPick(ptWorldMm)
+      ) {
+        return;
+      }
       if (s.activeTool === 'align' && align.handleDatumPick(ptWorldMm)) return;
       if (s.activeTool === 'measure' && measure.handleMeasurePick(ptWorldMm)) return;
       if (s.activeTool === 'slice' && sliceLink.pickingSliceNormal) {
         sliceLink.handleSliceNormalPick(ptWorldMm);
       }
     },
-    [align, measure, s.activeTool, sliceLink],
+    [align, measure, s.activeTool, sliceLink, sym],
   );
 
-  const overlayState = useMemo<ScanViewportOverlayState>(() => {
-    const datumPicks: { readonly label: string; readonly point: Vec3Mm }[] = [];
-    align.primaryPts.forEach((p, i) => datumPicks.push({ label: `P${String(i + 1)}`, point: p }));
-    align.secondaryPts.forEach((p, i) => datumPicks.push({ label: `A${String(i + 1)}`, point: p }));
-    if (align.tertiaryPt) datumPicks.push({ label: 'O1', point: align.tertiaryPt });
-    const sliceHandle =
-      s.activeTool === 'slice' && sliceResult?.frame
-        ? {
-            originMm: sliceResult.frame.originMm,
-            normal: sliceResult.frame.normal,
-            offsetMm: sliceResult.offsetMm,
-          }
-        : null;
-    return {
-      activeTool: s.activeTool,
-      datumOriginMm: align.datumPreview?.datumFrame.originMm ?? null,
-      datumFrame: align.datumPreview?.datumFrame ?? null,
-      datumPicks,
-      measurePicks: measure.measurePicks,
-      pinnedMeasures: measure.pinnedMeasures,
-      gapPair: measure.gapResult
-        ? {
-            a: measure.gapResult.pointAMm,
-            b: measure.gapResult.pointBMm,
-            label: `Gap ${measure.gapResult.minGapMm.toFixed(2)} mm`,
-          }
-        : null,
-      pickingActive:
-        (s.activeTool === 'align' && align.datumPickTarget !== null) ||
-        (s.activeTool === 'measure' && measure.measureTool !== 'gap') ||
-        (s.activeTool === 'slice' && sliceLink.pickingSliceNormal),
-      sliceHandle,
-      sliceLoops3D: s.activeTool === 'slice' ? (sliceResult?.loops3D ?? []) : [],
-      sliceOpenChains3D: s.activeTool === 'slice' ? (sliceResult?.openChains3D ?? []) : [],
-    };
-  }, [align, measure, s.activeTool, sliceLink.pickingSliceNormal, sliceResult]);
+  const overlayState = useMemo<ScanViewportOverlayState>(
+    () => buildCombinedOverlayState(s, align, sym, measure, sliceLink, multiSec, sliceResult),
+    [align, measure, multiSec, s, sliceLink, sliceResult, sym],
+  );
 
-  return { ...align, ...measure, ...sliceLink, onViewportPickPoint, overlayState };
+  return { ...align, sym, ...measure, ...sliceLink, multiSec, onViewportPickPoint, overlayState };
 }
