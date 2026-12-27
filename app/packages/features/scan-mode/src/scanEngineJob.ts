@@ -5,31 +5,39 @@ import {
   type JobManager,
   type JobProgress,
 } from '@3da/compute';
-import { decimateMesh, isotropicRemesh, voxelDecimatePoints } from './scanDecimate';
+import { isotropicRemesh, voxelDecimatePoints } from './scanDecimate';
+import { simplifyScanMesh } from './scanMeshopt';
 import { cropPointCloud, removeOutliers } from './scanOps';
-import { buildPointCloudData, parseScanBytes } from './scanParsers';
+import { buildPointCloudData, parseAndAutoSimplifyScan, scalePointCloudData } from './scanParsers';
 import { reconstructSurface } from './scanReconstruct';
 import type { ScanComputeEngine, ScanWorkerJobInput, ScanWorkerJobOutput } from './scanTypes';
 
 export const SCAN_COMPUTE_JOB_KIND = 'scan-mode.compute';
 
-function runMeshOrReconOp(
+async function runMeshOrReconOp(
   input: Extract<ScanWorkerJobInput, { op: 'decimate' | 'remesh' | 'reconstruct' }>,
   onProgress: (done: number, message: string) => void,
   checkCancelled: () => void,
-): ScanWorkerJobOutput {
+): Promise<ScanWorkerJobOutput> {
   if (input.op === 'decimate') {
     onProgress(40, 'Decimating scan');
     checkCancelled();
-    const cloud = input.mesh
-      ? buildPointCloudData(
-          input.positions,
-          input.normals,
-          input.colors,
-          decimateMesh(input.mesh, input.targetCount),
-        )
-      : voxelDecimatePoints(input.positions, input.normals, input.colors, input.targetCount);
-    return { op: 'decimate', cloud };
+    if (input.mesh) {
+      const simplified = await simplifyScanMesh(input.mesh, input.targetCount);
+      return {
+        op: 'decimate',
+        cloud: buildPointCloudData(
+          simplified.mesh.positions,
+          simplified.mesh.normals,
+          undefined,
+          simplified.mesh,
+        ),
+      };
+    }
+    return {
+      op: 'decimate',
+      cloud: voxelDecimatePoints(input.positions, input.normals, input.colors, input.targetCount),
+    };
   }
   if (input.op === 'remesh') {
     onProgress(45, 'Isotropic remeshing');
@@ -57,7 +65,7 @@ function runMeshOrReconOp(
 }
 
 export const scanComputeEngine: ScanComputeEngine = {
-  run: (input, hooks) => {
+  run: async (input, hooks) => {
     const checkCancelled = () => {
       hooks?.checkCancelled?.();
     };
@@ -70,8 +78,28 @@ export const scanComputeEngine: ScanComputeEngine = {
         checkCancelled();
         return {
           op: 'parse',
-          result: parseScanBytes(input.fileName, input.bytes, input.units),
+          result: await parseAndAutoSimplifyScan(
+            input.fileName,
+            input.bytes,
+            input.units,
+            input.scaleFactor ?? 1,
+            {
+              workingMaxPoints: input.workingMaxPoints,
+              workingMaxTriangles: input.workingMaxTriangles,
+            },
+          ),
         };
+      case 'rescale': {
+        onProgress(45, 'Rescaling scan');
+        checkCancelled();
+        const baseCloud = buildPointCloudData(
+          input.positions,
+          input.normals,
+          input.colors,
+          input.mesh,
+        );
+        return { op: 'rescale', cloud: scalePointCloudData(baseCloud, input.factor) };
+      }
       case 'crop':
         onProgress(50, 'Cropping point cloud');
         checkCancelled();
@@ -105,18 +133,16 @@ export async function runScanComputeJob(
   input: ScanWorkerJobInput,
   context: ComputeWorkerJobContext,
 ): Promise<ScanWorkerJobOutput> {
-  return Promise.resolve(
-    scanComputeEngine.run(input, {
-      checkCancelled: () => {
-        if (context.isCancelled()) {
-          throw new ComputeJobCancelledError('cancelled');
-        }
-      },
-      onProgress: (done, total, message) => {
-        context.onProgress(done, total, message);
-      },
-    }),
-  );
+  return await scanComputeEngine.run(input, {
+    checkCancelled: () => {
+      if (context.isCancelled()) {
+        throw new ComputeJobCancelledError('cancelled');
+      }
+    },
+    onProgress: (done, total, message) => {
+      context.onProgress(done, total, message);
+    },
+  });
 }
 
 export type ScanJobRunner = {

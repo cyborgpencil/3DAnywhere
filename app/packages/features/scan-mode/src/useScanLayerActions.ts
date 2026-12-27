@@ -1,0 +1,153 @@
+import { useCallback, useMemo } from 'react';
+import {
+  setScanReferenceVisibilityInPartCommand,
+  updateScanNodeCommand,
+  type FeatureHostContext,
+  type NodeId,
+} from '@3da/core';
+import type { LeftRailPartAction } from '@3da/ui';
+import type { ScanToolId } from './scanModeTools';
+import {
+  buildLazyScanChromeProps,
+  type ScanSessionBridge,
+  type ScanSessionUiState,
+  type ScanWorkerRunnerSlice,
+} from './scanSessionBridge';
+
+export function useScanLayerActions(host: FeatureHostContext, s: ScanSessionUiState) {
+  const toggleScanVisible = useCallback(
+    (scanId: NodeId) => {
+      const node = host.document.getDocument().nodes[scanId];
+      if (node?.kind !== 'scan') return;
+      host.document.store.dispatch(
+        updateScanNodeCommand(
+          scanId,
+          { visible: !node.visible },
+          node.visible ? 'Hide scan' : 'Show scan',
+        ),
+      );
+    },
+    [host.document],
+  );
+  const toggleScanLock = useCallback(
+    (scanId: NodeId) => {
+      const node = host.document.getDocument().nodes[scanId];
+      if (node?.kind !== 'scan') return;
+      host.document.store.dispatch(
+        updateScanNodeCommand(
+          scanId,
+          { locked: !node.locked },
+          node.locked ? 'Unlock scan' : 'Lock scan',
+        ),
+      );
+    },
+    [host.document],
+  );
+  const changeScanColor = useCallback(
+    (scanId: NodeId, colorHex: string) => {
+      host.document.store.dispatch(
+        updateScanNodeCommand(scanId, { colorHex }, 'Change scan color'),
+      );
+    },
+    [host.document],
+  );
+  const changeScanOpacity = useCallback(
+    (scanId: NodeId, opacity: number) => {
+      host.document.store.dispatch(
+        updateScanNodeCommand(scanId, { opacity }, 'Change scan opacity'),
+      );
+    },
+    [host.document],
+  );
+  const isolateScan = useCallback(
+    (scanId: NodeId) => {
+      const cmds = s.scans.map((scan) =>
+        updateScanNodeCommand(scan.id, { visible: scan.id === scanId }, 'Isolate scan'),
+      );
+      if (cmds.length > 0) host.document.store.dispatchBatch('Isolate scan', cmds);
+      s.setSelectedScanId(scanId);
+    },
+    [host.document, s],
+  );
+  const showAllScans = useCallback(() => {
+    const cmds = s.scans.map((scan) =>
+      updateScanNodeCommand(scan.id, { visible: true }, 'Show all scans'),
+    );
+    if (cmds.length > 0) host.document.store.dispatchBatch('Show all scans', cmds);
+  }, [host.document, s.scans]);
+  const toggleReferenceVisibleInPart = useCallback(
+    (visible: boolean) => {
+      host.document.store.dispatch(setScanReferenceVisibilityInPartCommand(visible));
+    },
+    [host.document],
+  );
+  return {
+    toggleScanVisible,
+    toggleScanLock,
+    changeScanColor,
+    changeScanOpacity,
+    isolateScan,
+    showAllScans,
+    toggleReferenceVisibleInPart,
+  };
+}
+
+export function useScanRailAndChrome(deps: {
+  readonly bridge: ScanSessionBridge;
+  readonly s: ScanSessionUiState;
+  readonly runner: ScanWorkerRunnerSlice;
+  readonly openTool: (tool: ScanToolId) => void;
+  readonly convertToMesh: () => Promise<void>;
+  readonly sliceLoopCount: number;
+  readonly sendSliceToSketch: () => void;
+  readonly actions: Parameters<typeof buildLazyScanChromeProps>[2];
+}) {
+  const { bridge, s, runner, openTool, convertToMesh, sliceLoopCount, sendSliceToSketch, actions } =
+    deps;
+  const railActions = useMemo<readonly LeftRailPartAction[]>(() => {
+    if (!s.feature) return [];
+    const rec = s.activeScan ? bridge.getScanRecord(s.activeScan) : undefined;
+    return s.feature.buildScanModeRailActions({
+      activeTool: s.activeTool,
+      hasScan: Boolean(s.activeScan),
+      hasMesh: Boolean(s.activeScan?.reconstructed || rec?.cloud.mesh),
+      onOpenImport: () => {
+        openTool('import');
+      },
+      onOpenLayers: () => {
+        openTool('layers');
+      },
+      onOpenCrop: () => {
+        openTool('crop');
+      },
+      onOpenClean: () => {
+        openTool('clean');
+      },
+      onOpenDecimate: () => {
+        openTool('decimate');
+      },
+      onOpenRemesh: () => {
+        openTool('remesh');
+      },
+      onOpenReconstruct: () => {
+        openTool('reconstruct');
+      },
+      onOpenSlice: () => {
+        openTool('slice');
+      },
+      onConvertToMesh: () => {
+        void convertToMesh();
+      },
+    });
+  }, [bridge, convertToMesh, openTool, s.activeScan, s.activeTool, s.feature]);
+
+  const chromeProps = useMemo(
+    () =>
+      s.active
+        ? buildLazyScanChromeProps(s, runner, actions, sliceLoopCount, sendSliceToSketch)
+        : null,
+    [actions, runner, s, sendSliceToSketch, sliceLoopCount],
+  );
+
+  return { railActions, chromeProps };
+}

@@ -57,4 +57,27 @@ describe('buildScanModeRailActions', () => {
     toMesh?.onTap?.();
     expect(onConvertToMesh).toHaveBeenCalledTimes(1);
   });
+
+  it('includes Layers button on the Scan rail when onOpenLayers is provided', () => {
+    const onOpenLayers = vi.fn();
+    const actions = buildScanModeRailActions({
+      activeTool: 'layers',
+      hasScan: false,
+      hasMesh: false,
+      onOpenImport: vi.fn(),
+      onOpenLayers,
+      onOpenCrop: vi.fn(),
+      onOpenClean: vi.fn(),
+      onOpenDecimate: vi.fn(),
+      onOpenRemesh: vi.fn(),
+      onOpenReconstruct: vi.fn(),
+      onOpenSlice: vi.fn(),
+      onConvertToMesh: vi.fn(),
+    });
+    const layers = actions.find((a) => a.testId === 'rail-scan-layers');
+    expect(layers?.enabled).toBe(true);
+    expect(layers?.active).toBe(true);
+    layers?.onTap?.();
+    expect(onOpenLayers).toHaveBeenCalledTimes(1);
+  });
 });

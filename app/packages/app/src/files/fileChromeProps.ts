@@ -73,6 +73,9 @@ export type FileChromeState = {
   readonly setShareSheetTarget: (value: ShareSheetTarget | null) => void;
   readonly layFlatExport: boolean;
   readonly preserveAssemblyExport?: boolean | undefined;
+  readonly hasReferenceScans?: boolean | undefined;
+  readonly includeReferenceScans?: boolean | undefined;
+  readonly onToggleIncludeReferenceScans?: (() => void) | undefined;
   readonly onShareSheetGoogleDrive: () => void;
   readonly onShareSheetDownload: () => void;
   readonly onShareSheetMore: () => void;
@@ -199,6 +202,9 @@ export function buildFileChromeProps(state: FileChromeState): FileCommandsChrome
     shareSheetLayFlat: state.customShareEntry
       ? Boolean(state.customShareEntry.laidFlat)
       : state.layFlatExport,
+    shareSheetHasReferenceScans: state.hasReferenceScans,
+    shareSheetIncludeReferenceScans: state.includeReferenceScans,
+    onToggleShareSheetIncludeScans: state.onToggleIncludeReferenceScans,
     onShareLinkCopied: () => {
       state.showToast('Share link copied');
     },
@@ -232,6 +238,7 @@ export function buildProjectFilesChromeProps(
   },
 ): FileCommandsChromeProps {
   const preserveAssemblyExport = state.preserveAssemblyExport ?? false;
+  const includeReferenceScans = state.includeReferenceScans ?? false;
   const custom = state.customShareEntry ?? null;
   const onShareSheetGoogleDrive = custom
     ? () => {
@@ -241,6 +248,7 @@ export function buildProjectFilesChromeProps(
         target: state.shareSheetTarget,
         layFlatExport: state.layFlatExport,
         preserveAssemblyExport,
+        includeReferenceScans,
         svgShareBridgeRef: state.svgShareBridgeRef,
         preparedShareRef: state.preparedShareRef,
         setShareSheetTarget: state.setShareSheetTarget,
@@ -255,6 +263,7 @@ export function buildProjectFilesChromeProps(
         target: state.shareSheetTarget,
         layFlatExport: state.layFlatExport,
         preserveAssemblyExport,
+        includeReferenceScans,
         svgShareBridgeRef: state.svgShareBridgeRef,
         setShareSheetTarget: state.setShareSheetTarget,
         runtime: state.runtime,
@@ -268,6 +277,7 @@ export function buildProjectFilesChromeProps(
         target: state.shareSheetTarget,
         layFlatExport: state.layFlatExport,
         preserveAssemblyExport,
+        includeReferenceScans,
         fileMenu: state.fileMenu,
         svgShareBridgeRef: state.svgShareBridgeRef,
         preparedShareRef: state.preparedShareRef,

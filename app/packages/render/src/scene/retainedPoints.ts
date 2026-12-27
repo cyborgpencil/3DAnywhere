@@ -8,6 +8,7 @@ import {
   LineDashedMaterial,
   LineLoop,
   LineSegments,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -19,6 +20,7 @@ import {
 } from 'three';
 import type {
   ScanCropBoxMm,
+  ScanTransform,
   WorldScanCloud,
   WorldScanMesh,
   WorldScanSectionSlice,
@@ -40,8 +42,45 @@ export type RetainedPoints = {
 
 type PointEntry = {
   revision: number;
+  visualKey: string;
   readonly group: Group;
 };
+
+function parseColorHex(hex: string | undefined, fallback: number): number {
+  if (!hex) return fallback;
+  const cleaned = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(cleaned)) return fallback;
+  return Number.parseInt(cleaned, 16);
+}
+
+function clampOpacity(value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 1;
+  return Math.max(0.05, Math.min(1, value));
+}
+
+function buildVisualKey(cloud: WorldScanCloud): string {
+  const t = cloud.transform;
+  const tk = t
+    ? `${String(t.positionMm.x)},${String(t.positionMm.y)},${String(t.positionMm.z)}|${String(t.rotationDeg.x)},${String(t.rotationDeg.y)},${String(t.rotationDeg.z)}|${String(t.scale.x)},${String(t.scale.y)},${String(t.scale.z)}`
+    : '';
+  return `${cloud.colorHex ?? ''}|${String(clampOpacity(cloud.opacity))}|${tk}`;
+}
+
+function applyTransform(group: Group, transform: ScanTransform | undefined): void {
+  if (!transform) {
+    group.position.set(0, 0, 0);
+    group.rotation.set(0, 0, 0);
+    group.scale.set(1, 1, 1);
+    return;
+  }
+  group.position.set(transform.positionMm.x, transform.positionMm.y, transform.positionMm.z);
+  group.rotation.set(
+    MathUtils.degToRad(transform.rotationDeg.x),
+    MathUtils.degToRad(transform.rotationDeg.y),
+    MathUtils.degToRad(transform.rotationDeg.z),
+  );
+  group.scale.set(transform.scale.x, transform.scale.y, transform.scale.z);
+}
 
 const BOX_EDGE_PAIRS: readonly (readonly [number, number])[] = [
   [0, 1],
@@ -63,12 +102,14 @@ function buildPointsObject(
   colors: Uint8Array | undefined,
   sizePx: number,
   fallbackHex: number,
+  tintHex: string | undefined,
+  opacity: number,
 ): Points | null {
   if (positions.length < 3) return null;
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute(positions, 3));
   let hasVertexColors = false;
-  if (colors && colors.length === positions.length) {
+  if (!tintHex && colors && colors.length === positions.length) {
     const normalized = new Float32Array(colors.length);
     for (let i = 0; i < colors.length; i += 1) {
       normalized[i] = (colors[i] ?? 200) / 255;
@@ -76,11 +117,15 @@ function buildPointsObject(
     geom.setAttribute('color', new Float32BufferAttribute(normalized, 3));
     hasVertexColors = true;
   }
+  const transparent = opacity < 0.999;
   const mat = new PointsMaterial({
     size: sizePx,
     sizeAttenuation: false,
-    color: hasVertexColors ? 0xffffff : fallbackHex,
+    color: hasVertexColors ? 0xffffff : parseColorHex(tintHex, fallbackHex),
     vertexColors: hasVertexColors,
+    transparent,
+    opacity,
+    depthWrite: !transparent,
   });
   return new Points(geom, mat);
 }
@@ -164,7 +209,11 @@ function buildSliceVisuals(group: Group, slice: WorldScanSectionSlice): void {
   }
 }
 
-function buildReconstructedMesh(meshData: WorldScanMesh): Mesh | null {
+function buildReconstructedMesh(
+  meshData: WorldScanMesh,
+  colorHex: string | undefined,
+  opacity: number,
+): Mesh | null {
   if (meshData.positions.length < 9 || meshData.indices.length < 3) return null;
   const geom = new BufferGeometry();
   geom.setAttribute('position', new Float32BufferAttribute(meshData.positions, 3));
@@ -174,19 +223,32 @@ function buildReconstructedMesh(meshData: WorldScanMesh): Mesh | null {
   } else {
     geom.computeVertexNormals();
   }
+  const transparent = opacity < 0.999;
   const mat = new MeshStandardMaterial({
-    color: 0xb6bec6,
+    color: parseColorHex(colorHex, 0xb6bec6),
     roughness: 0.52,
     metalness: 0.18,
     side: DoubleSide,
+    transparent,
+    opacity,
+    depthWrite: !transparent,
   });
   return new Mesh(geom, mat);
 }
 
 function populateCloudGroup(group: Group, cloud: WorldScanCloud): void {
   group.visible = cloud.visible;
+  applyTransform(group, cloud.transform);
   if (!cloud.visible) return;
-  const pts = buildPointsObject(cloud.positions, cloud.colors, cloud.pointSizePx ?? 2.4, 0xc7d0d9);
+  const opacity = clampOpacity(cloud.opacity);
+  const pts = buildPointsObject(
+    cloud.positions,
+    cloud.colors,
+    cloud.pointSizePx ?? 2.4,
+    0xc7d0d9,
+    cloud.colorHex,
+    opacity,
+  );
   if (pts) group.add(pts);
   if (cloud.trimmedPositions && cloud.trimmedPositions.length >= 3) {
     const trimmed = buildPointsObject(
@@ -194,12 +256,14 @@ function populateCloudGroup(group: Group, cloud: WorldScanCloud): void {
       undefined,
       cloud.pointSizePx ?? 2.4,
       0xff8a3d,
+      undefined,
+      1,
     );
     if (trimmed) group.add(trimmed);
   }
   if (cloud.cropBox) group.add(buildCropBoxLines(cloud.cropBox));
   if (cloud.reconstructedMesh) {
-    const mesh = buildReconstructedMesh(cloud.reconstructedMesh);
+    const mesh = buildReconstructedMesh(cloud.reconstructedMesh, cloud.colorHex, opacity);
     if (mesh) group.add(mesh);
   }
   if (cloud.sectionSlice) buildSliceVisuals(group, cloud.sectionSlice);
@@ -214,7 +278,7 @@ function clearGroup(group: Group): void {
 
 /**
  * Retained Three.js layer for Scan Mode point clouds, crop boxes, section slices, and
- * reconstructed meshes. Updates in place by `(id, revision)` and disposes GPU buffers on removal.
+ * reconstructed meshes. Updates in place by `(id, revision, visualKey)` and disposes GPU buffers on removal.
  */
 export function createRetainedPoints(group: Object3D): RetainedPoints {
   const entries = new Map<string, PointEntry>();
@@ -233,21 +297,24 @@ export function createRetainedPoints(group: Object3D): RetainedPoints {
         }
       }
       for (const cloud of clouds) {
+        const visualKey = buildVisualKey(cloud);
         const existing = entries.get(cloud.id);
         if (!existing) {
           const child = new Group();
           child.name = `world-scan-${cloud.id}`;
           populateCloudGroup(child, cloud);
           group.add(child);
-          entries.set(cloud.id, { revision: cloud.revision, group: child });
+          entries.set(cloud.id, { revision: cloud.revision, visualKey, group: child });
           created += 1;
         } else if (
           existing.revision !== cloud.revision ||
+          existing.visualKey !== visualKey ||
           existing.group.visible !== cloud.visible
         ) {
           clearGroup(existing.group);
           populateCloudGroup(existing.group, cloud);
           existing.revision = cloud.revision;
+          existing.visualKey = visualKey;
           updated += 1;
         }
       }

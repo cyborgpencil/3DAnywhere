@@ -5,7 +5,7 @@ import type {
 } from '../document/camTypes';
 import type { BasePlaneName, CameraState, Vec3, Vec3Mm } from '../document/types';
 import type { BodyStyle } from '../document/materialTypes';
-import type { ScanBoundsMm, ScanCropBoxMm } from '../document/scanTypes';
+import type { ScanBoundsMm, ScanCropBoxMm, ScanTransform } from '../document/scanTypes';
 
 export type WorldMeshFaceGroup = {
   readonly start: number;
@@ -144,6 +144,9 @@ export type WorldScanCloud = {
   readonly colors?: Uint8Array | undefined;
   readonly pointSizePx?: number | undefined;
   readonly visible: boolean;
+  readonly colorHex?: string | undefined;
+  readonly opacity?: number | undefined;
+  readonly transform?: ScanTransform | undefined;
   readonly cropBox?: ScanCropBoxMm | null | undefined;
   readonly trimmedPositions?: Float32Array | null | undefined;
   readonly sectionSlice?: WorldScanSectionSlice | null | undefined;

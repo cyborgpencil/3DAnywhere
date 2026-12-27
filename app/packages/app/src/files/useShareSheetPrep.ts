@@ -17,6 +17,7 @@ export function useShareSheetPrep(args: {
   readonly setShareSheetTarget: (target: ShareSheetTarget | null) => void;
   readonly layFlatExport: boolean;
   readonly preserveAssemblyExport: boolean;
+  readonly includeReferenceScans?: boolean | undefined;
   readonly docId: string;
   readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
 }) {
@@ -29,6 +30,7 @@ export function useShareSheetPrep(args: {
     docId,
     svgShareBridgeRef,
   } = args;
+  const includeReferenceScans = args.includeReferenceScans ?? false;
   const preparedShareRef = useRef<PreparedShareEntry | null>(null);
   useEffect(() => {
     if (shareSheetTarget === null) {
@@ -41,6 +43,7 @@ export function useShareSheetPrep(args: {
       target: shareSheetTarget,
       layFlatExport,
       preserveAssemblyExport,
+      includeReferenceScans,
       svgShareBridgeRef,
       preparedShareRef,
       isActive: () => active,
@@ -48,7 +51,15 @@ export function useShareSheetPrep(args: {
     return () => {
       active = false;
     };
-  }, [runtime, shareSheetTarget, layFlatExport, preserveAssemblyExport, docId, svgShareBridgeRef]);
+  }, [
+    runtime,
+    shareSheetTarget,
+    layFlatExport,
+    preserveAssemblyExport,
+    includeReferenceScans,
+    docId,
+    svgShareBridgeRef,
+  ]);
   const onOpenShareSheet = (target: ShareSheetTarget = 'project'): void => {
     closeCustomShareSheet();
     void loadFileTransfer()
@@ -62,6 +73,7 @@ export function useShareSheetPrep(args: {
       target,
       layFlatExport,
       preserveAssemblyExport,
+      includeReferenceScans,
       svgShareBridgeRef,
       preparedShareRef,
     }).catch(() => undefined);

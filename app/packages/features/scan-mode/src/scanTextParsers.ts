@@ -1,4 +1,4 @@
-import { SCAN_MAX_POINTS, parseObjRaw } from '@3da/core';
+import { SCAN_ORIGINAL_MAX_POINTS, parseObjRaw } from '@3da/core';
 import { buildPointCloudData } from './scanParsers';
 import type { ScanPointCloudData } from './scanTypes';
 
@@ -9,8 +9,8 @@ function clampByte(n: number): number {
 /** Parses ASCII Wavefront OBJ vertices, normals, vertex colors, and triangle/quad faces. */
 export function parseObjScan(bytes: Uint8Array, scaleMm: number): ScanPointCloudData {
   const raw = parseObjRaw(bytes, scaleMm, {
-    maxVertices: SCAN_MAX_POINTS,
-    errorMessageLimit: `Scan exceeds ${SCAN_MAX_POINTS.toLocaleString('en-US')} point limit.`,
+    maxVertices: SCAN_ORIGINAL_MAX_POINTS,
+    errorMessageLimit: `Scan exceeds ${SCAN_ORIGINAL_MAX_POINTS.toLocaleString('en-US')} point limit.`,
   });
   const mesh = raw.indices
     ? { positions: raw.positions, indices: raw.indices, normals: raw.normals }
@@ -32,8 +32,10 @@ export function parseXyzScan(bytes: Uint8Array, scaleMm: number): ScanPointCloud
     const y = Number.parseFloat(parts[1] ?? '');
     const z = Number.parseFloat(parts[2] ?? '');
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-    if (posList.length / 3 >= SCAN_MAX_POINTS) {
-      throw new Error(`Scan exceeds ${SCAN_MAX_POINTS.toLocaleString('en-US')} point limit.`);
+    if (posList.length / 3 >= SCAN_ORIGINAL_MAX_POINTS) {
+      throw new Error(
+        `Scan exceeds ${SCAN_ORIGINAL_MAX_POINTS.toLocaleString('en-US')} point limit.`,
+      );
     }
     posList.push(x * scaleMm, y * scaleMm, z * scaleMm);
     if (parts.length >= 6) {

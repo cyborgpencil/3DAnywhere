@@ -15,6 +15,8 @@ export type ScanRegistryRecord = {
   readonly cloud: ScanPointCloudData;
   readonly binaryBytes: Uint8Array;
   readonly revision: number;
+  readonly originalAttachmentPath?: string | undefined;
+  readonly originalBytes?: Uint8Array | undefined;
 };
 
 export type ScanPreviewOverlay = {
@@ -97,10 +99,15 @@ export function scanAttachmentPath(scanId: NodeId): string {
   return `scans/${scanId}.bin`;
 }
 
+export function scanOriginalAttachmentPath(scanId: NodeId, format: string): string {
+  return `scans/${scanId}.orig.${format}`;
+}
+
 export function upsertScanRecord(
   id: NodeId,
   cloud: ScanPointCloudData,
   binaryBytes: Uint8Array,
+  original?: { readonly path: string; readonly bytes: Uint8Array },
 ): ScanRegistryRecord {
   const prev = records[id];
   const next: ScanRegistryRecord = {
@@ -108,6 +115,8 @@ export function upsertScanRecord(
     cloud,
     binaryBytes,
     revision: (prev?.revision ?? 0) + 1,
+    originalAttachmentPath: original?.path ?? prev?.originalAttachmentPath,
+    originalBytes: original?.bytes ?? prev?.originalBytes,
   };
   records = { ...records, [id]: next };
   storeVersionRecord(next);
@@ -129,7 +138,12 @@ export function getLiveScanAttachments(doc: ProjectDocument): Readonly<Record<st
   const out: Record<string, Uint8Array> = {};
   for (const node of getScanNodes(doc)) {
     const rec = getScanRecordForNode(node);
-    if (rec) out[scanAttachmentPath(node.id)] = rec.binaryBytes;
+    if (!rec) continue;
+    out[scanAttachmentPath(node.id)] = rec.binaryBytes;
+    const origPath = rec.originalAttachmentPath ?? node.originalAttachmentPath;
+    if (origPath && rec.originalBytes) {
+      out[origPath] = rec.originalBytes;
+    }
   }
   return out;
 }
@@ -157,11 +171,15 @@ export async function reloadProjectScans(
         decoded.colors,
         decoded.mesh,
       );
+      const origPath = node.originalAttachmentPath;
+      const origBytes = origPath ? await storage.readAttachment(doc.id, origPath) : null;
       const rec: ScanRegistryRecord = {
         id: node.id,
         cloud,
         binaryBytes: bytes,
         revision: (records[node.id]?.revision ?? 0) + 1,
+        originalAttachmentPath: origPath,
+        originalBytes: origBytes ?? undefined,
       };
       next[node.id] = rec;
       storeVersionRecord(rec);

@@ -40,7 +40,22 @@ export type FileMenuDraft = {
   readonly onToggleLayFlatExport?: (() => void) | undefined;
   readonly preserveAssemblyExport?: boolean | undefined;
   readonly onTogglePreserveAssemblyExport?: (() => void) | undefined;
+  readonly hasReferenceScans?: boolean | undefined;
+  readonly includeScansInShare?: boolean | undefined;
+  readonly onToggleIncludeScansInShare?: (() => void) | undefined;
 };
+
+function buildSharePrefs(draft: FileMenuDraft) {
+  return {
+    layFlatExport: draft.layFlatExport ?? true,
+    onToggleLayFlatExport: draft.onToggleLayFlatExport,
+    preserveAssemblyExport: draft.preserveAssemblyExport ?? false,
+    onTogglePreserveAssemblyExport: draft.onTogglePreserveAssemblyExport,
+    hasReferenceScans: draft.hasReferenceScans,
+    includeScansInShare: draft.includeScansInShare ?? false,
+    onToggleIncludeScansInShare: draft.onToggleIncludeScansInShare,
+  };
+}
 
 function buildTransferCallbacks(draft: FileMenuDraft) {
   const { runtime, showToast, run } = draft;
@@ -52,30 +67,29 @@ function buildTransferCallbacks(draft: FileMenuDraft) {
   ) => {
     return () => {
       const loaded = getLoadedFileTransfer();
-      if (loaded) {
-        run(async () => {
-          await work(loaded);
-        }, fallback);
-        return;
-      }
-      run(async () => {
-        await work(await requireFileTransfer());
-      }, fallback);
+      const exec = loaded
+        ? async () => {
+            await work(loaded);
+          }
+        : async () => {
+            await work(await requireFileTransfer());
+          };
+      run(exec, fallback);
     };
   };
   return {
+    ...buildSharePrefs(draft),
     onExportProject: transfer(
       (mod) => mod.exportProjectArchive(runtime, showToast, false),
       'Export failed.',
     ),
     onShareProject: transfer(
-      (mod) => mod.exportProjectArchive(runtime, showToast, true),
+      (mod) =>
+        mod.exportProjectArchive(runtime, showToast, true, {
+          includeReferenceScans: draft.includeScansInShare ?? false,
+        }),
       'Share failed.',
     ),
-    layFlatExport: layFlat,
-    onToggleLayFlatExport: draft.onToggleLayFlatExport,
-    preserveAssemblyExport: preserveAssembly,
-    onTogglePreserveAssemblyExport: draft.onTogglePreserveAssemblyExport,
     onExportStl: transfer(
       (mod) => mod.exportMeshFile(runtime, showToast, 'stl', { layFlat, preserveAssembly }),
       'STL export failed.',

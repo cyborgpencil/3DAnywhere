@@ -17,7 +17,12 @@ import type {
   ScanWorkerJobOutput,
 } from './scanModeFeature';
 import type { ScanModeFeatureModule } from './scanModeLoader';
-import { scanAttachmentPath, setScanPreviewOverlay, upsertScanRecord } from './scanRegistry';
+import {
+  scanAttachmentPath,
+  scanOriginalAttachmentPath,
+  setScanPreviewOverlay,
+  upsertScanRecord,
+} from './scanRegistry';
 
 function ensureScanWorkerRegistered(runtime: AppRuntime, mod: ScanModeFeatureModule): void {
   if (runtime.compute.hasWorker(mod.SCAN_COMPUTE_JOB_KIND)) return;
@@ -30,8 +35,14 @@ function ensureScanWorkerRegistered(runtime: AppRuntime, mod: ScanModeFeatureMod
   );
 }
 
-function nextScanName(doc: ProjectDocument): string {
-  return `Scan ${String(getScanNodes(doc).length + 1)}`;
+function nextScanName(doc: ProjectDocument, fileName?: string): string {
+  const num = getScanNodes(doc).length + 1;
+  if (!fileName || fileName === 'sample-scan.ply') return `Scan ${String(num)}`;
+  const stem = fileName
+    .replace(/\.[^.]+$/, '')
+    .trim()
+    .slice(0, 32);
+  return stem ? `Scan ${String(num)} — ${stem}` : `Scan ${String(num)}`;
 }
 
 export function persistScanCloud(
@@ -39,14 +50,15 @@ export function persistScanCloud(
   mod: ScanModeFeatureModule,
   scanId: NodeId,
   cloud: ScanPointCloudData,
+  original?: { readonly path: string; readonly bytes: Uint8Array },
 ): number {
   const bin = mod.encodeScanBinary(cloud);
-  upsertScanRecord(scanId, cloud, bin);
-  void runtime.storage.writeAttachment(
-    runtime.store.getDocument().id,
-    scanAttachmentPath(scanId),
-    bin,
-  );
+  upsertScanRecord(scanId, cloud, bin, original);
+  const docId = runtime.store.getDocument().id;
+  void runtime.storage.writeAttachment(docId, scanAttachmentPath(scanId), bin);
+  if (original) {
+    void runtime.storage.writeAttachment(docId, original.path, original.bytes);
+  }
   return bin.byteLength;
 }
 
@@ -87,21 +99,34 @@ export function commitImportedScanNode(
   mod: ScanModeFeatureModule,
   fileName: string,
   res: Extract<ScanWorkerJobOutput, { readonly op: 'parse' }>,
+  rawOriginalBytes?: Uint8Array,
 ): { readonly scanId: NodeId; readonly cloud: ScanPointCloudData } {
   const scanId = runtime.nextId();
   const cloud = res.result.cloud;
-  const byteLength = persistScanCloud(runtime, mod, scanId, cloud);
+  const shouldKeepOriginal =
+    rawOriginalBytes !== undefined &&
+    rawOriginalBytes.byteLength > 0 &&
+    (Boolean(res.result.autoSimplified) || rawOriginalBytes.byteLength <= 32 * 1024 * 1024);
+  const origPath = shouldKeepOriginal
+    ? scanOriginalAttachmentPath(scanId, res.result.format)
+    : undefined;
+  const original =
+    shouldKeepOriginal && origPath !== undefined
+      ? { path: origPath, bytes: rawOriginalBytes.slice() }
+      : undefined;
+  const byteLength = persistScanCloud(runtime, mod, scanId, cloud, original);
   const currentDoc = runtime.store.getDocument();
   const node: ScanNode = {
     id: scanId,
     kind: 'scan',
-    name: nextScanName(currentDoc),
+    name: nextScanName(currentDoc, fileName),
     parentId: currentDoc.activeComponentId,
     visible: true,
     locked: false,
     fileName,
     format: res.result.format,
     sourceUnits: res.result.sourceUnits,
+    scaleFactor: res.result.scaleFactor ?? 1,
     pointCount: cloud.pointCount,
     displayedPointCount: cloud.displayedPositions.length / 3,
     hasNormals: Boolean(cloud.normals),
@@ -113,6 +138,11 @@ export function commitImportedScanNode(
     decimationTargetFaces: null,
     reconstructed: Boolean(cloud.mesh),
     byteLength,
+    originalPointCount: res.result.originalPointCount ?? cloud.pointCount,
+    originalTriangleCount:
+      res.result.originalTriangleCount ?? (cloud.mesh ? cloud.mesh.indices.length / 3 : 0),
+    originalAttachmentPath: origPath,
+    workingAutoSimplified: Boolean(res.result.autoSimplified),
   };
   runtime.store.dispatch(addScanNodeCommand(node));
   return { scanId, cloud };

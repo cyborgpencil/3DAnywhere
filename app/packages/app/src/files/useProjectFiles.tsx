@@ -6,7 +6,7 @@ import {
   type ChangeEvent,
   type ReactElement,
 } from 'react';
-import { CURRENT_SCHEMA_VERSION, isFeatureEnabled } from '@3da/core';
+import { CURRENT_SCHEMA_VERSION, getScanNodes, isFeatureEnabled } from '@3da/core';
 import type { FileActionsMenuProps, FileMenuProject, ShareSheetTarget } from '@3da/ui';
 import type { PrintabilityOverlayVisual } from '@3da/render';
 import { getAppCrashLog, getAppDiagnosticsLogger } from '@3da/io';
@@ -30,7 +30,7 @@ import { buildProjectFilesChromeProps, type SvgShareBridge } from './fileChromeP
 import { buildFileMenu } from './fileMenuBuilder';
 import { useImport3dDialog } from './import3d/useImport3dDialog';
 import { loadFileTransfer, requireFileTransfer } from './fileTransferLoader';
-import { useFileLists, useLayFlatExport } from './useProjectFileHooks';
+import { useFileLists, useIncludeScansInShare, useLayFlatExport } from './useProjectFileHooks';
 import { useShareSheetPrep } from './useShareSheetPrep';
 import {
   canSaveOpenProjectDirectly,
@@ -330,7 +330,7 @@ function useRunToast(showToast: ShowToast) {
   };
 }
 
-function buildFilesWorkspaceProps(args: {
+type FilesWorkspaceArgs = {
   readonly runtime: AppRuntime;
   readonly showToast: ShowToast;
   readonly clearToast?: (() => void) | undefined;
@@ -346,13 +346,17 @@ function buildFilesWorkspaceProps(args: {
   readonly layFlat: ReturnType<typeof useLayFlatExport>;
   readonly showPreserveToggle: boolean;
   readonly preserveAssemblyExport: boolean;
+  readonly hasReferenceScans: boolean;
+  readonly scanShare: ReturnType<typeof useIncludeScansInShare>;
   readonly import3dDialog: ReturnType<typeof useImport3dDialog>;
   readonly share: ReturnType<typeof useShareSheetPrep>;
   readonly customShareEntry: PreparedCustomShareFile | null;
   readonly onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   readonly onImageFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
-}): ProjectFilesWorkspace {
+};
+
+function buildFilesWorkspaceProps(args: FilesWorkspaceArgs): ProjectFilesWorkspace {
   const { runtime, showToast, run, modal, layFlat, preserveAssemblyExport } = args;
   const fileMenu = buildFileMenu({
     runtime,
@@ -388,6 +392,9 @@ function buildFilesWorkspaceProps(args: {
     onTogglePreserveAssemblyExport: args.showPreserveToggle
       ? layFlat.onTogglePreserveAssemblyExport
       : undefined,
+    hasReferenceScans: args.hasReferenceScans,
+    includeScansInShare: args.scanShare.includeScansInShare,
+    onToggleIncludeScansInShare: args.scanShare.onToggleIncludeScansInShare,
   });
   const chromeProps = buildProjectFilesChromeProps({
     inputRef: args.inputRef,
@@ -401,6 +408,9 @@ function buildFilesWorkspaceProps(args: {
     preparedShareRef: args.share.preparedShareRef,
     layFlatExport: layFlat.layFlatExport,
     preserveAssemblyExport,
+    hasReferenceScans: args.hasReferenceScans,
+    includeReferenceScans: args.scanShare.includeScansInShare,
+    onToggleIncludeReferenceScans: args.scanShare.onToggleIncludeScansInShare,
     onProjectsChanged: args.bumpListVersion,
     runtime,
     showToast,
@@ -427,9 +437,14 @@ export function useProjectFiles(
     setListVersion((v) => v + 1);
   };
   const layFlat = useLayFlatExport();
+  const scanShare = useIncludeScansInShare();
   const showPreserveToggle = isFeatureEnabled('preservePrintAssembly');
   const preserveAssemblyExport = showPreserveToggle ? layFlat.preserveAssemblyExport : false;
   const docId = useSyncExternalStore(runtime.store.subscribe, () => runtime.store.getDocument().id);
+  const hasReferenceScans = useSyncExternalStore(
+    runtime.store.subscribe,
+    () => getScanNodes(runtime.store.getDocument()).length > 0,
+  );
   const customShareEntry = useSyncExternalStore(subscribeCustomShareSheet, getCustomShareSheet);
   const schemaWarning = useSchemaMigrationWarning(runtime, docId);
   const lists = useFileLists(runtime, docId, listVersion);
@@ -440,6 +455,7 @@ export function useProjectFiles(
     setShareSheetTarget: modal.setShareSheetTarget,
     layFlatExport: layFlat.layFlatExport,
     preserveAssemblyExport,
+    includeReferenceScans: scanShare.includeScansInShare,
     docId,
     svgShareBridgeRef,
   });
@@ -463,6 +479,8 @@ export function useProjectFiles(
     layFlat,
     showPreserveToggle,
     preserveAssemblyExport,
+    hasReferenceScans,
+    scanShare,
     import3dDialog,
     share,
     customShareEntry,

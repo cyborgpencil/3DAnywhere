@@ -134,7 +134,11 @@ export {
   type ScanBoundsMm,
   type ScanCropBoxMm,
   type ScanNode,
+  type ScanReFeatureRecord,
+  type ScanReProjectData,
+  type ScanSelectionSet,
   type ScanSourceFormat,
+  type ScanTransform,
   type ScanUnit,
   type SketchArcEntity,
   type SketchCircleEntity,
@@ -441,15 +445,7 @@ export {
   updateMotionJointCommand,
 } from './commands/motionCommands';
 export * from './featureFlags';
-export {
-  SCAN_MAX_BYTES,
-  SCAN_MAX_COUNT,
-  SCAN_MAX_DISPLAY_POINTS,
-  SCAN_MAX_POINTS,
-  assertValidScanNode,
-  getScanNodes,
-  isScanNode,
-} from './document/scanHelpers';
+export * from './document/scanHelpers';
 export {
   MESH_MAX_BYTES,
   MESH_MAX_COUNT,
@@ -464,19 +460,8 @@ export {
   removeMeshBodyCommand,
   setMeshRefCommand,
 } from './commands/meshCommands';
-export {
-  assertMeshBodyCount,
-  assertValidBodyGeometry,
-  getMeshBodies,
-  isMeshBody,
-  meshAttachmentPath,
-} from './document/meshHelpers';
-export {
-  addScanNodeCommand,
-  removeScanNodeCommand,
-  updateScanNodeCommand,
-  type ScanUpdatePatch,
-} from './commands/scanCommands';
+export * from './document/meshHelpers';
+export * from './commands/scanCommands';
 export * from './document/parametricTypes';
 export {
   applyParametricObjectCommand,

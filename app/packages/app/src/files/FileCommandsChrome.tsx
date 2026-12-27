@@ -44,6 +44,9 @@ export type FileCommandsChromeProps = {
   readonly shareSheetItemLabel?: string | undefined;
   readonly shareSheetProjectName: string;
   readonly shareSheetLayFlat: boolean;
+  readonly shareSheetHasReferenceScans?: boolean | undefined;
+  readonly shareSheetIncludeReferenceScans?: boolean | undefined;
+  readonly onToggleShareSheetIncludeScans?: (() => void) | undefined;
   readonly onShareLinkCopied: () => void;
   readonly onShareLinkCopyError: () => void;
   readonly onShareSheetGoogleDrive: () => void;
@@ -99,6 +102,9 @@ function ShareAndAboutDialogsChrome(props: FileCommandsChromeProps): ReactElemen
           target={props.shareSheetTarget ?? undefined}
           itemLabel={props.shareSheetItemLabel}
           layFlat={props.shareSheetLayFlat}
+          hasReferenceScans={props.shareSheetHasReferenceScans}
+          includeReferenceScans={props.shareSheetIncludeReferenceScans}
+          onToggleIncludeReferenceScans={props.onToggleShareSheetIncludeScans}
           onGoogleDrive={props.onShareSheetGoogleDrive}
           onDownload={props.onShareSheetDownload}
           onCopied={props.onShareLinkCopied}

@@ -126,8 +126,26 @@ function artboardEq(a: WorldArtboardSpec, b: WorldArtboardSpec): boolean {
   );
 }
 
+function scanTransformEq(a: WorldScanCloud['transform'], b: WorldScanCloud['transform']): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    vecEq(a.positionMm, b.positionMm) &&
+    vecEq(a.rotationDeg, b.rotationDeg) &&
+    vecEq(a.scale, b.scale)
+  );
+}
+
 function scanEq(a: WorldScanCloud, b: WorldScanCloud): boolean {
-  return a === b || (a.id === b.id && a.revision === b.revision && a.visible === b.visible);
+  return (
+    a === b ||
+    (a.id === b.id &&
+      a.revision === b.revision &&
+      a.visible === b.visible &&
+      a.colorHex === b.colorHex &&
+      a.opacity === b.opacity &&
+      scanTransformEq(a.transform, b.transform))
+  );
 }
 
 function imageEq(a: WorldImageQuad, b: WorldImageQuad): boolean {

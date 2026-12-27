@@ -3,8 +3,10 @@ import type { FileMenuProject, FileMenuSnapshot } from '@3da/ui';
 import type { ProjectIndexEntry, SnapshotMeta } from '@3da/io';
 import type { AppRuntime } from '../runtime';
 import {
+  getIncludeScansInSharePref,
   getLayFlatExportPref,
   getPreserveAssemblyExportPref,
+  setIncludeScansInSharePref,
   setLayFlatExportPref,
   setPreserveAssemblyExportPref,
 } from './exportPrefs';
@@ -77,4 +79,18 @@ export function useLayFlatExport() {
     preserveAssemblyExport,
     onTogglePreserveAssemblyExport,
   };
+}
+
+export function useIncludeScansInShare() {
+  const [includeScansInShare, setIncludeScansInShare] = useState(() =>
+    getIncludeScansInSharePref(),
+  );
+  const onToggleIncludeScansInShare = () => {
+    setIncludeScansInShare((prev) => {
+      const next = !prev;
+      setIncludeScansInSharePref(next);
+      return next;
+    });
+  };
+  return { includeScansInShare, onToggleIncludeScansInShare };
 }

@@ -17,6 +17,9 @@ export type ShareSheetDialogProps = {
   readonly target?: ShareSheetTarget | undefined;
   readonly itemLabel?: string | undefined;
   readonly layFlat?: boolean | undefined;
+  readonly hasReferenceScans?: boolean | undefined;
+  readonly includeReferenceScans?: boolean | undefined;
+  readonly onToggleIncludeReferenceScans?: (() => void) | undefined;
   readonly shareUrl?: string | undefined;
   readonly hasWebShare?: boolean | undefined;
   readonly fileShareSupported?: boolean | undefined;
@@ -303,6 +306,41 @@ function useWindowEscapeClose(active: boolean, onClose: () => void): void {
   }, [active, onClose]);
 }
 
+function ShareScanPrivacyRow(props: {
+  readonly checked: boolean;
+  readonly onToggle: () => void;
+}): ReactElement {
+  return (
+    <label className="share-sheet__privacy" data-testid="share-include-scans-row">
+      <input
+        type="checkbox"
+        data-testid="share-include-scans-toggle"
+        checked={props.checked}
+        onChange={props.onToggle}
+      />
+      <span>Include reference scans when sharing (stays local when OFF)</span>
+    </label>
+  );
+}
+
+function ShareSheetFooter(props: {
+  readonly canShareFiles: boolean;
+  readonly url: string;
+}): ReactElement {
+  return (
+    <>
+      <p className="share-sheet__hint" data-testid="share-sheet-hint">
+        {props.canShareFiles
+          ? 'Google Drive opens your device share sheet — choose Save to Drive.'
+          : 'Google Drive saves the file and opens Drive in a new tab to upload.'}
+      </p>
+      <div className="share-sheet__link" data-testid="share-sheet-link" title={props.url}>
+        {props.url}
+      </div>
+    </>
+  );
+}
+
 /** In-app Share choices sheet (Google Drive, Download, Messages, Email, Copy, More). */
 export function ShareSheetDialog(props: ShareSheetDialogProps): ReactElement | null {
   const { visible, projectName, target = 'project', itemLabel, layFlat = false, shareUrl } = props;
@@ -320,7 +358,6 @@ export function ShareSheetDialog(props: ShareSheetDialogProps): ReactElement | n
   });
   useWindowEscapeClose(visible, onClose);
   if (!visible) return null;
-
   const payload = buildShareSheetPayload({
     projectName,
     target,
@@ -330,6 +367,10 @@ export function ShareSheetDialog(props: ShareSheetDialogProps): ReactElement | n
   });
   const canShareFiles = props.fileShareSupported ?? hasFileShareSupport();
   const showMore = (props.hasWebShare ?? hasWebShareApi()) && Boolean(props.onMore);
+  const showScanPrivacy =
+    Boolean(props.hasReferenceScans) &&
+    Boolean(props.onToggleIncludeReferenceScans) &&
+    (target === 'project' || target === '3da');
   const handleCopy = (): void => {
     void copyShareLink(payload.url).then((ok) => {
       if (ok) {
@@ -355,6 +396,12 @@ export function ShareSheetDialog(props: ShareSheetDialogProps): ReactElement | n
         data-testid="share-sheet-dialog"
       >
         <ShareSheetHeader itemLabel={payload.itemLabel} onClose={onClose} />
+        {showScanPrivacy && props.onToggleIncludeReferenceScans ? (
+          <ShareScanPrivacyRow
+            checked={Boolean(props.includeReferenceScans)}
+            onToggle={props.onToggleIncludeReferenceScans}
+          />
+        ) : null}
         <ShareSheetActionsRow
           firstButtonRef={firstButtonRef}
           firstLinkRef={firstLinkRef}
@@ -370,14 +417,7 @@ export function ShareSheetDialog(props: ShareSheetDialogProps): ReactElement | n
             props.onMore?.();
           }}
         />
-        <p className="share-sheet__hint" data-testid="share-sheet-hint">
-          {canShareFiles
-            ? 'Google Drive opens your device share sheet — choose Save to Drive.'
-            : 'Google Drive saves the file and opens Drive in a new tab to upload.'}
-        </p>
-        <div className="share-sheet__link" data-testid="share-sheet-link" title={payload.url}>
-          {payload.url}
-        </div>
+        <ShareSheetFooter canShareFiles={canShareFiles} url={payload.url} />
       </section>
     </div>
   );

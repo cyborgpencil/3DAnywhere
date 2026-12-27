@@ -52,7 +52,7 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
     loadFeature,
     getLoadedFeature,
   });
-  const worldClouds = useScanWorldClouds(doc);
+  const worldClouds = useScanWorldClouds(doc, state.active);
   const runner = useScanWorkerRunner(
     runtime,
     () => resolveLoadedScanFeature(loadedRef) as Promise<ScanModeFeatureModule>,
@@ -65,12 +65,12 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
       setPreviewOverlay: (overlay) => {
         setScanPreviewOverlay(overlay);
       },
-      commitImportedScan: (_mod, fileName, res) => {
+      commitImportedScan: (_mod, fileName, res, rawOriginalBytes) => {
         const full = requireLoadedFeature(
           loadedRef.current ?? getLoadedScanModeFeature(),
           'Scan Mode',
         );
-        return commitImportedScanNode(runtime, full, fileName, res);
+        return commitImportedScanNode(runtime, full, fileName, res, rawOriginalBytes);
       },
       applyCloudUpdate: (_mod, scan, cloud, patch, label, toast) => {
         const full = requireLoadedFeature(

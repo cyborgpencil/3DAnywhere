@@ -47,6 +47,7 @@ import { import3dModelBytes } from './import3d/import3dService';
 import { reloadMeshAttachments } from './reloadImportedAttachments';
 
 export { reloadMeshAttachments };
+import { getIncludeScansInSharePref } from './exportPrefs';
 import { openGoogleDriveTab } from './googleDriveUrl';
 import type { ShowToast } from './projectFileActions';
 import {
@@ -207,13 +208,22 @@ export async function importBytes(
   await import3dModelBytes(runtime, fileName, bytes, showToast, { frameCamera: false });
 }
 
+import { stripReferenceScansFromDocument } from './stripReferenceScans';
+
+export { stripReferenceScansFromDocument };
+
 /** Packs the active project and imported attachments into a `.3da` File. */
-export function buildProjectArchive(runtime: AppRuntime): File {
-  const doc = runtime.store.getDocument();
+export function buildProjectArchive(
+  runtime: AppRuntime,
+  options?: { readonly includeReferenceScans?: boolean | undefined },
+): File {
+  const rawDoc = runtime.store.getDocument();
+  const includeScans = options?.includeReferenceScans ?? true;
+  const doc = includeScans ? rawDoc : stripReferenceScansFromDocument(rawDoc);
   const attachments: Record<string, Uint8Array> = {
-    ...getLiveImageAttachments(doc),
-    ...getLiveScanAttachments(doc),
-    ...exportMeshAttachments(doc, getMeshStore()),
+    ...getLiveImageAttachments(rawDoc),
+    ...(includeScans ? getLiveScanAttachments(rawDoc) : {}),
+    ...exportMeshAttachments(rawDoc, getMeshStore()),
   };
   for (const record of getImportedBodies()) {
     attachments[`imports/${record.bodyId}.${record.format}`] = record.sourceBytes;
@@ -221,7 +231,7 @@ export function buildProjectArchive(runtime: AppRuntime): File {
   const bytes = packProjectArchive({
     document: doc,
     appVersion: APP_VERSION,
-    workspace: runtime.workspace.capture(doc.id),
+    workspace: runtime.workspace.capture(rawDoc.id),
     attachments,
   });
   const copy = new Uint8Array(bytes.byteLength);
@@ -250,9 +260,14 @@ export async function exportProjectArchive(
   runtime: AppRuntime,
   showToast: ShowToast,
   shared: boolean,
-  options?: { readonly suppressUnavailableToast?: boolean | undefined },
+  options?: {
+    readonly suppressUnavailableToast?: boolean | undefined;
+    readonly includeReferenceScans?: boolean | undefined;
+  },
 ): Promise<ShareExportResult | 'exported'> {
-  const file = buildProjectArchive(runtime);
+  const includeReferenceScans =
+    options?.includeReferenceScans ?? (shared ? getIncludeScansInSharePref() : true);
+  const file = buildProjectArchive(runtime, { includeReferenceScans });
   const docId = runtime.store.getDocument().id;
   if (!shared) {
     downloadFile(file);
@@ -283,8 +298,13 @@ function finishDriveSave(file: File, showToast: ShowToast, laidFlat = false): tr
 }
 
 /** Saves the `.3da` archive locally and opens Google Drive in a new tab for desktop upload. */
-export async function saveProjectToGoogleDrive(r: AppRuntime, t: ShowToast): Promise<boolean> {
-  const file = buildProjectArchive(r);
+export async function saveProjectToGoogleDrive(
+  r: AppRuntime,
+  t: ShowToast,
+  options?: { readonly includeReferenceScans?: boolean | undefined },
+): Promise<boolean> {
+  const includeReferenceScans = options?.includeReferenceScans ?? getIncludeScansInSharePref();
+  const file = buildProjectArchive(r, { includeReferenceScans });
   const docId = r.store.getDocument().id;
   finishDriveSave(file, t);
   await r.storage.markExported(docId);
@@ -312,6 +332,7 @@ export async function shareProjectOrLink(
     readonly title?: string | undefined;
     readonly text?: string | undefined;
     readonly url?: string | undefined;
+    readonly includeReferenceScans?: boolean | undefined;
   },
 ): Promise<ShareExportResult> {
   const doc = runtime.store.getDocument();
@@ -320,7 +341,9 @@ export async function shareProjectOrLink(
     readonly share?: ((data: ShareData) => Promise<void>) | undefined;
   };
   if (isFileShareSupported(nav) && typeof nav.share === 'function') {
-    const result = await exportProjectArchive(runtime, showToast, true);
+    const result = await exportProjectArchive(runtime, showToast, true, {
+      includeReferenceScans: options?.includeReferenceScans,
+    });
     return result === 'exported' ? 'unavailable' : result;
   }
   if (typeof nav.share === 'function') {
@@ -450,36 +473,17 @@ export function saveMeshToGoogleDrive(
 export async function exportStepFile(
   runtime: AppRuntime,
   showToast: ShowToast,
-  options?: {
-    readonly share?: boolean | undefined;
-    readonly suppressUnavailableToast?: boolean | undefined;
-  },
+  options?: { readonly share?: boolean; readonly suppressUnavailableToast?: boolean },
 ): Promise<ShareExportResult | 'exported' | 'empty'> {
-  if (options?.share) {
-    const cached = getCachedStepExport(runtime);
-    if (cached) {
-      return emitShareResultToast(
-        showToast,
-        cached.name,
-        await shareExportFile(cached),
-        false,
-        options.suppressUnavailableToast,
-      );
-    }
-  }
-  const file = await buildStepExport(runtime);
+  const cached = options?.share ? getCachedStepExport(runtime) : null;
+  const file = cached ?? (await buildStepExport(runtime));
   if (!file) {
     showStepMissingToast(runtime, showToast);
     return 'empty';
   }
   if (options?.share) {
-    return emitShareResultToast(
-      showToast,
-      file.name,
-      await shareExportFile(file),
-      false,
-      options.suppressUnavailableToast,
-    );
+    const res = await shareExportFile(file);
+    return emitShareResultToast(showToast, file.name, res, false, options.suppressUnavailableToast);
   }
   downloadFile(file);
   showToast(`Exported ${file.name}`);
@@ -491,11 +495,7 @@ export async function saveStepToGoogleDrive(
   runtime: AppRuntime,
   showToast: ShowToast,
 ): Promise<boolean> {
-  const cached = getCachedStepExport(runtime);
-  if (cached) {
-    return finishDriveSave(cached, showToast);
-  }
-  const file = await buildStepExport(runtime);
+  const file = getCachedStepExport(runtime) ?? (await buildStepExport(runtime));
   if (!file) {
     showStepMissingToast(runtime, showToast);
     return false;

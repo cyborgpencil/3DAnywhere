@@ -10,11 +10,11 @@ function goldenArchive(version: 17 | 18): Uint8Array {
 }
 
 describe('project file schema 18 (Electronics Mode unified model)', () => {
-  it('migrates schema 17 golden file to schema 18 cleanly without adding unexpected data', () => {
+  it('migrates schema 17 golden file to current schema cleanly without adding unexpected data', () => {
     const opened = unpackProjectArchive(goldenArchive(17));
     expect(opened.schemaVersion).toBe(17);
     expect(opened.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    expect(CURRENT_SCHEMA_VERSION).toBe(18);
+    expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(18);
     expect(opened.document.electronics).toBeUndefined();
   });
 

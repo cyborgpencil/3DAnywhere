@@ -44,6 +44,7 @@ function buildPreparedShareKey(
   target: ShareSheetTarget,
   layFlatExport: boolean,
   preserveAssemblyExport: boolean,
+  includeReferenceScans: boolean,
 ): string {
   const doc = runtime.store.getDocument();
   const meshes = runtime.model.rebuild
@@ -51,7 +52,7 @@ function buildPreparedShareKey(
     .map((view) => `${view.handleId}:${view.mesh.meshVersion ?? ''}`)
     .join(',');
   const flat = effectiveLayFlat(target, layFlatExport);
-  return `${target}|${doc.id}|${doc.name}|${flat ? '1' : '0'}|${preserveAssemblyExport ? '1' : '0'}|${meshes}`;
+  return `${target}|${doc.id}|${doc.name}|${flat ? '1' : '0'}|${preserveAssemblyExport ? '1' : '0'}|${includeReferenceScans ? '1' : '0'}|${meshes}`;
 }
 
 function makePreparedShareEntry(
@@ -60,10 +61,17 @@ function makePreparedShareEntry(
   file: File,
   layFlatExport: boolean,
   preserveAssemblyExport: boolean,
+  includeReferenceScans: boolean,
 ): PreparedShareEntry {
   const txtFile = isChromiumWebSharePermittedFile(file) ? null : wrapFileAsTextPlain(file);
   return {
-    key: buildPreparedShareKey(runtime, target, layFlatExport, preserveAssemblyExport),
+    key: buildPreparedShareKey(
+      runtime,
+      target,
+      layFlatExport,
+      preserveAssemblyExport,
+      includeReferenceScans,
+    ),
     doc: runtime.store.getDocument(),
     target,
     file,
@@ -78,11 +86,13 @@ export async function prepareShareSheetPayload(args: {
   readonly target: ShareSheetTarget;
   readonly layFlatExport: boolean;
   readonly preserveAssemblyExport: boolean;
+  readonly includeReferenceScans?: boolean | undefined;
   readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
   readonly preparedShareRef: PreparedShareRef;
   readonly isActive?: (() => boolean) | undefined;
 }): Promise<PreparedShareEntry | null> {
   const { runtime, target, layFlatExport, preserveAssemblyExport, preparedShareRef } = args;
+  const includeReferenceScans = args.includeReferenceScans ?? false;
   const active = args.isActive ?? (() => true);
   const transferPromise = loadFileTransfer().catch(() => null);
   const svgPromise = loadSvgFeature().catch(() => null);
@@ -103,7 +113,7 @@ export async function prepareShareSheetPayload(args: {
     } else if (target === 'step') {
       file = mod.getCachedStepExport(runtime) ?? (await mod.buildStepExport(runtime));
     } else {
-      file = mod.buildProjectArchive(runtime);
+      file = mod.buildProjectArchive(runtime, { includeReferenceScans });
     }
   }
 
@@ -118,6 +128,7 @@ export async function prepareShareSheetPayload(args: {
     file,
     layFlatExport,
     preserveAssemblyExport,
+    includeReferenceScans,
   );
   preparedShareRef.current = entry;
   return entry;
@@ -129,11 +140,19 @@ export function resolveSyncPreparedShare(args: {
   readonly target: ShareSheetTarget;
   readonly layFlatExport: boolean;
   readonly preserveAssemblyExport: boolean;
+  readonly includeReferenceScans?: boolean | undefined;
   readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
   readonly preparedShareRef?: PreparedShareRef | undefined;
 }): PreparedShareEntry | null {
   const { runtime, target, layFlatExport, preserveAssemblyExport } = args;
-  const expectedKey = buildPreparedShareKey(runtime, target, layFlatExport, preserveAssemblyExport);
+  const includeReferenceScans = args.includeReferenceScans ?? false;
+  const expectedKey = buildPreparedShareKey(
+    runtime,
+    target,
+    layFlatExport,
+    preserveAssemblyExport,
+    includeReferenceScans,
+  );
   const currentDoc = runtime.store.getDocument();
   const cached = args.preparedShareRef?.current;
   if (cached && cached.key === expectedKey && cached.doc === currentDoc) {
@@ -155,7 +174,7 @@ export function resolveSyncPreparedShare(args: {
     } else if (target === 'step') {
       file = mod.getCachedStepExport(runtime);
     } else {
-      file = mod.buildProjectArchive(runtime);
+      file = mod.buildProjectArchive(runtime, { includeReferenceScans });
     }
   }
 
@@ -166,6 +185,7 @@ export function resolveSyncPreparedShare(args: {
     file,
     layFlatExport,
     preserveAssemblyExport,
+    includeReferenceScans,
   );
   if (args.preparedShareRef) args.preparedShareRef.current = entry;
   return entry;

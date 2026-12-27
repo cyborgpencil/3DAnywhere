@@ -69,6 +69,7 @@ function invokeDriveSaveFallback(args: {
   readonly target: ShareSheetTarget;
   readonly layFlatExport: boolean;
   readonly preserveAssemblyExport: boolean;
+  readonly includeReferenceScans?: boolean | undefined;
   readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
   readonly runtime: AppRuntime;
   readonly showToast: ShowToast;
@@ -103,7 +104,10 @@ function invokeDriveSaveFallback(args: {
     );
   }
   return invokeTransferSyncOrAsync(
-    (mod) => mod.saveProjectToGoogleDrive(runtime, showToast),
+    (mod) =>
+      mod.saveProjectToGoogleDrive(runtime, showToast, {
+        includeReferenceScans: args.includeReferenceScans,
+      }),
     'Export failed.',
     showToast,
   );
@@ -113,6 +117,7 @@ function invokeNativeShareForTarget(args: {
   readonly target: ShareSheetTarget;
   readonly layFlatExport: boolean;
   readonly preserveAssemblyExport: boolean;
+  readonly includeReferenceScans?: boolean | undefined;
   readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
   readonly runtime: AppRuntime;
   readonly showToast: ShowToast;
@@ -151,13 +156,20 @@ function invokeNativeShareForTarget(args: {
   }
   if (target === '3da' || !args.preferProjectLinkFallback) {
     return invokeTransferSyncOrAsync(
-      (mod) => mod.exportProjectArchive(runtime, showToast, true, { suppressUnavailableToast }),
+      (mod) =>
+        mod.exportProjectArchive(runtime, showToast, true, {
+          suppressUnavailableToast,
+          includeReferenceScans: args.includeReferenceScans,
+        }),
       'Share failed.',
       showToast,
     ).then((res) => (res === 'exported' ? 'unavailable' : res));
   }
   return invokeTransferSyncOrAsync(
-    (mod) => mod.shareProjectOrLink(runtime, showToast),
+    (mod) =>
+      mod.shareProjectOrLink(runtime, showToast, {
+        includeReferenceScans: args.includeReferenceScans,
+      }),
     'Share failed.',
     showToast,
   );
@@ -236,6 +248,7 @@ export function createShareSheetMoreHandler(args: {
   readonly target: ShareSheetTarget | null;
   readonly layFlatExport?: boolean | undefined;
   readonly preserveAssemblyExport?: boolean | undefined;
+  readonly includeReferenceScans?: boolean | undefined;
   readonly fileMenu?: Pick<
     FileActionsMenuProps,
     'onShareStl' | 'onShare3mf' | 'onShareStep' | 'onShareObj' | 'onShareGlb'
@@ -255,11 +268,13 @@ export function createShareSheetMoreHandler(args: {
     }
     const layFlatExport = args.layFlatExport ?? true;
     const preserveAssemblyExport = args.preserveAssemblyExport ?? false;
+    const includeReferenceScans = args.includeReferenceScans ?? false;
     const prepared = resolveSyncPreparedShare({
       runtime: args.runtime,
       target,
       layFlatExport,
       preserveAssemblyExport,
+      includeReferenceScans,
       svgShareBridgeRef: args.svgShareBridgeRef,
       preparedShareRef: args.preparedShareRef,
     });
@@ -284,6 +299,7 @@ export function createShareSheetMoreHandler(args: {
       target,
       layFlatExport,
       preserveAssemblyExport,
+      includeReferenceScans,
       svgShareBridgeRef: args.svgShareBridgeRef,
       runtime: args.runtime,
       showToast: args.showToast,
@@ -301,6 +317,7 @@ export function createShareSheetDownloadHandler(args: {
   readonly target: ShareSheetTarget | null;
   readonly layFlatExport: boolean;
   readonly preserveAssemblyExport: boolean;
+  readonly includeReferenceScans?: boolean | undefined;
   readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
   readonly setShareSheetTarget: (next: ShareSheetTarget | null) => void;
   readonly runtime: AppRuntime;
@@ -334,7 +351,10 @@ export function createShareSheetDownloadHandler(args: {
       return;
     }
     void invokeTransferSyncOrAsync(
-      (mod) => mod.exportProjectArchive(args.runtime, args.showToast, false),
+      (mod) =>
+        mod.exportProjectArchive(args.runtime, args.showToast, false, {
+          includeReferenceScans: args.includeReferenceScans ?? false,
+        }),
       'Export failed.',
       args.showToast,
     );
@@ -346,6 +366,7 @@ export function createShareSheetDriveHandler(args: {
   readonly target: ShareSheetTarget | null;
   readonly layFlatExport: boolean;
   readonly preserveAssemblyExport: boolean;
+  readonly includeReferenceScans?: boolean | undefined;
   readonly svgShareBridgeRef?: { readonly current: SvgShareBridge | undefined } | undefined;
   readonly preparedShareRef?: PreparedShareRef | undefined;
   readonly setShareSheetTarget: (next: ShareSheetTarget | null) => void;
@@ -354,10 +375,12 @@ export function createShareSheetDriveHandler(args: {
 }): () => void {
   return () => {
     const target = args.target ?? 'project';
+    const includeReferenceScans = args.includeReferenceScans ?? false;
     const fallbackArgs = {
       target,
       layFlatExport: args.layFlatExport,
       preserveAssemblyExport: args.preserveAssemblyExport,
+      includeReferenceScans,
       svgShareBridgeRef: args.svgShareBridgeRef,
       runtime: args.runtime,
       showToast: args.showToast,

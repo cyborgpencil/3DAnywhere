@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
-import { createDocument, createDocumentStore } from '@3da/core';
-import { parseStl, parseThreeMf } from '@3da/io';
+import {
+  addScanNodeCommand,
+  createDocument,
+  createDocumentStore,
+  setScanReferenceVisibilityInPartCommand,
+  upsertScanReFeatureCommand,
+  upsertScanSelectionCommand,
+  type ScanNode,
+} from '@3da/core';
+import { parseStl, parseThreeMf, unpackProjectArchive } from '@3da/io';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppRuntime } from '../runtime';
 import { buildFileMenu } from './fileMenuBuilder';
@@ -14,6 +22,7 @@ import {
 } from './shareSheetActions';
 import {
   GOOGLE_DRIVE_UPLOAD_URL,
+  buildProjectArchive,
   clearStepExportCacheForTests,
   exportMeshFile,
   exportProjectArchive,
@@ -23,6 +32,7 @@ import {
   saveProjectToGoogleDrive,
   saveStepToGoogleDrive,
   shareProjectOrLink,
+  stripReferenceScansFromDocument,
 } from './fileTransfer';
 
 const CHROMIUM_ALLOWED_MIMES: Record<string, string> = {
@@ -480,5 +490,78 @@ describe('fileTransfer Share integration (Chromium allowlist)', () => {
     expect(showToast).not.toHaveBeenCalled();
     expect(clickSpy).not.toHaveBeenCalled();
     expect(setShareSheetTarget).not.toHaveBeenCalled();
+  });
+
+  it('strips reference scans and selections from shared .3da archives by default while keeping local backup intact', async () => {
+    const { runtime } = makeStubRuntime();
+    const store = runtime.store;
+    const compId = store.getDocument().activeComponentId;
+    const scanNode: ScanNode = {
+      id: 'scan-priv-1',
+      kind: 'scan',
+      name: 'Scan 1 — private',
+      fileName: 'private.stl',
+      parentId: compId,
+      visible: true,
+      locked: false,
+      format: 'stl',
+      sourceUnits: 'mm',
+      pointCount: 10,
+      displayedPointCount: 10,
+      hasNormals: false,
+      hasColors: false,
+      triangleCount: 4,
+      boundsMm: { minX: 0, minY: 0, minZ: 0, maxX: 10, maxY: 10, maxZ: 10 },
+      cropBoxMm: null,
+      outlierSigma: null,
+      decimationTargetFaces: null,
+      reconstructed: true,
+      byteLength: 12,
+    };
+    store.dispatch(addScanNodeCommand(scanNode));
+    store.dispatch(setScanReferenceVisibilityInPartCommand(true));
+    store.dispatch(
+      upsertScanSelectionCommand({
+        id: 'sel-priv',
+        scanId: 'scan-priv-1',
+        name: 'Private area',
+        meshRevision: 1,
+        triangleIndices: [0, 1],
+      }),
+    );
+    store.dispatch(
+      upsertScanReFeatureCommand({
+        id: 're-priv',
+        kind: 'datum-plane',
+        name: 'Scan datum',
+        scanId: 'scan-priv-1',
+        suppressed: false,
+        params: {},
+      }),
+    );
+
+    const strippedDoc = stripReferenceScansFromDocument(store.getDocument());
+    expect(strippedDoc.nodes['scan-priv-1']).toBeUndefined();
+    const strippedComp = strippedDoc.nodes[compId];
+    expect(
+      strippedComp?.kind === 'component' && !strippedComp.childIds.includes('scan-priv-1'),
+    ).toBe(true);
+    expect(strippedDoc.scanRe?.selections).toEqual([]);
+    expect(strippedDoc.scanRe?.features).toEqual([]);
+
+    const sharedBytes = new Uint8Array(
+      await buildProjectArchive(runtime, { includeReferenceScans: false }).arrayBuffer(),
+    );
+    const sharedArchive = unpackProjectArchive(sharedBytes);
+    expect(sharedArchive.document.nodes['scan-priv-1']).toBeUndefined();
+    expect(Object.keys(sharedArchive.attachments).filter((k) => k.startsWith('scans/'))).toEqual(
+      [],
+    );
+
+    const localBackupBytes = new Uint8Array(
+      await buildProjectArchive(runtime, { includeReferenceScans: true }).arrayBuffer(),
+    );
+    const localArchive = unpackProjectArchive(localBackupBytes);
+    expect(localArchive.document.nodes['scan-priv-1']).toBeDefined();
   });
 });

@@ -121,7 +121,7 @@ describe('scanParsers', () => {
       parseScanBytes(
         'huge.ply',
         encodeAscii(
-          'ply\nformat ascii 1.0\nelement vertex 9999999\nproperty float x\nproperty float y\nproperty float z\nend_header\n',
+          'ply\nformat ascii 1.0\nelement vertex 25000000\nproperty float x\nproperty float y\nproperty float z\nend_header\n',
         ),
       ),
     ).toThrow(/limit/i);

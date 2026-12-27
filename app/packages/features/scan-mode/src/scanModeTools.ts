@@ -1,13 +1,14 @@
 import type { LeftRailPartAction } from '@3da/ui';
 
 export type ScanToolId =
-  'import' | 'crop' | 'clean' | 'decimate' | 'remesh' | 'reconstruct' | 'slice';
+  'import' | 'layers' | 'crop' | 'clean' | 'decimate' | 'remesh' | 'reconstruct' | 'slice';
 
 export type ScanModeRailHandlers = {
   readonly activeTool: ScanToolId | null;
   readonly hasScan: boolean;
   readonly hasMesh: boolean;
   readonly onOpenImport: () => void;
+  readonly onOpenLayers?: (() => void) | undefined;
   readonly onOpenCrop: () => void;
   readonly onOpenClean: () => void;
   readonly onOpenDecimate: () => void;
@@ -50,13 +51,28 @@ function makePrimaryScanActions(
       'scan.import',
       'rail-scan-import',
       'Import',
-      'Import point cloud (PLY, OBJ, XYZ)',
+      'Import scans (STL, OBJ, PLY, XYZ)',
       'extrude',
       true,
       h.activeTool === 'import',
       noScan,
       h.onOpenImport,
     ),
+    ...(h.onOpenLayers
+      ? [
+          scanAction(
+            'scan.layers',
+            'rail-scan-layers',
+            'Layers',
+            'Manage scan visibility, lock, color, and opacity',
+            'layers',
+            true,
+            h.activeTool === 'layers',
+            noScan,
+            h.onOpenLayers,
+          ),
+        ]
+      : []),
     scanAction(
       'scan.crop',
       'rail-scan-crop',

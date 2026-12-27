@@ -9,7 +9,7 @@ import type { ElectronicsProjectData } from './electronicsTypes';
 import type { DocumentMeasureSet, DocumentParameter } from './measureTypes';
 import type { MotionProjectData } from './motionTypes';
 import type { ParametricObjectInstance } from './parametricTypes';
-import type { ScanNode } from './scanTypes';
+import type { ScanNode, ScanReProjectData } from './scanTypes';
 import type { ImageNode } from './solidExtraTypes';
 import type { EdgeRef, FacePlaneSource } from './topoTypes';
 
@@ -30,9 +30,10 @@ import type { EdgeRef, FacePlaneSource } from './topoTypes';
  * Schema 16: `FolderNode.role = '2d'`, `DrawLayerNode`, and `SvgDocumentNode` for unified Draw Mode;
  * Schema 17: optional `ProjectDocument.parameters` and `ProjectDocument.measureSets` for Measure Mode Phase 2;
  * Schema 18: optional `ProjectDocument.electronics` for unified Electronics Mode (Schematic, Netlist, 2D/3D PCB);
- * additive optional `ProjectDocument.blueprints` (Part Mode Blueprints sheets) needs no version bump.
+ * additive optional `ProjectDocument.blueprints` (Part Mode Blueprints sheets) needs no version bump;
+ * Schema 19: additive `ScanNode` layer/transform/original fields (`stl` format) and optional `ProjectDocument.scanRe` (selections, RE features, shared Parts reference visibility).
  */
-export const CURRENT_SCHEMA_VERSION = 18;
+export const CURRENT_SCHEMA_VERSION = 19;
 
 import type { DocumentBlueprint } from './blueprintTypes';
 import type { ConstructionAxisFields, ConstructionPointFields } from './constructionNodeTypes';
@@ -478,6 +479,8 @@ export type ProjectDocument = {
   readonly electronics?: ElectronicsProjectData | undefined;
   /** Part Mode Blueprints sheets with up to 3 model boxes each (additive, Schema 18 compatible). */
   readonly blueprints?: readonly DocumentBlueprint[] | undefined;
+  /** Optional Scan & Parts reverse-engineering data (Schema 19, additive). */
+  readonly scanRe?: ScanReProjectData | undefined;
 };
 
 export type { CameraProjection, CameraState } from './cameraTypes';

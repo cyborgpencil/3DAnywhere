@@ -8,10 +8,10 @@ import {
 } from '@3da/core';
 
 describe('setElectronicsDataCommand', () => {
-  it('commits, undoes, and redoes unified electronics data on schema 18 documents', () => {
+  it('commits, undoes, and redoes unified electronics data on current schema documents', () => {
     const doc = createDocument({ name: 'Elec Test' });
     expect(doc.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    expect(CURRENT_SCHEMA_VERSION).toBe(18);
+    expect(CURRENT_SCHEMA_VERSION).toBeGreaterThanOrEqual(18);
     const store = createDocumentStore(doc);
     const initial = createDefaultElectronicsProjectData();
     const withPart = {

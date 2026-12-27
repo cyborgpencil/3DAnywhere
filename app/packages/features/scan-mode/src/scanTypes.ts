@@ -29,6 +29,10 @@ export type ScanParseResult = {
   readonly format: ScanSourceFormat;
   readonly sourceUnits: ScanUnit;
   readonly cloud: ScanPointCloudData;
+  readonly scaleFactor?: number | undefined;
+  readonly originalPointCount?: number | undefined;
+  readonly originalTriangleCount?: number | undefined;
+  readonly autoSimplified?: boolean | undefined;
 };
 
 export type ScanCropResult = {
@@ -70,6 +74,17 @@ export type ScanWorkerJobInput =
       readonly fileName: string;
       readonly bytes: Uint8Array;
       readonly units: ScanUnit;
+      readonly scaleFactor?: number | undefined;
+      readonly workingMaxPoints?: number | undefined;
+      readonly workingMaxTriangles?: number | undefined;
+    }
+  | {
+      readonly op: 'rescale';
+      readonly positions: Float32Array;
+      readonly normals?: Float32Array | undefined;
+      readonly colors?: Uint8Array | undefined;
+      readonly mesh?: ScanMeshData | undefined;
+      readonly factor: number;
     }
   | {
       readonly op: 'crop';
@@ -114,6 +129,7 @@ export type ScanWorkerJobInput =
 
 export type ScanWorkerJobOutput =
   | { readonly op: 'parse'; readonly result: ScanParseResult }
+  | { readonly op: 'rescale'; readonly cloud: ScanPointCloudData }
   | { readonly op: 'crop'; readonly result: ScanCropResult }
   | { readonly op: 'clean'; readonly result: ScanOutlierResult }
   | { readonly op: 'decimate'; readonly cloud: ScanPointCloudData }
@@ -127,7 +143,7 @@ export interface ScanComputeEngine {
       readonly onProgress?: ((done: number, total: number, message: string) => void) | undefined;
       readonly checkCancelled?: (() => void) | undefined;
     },
-  ) => ScanWorkerJobOutput;
+  ) => ScanWorkerJobOutput | Promise<ScanWorkerJobOutput>;
 }
 
 const MAGIC_HEADER = 0x33445343; // '3DSC'

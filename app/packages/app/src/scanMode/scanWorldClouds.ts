@@ -9,9 +9,13 @@ import {
 } from './scanRegistry';
 
 /** Subscribes to ScanRegistry records + preview overlays and returns retained WorldScanClouds. */
-export function useScanWorldClouds(doc: ProjectDocument): readonly WorldScanCloud[] {
+export function useScanWorldClouds(
+  doc: ProjectDocument,
+  inScanMode = true,
+): readonly WorldScanCloud[] {
   const records = useSyncExternalStore(subscribeScans, getScanRecordsSnapshot);
   const overlay = useSyncExternalStore(subscribeScans, getScanPreviewOverlay);
+  const refVisibleInPart = doc.scanRe?.referenceVisibleInPart ?? true;
   return useMemo(() => {
     const nodes = getScanNodes(doc);
     const clouds: WorldScanCloud[] = [];
@@ -19,12 +23,16 @@ export function useScanWorldClouds(doc: ProjectDocument): readonly WorldScanClou
       const rec = getScanRecordForNode(node) ?? records[node.id];
       if (!rec) continue;
       const isOverlaid = overlay !== null && overlay.scanId === node.id;
+      const visible = node.visible && (inScanMode || refVisibleInPart);
       clouds.push({
         id: node.id,
         revision: rec.revision * 1_000_000 + (isOverlaid ? overlay.revision : 0),
         positions: rec.cloud.displayedPositions,
         colors: rec.cloud.displayedColors,
-        visible: node.visible,
+        visible,
+        colorHex: node.colorHex,
+        opacity: node.opacity,
+        transform: node.transform,
         cropBox: isOverlaid ? (overlay.cropBox ?? node.cropBoxMm) : node.cropBoxMm,
         trimmedPositions: isOverlaid ? overlay.trimmedPositions : null,
         sectionSlice: isOverlaid ? overlay.sectionSlice : null,
@@ -38,5 +46,5 @@ export function useScanWorldClouds(doc: ProjectDocument): readonly WorldScanClou
       });
     }
     return clouds;
-  }, [doc, records, overlay]);
+  }, [doc, records, overlay, inScanMode, refVisibleInPart]);
 }

@@ -1606,6 +1606,17 @@
   color: var(--color-text, #eef2f5);
 }
 
+.share-sheet__privacy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 44px;
+  font-size: 12px;
+  color: var(--color-text, #eef2f5);
+  cursor: pointer;
+}
+
 .share-sheet__hint {
   margin: 0;
   font-size: 11px;

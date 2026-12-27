@@ -42,6 +42,9 @@ export type FileActionsMenuProps = {
   readonly onToggleLayFlatExport?: (() => void) | undefined;
   readonly preserveAssemblyExport?: boolean | undefined;
   readonly onTogglePreserveAssemblyExport?: (() => void) | undefined;
+  readonly hasReferenceScans?: boolean | undefined;
+  readonly includeScansInShare?: boolean | undefined;
+  readonly onToggleIncludeScansInShare?: (() => void) | undefined;
   readonly printabilityCheckEnabled?: boolean | undefined;
   readonly printabilitySummary?: FilePrintabilitySummary | null | undefined;
   readonly onTogglePrintabilityCheck?: (() => void) | undefined;
@@ -368,6 +371,48 @@ function getShareRowTip(usesSheet: boolean, unsupported: boolean, fallback: stri
   return usesSheet ? 'Open Share options (Google Drive, Download, link)' : fallback;
 }
 
+function SvgExportRows(props: {
+  readonly menu: 'files' | 'settings';
+  readonly actions: FileActionsMenuProps;
+  readonly onClose?: (() => void) | undefined;
+  readonly shareUnsupported: boolean;
+  readonly usesSheet: boolean;
+  readonly shareFor: (
+    target: Exclude<ShareSheetTarget, 'project'>,
+    fn: (() => void) | undefined,
+  ) => (() => void) | undefined;
+}): ReactElement {
+  const { menu: p, actions: a, onClose, shareUnsupported, usesSheet, shareFor } = props;
+  return (
+    <>
+      {a.onImportSvg ? (
+        <MenuActionItem
+          testId={`${p}-import-svg`}
+          label="Import SVG…"
+          tag="Ctrl+I"
+          tooltip="Import SVG (Ctrl+I)"
+          onClick={wrapAction(onClose, a.onImportSvg)}
+        />
+      ) : null}
+      <MenuExportRow
+        testId={`${p}-export-svg`}
+        label="Export sketch as SVG…"
+        shareTestId={`${p}-share-svg`}
+        shareTooltip={getShareRowTip(
+          usesSheet,
+          shareUnsupported,
+          'Share sketch SVG via native share sheet',
+        )}
+        shareDisabled={shareUnsupported}
+        shareUnsupported={shareUnsupported}
+        tooltip="Export sketch as SVG (Ctrl+Shift+E)"
+        onExport={wrapAction(onClose, a.onExportSvg)}
+        onShare={shareFor('svg', a.onShareSvg)}
+      />
+    </>
+  );
+}
+
 /** Shared export + Share rows rendered in both FilesMenu and SettingsMenu. */
 export function ExportActionsSection(props: {
   readonly menu: 'files' | 'settings';
@@ -408,6 +453,15 @@ export function ExportActionsSection(props: {
         onExport={wrapAction(onClose, a.onExportProject)}
         onShare={shareFor('3da', a.onShareProject)}
       />
+      {a.hasReferenceScans && a.onToggleIncludeScansInShare ? (
+        <MenuToggleItem
+          testId={`${p}-share-include-scans`}
+          label="Include scans when sharing"
+          checked={Boolean(a.includeScansInShare)}
+          tooltip="Reference scans stay on this device unless enabled for sharing"
+          onToggle={a.onToggleIncludeScansInShare}
+        />
+      ) : null}
       <PrintLayoutToggles menu={p} actions={a} />
       <PrintabilitySection menu={p} actions={a} />
       <MeshAndSolidExportRows
@@ -417,30 +471,14 @@ export function ExportActionsSection(props: {
         shareUnsupported={shareUnsupported}
         shareFor={shareFor}
       />
-      {showSvg && a.onImportSvg ? (
-        <MenuActionItem
-          testId={`${p}-import-svg`}
-          label="Import SVG…"
-          tag="Ctrl+I"
-          tooltip="Import SVG (Ctrl+I)"
-          onClick={wrapAction(onClose, a.onImportSvg)}
-        />
-      ) : null}
       {showSvg ? (
-        <MenuExportRow
-          testId={`${p}-export-svg`}
-          label="Export sketch as SVG…"
-          shareTestId={`${p}-share-svg`}
-          shareTooltip={getShareRowTip(
-            usesSheet,
-            shareUnsupported,
-            'Share sketch SVG via native share sheet',
-          )}
-          shareDisabled={shareUnsupported}
+        <SvgExportRows
+          menu={p}
+          actions={a}
+          onClose={onClose}
           shareUnsupported={shareUnsupported}
-          tooltip="Export sketch as SVG (Ctrl+Shift+E)"
-          onExport={wrapAction(onClose, a.onExportSvg)}
-          onShare={shareFor('svg', a.onShareSvg)}
+          usesSheet={usesSheet}
+          shareFor={shareFor}
         />
       ) : null}
     </>

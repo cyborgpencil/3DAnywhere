@@ -10,6 +10,7 @@ import type {
   ScanWorkerJobInput,
   ScanWorkerJobOutput,
 } from './scanTypes';
+import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 
 export type ScanModeFeatureApi = Pick<
   typeof ScanModeApi,
@@ -23,6 +24,8 @@ export type ScanModeFeatureApi = Pick<
 export type ScanChromeRenderProps = {
   readonly activeTool: ScanToolId | null;
   readonly activeScan: ScanNode | null;
+  readonly scans: readonly ScanNode[];
+  readonly referenceVisibleInPart: boolean;
   readonly cropBox: ScanCropBoxMm | null;
   readonly sigma: number;
   readonly decimateTarget: number;
@@ -33,8 +36,27 @@ export type ScanChromeRenderProps = {
   readonly busy: boolean;
   readonly progressPct: number;
   readonly error: string | null;
-  readonly onImportBytes: (fileName: string, bytes: Uint8Array, units: ScanUnit) => void;
+  readonly onImportBytes: (
+    fileName: string,
+    bytes: Uint8Array,
+    units: ScanUnit,
+    scaleFactor?: number,
+  ) => void;
+  readonly onImportFiles: (
+    files: readonly ScanImportFileEntry[],
+    units: ScanUnit,
+    scaleFactor: number,
+  ) => void;
+  readonly onConfirmUnitsAndScale: (units: ScanUnit, scaleFactor: number) => void;
   readonly onImportSample: (units: ScanUnit) => void;
+  readonly onSelectScan: (scanId: NodeId) => void;
+  readonly onToggleScanVisible: (scanId: NodeId) => void;
+  readonly onToggleScanLock: (scanId: NodeId) => void;
+  readonly onChangeScanColor: (scanId: NodeId, colorHex: string) => void;
+  readonly onChangeScanOpacity: (scanId: NodeId, opacity: number) => void;
+  readonly onIsolateScan: (scanId: NodeId) => void;
+  readonly onShowAllScans: () => void;
+  readonly onToggleReferenceVisibleInPart: (visible: boolean) => void;
   readonly onSwitchTool: (tool: ScanToolId) => void;
   readonly onChangeCropBox: (box: ScanCropBoxMm) => void;
   readonly onChangeSigma: (sigma: number) => void;
@@ -83,6 +105,7 @@ export type ScanSessionBridge = {
     mod: ScanModeFeatureApi,
     fileName: string,
     res: Extract<ScanWorkerJobOutput, { readonly op: 'parse' }>,
+    rawOriginalBytes?: Uint8Array,
   ) => { readonly scanId: NodeId; readonly cloud: ScanPointCloudData };
   readonly applyCloudUpdate: (
     mod: ScanModeFeatureApi,
@@ -129,26 +152,50 @@ export type ScanSessionUiState = {
   readonly setSliceOpts: (
     v: ScanSliceOptions | ((cur: ScanSliceOptions) => ScanSliceOptions),
   ) => void;
+  readonly scans: readonly ScanNode[];
+  readonly referenceVisibleInPart: boolean;
   readonly activeScan: ScanNode | null;
+};
+
+type ScanChromeActions = {
+  readonly importScanBytes: (
+    name: string,
+    bytes: Uint8Array,
+    units: ScanUnit,
+    scaleFactor?: number,
+  ) => Promise<void>;
+  readonly importScanFiles: (
+    files: readonly ScanImportFileEntry[],
+    units: ScanUnit,
+    scaleFactor: number,
+  ) => Promise<void>;
+  readonly confirmUnitsAndScale: (units: ScanUnit, scaleFactor: number) => Promise<void>;
+  readonly importSample: (units: ScanUnit) => Promise<void>;
+  readonly toggleScanVisible: (scanId: NodeId) => void;
+  readonly toggleScanLock: (scanId: NodeId) => void;
+  readonly changeScanColor: (scanId: NodeId, colorHex: string) => void;
+  readonly changeScanOpacity: (scanId: NodeId, opacity: number) => void;
+  readonly isolateScan: (scanId: NodeId) => void;
+  readonly showAllScans: () => void;
+  readonly toggleReferenceVisibleInPart: (visible: boolean) => void;
+  readonly applyCrop: () => Promise<void>;
+  readonly applyClean: () => Promise<void>;
+  readonly applyDecimateOrRemesh: () => Promise<void>;
+  readonly applyReconstruct: () => Promise<void>;
 };
 
 export function buildLazyScanChromeProps(
   s: ScanSessionUiState,
   runner: ScanWorkerRunnerSlice,
-  actions: {
-    readonly importScanBytes: (name: string, bytes: Uint8Array, units: ScanUnit) => Promise<void>;
-    readonly importSample: (units: ScanUnit) => Promise<void>;
-    readonly applyCrop: () => Promise<void>;
-    readonly applyClean: () => Promise<void>;
-    readonly applyDecimateOrRemesh: () => Promise<void>;
-    readonly applyReconstruct: () => Promise<void>;
-  },
+  actions: ScanChromeActions,
   sliceLoopCount: number,
   sendSliceToSketch: () => void,
 ): ScanChromeRenderProps {
   return {
     activeTool: s.activeTool,
     activeScan: s.activeScan,
+    scans: s.scans,
+    referenceVisibleInPart: s.referenceVisibleInPart,
     cropBox: s.cropBox ?? s.activeScan?.boundsMm ?? null,
     sigma: s.sigma,
     decimateTarget: s.decimateTarget,
@@ -159,12 +206,26 @@ export function buildLazyScanChromeProps(
     busy: runner.busy,
     progressPct: runner.progressPct,
     error: runner.error,
-    onImportBytes: (name, bytes, units) => {
-      void actions.importScanBytes(name, bytes, units);
+    onImportBytes: (name, bytes, units, scaleFactor) => {
+      void actions.importScanBytes(name, bytes, units, scaleFactor);
+    },
+    onImportFiles: (files, units, scaleFactor) => {
+      void actions.importScanFiles(files, units, scaleFactor);
+    },
+    onConfirmUnitsAndScale: (units, scaleFactor) => {
+      void actions.confirmUnitsAndScale(units, scaleFactor);
     },
     onImportSample: (units) => {
       void actions.importSample(units);
     },
+    onSelectScan: s.setSelectedScanId,
+    onToggleScanVisible: actions.toggleScanVisible,
+    onToggleScanLock: actions.toggleScanLock,
+    onChangeScanColor: actions.changeScanColor,
+    onChangeScanOpacity: actions.changeScanOpacity,
+    onIsolateScan: actions.isolateScan,
+    onShowAllScans: actions.showAllScans,
+    onToggleReferenceVisibleInPart: actions.toggleReferenceVisibleInPart,
     onSwitchTool: s.setActiveTool,
     onChangeCropBox: s.setCropBox,
     onChangeSigma: s.setSigma,

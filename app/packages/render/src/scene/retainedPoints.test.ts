@@ -1,4 +1,4 @@
-import { Group, Points } from 'three';
+import { Group, Mesh, type MeshStandardMaterial, Points, type PointsMaterial } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createRetainedPoints, type WorldScanCloud } from './retainedPoints';
 
@@ -46,6 +46,66 @@ describe('createRetainedPoints', () => {
 
     expect(layer.update([])).toEqual({ created: 0, removed: 1, updated: 0 });
     expect(group.children).toHaveLength(0);
+    layer.dispose();
+  });
+
+  it('applies colorHex, opacity, and transform updates cleanly in place', () => {
+    const group = new Group();
+    const layer = createRetainedPoints(group);
+    const mesh = {
+      positions: new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]),
+      indices: new Uint32Array([0, 1, 2]),
+    };
+
+    expect(
+      layer.update([
+        makeCloud({
+          reconstructedMesh: mesh,
+          colorHex: '#2ec4c6',
+          opacity: 0.5,
+          transform: {
+            positionMm: { x: 10, y: -5, z: 2 },
+            rotationDeg: { x: 0, y: 90, z: 0 },
+            scale: { x: 1, y: 1, z: 1 },
+          },
+        }),
+      ]),
+    ).toEqual({ created: 1, removed: 0, updated: 0 });
+
+    const entryGroup = group.children[0] as Group;
+    expect(entryGroup.position.x).toBeCloseTo(10);
+    expect(entryGroup.position.y).toBeCloseTo(-5);
+    expect(entryGroup.position.z).toBeCloseTo(2);
+    expect(entryGroup.rotation.y).toBeCloseTo(Math.PI / 2);
+
+    const pts = entryGroup.children.find((c): c is Points => c instanceof Points);
+    const ptsMat = pts?.material as PointsMaterial;
+    expect(ptsMat.color.getHex()).toBe(0x2ec4c6);
+    expect(ptsMat.transparent).toBe(true);
+    expect(ptsMat.opacity).toBeCloseTo(0.5);
+    expect(ptsMat.depthWrite).toBe(false);
+
+    const meshObj = entryGroup.children.find((c): c is Mesh => c instanceof Mesh);
+    const meshMat = meshObj?.material as MeshStandardMaterial;
+    expect(meshMat.color.getHex()).toBe(0x2ec4c6);
+    expect(meshMat.opacity).toBeCloseTo(0.5);
+
+    expect(
+      layer.update([
+        makeCloud({
+          reconstructedMesh: mesh,
+          colorHex: '#ff9f1c',
+          opacity: 1,
+        }),
+      ]),
+    ).toEqual({ created: 0, removed: 0, updated: 1 });
+    expect(entryGroup.position.x).toBeCloseTo(0);
+    const pts2 = entryGroup.children.find((c): c is Points => c instanceof Points);
+    const ptsMat2 = pts2?.material as PointsMaterial;
+    expect(ptsMat2.color.getHex()).toBe(0xff9f1c);
+    expect(ptsMat2.transparent).toBe(false);
+    expect(ptsMat2.depthWrite).toBe(true);
+
     layer.dispose();
   });
 });
