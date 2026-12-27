@@ -136,11 +136,17 @@ test.describe('Scan Mode Phase 3 — 3D Sketch Snap, Surface Fit, Trim & Thicken
       .poll(async () => Number(await pin.getAttribute('data-screen-x')))
       .not.toBeCloseTo(x0, 0);
 
-    await page.mouse.wheel(0, -240);
     const xPan = Number(await pin.getAttribute('data-screen-x'));
+    const yPan = Number(await pin.getAttribute('data-screen-y'));
+    await page.mouse.move(cx + 180, cy + 120);
+    await page.mouse.wheel(0, -480);
     await expect
-      .poll(async () => Number(await pin.getAttribute('data-screen-x')))
-      .not.toBeCloseTo(xPan, 0);
+      .poll(async () => {
+        const px = Number(await pin.getAttribute('data-screen-x'));
+        const py = Number(await pin.getAttribute('data-screen-y'));
+        return Math.hypot(px - xPan, py - yPan);
+      })
+      .toBeGreaterThan(2);
 
     // Top-locked Ortho via view cube / Numpad7 + Numpad5.
     await page.keyboard.press('Numpad7');
@@ -205,7 +211,13 @@ test.describe('Scan Mode Phase 3 — 3D Sketch Snap, Surface Fit, Trim & Thicken
 
     await page.getByTestId('mode-dropdown').click();
     await page.getByTestId('mode-scan').click();
-    await page.getByTestId('scan-import-sample').click();
+    await page.getByTestId('scan-file-input').setInputFiles([
+      {
+        name: 'curved-dome.stl',
+        mimeType: 'model/stl',
+        buffer: Buffer.from(makeCurvedDomeStl()),
+      },
+    ]);
     await expect(page.getByTestId('world-view-canvas')).toHaveAttribute('data-scan-count', '1', {
       timeout: 30_000,
     });
