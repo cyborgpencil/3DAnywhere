@@ -135,6 +135,7 @@ function buildScanRailActionHandlers(
     onOpenHybridBoolean: open('hybrid-boolean'),
     onOpenAnalyze: open('analyze'),
     onOpenValidate: open('validate'),
+    onOpenMeshOps: open('mesh-ops'),
     onConvertToMesh: () => {
       void convertToMesh();
     },

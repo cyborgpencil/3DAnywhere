@@ -20,6 +20,7 @@ import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 import { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
 import { useScanSolidsAndChrome } from './useScanChromeAssembly';
 import { useScanAnalysisActions } from './useScanAnalysisActions';
+import { useScanMeshOpsActions } from './useScanMeshOpsActions';
 import { useScanValidateExportActions } from './useScanValidateExportActions';
 import { useScanSurfaceActions } from './useScanSurfaceActions';
 import { useScanPhase3FitActions } from './useScanPhase3FitActions';
@@ -200,7 +201,8 @@ function useScanOverlayAndSlice(
       s.activeTool !== 'select' &&
       s.activeTool !== 'clean' &&
       s.activeTool !== 'repair' &&
-      s.activeTool !== 'analyze'
+      s.activeTool !== 'analyze' &&
+      s.activeTool !== 'mesh-ops'
     ) {
       bridgeRef.current.setPreviewOverlay(null);
     }
@@ -420,6 +422,14 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
   const phase3 = useScanPhase3FitActions(host, bridge, s, core.sliceResult, lifecycle.exit);
   const analysis = useScanAnalysisActions(host, bridge, s, lifecycle.exit);
   const validate = useScanValidateExportActions(host, bridge, s, lifecycle.exit);
+  const meshOps = useScanMeshOpsActions({
+    host,
+    bridge,
+    s,
+    runner,
+    selectedTriangles: cleanupState.selectedTriangles,
+    setSelectedTriangles: cleanupState.setSelectedTriangles,
+  });
   const { openTool, actions } = useScanOpenAndActions(core, s, am);
   const { railActions, chromeProps } = useScanSolidsAndChrome({
     host,
@@ -430,6 +440,7 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     surf,
     analysis,
     validate,
+    meshOps,
     phase3,
     openTool,
     convertToMesh: core.convertToMesh,

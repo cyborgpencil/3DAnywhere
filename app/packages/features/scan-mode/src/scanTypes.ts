@@ -9,6 +9,13 @@ import type {
   Vec3,
 } from '@3da/core';
 import type {
+  ScanDefeatureExpandRings,
+  ScanMergeLayerInput,
+  ScanMergeMode,
+  ScanMergePreset,
+  ScanSegmentationResult,
+} from './scanMeshOpsTypes';
+import type {
   ScanFittedSurfaceResult,
   ScanSurfaceFitInput,
   ScanSurfaceKeepSide,
@@ -226,6 +233,32 @@ export type ScanWorkerJobInput =
       readonly op: 'thickenSurface';
       readonly mesh: ScanMeshData;
       readonly options: ScanThickenOptions;
+    }
+  | {
+      readonly op: 'defeature';
+      readonly mesh: ScanMeshData;
+      readonly selectedTriangles: readonly number[];
+      readonly expandRings: ScanDefeatureExpandRings;
+      readonly fairingPasses: number;
+    }
+  | {
+      readonly op: 'smoothBoundary';
+      readonly mesh: ScanMeshData;
+      readonly anchorVertexIndices: readonly number[];
+      readonly iterations: number;
+      readonly strength: number;
+    }
+  | {
+      readonly op: 'mergeScans';
+      readonly layers: readonly ScanMergeLayerInput[];
+      readonly mode: ScanMergeMode;
+      readonly preset: ScanMergePreset;
+      readonly voxelMm?: number | undefined;
+    }
+  | {
+      readonly op: 'segmentMesh';
+      readonly mesh: ScanMeshData;
+      readonly angleDeg: number;
     };
 
 export type ScanWorkerDeviation = {
@@ -290,7 +323,29 @@ export type ScanWorkerJobOutput =
   | { readonly op: 'smooth'; readonly cloud: ScanPointCloudData }
   | { readonly op: 'fitSurface'; readonly fitted: ScanFittedSurfaceResult }
   | { readonly op: 'trimSurface'; readonly trimmed: ScanSurfaceTrimResult }
-  | { readonly op: 'thickenSurface'; readonly thickened: ScanThickenResult };
+  | { readonly op: 'thickenSurface'; readonly thickened: ScanThickenResult }
+  | {
+      readonly op: 'defeature';
+      readonly cloud: ScanPointCloudData;
+      readonly removedTriangles: number;
+      readonly filledHoles: number;
+      readonly addedTriangles: number;
+    }
+  | {
+      readonly op: 'smoothBoundary';
+      readonly cloud: ScanPointCloudData;
+      readonly smoothedVertices: number;
+      readonly loopCount: number;
+    }
+  | {
+      readonly op: 'mergeScans';
+      readonly cloud: ScanPointCloudData;
+      readonly mode: ScanMergeMode;
+      readonly inputLayerCount: number;
+      readonly triangleCount: number;
+      readonly voxelMm?: number | undefined;
+    }
+  | { readonly op: 'segmentMesh'; readonly segmentation: ScanSegmentationResult };
 
 export interface ScanComputeEngine {
   readonly run: (

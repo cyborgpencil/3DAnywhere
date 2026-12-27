@@ -21,6 +21,7 @@ import { resolvePlaneNodeFrame } from '../sketchProjection';
 import { withScanModeScreenProps, type ScanModeSessionDeps } from './scanSessionHandlers';
 import {
   applyScanCloudUpdate,
+  commitDerivedScanNode,
   commitImportedScanNode,
   useScanWorkerRunner,
 } from './scanSessionHelpers';
@@ -103,6 +104,13 @@ function createScanSessionBridge(args: {
     },
     commitSurfaceMeshBody: (name, mesh, existingBodyId) =>
       commitSurfaceMeshBodyDynamic(runtime, name, mesh, existingBodyId),
+    commitDerivedScan: (name, cloud) => {
+      const full = requireLoadedFeature(
+        loadedRef.current ?? getLoadedScanModeFeature(),
+        'Scan Mode',
+      );
+      return commitDerivedScanNode(runtime, full, name, cloud);
+    },
     commitImportedScan: (_mod, fileName, res, rawOriginalBytes) => {
       const full = requireLoadedFeature(
         loadedRef.current ?? getLoadedScanModeFeature(),

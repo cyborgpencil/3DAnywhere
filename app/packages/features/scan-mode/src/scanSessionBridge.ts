@@ -24,6 +24,7 @@ import type {
   ScanAnalysisOverlayState,
   ScanAnalysisSourceItem,
 } from './scanAnalysisTypes';
+import type { ScanMeshOpsChromeProps, ScanMeshOpsOverlayState } from './scanMeshOpsTypes';
 import type {
   ScanExportOptions,
   ScanPartCheckSource,
@@ -73,16 +74,22 @@ export type ScanModeFeatureApi = Pick<
       | 'computeDeviationHeatmap'
       | 'computeMultiScanSectionSlice'
       | 'computeWallThicknessHeatmap'
+      | 'computeMeshVertexNormals'
       | 'fitPrimitiveCircle'
       | 'fitPrimitiveCylinder'
       | 'fitPrimitivePlane'
       | 'fitSectionContoursToPrimitives'
+      | 'mergeSegmentRegions'
       | 'pickScanSurfacePoint'
       | 'probeDeviationAtPoint'
       | 'refineRegistrationIcp'
       | 'runSafeHistoryRebuild'
       | 'snapStrokeToScanMesh'
       | 'solveKabschRigidTransform'
+      | 'splitSegmentRegion'
+      | 'suggestBoundaryCornerAnchors'
+      | 'transformPointByScan'
+      | 'transformPositionsByScan'
       | 'validateFinishedPartBodies'
     >
   >;
@@ -154,6 +161,9 @@ export type ScanChromeRenderProps = {
   readonly validatePanelProps?: ScanValidateChromeProps | undefined;
   readonly validationOverlayState?: ScanValidationOverlayState | undefined;
   readonly onZoomToValidationIssue?: ((issue: ScanValidationIssue) => void) | undefined;
+  readonly meshOpsPanelProps?: ScanMeshOpsChromeProps | undefined;
+  readonly meshOpsOverlayState?: ScanMeshOpsOverlayState | undefined;
+  readonly onRemoveMeshOpsAnchor?: ((vertexIndex: number) => void) | undefined;
   readonly sliceExtraProps?: Partial<ScanSlicePanelProps> | undefined;
   readonly overlayState?: ScanViewportOverlayState | undefined;
   readonly onPickViewportRay?:
@@ -230,6 +240,7 @@ export type ScanSessionBridge = {
   readonly commitSurfaceMeshBody?:
     | ((name: string, mesh: ScanMeshData, existingBodyId?: NodeId | null) => Promise<NodeId>)
     | undefined;
+  readonly commitDerivedScan?: ((name: string, cloud: ScanPointCloudData) => NodeId) | undefined;
   readonly commitImportedScan: (
     mod: ScanModeFeatureApi,
     fileName: string,

@@ -149,6 +149,45 @@ export function commitImportedScanNode(
   return { scanId, cloud };
 }
 
+export function commitDerivedScanNode(
+  runtime: AppRuntime,
+  mod: ScanModeFeatureModule,
+  name: string,
+  cloud: ScanPointCloudData,
+): NodeId {
+  const scanId = runtime.nextId();
+  const byteLength = persistScanCloud(runtime, mod, scanId, cloud);
+  const currentDoc = runtime.store.getDocument();
+  const node: ScanNode = {
+    id: scanId,
+    kind: 'scan',
+    name,
+    parentId: currentDoc.activeComponentId,
+    visible: true,
+    locked: false,
+    fileName: `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.stl`,
+    format: 'stl',
+    sourceUnits: 'mm',
+    scaleFactor: 1,
+    pointCount: cloud.pointCount,
+    displayedPointCount: cloud.displayedPositions.length / 3,
+    hasNormals: Boolean(cloud.normals),
+    hasColors: Boolean(cloud.colors),
+    triangleCount: cloud.mesh ? cloud.mesh.indices.length / 3 : 0,
+    boundsMm: cloud.boundsMm,
+    cropBoxMm: null,
+    outlierSigma: null,
+    decimationTargetFaces: null,
+    reconstructed: Boolean(cloud.mesh),
+    byteLength,
+    originalPointCount: cloud.pointCount,
+    originalTriangleCount: cloud.mesh ? cloud.mesh.indices.length / 3 : 0,
+    workingAutoSimplified: false,
+  };
+  runtime.store.dispatch(addScanNodeCommand(node));
+  return scanId;
+}
+
 function cloneMeshForWorker(mesh: ScanMeshData): ScanMeshData {
   return {
     positions: mesh.positions.slice(),
@@ -217,6 +256,20 @@ function cloneScanWorkerInput(input: ScanWorkerJobInput): ScanWorkerJobInput {
       };
     case 'thickenSurface':
       return { ...input, mesh: cloneMeshForWorker(input.mesh) };
+    case 'defeature':
+    case 'smoothBoundary':
+    case 'segmentMesh':
+      return { ...input, mesh: cloneMeshForWorker(input.mesh) };
+    case 'mergeScans':
+      return {
+        ...input,
+        layers: input.layers.map((layer) => ({
+          ...layer,
+          mesh: cloneMeshForWorker(layer.mesh),
+          positions: layer.positions?.slice(),
+          normals: layer.normals?.slice(),
+        })),
+      };
   }
 }
 

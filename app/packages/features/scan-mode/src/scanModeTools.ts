@@ -21,7 +21,8 @@ export type ScanToolId =
   | 'solids'
   | 'hybrid-boolean'
   | 'analyze'
-  | 'validate';
+  | 'validate'
+  | 'mesh-ops';
 
 export type ScanModeRailHandlers = {
   readonly activeTool: ScanToolId | null;
@@ -50,6 +51,7 @@ export type ScanModeRailHandlers = {
   readonly onOpenHybridBoolean?: (() => void) | undefined;
   readonly onOpenAnalyze?: (() => void) | undefined;
   readonly onOpenValidate?: (() => void) | undefined;
+  readonly onOpenMeshOps?: (() => void) | undefined;
   readonly onConvertToMesh: () => void;
 };
 
@@ -325,6 +327,11 @@ function makeSolidsAndAnalysisScanActions(
       ),
     );
   }
+  return [...out, ...makeValidationAndMeshOpsActions(h)];
+}
+
+function makeValidationAndMeshOpsActions(h: ScanModeRailHandlers): readonly LeftRailPartAction[] {
+  const out: LeftRailPartAction[] = [];
   if (h.onOpenValidate) {
     out.push(
       scanAction(
@@ -337,6 +344,21 @@ function makeSolidsAndAnalysisScanActions(
         h.activeTool === 'validate',
         '',
         h.onOpenValidate,
+      ),
+    );
+  }
+  if (h.onOpenMeshOps) {
+    out.push(
+      scanAction(
+        'scan.meshOps',
+        'rail-scan-mesh-ops',
+        'Mesh Ops',
+        'De-feature details, merge/remesh scans, and auto-segment regions',
+        'split',
+        h.hasScan,
+        h.activeTool === 'mesh-ops',
+        'Import a scan first',
+        h.onOpenMeshOps,
       ),
     );
   }

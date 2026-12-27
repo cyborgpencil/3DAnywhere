@@ -4,6 +4,7 @@ import type { ScanChromeRenderProps } from '../../../features/scan-mode/src/scan
 import { ScanAlignMeasureOverlay } from './ScanAlignMeasureOverlay';
 import { ScanSolidsOverlay } from './ScanSolidsOverlay';
 import { ScanAnalysisOverlay } from './ScanAnalysisOverlay';
+import { ScanMeshOpsOverlay } from './ScanMeshOpsOverlay';
 import { ScanValidationOverlay } from './ScanValidationOverlay';
 import { loadScanModeFeature } from './scanModeLoader';
 
@@ -63,6 +64,9 @@ const LazyAnalyze = lazy(() =>
 );
 const LazyValidate = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanValidateExportPanel })),
+);
+const LazyMeshOps = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanMeshOpsPanel })),
 );
 
 export type LazyScanChromeProps = ScanChromeRenderProps;
@@ -148,6 +152,9 @@ function renderScanAlignMeasureBody(props: LazyScanChromeProps): ReactElement | 
   }
   if (props.activeTool === 'analyze' && props.analysisPanelProps) {
     return <LazyAnalyze {...props.analysisPanelProps} />;
+  }
+  if (props.activeTool === 'mesh-ops' && props.meshOpsPanelProps) {
+    return <LazyMeshOps {...props.meshOpsPanelProps} />;
   }
   return null;
 }
@@ -278,6 +285,13 @@ function renderScanOverlays(props: LazyScanChromeProps): ReactElement {
         onZoomToIssue={props.onZoomToValidationIssue ?? (() => undefined)}
       />
     ) : null;
+  const meshOpsOverlay =
+    props.meshOpsOverlayState && props.meshOpsOverlayState.anchors.length > 0 ? (
+      <ScanMeshOpsOverlay
+        state={props.meshOpsOverlayState}
+        onRemoveAnchor={props.onRemoveMeshOpsAnchor ?? (() => undefined)}
+      />
+    ) : null;
   return (
     <>
       {showOverlay ? (
@@ -289,6 +303,7 @@ function renderScanOverlays(props: LazyScanChromeProps): ReactElement {
       ) : null}
       {analysisOverlay}
       {validationOverlay}
+      {meshOpsOverlay}
       <ScanSolidsOverlay />
     </>
   );

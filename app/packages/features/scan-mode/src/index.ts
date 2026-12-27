@@ -353,3 +353,29 @@ export type {
   ScanValidationOverlayState,
 } from './scanValidationTypes';
 export { ScanValidateExportPanel } from './ui/ScanValidateExportPanel';
+export {
+  defeatureSelectedRegion,
+  expandSelectionRings,
+  smoothOpenBoundaryWithAnchors,
+  suggestBoundaryCornerAnchors,
+} from './scanDefeature';
+export { concatAlignedScans, defaultVoxelSizeForPreset, voxelRemeshScans } from './scanMergeRemesh';
+export { mergeSegmentRegions, segmentMeshRegions, splitSegmentRegion } from './scanSegment';
+export type {
+  ScanBoundaryAnchorPin,
+  ScanBoundarySmoothResult,
+  ScanDefeatureExpandRings,
+  ScanDefeatureResult,
+  ScanMergeLayerInput,
+  ScanMergeLayerSummary,
+  ScanMergeMode,
+  ScanMergePreset,
+  ScanMergeResult,
+  ScanMeshOpsChromeProps,
+  ScanMeshOpsOverlayState,
+  ScanMeshOpsTab,
+  ScanSegmentKind,
+  ScanSegmentRegion,
+  ScanSegmentationResult,
+} from './scanMeshOpsTypes';
+export { ScanMeshOpsPanel } from './ui/ScanMeshOpsPanel';
