@@ -1,18 +1,12 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from 'react';
-import type { FeatureHostContext, NodeId, SketchNode, Vec3, Vec3Mm } from '@3da/core';
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import type { FeatureHostContext, NodeId, SketchNode, Vec3Mm } from '@3da/core';
 import {
   buildSelfIntPins,
   buildSurfaceChromeProps,
   planeSpecFromAxis,
   read3DSketchPointsFromDoc,
 } from './scanSurfaceActionsHelpers';
+import { useSurfaceOverlaySync, type ScanSurfaceOverlayPayload } from './scanSurfaceOverlaySync';
 import type {
   ScanSurfaceChromeProps,
   ScanSurfaceKeepSide,
@@ -29,21 +23,9 @@ import type {
   ScanWorkerRunnerSlice,
 } from './scanSessionBridge';
 import { buildSketch3dProps, useSketch3dHandlers } from './useScanSketch3dActions';
+import { useScanSurfaceP1Actions } from './useScanSurfaceP1Actions';
 
-export type ScanSurfaceOverlayPayload = {
-  readonly active: boolean;
-  readonly pickingActive: boolean;
-  readonly curvePoints3D: readonly Vec3Mm[];
-  readonly curveClosed: boolean;
-  readonly boundaryLoops3D: readonly (readonly Vec3Mm[])[];
-  readonly pins: readonly ScanSurfaceOverlayPin[];
-  readonly statusBadge: {
-    readonly positionMm: Vec3Mm;
-    readonly label: string;
-    readonly pass: boolean;
-  } | null;
-  readonly onPickRay?: ((origin: Vec3, dir: Vec3) => void) | undefined;
-};
+export type { ScanSurfaceOverlayPayload };
 
 type SetSurfaces = Dispatch<SetStateAction<readonly ScanSurfaceRecord[]>>;
 
@@ -303,60 +285,6 @@ function useThickenRunner(
   );
 }
 
-function useSurfaceOverlaySync(
-  bridge: ScanSessionBridge,
-  s: ScanSessionUiState,
-  sk: ReturnType<typeof useSketch3dHandlers>,
-  tt: TrimThickenState,
-) {
-  useEffect(() => {
-    const active = s.active && (s.activeTool === 'sketch-3d' || s.activeTool === 'surface');
-    if (!active) {
-      bridge.setSurfaceOverlay?.(null);
-      return;
-    }
-    const isSketch = s.activeTool === 'sketch-3d';
-    const pins: readonly ScanSurfaceOverlayPin[] = isSketch
-      ? sk.points.map((p, idx) => ({
-          id: p.id,
-          positionMm: p.point,
-          label: `P${String(idx + 1)}`,
-          kind: 'sketch3d-pt',
-          pass: p.pass,
-        }))
-      : tt.selfIntPins;
-    const firstPt = sk.points[0]?.point;
-    bridge.setSurfaceOverlay?.({
-      active: true,
-      pickingActive: isSketch,
-      curvePoints3D: isSketch ? sk.curvePts : [],
-      curveClosed: sk.closed,
-      boundaryLoops3D: isSketch ? [] : tt.boundaryLoops,
-      pins,
-      statusBadge:
-        isSketch && firstPt
-          ? {
-              positionMm: firstPt,
-              label: `Max ${sk.metrics.maxDistMm.toFixed(2)} mm`,
-              pass: sk.metrics.withinTolPct >= 95,
-            }
-          : null,
-      onPickRay: isSketch ? sk.onPickRay : undefined,
-    });
-  }, [
-    bridge,
-    s.active,
-    s.activeTool,
-    sk.closed,
-    sk.curvePts,
-    sk.metrics,
-    sk.onPickRay,
-    sk.points,
-    tt.boundaryLoops,
-    tt.selfIntPins,
-  ]);
-}
-
 function mapSurfaceFields(args: {
   readonly tab: ScanSurfaceTab;
   readonly setTab: (t: ScanSurfaceTab) => void;
@@ -431,7 +359,26 @@ function mapSurfaceFields(args: {
   };
 }
 
-/** Manages Scan Mode Phase 3 (F4.1, F4.2, F4.3, F5.2) state, worker calls, and overlay sync. */
+function useSurfaceChoices(
+  host: FeatureHostContext,
+  surfaces: readonly ScanSurfaceRecord[],
+  selectedSurfaceId: string | null,
+) {
+  const sketch3dChoices = useMemo(
+    () =>
+      Object.values(host.document.getDocument().nodes)
+        .filter((n): n is SketchNode => n.kind === 'sketch' && n.space === '3d')
+        .map((n) => ({ id: n.id, name: n.name })),
+    [host.document],
+  );
+  const activeSurface = useMemo(
+    () => surfaces.find((x) => x.id === selectedSurfaceId) ?? surfaces[surfaces.length - 1] ?? null,
+    [selectedSurfaceId, surfaces],
+  );
+  return { sketch3dChoices, activeSurface };
+}
+
+/** Manages Scan Mode Phase 3 & Phase 7 (F4.1–F4.6, F5.2) state, worker calls, and overlay sync. */
 export function useScanSurfaceActions(deps: {
   readonly host: FeatureHostContext;
   readonly bridge: ScanSessionBridge;
@@ -448,17 +395,7 @@ export function useScanSurfaceActions(deps: {
   const [selectedSurfaceId, setSelectedSurfaceId] = useState<string | null>(null);
   const fit = useFitTabState();
   const tt = useTrimThickenTabState();
-  const sketch3dChoices = useMemo(
-    () =>
-      Object.values(host.document.getDocument().nodes)
-        .filter((n): n is SketchNode => n.kind === 'sketch' && n.space === '3d')
-        .map((n) => ({ id: n.id, name: n.name })),
-    [host.document],
-  );
-  const activeSurface = useMemo(
-    () => surfaces.find((x) => x.id === selectedSurfaceId) ?? surfaces[surfaces.length - 1] ?? null,
-    [selectedSurfaceId, surfaces],
-  );
+  const { sketch3dChoices, activeSurface } = useSurfaceChoices(host, surfaces, selectedSurfaceId);
   const runFit = useFitRunner(
     host,
     bridge,
@@ -481,18 +418,33 @@ export function useScanSurfaceActions(deps: {
     sketch3dChoices,
   );
   const runThicken = useThickenRunner(host, bridge, runWorkerJob, tt, activeSurface);
-  useSurfaceOverlaySync(bridge, s, sk, tt);
-  const fields = mapSurfaceFields({
-    tab,
-    setTab,
+  const p1 = useScanSurfaceP1Actions({
+    host,
+    bridge,
+    s,
+    selectionTriangles,
     surfaces,
+    activeSurface,
+    setSurfaces,
     setSelectedSurfaceId,
-    fit,
-    tt,
-    runFit,
-    runTrim,
-    runThicken,
+    setTab,
+    sketch3dChoices,
   });
+  useSurfaceOverlaySync(bridge, s, sk, tt.boundaryLoops, tt.selfIntPins, p1, tab);
+  const fields = {
+    ...mapSurfaceFields({
+      tab,
+      setTab,
+      surfaces,
+      setSelectedSurfaceId,
+      fit,
+      tt,
+      runFit,
+      runTrim,
+      runThicken,
+    }),
+    p1: p1.p1Props,
+  };
   return {
     sketch3dProps: buildSketch3dProps(s, bridge, sk),
     surfaceProps: buildSurfaceChromeProps({

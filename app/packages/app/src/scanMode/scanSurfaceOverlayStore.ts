@@ -1,12 +1,19 @@
 import type { Vec3, Vec3Mm } from '@3da/core';
 import type { ScanSurfaceOverlayPin } from '../../../features/scan-mode/src/scanSurfaceTypes';
 
+export type ScanSurfaceQuadEdgeOverlay = {
+  readonly a: Vec3Mm;
+  readonly b: Vec3Mm;
+  readonly crease: boolean;
+};
+
 export type ScanSurfaceOverlayState = {
   readonly active: boolean;
   readonly pickingActive: boolean;
   readonly curvePoints3D: readonly Vec3Mm[];
   readonly curveClosed: boolean;
   readonly boundaryLoops3D: readonly (readonly Vec3Mm[])[];
+  readonly quadEdges?: readonly ScanSurfaceQuadEdgeOverlay[] | undefined;
   readonly pins: readonly ScanSurfaceOverlayPin[];
   readonly statusBadge: {
     readonly positionMm: Vec3Mm;

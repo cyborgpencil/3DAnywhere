@@ -67,6 +67,27 @@ function SurfaceOverlaySvg(props: {
           />
         ) : null;
       })}
+      {(props.state.quadEdges ?? []).map((edge, idx) => {
+        const pa = props.proj(edge.a);
+        const pb = props.proj(edge.b);
+        if (!pa?.visible || !pb?.visible) return null;
+        return (
+          <line
+            key={`qedge-${String(idx)}`}
+            data-testid={
+              edge.crease ? `scan-quad-crease-${String(idx)}` : `scan-quad-edge-${String(idx)}`
+            }
+            data-screen-x={fmtCoord(pa.x)}
+            data-screen-y={fmtCoord(pa.y)}
+            x1={pa.x}
+            y1={pa.y}
+            x2={pb.x}
+            y2={pb.y}
+            stroke={edge.crease ? '#ff9f1c' : '#2ec4c6'}
+            strokeWidth={edge.crease ? 3 : 2}
+          />
+        );
+      })}
     </svg>
   );
 }
@@ -83,14 +104,19 @@ function SurfaceOverlayBadges(props: {
         const p = proj(pin.positionMm);
         if (!p?.visible) return null;
         const isSelfInt = pin.kind === 'self-intersection';
+        const isQuadVtx = pin.kind === 'quad-vtx';
         const border = isSelfInt ? '#ff4d4f' : pin.pass === false ? '#ff8a3d' : '#2ec4c6';
         const testId = isSelfInt
           ? `scan-surface-selfint-pin-${String(idx)}`
-          : `scan-sketch3d-pin-${String(idx)}`;
+          : isQuadVtx
+            ? `scan-quad-vtx-${String(idx)}`
+            : `scan-sketch3d-pin-${String(idx)}`;
         return (
           <div
             key={pin.id}
+            className={isQuadVtx ? 'scan-gizmo-handle' : undefined}
             data-testid={testId}
+            data-gizmo-handle={isQuadVtx ? 'true' : undefined}
             data-screen-x={fmtCoord(p.x)}
             data-screen-y={fmtCoord(p.y)}
             style={{

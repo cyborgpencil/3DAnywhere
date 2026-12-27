@@ -1,4 +1,7 @@
 import type { NodeId, ScanTransform, Vec3, Vec3Mm } from '@3da/core';
+import type { AutoSurfaceDensity, AutoSurfaceResult } from './scanAutoSurface';
+import type { QuadSurfaceEvalResult, QuadSymmetryAxis } from './scanQuadFreeform';
+import type { SurfaceContinuity, SurfaceExtendEdge } from './scanSurfaceOps';
 import type { ScanMeshData } from './scanTypes';
 
 export type Scan3DSnapMode = 'closest' | 'normal-ray' | 'off';
@@ -110,11 +113,59 @@ export type ScanSurfaceOverlayPin = {
   readonly id: string;
   readonly positionMm: Vec3Mm;
   readonly label: string;
-  readonly kind: 'sketch3d-pt' | 'trim-anchor' | 'self-intersection';
+  readonly kind: 'sketch3d-pt' | 'trim-anchor' | 'self-intersection' | 'quad-vtx';
   readonly pass?: boolean | undefined;
 };
 
-export type ScanSurfaceTab = 'fit' | 'trim' | 'thicken';
+export type ScanSurfaceTab = 'fit' | 'trim' | 'thicken' | 'quad' | 'auto' | 'ops';
+export type ScanSurfaceOpsMode = 'fill' | 'extend' | 'blend';
+
+export type ScanSurfaceP1ChromeProps = {
+  readonly quadSnapMode: Scan3DSnapMode;
+  readonly quadSymmetry: QuadSymmetryAxis;
+  readonly quadSubdiv: 1 | 2 | 3;
+  readonly quadExtrudeMm: number;
+  readonly quadCageSummary: {
+    readonly vertexCount: number;
+    readonly faceCount: number;
+    readonly creaseCount: number;
+  } | null;
+  readonly quadEval: QuadSurfaceEvalResult | null;
+  readonly onChangeQuadSnapMode: (mode: Scan3DSnapMode) => void;
+  readonly onChangeQuadSymmetry: (axis: QuadSymmetryAxis) => void;
+  readonly onChangeQuadSubdiv: (level: 1 | 2 | 3) => void;
+  readonly onChangeQuadExtrudeMm: (val: number) => void;
+  readonly onSeedQuad: () => void;
+  readonly onExtrudeQuadEdge: () => void;
+  readonly onToggleQuadCrease: () => void;
+  readonly onCommitQuadSurface: () => void;
+  readonly autoDensity: AutoSurfaceDensity;
+  readonly autoUseSelection: boolean;
+  readonly autoTargetTolMm: number;
+  readonly autoResult: AutoSurfaceResult | null;
+  readonly onChangeAutoDensity: (density: AutoSurfaceDensity) => void;
+  readonly onChangeAutoUseSelection: (use: boolean) => void;
+  readonly onChangeAutoTargetTolMm: (val: number) => void;
+  readonly onPreviewAutoSurface: () => void;
+  readonly onAcceptAutoSurface: () => void;
+  readonly onEditAutoInQuad: () => void;
+  readonly opsMode: ScanSurfaceOpsMode;
+  readonly opsContinuity: SurfaceContinuity;
+  readonly opsFillSketchId: NodeId | null;
+  readonly opsExtendEdge: SurfaceExtendEdge;
+  readonly opsExtendMm: number;
+  readonly opsBlendTargetId: string | null;
+  readonly opsBlendBulge: number;
+  readonly opsStatus: string | null;
+  readonly onChangeOpsMode: (mode: ScanSurfaceOpsMode) => void;
+  readonly onChangeOpsContinuity: (c: SurfaceContinuity) => void;
+  readonly onChangeOpsFillSketchId: (id: NodeId | null) => void;
+  readonly onChangeOpsExtendEdge: (edge: SurfaceExtendEdge) => void;
+  readonly onChangeOpsExtendMm: (val: number) => void;
+  readonly onChangeOpsBlendTargetId: (id: string | null) => void;
+  readonly onChangeOpsBlendBulge: (val: number) => void;
+  readonly onApplySurfaceOp: () => void;
+};
 
 export type ScanSurfaceRecord = {
   readonly id: string;
@@ -200,6 +251,7 @@ export type ScanSurfaceChromeProps = {
   readonly onCreateSolid: () => void;
   readonly onOpenInParts: () => void;
   readonly onClose: () => void;
+  readonly p1?: ScanSurfaceP1ChromeProps | undefined;
 };
 
 export type ScanSketch3dChromeProps = {
@@ -226,4 +278,5 @@ export type ScanSketch3dChromeProps = {
   readonly onCreateSketch3d: () => void;
   readonly onOpenInParts: () => void;
   readonly onClose: () => void;
+  readonly p1?: ScanSurfaceP1ChromeProps | undefined;
 };

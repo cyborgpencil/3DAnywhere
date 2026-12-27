@@ -432,3 +432,36 @@ export {
   type PrimitiveConstraintKind,
   type PrimitiveConstraintResult,
 } from './scanPrimitiveConstraints';
+export {
+  applyQuadSymmetry,
+  createQuadPatchFrom4Points,
+  evaluateCatmullClarkSurface,
+  extrudeQuadEdge,
+  moveQuadVertex,
+  seedQuadPatchOnScan,
+  toggleQuadEdgeCrease,
+  type QuadControlCage,
+  type QuadControlEdge,
+  type QuadControlFace,
+  type QuadControlVertex,
+  type QuadSurfaceEvalResult,
+  type QuadSymmetryAxis,
+} from './scanQuadFreeform';
+export {
+  AUTO_SURFACE_DENSITY_PRESETS,
+  quadCageFromSurfaceGrid,
+  runAutoSurfaceFit,
+  type AutoSurfaceDensity,
+  type AutoSurfaceInput,
+  type AutoSurfaceResult,
+} from './scanAutoSurface';
+export {
+  blendTwoSurfaces,
+  extendSurfaceEdge,
+  fillBoundaryCurveLoop,
+  type SurfaceBlendResult,
+  type SurfaceContinuity,
+  type SurfaceExtendEdge,
+  type SurfaceExtendResult,
+  type SurfaceFillResult,
+} from './scanSurfaceOps';

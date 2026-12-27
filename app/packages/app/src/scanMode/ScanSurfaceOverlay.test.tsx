@@ -160,4 +160,86 @@ describe('ScanSurfaceOverlay', () => {
     expect(topOrtho.x).not.toBeCloseTo(base.x, 0);
     expect(topOrtho.bx).toBeCloseTo(topOrtho.x, 1);
   });
+
+  it('syncs quad vertex handle and crease edges after pan, zoom, and Top-locked Ortho (R22.1)', () => {
+    const runtime = createAppRuntime({ storage: createMemoryProjectStorage() });
+    const initial: CameraState = {
+      ...runtime.store.getCamera(),
+      target: { x: 0, y: 0, z: 0 },
+      zoom: 4,
+      projection: 'perspective',
+    };
+    runtime.store.setCamera(initial);
+
+    const quadState: ScanSurfaceOverlayState = {
+      active: true,
+      pickingActive: false,
+      curvePoints3D: [],
+      curveClosed: false,
+      boundaryLoops3D: [],
+      quadEdges: [
+        { a: { x: 0, y: 0, z: 0 }, b: { x: 10, y: 0, z: 0 }, crease: false },
+        { a: { x: 10, y: 0, z: 0 }, b: { x: 10, y: 8, z: 0 }, crease: true },
+      ],
+      pins: [
+        { id: 'v0', positionMm: { x: 10, y: 8, z: 0 }, label: 'V0', kind: 'quad-vtx', pass: true },
+      ],
+      statusBadge: null,
+    };
+
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root?.render(
+        <ImperativeCameraProvider host={runtime.imperativeCamera}>
+          <ViewportOverlayLayer fallbackCamera={initial} viewport={{ width: 800, height: 600 }}>
+            <ScanSurfaceOverlay stateOverride={quadState} />
+          </ViewportOverlayLayer>
+        </ImperativeCameraProvider>,
+      );
+    });
+
+    const findByTestId = (el: Element, id: string): Element | null => {
+      if (el.getAttribute('data-testid') === id) return el;
+      for (const child of Array.from(el.children)) {
+        const found = findByTestId(child, id);
+        if (found) return found;
+      }
+      return null;
+    };
+
+    const readCoords = () => {
+      const vtx = findByTestId(document.body, 'scan-quad-vtx-0');
+      const edge = findByTestId(document.body, 'scan-quad-edge-0');
+      const crease = findByTestId(document.body, 'scan-quad-crease-1');
+      expect(vtx).not.toBeNull();
+      expect(vtx?.getAttribute('data-gizmo-handle')).toBe('true');
+      expect(edge).not.toBeNull();
+      expect(crease).not.toBeNull();
+      return {
+        vx: Number(vtx?.getAttribute('data-screen-x')),
+        cx: Number(crease?.getAttribute('data-screen-x')),
+      };
+    };
+
+    const base = readCoords();
+    act(() => {
+      runtime.store.setCamera({ ...initial, target: { x: 20, y: 0, z: 0 } });
+    });
+    const panned = readCoords();
+    act(() => {
+      runtime.store.setCamera({ ...initial, zoom: 7 });
+    });
+    const zoomed = readCoords();
+    act(() => {
+      runtime.store.setCamera({ ...initial, projection: 'orthographic' });
+    });
+    const ortho = readCoords();
+
+    expect(panned.vx).not.toBeCloseTo(base.vx, 0);
+    expect(zoomed.vx).not.toBeCloseTo(base.vx, 0);
+    expect(ortho.vx).not.toBeCloseTo(base.vx, 0);
+    expect(ortho.cx).toBeCloseTo(ortho.vx, 1);
+  });
 });

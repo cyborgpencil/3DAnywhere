@@ -1,9 +1,21 @@
 import type { ReactElement } from 'react';
 import type { ScanSurfaceChromeProps, ScanSurfaceTab } from '../scanSurfaceTypes';
+import { ScanAutoSurfaceTab } from './ScanAutoSurfaceTab';
+import { ScanQuadSurfaceTab } from './ScanQuadSurfaceTab';
+import { ScanSurfaceOpsTab } from './ScanSurfaceOpsTab';
 import { FitPatchTab, ThickenSurfaceTab, TrimSurfaceTab } from './ScanSurfaceTabs';
 import './scanPanels.css';
 
-/** Lazy Scan Mode F4.2 / F4.3 / F5.2 panel for fitting, trimming, and thickening organic surfaces. */
+const SURFACE_TABS: readonly { readonly id: ScanSurfaceTab; readonly label: string }[] = [
+  { id: 'fit', label: 'Fit' },
+  { id: 'trim', label: 'Trim' },
+  { id: 'thicken', label: 'Thk' },
+  { id: 'quad', label: 'Quad' },
+  { id: 'auto', label: 'Auto' },
+  { id: 'ops', label: 'Ops' },
+];
+
+/** Lazy Scan Mode F4.2–F4.6 / F5.2 panel for fit, trim, thicken, quad, auto, and fill/extend/blend. */
 export function ScanSurfacePanel(props: ScanSurfaceChromeProps): ReactElement {
   return (
     <section
@@ -19,22 +31,22 @@ export function ScanSurfacePanel(props: ScanSurfaceChromeProps): ReactElement {
     >
       <div className="scan-panel__hd">
         <h3 className="scan-panel__title">Surface</h3>
-        <span className="scan-panel__sub">Patch · Trim · Thicken</span>
+        <span className="scan-panel__sub">Patch · Quad · Auto · Ops</span>
       </div>
       <div className="scan-panel__row">
-        <span>Tab</span>
-        <div className="scan-panel__seg">
-          {(['fit', 'trim', 'thicken'] as readonly ScanSurfaceTab[]).map((t) => (
+        <div className="scan-panel__seg" style={{ width: '100%', justifyContent: 'space-between' }}>
+          {SURFACE_TABS.map((t) => (
             <button
-              key={t}
+              key={t.id}
               type="button"
-              className={`scan-panel__segbtn${props.tab === t ? ' scan-panel__segbtn--active' : ''}`}
-              data-testid={`scan-surface-tab-${t}`}
+              className={`scan-panel__segbtn${props.tab === t.id ? ' scan-panel__segbtn--active' : ''}`}
+              data-testid={`scan-surface-tab-${t.id}`}
+              style={{ flex: 1, padding: '4px 4px' }}
               onClick={() => {
-                props.onChangeTab(t);
+                props.onChangeTab(t.id);
               }}
             >
-              {t === 'fit' ? 'Fit' : t === 'trim' ? 'Trim' : 'Thicken'}
+              {t.label}
             </button>
           ))}
         </div>
@@ -43,9 +55,30 @@ export function ScanSurfacePanel(props: ScanSurfaceChromeProps): ReactElement {
         <FitPatchTab {...props} />
       ) : props.tab === 'trim' ? (
         <TrimSurfaceTab {...props} />
-      ) : (
+      ) : props.tab === 'thicken' ? (
         <ThickenSurfaceTab {...props} />
-      )}
+      ) : props.tab === 'quad' && props.p1 ? (
+        <ScanQuadSurfaceTab
+          p1={props.p1}
+          activeScanHasMesh={props.activeScanHasMesh}
+          busy={props.busy}
+        />
+      ) : props.tab === 'auto' && props.p1 ? (
+        <ScanAutoSurfaceTab
+          p1={props.p1}
+          activeScanHasMesh={props.activeScanHasMesh}
+          selectionCount={props.selectionCount}
+          busy={props.busy}
+        />
+      ) : props.tab === 'ops' && props.p1 ? (
+        <ScanSurfaceOpsTab
+          p1={props.p1}
+          surfaceChoices={props.surfaceChoices}
+          sketch3dChoices={props.sketch3dChoices}
+          selectedSurfaceId={props.selectedSurfaceId}
+          busy={props.busy}
+        />
+      ) : null}
       <div className="scan-panel__actions">
         <button
           type="button"
