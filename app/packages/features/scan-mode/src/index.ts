@@ -158,3 +158,50 @@ export {
   type ScanDatumPickTarget,
 } from './ui/ScanAlignPanel';
 export { ScanMeasurePanel, type ScanMeasurePanelProps } from './ui/ScanMeasurePanel';
+export {
+  buildScanMeshBvh,
+  buildSnapped3DSketchCommands,
+  evaluatePointsDistanceToMesh,
+  snapPointToMeshBvh,
+  snapPointToScanMesh,
+  snapStrokeToScanMesh,
+  type ScanMeshBvhHandle,
+} from './scanSketch3dSnap';
+export {
+  evaluateSurfaceGridPoint,
+  fitOrganicSurfacePatch,
+  projectWorldPointToSurfaceUv,
+} from './scanSurfaceFit';
+export {
+  checkPolygonSelfIntersection2D,
+  extractBoundaryLoops3D,
+  moveSurfaceBoundaryPoint,
+  smoothBoundaryLoopOnSurface,
+  trimSurfaceByLoop3D,
+  trimSurfaceByPlane,
+} from './scanSurfaceTrim';
+export { offsetAndThickenSurface } from './scanSurfaceThicken';
+export type {
+  Scan3DSketchFitResult,
+  Scan3DSketchPoint,
+  Scan3DSketchSnapOptions,
+  Scan3DSnapMode,
+  ScanFittedSurfaceResult,
+  ScanSketch3dChromeProps,
+  ScanSurfaceChromeProps,
+  ScanSurfaceControlGrid,
+  ScanSurfaceFitInput,
+  ScanSurfaceKeepSide,
+  ScanSurfaceOverlayPin,
+  ScanSurfaceRecord,
+  ScanSurfaceTab,
+  ScanSurfaceTrimMode,
+  ScanSurfaceTrimOptions,
+  ScanSurfaceTrimPlaneAxis,
+  ScanSurfaceTrimResult,
+  ScanThickenDirection,
+  ScanThickenOptions,
+  ScanThickenResult,
+} from './scanSurfaceTypes';
+export { ScanSketch3dPanel } from './ui/ScanSketch3dPanel';
+export { ScanSurfacePanel } from './ui/ScanSurfacePanel';

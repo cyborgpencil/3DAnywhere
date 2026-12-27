@@ -12,6 +12,8 @@ import { LazyScanChrome } from './LazyScanChrome';
 import type { ScanModeFeatureModule } from './scanModeLoader';
 import { getLoadedScanModeFeature, loadScanModeFeature } from './scanModeLoader';
 import { getScanRecordForNode, setScanPreviewOverlay } from './scanRegistry';
+import { commitSurfaceMeshBodyDynamic } from './scanSurfaceBridge';
+import { setScanSurfaceOverlayState } from './scanSurfaceOverlayStore';
 import { withScanModeScreenProps, type ScanModeSessionDeps } from './scanSessionHandlers';
 import {
   applyScanCloudUpdate,
@@ -65,6 +67,11 @@ export function useScanModeSession(deps: ScanModeSessionDeps) {
       setPreviewOverlay: (overlay) => {
         setScanPreviewOverlay(overlay);
       },
+      setSurfaceOverlay: (overlay) => {
+        setScanSurfaceOverlayState(overlay);
+      },
+      commitSurfaceMeshBody: (name, mesh, existingBodyId) =>
+        commitSurfaceMeshBodyDynamic(runtime, name, mesh, existingBodyId),
       commitImportedScan: (_mod, fileName, res, rawOriginalBytes) => {
         const full = requireLoadedFeature(
           loadedRef.current ?? getLoadedScanModeFeature(),

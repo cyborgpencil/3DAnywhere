@@ -93,6 +93,65 @@ export function useScanLayerActions(host: FeatureHostContext, s: ScanSessionUiSt
   };
 }
 
+function buildScanRailActionHandlers(
+  activeTool: ScanToolId | null,
+  hasScan: boolean,
+  hasMesh: boolean,
+  openTool: (tool: ScanToolId) => void,
+  convertToMesh: () => Promise<void>,
+) {
+  return {
+    activeTool,
+    hasScan,
+    hasMesh,
+    onOpenImport: () => {
+      openTool('import');
+    },
+    onOpenLayers: () => {
+      openTool('layers');
+    },
+    onOpenSelect: () => {
+      openTool('select');
+    },
+    onOpenAlign: () => {
+      openTool('align');
+    },
+    onOpenMeasure: () => {
+      openTool('measure');
+    },
+    onOpenCrop: () => {
+      openTool('crop');
+    },
+    onOpenClean: () => {
+      openTool('clean');
+    },
+    onOpenRepair: () => {
+      openTool('repair');
+    },
+    onOpenDecimate: () => {
+      openTool('decimate');
+    },
+    onOpenRemesh: () => {
+      openTool('remesh');
+    },
+    onOpenReconstruct: () => {
+      openTool('reconstruct');
+    },
+    onOpenSlice: () => {
+      openTool('slice');
+    },
+    onOpenSketch3d: () => {
+      openTool('sketch-3d');
+    },
+    onOpenSurface: () => {
+      openTool('surface');
+    },
+    onConvertToMesh: () => {
+      void convertToMesh();
+    },
+  };
+}
+
 export function useScanRailAndChrome(deps: {
   readonly bridge: ScanSessionBridge;
   readonly s: ScanSessionUiState;
@@ -118,50 +177,16 @@ export function useScanRailAndChrome(deps: {
   const railActions = useMemo<readonly LeftRailPartAction[]>(() => {
     if (!s.feature) return [];
     const rec = s.activeScan ? bridge.getScanRecord(s.activeScan) : undefined;
-    return s.feature.buildScanModeRailActions({
-      activeTool: s.activeTool,
-      hasScan: Boolean(s.activeScan),
-      hasMesh: Boolean(s.activeScan?.reconstructed || rec?.cloud.mesh),
-      onOpenImport: () => {
-        openTool('import');
-      },
-      onOpenLayers: () => {
-        openTool('layers');
-      },
-      onOpenSelect: () => {
-        openTool('select');
-      },
-      onOpenAlign: () => {
-        openTool('align');
-      },
-      onOpenMeasure: () => {
-        openTool('measure');
-      },
-      onOpenCrop: () => {
-        openTool('crop');
-      },
-      onOpenClean: () => {
-        openTool('clean');
-      },
-      onOpenRepair: () => {
-        openTool('repair');
-      },
-      onOpenDecimate: () => {
-        openTool('decimate');
-      },
-      onOpenRemesh: () => {
-        openTool('remesh');
-      },
-      onOpenReconstruct: () => {
-        openTool('reconstruct');
-      },
-      onOpenSlice: () => {
-        openTool('slice');
-      },
-      onConvertToMesh: () => {
-        void convertToMesh();
-      },
-    });
+    const hasMesh = Boolean(s.activeScan?.reconstructed || rec?.cloud.mesh);
+    return s.feature.buildScanModeRailActions(
+      buildScanRailActionHandlers(
+        s.activeTool,
+        Boolean(s.activeScan),
+        hasMesh,
+        openTool,
+        convertToMesh,
+      ),
+    );
   }, [bridge, convertToMesh, openTool, s.activeScan, s.activeTool, s.feature]);
 
   const chromeProps = useMemo(

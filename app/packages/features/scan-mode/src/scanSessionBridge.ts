@@ -16,6 +16,8 @@ import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 import type { ScanMeasurePanelProps } from './ui/ScanMeasurePanel';
 import type { ScanSlicePanelProps } from './ui/ScanSlicePanel';
 import type { ScanViewportOverlayState } from './useScanAlignMeasureActions';
+import type { ScanSketch3dChromeProps, ScanSurfaceChromeProps } from './scanSurfaceTypes';
+import type { ScanSurfaceOverlayPayload } from './useScanSurfaceActions';
 
 export type ScanModeFeatureApi = Pick<
   typeof ScanModeApi,
@@ -33,7 +35,15 @@ export type ScanModeFeatureApi = Pick<
   | 'selectTapToGrow'
   | 'shrinkSelection'
 > &
-  Partial<Pick<typeof ScanModeApi, 'computeMultiScanSectionSlice' | 'pickScanSurfacePoint'>>;
+  Partial<
+    Pick<
+      typeof ScanModeApi,
+      | 'computeMultiScanSectionSlice'
+      | 'pickScanSurfacePoint'
+      | 'snapStrokeToScanMesh'
+      | 'buildSnapped3DSketchCommands'
+    >
+  >;
 
 export type ScanChromeRenderProps = {
   readonly activeTool: ScanToolId | null;
@@ -89,6 +99,8 @@ export type ScanChromeRenderProps = {
   readonly cleanup: ScanCleanupChromeProps;
   readonly alignPanelProps?: ScanAlignPanelProps | undefined;
   readonly measurePanelProps?: ScanMeasurePanelProps | undefined;
+  readonly sketch3dPanelProps?: ScanSketch3dChromeProps | undefined;
+  readonly surfacePanelProps?: ScanSurfaceChromeProps | undefined;
   readonly sliceExtraProps?: Partial<ScanSlicePanelProps> | undefined;
   readonly overlayState?: ScanViewportOverlayState | undefined;
   readonly onPickViewportRay?:
@@ -130,6 +142,10 @@ export type ScanPreviewOverlaySpec = {
 export type ScanSessionBridge = {
   readonly getScanRecord: (scan: ScanNode) => { readonly cloud: ScanPointCloudData } | undefined;
   readonly setPreviewOverlay: (overlay: ScanPreviewOverlaySpec | null) => void;
+  readonly setSurfaceOverlay?: ((overlay: ScanSurfaceOverlayPayload | null) => void) | undefined;
+  readonly commitSurfaceMeshBody?:
+    | ((name: string, mesh: ScanMeshData, existingBodyId?: NodeId | null) => Promise<NodeId>)
+    | undefined;
   readonly commitImportedScan: (
     mod: ScanModeFeatureApi,
     fileName: string,

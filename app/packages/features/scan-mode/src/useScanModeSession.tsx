@@ -19,6 +19,7 @@ import {
 import type { ScanReconstructOptions, ScanSliceOptions, ScanSliceResult } from './scanTypes';
 import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 import { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
+import { useScanSurfaceActions } from './useScanSurfaceActions';
 import { useScanCleanupActions, useScanCleanupState } from './useScanCleanupActions';
 import {
   useScanCropCleanActions,
@@ -409,6 +410,15 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
   const core = useScanCoreSessionActions(host, bridge, s, runner);
   const { lifecycle, cleanupState, cleanup, editActions } = core;
   const am = useScanAlignMeasureActions(host, bridge, s, core.sliceResult);
+  const surf = useScanSurfaceActions({
+    host,
+    bridge,
+    s,
+    runWorkerJob: runner.runWorkerJob,
+    busy: runner.busy,
+    selectionTriangles: cleanupState.selectedTriangles,
+    onExitToParts: lifecycle.exit,
+  });
   const openTool = useCallback(
     (tool: ScanToolId) => {
       const scan = s.activeScan;
@@ -449,19 +459,20 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     cleanup,
   });
   const onPickViewportRay = useScanViewportRayPicker(bridge, s, am.onViewportPickPoint);
-  const enrichedChromeProps = useMemo(
-    () =>
-      buildEnrichedScanChromeProps({
-        base: chromeProps,
-        host,
-        s,
-        am,
-        sliceResult: core.sliceResult,
-        busy: runner.busy,
-        onPickViewportRay,
-      }),
-    [am, chromeProps, core.sliceResult, host, onPickViewportRay, runner.busy, s],
-  );
+  const enrichedChromeProps = useMemo(() => {
+    const base = buildEnrichedScanChromeProps({
+      base: chromeProps,
+      host,
+      s,
+      am,
+      sliceResult: core.sliceResult,
+      busy: runner.busy,
+      onPickViewportRay,
+    });
+    return base
+      ? { ...base, sketch3dPanelProps: surf.sketch3dProps, surfacePanelProps: surf.surfaceProps }
+      : null;
+  }, [am, chromeProps, core.sliceResult, host, onPickViewportRay, runner.busy, s, surf]);
   return {
     active: s.active,
     activeTool: s.activeTool,

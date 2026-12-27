@@ -34,6 +34,12 @@ const LazyReconstruct = lazy(() =>
 const LazySlice = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanSlicePanel })),
 );
+const LazySketch3d = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanSketch3dPanel })),
+);
+const LazySurface = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanSurfacePanel })),
+);
 
 export type LazyScanChromeProps = ScanChromeRenderProps;
 
@@ -100,6 +106,12 @@ function renderScanAlignMeasureBody(props: LazyScanChromeProps): ReactElement | 
   }
   if (props.activeTool === 'measure' && props.measurePanelProps) {
     return <LazyMeasure {...props.measurePanelProps} />;
+  }
+  if (props.activeTool === 'sketch-3d' && props.sketch3dPanelProps) {
+    return <LazySketch3d {...props.sketch3dPanelProps} />;
+  }
+  if (props.activeTool === 'surface' && props.surfacePanelProps) {
+    return <LazySurface {...props.surfacePanelProps} />;
   }
   return null;
 }

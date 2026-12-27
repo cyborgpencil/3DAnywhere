@@ -12,6 +12,10 @@ export {
   ScanRepairPanel,
   ScanSelectPanel,
   ScanSlicePanel,
+  ScanSketch3dPanel,
+  ScanSurfacePanel,
+  buildSnapped3DSketchCommands,
+  snapStrokeToScanMesh,
   applySelectionOp,
   buildPointCloudData,
   buildSampleScanPly,
@@ -54,4 +58,6 @@ export {
   type ScanWorkerJobInput,
   type ScanWorkerJobOutput,
   type ScanWorkerRepairReport,
+  type ScanSketch3dChromeProps,
+  type ScanSurfaceChromeProps,
 } from '../../../features/scan-mode/src/index';

@@ -8,6 +8,15 @@ import type {
   Vec2Mm,
   Vec3,
 } from '@3da/core';
+import type {
+  ScanFittedSurfaceResult,
+  ScanSurfaceFitInput,
+  ScanSurfaceKeepSide,
+  ScanSurfaceTrimMode,
+  ScanSurfaceTrimResult,
+  ScanThickenOptions,
+  ScanThickenResult,
+} from './scanSurfaceTypes';
 
 export type ScanMeshData = {
   readonly positions: Float32Array;
@@ -197,6 +206,26 @@ export type ScanWorkerJobInput =
       readonly mesh: ScanMeshData;
       readonly iterations: number;
       readonly selectedTriangles?: readonly number[] | undefined;
+    }
+  | {
+      readonly op: 'fitSurface';
+      readonly fitInput: ScanSurfaceFitInput;
+    }
+  | {
+      readonly op: 'trimSurface';
+      readonly surface: ScanFittedSurfaceResult;
+      readonly mode: ScanSurfaceTrimMode;
+      readonly loop3D?: readonly Vec3[] | undefined;
+      readonly planeOrigin?: Vec3 | undefined;
+      readonly planeNormal?: Vec3 | undefined;
+      readonly keepSide: ScanSurfaceKeepSide;
+      readonly smoothBoundaryIters?: number | undefined;
+      readonly anchorCornerIndices?: readonly number[] | undefined;
+    }
+  | {
+      readonly op: 'thickenSurface';
+      readonly mesh: ScanMeshData;
+      readonly options: ScanThickenOptions;
     };
 
 export type ScanWorkerDeviation = {
@@ -258,7 +287,10 @@ export type ScanWorkerJobOutput =
       readonly addedTriangles: number;
     }
   | { readonly op: 'fixNormals'; readonly cloud: ScanPointCloudData; readonly flippedCount: number }
-  | { readonly op: 'smooth'; readonly cloud: ScanPointCloudData };
+  | { readonly op: 'smooth'; readonly cloud: ScanPointCloudData }
+  | { readonly op: 'fitSurface'; readonly fitted: ScanFittedSurfaceResult }
+  | { readonly op: 'trimSurface'; readonly trimmed: ScanSurfaceTrimResult }
+  | { readonly op: 'thickenSurface'; readonly thickened: ScanThickenResult };
 
 export interface ScanComputeEngine {
   readonly run: (

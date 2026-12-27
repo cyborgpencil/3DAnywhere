@@ -201,6 +201,22 @@ function cloneScanWorkerInput(input: ScanWorkerJobInput): ScanWorkerJobInput {
     case 'fixNormals':
     case 'smooth':
       return { ...input, mesh: cloneMeshForWorker(input.mesh) };
+    case 'fitSurface':
+      return {
+        ...input,
+        fitInput: { ...input.fitInput, mesh: cloneMeshForWorker(input.fitInput.mesh) },
+      };
+    case 'trimSurface':
+      return {
+        ...input,
+        surface: {
+          ...input.surface,
+          mesh: cloneMeshForWorker(input.surface.mesh),
+          uvs: input.surface.uvs.slice(),
+        },
+      };
+    case 'thickenSurface':
+      return { ...input, mesh: cloneMeshForWorker(input.mesh) };
   }
 }
 

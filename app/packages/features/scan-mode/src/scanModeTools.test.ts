@@ -141,4 +141,31 @@ describe('buildScanModeRailActions', () => {
     expect(onOpenAlign).toHaveBeenCalledTimes(1);
     expect(onOpenMeasure).toHaveBeenCalledTimes(1);
   });
+
+  it('includes 3D Sketch and Surface buttons on the Scan rail when handlers are provided', () => {
+    const onOpenSketch3d = vi.fn();
+    const onOpenSurface = vi.fn();
+    const actions = buildScanModeRailActions({
+      activeTool: 'surface',
+      hasScan: true,
+      hasMesh: false,
+      onOpenImport: vi.fn(),
+      onOpenCrop: vi.fn(),
+      onOpenClean: vi.fn(),
+      onOpenDecimate: vi.fn(),
+      onOpenRemesh: vi.fn(),
+      onOpenReconstruct: vi.fn(),
+      onOpenSlice: vi.fn(),
+      onOpenSketch3d,
+      onOpenSurface,
+      onConvertToMesh: vi.fn(),
+    });
+    const sk3d = actions.find((a) => a.testId === 'rail-scan-sketch3d');
+    const surf = actions.find((a) => a.testId === 'rail-scan-surface');
+    expect(sk3d?.enabled).toBe(true);
+    expect(surf?.enabled).toBe(false);
+    expect(surf?.disabledReason).toContain('Reconstruct');
+    sk3d?.onTap?.();
+    expect(onOpenSketch3d).toHaveBeenCalledTimes(1);
+  });
 });

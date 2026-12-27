@@ -6,6 +6,7 @@ import {
   type JobProgress,
 } from '@3da/compute';
 import { runScanCleanupWorkerOp } from './scanCleanupWorkerOps';
+import { runScanSurfaceWorkerOp } from './scanSurfaceWorkerOps';
 import { isotropicRemesh, voxelDecimatePoints } from './scanDecimate';
 import { measureMeshDeviationMm, simplifyScanMesh } from './scanMeshopt';
 import { cropPointCloud, removeOutliers } from './scanOps';
@@ -143,6 +144,10 @@ export const scanComputeEngine: ScanComputeEngine = {
       case 'fixNormals':
       case 'smooth':
         return runScanCleanupWorkerOp(input, onProgress, checkCancelled);
+      case 'fitSurface':
+      case 'trimSurface':
+      case 'thickenSurface':
+        return runScanSurfaceWorkerOp(input, onProgress, checkCancelled);
     }
   },
 };

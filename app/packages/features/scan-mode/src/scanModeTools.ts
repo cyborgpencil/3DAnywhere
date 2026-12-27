@@ -12,7 +12,9 @@ export type ScanToolId =
   | 'decimate'
   | 'remesh'
   | 'reconstruct'
-  | 'slice';
+  | 'slice'
+  | 'sketch-3d'
+  | 'surface';
 
 export type ScanModeRailHandlers = {
   readonly activeTool: ScanToolId | null;
@@ -30,6 +32,8 @@ export type ScanModeRailHandlers = {
   readonly onOpenRemesh: () => void;
   readonly onOpenReconstruct: () => void;
   readonly onOpenSlice: () => void;
+  readonly onOpenSketch3d?: (() => void) | undefined;
+  readonly onOpenSurface?: (() => void) | undefined;
   readonly onConvertToMesh: () => void;
 };
 
@@ -202,6 +206,45 @@ function makePrimaryScanActions(
   ];
 }
 
+function makeSurfaceScanActions(
+  h: ScanModeRailHandlers,
+  noScan: string,
+  noMesh: string,
+): readonly LeftRailPartAction[] {
+  const out: LeftRailPartAction[] = [];
+  if (h.onOpenSketch3d) {
+    out.push(
+      scanAction(
+        'scan.sketch3d',
+        'rail-scan-sketch3d',
+        '3D Sketch',
+        'Draw 3D sketch snapped to mesh via BVH',
+        'spline',
+        h.hasScan,
+        h.activeTool === 'sketch-3d',
+        noScan,
+        h.onOpenSketch3d,
+      ),
+    );
+  }
+  if (h.onOpenSurface) {
+    out.push(
+      scanAction(
+        'scan.surface',
+        'rail-scan-surface',
+        'Surface',
+        'Fit, trim, and thicken organic surface patches',
+        'shell',
+        h.hasScan && h.hasMesh,
+        h.activeTool === 'surface',
+        noMesh,
+        h.onOpenSurface,
+      ),
+    );
+  }
+  return out;
+}
+
 function makeMeshScanActions(
   h: ScanModeRailHandlers,
   noScan: string,
@@ -241,6 +284,7 @@ function makeMeshScanActions(
       noScan,
       h.onOpenSlice,
     ),
+    ...makeSurfaceScanActions(h, noScan, noMesh),
     scanAction(
       'scan.toMesh',
       'rail-scan-to-mesh',

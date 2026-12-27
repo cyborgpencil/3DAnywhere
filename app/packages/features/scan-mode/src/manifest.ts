@@ -10,5 +10,7 @@ export const SCAN_MODE_COMMAND_ENTRIES: readonly ModeCommandContribution[] = [
   { id: 'tool.scanRemesh', label: 'Isotropic Remesh Scan' },
   { id: 'tool.scanReconstruct', label: 'Reconstruct Surface Mesh' },
   { id: 'tool.scanSlice', label: 'Section Slice to Sketch' },
+  { id: 'tool.scanSketch3d', label: '3D Sketch Snap to Mesh' },
+  { id: 'tool.scanSurface', label: 'Organic Surface Patch / Trim / Thicken' },
   { id: 'tool.scanToMesh', label: 'Convert Scan to Mesh (.stl/.3mf)' },
 ];
