@@ -26,6 +26,7 @@ import type {
   WorldScanSectionSlice,
 } from '@3da/core';
 import { disposeObject } from './disposeObject';
+import { buildHeatmapOverlayMesh, heatmapFingerprint } from './retainedHeatmap';
 
 export type { WorldScanCloud, WorldScanMesh, WorldScanSectionSlice };
 
@@ -72,7 +73,7 @@ function buildVisualKey(cloud: WorldScanCloud): string {
   const tk = t
     ? `${String(t.positionMm.x)},${String(t.positionMm.y)},${String(t.positionMm.z)}|${String(t.rotationDeg.x)},${String(t.rotationDeg.y)},${String(t.rotationDeg.z)}|${String(t.scale.x)},${String(t.scale.y)},${String(t.scale.z)}`
     : '';
-  return `${cloud.colorHex ?? ''}|${String(clampOpacity(cloud.opacity))}|${tk}|${cloud.highlightColorHex ?? ''}|s=${triMaskFingerprint(cloud.selectedTriangleIndices)}|h=${triMaskFingerprint(cloud.hiddenTriangleIndices)}`;
+  return `${cloud.colorHex ?? ''}|${String(clampOpacity(cloud.opacity))}|${tk}|${cloud.highlightColorHex ?? ''}|s=${triMaskFingerprint(cloud.selectedTriangleIndices)}|h=${triMaskFingerprint(cloud.hiddenTriangleIndices)}|hm=${heatmapFingerprint(cloud.heatmapMesh)}`;
 }
 
 function applyTransform(group: Group, transform: ScanTransform | undefined): void {
@@ -340,6 +341,10 @@ function populateCloudGroup(group: Group, cloud: WorldScanCloud): void {
       );
       if (overlayMesh) group.add(overlayMesh);
     }
+  }
+  if (cloud.heatmapMesh) {
+    const hmGroup = buildHeatmapOverlayMesh(cloud.heatmapMesh);
+    if (hmGroup) group.add(hmGroup);
   }
   if (cloud.sectionSlice) buildSliceVisuals(group, cloud.sectionSlice);
 }

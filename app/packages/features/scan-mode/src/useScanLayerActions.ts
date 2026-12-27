@@ -4,7 +4,10 @@ import {
   updateScanNodeCommand,
   type FeatureHostContext,
   type NodeId,
+  type ScanUnit,
 } from '@3da/core';
+
+const SCAN_UNIT_MM: Readonly<Record<ScanUnit, number>> = { mm: 1, cm: 10, m: 1000, in: 25.4 };
 import type { LeftRailPartAction } from '@3da/ui';
 import type { ScanCleanupChromeProps } from './scanCleanupTypes';
 import type { ScanToolId } from './scanModeTools';
@@ -165,6 +168,9 @@ function buildScanRailActionHandlers(
     onOpenHybridBoolean: () => {
       openTool('hybrid-boolean');
     },
+    onOpenAnalyze: () => {
+      openTool('analyze');
+    },
     onConvertToMesh: () => {
       void convertToMesh();
     },
@@ -232,6 +238,50 @@ export function useScanRailAndChrome(deps: {
   );
 
   return { railActions, chromeProps };
+}
+
+/** Rescales a scan's working cloud when confirming units and scale factor (respects locked). */
+export function useScanConfirmUnitsAction(
+  host: FeatureHostContext,
+  bridge: ScanSessionBridge,
+  s: ScanSessionUiState,
+  runner: ScanWorkerRunnerSlice,
+) {
+  return useCallback(
+    async (units: ScanUnit, scaleFactor: number) => {
+      const scan = s.activeScan;
+      if (!scan) return;
+      if (scan.locked) {
+        host.toast.show('Unlock scan before editing.', 'warn');
+        return;
+      }
+      const rec = bridge.getScanRecord(scan);
+      if (!rec) return;
+      const prevScaleMm = SCAN_UNIT_MM[scan.sourceUnits] * (scan.scaleFactor ?? 1);
+      const safeFactor = Number.isFinite(scaleFactor) && scaleFactor > 0 ? scaleFactor : 1;
+      const factor = (SCAN_UNIT_MM[units] * safeFactor) / (prevScaleMm || 1);
+      const mod = await s.ensureLoaded();
+      const res = await runner.runWorkerJob(`rescale:${scan.id}`, {
+        op: 'rescale',
+        positions: rec.cloud.positions,
+        normals: rec.cloud.normals,
+        colors: rec.cloud.colors,
+        mesh: rec.cloud.mesh,
+        factor,
+      });
+      if (res?.op !== 'rescale') return;
+      bridge.applyCloudUpdate(
+        mod,
+        scan,
+        res.cloud,
+        { sourceUnits: units, scaleFactor, cropBoxMm: null },
+        'Confirm scan units and scale',
+        `Updated ${scan.name} (${units}, ×${String(scaleFactor)})`,
+      );
+      s.setCropBox(res.cloud.boundsMm);
+    },
+    [bridge, host.toast, runner, s],
+  );
 }
 
 /** Raycasts against the active scan mesh and forwards the world hit point to the tool handler. */

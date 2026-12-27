@@ -233,4 +233,27 @@ describe('buildScanModeRailActions', () => {
     expect(onOpenSolids).toHaveBeenCalledTimes(1);
     expect(onOpenHybridBoolean).toHaveBeenCalledTimes(1);
   });
+
+  it('includes Analyze button on the Scan rail when onOpenAnalyze is provided', () => {
+    const onOpenAnalyze = vi.fn();
+    const actions = buildScanModeRailActions({
+      activeTool: 'analyze',
+      hasScan: true,
+      hasMesh: true,
+      onOpenImport: vi.fn(),
+      onOpenCrop: vi.fn(),
+      onOpenClean: vi.fn(),
+      onOpenDecimate: vi.fn(),
+      onOpenRemesh: vi.fn(),
+      onOpenReconstruct: vi.fn(),
+      onOpenSlice: vi.fn(),
+      onOpenAnalyze,
+      onConvertToMesh: vi.fn(),
+    });
+    const analyze = actions.find((a) => a.testId === 'rail-scan-analyze');
+    expect(analyze?.enabled).toBe(true);
+    expect(analyze?.active).toBe(true);
+    analyze?.onTap?.();
+    expect(onOpenAnalyze).toHaveBeenCalledTimes(1);
+  });
 });

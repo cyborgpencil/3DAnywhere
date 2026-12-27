@@ -148,4 +148,40 @@ describe('createRetainedPoints', () => {
     expect(disposeSel).toHaveBeenCalledTimes(1);
     layer.dispose();
   });
+
+  it('renders vertex-colored heatmap overlay with centroid section-cut clipping and disposes GPU buffers', () => {
+    const group = new Group();
+    const layer = createRetainedPoints(group);
+    const hm = {
+      positions: new Float32Array([0, 0, 0, 10, 0, 0, 10, 10, 0, 0, 0, 20, 10, 0, 20, 10, 10, 20]),
+      indices: new Uint32Array([0, 1, 2, 3, 4, 5]),
+      vertexColors: new Float32Array([
+        0.1, 0.4, 0.7, 0.1, 0.4, 0.7, 0.1, 0.4, 0.7, 0.9, 0.3, 0.1, 0.9, 0.3, 0.1, 0.9, 0.3, 0.1,
+      ]),
+      clipPlane: { axis: 'Z' as const, offsetMm: 10, flip: false },
+    };
+
+    expect(layer.update([makeCloud({ heatmapMesh: hm })])).toEqual({
+      created: 1,
+      removed: 0,
+      updated: 0,
+    });
+    const entryGroup = group.children[0] as Group;
+    const hmGroup = entryGroup.children.find((c) => c.name === 'scan-heatmap-group') as Group;
+    expect(hmGroup).toBeDefined();
+    const hmMesh = hmGroup.children.find((c): c is Mesh => c.name === 'scan-heatmap-overlay');
+    const clipQuad = hmGroup.children.find((c): c is Mesh => c.name === 'scan-heatmap-clip-plane');
+    expect(hmMesh?.geometry.getAttribute('color')).toBeDefined();
+    expect(hmMesh?.geometry.getIndex()?.count).toBe(3); // triangle at z=20 clipped off
+    expect(clipQuad).toBeDefined();
+
+    const disposeHm = hmMesh ? vi.spyOn(hmMesh.geometry, 'dispose') : null;
+    expect(layer.update([makeCloud({ heatmapMesh: null })])).toEqual({
+      created: 0,
+      removed: 0,
+      updated: 1,
+    });
+    expect(disposeHm).toHaveBeenCalledTimes(1);
+    layer.dispose();
+  });
 });

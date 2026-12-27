@@ -24,6 +24,7 @@ export type {
   WorldPlanePreview,
   WorldPointMark,
   WorldPolyline,
+  WorldScanClipPlane,
   WorldScanCloud,
   WorldScanMesh,
   WorldScanSectionSlice,

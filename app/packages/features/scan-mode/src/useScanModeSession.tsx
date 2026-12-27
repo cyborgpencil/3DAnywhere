@@ -19,6 +19,7 @@ import type { ScanReconstructOptions, ScanSliceOptions, ScanSliceResult } from '
 import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 import { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
 import { useScanSolidsAndChrome } from './useScanChromeAssembly';
+import { useScanAnalysisActions } from './useScanAnalysisActions';
 import { useScanSurfaceActions } from './useScanSurfaceActions';
 import { useScanPhase3FitActions } from './useScanPhase3FitActions';
 import { useScanCleanupActions, useScanCleanupState } from './useScanCleanupActions';
@@ -27,9 +28,7 @@ import {
   useScanDecimateAndRemesh,
   useScanReconAndConvert,
 } from './useScanEditActions';
-import { useScanLayerActions } from './useScanLayerActions';
-
-const SCAN_UNIT_MM: Readonly<Record<ScanUnit, number>> = { mm: 1, cm: 10, m: 1000, in: 25.4 };
+import { useScanConfirmUnitsAction, useScanLayerActions } from './useScanLayerActions';
 
 export type {
   ScanChromeRenderProps,
@@ -196,7 +195,12 @@ function useScanOverlayAndSlice(
           loops: sliceResult.loops3D,
         },
       });
-    } else if (s.activeTool !== 'select' && s.activeTool !== 'clean' && s.activeTool !== 'repair') {
+    } else if (
+      s.activeTool !== 'select' &&
+      s.activeTool !== 'clean' &&
+      s.activeTool !== 'repair' &&
+      s.activeTool !== 'analyze'
+    ) {
       bridgeRef.current.setPreviewOverlay(null);
     }
   }, [s.active, s.activeScan, s.activeTool, s.cropBox, sliceResult]);
@@ -221,49 +225,6 @@ function useScanOverlayAndSlice(
   }, [exit, host.document, host.toast, s.activeScan, s.feature, sliceResult]);
 
   return { sliceResult, sendSliceToSketch };
-}
-
-function useScanConfirmUnitsAction(
-  host: FeatureHostContext,
-  bridge: ScanSessionBridge,
-  s: ScanSessionUiState,
-  runner: ScanWorkerRunnerSlice,
-) {
-  return useCallback(
-    async (units: ScanUnit, scaleFactor: number) => {
-      const scan = s.activeScan;
-      if (!scan) return;
-      if (scan.locked) {
-        host.toast.show('Unlock scan before editing.', 'warn');
-        return;
-      }
-      const rec = bridge.getScanRecord(scan);
-      if (!rec) return;
-      const prevScaleMm = SCAN_UNIT_MM[scan.sourceUnits] * (scan.scaleFactor ?? 1);
-      const safeFactor = Number.isFinite(scaleFactor) && scaleFactor > 0 ? scaleFactor : 1;
-      const factor = (SCAN_UNIT_MM[units] * safeFactor) / (prevScaleMm || 1);
-      const mod = await s.ensureLoaded();
-      const res = await runner.runWorkerJob(`rescale:${scan.id}`, {
-        op: 'rescale',
-        positions: rec.cloud.positions,
-        normals: rec.cloud.normals,
-        colors: rec.cloud.colors,
-        mesh: rec.cloud.mesh,
-        factor,
-      });
-      if (res?.op !== 'rescale') return;
-      bridge.applyCloudUpdate(
-        mod,
-        scan,
-        res.cloud,
-        { sourceUnits: units, scaleFactor, cropBoxMm: null },
-        'Confirm scan units and scale',
-        `Updated ${scan.name} (${units}, ×${String(scaleFactor)})`,
-      );
-      s.setCropBox(res.cloud.boundsMm);
-    },
-    [bridge, host.toast, runner, s],
-  );
 }
 
 function useScanModeLifecycle(
@@ -447,6 +408,7 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     onExitToParts: lifecycle.exit,
   });
   const phase3 = useScanPhase3FitActions(host, bridge, s, core.sliceResult, lifecycle.exit);
+  const analysis = useScanAnalysisActions(host, bridge, s, lifecycle.exit);
   const { openTool, actions } = useScanOpenAndActions(core, s, am);
   const { railActions, chromeProps } = useScanSolidsAndChrome({
     host,
@@ -455,6 +417,7 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     runner,
     am,
     surf,
+    analysis,
     phase3,
     openTool,
     convertToMesh: core.convertToMesh,

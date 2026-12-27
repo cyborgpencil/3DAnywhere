@@ -11,6 +11,7 @@ import { activateSketchView } from '../sketchControllerHelpers';
 import { LazyScanChrome } from './LazyScanChrome';
 import type { ScanModeFeatureModule } from './scanModeLoader';
 import { getLoadedScanModeFeature, loadScanModeFeature } from './scanModeLoader';
+import { listAnalysisSources } from './scanAnalysisBridge';
 import { getScanRecordForNode, setScanPreviewOverlay } from './scanRegistry';
 import { commitSurfaceMeshBodyDynamic } from './scanSurfaceBridge';
 import { setScanSurfaceOverlayState } from './scanSurfaceOverlayStore';
@@ -45,6 +46,7 @@ function createScanSessionBridge(args: {
   const { runtime, loadedRef, showToastRef, onExitToSketchRef, onOpenPartsToolRef } = args;
   return {
     getScanRecord: (scan) => getScanRecordForNode(scan),
+    listAnalysisSources: () => listAnalysisSources(runtime, runtime.store.getDocument()),
     setPreviewOverlay: (overlay) => {
       setScanPreviewOverlay(overlay);
     },

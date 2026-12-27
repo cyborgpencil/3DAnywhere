@@ -131,10 +131,18 @@ export type WorldScanSectionSlice = {
   readonly loops: readonly (readonly Vec3[])[];
 };
 
+export type WorldScanClipPlane = {
+  readonly axis: 'X' | 'Y' | 'Z';
+  readonly offsetMm: number;
+  readonly flip?: boolean | undefined;
+};
+
 export type WorldScanMesh = {
   readonly positions: Float32Array;
   readonly indices: Uint32Array;
   readonly normals?: Float32Array | undefined;
+  readonly vertexColors?: Float32Array | null | undefined;
+  readonly clipPlane?: WorldScanClipPlane | null | undefined;
 };
 
 export type WorldScanCloud = {
@@ -151,6 +159,7 @@ export type WorldScanCloud = {
   readonly trimmedPositions?: Float32Array | null | undefined;
   readonly sectionSlice?: WorldScanSectionSlice | null | undefined;
   readonly reconstructedMesh?: WorldScanMesh | null | undefined;
+  readonly heatmapMesh?: WorldScanMesh | null | undefined;
   readonly selectedTriangleIndices?: readonly number[] | undefined;
   readonly hiddenTriangleIndices?: readonly number[] | undefined;
   readonly highlightColorHex?: string | undefined;

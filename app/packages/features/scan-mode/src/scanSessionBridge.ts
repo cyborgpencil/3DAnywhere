@@ -1,4 +1,4 @@
-import type { NodeId, ScanCropBoxMm, ScanNode, ScanUnit } from '@3da/core';
+import type { NodeId, ScanCropBoxMm, ScanNode, ScanUnit, WorldScanMesh } from '@3da/core';
 import type * as ScanModeApi from './index';
 import type { ScanCleanupChromeProps, ScanCleanupOverlayMarker } from './scanCleanupTypes';
 import type { ScanToolId } from './scanModeTools';
@@ -19,6 +19,11 @@ import type { ScanRegisterPanelProps } from './ui/ScanRegisterPanel';
 import type { ScanSketchFitPanelProps } from './ui/ScanSketchFitPanel';
 import type { ScanSlicePanelProps } from './ui/ScanSlicePanel';
 import type { ScanViewportOverlayState } from './useScanAlignMeasureActions';
+import type {
+  ScanAnalysisChromeProps,
+  ScanAnalysisOverlayState,
+  ScanAnalysisSourceItem,
+} from './scanAnalysisTypes';
 import type { ScanSketch3dChromeProps, ScanSurfaceChromeProps } from './scanSurfaceTypes';
 import type { ScanSurfaceOverlayPayload } from './useScanSurfaceActions';
 import type {
@@ -54,13 +59,17 @@ export type ScanModeFeatureApi = Pick<
       | 'buildPrimitivePlaneCommands'
       | 'buildRegistrationRecordCommand'
       | 'buildSnapped3DSketchCommands'
+      | 'computeClearanceAndInterference'
       | 'computeClearanceOffset'
+      | 'computeDeviationHeatmap'
       | 'computeMultiScanSectionSlice'
+      | 'computeWallThicknessHeatmap'
       | 'fitPrimitiveCircle'
       | 'fitPrimitiveCylinder'
       | 'fitPrimitivePlane'
       | 'fitSectionContoursToPrimitives'
       | 'pickScanSurfacePoint'
+      | 'probeDeviationAtPoint'
       | 'refineRegistrationIcp'
       | 'snapStrokeToScanMesh'
       | 'solveKabschRigidTransform'
@@ -128,6 +137,9 @@ export type ScanChromeRenderProps = {
   readonly surfacePanelProps?: ScanSurfaceChromeProps | undefined;
   readonly solidsPanelProps?: ScanSolidsChromeProps | undefined;
   readonly hybridBooleanPanelProps?: ScanHybridBooleanChromeProps | undefined;
+  readonly analysisPanelProps?: ScanAnalysisChromeProps | undefined;
+  readonly analysisOverlayState?: ScanAnalysisOverlayState | undefined;
+  readonly onDragAnalysisCutOffset?: ((nextOffsetMm: number) => void) | undefined;
   readonly sliceExtraProps?: Partial<ScanSlicePanelProps> | undefined;
   readonly overlayState?: ScanViewportOverlayState | undefined;
   readonly onPickViewportRay?:
@@ -164,10 +176,12 @@ export type ScanPreviewOverlaySpec = {
         readonly loops: ScanSliceResult['loops3D'];
       }
     | undefined;
+  readonly heatmapMesh?: WorldScanMesh | null | undefined;
 };
 
 export type ScanSessionBridge = {
   readonly getScanRecord: (scan: ScanNode) => { readonly cloud: ScanPointCloudData } | undefined;
+  readonly listAnalysisSources?: (() => readonly ScanAnalysisSourceItem[]) | undefined;
   readonly setPreviewOverlay: (overlay: ScanPreviewOverlaySpec | null) => void;
   readonly setSurfaceOverlay?: ((overlay: ScanSurfaceOverlayPayload | null) => void) | undefined;
   readonly setSolidsOverlay?: ((overlay: ScanSolidsOverlayPayload | null) => void) | undefined;

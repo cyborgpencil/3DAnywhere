@@ -36,6 +36,8 @@ export function useScanWorldClouds(
         cropBox: isOverlaid ? (overlay.cropBox ?? node.cropBoxMm) : node.cropBoxMm,
         trimmedPositions: isOverlaid ? overlay.trimmedPositions : null,
         sectionSlice: isOverlaid ? overlay.sectionSlice : null,
+        heatmapMesh:
+          isOverlaid && (inScanMode || refVisibleInPart) ? (overlay.heatmapMesh ?? null) : null,
         selectedTriangleIndices: isOverlaid
           ? (overlay.selectedTriangleIndices ?? undefined)
           : undefined,

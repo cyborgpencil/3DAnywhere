@@ -303,3 +303,28 @@ export type {
 } from './scanSolidTypes';
 export { ScanSolidsPanel } from './ui/ScanSolidsPanel';
 export { ScanHybridBooleanPanel } from './ui/ScanHybridBooleanPanel';
+export {
+  computeDeviationHeatmap,
+  isPointInsideClosedBvh,
+  prepareWeldedAnalysisMesh,
+  probeDeviationAtPoint,
+  signedDistanceToWeldedTarget,
+} from './scanDeviation';
+export { computeClearanceAndInterference, computeWallThicknessHeatmap } from './scanClearanceCheck';
+export type {
+  ScanAnalysisChromeProps,
+  ScanAnalysisOverlayState,
+  ScanAnalysisPin,
+  ScanAnalysisSourceItem,
+  ScanAnalysisTab,
+  ScanClearanceOptions,
+  ScanClearanceResult,
+  ScanDeviationOptions,
+  ScanDeviationResult,
+  ScanHeatmapPalette,
+  ScanLegendStop,
+  ScanSectionCutSpec,
+  ScanWallThicknessOptions,
+  ScanWallThicknessResult,
+} from './scanAnalysisTypes';
+export { ScanAnalysisPanel } from './ui/ScanAnalysisPanel';

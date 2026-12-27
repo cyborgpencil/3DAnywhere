@@ -7,7 +7,7 @@ import {
   type Vec3,
 } from '@3da/core';
 import type { ProjectStorage } from '@3da/io';
-import type { WorldScanSectionSlice } from '@3da/render';
+import type { WorldScanMesh, WorldScanSectionSlice } from '@3da/render';
 import type { ScanPointCloudData } from './scanModeFeature';
 import { loadScanModeFeature } from './scanModeLoader';
 
@@ -33,6 +33,7 @@ export type ScanPreviewOverlay = {
   readonly cropBox?: ScanCropBoxMm | null | undefined;
   readonly trimmedPositions?: Float32Array | null | undefined;
   readonly sectionSlice?: WorldScanSectionSlice | null | undefined;
+  readonly heatmapMesh?: WorldScanMesh | null | undefined;
   readonly selectedTriangleIndices?: readonly number[] | null | undefined;
   readonly hiddenTriangleIndices?: readonly number[] | null | undefined;
   readonly markers?: readonly ScanOverlayMarker[] | null | undefined;

@@ -3,6 +3,7 @@ import type { ScanNode } from '@3da/core';
 import type { ScanChromeRenderProps } from '../../../features/scan-mode/src/scanSessionBridge';
 import { ScanAlignMeasureOverlay } from './ScanAlignMeasureOverlay';
 import { ScanSolidsOverlay } from './ScanSolidsOverlay';
+import { ScanAnalysisOverlay } from './ScanAnalysisOverlay';
 import { loadScanModeFeature } from './scanModeLoader';
 
 const LazyImport = lazy(() =>
@@ -55,6 +56,9 @@ const LazySolids = lazy(() =>
 );
 const LazyHybridBool = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanHybridBooleanPanel })),
+);
+const LazyAnalyze = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanAnalysisPanel })),
 );
 
 export type LazyScanChromeProps = ScanChromeRenderProps;
@@ -137,6 +141,9 @@ function renderScanAlignMeasureBody(props: LazyScanChromeProps): ReactElement | 
   }
   if (props.activeTool === 'surface' && props.surfacePanelProps) {
     return <LazySurface {...props.surfacePanelProps} />;
+  }
+  if (props.activeTool === 'analyze' && props.analysisPanelProps) {
+    return <LazyAnalyze {...props.analysisPanelProps} />;
   }
   return null;
 }
@@ -237,7 +244,7 @@ function renderScanToolBody(props: LazyScanChromeProps): ReactElement | null {
   return renderScanReconSliceBody(props, scan);
 }
 
-export function LazyScanChrome(props: LazyScanChromeProps): ReactElement | null {
+function renderScanOverlays(props: LazyScanChromeProps): ReactElement {
   const showOverlay =
     props.overlayState &&
     (props.overlayState.pinnedMeasures.length > 0 ||
@@ -246,9 +253,18 @@ export function LazyScanChrome(props: LazyScanChromeProps): ReactElement | null 
       props.activeTool === 'primitives' ||
       props.activeTool === 'sketch-fit' ||
       props.activeTool === 'measure' ||
-      props.activeTool === 'slice');
-
-  const overlay = (
+      props.activeTool === 'slice' ||
+      (props.activeTool === 'analyze' && Boolean(props.analysisOverlayState?.probeActive)));
+  const analysisOverlay =
+    props.analysisOverlayState &&
+    (props.analysisOverlayState.pins.length > 0 ||
+      props.analysisOverlayState.cutHandle !== null) ? (
+      <ScanAnalysisOverlay
+        state={props.analysisOverlayState}
+        onDragCutOffset={props.onDragAnalysisCutOffset ?? (() => undefined)}
+      />
+    ) : null;
+  return (
     <>
       {showOverlay ? (
         <ScanAlignMeasureOverlay
@@ -257,9 +273,14 @@ export function LazyScanChrome(props: LazyScanChromeProps): ReactElement | null 
           onDragSliceOffset={props.onDragSliceOffset ?? (() => undefined)}
         />
       ) : null}
+      {analysisOverlay}
       <ScanSolidsOverlay />
     </>
   );
+}
+
+export function LazyScanChrome(props: LazyScanChromeProps): ReactElement | null {
+  const overlay = renderScanOverlays(props);
 
   if (!props.activeTool) return overlay;
   if (props.activeTool === 'import') {

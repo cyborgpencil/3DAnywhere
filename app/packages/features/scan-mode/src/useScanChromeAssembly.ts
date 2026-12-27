@@ -9,19 +9,21 @@ import type {
 } from './scanSessionBridge';
 import type { ScanSliceResult } from './scanTypes';
 import type { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
+import type { useScanAnalysisActions } from './useScanAnalysisActions';
 import type { useScanCleanupActions } from './useScanCleanupActions';
 import { useScanRailAndChrome, useScanViewportRayPicker } from './useScanLayerActions';
 import type { useScanPhase3FitActions } from './useScanPhase3FitActions';
 import { useScanSolidsActions } from './useScanSolidsActions';
 import type { useScanSurfaceActions } from './useScanSurfaceActions';
 
-export function useScanSolidsAndChrome(args: {
+type ScanSolidsChromeArgs = {
   readonly host: FeatureHostContext;
   readonly bridge: ScanSessionBridge;
   readonly s: ScanSessionUiState;
   readonly runner: ScanWorkerRunnerSlice;
   readonly am: ReturnType<typeof useScanAlignMeasureActions>;
   readonly surf: ReturnType<typeof useScanSurfaceActions>;
+  readonly analysis: ReturnType<typeof useScanAnalysisActions>;
   readonly phase3: ReturnType<typeof useScanPhase3FitActions>;
   readonly openTool: (tool: ScanToolId) => void;
   readonly convertToMesh: () => Promise<void>;
@@ -30,8 +32,37 @@ export function useScanSolidsAndChrome(args: {
   readonly actions: Parameters<typeof useScanRailAndChrome>[0]['actions'];
   readonly cleanup: ReturnType<typeof useScanCleanupActions>;
   readonly onExitToParts: () => void;
-}) {
-  const { host, bridge, s, runner, am, surf, phase3, onExitToParts } = args;
+};
+
+function mergeAllScanChromeProps(
+  base: ReturnType<typeof buildEnrichedScanChromeProps>,
+  s: ScanSessionUiState,
+  surf: ReturnType<typeof useScanSurfaceActions>,
+  solids: ReturnType<typeof useScanSolidsActions>,
+  analysis: ReturnType<typeof useScanAnalysisActions>,
+) {
+  if (!base) return null;
+  const probePicking = s.activeTool === 'analyze' && analysis.overlayState.probeActive;
+  return {
+    ...base,
+    overlayState: base.overlayState
+      ? {
+          ...base.overlayState,
+          pickingActive: base.overlayState.pickingActive || probePicking,
+        }
+      : undefined,
+    sketch3dPanelProps: surf.sketch3dProps,
+    surfacePanelProps: surf.surfaceProps,
+    solidsPanelProps: solids.solidsProps,
+    hybridBooleanPanelProps: solids.hybridBooleanProps,
+    analysisPanelProps: analysis.panelProps,
+    analysisOverlayState: analysis.overlayState,
+    onDragAnalysisCutOffset: analysis.setCutOffsetMm,
+  };
+}
+
+export function useScanSolidsAndChrome(args: ScanSolidsChromeArgs) {
+  const { host, bridge, s, runner, am, surf, analysis, phase3, onExitToParts } = args;
   const solids = useScanSolidsActions({ host, bridge, s, onExitToParts });
   const hasSolidsContext =
     solids.solidsProps.closedSketches.length > 0 ||
@@ -53,43 +84,44 @@ export function useScanSolidsAndChrome(args: {
   });
   const onPickViewportPoint = useCallback(
     (pt: { x: number; y: number; z: number }) => {
+      if (s.activeTool === 'analyze' && analysis.handleProbePoint(pt)) return;
       if (s.activeTool === 'register' && phase3.reg.handleRegPick(pt)) return;
       am.onViewportPickPoint(pt);
     },
-    [am, phase3.reg, s.activeTool],
+    [am, analysis, phase3.reg, s.activeTool],
   );
   const onPickViewportRay = useScanViewportRayPicker(bridge, s, onPickViewportPoint);
-  const enrichedChromeProps = useMemo(() => {
-    const base = buildEnrichedScanChromeProps({
-      base: chromeProps,
-      host,
-      s,
+  const enrichedChromeProps = useMemo(
+    () =>
+      mergeAllScanChromeProps(
+        buildEnrichedScanChromeProps({
+          base: chromeProps,
+          host,
+          s,
+          am,
+          phase3,
+          sliceResult: args.sliceResult,
+          busy: runner.busy,
+          onPickViewportRay,
+        }),
+        s,
+        surf,
+        solids,
+        analysis,
+      ),
+    [
       am,
-      phase3,
-      sliceResult: args.sliceResult,
-      busy: runner.busy,
+      analysis,
+      args.sliceResult,
+      chromeProps,
+      host,
       onPickViewportRay,
-    });
-    return base
-      ? {
-          ...base,
-          sketch3dPanelProps: surf.sketch3dProps,
-          surfacePanelProps: surf.surfaceProps,
-          solidsPanelProps: solids.solidsProps,
-          hybridBooleanPanelProps: solids.hybridBooleanProps,
-        }
-      : null;
-  }, [
-    am,
-    args.sliceResult,
-    chromeProps,
-    host,
-    onPickViewportRay,
-    phase3,
-    runner.busy,
-    s,
-    solids,
-    surf,
-  ]);
+      phase3,
+      runner.busy,
+      s,
+      solids,
+      surf,
+    ],
+  );
   return { railActions, chromeProps: enrichedChromeProps };
 }
