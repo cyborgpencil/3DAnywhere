@@ -346,7 +346,7 @@ function createScanScalePorts(runtime: AppRuntime): MeasureHostPorts['scans'] {
       if (!Number.isFinite(factor) || factor <= 0) return;
       const doc = runtime.store.getDocument();
       const node = doc.nodes[id];
-      if (node?.kind !== 'scan') return;
+      if (node?.kind !== 'scan' || node.locked) return;
       const rec = getScanRecordForNode(node);
       if (!rec) return;
       void loadScanModeFeature().then((mod) => {
@@ -373,7 +373,12 @@ function createScanScalePorts(runtime: AppRuntime): MeasureHostPorts['scans'] {
         runtime.store.dispatch(
           updateScanNodeCommand(
             node.id,
-            { boundsMm, cropBoxMm: boundsMm, byteLength: bin.byteLength },
+            {
+              boundsMm,
+              cropBoxMm: boundsMm,
+              byteLength: bin.byteLength,
+              scaleFactor: (node.scaleFactor ?? 1) * factor,
+            },
             'Scale scan to 1:1 mm',
           ),
         );

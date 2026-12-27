@@ -8,29 +8,26 @@ import {
   type ScanNode,
   type ScanUnit,
 } from '@3da/core';
+import { buildEnrichedScanChromeProps } from './buildScanChromeProps';
 import type { ScanToolId } from './scanModeTools';
-import type { ScanReconstructOptions, ScanSliceOptions, ScanSliceResult } from './scanTypes';
-import type { ScanImportFileEntry } from './ui/ScanImportPanel';
-import {
-  useScanCropCleanActions,
-  useScanDecimateAndRemesh,
-  useScanReconAndConvert,
-} from './useScanEditActions';
-import { useScanCleanupActions, useScanCleanupState } from './useScanCleanupActions';
-import { useScanLayerActions, useScanRailAndChrome } from './useScanLayerActions';
 import {
   type ScanModeFeatureApi,
   type ScanSessionBridge,
   type ScanSessionUiState,
   type ScanWorkerRunnerSlice,
 } from './scanSessionBridge';
+import type { ScanReconstructOptions, ScanSliceOptions, ScanSliceResult } from './scanTypes';
+import type { ScanImportFileEntry } from './ui/ScanImportPanel';
+import { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
+import { useScanCleanupActions, useScanCleanupState } from './useScanCleanupActions';
+import {
+  useScanCropCleanActions,
+  useScanDecimateAndRemesh,
+  useScanReconAndConvert,
+} from './useScanEditActions';
+import { useScanLayerActions, useScanRailAndChrome } from './useScanLayerActions';
 
-const SCAN_UNIT_MM: Readonly<Record<ScanUnit, number>> = {
-  mm: 1,
-  cm: 10,
-  m: 1000,
-  in: 25.4,
-};
+const SCAN_UNIT_MM: Readonly<Record<ScanUnit, number>> = { mm: 1, cm: 10, m: 1000, in: 25.4 };
 
 export type {
   ScanChromeRenderProps,
@@ -67,15 +64,15 @@ export function useScanSessionState(deps: {
     flip: false,
   });
 
-  const scanNodes = useMemo(() => getScanNodes(doc), [doc]);
+  const scans = useMemo(() => getScanNodes(doc), [doc]);
   const referenceVisibleInPart = doc.scanRe?.referenceVisibleInPart ?? true;
   const activeScan: ScanNode | null = useMemo(() => {
     if (selectedScanId) {
-      const hit = scanNodes.find((n) => n.id === selectedScanId);
+      const hit = scans.find((n) => n.id === selectedScanId);
       if (hit) return hit;
     }
-    return scanNodes[scanNodes.length - 1] ?? null;
-  }, [scanNodes, selectedScanId]);
+    return scans[scans.length - 1] ?? null;
+  }, [scans, selectedScanId]);
 
   const ensureLoaded = useCallback(async () => {
     if (feature) return feature;
@@ -105,10 +102,51 @@ export function useScanSessionState(deps: {
     setReconOpts,
     sliceOpts,
     setSliceOpts,
-    scans: scanNodes,
+    scans,
     referenceVisibleInPart,
     activeScan,
   };
+}
+
+type SliceComputeInputs = Pick<
+  ScanSessionUiState,
+  'active' | 'activeTool' | 'activeScan' | 'feature' | 'sliceOpts' | 'scans'
+>;
+
+function computeActiveSliceResult(
+  host: FeatureHostContext,
+  bridge: ScanSessionBridge,
+  s: SliceComputeInputs,
+): ScanSliceResult | null {
+  if (!s.active || s.activeTool !== 'slice' || !s.activeScan || !s.feature) return null;
+  const doc = host.document.getDocument();
+  const selSet = s.sliceOpts.selectionSetId
+    ? doc.scanRe?.selections?.find((x) => x.id === s.sliceOpts.selectionSetId)
+    : undefined;
+  const filter = selSet ? new Set(selSet.triangleIndices) : undefined;
+  if (s.sliceOpts.includeAllVisibleScans && s.feature.computeMultiScanSectionSlice) {
+    const entries = s.scans
+      .filter((sc) => sc.visible)
+      .flatMap((sc) => {
+        const rec = bridge.getScanRecord(sc);
+        if (!rec) return [];
+        return [
+          {
+            scanId: sc.id,
+            cloud: rec.cloud,
+            transform: sc.transform,
+            colorHex: sc.colorHex,
+            triangleFilter: sc.id === s.activeScan?.id ? filter : undefined,
+          },
+        ];
+      });
+    if (entries.length > 0) {
+      return s.feature.computeMultiScanSectionSlice(entries, s.sliceOpts);
+    }
+  }
+  const rec = bridge.getScanRecord(s.activeScan);
+  if (!rec) return null;
+  return s.feature.computeSectionSlice(rec.cloud, s.sliceOpts, s.activeScan.transform, filter);
 }
 
 function useScanOverlayAndSlice(
@@ -120,12 +158,18 @@ function useScanOverlayAndSlice(
   const bridgeRef = useRef(bridge);
   bridgeRef.current = bridge;
 
-  const sliceResult: ScanSliceResult | null = useMemo(() => {
-    if (!s.active || s.activeTool !== 'slice' || !s.activeScan || !s.feature) return null;
-    const rec = bridgeRef.current.getScanRecord(s.activeScan);
-    if (!rec) return null;
-    return s.feature.computeSectionSlice(rec.cloud, s.sliceOpts);
-  }, [s.active, s.activeScan, s.activeTool, s.feature, s.sliceOpts]);
+  const sliceResult = useMemo(
+    () =>
+      computeActiveSliceResult(host, bridgeRef.current, {
+        active: s.active,
+        activeTool: s.activeTool,
+        activeScan: s.activeScan,
+        feature: s.feature,
+        sliceOpts: s.sliceOpts,
+        scans: s.scans,
+      }),
+    [host, s.active, s.activeScan, s.activeTool, s.feature, s.scans, s.sliceOpts],
+  );
 
   useEffect(() => {
     if (!s.active || !s.activeScan) return;
@@ -150,17 +194,23 @@ function useScanOverlayAndSlice(
   }, [s.active, s.activeScan, s.activeTool, s.cropBox, sliceResult]);
 
   const sendSliceToSketch = useCallback(() => {
-    if (!s.feature || !sliceResult || sliceResult.loops2D.length === 0) return;
+    if (!s.feature || !sliceResult) return;
+    const total = sliceResult.loops2D.length + (sliceResult.openChains2D?.length ?? 0);
+    if (total === 0) return;
     const { commands, sketchId } = s.feature.buildSliceSketchCommands(
       host.document.getDocument(),
       sliceResult,
       host.document.nextId,
+      'Scan Slice Sketch',
+      s.activeScan ? { scanId: s.activeScan.id } : undefined,
     );
     host.document.store.dispatchBatch('Slice scan to sketch', commands);
     exit();
     bridgeRef.current.exitToSketch(sketchId);
-    host.toast.show(`Created sketch with ${String(sliceResult.loops2D.length)} closed loop(s)`);
-  }, [exit, host.document, host.toast, s.feature, sliceResult]);
+    const openN = sliceResult.openChains2D?.length ?? 0;
+    const openTxt = openN > 0 ? ` and ${String(openN)} open chain(s)` : '';
+    host.toast.show(`Created sketch with ${String(sliceResult.loops2D.length)} loop(s)${openTxt}`);
+  }, [exit, host.document, host.toast, s.activeScan, s.feature, sliceResult]);
 
   return { sliceResult, sendSliceToSketch };
 }
@@ -182,9 +232,8 @@ function useScanConfirmUnitsAction(
       const rec = bridge.getScanRecord(scan);
       if (!rec) return;
       const prevScaleMm = SCAN_UNIT_MM[scan.sourceUnits] * (scan.scaleFactor ?? 1);
-      const nextScaleMm =
-        SCAN_UNIT_MM[units] * (Number.isFinite(scaleFactor) && scaleFactor > 0 ? scaleFactor : 1);
-      const factor = nextScaleMm / (prevScaleMm || 1);
+      const safeFactor = Number.isFinite(scaleFactor) && scaleFactor > 0 ? scaleFactor : 1;
+      const factor = (SCAN_UNIT_MM[units] * safeFactor) / (prevScaleMm || 1);
       const mod = await s.ensureLoaded();
       const res = await runner.runWorkerJob(`rescale:${scan.id}`, {
         op: 'rescale',
@@ -221,7 +270,6 @@ function useScanModeLifecycle(
     s.setActiveTool(null);
     s.setActive(false);
   }, [bridge, runner, s]);
-
   const enter = useCallback(
     async (tool?: ScanToolId) => {
       s.setActive(true);
@@ -231,7 +279,6 @@ function useScanModeLifecycle(
     },
     [host.document, s],
   );
-
   useEffect(
     () =>
       host.modeHost.registerSlot({
@@ -242,7 +289,6 @@ function useScanModeLifecycle(
       }),
     [exit, host.modeHost, s.active],
   );
-
   const importScanBytes = useCallback(
     async (fileName: string, bytes: Uint8Array, units: ScanUnit, scaleFactor = 1) => {
       const mod = await s.ensureLoaded();
@@ -269,18 +315,13 @@ function useScanModeLifecycle(
     },
     [bridge, host.toast, runner, s],
   );
-
   const importScanFiles = useCallback(
     async (files: readonly ScanImportFileEntry[], units: ScanUnit, scaleFactor: number) => {
-      for (const f of files) {
-        await importScanBytes(f.name, f.bytes, units, scaleFactor);
-      }
+      for (const f of files) await importScanBytes(f.name, f.bytes, units, scaleFactor);
     },
     [importScanBytes],
   );
-
   const confirmUnitsAndScale = useScanConfirmUnitsAction(host, bridge, s, runner);
-
   const importSample = useCallback(
     async (units: ScanUnit) => {
       const mod = await s.ensureLoaded();
@@ -288,7 +329,6 @@ function useScanModeLifecycle(
     },
     [importScanBytes, s],
   );
-
   return { exit, enter, importScanBytes, importScanFiles, confirmUnitsAndScale, importSample };
 }
 
@@ -346,28 +386,43 @@ function useScanCoreSessionActions(
   };
 }
 
+function useScanViewportRayPicker(
+  bridge: ScanSessionBridge,
+  s: ScanSessionUiState,
+  onPickPoint: (pt: { x: number; y: number; z: number }) => void,
+) {
+  return useCallback(
+    (origin: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }) => {
+      const scan = s.activeScan;
+      const rec = scan ? bridge.getScanRecord(scan) : undefined;
+      if (!scan || !rec || !s.feature?.pickScanSurfacePoint) return;
+      const hit = s.feature.pickScanSurfacePoint(rec.cloud, scan.transform, origin, dir);
+      if (hit) onPickPoint(hit.pointWorldMm);
+    },
+    [bridge, onPickPoint, s.activeScan, s.feature],
+  );
+}
+
 /** Feature-owned Scan Mode (`Alt+5`) session hook using `FeatureHostContext`. */
 export function useScanModeSession(deps: ScanFeatureSessionDeps) {
   const { host, state: s, runner, bridge } = deps;
   const core = useScanCoreSessionActions(host, bridge, s, runner);
   const { lifecycle, cleanupState, cleanup, editActions } = core;
-
+  const am = useScanAlignMeasureActions(host, bridge, s, core.sliceResult);
   const openTool = useCallback(
     (tool: ScanToolId) => {
       const scan = s.activeScan;
       if (tool === 'crop' && scan) s.setCropBox(scan.cropBoxMm ?? scan.boundsMm);
+      if (tool === 'align') am.syncManualFromActive(scan);
       if (tool === 'slice' && scan) {
-        s.setSliceOpts((cur) => ({
-          ...cur,
-          offsetMm: Number(((scan.boundsMm.minZ + scan.boundsMm.maxZ) * 0.5).toFixed(2)),
-        }));
+        const midZ = Number(((scan.boundsMm.minZ + scan.boundsMm.maxZ) * 0.5).toFixed(2));
+        s.setSliceOpts((cur) => ({ ...cur, offsetMm: midZ }));
       }
       if (tool === 'repair' && scan && !cleanupState.repairReport) cleanup.onAnalyzeRepair();
       s.setActiveTool((cur) => (cur === tool ? null : tool));
     },
-    [cleanup, cleanupState.repairReport, s],
+    [am, cleanup, cleanupState.repairReport, s],
   );
-
   const actions = useMemo(
     () => ({
       importScanBytes: lifecycle.importScanBytes,
@@ -382,7 +437,6 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     }),
     [editActions, lifecycle],
   );
-
   const { railActions, chromeProps } = useScanRailAndChrome({
     bridge,
     s,
@@ -394,7 +448,20 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     actions,
     cleanup,
   });
-
+  const onPickViewportRay = useScanViewportRayPicker(bridge, s, am.onViewportPickPoint);
+  const enrichedChromeProps = useMemo(
+    () =>
+      buildEnrichedScanChromeProps({
+        base: chromeProps,
+        host,
+        s,
+        am,
+        sliceResult: core.sliceResult,
+        busy: runner.busy,
+        onPickViewportRay,
+      }),
+    [am, chromeProps, core.sliceResult, host, onPickViewportRay, runner.busy, s],
+  );
   return {
     active: s.active,
     activeTool: s.activeTool,
@@ -403,6 +470,6 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     enter: lifecycle.enter,
     exit: lifecycle.exit,
     openTool,
-    chromeProps,
+    chromeProps: enrichedChromeProps,
   };
 }

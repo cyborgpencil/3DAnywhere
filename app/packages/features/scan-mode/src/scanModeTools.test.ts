@@ -111,4 +111,34 @@ describe('buildScanModeRailActions', () => {
     expect(onOpenSelect).toHaveBeenCalledTimes(1);
     expect(onOpenRepair).toHaveBeenCalledTimes(1);
   });
+
+  it('includes Align and Measure buttons on the Scan rail when handlers are provided', () => {
+    const onOpenAlign = vi.fn();
+    const onOpenMeasure = vi.fn();
+    const actions = buildScanModeRailActions({
+      activeTool: 'align',
+      hasScan: true,
+      hasMesh: false,
+      onOpenImport: vi.fn(),
+      onOpenAlign,
+      onOpenMeasure,
+      onOpenCrop: vi.fn(),
+      onOpenClean: vi.fn(),
+      onOpenDecimate: vi.fn(),
+      onOpenRemesh: vi.fn(),
+      onOpenReconstruct: vi.fn(),
+      onOpenSlice: vi.fn(),
+      onConvertToMesh: vi.fn(),
+    });
+    const align = actions.find((a) => a.testId === 'rail-scan-align');
+    const measure = actions.find((a) => a.testId === 'rail-scan-measure');
+    expect(align?.enabled).toBe(true);
+    expect(align?.active).toBe(true);
+    expect(measure?.enabled).toBe(true);
+    expect(measure?.active).toBe(false);
+    align?.onTap?.();
+    measure?.onTap?.();
+    expect(onOpenAlign).toHaveBeenCalledTimes(1);
+    expect(onOpenMeasure).toHaveBeenCalledTimes(1);
+  });
 });

@@ -11,7 +11,11 @@ import type {
   ScanWorkerJobInput,
   ScanWorkerJobOutput,
 } from './scanTypes';
+import type { ScanAlignPanelProps } from './ui/ScanAlignPanel';
 import type { ScanImportFileEntry } from './ui/ScanImportPanel';
+import type { ScanMeasurePanelProps } from './ui/ScanMeasurePanel';
+import type { ScanSlicePanelProps } from './ui/ScanSlicePanel';
+import type { ScanViewportOverlayState } from './useScanAlignMeasureActions';
 
 export type ScanModeFeatureApi = Pick<
   typeof ScanModeApi,
@@ -28,7 +32,8 @@ export type ScanModeFeatureApi = Pick<
   | 'invertSelection'
   | 'selectTapToGrow'
   | 'shrinkSelection'
->;
+> &
+  Partial<Pick<typeof ScanModeApi, 'computeMultiScanSectionSlice' | 'pickScanSurfacePoint'>>;
 
 export type ScanChromeRenderProps = {
   readonly activeTool: ScanToolId | null;
@@ -82,6 +87,17 @@ export type ScanChromeRenderProps = {
   readonly onCancelJob: () => void;
   readonly onClose: () => void;
   readonly cleanup: ScanCleanupChromeProps;
+  readonly alignPanelProps?: ScanAlignPanelProps | undefined;
+  readonly measurePanelProps?: ScanMeasurePanelProps | undefined;
+  readonly sliceExtraProps?: Partial<ScanSlicePanelProps> | undefined;
+  readonly overlayState?: ScanViewportOverlayState | undefined;
+  readonly onPickViewportRay?:
+    | ((
+        origin: { x: number; y: number; z: number },
+        dir: { x: number; y: number; z: number },
+      ) => void)
+    | undefined;
+  readonly onDragSliceOffset?: ((nextOffsetMm: number) => void) | undefined;
 };
 
 export type ScanWorkerRunnerSlice = {

@@ -1,5 +1,6 @@
 import type {
   BasePlaneName,
+  NodeId,
   ScanBoundsMm,
   ScanCropBoxMm,
   ScanSourceFormat,
@@ -53,11 +54,34 @@ export type ScanReconstructOptions = {
   readonly depth: number;
 };
 
+export type ScanSliceSourceMode = 'world' | 'datum-plane' | 'picked-normal';
+
+export type ScanSliceFrame = {
+  readonly originMm: Vec3;
+  readonly normal: Vec3;
+  readonly xAxis: Vec3;
+  readonly yAxis: Vec3;
+};
+
+export type ScanSliceContourSet = {
+  readonly scanId: NodeId;
+  readonly colorHex?: string | undefined;
+  readonly loops3D: readonly (readonly Vec3[])[];
+  readonly openChains3D: readonly (readonly Vec3[])[];
+};
+
 export type ScanSliceOptions = {
   readonly plane: BasePlaneName;
   readonly offsetMm: number;
   readonly flip: boolean;
   readonly simplifyTolMm?: number | undefined;
+  readonly sourceMode?: ScanSliceSourceMode | undefined;
+  readonly datumPlaneId?: NodeId | null | undefined;
+  readonly customOriginMm?: Vec3 | undefined;
+  readonly customNormal?: Vec3 | undefined;
+  readonly customXAxis?: Vec3 | undefined;
+  readonly includeAllVisibleScans?: boolean | undefined;
+  readonly selectionSetId?: string | null | undefined;
 };
 
 export type ScanSliceResult = {
@@ -66,6 +90,14 @@ export type ScanSliceResult = {
   readonly flip: boolean;
   readonly loops2D: readonly (readonly Vec2Mm[])[];
   readonly loops3D: readonly (readonly Vec3[])[];
+  readonly openChains2D?: readonly (readonly Vec2Mm[])[] | undefined;
+  readonly openChains3D?: readonly (readonly Vec3[])[] | undefined;
+  readonly frame?: ScanSliceFrame | undefined;
+  readonly scanContours?: readonly ScanSliceContourSet[] | undefined;
+  readonly sourceMode?: ScanSliceSourceMode | undefined;
+  readonly datumPlaneId?: NodeId | null | undefined;
+  readonly includeAllVisibleScans?: boolean | undefined;
+  readonly selectionSetId?: string | null | undefined;
 };
 
 export type ScanWorkerJobInput =

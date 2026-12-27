@@ -1,12 +1,7 @@
 import { Suspense, lazy, type ReactElement } from 'react';
-import type { NodeId, ScanCropBoxMm, ScanNode, ScanUnit } from '@3da/core';
-import type {
-  ScanCleanupChromeProps,
-  ScanImportFileEntry,
-  ScanReconstructOptions,
-  ScanSliceOptions,
-  ScanToolId,
-} from './scanModeFeature';
+import type { ScanNode } from '@3da/core';
+import type { ScanChromeRenderProps } from '../../../features/scan-mode/src/scanSessionBridge';
+import { ScanAlignMeasureOverlay } from './ScanAlignMeasureOverlay';
 import { loadScanModeFeature } from './scanModeLoader';
 
 const LazyImport = lazy(() =>
@@ -17,6 +12,12 @@ const LazyLayers = lazy(() =>
 );
 const LazySelect = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanSelectPanel })),
+);
+const LazyAlign = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanAlignPanel })),
+);
+const LazyMeasure = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanMeasurePanel })),
 );
 const LazyCropClean = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanCropCleanPanel })),
@@ -34,59 +35,7 @@ const LazySlice = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanSlicePanel })),
 );
 
-export type LazyScanChromeProps = {
-  readonly activeTool: ScanToolId | null;
-  readonly activeScan: ScanNode | null;
-  readonly scans: readonly ScanNode[];
-  readonly referenceVisibleInPart: boolean;
-  readonly cropBox: ScanCropBoxMm | null;
-  readonly sigma: number;
-  readonly decimateTarget: number;
-  readonly remeshEdgeMm: number;
-  readonly reconOpts: ScanReconstructOptions;
-  readonly sliceOpts: ScanSliceOptions;
-  readonly sliceLoopCount: number;
-  readonly busy: boolean;
-  readonly progressPct: number;
-  readonly error: string | null;
-  readonly onImportBytes: (
-    fileName: string,
-    bytes: Uint8Array,
-    units: ScanUnit,
-    scaleFactor?: number,
-  ) => void;
-  readonly onImportFiles: (
-    files: readonly ScanImportFileEntry[],
-    units: ScanUnit,
-    scaleFactor: number,
-  ) => void;
-  readonly onConfirmUnitsAndScale: (units: ScanUnit, scaleFactor: number) => void;
-  readonly onImportSample: (units: ScanUnit) => void;
-  readonly onSelectScan: (scanId: NodeId) => void;
-  readonly onToggleScanVisible: (scanId: NodeId) => void;
-  readonly onToggleScanLock: (scanId: NodeId) => void;
-  readonly onChangeScanColor: (scanId: NodeId, colorHex: string) => void;
-  readonly onChangeScanOpacity: (scanId: NodeId, opacity: number) => void;
-  readonly onIsolateScan: (scanId: NodeId) => void;
-  readonly onShowAllScans: () => void;
-  readonly onToggleReferenceVisibleInPart: (visible: boolean) => void;
-  readonly onSwitchTool: (tool: ScanToolId) => void;
-  readonly onChangeCropBox: (box: ScanCropBoxMm) => void;
-  readonly onChangeSigma: (sigma: number) => void;
-  readonly onResetCropBox: () => void;
-  readonly onApplyCrop: () => void;
-  readonly onApplyClean: () => void;
-  readonly onChangeDecimateTarget: (v: number) => void;
-  readonly onChangeRemeshEdgeMm: (v: number) => void;
-  readonly onApplyDecimateOrRemesh: () => void;
-  readonly onChangeReconOpts: (opts: ScanReconstructOptions) => void;
-  readonly onApplyReconstruct: () => void;
-  readonly onChangeSliceOpts: (opts: ScanSliceOptions) => void;
-  readonly onSendSliceToSketch: () => void;
-  readonly onCancelJob: () => void;
-  readonly onClose: () => void;
-  readonly cleanup: ScanCleanupChromeProps;
-};
+export type LazyScanChromeProps = ScanChromeRenderProps;
 
 function renderScanCleanupBody(props: LazyScanChromeProps, scan: ScanNode): ReactElement | null {
   const c = props.cleanup;
@@ -145,9 +94,51 @@ function renderScanCleanupBody(props: LazyScanChromeProps, scan: ScanNode): Reac
   return null;
 }
 
-function renderScanToolBody(props: LazyScanChromeProps, scan: ScanNode): ReactElement | null {
-  const cleanupBody = renderScanCleanupBody(props, scan);
-  if (cleanupBody) return cleanupBody;
+function renderScanAlignMeasureBody(props: LazyScanChromeProps): ReactElement | null {
+  if (props.activeTool === 'align' && props.alignPanelProps) {
+    return <LazyAlign {...props.alignPanelProps} />;
+  }
+  if (props.activeTool === 'measure' && props.measurePanelProps) {
+    return <LazyMeasure {...props.measurePanelProps} />;
+  }
+  return null;
+}
+
+function renderScanReconSliceBody(props: LazyScanChromeProps, scan: ScanNode): ReactElement | null {
+  if (props.activeTool === 'reconstruct') {
+    return (
+      <LazyReconstruct
+        scan={scan}
+        options={props.reconOpts}
+        busy={props.busy}
+        progressPct={props.progressPct}
+        onChangeOptions={props.onChangeReconOpts}
+        onApply={props.onApplyReconstruct}
+        onCancelJob={props.onCancelJob}
+        onClose={props.onClose}
+      />
+    );
+  }
+  if (props.activeTool === 'slice') {
+    return (
+      <LazySlice
+        options={props.sliceOpts}
+        loopCount={props.sliceLoopCount}
+        onChangeOptions={props.onChangeSliceOpts}
+        onSendToSketch={props.onSendSliceToSketch}
+        onClose={props.onClose}
+        {...(props.sliceExtraProps ?? {})}
+      />
+    );
+  }
+  return null;
+}
+
+function renderScanToolBody(props: LazyScanChromeProps): ReactElement | null {
+  const scan = props.activeScan;
+  if (!scan) return null;
+  const subBody = renderScanCleanupBody(props, scan) ?? renderScanAlignMeasureBody(props);
+  if (subBody) return subBody;
   const c = props.cleanup;
   if ((props.activeTool === 'crop' || props.activeTool === 'clean') && props.cropBox) {
     return (
@@ -200,74 +191,77 @@ function renderScanToolBody(props: LazyScanChromeProps, scan: ScanNode): ReactEl
       />
     );
   }
-  if (props.activeTool === 'reconstruct') {
-    return (
-      <LazyReconstruct
-        scan={scan}
-        options={props.reconOpts}
-        busy={props.busy}
-        progressPct={props.progressPct}
-        onChangeOptions={props.onChangeReconOpts}
-        onApply={props.onApplyReconstruct}
-        onCancelJob={props.onCancelJob}
-        onClose={props.onClose}
-      />
-    );
-  }
-  return (
-    <LazySlice
-      options={props.sliceOpts}
-      loopCount={props.sliceLoopCount}
-      onChangeOptions={props.onChangeSliceOpts}
-      onSendToSketch={props.onSendSliceToSketch}
-      onClose={props.onClose}
-    />
-  );
+  return renderScanReconSliceBody(props, scan);
 }
 
 export function LazyScanChrome(props: LazyScanChromeProps): ReactElement | null {
-  if (!props.activeTool) return null;
+  const showOverlay =
+    props.overlayState &&
+    (props.overlayState.pinnedMeasures.length > 0 ||
+      props.activeTool === 'align' ||
+      props.activeTool === 'measure' ||
+      props.activeTool === 'slice');
+
+  const overlay = showOverlay ? (
+    <ScanAlignMeasureOverlay
+      state={props.overlayState}
+      onPickRay={props.onPickViewportRay ?? (() => undefined)}
+      onDragSliceOffset={props.onDragSliceOffset ?? (() => undefined)}
+    />
+  ) : null;
+
+  if (!props.activeTool) return overlay;
   if (props.activeTool === 'import') {
     return (
-      <Suspense fallback={null}>
-        <LazyImport
-          activeScan={props.activeScan}
-          busy={props.busy}
-          progressPct={props.progressPct}
-          error={props.error}
-          onImportBytes={props.onImportBytes}
-          onImportFiles={props.onImportFiles}
-          onConfirmUnitsAndScale={props.onConfirmUnitsAndScale}
-          onImportSample={props.onImportSample}
-          onCancelJob={props.onCancelJob}
-          onClose={props.onClose}
-        />
-      </Suspense>
+      <>
+        {overlay}
+        <Suspense fallback={null}>
+          <LazyImport
+            activeScan={props.activeScan}
+            busy={props.busy}
+            progressPct={props.progressPct}
+            error={props.error}
+            onImportBytes={props.onImportBytes}
+            onImportFiles={props.onImportFiles}
+            onConfirmUnitsAndScale={props.onConfirmUnitsAndScale}
+            onImportSample={props.onImportSample}
+            onCancelJob={props.onCancelJob}
+            onClose={props.onClose}
+          />
+        </Suspense>
+      </>
     );
   }
   if (props.activeTool === 'layers') {
     return (
-      <Suspense fallback={null}>
-        <LazyLayers
-          scans={props.scans}
-          activeScanId={props.activeScan?.id ?? null}
-          referenceVisibleInPart={props.referenceVisibleInPart}
-          onSelectScan={props.onSelectScan}
-          onToggleVisible={props.onToggleScanVisible}
-          onToggleLock={props.onToggleScanLock}
-          onChangeColor={props.onChangeScanColor}
-          onChangeOpacity={props.onChangeScanOpacity}
-          onIsolateScan={props.onIsolateScan}
-          onShowAllScans={props.onShowAllScans}
-          onToggleReferenceVisibleInPart={props.onToggleReferenceVisibleInPart}
-          onOpenImport={() => {
-            props.onSwitchTool('import');
-          }}
-          onClose={props.onClose}
-        />
-      </Suspense>
+      <>
+        {overlay}
+        <Suspense fallback={null}>
+          <LazyLayers
+            scans={props.scans}
+            activeScanId={props.activeScan?.id ?? null}
+            referenceVisibleInPart={props.referenceVisibleInPart}
+            onSelectScan={props.onSelectScan}
+            onToggleVisible={props.onToggleScanVisible}
+            onToggleLock={props.onToggleScanLock}
+            onChangeColor={props.onChangeScanColor}
+            onChangeOpacity={props.onChangeScanOpacity}
+            onIsolateScan={props.onIsolateScan}
+            onShowAllScans={props.onShowAllScans}
+            onToggleReferenceVisibleInPart={props.onToggleReferenceVisibleInPart}
+            onOpenImport={() => {
+              props.onSwitchTool('import');
+            }}
+            onClose={props.onClose}
+          />
+        </Suspense>
+      </>
     );
   }
-  if (!props.activeScan) return null;
-  return <Suspense fallback={null}>{renderScanToolBody(props, props.activeScan)}</Suspense>;
+  return (
+    <>
+      {overlay}
+      <Suspense fallback={null}>{renderScanToolBody(props)}</Suspense>
+    </>
+  );
 }

@@ -376,6 +376,139 @@
   gap: 0;
 }
 
+.scan-align__xyz {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 6px 0;
+}
+
+.scan-align__xyz-lbl {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  min-width: 50px;
+}
+
+.scan-align__axis-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--color-text-muted);
+  flex: 1;
+}
+
+.scan-align__input-sm {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 5px;
+  font-size: 11px;
+}
+
+.scan-align__quick {
+  gap: 4px;
+}
+
+.scan-align__quick .scan-panel__btn {
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.scan-align__dof {
+  margin: 6px 0;
+}
+
+.scan-align__dof-chips {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.scan-align__dof-chip {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 0;
+  border-radius: 6px;
+  border: 1px solid var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.scan-align__dof-chip--on {
+  border-color: var(--color-accent);
+  background: rgba(46, 196, 198, 0.16);
+  color: var(--color-accent);
+}
+
+.scan-align__step {
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  padding: 7px 8px;
+  margin: 6px 0;
+}
+
+.scan-align__step-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--color-text);
+  margin-bottom: 4px;
+}
+
+.scan-align__step-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.scan-measure__pins {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+  max-height: 110px;
+  overflow-y: auto;
+}
+
+.scan-measure__pin-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: 7px;
+  padding: 3px 6px;
+  font-size: 11px;
+  color: var(--color-text);
+}
+
+.scan-measure__pin-lbl {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-measure__caliper {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-line);
+}
+
+.scan-slice__slider-row {
+  margin: 4px 0 8px;
+}
+
+.scan-slice__slider-row input {
+  width: 100%;
+}
+
 @media (max-width: 999px), (pointer: coarse) {
   .scan-panel {
     left: 84px;

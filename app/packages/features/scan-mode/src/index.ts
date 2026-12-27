@@ -69,7 +69,51 @@ export { computeMeshVertexNormals, looksLikeStlBytes, parseStlScanMesh } from '.
 export { cropPointCloud, removeOutliers } from './scanOps';
 export { decimateMesh, isotropicRemesh, voxelDecimatePoints } from './scanDecimate';
 export { estimatePointNormals, reconstructSurface } from './scanReconstruct';
-export { buildSliceSketchCommands, computeSectionSlice } from './scanSlice';
+export {
+  buildSliceSketchCommands,
+  buildUpdateLinkedSliceSketchCommands,
+  computeMultiScanSectionSlice,
+  computeSectionSlice,
+  resolveSliceFrame,
+} from './scanSlice';
+export {
+  IDENTITY_SCAN_TRANSFORM,
+  buildDatumPlaneNodeCommand,
+  composeScanTransformMatrix,
+  computeAlignToViewTransform,
+  computePcaAutoOrientTransform,
+  decomposeRigidTransformMatrix,
+  fitPlaneFromPoints,
+  inverseTransformPointByScan,
+  solveDatum321Alignment,
+  transformPointByScan,
+  transformPositionsByScan,
+  type Datum321Result,
+  type Datum321Spec,
+  type DatumAxisName,
+  type DatumFrame3D,
+  type DatumPrimarySpec,
+  type DatumSecondarySpec,
+  type DatumTertiarySpec,
+  type LockedDofState,
+} from './scanAlignment';
+export {
+  applyCaliperCalibrationToCloud,
+  computeCaliperScaleFactor,
+  measureAngle3D,
+  measureCircleFrom3Points,
+  measureDistance3D,
+  measurePointToScanGap,
+  measureScanGap,
+  pickScanSurfacePoint,
+  type PinnedScanMeasurement,
+  type ScanAngleMeasurement,
+  type ScanCircleMeasurement,
+  type ScanDistanceMeasurement,
+  type ScanGapMeasurement,
+  type ScanMeasureToolKind,
+  type ScanSurfacePick,
+} from './scanMeasure';
 export {
   SCAN_COMPUTE_JOB_KIND,
   createScanJobRunner,
@@ -107,3 +151,10 @@ export { ScanRepairPanel, type ScanRepairPanelProps } from './ui/ScanRepairPanel
 export { ScanDecimatePanel, type ScanDecimatePanelProps } from './ui/ScanDecimatePanel';
 export { ScanReconstructPanel, type ScanReconstructPanelProps } from './ui/ScanReconstructPanel';
 export { ScanSlicePanel, type ScanSlicePanelProps } from './ui/ScanSlicePanel';
+export {
+  ScanAlignPanel,
+  type ScanAlignPanelProps,
+  type ScanAlignTab,
+  type ScanDatumPickTarget,
+} from './ui/ScanAlignPanel';
+export { ScanMeasurePanel, type ScanMeasurePanelProps } from './ui/ScanMeasurePanel';

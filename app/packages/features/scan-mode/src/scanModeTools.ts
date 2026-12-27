@@ -4,6 +4,8 @@ export type ScanToolId =
   | 'import'
   | 'layers'
   | 'select'
+  | 'align'
+  | 'measure'
   | 'crop'
   | 'clean'
   | 'repair'
@@ -19,6 +21,8 @@ export type ScanModeRailHandlers = {
   readonly onOpenImport: () => void;
   readonly onOpenLayers?: (() => void) | undefined;
   readonly onOpenSelect?: (() => void) | undefined;
+  readonly onOpenAlign?: (() => void) | undefined;
+  readonly onOpenMeasure?: (() => void) | undefined;
   readonly onOpenCrop: () => void;
   readonly onOpenClean: () => void;
   readonly onOpenRepair?: (() => void) | undefined;
@@ -91,6 +95,44 @@ function makeOptionalTopActions(
   return out;
 }
 
+function makeAlignMeasureActions(
+  h: ScanModeRailHandlers,
+  noScan: string,
+): readonly LeftRailPartAction[] {
+  const items: LeftRailPartAction[] = [];
+  if (h.onOpenAlign) {
+    items.push(
+      scanAction(
+        'scan.align',
+        'rail-scan-align',
+        'Align',
+        'Manual transform and 3-2-1 datum alignment',
+        'align',
+        h.hasScan,
+        h.activeTool === 'align',
+        noScan,
+        h.onOpenAlign,
+      ),
+    );
+  }
+  if (h.onOpenMeasure) {
+    items.push(
+      scanAction(
+        'scan.measure',
+        'rail-scan-measure',
+        'Measure',
+        'Distance, angle, radius, gap, and caliper calibration',
+        'measure',
+        h.hasScan,
+        h.activeTool === 'measure',
+        noScan,
+        h.onOpenMeasure,
+      ),
+    );
+  }
+  return items;
+}
+
 function makePrimaryScanActions(
   h: ScanModeRailHandlers,
   noScan: string,
@@ -108,6 +150,7 @@ function makePrimaryScanActions(
       h.onOpenImport,
     ),
     ...makeOptionalTopActions(h, noScan),
+    ...makeAlignMeasureActions(h, noScan),
     scanAction(
       'scan.crop',
       'rail-scan-crop',

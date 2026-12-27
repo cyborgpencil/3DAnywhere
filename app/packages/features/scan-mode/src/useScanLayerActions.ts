@@ -131,6 +131,12 @@ export function useScanRailAndChrome(deps: {
       onOpenSelect: () => {
         openTool('select');
       },
+      onOpenAlign: () => {
+        openTool('align');
+      },
+      onOpenMeasure: () => {
+        openTool('measure');
+      },
       onOpenCrop: () => {
         openTool('crop');
       },

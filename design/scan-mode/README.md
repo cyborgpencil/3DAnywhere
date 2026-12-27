@@ -2,7 +2,7 @@
 
 **Scan Mode (`Alt+5`)** imports, manages layers for, cleans, decimates (via `meshoptimizer`), remeshes, reconstructs, and section-slices 3D point clouds and meshes (`STL` binary/ASCII, `OBJ`, `PLY`, `XYZ`) inside a dedicated lazy-loaded mode (`app/packages/features/scan-mode/`) backed by `@3da/compute` workers and a retained Three.js scene layer in `@3da/render`.
 
-Desktop frames (`1280 × 720`) and inner-screen frames (`752 × 835`) live in `design/scan-mode/mockups/`; source `scan_mode_v2.py`. New UI screens use black-and-white wireframe sketches (`scan-re-p1-01..04`, `scan-re-p2-01..04`).
+Desktop frames (`1280 × 720`) and inner-screen frames (`752 × 835`) live in `design/scan-mode/mockups/`; source `scan_mode_v2.py`. New UI screens use black-and-white wireframe sketches (`scan-re-p1-01..04`, `scan-re-p2-01..04`, `scan-re-p2-align-01..04`).
 
 ## Frames
 
@@ -21,6 +21,10 @@ Desktop frames (`1280 × 720`) and inner-screen frames (`752 × 835`) live in `d
 | `scan-re-p2-02-repair-desktop`        | `1280 × 720` | built (B&W sketch)                       | `Scan · Repair` diagnostics (holes, non-manifold, flipped normals, pieces, watertight), hole list with projected pins, `Max hole edges`, `Fill Small`, `Fix Normals`, Taubin smooth. |
 | `scan-re-p2-03-decimate-desktop`      | `1280 × 720` | built (B&W sketch)                       | `Scan · Decimate` with `Low`/`Med`/`High` presets, `Tolerance (mm)`, `Preview`, and `meshoptimizer` + BVH deviation readout keeping original locally. |
 | `scan-re-p2-04-inner-screen`          | `752 × 835`  | built (B&W sketch)                       | Inner-screen crease-safe `Scan · Select` / `Scan · Repair` panel strictly left of `x = 376` with `>= 44 px` touch targets.                 |
+| `scan-re-p2-align-01-transform-datum-desktop` | `1280 × 720` | built (B&W sketch)               | `Scan · Align & Datum` card: manual XYZ move/rotate, PCA auto-orient, Align to View, Reset, 3-2-1 datum solver with DOF chips & Parts datum plane. |
+| `scan-re-p2-align-02-measure-caliper-desktop` | `1280 × 720` | built (B&W sketch)               | `Scan · Measure & Caliper` card: Distance, Angle, 3-pt Radius/Dia, BVH Gap, pinned callout badges synced to camera, and caliper calibration. |
+| `scan-re-p2-align-03-section-slice-desktop`   | `1280 × 720` | built (B&W sketch)               | `Scan · Section Slice` card: world/datum/2-pt normal plane, slider + draggable normal handle, multi-scan, open chains + closed loops, linked sketch. |
+| `scan-re-p2-align-04-inner-screen`            | `752 × 835`  | built (B&W sketch)               | Inner-screen crease-safe `Align`/`Measure`/`Slice` panels strictly left of `x = 376` with `>= 44 px` touch targets.                        |
 
 ## Open Questions & Chosen Defaults
 
@@ -29,3 +33,5 @@ Desktop frames (`1280 × 720`) and inner-screen frames (`752 × 835`) live in `d
 3. **Offline backup vs Share privacy:** Local saves and direct `.3da` backup exports keep reference scans and originals offline; **Share…** strips `ScanNode`s, `scans/*` attachments, and scan-linked selections/RE features by default unless the user opts in with **Include reference scans when sharing**. *(Resolved owner decision.)*
 4. **Mesh decimation engine:** Ships **`meshoptimizer`** (`meshoptimizer/simplifier`, MIT, direct dependency) inside the lazy Scan compute worker for indexed mesh simplification and auto-simplify. *(Resolved owner decision.)*
 5. **Cleanup selection & repair defaults (resolved for Phase 2):** Region `Select` (`lasso` icon) defaults to `Add` + `Visible only` ON; `Crop & Clean` keeps all box/outlier controls and adds `Plane Clip` + `Floating Fragments` (default max `24` tris); `Repair` (`modify` icon) defaults `Max hole edges` to `8` so large intentional openings (tube bores) stay open, locks boundary vertices during Taubin smoothing (`3` iters), and projects hole/fragment marker pins via `useViewportProjector()`. *(Resolved guesses; open for tuning from real scanner captures.)*
+6. **3-2-1 Datum alignment & caliper calibration (Phase 2):** 3-2-1 datum alignment defaults to Primary `+Z` plane (3 DOF), Secondary `+X` axis (2 DOF, orthogonalized via Gram-Schmidt), and Tertiary origin (1 DOF), preserving the scan's scale factor and optionally emitting a fixed `PlaneNode` for native Parts sketching. Caliper calibration reuses `scalePointCloudData`, keeps original unscaled bytes locally, and shares the same `locked` guard and `scaleFactor` update as Measure Mode scan scaling. *(Resolved guess.)*
+7. **Linked section slicing (Phase 2):** Section Slice chains both closed loops and open chains, supports world (`XY`/`XZ`/`YZ`), datum `PlaneNode`, and 2-point normal planes across transformed and multiple visible scans, filters by saved selection sets, and stores a linked `scan-section-slice` record in `doc.scanRe.features` so **Update Sketch** refreshes the Parts sketch in place. *(Resolved guess.)*
