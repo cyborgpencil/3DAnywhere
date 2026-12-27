@@ -119,6 +119,15 @@ function buildScanRailActionHandlers(
     onOpenMeasure: () => {
       openTool('measure');
     },
+    onOpenRegister: () => {
+      openTool('register');
+    },
+    onOpenPrimitives: () => {
+      openTool('primitives');
+    },
+    onOpenSketchFit: () => {
+      openTool('sketch-fit');
+    },
     onOpenCrop: () => {
       openTool('crop');
     },
@@ -198,4 +207,22 @@ export function useScanRailAndChrome(deps: {
   );
 
   return { railActions, chromeProps };
+}
+
+/** Raycasts against the active scan mesh and forwards the world hit point to the tool handler. */
+export function useScanViewportRayPicker(
+  bridge: ScanSessionBridge,
+  s: ScanSessionUiState,
+  onPickPoint: (pt: { x: number; y: number; z: number }) => void,
+) {
+  return useCallback(
+    (origin: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }) => {
+      const scan = s.activeScan;
+      const rec = scan ? bridge.getScanRecord(scan) : undefined;
+      if (!scan || !rec || !s.feature?.pickScanSurfacePoint) return;
+      const hit = s.feature.pickScanSurfacePoint(rec.cloud, scan.transform, origin, dir);
+      if (hit) onPickPoint(hit.pointWorldMm);
+    },
+    [bridge, onPickPoint, s.activeScan, s.feature],
+  );
 }

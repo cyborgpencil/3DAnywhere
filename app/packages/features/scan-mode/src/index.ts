@@ -205,3 +205,52 @@ export type {
 } from './scanSurfaceTypes';
 export { ScanSketch3dPanel } from './ui/ScanSketch3dPanel';
 export { ScanSurfacePanel } from './ui/ScanSurfacePanel';
+export {
+  buildRegistrationRecordCommand,
+  refineRegistrationIcp,
+  solveKabschRigidTransform,
+  type IcpRefineOptions,
+  type IcpRegistrationResult,
+  type KabschRegistrationResult,
+  type ScanPointPair,
+} from './scanRegistration';
+export {
+  buildPrimitiveCircleCommands,
+  buildPrimitiveCylinderCommands,
+  buildPrimitivePlaneCommands,
+  fitPrimitiveCircle,
+  fitPrimitiveCylinder,
+  fitPrimitivePlane,
+  type FittedCirclePrimitive,
+  type FittedCylinderPrimitive,
+  type FittedPlanePrimitive,
+  type FittedPrimitive,
+  type PrimitiveFitOptions,
+} from './scanPrimitives';
+export {
+  buildFittedSketchCommands,
+  fitSectionContoursToPrimitives,
+  type Fitted2DSketchResult,
+  type FittedCurveSegment,
+  type SketchFitOptions,
+} from './scanSketchFit';
+export {
+  CLEARANCE_PRESETS,
+  buildSketchClearanceOffsetCommands,
+  computeClearanceOffset,
+  extractClosedLoopsFromSketch,
+  type ClearanceOffsetOptions,
+  type ClearanceOffsetResult,
+  type ClearancePresetId,
+} from './scanClearanceOffset';
+export {
+  ScanRegisterPanel,
+  type RegisterPickMode,
+  type ScanRegisterPanelProps,
+} from './ui/ScanRegisterPanel';
+export {
+  ScanPrimitivesPanel,
+  type ScanPrimitiveKind,
+  type ScanPrimitivesPanelProps,
+} from './ui/ScanPrimitivesPanel';
+export { ScanSketchFitPanel, type ScanSketchFitPanelProps } from './ui/ScanSketchFitPanel';

@@ -168,4 +168,38 @@ describe('buildScanModeRailActions', () => {
     sk3d?.onTap?.();
     expect(onOpenSketch3d).toHaveBeenCalledTimes(1);
   });
+
+  it('includes Register, Primitives, and Fit Sketch buttons when handlers are provided', () => {
+    const onOpenRegister = vi.fn();
+    const onOpenPrimitives = vi.fn();
+    const onOpenSketchFit = vi.fn();
+    const actions = buildScanModeRailActions({
+      activeTool: 'register',
+      hasScan: true,
+      hasMesh: false,
+      onOpenImport: vi.fn(),
+      onOpenRegister,
+      onOpenPrimitives,
+      onOpenSketchFit,
+      onOpenCrop: vi.fn(),
+      onOpenClean: vi.fn(),
+      onOpenDecimate: vi.fn(),
+      onOpenRemesh: vi.fn(),
+      onOpenReconstruct: vi.fn(),
+      onOpenSlice: vi.fn(),
+      onConvertToMesh: vi.fn(),
+    });
+    const reg = actions.find((a) => a.testId === 'rail-scan-register');
+    const prim = actions.find((a) => a.testId === 'rail-scan-primitives');
+    const fit = actions.find((a) => a.testId === 'rail-scan-sketchfit');
+    expect(reg?.active).toBe(true);
+    expect(prim?.enabled).toBe(true);
+    expect(fit?.enabled).toBe(true);
+    reg?.onTap?.();
+    prim?.onTap?.();
+    fit?.onTap?.();
+    expect(onOpenRegister).toHaveBeenCalledTimes(1);
+    expect(onOpenPrimitives).toHaveBeenCalledTimes(1);
+    expect(onOpenSketchFit).toHaveBeenCalledTimes(1);
+  });
 });

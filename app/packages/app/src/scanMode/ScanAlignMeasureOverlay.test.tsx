@@ -81,6 +81,25 @@ function makeOverlayState(): ScanViewportOverlayState {
     },
     sliceLoops3D: [],
     sliceOpenChains3D: [],
+    registerPairs: [
+      {
+        id: 'p1',
+        movingPtMm: { x: 20, y: 0, z: 0 },
+        fixedPtMm: { x: 0, y: 0, z: 0 },
+      },
+    ],
+    primitivePreview: {
+      kind: 'cylinder',
+      originMm: { x: 0, y: 10, z: 5 },
+      axis: { x: 0, y: 0, z: 1 },
+      radiusMm: 10,
+      diameterMm: 20,
+      heightMm: 20,
+      rmsErrorMm: 0.02,
+      maxErrorMm: 0.04,
+      inlierPct: 98,
+      inlierCount: 40,
+    },
   };
 }
 
@@ -145,10 +164,14 @@ describe('ScanAlignMeasureOverlay (R22 fail-fast & live camera sync)', () => {
     };
     const getPin = () => findByTestId(hostEl, 'scan-measure-pin-m1');
     const getHandle = () => findByTestId(hostEl, 'scan-slice-normal-handle');
+    const getRegM1 = () => findByTestId(hostEl, 'scan-reg-pin-m1');
+    const getPrimPin = () => findByTestId(hostEl, 'scan-prim-center-pin');
 
     expect(getPin()?.getAttribute('data-screen-x')).toBe('660.0');
     expect(getPin()?.getAttribute('data-screen-y')).toBe('320.0');
     expect(getHandle()?.getAttribute('data-screen-x')).toBe('640.0');
+    expect(getRegM1()?.getAttribute('data-screen-x')).toBe('680.0');
+    expect(getPrimPin()?.getAttribute('data-screen-y')).toBe('340.0');
 
     // Pan camera target.
     act(() => {
@@ -156,6 +179,8 @@ describe('ScanAlignMeasureOverlay (R22 fail-fast & live camera sync)', () => {
     });
     expect(getPin()?.getAttribute('data-screen-x')).toBe('640.0');
     expect(getPin()?.getAttribute('data-screen-y')).toBe('330.0');
+    expect(getRegM1()?.getAttribute('data-screen-x')).toBe('660.0');
+    expect(getPrimPin()?.getAttribute('data-screen-y')).toBe('350.0');
 
     // Zoom 2x.
     act(() => {
@@ -164,6 +189,7 @@ describe('ScanAlignMeasureOverlay (R22 fail-fast & live camera sync)', () => {
     expect(getPin()?.getAttribute('data-screen-x')).toBe('640.0');
     expect(getPin()?.getAttribute('data-screen-y')).toBe('300.0');
     expect(getHandle()?.getAttribute('data-screen-x')).toBe('600.0');
+    expect(getRegM1()?.getAttribute('data-screen-x')).toBe('680.0');
 
     // Top-locked Ortho.
     act(() => {
@@ -178,5 +204,7 @@ describe('ScanAlignMeasureOverlay (R22 fail-fast & live camera sync)', () => {
     });
     expect(getPin()?.getAttribute('data-screen-x')).toBe('670.0');
     expect(getPin()?.getAttribute('data-screen-y')).toBe('300.0');
+    expect(getRegM1()?.getAttribute('data-screen-x')).toBe('700.0');
+    expect(getPrimPin()?.getAttribute('data-screen-y')).toBe('330.0');
   });
 });

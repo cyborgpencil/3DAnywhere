@@ -14,6 +14,9 @@ import type {
 import type { ScanAlignPanelProps } from './ui/ScanAlignPanel';
 import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 import type { ScanMeasurePanelProps } from './ui/ScanMeasurePanel';
+import type { ScanPrimitivesPanelProps } from './ui/ScanPrimitivesPanel';
+import type { ScanRegisterPanelProps } from './ui/ScanRegisterPanel';
+import type { ScanSketchFitPanelProps } from './ui/ScanSketchFitPanel';
 import type { ScanSlicePanelProps } from './ui/ScanSlicePanel';
 import type { ScanViewportOverlayState } from './useScanAlignMeasureActions';
 import type { ScanSketch3dChromeProps, ScanSurfaceChromeProps } from './scanSurfaceTypes';
@@ -38,10 +41,22 @@ export type ScanModeFeatureApi = Pick<
   Partial<
     Pick<
       typeof ScanModeApi,
-      | 'computeMultiScanSectionSlice'
-      | 'pickScanSurfacePoint'
-      | 'snapStrokeToScanMesh'
+      | 'buildFittedSketchCommands'
+      | 'buildPrimitiveCircleCommands'
+      | 'buildPrimitiveCylinderCommands'
+      | 'buildPrimitivePlaneCommands'
+      | 'buildRegistrationRecordCommand'
       | 'buildSnapped3DSketchCommands'
+      | 'computeClearanceOffset'
+      | 'computeMultiScanSectionSlice'
+      | 'fitPrimitiveCircle'
+      | 'fitPrimitiveCylinder'
+      | 'fitPrimitivePlane'
+      | 'fitSectionContoursToPrimitives'
+      | 'pickScanSurfacePoint'
+      | 'refineRegistrationIcp'
+      | 'snapStrokeToScanMesh'
+      | 'solveKabschRigidTransform'
     >
   >;
 
@@ -98,6 +113,9 @@ export type ScanChromeRenderProps = {
   readonly onClose: () => void;
   readonly cleanup: ScanCleanupChromeProps;
   readonly alignPanelProps?: ScanAlignPanelProps | undefined;
+  readonly registerPanelProps?: ScanRegisterPanelProps | undefined;
+  readonly primitivesPanelProps?: ScanPrimitivesPanelProps | undefined;
+  readonly sketchFitPanelProps?: ScanSketchFitPanelProps | undefined;
   readonly measurePanelProps?: ScanMeasurePanelProps | undefined;
   readonly sketch3dPanelProps?: ScanSketch3dChromeProps | undefined;
   readonly surfacePanelProps?: ScanSurfaceChromeProps | undefined;

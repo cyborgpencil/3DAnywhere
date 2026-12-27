@@ -4,6 +4,8 @@ import type { Datum321Result } from './scanAlignment';
 import type { PinnedScanMeasurement } from './scanMeasure';
 import type { ScanSessionBridge, ScanSessionUiState } from './scanSessionBridge';
 import { buildUpdateLinkedSliceSketchCommands } from './scanSlice';
+import type { FittedPrimitive } from './scanPrimitives';
+import type { ScanPointPair } from './scanRegistration';
 import type { ScanSliceResult } from './scanTypes';
 import { useScanAlignActions } from './useScanAlignActions';
 import { useScanMeasureActions } from './useScanMeasureActions';
@@ -24,6 +26,9 @@ export type ScanViewportOverlayState = {
   } | null;
   readonly sliceLoops3D: readonly (readonly Vec3[])[];
   readonly sliceOpenChains3D: readonly (readonly Vec3[])[];
+  readonly registerPairs?: readonly ScanPointPair[] | undefined;
+  readonly primitivePreview?: FittedPrimitive | null | undefined;
+  readonly offsetLoops3D?: readonly (readonly Vec3[])[] | undefined;
 };
 
 function useLinkedSliceInfo(

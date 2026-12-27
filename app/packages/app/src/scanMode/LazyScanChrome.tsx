@@ -19,6 +19,15 @@ const LazyAlign = lazy(() =>
 const LazyMeasure = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanMeasurePanel })),
 );
+const LazyRegister = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanRegisterPanel })),
+);
+const LazyPrimitives = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanPrimitivesPanel })),
+);
+const LazySketchFit = lazy(() =>
+  loadScanModeFeature().then((mod) => ({ default: mod.ScanSketchFitPanel })),
+);
 const LazyCropClean = lazy(() =>
   loadScanModeFeature().then((mod) => ({ default: mod.ScanCropCleanPanel })),
 );
@@ -103,6 +112,15 @@ function renderScanCleanupBody(props: LazyScanChromeProps, scan: ScanNode): Reac
 function renderScanAlignMeasureBody(props: LazyScanChromeProps): ReactElement | null {
   if (props.activeTool === 'align' && props.alignPanelProps) {
     return <LazyAlign {...props.alignPanelProps} />;
+  }
+  if (props.activeTool === 'register' && props.registerPanelProps) {
+    return <LazyRegister {...props.registerPanelProps} />;
+  }
+  if (props.activeTool === 'primitives' && props.primitivesPanelProps) {
+    return <LazyPrimitives {...props.primitivesPanelProps} />;
+  }
+  if (props.activeTool === 'sketch-fit' && props.sketchFitPanelProps) {
+    return <LazySketchFit {...props.sketchFitPanelProps} />;
   }
   if (props.activeTool === 'measure' && props.measurePanelProps) {
     return <LazyMeasure {...props.measurePanelProps} />;
@@ -211,6 +229,9 @@ export function LazyScanChrome(props: LazyScanChromeProps): ReactElement | null 
     props.overlayState &&
     (props.overlayState.pinnedMeasures.length > 0 ||
       props.activeTool === 'align' ||
+      props.activeTool === 'register' ||
+      props.activeTool === 'primitives' ||
+      props.activeTool === 'sketch-fit' ||
       props.activeTool === 'measure' ||
       props.activeTool === 'slice');
 

@@ -20,13 +20,18 @@ import type { ScanReconstructOptions, ScanSliceOptions, ScanSliceResult } from '
 import type { ScanImportFileEntry } from './ui/ScanImportPanel';
 import { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
 import { useScanSurfaceActions } from './useScanSurfaceActions';
+import { useScanPhase3FitActions } from './useScanPhase3FitActions';
 import { useScanCleanupActions, useScanCleanupState } from './useScanCleanupActions';
 import {
   useScanCropCleanActions,
   useScanDecimateAndRemesh,
   useScanReconAndConvert,
 } from './useScanEditActions';
-import { useScanLayerActions, useScanRailAndChrome } from './useScanLayerActions';
+import {
+  useScanLayerActions,
+  useScanRailAndChrome,
+  useScanViewportRayPicker,
+} from './useScanLayerActions';
 
 const SCAN_UNIT_MM: Readonly<Record<ScanUnit, number>> = { mm: 1, cm: 10, m: 1000, in: 25.4 };
 
@@ -119,7 +124,13 @@ function computeActiveSliceResult(
   bridge: ScanSessionBridge,
   s: SliceComputeInputs,
 ): ScanSliceResult | null {
-  if (!s.active || s.activeTool !== 'slice' || !s.activeScan || !s.feature) return null;
+  if (
+    !s.active ||
+    (s.activeTool !== 'slice' && s.activeTool !== 'sketch-fit') ||
+    !s.activeScan ||
+    !s.feature
+  )
+    return null;
   const doc = host.document.getDocument();
   const selSet = s.sliceOpts.selectionSetId
     ? doc.scanRe?.selections?.find((x) => x.id === s.sliceOpts.selectionSetId)
@@ -387,44 +398,18 @@ function useScanCoreSessionActions(
   };
 }
 
-function useScanViewportRayPicker(
-  bridge: ScanSessionBridge,
+function useScanOpenAndActions(
+  core: ReturnType<typeof useScanCoreSessionActions>,
   s: ScanSessionUiState,
-  onPickPoint: (pt: { x: number; y: number; z: number }) => void,
+  am: ReturnType<typeof useScanAlignMeasureActions>,
 ) {
-  return useCallback(
-    (origin: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }) => {
-      const scan = s.activeScan;
-      const rec = scan ? bridge.getScanRecord(scan) : undefined;
-      if (!scan || !rec || !s.feature?.pickScanSurfacePoint) return;
-      const hit = s.feature.pickScanSurfacePoint(rec.cloud, scan.transform, origin, dir);
-      if (hit) onPickPoint(hit.pointWorldMm);
-    },
-    [bridge, onPickPoint, s.activeScan, s.feature],
-  );
-}
-
-/** Feature-owned Scan Mode (`Alt+5`) session hook using `FeatureHostContext`. */
-export function useScanModeSession(deps: ScanFeatureSessionDeps) {
-  const { host, state: s, runner, bridge } = deps;
-  const core = useScanCoreSessionActions(host, bridge, s, runner);
   const { lifecycle, cleanupState, cleanup, editActions } = core;
-  const am = useScanAlignMeasureActions(host, bridge, s, core.sliceResult);
-  const surf = useScanSurfaceActions({
-    host,
-    bridge,
-    s,
-    runWorkerJob: runner.runWorkerJob,
-    busy: runner.busy,
-    selectionTriangles: cleanupState.selectedTriangles,
-    onExitToParts: lifecycle.exit,
-  });
   const openTool = useCallback(
     (tool: ScanToolId) => {
       const scan = s.activeScan;
       if (tool === 'crop' && scan) s.setCropBox(scan.cropBoxMm ?? scan.boundsMm);
       if (tool === 'align') am.syncManualFromActive(scan);
-      if (tool === 'slice' && scan) {
+      if ((tool === 'slice' || tool === 'sketch-fit') && scan) {
         const midZ = Number(((scan.boundsMm.minZ + scan.boundsMm.maxZ) * 0.5).toFixed(2));
         s.setSliceOpts((cur) => ({ ...cur, offsetMm: midZ }));
       }
@@ -447,6 +432,26 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     }),
     [editActions, lifecycle],
   );
+  return { openTool, actions };
+}
+
+/** Feature-owned Scan Mode (`Alt+5`) session hook using `FeatureHostContext`. */
+export function useScanModeSession(deps: ScanFeatureSessionDeps) {
+  const { host, state: s, runner, bridge } = deps;
+  const core = useScanCoreSessionActions(host, bridge, s, runner);
+  const { lifecycle, cleanupState, cleanup } = core;
+  const am = useScanAlignMeasureActions(host, bridge, s, core.sliceResult);
+  const surf = useScanSurfaceActions({
+    host,
+    bridge,
+    s,
+    runWorkerJob: runner.runWorkerJob,
+    busy: runner.busy,
+    selectionTriangles: cleanupState.selectedTriangles,
+    onExitToParts: lifecycle.exit,
+  });
+  const phase3 = useScanPhase3FitActions(host, bridge, s, core.sliceResult, lifecycle.exit);
+  const { openTool, actions } = useScanOpenAndActions(core, s, am);
   const { railActions, chromeProps } = useScanRailAndChrome({
     bridge,
     s,
@@ -458,13 +463,21 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     actions,
     cleanup,
   });
-  const onPickViewportRay = useScanViewportRayPicker(bridge, s, am.onViewportPickPoint);
+  const onPickViewportPoint = useCallback(
+    (pt: { x: number; y: number; z: number }) => {
+      if (s.activeTool === 'register' && phase3.reg.handleRegPick(pt)) return;
+      am.onViewportPickPoint(pt);
+    },
+    [am, phase3.reg, s.activeTool],
+  );
+  const onPickViewportRay = useScanViewportRayPicker(bridge, s, onPickViewportPoint);
   const enrichedChromeProps = useMemo(() => {
     const base = buildEnrichedScanChromeProps({
       base: chromeProps,
       host,
       s,
       am,
+      phase3,
       sliceResult: core.sliceResult,
       busy: runner.busy,
       onPickViewportRay,
@@ -472,7 +485,7 @@ export function useScanModeSession(deps: ScanFeatureSessionDeps) {
     return base
       ? { ...base, sketch3dPanelProps: surf.sketch3dProps, surfacePanelProps: surf.surfaceProps }
       : null;
-  }, [am, chromeProps, core.sliceResult, host, onPickViewportRay, runner.busy, s, surf]);
+  }, [am, chromeProps, core.sliceResult, host, onPickViewportRay, phase3, runner.busy, s, surf]);
   return {
     active: s.active,
     activeTool: s.activeTool,

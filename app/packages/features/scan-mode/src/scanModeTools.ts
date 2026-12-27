@@ -5,6 +5,8 @@ export type ScanToolId =
   | 'layers'
   | 'select'
   | 'align'
+  | 'register'
+  | 'primitives'
   | 'measure'
   | 'crop'
   | 'clean'
@@ -13,6 +15,7 @@ export type ScanToolId =
   | 'remesh'
   | 'reconstruct'
   | 'slice'
+  | 'sketch-fit'
   | 'sketch-3d'
   | 'surface';
 
@@ -24,7 +27,10 @@ export type ScanModeRailHandlers = {
   readonly onOpenLayers?: (() => void) | undefined;
   readonly onOpenSelect?: (() => void) | undefined;
   readonly onOpenAlign?: (() => void) | undefined;
+  readonly onOpenRegister?: (() => void) | undefined;
+  readonly onOpenPrimitives?: (() => void) | undefined;
   readonly onOpenMeasure?: (() => void) | undefined;
+  readonly onOpenSketchFit?: (() => void) | undefined;
   readonly onOpenCrop: () => void;
   readonly onOpenClean: () => void;
   readonly onOpenRepair?: (() => void) | undefined;
@@ -131,6 +137,59 @@ function makeAlignMeasureActions(
         h.activeTool === 'measure',
         noScan,
         h.onOpenMeasure,
+      ),
+    );
+  }
+  return items;
+}
+
+function makePhase3FitActions(
+  h: ScanModeRailHandlers,
+  noScan: string,
+): readonly LeftRailPartAction[] {
+  const items: LeftRailPartAction[] = [];
+  if (h.onOpenRegister) {
+    items.push(
+      scanAction(
+        'scan.register',
+        'rail-scan-register',
+        'Register',
+        'Multi-scan point-pair Kabsch + ICP registration',
+        'move',
+        h.hasScan,
+        h.activeTool === 'register',
+        noScan,
+        h.onOpenRegister,
+      ),
+    );
+  }
+  if (h.onOpenPrimitives) {
+    items.push(
+      scanAction(
+        'scan.primitives',
+        'rail-scan-primitives',
+        'Primitives',
+        'Fit Plane, Cylinder, or Circle primitives and reference axes',
+        'circle',
+        h.hasScan,
+        h.activeTool === 'primitives',
+        noScan,
+        h.onOpenPrimitives,
+      ),
+    );
+  }
+  if (h.onOpenSketchFit) {
+    items.push(
+      scanAction(
+        'scan.sketchFit',
+        'rail-scan-sketchfit',
+        'Fit Sketch',
+        'Fit 2D lines, arcs, circles, and splines with clearance offset',
+        'line',
+        h.hasScan,
+        h.activeTool === 'sketch-fit',
+        noScan,
+        h.onOpenSketchFit,
       ),
     );
   }
@@ -284,6 +343,7 @@ function makeMeshScanActions(
       noScan,
       h.onOpenSlice,
     ),
+    ...makePhase3FitActions(h, noScan),
     ...makeSurfaceScanActions(h, noScan, noMesh),
     scanAction(
       'scan.toMesh',

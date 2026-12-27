@@ -12,6 +12,7 @@ import {
   type ProjectedViewportPoint,
 } from '../camera/ViewportOverlayLayer';
 import { screenPointToWorldRay } from '../sketch3d/ray3d';
+import { Phase3OverlayBadges, Phase3OverlayLines } from './ScanPhase3Overlay';
 
 export type ScanAlignMeasureOverlayProps = {
   readonly state: ScanViewportOverlayState;
@@ -176,6 +177,7 @@ function OverlayLinesSvg(props: {
         ) : null;
       })}
       <SliceContourLines state={state} proj={proj} />
+      <Phase3OverlayLines state={state} proj={proj} />
     </svg>
   );
 }
@@ -246,6 +248,7 @@ function OverlayBadges(props: {
             ) : null;
           })
         : null}
+      <Phase3OverlayBadges state={state} proj={proj} />
       {state.pinnedMeasures.map((pin) => {
         const p = proj(pin.anchorMm);
         return p?.visible ? (

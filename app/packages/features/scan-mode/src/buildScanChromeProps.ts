@@ -2,8 +2,10 @@ import type { FeatureHostContext, ScanNode } from '@3da/core';
 import type { ScanChromeRenderProps, ScanSessionUiState } from './scanSessionBridge';
 import type { ScanSliceResult } from './scanTypes';
 import type { useScanAlignMeasureActions } from './useScanAlignMeasureActions';
+import type { useScanPhase3FitActions } from './useScanPhase3FitActions';
 
 type AlignMeasureApi = ReturnType<typeof useScanAlignMeasureActions>;
+type Phase3FitApi = ReturnType<typeof useScanPhase3FitActions>;
 
 function buildSliceRange(scan: ScanNode, plane: string) {
   const b = scan.boundsMm;
@@ -101,17 +103,90 @@ function makeMeasureProps(
   };
 }
 
-/** Attaches Align, Measure, enhanced Slice, and overlay props onto ScanChromeRenderProps. */
+function makePhase3Props(
+  scan: ScanNode,
+  host: FeatureHostContext,
+  s: ScanSessionUiState,
+  p3: Phase3FitApi,
+  sliceResult: ScanSliceResult | null,
+  onClose: () => void,
+) {
+  const allSets = host.document.getDocument().scanRe?.selections ?? [];
+  const movingId = p3.reg.movingScanId;
+  const regSets = movingId ? allSets.filter((x) => x.scanId === movingId) : [];
+  const primSets = allSets.filter((x) => x.scanId === scan.id);
+  return {
+    registerPanelProps: {
+      scans: s.scans,
+      movingScanId: p3.reg.movingScanId,
+      fixedScanId: p3.reg.fixedScanId,
+      pickMode: p3.reg.pickMode,
+      pairs: p3.reg.pairs,
+      selectionSets: regSets,
+      regionSetId: p3.reg.regionSetId,
+      maxDistanceMm: p3.reg.maxDistanceMm,
+      kabschResult: p3.reg.kabschResult,
+      icpResult: p3.reg.icpResult,
+      error: p3.reg.regError,
+      onChangeMovingScan: p3.reg.setMovingScanId,
+      onChangeFixedScan: p3.reg.setFixedScanId,
+      onChangePickMode: p3.reg.setPickMode,
+      onAutoSeedPairs: p3.reg.autoSeedPairs,
+      onClearPairs: p3.reg.clearPairs,
+      onChangeRegionSet: p3.reg.setRegionSetId,
+      onChangeMaxDistance: p3.reg.setMaxDistanceMm,
+      onRunKabsch: p3.reg.runKabsch,
+      onRunIcp: p3.reg.runIcp,
+      onApply: p3.reg.applyRegistration,
+      onClose,
+    },
+    primitivesPanelProps: {
+      scan,
+      kind: p3.prim.primKind,
+      toleranceMm: p3.prim.primTolMm,
+      selectionSets: primSets,
+      regionSetId: p3.prim.primRegionSetId,
+      result: p3.prim.primResult,
+      error: p3.prim.primError,
+      onChangeKind: p3.prim.setPrimKind,
+      onChangeTolerance: p3.prim.setPrimTolMm,
+      onChangeRegionSet: p3.prim.setPrimRegionSetId,
+      onFit: p3.prim.runFitPrimitive,
+      onCreateReference: p3.prim.createPrimitiveReference,
+      onClose,
+    },
+    sketchFitPanelProps: {
+      scan,
+      sliceLoopCount: sliceResult?.loops2D.length ?? 0,
+      sliceOpenCount: sliceResult?.openChains2D?.length ?? 0,
+      fitToleranceMm: p3.fit.fitTolMm,
+      offsetEnabled: p3.fit.offsetEnabled,
+      offsetMm: p3.fit.offsetMm,
+      wallThicknessMm: p3.fit.wallThicknessMm,
+      fitResult: p3.fit.fitResult,
+      offsetResult: p3.fit.offsetResult,
+      onChangeFitTolerance: p3.fit.setFitTolMm,
+      onToggleOffset: p3.fit.setOffsetEnabled,
+      onChangeOffsetMm: p3.fit.setOffsetMm,
+      onChangeWallMm: p3.fit.setWallThicknessMm,
+      onSendFittedSketch: p3.fit.sendFittedSketch,
+      onClose,
+    },
+  };
+}
+
+/** Attaches Align, Measure, Register, Primitives, Fit Sketch, Slice, and overlay props. */
 export function buildEnrichedScanChromeProps(params: {
   readonly base: ScanChromeRenderProps | null;
   readonly host: FeatureHostContext;
   readonly s: ScanSessionUiState;
   readonly am: AlignMeasureApi;
+  readonly phase3?: Phase3FitApi | undefined;
   readonly sliceResult: ScanSliceResult | null;
   readonly busy: boolean;
   readonly onPickViewportRay: ScanChromeRenderProps['onPickViewportRay'];
 }): ScanChromeRenderProps | null {
-  const { base, host, s, am, sliceResult, busy, onPickViewportRay } = params;
+  const { base, host, s, am, phase3, sliceResult, busy, onPickViewportRay } = params;
   const scan = s.activeScan;
   if (!base || !scan) return base;
   const scanSelSets =
@@ -120,8 +195,25 @@ export function buildEnrichedScanChromeProps(params: {
   const onClose = () => {
     s.setActiveTool(null);
   };
+  const p3Props = phase3 ? makePhase3Props(scan, host, s, phase3, sliceResult, onClose) : {};
+  const mergedOverlay = phase3
+    ? {
+        ...am.overlayState,
+        pickingActive:
+          am.overlayState.pickingActive ||
+          (s.activeTool === 'register' && phase3.reg.pickMode !== 'off'),
+        registerPairs: s.activeTool === 'register' ? phase3.reg.pairs : [],
+        primitivePreview: s.activeTool === 'primitives' ? phase3.prim.primResult : null,
+        offsetLoops3D: s.activeTool === 'sketch-fit' ? phase3.fit.offsetPreview3D : [],
+        sliceLoops3D:
+          s.activeTool === 'slice' || s.activeTool === 'sketch-fit'
+            ? (sliceResult?.loops3D ?? [])
+            : [],
+      }
+    : am.overlayState;
   return {
     ...base,
+    ...p3Props,
     alignPanelProps: makeAlignProps(scan, am, onClose),
     measurePanelProps: makeMeasureProps(scan, s.scans, am, busy, onClose),
     sliceExtraProps: {
@@ -134,7 +226,7 @@ export function buildEnrichedScanChromeProps(params: {
       onTogglePickNormal: am.togglePickSliceNormal,
       onUpdateLinkedSketch: am.updateLinkedSliceSketch,
     },
-    overlayState: am.overlayState,
+    overlayState: mergedOverlay,
     onPickViewportRay,
     onDragSliceOffset: (nextOffsetMm) => {
       s.setSliceOpts((cur) => ({ ...cur, offsetMm: nextOffsetMm }));
